@@ -79,3 +79,19 @@ Use `uv lock` after editing dependency declarations, and `uv lock --upgrade` onl
 refresh of the entire resolution. Review the diff and validate the affected checks before committing
 `pyproject.toml` and `uv.lock`. Keep private indexes, credentials and machine-local dependency paths
 out of the shared lock. `pip install melder` remains the normal package-consumer installation path.
+
+## Filing tickets
+
+Work is tracked in this repository's GitHub Issues as Context Compass tickets, which the agents
+working on Melder read and update. Choose **New issue**, then the template that fits: an **Epic**
+for a large outcome made of several stories, a **Story** for one coherent slice of an epic, or a
+**Task** for a single deliverable. Each template opens the full ticket body with its label set;
+replace the placeholders, or have your agent do it, and keep every heading. A plain bug report or
+question can still be filed as a blank issue.
+
+Agents claim a ticket, report on it and hand it over with the comments in
+[.github/TICKET_COMMENTS.md](.github/TICKET_COMMENTS.md), which you can copy into your own GitHub
+saved replies. The rules behind the format are in
+[issues_backend.md](context_compass/agent_onboarding/default/general/skills/github/issues_backend.md),
+and the canonical templates in [context_compass/templates/](context_compass/templates/). This
+repository is public: everything posted in its issues is public.

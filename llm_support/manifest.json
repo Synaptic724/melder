@@ -2,14 +2,14 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 3668409,
-        "lines": 83054,
+        "bytes": 3697766,
+        "lines": 83786,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "b4b37ccfefbbbc53559cf28398106324f5d07e96fa056bcb82bf78a12ed4f275"
+        "sha256": "2bdf7afb4e7d02b3d19d15d1914d2234ba68030b30fdacfcb2c094a0a8e96cad"
       },
-      "content_bytes": 3434714,
-      "content_lines": 79680,
-      "file_count": 421,
+      "content_bytes": 3461511,
+      "content_lines": 80372,
+      "file_count": 426,
       "files": {
         ".gitattributes": {
           "content_bytes": 2948,
@@ -27,6 +27,36 @@
           "content_bytes": 776,
           "content_lines": 15,
           "content_sha256": "8b151272ec8c262d161dd04f8c14a1650fb8037c53aa7df3c7b3a6ecad749c82",
+          "source_encoding": "utf-8"
+        },
+        ".github/ISSUE_TEMPLATE/config.yml": {
+          "content_bytes": 790,
+          "content_lines": 10,
+          "content_sha256": "e45ea1a66fc11ae897e7a56b1a343210ffa2fafc6fb595f363b2b6777af421af",
+          "source_encoding": "utf-8"
+        },
+        ".github/ISSUE_TEMPLATE/epic.md": {
+          "content_bytes": 6768,
+          "content_lines": 186,
+          "content_sha256": "fc235d9aa206d461b648faa180aba5ff1fb9672510709b3933acd586743a839a",
+          "source_encoding": "utf-8"
+        },
+        ".github/ISSUE_TEMPLATE/story.md": {
+          "content_bytes": 6375,
+          "content_lines": 168,
+          "content_sha256": "b162e1aaec5bf448ead9109d6b88a41084be4a6eaf05b096feb0b2b0040c3ec2",
+          "source_encoding": "utf-8"
+        },
+        ".github/ISSUE_TEMPLATE/task.md": {
+          "content_bytes": 6490,
+          "content_lines": 161,
+          "content_sha256": "de6a26e83f6c009756437d552b91d217f787250449fa4ca43a0a537cce81ec48",
+          "source_encoding": "utf-8"
+        },
+        ".github/TICKET_COMMENTS.md": {
+          "content_bytes": 5338,
+          "content_lines": 151,
+          "content_sha256": "8a0b193358d05b9592829160054a795e57e96e11252cb52d3959cac60528612a",
           "source_encoding": "utf-8"
         },
         ".github/ci_cd/README.md": {
@@ -342,9 +372,9 @@
           "source_encoding": "utf-8"
         },
         "CONTRIBUTING.md": {
-          "content_bytes": 3783,
-          "content_lines": 81,
-          "content_sha256": "09c03408c19d95f5089ae71d25ae0d833a3c333f15a69085688db4942a74fd7f",
+          "content_bytes": 4819,
+          "content_lines": 97,
+          "content_sha256": "98ad535c07367170c2804c3f45a3b9d9651cfae0c484e16bc5862d684efc41ed",
           "source_encoding": "utf-8"
         },
         "LICENSE": {
@@ -2539,12 +2569,12 @@
         }
       },
       "index": {
-        "bytes": 70472,
-        "lines": 443,
+        "bytes": 71184,
+        "lines": 448,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "8659a63c67e4c75b044f1ef0d677ec4ac9ee2005bbd10e8119c9cbe85190c6ae"
+        "sha256": "d3b3d687c9225329c171b05bf74657604b05500488d7364b021130fccf8d93f1"
       },
-      "source_fingerprint": "894a92e900e144a22c7204e76e56d39c03606e8a29a6289002c2f48a68f39f86"
+      "source_fingerprint": "e19630ea0025c491b0bb0a617805c38688f72115ff8fad3633db045be64b0fd2"
     },
     "src": {
       "bundle": {

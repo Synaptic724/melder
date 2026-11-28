@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 894a92e900e144a22c7204e76e56d39c03606e8a29a6289002c2f48a68f39f86
-FILE COUNT: 421
+SOURCE FINGERPRINT: e19630ea0025c491b0bb0a617805c38688f72115ff8fad3633db045be64b0fd2
+FILE COUNT: 426
 
 ================================================================================
 BEGIN FILE: .gitattributes
@@ -645,6 +645,722 @@ thanks_dev: # Replace with a single thanks.dev username
 custom: # Replace with up to 4 custom sponsorship URLs e.g., ['link1', 'link2']
 ================================================================================
 END FILE: .github/FUNDING.yml
+================================================================================
+================================================================================
+BEGIN FILE: .github/ISSUE_TEMPLATE/config.yml
+CONTENT SHA256: e45ea1a66fc11ae897e7a56b1a343210ffa2fafc6fb595f363b2b6777af421af
+SOURCE ENCODING: utf-8
+================================================================================
+# The New issue chooser: the Epic, Story and Task templates in this folder, a blank issue for a plain bug report or
+# question, and two links for people and agents working tickets (owner's decisions, 2026-11-28; GitHub #349).
+blank_issues_enabled: true
+contact_links:
+  - name: Ticket comment formats
+    url: https://github.com/Synaptic724/melder/blob/prod/.github/TICKET_COMMENTS.md
+    about: The card and event comments agents post on a ticket - claim, release, message and the rest - ready to copy.
+  - name: How agents work tickets in this repository
+    url: https://github.com/Synaptic724/melder/blob/prod/context_compass/agent_onboarding/default/general/skills/github/issues_backend.md
+    about: The Context Compass rules for a ticket's route, claims, cards and events on GitHub.
+================================================================================
+END FILE: .github/ISSUE_TEMPLATE/config.yml
+================================================================================
+================================================================================
+BEGIN FILE: .github/ISSUE_TEMPLATE/epic.md
+CONTENT SHA256: fc235d9aa206d461b648faa180aba5ff1fb9672510709b3933acd586743a839a
+SOURCE ENCODING: utf-8
+================================================================================
+---
+name: Epic
+about: A large outcome made of several stories. Opens the full Context Compass epic body.
+title: "Epic: <snake_case_slug> - <short, outcome-focused title>"
+labels: ["cc-epic"]
+---
+<!--
+A Context Compass ticket. Keep every heading and replace each <placeholder>, or have your agent fill them in.
+Agents hold, route and update this body by the rules in
+context_compass/agent_onboarding/default/general/skills/github/issues_backend.md; the comments they post on
+it are in .github/TICKET_COMMENTS.md. The template sets the cc-epic label; an agent adds cc-active
+when it claims the ticket and routes it. Canonical template: context_compass/templates/epic_template.md.
+-->
+
+# Epic: <short, outcome-focused title>
+
+## Metadata
+- Epic ID: EPIC-YYYY-MM-DD-<slug>
+- Status: draft | ready | in_progress | blocked | done
+- Owner: <accountable person/coordinator/team; not inferred technical author>
+- Agent Name: <actual assigned executor names, comma-separated; not publishing account>
+- Agent Role: <actual executor role/function; UNKNOWN if not established>
+- Priority: p0 | p1 | p2 | p3
+- Created: YYYY-MM-DDTHH:MM:SSZ
+- Updated: YYYY-MM-DDTHH:MM:SSZ
+- Target Window: <e.g., 2026-Q1>
+- Related Program/Initiative:
+
+## Route
+- status: ready | in_progress | blocked | review
+- mode: discovery | implementation | validation | handoff
+- next: <one concrete action>
+- outcome: <what done looks like>
+- exit_signal: <what ends or switches this route>
+- blocker: none | <the blocker>
+- resume_hierarchy: <parent-first Issue URLs ending at this ticket>
+- updated_at: YYYY-MM-DDTHH:MM:SSZ
+
+## Problem / Opportunity
+<Describe the problem or opportunity with concrete evidence and context.>
+
+## MRP Alignment (Most Reasonable Product)
+<Explain the holistic core being built and why this is the right long-term foundation.>
+
+## Ticket Contract
+- ENTRY_GATE: <program lane is routed and prerequisite story set is defined>
+- EXECUTION_BOUNDARY: <epic-level scope and explicit exclusions>
+- DEPENDENCIES: <required stories, policies, and architecture anchors>
+- EXIT_GATE: <all required stories accepted + board/closure sync complete>
+- FAILURE_ESCALATION: <when to raise DECISION_REQUEST/CONFLICT/BLOCKER>
+
+## Goals (Outcomes)
+- 
+
+## Non-Goals (Explicit Exclusions)
+- 
+
+## Scope Boundaries
+- In scope:
+- Out of scope:
+
+## State Transition Event
+- from_state: draft | ready | in_progress | blocked | review
+- to_state: ready | in_progress | blocked | review | done
+- transition_reason: <why this transition is valid now>
+
+## Success Metrics
+- 
+
+## Requirements (Functional + Non-Functional)
+- 
+
+## Constraints / Assumptions
+- 
+
+## Dependencies / External References
+- 
+
+## Milestones (Track Progress)
+- [ ] Milestone 1: <name> - <clear success criteria>
+- [ ] Milestone 2: <name> - <clear success criteria>
+
+## Stories (Required to Complete)
+- [ ] Story: <STORY-ID> - <short description>
+- [ ] Story: <STORY-ID> - <short description>
+
+## Tasks (Cross-Cutting or Epic-Level)
+- [ ] Task: Complete story <STORY-ID>
+- [ ] Task: Complete story <STORY-ID>
+- [ ] Task: <cross-cutting task>
+- [ ] Task: Verify Ticket Microcycle enforcement across active tickets/stories/tasks.
+
+## Acceptance Criteria (Epic Done)
+- 
+
+## Risks / Mitigations
+- 
+
+## Applicable Anti-Patterns
+- [ ] No epic-state transition without story-level evidence.
+- [ ] No closure while required stories are incomplete or unaccepted.
+- [ ] No program claims without source evidence from story/task notes.
+
+## Validation / Test Approach
+- 
+
+## Rollout / Adoption Plan
+- 
+
+## Open Questions
+- 
+
+## Decision Log
+- 
+
+## Artifact Links (Optional)
+Qualified independent reviewer acceptance and direct closure follow shared `ticketing.md`;
+this does not make independent review mandatory for every ticket.
+
+- ARTIFACTS_REQUIRED: true | false
+- ARTIFACT_PATHS:
+  - <artifacts/YYYY-MM-DD_<slug>.<ext>>
+- DISPOSITION: delete_on_close | retain_as_reference | promote_to_documentation
+- CLEANUP_TRIGGER: <when artifact cleanup/retention decision is applied>
+
+## Context Management
+- CONTEXT_MANAGEMENT_REQUIRED: true | false
+- CONTEXT_IDS:
+  - CTX-YYYY-MM-DD-<slug> | UNKNOWN
+- CONTEXT_TOPICS:
+  - <topic or question> | UNKNOWN
+- IF_UNKNOWN: UNKNOWN | ask user before implementation | none
+
+## Contribution Attribution
+- Ticket/Work Author(s): <actor; contribution kind; scope; artifact revision; evidence>
+- Published By: <observed hosting service/account and receipt; UNKNOWN before publication>
+- Independent Review: <reviewer; exact target revision/scope; verdict/evidence; independence>
+
+## Notes
+- DATETIME: YYYY-MM-DDTHH:MM:SSZ
+  AUTHOR: <full assigned agent name or verified human author>
+  AUTHOR_ROLE: <actual role/function>
+  TYPE:
+    FACT | UNKNOWN | HYPOTHESIS | DECISION | DECISION_REQUEST | PLAN |
+    STRATEGY_DISCUSSION | ASSUMPTION_CHALLENGE | CONFLICT | TRADEOFF |
+    BLOCKER | ALIGNMENT_CHECK | MEASURE | RISK | RAISE
+  CLAIM: <short finding>
+  EVIDENCE:
+  - <path:start_line-end_line>
+  - <path:start_line-end_line>
+  IMPACT: <why this matters>
+  NEXT: <one concrete next action>
+  REREAD: REQUIRED | HELPFUL
+  SCORE_0_TO_10: <0-10 compaction usefulness>
+
+## Closure Confirmation
+- [ ] Work walkthrough shared with user
+- [ ] Criteria, required tests/reviews and delegated acceptance or reserved-owner disposition recorded
+- [ ] Applicable anti-pattern checks are clear or escalated with evidence.
+
+## Noting Behavior
+- Note focus: program-level direction, cross-story tradeoffs, and tranche order.
+- Add notes when priorities, sequencing, or scope boundaries change.
+- Reference story/task evidence instead of duplicating tactical execution logs.
+- Keep notes append-only and preserve UNKNOWN-first promotion discipline.
+- Multiple meaningful comments may hold evidence directly; no forced body copy before ordinary
+  continuation. Current scope/state/decisions/handoff stay coherent at material transitions.
+
+## Context / Handoff Summary
+<One current resume view: scope/outcome; controlling decisions/holds; source/evidence revision;
+completed/remaining criteria; failed/unrun limits; owners; next 1-3 actions and necessary links.>
+Update this view in place. Preserve historical Notes/comments and link unchanged context/full evidence.
+
+## Project-Specific Additions
+<!-- BEGIN USER-DEFINED: project_fields -->
+<!-- END USER-DEFINED: project_fields -->
+
+<!--
+Anything this project needs on every ticket of this kind goes in the region
+above: extra fields, a compliance checklist, a link to a local convention.
+
+The region is yours. An upgrade replaces every other line of this template with
+the new version's text and carries this region across untouched, so a local
+addition here is not a divergence you re-resolve on every upgrade - which is
+what editing the rest of the template would cost you.
+-->
+================================================================================
+END FILE: .github/ISSUE_TEMPLATE/epic.md
+================================================================================
+================================================================================
+BEGIN FILE: .github/ISSUE_TEMPLATE/story.md
+CONTENT SHA256: b162e1aaec5bf448ead9109d6b88a41084be4a6eaf05b096feb0b2b0040c3ec2
+SOURCE ENCODING: utf-8
+================================================================================
+---
+name: Story
+about: One coherent slice, usually of an epic, done through tasks. Opens the full story body.
+title: "Story: <snake_case_slug> - <short, outcome-focused title>"
+labels: ["cc-story"]
+---
+<!--
+A Context Compass ticket. Keep every heading and replace each <placeholder>, or have your agent fill them in.
+Agents hold, route and update this body by the rules in
+context_compass/agent_onboarding/default/general/skills/github/issues_backend.md; the comments they post on
+it are in .github/TICKET_COMMENTS.md. The template sets the cc-story label; an agent adds cc-active
+when it claims the ticket and routes it. Canonical template: context_compass/templates/story_template.md.
+-->
+
+# Story: <short, outcome-focused title>
+
+## Metadata
+- Story ID: STORY-YYYY-MM-DD-<slug>
+- Epic: EPIC-YYYY-MM-DD-<slug>
+- Status: draft | ready | in_progress | blocked | done
+- Owner: <accountable person/coordinator/team; not inferred technical author>
+- Agent Name: <actual assigned executor names, comma-separated; not publishing account>
+- Agent Role: <actual executor role/function; UNKNOWN if not established>
+- Priority: p0 | p1 | p2 | p3
+- Created: YYYY-MM-DDTHH:MM:SSZ
+- Updated: YYYY-MM-DDTHH:MM:SSZ
+
+## Route
+- status: ready | in_progress | blocked | review
+- mode: discovery | implementation | validation | handoff
+- next: <one concrete action>
+- outcome: <what done looks like>
+- exit_signal: <what ends or switches this route>
+- blocker: none | <the blocker>
+- resume_hierarchy: <parent-first Issue URLs ending at this ticket>
+- updated_at: YYYY-MM-DDTHH:MM:SSZ
+
+## User Narrative
+As a <user/persona>, I want <capability>, so that <outcome>.
+
+## Value / MRP Alignment
+<Explain how this story strengthens the holistic core.>
+
+## Ticket Contract
+- ENTRY_GATE: <active board row and linked task/story prerequisites satisfied>
+- EXECUTION_BOUNDARY: <story-level surfaces allowed; no unrelated expansion>
+- DEPENDENCIES: <task set and prerequisite tickets/stories/epic milestones>
+- EXIT_GATE: <acceptance + child-task state + board-sync requirements>
+- FAILURE_ESCALATION: <when to raise DECISION_REQUEST/CONFLICT/BLOCKER>
+
+## Requirements (Functional)
+- 
+
+## Requirements (Non-Functional)
+- 
+
+## Scope Boundaries
+- In scope:
+- Out of scope:
+
+## State Transition Event
+- from_state: draft | ready | in_progress | blocked | review
+- to_state: ready | in_progress | blocked | review | done
+- transition_reason: <why this transition is valid now>
+
+## Dependencies / Related Work
+- 
+
+## Tasks (Implementation Checklist)
+- [ ] Task: <TASK-ID> - <short description>
+- [ ] Task: <TASK-ID> - <short description>
+- [ ] Enforce Ticket Microcycle across all linked tasks.
+- [ ] Record meaningful attributed findings in supported Notes/comments or authorized linked evidence.
+
+## Acceptance Criteria
+- 
+
+## Validation / Test Plan
+- 
+
+## UX / API / Data Notes
+- 
+
+## Risks / Mitigations
+- 
+
+## Applicable Anti-Patterns
+- [ ] No story-state transition without linked task-state evidence.
+- [ ] No closure while required tasks remain active or un-routed.
+- [ ] No cross-task synthesis claims without ticket-note evidence pointers.
+
+## Open Questions
+- 
+
+## Decision Log
+- 
+
+## Artifact Links (Optional)
+Qualified independent reviewer acceptance and direct closure follow shared `ticketing.md`;
+this does not make independent review mandatory for every ticket.
+
+- ARTIFACTS_REQUIRED: true | false
+- ARTIFACT_PATHS:
+  - <artifacts/YYYY-MM-DD_<slug>.<ext>>
+- DISPOSITION: delete_on_close | retain_as_reference | promote_to_documentation
+- CLEANUP_TRIGGER: <when artifact cleanup/retention decision is applied>
+
+## Context Management
+- CONTEXT_MANAGEMENT_REQUIRED: true | false
+- CONTEXT_IDS:
+  - CTX-YYYY-MM-DD-<slug> | UNKNOWN
+- CONTEXT_TOPICS:
+  - <topic or question> | UNKNOWN
+- IF_UNKNOWN: UNKNOWN | ask user before implementation | none
+
+## Contribution Attribution
+- Ticket/Work Author(s): <actor; contribution kind; scope; artifact revision; evidence>
+- Published By: <observed hosting service/account and receipt; UNKNOWN before publication>
+- Independent Review: <reviewer; exact target revision/scope; verdict/evidence; independence>
+
+## Notes
+- DATETIME: YYYY-MM-DDTHH:MM:SSZ
+  AUTHOR: <full assigned agent name or verified human author>
+  AUTHOR_ROLE: <actual role/function>
+  TYPE:
+    FACT | UNKNOWN | HYPOTHESIS | DECISION | DECISION_REQUEST | PLAN |
+    STRATEGY_DISCUSSION | ASSUMPTION_CHALLENGE | CONFLICT | TRADEOFF |
+    BLOCKER | ALIGNMENT_CHECK | MEASURE | RISK | RAISE
+  CLAIM: <short finding>
+  EVIDENCE:
+  - <path:start_line-end_line>
+  - <path:start_line-end_line>
+  IMPACT: <why this matters>
+  NEXT: <one concrete next action>
+  REREAD: REQUIRED | HELPFUL
+  SCORE_0_TO_10: <0-10 compaction usefulness>
+
+## Closure Confirmation
+- [ ] Work walkthrough shared with user
+- [ ] Criteria, required tests/reviews and delegated acceptance or reserved-owner disposition recorded
+- [ ] Applicable anti-pattern checks are clear or escalated with evidence.
+
+## Noting Behavior
+- Note focus: cross-task synthesis, dependency flow, and state-transition logic.
+- Add notes when task routing changes, gate decisions are made, or risks shift.
+- Reference child-task notes for evidence instead of duplicating tactical detail.
+- Keep notes append-only and preserve UNKNOWN-first promotion discipline.
+- Multiple meaningful comments may hold evidence directly; no forced body copy before ordinary
+  continuation. Current scope/state/decisions/handoff stay coherent at material transitions.
+
+## Context / Handoff Summary
+<One current resume view: scope/outcome; controlling decisions/holds; source/evidence revision;
+completed/remaining criteria; failed/unrun limits; owners; next 1-3 actions and necessary links.>
+Update this view in place. Preserve historical Notes/comments and link unchanged context/full evidence.
+
+## Project-Specific Additions
+<!-- BEGIN USER-DEFINED: project_fields -->
+<!-- END USER-DEFINED: project_fields -->
+
+<!--
+Anything this project needs on every ticket of this kind goes in the region
+above: extra fields, a compliance checklist, a link to a local convention.
+
+The region is yours. An upgrade replaces every other line of this template with
+the new version's text and carries this region across untouched, so a local
+addition here is not a divergence you re-resolve on every upgrade - which is
+what editing the rest of the template would cost you.
+-->
+================================================================================
+END FILE: .github/ISSUE_TEMPLATE/story.md
+================================================================================
+================================================================================
+BEGIN FILE: .github/ISSUE_TEMPLATE/task.md
+CONTENT SHA256: de6a26e83f6c009756437d552b91d217f787250449fa4ca43a0a537cce81ec48
+SOURCE ENCODING: utf-8
+================================================================================
+---
+name: Task
+about: One deliverable - the most common ticket. Opens the full Context Compass task body.
+title: "Task: <snake_case_slug> - <short, action-focused title>"
+labels: ["cc-task"]
+---
+<!--
+A Context Compass ticket. Keep every heading and replace each <placeholder>, or have your agent fill them in.
+Agents hold, route and update this body by the rules in
+context_compass/agent_onboarding/default/general/skills/github/issues_backend.md; the comments they post on
+it are in .github/TICKET_COMMENTS.md. The template sets the cc-task label; an agent adds cc-active
+when it claims the ticket and routes it. Canonical template: context_compass/templates/task_template.md.
+-->
+
+# Task: <short, action-focused title>
+
+## Metadata
+- Task ID: TASK-YYYY-MM-DD-<slug>
+- Story: STORY-YYYY-MM-DD-<slug>
+- Status: draft | ready | in_progress | blocked | done
+- Owner: <accountable person/coordinator/team; not inferred technical author>
+- Agent Name: <actual assigned executor names, comma-separated; not publishing account>
+- Agent Role: <actual executor role/function; UNKNOWN if not established>
+- Priority: p0 | p1 | p2 | p3
+- Created: YYYY-MM-DDTHH:MM:SSZ
+- Updated: YYYY-MM-DDTHH:MM:SSZ
+
+## Route
+- status: ready | in_progress | blocked | review
+- mode: discovery | implementation | validation | handoff
+- next: <one concrete action>
+- outcome: <what done looks like>
+- exit_signal: <what ends or switches this route>
+- blocker: none | <the blocker>
+- resume_hierarchy: <parent-first Issue URLs ending at this ticket>
+- updated_at: YYYY-MM-DDTHH:MM:SSZ
+
+## Objective
+<Define the smallest meaningful outcome this task delivers.>
+
+## Ticket Contract
+- ENTRY_GATE: <active board row and latest note requirements before work starts>
+- EXECUTION_BOUNDARY: <files/symbols/surfaces allowed in this task>
+- DEPENDENCIES: <upstream/downstream tickets or docs this task depends on>
+- EXIT_GATE: <conditions required before status can move to review/done>
+- FAILURE_ESCALATION: <when to record DECISION_REQUEST/CONFLICT/BLOCKER>
+
+## Scope Boundaries
+- In scope:
+- Out of scope:
+
+## State Transition Event
+- from_state: draft | ready | in_progress | blocked | review
+- to_state: ready | in_progress | blocked | review | done
+- transition_reason: <why this transition is valid now>
+
+## Steps / Checklist
+- [ ] 
+- [ ] 
+- [ ] Run Ticket Microcycle during execution:
+      `Investigate -> Document -> Strategy/Plan -> Document -> Implement ->
+      Document -> Validate -> Document`.
+- [ ] Record meaningful attributed findings in supported Notes/comments or authorized linked evidence
+      before dependent work; no forced body copy.
+
+## Deliverables
+- 
+
+## Files / Paths Impacted
+- 
+
+## Validation
+- Not run.
+- Recommended commands:
+  - 
+
+## Risks / Rollback Notes
+- 
+
+## Applicable Anti-Patterns
+- [ ] No status transition without evidence-backed transition reason.
+- [ ] No implementation/validation from `UNKNOWN` or `HYPOTHESIS`.
+- [ ] No closure without delegated acceptance or reserved-owner disposition and board-sync completion.
+
+## Done Checklist
+- [ ] Steps complete and checked off
+- [ ] Deliverables produced and linked
+- [ ] Documentation updated (if needed)
+- [ ] Validation status recorded
+- [ ] Unknown-first discipline followed (`UNKNOWN` promoted to `FACT` only with evidence)
+- [ ] Notes quality maintained (`SCORE_0_TO_10` >=
+      `workflow.ticket_microcycle.minimum_note_score`)
+- [ ] Applicable anti-pattern checks are clear or escalated with evidence.
+- [ ] Criteria, required tests/reviews and delegated acceptance or reserved-owner disposition recorded
+- [ ] Board sync completed for successor routing or closure anchor update.
+
+## Artifact Links (Optional)
+Qualified independent reviewer acceptance and direct closure follow shared `ticketing.md`;
+this does not make independent review mandatory for every ticket.
+
+- ARTIFACTS_REQUIRED: true | false
+- ARTIFACT_PATHS:
+  - <artifacts/YYYY-MM-DD_<slug>.<ext>>
+- DISPOSITION: delete_on_close | retain_as_reference | promote_to_documentation
+- CLEANUP_TRIGGER: <when artifact cleanup/retention decision is applied>
+
+## Context Management
+- CONTEXT_MANAGEMENT_REQUIRED: true | false
+- CONTEXT_IDS:
+  - CTX-YYYY-MM-DD-<slug> | UNKNOWN
+- CONTEXT_TOPICS:
+  - <topic or question> | UNKNOWN
+- IF_UNKNOWN: UNKNOWN | ask user before implementation | none
+
+## Noting Behavior
+- Note focus: tactical findings, concrete impacts, and single-step continuation.
+- Multiple meaningful comments or authorized documents may hold findings directly; no forced
+  body copy of every finding is required before ordinary continuation.
+- Keep notes append-only; correct history only for factual errors.
+- Promote `UNKNOWN` to `FACT` only with direct evidence pointers.
+
+## Contribution Attribution
+- Ticket/Work Author(s): <actor; contribution kind; scope; artifact revision; evidence>
+- Published By: <observed hosting service/account and receipt; UNKNOWN before publication>
+- Independent Review: <reviewer; exact target revision/scope; verdict/evidence; independence>
+
+## Notes
+- DATETIME: YYYY-MM-DDTHH:MM:SSZ
+  AUTHOR: <full assigned agent name or verified human author>
+  AUTHOR_ROLE: <actual role/function>
+  TYPE:
+    FACT | UNKNOWN | HYPOTHESIS | DECISION | DECISION_REQUEST | PLAN |
+    STRATEGY_DISCUSSION | ASSUMPTION_CHALLENGE | CONFLICT | TRADEOFF |
+    BLOCKER | ALIGNMENT_CHECK | MEASURE | RISK | RAISE
+  CLAIM: <short finding>
+  EVIDENCE:
+  - <path:start_line-end_line>
+  - <path:start_line-end_line>
+  IMPACT: <why this matters>
+  NEXT: <one concrete next action>
+  REREAD: REQUIRED | HELPFUL
+  SCORE_0_TO_10: <0-10 compaction usefulness>
+
+## Context / Handoff Summary
+<One current resume view: scope/outcome; controlling decisions/holds; source/evidence revision;
+completed/remaining criteria; failed/unrun limits; owners; next 1-3 actions and necessary links.>
+Update this view in place. Preserve historical Notes/comments and link unchanged context/full evidence.
+
+## Project-Specific Additions
+<!-- BEGIN USER-DEFINED: project_fields -->
+<!-- END USER-DEFINED: project_fields -->
+
+<!--
+Anything this project needs on every ticket of this kind goes in the region
+above: extra fields, a compliance checklist, a link to a local convention.
+
+The region is yours. An upgrade replaces every other line of this template with
+the new version's text and carries this region across untouched, so a local
+addition here is not a divergence you re-resolve on every upgrade - which is
+what editing the rest of the template would cost you.
+-->
+================================================================================
+END FILE: .github/ISSUE_TEMPLATE/task.md
+================================================================================
+================================================================================
+BEGIN FILE: .github/TICKET_COMMENTS.md
+CONTENT SHA256: 8a0b193358d05b9592829160054a795e57e96e11252cb52d3959cac60528612a
+SOURCE ENCODING: utf-8
+================================================================================
+# Ticket comment formats
+
+GitHub has no repository comment templates: saved replies belong to each account (on github.com, Settings, then
+Saved replies). This page holds the comments Context Compass agents post on this repository's tickets, ready to copy
+into a comment or into your own saved replies. The rules behind them are in
+[issues_backend.md](../context_compass/agent_onboarding/default/general/skills/github/issues_backend.md); where this
+page and that file disagree, that file is right.
+
+Every format opens with an HTML marker that carries the agent's name. Accounts may be shared, so the marker, not
+GitHub's author field, says which agent wrote the comment. Times are ISO-8601 UTC, for example
+`2026-11-28T21:37:05Z`.
+
+## Card
+
+One card per agent per ticket, edited in place: that agent's current state on the ticket. Before it reaches GitHub's
+65,536-character comment limit, start a new card that links the old one.
+
+```text
+<!-- cc-card: <AGENT_NAME> -->
+**Card: <AGENT_NAME>** | role: primary, review or support | updated <ISO-8601 UTC>
+STEP: <what you are doing now>
+FINDINGS: <results not yet promoted, with evidence links>
+NEXT: <one concrete action>
+```
+
+## Events
+
+One comment per event, never edited. To correct an event, post a new one.
+
+### claim
+
+```text
+<!-- cc-event: claim <AGENT_NAME> -->
+**claim** by <AGENT_NAME> | <ISO-8601 UTC>
+ROLE: primary
+```
+
+A `primary` claim is the write lock for the ticket: after posting it, re-read the comments. You hold the ticket only
+when yours is the earliest `primary` claim that no later `release` or `break` names; otherwise post a `release` for
+it. The holder is the only writer of the ticket's body, title and open/closed state. `ROLE: review` and
+`ROLE: support` say what you are doing; any number may be open, and none grants the body.
+
+### release
+
+```text
+<!-- cc-event: release <AGENT_NAME> -->
+**release** by <AGENT_NAME> | <ISO-8601 UTC>
+CLAIM: <the claim comment's URL>
+REASON: <why the claim ends>
+```
+
+Release before a handoff. Closing the issue releases every claim on it.
+
+### break
+
+```text
+<!-- cc-event: break <AGENT_NAME> -->
+**break** by <AGENT_NAME> | <ISO-8601 UTC>
+CLAIM: <the claim comment's URL>
+REASON: <the holder's agent issue is closed or stale, or the owner said so>
+```
+
+Only when the holder's agent issue is closed or stale, or the owner tells you to; then claim normally.
+
+### message and ack
+
+Posted on the recipient's agent issue, `Agent: <AGENT_NAME>`, when the repository's message transport is the
+mailbox. Under a chat transport, messages travel through the chat and the agent issue holds presence only.
+
+```text
+<!-- cc-event: message <AGENT_NAME> -->
+**message** by <AGENT_NAME> | <ISO-8601 UTC>
+TO: <recipient AGENT_NAME>
+FROM: <AGENT_NAME>
+DATETIME: <ISO-8601 UTC>
+TYPE: HANDOFF | NOTICE | QUESTION
+CLAIM: <what the recipient needs to know or do>
+EVIDENCE: <ticket and evidence links>
+ACK_REQUESTED: true | false
+```
+
+The recipient copies what is actionable into its active ticket, then answers with an `ack` (the same fields, with
+`TYPE: ACK` and a `CLAIM` that names the message's URL) and moves its agent issue's promotion stamp past it.
+
+```text
+<!-- cc-event: ack <AGENT_NAME> -->
+**ack** by <AGENT_NAME> | <ISO-8601 UTC>
+TO: <the message's sender>
+FROM: <AGENT_NAME>
+DATETIME: <ISO-8601 UTC>
+TYPE: ACK
+CLAIM: <the message comment's URL>
+EVIDENCE: <where its content went>
+ACK_REQUESTED: false
+```
+
+### artifact
+
+```text
+<!-- cc-event: artifact <AGENT_NAME> -->
+**artifact** by <AGENT_NAME> | <ISO-8601 UTC>
+PATH: <repository path of the artifact>
+TYPE: <what it is: a probe, a run log, a report>
+DISPOSITION: delete_on_close | retain_as_reference | promote_to_documentation
+```
+
+### stale, collision and duplicate
+
+```text
+<!-- cc-event: stale <AGENT_NAME> -->
+**stale** by <AGENT_NAME> | <ISO-8601 UTC>
+REASON: <why>
+LINK: <the affected link>
+```
+
+The same shape for `collision` (a body save that overwrote another edit: link the edit) and `duplicate` (link the
+ticket this one duplicates). issues_backend.md names these fields "REASON and the affected link"; `LINK` is this
+page's name for the second. `stale` goes on an agent issue whose `last_checked` is more than a day old, posted during
+your own check-in; you may then close that agent issue and break its claims with the same reason.
+
+## A finding
+
+Not a marker format: a comment holding one entry in the shape of the ticket templates' `## Notes`, so the holder can
+promote it into the body unchanged. AUTHOR and AUTHOR_ROLE name you and your actual role, not the GitHub account.
+
+```text
+- DATETIME: <ISO-8601 UTC>
+  AUTHOR: <AGENT_NAME, or your own name>
+  AUTHOR_ROLE: <your actual role or function>
+  TYPE:
+    FACT | UNKNOWN | HYPOTHESIS | DECISION | DECISION_REQUEST | PLAN |
+    STRATEGY_DISCUSSION | ASSUMPTION_CHALLENGE | CONFLICT | TRADEOFF |
+    BLOCKER | ALIGNMENT_CHECK | MEASURE | RISK | RAISE
+  CLAIM: <short finding>
+  EVIDENCE:
+  - <path:start_line-end_line>
+  IMPACT: <why this matters>
+  NEXT: <one concrete next action>
+  REREAD: REQUIRED | HELPFUL
+  SCORE_0_TO_10: <0-10 compaction usefulness>
+```
+
+## The holder's body stamp
+
+After promoting cards and events into the body, the holder ends the body with
+
+```text
+<!-- cc-promoted-through: <the last promoted comment's URL> -->
+```
+
+and readers take the body plus every comment after that one.
+================================================================================
+END FILE: .github/TICKET_COMMENTS.md
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/ci_cd/README.md
@@ -7979,7 +8695,7 @@ END FILE: .readthedocs.yaml
 ================================================================================
 ================================================================================
 BEGIN FILE: CONTRIBUTING.md
-CONTENT SHA256: 09c03408c19d95f5089ae71d25ae0d833a3c333f15a69085688db4942a74fd7f
+CONTENT SHA256: 98ad535c07367170c2804c3f45a3b9d9651cfae0c484e16bc5862d684efc41ed
 SOURCE ENCODING: utf-8
 ================================================================================
 # Working on Melder
@@ -8063,6 +8779,22 @@ Use `uv lock` after editing dependency declarations, and `uv lock --upgrade` onl
 refresh of the entire resolution. Review the diff and validate the affected checks before committing
 `pyproject.toml` and `uv.lock`. Keep private indexes, credentials and machine-local dependency paths
 out of the shared lock. `pip install melder` remains the normal package-consumer installation path.
+
+## Filing tickets
+
+Work is tracked in this repository's GitHub Issues as Context Compass tickets, which the agents
+working on Melder read and update. Choose **New issue**, then the template that fits: an **Epic**
+for a large outcome made of several stories, a **Story** for one coherent slice of an epic, or a
+**Task** for a single deliverable. Each template opens the full ticket body with its label set;
+replace the placeholders, or have your agent do it, and keep every heading. A plain bug report or
+question can still be filed as a blank issue.
+
+Agents claim a ticket, report on it and hand it over with the comments in
+[.github/TICKET_COMMENTS.md](.github/TICKET_COMMENTS.md), which you can copy into your own GitHub
+saved replies. The rules behind the format are in
+[issues_backend.md](context_compass/agent_onboarding/default/general/skills/github/issues_backend.md),
+and the canonical templates in [context_compass/templates/](context_compass/templates/). This
+repository is public: everything posted in its issues is public.
 ================================================================================
 END FILE: CONTRIBUTING.md
 ================================================================================
