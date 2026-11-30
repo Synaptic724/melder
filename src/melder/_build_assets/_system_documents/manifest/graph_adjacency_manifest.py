@@ -13,7 +13,7 @@ Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
-BUILT_FOR_VERSION = "0.2.8317"
+BUILT_FOR_VERSION = "0.2.8318"
 NODE_COUNT = 1243
 EDGE_COUNT = 1452
 WHY_COUNT = 988
@@ -3916,7 +3916,7 @@ WHY = {
     ('melder.aether.spellbook.spell.Spell', 'melder.aether.spellbook.spellbook.Spellbook'): 'Spell stores a back-reference to its owning Spellbook for coordination and publication but does not own the Spellbook lifecycle.',
     ('melder.aether.spellbook.spell.Spell', 'melder.utilities.helpers.ulid_factory'): 'Spell uses the internal ulid_factory module when minting its internal runtime identifier.',
     ('melder.aether.spellbook.spell.Spell', 'melder.utilities.synchronization.counter_switch.CounterSwitch'): 'Spell owns the CounterSwitch used to coordinate one-leader publication of its creation context.',
-    ('melder.aether.spellbook.spell.Spell', 'melder.utilities.synchronization.creation_gate.CreationGate'): "Spell keeps the frame controller's gate for its index (dynamic only) so meld doors admit before reading the context; it drops the reference with its factory and never cleans the gate.",
+    ('melder.aether.spellbook.spell.Spell', 'melder.utilities.synchronization.creation_gate.CreationGate'): "Spell keeps the frame controller's gate for its current index (dynamic only; re-pointed when its Spellbook moves it, 0.2.8318) so meld doors admit before reading the context; it drops the reference with its factory and never cleans the gate.",
     ('melder.aether.spellbook.spell.Spell', 'melder.utilities.synchronization.creation_gate_controller.CreationGateController'): 'Spell borrows the frame-owned CreationGateController when configuring its creation-context factory for a conduit owner.',
     ('melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_injection_analysis.SpellInjectionAnalysis', 'melder.utilities.general_base.cleanable.Cleanable'): 'SpellInjectionAnalysis inherits the explicit cleanup lifecycle from Cleanable.',
     ('melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_occurrence_contract_analysis.SpellOccurrenceContractAnalysis', 'melder.utilities.general_base.cleanable.Cleanable'): 'SpellOccurrenceContractAnalysis inherits the explicit cleanup lifecycle from Cleanable.',

@@ -392,13 +392,34 @@ def test_register_conduit_spells_duplicate_raises(frame):
 
 
 def test_unregister_conduit_spells_discards(frame):
-    """unregister_conduit_spells removes the given indexes; no-op when absent."""
+    """
+    unregister_conduit_spells drops the root's whole entry - its index set and its link to the Book's spell ids -
+    whatever the set still holds (the root-lifetime verb since 0.2.8318); no-op when absent.
+    """
     si = MagicMock(spec=SpellIndex)
     frame._spell_registry = {"c1": {si}}
-    frame.unregister_conduit_spells("c1", {si})
+    frame._selected_spell_registry = {"c1": {"v1"}}
+    frame.unregister_conduit_spells("c1")
     assert "c1" not in frame._spell_registry
+    assert "c1" not in frame._selected_spell_registry
     # Absent conduit is a no-op (no raise).
-    frame.unregister_conduit_spells("missing", {si})
+    frame.unregister_conduit_spells("missing")
+
+
+def test_unregister_spell_index_keeps_the_root_link_when_the_set_empties(frame):
+    """
+    Taking a root's last index out leaves the root's entry and its link to the Book's spell ids, so the frame's
+    readers still see the ids the Book binds afterwards (C1 of #209, 0.2.8318).
+    """
+    si = MagicMock(spec=SpellIndex)
+    spell_ids = {"v1"}
+    frame._spell_registry = {"c1": {si}}
+    frame._selected_spell_registry = {"c1": spell_ids}
+    frame.unregister_spell_index("c1", si)
+    assert frame._spell_registry["c1"] == set()
+    assert frame._selected_spell_registry["c1"] is spell_ids
+    spell_ids.add("v2")
+    assert frame.has_spell("v2")
 
 
 def test_register_spell_index_creates_set(frame):

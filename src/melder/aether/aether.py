@@ -2717,15 +2717,28 @@ class Aether(Cleanable):
         # refresh happen atomically under frame._lock (no direct dict poking).
         frame.register_conduit_spells(conduit_id, spell_set, spell_ids)
 
-    def _remove_spells_from_aether(self, conduit_id: str, spell_set: set[SpellIndex],
-                                   aetheric_frame_name: str = "default") -> None:
+    def _remove_spells_from_aether(self, conduit_id: str, aetheric_frame_name: str = "default") -> None:
         """
-        Unregisters a set of SpellIndex objects for a conduit and refreshes version registry.
+        Drop a root conduit's whole entry from its frame's spell registry at the root's teardown.
+
+        Contract:
+            - Forwards to `AethericFrame.unregister_conduit_spells`, which pops the root's SpellIndex set and its
+              link to the Book's spell ids together; a no-op for a root the frame holds no entry for.
+            - The root's teardown is the only caller (`Spellbook._unregister_conduit_spells_from_aether`). One
+              index leaves through `_remove_single_spell_index`, which keeps the link. Until 0.2.8318 this took
+              a set of indexes and the removal of a Book's last spell came here too, dropping the link
+              (spell_cleanup_route_2026_11_30).
 
         Args:
-            conduit_id (str): The id of the owning conduit.
-            spell_set (Set[SpellIndex]): The set of SpellIndex objects to unregister.
+            conduit_id (str): The id of the root conduit being torn down.
             aetheric_frame_name (str): The name of the frame.
+
+        Raises:
+            RuntimeError: If the Aether or the frame has been cleaned.
+            ValueError: If the named frame does not exist.
+
+        Returns:
+            None.
         """
         self.check_cleaned()
 
@@ -2737,8 +2750,8 @@ class Aether(Cleanable):
         else:
             frame = self._ensure_default_frame()
 
-        # Frame-owned + lock-serialized: removal + version refresh atomically.
-        frame.unregister_conduit_spells(conduit_id, spell_set)
+        # Frame-owned + lock-serialized: the entry and its link leave together.
+        frame.unregister_conduit_spells(conduit_id)
 
 
     def _register_single_spell_index(self, conduit_id: str, spell_index: SpellIndex,

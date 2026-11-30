@@ -298,7 +298,7 @@ def test_removing_a_spell_in_one_frame_keeps_the_other_frames_custody(cache_root
     crystallizer = _activate_crystallizer()
     book_a, _conduit_a, tenant_id = _tenant_book("tenant_a", TenantService, "root_a")
     _tenant_book("tenant_b", TenantService, "root_b")
-    book_a.cleanup_and_remove_spell(tenant_id)
+    book_a.cleanup_spell(spell=book_a.find_spell_by_spell_id(tenant_id))
 
     assert crystallizer.describe_profile()["spell_crystal_count"] == 1
     assert crystallizer.get_spell_crystal(tenant_id, frame_name="tenant_b").frame_name == "tenant_b"

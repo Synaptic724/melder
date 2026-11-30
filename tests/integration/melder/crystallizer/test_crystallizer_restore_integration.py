@@ -399,7 +399,7 @@ def test_removed_spell_stays_removed_after_restore(cache_root):
         binding_name="doomed",
     )
     book.conjure(dynamic=True, name="root")
-    book.cleanup_and_remove_spell(doomed_id)
+    book.cleanup_spell(spell=book.find_spell_by_spell_id(doomed_id))
     checkpoint_id = crystallizer.create_checkpoint()
     crystallizer.flush_checkpoint(checkpoint_id)
 

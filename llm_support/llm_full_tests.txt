@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 6f9bcb54a84c26f9e6cf5a7fb311898f9de771c9d62becd48775354ee069d134
-FILE COUNT: 1225
+SOURCE FINGERPRINT: beb22a13a43f820aae1e91f2dcd8526a098047a1476833e02cf61e9acfde36d4
+FILE COUNT: 1226
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -8559,7 +8559,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_creations
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_fast_meld_door.py
-CONTENT SHA256: fc9eda360d9c2b8c9a20d5c1b1b73cb8e270d3bbb7d8cd5424ffa6416ab2bc50
+CONTENT SHA256: 40cc3abac10fbe751bd082b11b0a25378d30e9c9bd96b1a51661574342ec0ea8
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -10022,15 +10022,18 @@ def test_component_fast_door_existing_object_removed_spell_fails_like_the_full_l
     Purpose:
         Verify a removed existing-object spell is never served from a stale entry.
     Contract:
-        - After `cleanup_and_remove_spell`, a meld with the old entry still in
+        - After the spell's removal, a meld with the old entry still in
           the registry raises the same exception type and message as the full
           lane with the entry removed; the bound object is not returned.
+        - The conduit is automatic: an automatic frame retires no spell one at a time since 0.2.8318 (every cleanup door
+          refuses it), so the removal here is the Book's private retirement step; the door's guard
+          stays its own contract.
     """
     spellbook, spell_id, conduit, existing = _bind_existing_and_conjure()
     try:
         assert conduit.meld(spell_id=spell_id) is existing
         assert spell_id in conduit._meld._fast_meld_doors
-        spellbook.cleanup_and_remove_spell(spell_id)
+        spellbook._cleanup_and_remove_spell(spell_id)
         with pytest.raises(Exception) as stale_entry:
             conduit.meld(spell_id=spell_id)
         conduit._meld._fast_meld_doors.pop(spell_id, None)
@@ -10348,7 +10351,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_injected_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_input_fast_door.py
-CONTENT SHA256: 0736a3328745347c6f6f84afd8afa6823d94dfcd3fd06c79112ee838db199f52
+CONTENT SHA256: e74e6991974f18b64fe68f5249d5eb00bc6b906a7a565abc51ad2a31fcc269f8
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import List, Optional
@@ -10965,8 +10968,11 @@ def test_removed_spell_is_not_served_from_a_stale_name_entry() -> None:
     Purpose:
         Verify a removed spell's stale name entry misses and the meld fails exactly like the full lane.
     Contract:
-        - After `cleanup_and_remove_spell`, a name meld with the stale entry still present raises the
+        - After the spell's removal, a name meld with the stale entry still present raises the
           same exception type and message as the full lane with the entry removed.
+        - The world is automatic: an automatic frame retires no spell one at a time since 0.2.8318 (every cleanup door
+          refuses it), so the removal here is the Book's private retirement step; the door's guard
+          stays its own contract.
     """
     spellbook = _make_spellbook()
     spell_id = spellbook.bind(spell=PerConduitService, existence=Existence.unique_per_conduit)
@@ -10974,7 +10980,7 @@ def test_removed_spell_is_not_served_from_a_stale_name_entry() -> None:
     try:
         conduit.meld("PerConduitService")
         assert "PerConduitService" in conduit._meld._fast_input_doors
-        spellbook.cleanup_and_remove_spell(spell_id)
+        spellbook._cleanup_and_remove_spell(spell_id)
         with pytest.raises(Exception) as stale_entry:
             conduit.meld("PerConduitService")
         conduit._meld._fast_input_doors.pop("PerConduitService", None)
@@ -10992,7 +10998,9 @@ def test_removed_name_cannot_be_rebound_after_conjure_in_an_automatic_world() ->
         Pin the posture wall the name registry relies on: in an automatic world a key never comes to
         resolve to a different spell after conjure.
     Contract:
-        - After `cleanup_and_remove_spell`, `meld("svc")` raises the door's KeyError (the stale entry
+        - After the spell's removal - the Book's private retirement step, since every cleanup door refuses
+          an automatic world since 0.2.8318, which keeps the wall higher still - `meld("svc")` raises the
+          door's KeyError (the stale entry
           missed; nothing is served) and a bind under the same spellframe is refused by the frame
           posture, so no second holder of that name can exist in this world.
     """
@@ -11001,7 +11009,7 @@ def test_removed_name_cannot_be_rebound_after_conjure_in_an_automatic_world() ->
     conduit = spellbook.conjure(name="root")
     try:
         assert type(conduit.meld("svc")) is SharedService
-        spellbook.cleanup_and_remove_spell(old_id)
+        spellbook._cleanup_and_remove_spell(old_id)
         with pytest.raises(KeyError):
             conduit.meld("svc")
         with pytest.raises(RuntimeError, match="disabled after conjure"):
@@ -48392,7 +48400,7 @@ END FILE: tests/component/melder/spellbook/spell_crafter/spell_requirements_find
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/spell_crafter/symbolic_graph/test_spellbook_component_symbolic_graph.py
-CONTENT SHA256: df43e3194cbe4662fa756f6e480cc9973aa846658c214ec12c262c96e301c6b9
+CONTENT SHA256: 01df3309f47609f3b2db4e3830ec59750141d303857278a607d91c0d4b98e4ac
 SOURCE ENCODING: utf-8
 ================================================================================
 import pytest
@@ -48519,7 +48527,10 @@ def test_component_symbolic_graph_cleans_after_spell_cleanup() -> None:
         assert deps
         dependency = deps[0]
 
-        spell.cleanup()
+        # Since 0.2.8318 an automatic frame retires no spell one at a time: every cleanup door refuses it
+        # (the owner's decision, 2026-11-30), so this automatic Book's spell is cleaned the way such a frame
+        # cleans it: with its Book.
+        spellbook.cleanup()
 
         with pytest.raises(AttributeError):
             _ = spell.symbolic_graph
@@ -64238,25 +64249,27 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_contracts.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_direct_spell_cleanup_lock_order.py
-CONTENT SHA256: 35cecfe2c3ff452727b77b9b329cbe6cc3a5ab20ba9674595b533e29a6765a18
+CONTENT SHA256: ae246519c5b416a69a1e06a45438a28e515713ced023979dc2b7ed173a0cbd88
 SOURCE ENCODING: utf-8
 ================================================================================
 """
-Component tests: a direct `Spell.cleanup()` against Book teardown, conjure and a second direct cleanup, and
-`Spellbook.cleanup_and_remove_spell` against a Book torn down while it waits (direct_spell_cleanup_lock_order,
-0.2.8233).
+Component tests: a direct `Spell.cleanup()` against Book teardown, conjure and a second direct cleanup, and the
+Book's removal calls against a Book torn down while they wait (direct_spell_cleanup_lock_order, 0.2.8233;
+spell_cleanup_route_2026_11_30, 0.2.8318).
 
-- A direct `Spell.cleanup()` of a live spell held the spell lock while `cleanup_and_remove_spell` took the Book lock,
-  frame locks and the Nexus record. Book teardown (`Spellbook._cleanup_spells`, reached from root and frame teardown)
-  and conjure's ownership stamping (`define_conduit_into_spells`) take the spell lock under the Book lock, so the two
-  hung each other. The removal now runs outside the spell lock, serialized per spell by its removal lock.
-- `cleanup_and_remove_spell` checked the Book before taking its lock and read the id maps under it, so a call that
-  waited while the Book was torn down failed with AttributeError. It now re-checks under the lock.
+- A direct `Spell.cleanup()` of a live spell held the spell lock while the Book removal took the Book lock, frame
+  locks and the Nexus record. Book teardown (`Spellbook._cleanup_spells`, reached from root and frame teardown) and
+  conjure's ownership stamping (`define_conduit_into_spells`) take the spell lock under the Book lock, so the two hung
+  each other. The removal now runs outside the spell lock, serialized per spell by its removal lock.
+- The Book's removal calls checked the Book before taking its lock and read its maps under it, so a call that waited
+  while the Book was torn down failed with AttributeError. `_cleanup_and_remove_spell` (until 0.2.8318 the public
+  `cleanup_and_remove_spell`) re-checks under the lock since 0.2.8233; since 0.2.8318 a direct cleanup goes through
+  `Spellbook.cleanup_spell`, which re-checks under the lock too, as `_dispose_spell` does for the conduit's door.
 
-Each interleaving parks the removing thread in the Book's own cleaned check, the first thing
-`cleanup_and_remove_spell` runs - after the real check, so nothing is skipped - and drives the other operation through
-its public call. Where the old lock order would hang, the test reads whether the parked thread holds the spell lock
-first and fails there without starting the other operation, so a regression fails instead of hanging the run.
+Each interleaving parks the removing thread in the Book's own cleaned check, the first thing the Book call it makes
+runs - after the real check, so nothing is skipped - and drives the other operation through its public call. Where
+the old lock order would hang, the test reads whether the parked thread holds the spell lock first and fails there
+without starting the other operation, so a regression fails instead of hanging the run.
 """
 
 import threading
@@ -64350,8 +64363,9 @@ def _run_on_other_thread(work: Callable[[], None]) -> None:
 
 class _ParkedRemoval:
     """
-    A removal running on a daemon thread, parked in the Book's cleaned check - the first statement of
-    `Spellbook.cleanup_and_remove_spell` - with what it held there recorded.
+    A removal running on a daemon thread, parked in the Book's cleaned check - the first statement of the Book call
+    the removal makes (`Spellbook.cleanup_spell` for a direct `Spell.cleanup()`, `Spellbook._dispose_spell` for the
+    conduit's `cleanup_spell`) - with what it held there recorded.
 
     Attributes:
         spell_lock_held (bool): Whether the parked thread held the spell's lock at the parking point.
@@ -64507,6 +64521,7 @@ def test_two_direct_cleanups_of_one_spell_run_the_book_removal_once(monkeypatch:
     the removal runs once, neither call raises, and the spell ends cleaned and gone from the Book. This held before
     0.2.8233 through the spell lock and holds now through the removal lock. The second call is given a bounded half
     second to show it is not waiting; one that started late would only make this test pass vacuously, never fail.
+    Since 0.2.8318 the Book removal a direct cleanup makes is `Spellbook.cleanup_spell`.
     """
     book = _make_book()
     spell_id = _bind(book, _Doomed, "doomed")
@@ -64514,16 +64529,16 @@ def test_two_direct_cleanups_of_one_spell_run_the_book_removal_once(monkeypatch:
     spell = book.find_spell_by_spell_id(spell_id)
     entries: List[str] = []
     first_inside, release = threading.Event(), threading.Event()
-    real_remove = Spellbook.cleanup_and_remove_spell
+    real_cleanup_spell = Spellbook.cleanup_spell
 
-    def counting(self: Spellbook, target: object) -> None:
+    def counting(self: Spellbook, *, spell: Spell) -> None:
         entries.append(threading.current_thread().name)
         if len(entries) == 1:
             first_inside.set()
             assert release.wait(timeout=30)
-        return real_remove(self, target)
+        return real_cleanup_spell(self, spell=spell)
 
-    monkeypatch.setattr(Spellbook, "cleanup_and_remove_spell", counting)
+    monkeypatch.setattr(Spellbook, "cleanup_spell", counting)
     outcomes: Dict[str, BaseException] = {}
 
     def run(label: str) -> None:
@@ -64555,16 +64570,16 @@ def test_cleanup_and_remove_spell_that_waited_through_a_book_teardown_returns_fo
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
-    `cleanup_and_remove_spell(spell)` passes the Book's cleaned check, then the root is torn down before it takes the
-    Book lock: the teardown cleaned the spell, so the call returns. Before 0.2.8233 it read the deleted id maps and
-    raised AttributeError.
+    `_cleanup_and_remove_spell(spell)` passes the Book's cleaned check, then the root is torn down before it takes
+    the Book lock: the teardown cleaned the spell, so the call returns. Before 0.2.8233 it read the deleted id maps
+    and raised AttributeError. (The public `cleanup_and_remove_spell` until 0.2.8318.)
     """
     book = _make_book()
     spell_id = _bind(book, _Doomed, "doomed")
     root = book.conjure(dynamic=True, name="owner")
     spell = book.find_spell_by_spell_id(spell_id)
 
-    parked = _ParkedRemoval(monkeypatch, book, spell, lambda: book.cleanup_and_remove_spell(spell))
+    parked = _ParkedRemoval(monkeypatch, book, spell, lambda: book._cleanup_and_remove_spell(spell))
     _run_on_other_thread(root.cleanup)
     outcome = parked.finish()
 
@@ -64576,21 +64591,71 @@ def test_cleanup_and_remove_spell_by_id_that_waited_through_a_book_teardown_rais
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
-    `cleanup_and_remove_spell(spell_id)` passes the Book's cleaned check, then the root is torn down before it takes
+    `_cleanup_and_remove_spell(spell_id)` passes the Book's cleaned check, then the root is torn down before it takes
     the Book lock: an id names no Spell the teardown can be seen to have cleaned, so the call raises the cleaned-Book
-    RuntimeError a call made after the teardown raises. Before 0.2.8233 it raised AttributeError.
+    RuntimeError a call made after the teardown raises. Before 0.2.8233 it raised AttributeError. (The public
+    `cleanup_and_remove_spell` until 0.2.8318.)
     """
     book = _make_book()
     spell_id = _bind(book, _Doomed, "doomed")
     root = book.conjure(dynamic=True, name="owner")
     spell = book.find_spell_by_spell_id(spell_id)
 
-    parked = _ParkedRemoval(monkeypatch, book, spell, lambda: book.cleanup_and_remove_spell(spell_id))
+    parked = _ParkedRemoval(monkeypatch, book, spell, lambda: book._cleanup_and_remove_spell(spell_id))
     _run_on_other_thread(root.cleanup)
     outcome = parked.finish()
 
     assert isinstance(outcome.get("error"), RuntimeError), outcome.get("error")
     assert "Spellbook has already been cleaned" in str(outcome["error"])
+
+
+def test_conduit_cleanup_spell_that_waited_through_its_roots_teardown_returns_for_the_spell_it_cleaned(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    The root's `cleanup_spell` reaches the Book's `_dispose_spell` and passes its cleaned check, then the root is torn
+    down before the disposal takes the Book lock: the teardown cleaned the spell, so the call returns. Until 0.2.8318
+    the disposal read the deleted in-flight set and raised AttributeError.
+    """
+    book = _make_book()
+    spell_id = _bind(book, _Doomed, "doomed")
+    root = book.conjure(dynamic=True, name="owner")
+    spell = book.find_spell_by_spell_id(spell_id)
+
+    parked = _ParkedRemoval(monkeypatch, book, spell, lambda: root.cleanup_spell(spell=spell))
+    _run_on_other_thread(root.cleanup)
+    outcome = parked.finish()
+
+    assert "error" not in outcome, outcome.get("error")
+    assert spell._cleaned is True
+
+
+def test_spellbook_cleanup_spell_that_waited_through_a_teardown_raises_for_a_spell_it_did_not_clean(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    `Spellbook.cleanup_spell` passes the Book's cleaned check, then the root is torn down before it takes the Book
+    lock: the spell is another Book's, so the teardown did not clean it, and the call raises the cleaned-Book
+    RuntimeError a call made after the teardown raises. Until 0.2.8318 it read the deleted conduit reference and
+    raised AttributeError.
+    """
+    book = _make_book()
+    _bind(book, _Doomed, "doomed")
+    root = book.conjure(dynamic=True, name="owner")
+    other_book = _make_book()
+    keeper_id = _bind(other_book, _Keeper, "keeper")
+    other_spell = other_book.find_spell_by_spell_id(keeper_id)
+
+    try:
+        parked = _ParkedRemoval(monkeypatch, book, other_spell, lambda: book.cleanup_spell(spell=other_spell))
+        _run_on_other_thread(root.cleanup)
+        outcome = parked.finish()
+
+        assert isinstance(outcome.get("error"), RuntimeError), outcome.get("error")
+        assert "Spellbook has already been cleaned" in str(outcome["error"])
+        assert other_spell._cleaned is False
+    finally:
+        other_book.cleanup()
 ================================================================================
 END FILE: tests/component/melder/spellbook/test_spellbook_component_direct_spell_cleanup_lock_order.py
 ================================================================================
@@ -68586,7 +68651,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_resolvable_r
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_signature_release_on_removal.py
-CONTENT SHA256: 1aa3872940f18eafda83f81f6b19a03a80f7fa7ec63cc38adc80c3bbd805cb90
+CONTENT SHA256: 9699e247e01e7fed35916ba30af539b5b922f3561734e2343a7899eebb63d399
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -68607,6 +68672,13 @@ ACTIVE spells - and an active spell always holds its signature.
 
 No conjure here on purpose. `claim_lookup` runs at BIND, so the signature exists
 before any Conduit does, and the defect is reachable without one.
+
+Since 0.2.8318 (spell_cleanup_route_2026_11_30) the method is the private step
+`_cleanup_and_remove_spell` of the spell-cleanup route and the release runs in
+`_destroy_spell_index`, which ends every lineage; these tests remove the spell
+through the route's public door, `cleanup_spell`, in a dynamic frame - the only
+posture that retires a single spell (an automatic frame's spells go only with
+their Book).
 """
 
 from typing import Any, Protocol
@@ -68652,12 +68724,14 @@ def reset_aether_singleton_for_signature_release() -> None:
     Conduit._aether = aether
 
 
-def _book(frame_name: str) -> Spellbook:
+def _book(frame_name: str, dynamic: bool = False) -> Spellbook:
     """
     Purpose:
         Build a Spellbook on a named frame for component use.
     Args:
         frame_name: The aetheric frame to bind into.
+        dynamic: Put the frame in the dynamic posture, the only one that retires a single spell since
+            0.2.8318 (an automatic frame's spells go only with their Book).
     Returns:
         Spellbook: A configured Spellbook.
     """
@@ -68665,6 +68739,10 @@ def _book(frame_name: str) -> Spellbook:
     spellbook.get_configuration().set_property(
         "phase_scheduler_workers_per_spellbook", 1
     )
+    if dynamic:
+        spellbook.configure_aether_frame(
+            system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+        )
     return spellbook
 
 
@@ -68683,7 +68761,7 @@ def test_component_removing_a_spell_releases_its_framewide_signature() -> None:
     Raises:
         AssertionError: If the signature survives its spell.
     """
-    book = _book("signature-release")
+    book = _book("signature-release", dynamic=True)
     book.bind(
         spell=SignatureServiceA,
         spellframe=ISignatureFrame,
@@ -68696,10 +68774,10 @@ def test_component_removing_a_spell_releases_its_framewide_signature() -> None:
         "precondition failed: an active bind must claim a framewide signature"
     )
 
-    book.cleanup_and_remove_spell(spell_a_id)
+    book.cleanup_spell(spell=book.find_spell_by_spell_id(spell_a_id))
 
     assert frame.has_lookup_spell_id(spell_a_id) is False, (
-        "SIGNATURE LEAKED. cleanup_and_remove_spell destroyed the spell but the "
+        "SIGNATURE LEAKED. cleanup_spell destroyed the spell but the "
         "frame's LookupContainer still maps its signature to the dead spell_id. "
         "It pops the Spellbook's LOCAL _lookup_spells map only; the framewide "
         "release must go through the frame."
@@ -68724,7 +68802,7 @@ def test_component_signature_is_rebindable_after_its_spell_is_removed() -> None:
     Raises:
         AssertionError: If the rebind is refused.
     """
-    book = _book("signature-rebind")
+    book = _book("signature-rebind", dynamic=True)
     book.bind(
         spell=SignatureServiceA,
         spellframe=ISignatureFrame,
@@ -68732,7 +68810,7 @@ def test_component_signature_is_rebindable_after_its_spell_is_removed() -> None:
     )
     spell_a_id: str = next(iter(book._spells_by_id))
 
-    book.cleanup_and_remove_spell(spell_a_id)
+    book.cleanup_spell(spell=book.find_spell_by_spell_id(spell_a_id))
 
     # The whole point: this must not raise.
     book.bind(
@@ -68788,7 +68866,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_signature_re
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spell.py
-CONTENT SHA256: a7afa9fc8d61632857ed8853aaaaec905338323fc94aefd79e58e466d4c2f19a
+CONTENT SHA256: 54f7d058eb8771c45bafc1ade9eff8559a62f4fcc7b44dc4224529dceb5642da
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Optional
@@ -69092,17 +69170,23 @@ def test_component_spell_mutation_override_updates_real_system_state() -> None:
 def test_component_spell_cleanup_delegates_to_spellbook_removal_path() -> None:
     """
     Purpose:
-        Validate `Spell.cleanup()` routes through the Spellbook single-spell removal path.
+        Validate `Spell.cleanup()` routes through the Spellbook's spell-cleanup route
+        (`Spellbook.cleanup_spell`, since 0.2.8318).
     Contract:
         - A normal external `spell.cleanup()` call removes the spell from the
           owning Spellbook pools/maps.
         - The spell is cleaned as the final step of that flow.
+        - The frame is dynamic: an automatic frame retires no spell one at a time
+          (the owner's decision, 2026-11-30), so there the call is refused.
     Returns:
         None.
     Raises:
         AssertionError: If the spell remains reachable from the Spellbook.
     """
     spellbook = _make_spellbook()
+    spellbook.configure_aether_frame(
+        system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+    )
     spell_id = spellbook.bind(
         spell=BasicService,
         existence=Existence.unique,
@@ -69123,6 +69207,690 @@ def test_component_spell_cleanup_delegates_to_spellbook_removal_path() -> None:
 
 ================================================================================
 END FILE: tests/component/melder/spellbook/test_spellbook_component_spell.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py
+CONTENT SHA256: dab4e7b0586e33875e8f7a0917c421c04ce8f739a75dff9bc0e4605315df00c6
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component tests: one clean route retires a spell (spell_cleanup_route_2026_11_30, 0.2.8318; #343, items C1-C3 of
+#209).
+
+`Conduit.cleanup_spell` is the agents' way in and `Spellbook.cleanup_spell` the Book's, through the root conduit once
+the Book is conjured; a direct `Spell.cleanup()` enters the same route. Every lineage end - the last version of an
+index retired, active or parked, or an index a fold or a move emptied - runs `Spellbook._destroy_spell_index`.
+
+- C1: the frame keeps its live link to a Book's spell ids from conjure to the root's teardown. Through 0.2.8317 the
+  removal of a Book's last spell dropped the link, so the spell ids the Book bound afterwards were invisible to every
+  duplicate check that reads it: another Book's bind in the same frame, a Book's bind in another frame under
+  process-wide spell ids, and a second Book's conjure. The root's teardown now drops the root's whole frame entry,
+  which it left behind when the Book listed no index.
+- C2: an index that ends takes its creation gate with it. Through 0.2.8317 a gate stayed in the frame controller's
+  registry for every index that a `cleanup_spell`, a post-conjure `bind_inactive`'s fold or an index move ended.
+- C3: a version moved between indexes is admitted on its new index's gate. Through 0.2.8317 a version kept the gate
+  of the index its owner stamp found, so a staged, merged or split version notched active was admitted on a gate the
+  rest of its index did not use.
+- The route: a direct `Spell.cleanup()` is `cleanup_spell`. Through 0.2.8317 it released no contract, left
+  index-link borrowers subscribed to a destroyed index, refused a parked version, and refused with texts of its own.
+- The posture (the owner's decisions, 2026-11-30): a spell is retired one at a time only in a dynamic frame and only
+  where a spell can be bound. An automatic frame, and a dynamic one that refuses binding (`disable_bind`, or
+  `disable_all_transactions_after_conjure` once conjured), keep their spells until their Book goes - its cleanup, or
+  the root conduit's teardown - so every way in refuses them and nothing changes. Through 0.2.8317 a direct
+  `Spell.cleanup()` removed such a frame's spell, `cleanup_spell` refused an automatic frame's only at the
+  invalidation, and the bind flags did not apply.
+
+The registry reads (`_spell_registry`, `_selected_spell_registry`, `_spell_index_creation_gates`) are the state under
+test: a leaked frame entry or gate has no other observable effect.
+"""
+
+import re
+from concurrent.futures import ThreadPoolExecutor, wait
+from typing import Callable, Iterator, List, Optional, Set, Tuple
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.bind.spell_index import SpellIndex
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spell import Spell
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.synchronization.creation_gate import CreationGate
+
+from tests._frame_posture_test_support import (
+    apply_automatic_defaults_for_spellbook_configuration,
+    apply_dynamic_defaults_for_spellbook_configuration,
+)
+
+
+class _First:
+    """The only spell of the Book a test empties."""
+
+
+class _Second:
+    """Bound by the emptied Book after its last spell went, then by another Book."""
+
+
+class _ServiceA:
+    """An index's active version, bound under spellframe 'service' and binding name 'a'."""
+
+
+class _ServiceB:
+    """A version staged on `_ServiceA`'s index, under the same binding."""
+
+
+class _Solo:
+    """The sole member of its own index."""
+
+
+@pytest.fixture(autouse=True)
+def reset_aether_singleton_for_spell_cleanup_route() -> Iterator[None]:
+    """
+    Purpose:
+        Give each test a clean Aether singleton and frame registry.
+    Returns:
+        Iterator[None]: Control returns to the test between the two resets.
+    """
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+    yield
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+def _make_book(frame: str = "default", dynamic: bool = True) -> Spellbook:
+    """
+    Purpose:
+        A Spellbook of `frame` in the dynamic (or the automatic) posture, with one phase worker.
+    Args:
+        frame (str): The aetheric frame the Book belongs to.
+        dynamic (bool): True for the dynamic posture, False for the automatic one.
+    Returns:
+        Spellbook: The new, unconjured Book.
+    """
+    configuration = SpellbookConfiguration(frame)
+    if dynamic:
+        apply_dynamic_defaults_for_spellbook_configuration(configuration)
+    else:
+        apply_automatic_defaults_for_spellbook_configuration(configuration)
+    configuration.set_property("phase_scheduler_workers_per_spellbook", 1)
+    return Spellbook(aetheric_frame=frame, configuration=configuration)
+
+
+def _frame(name: str) -> AethericFrame:
+    """
+    Purpose:
+        The live frame registered under `name`.
+    Args:
+        name (str): The frame name.
+    Returns:
+        AethericFrame: The frame.
+    """
+    return Spellbook._aether._aetheric_frames[name]
+
+
+def _retire(book: Spellbook, root: Conduit, spell: Spell, door: str) -> None:
+    """
+    Purpose:
+        Retire `spell` through one of the route's three ways in.
+    Args:
+        book (Spellbook): The owning Book.
+        root (Conduit): The Book's root conduit.
+        spell (Spell): The version to retire.
+        door (str): "conduit" for `Conduit.cleanup_spell`, "book" for `Spellbook.cleanup_spell`, "direct" for a
+            direct `Spell.cleanup()`.
+    Returns:
+        None.
+    """
+    if door == "conduit":
+        root.cleanup_spell(spell=spell)
+    elif door == "book":
+        book.cleanup_spell(spell=spell)
+    else:
+        spell.cleanup()
+
+
+def _service_world() -> Tuple[Spellbook, Conduit, SpellIndex, str]:
+    """
+    Purpose:
+        A conjured Book whose only index holds `_ServiceA`, active.
+    Returns:
+        Tuple[Spellbook, Conduit, SpellIndex, str]: The Book, its root conduit, the index and `_ServiceA`'s spell_id.
+    """
+    book = _make_book()
+    id_a = book.bind(
+        spell=_ServiceA, existence=Existence.many, permissions="create", spellframe="service", binding_name="a",
+    )
+    root = book.conjure(dynamic=True, name="services")
+    return book, root, book.find_spell_by_spell_id(id_a).spell_index, id_a
+
+
+def _stage_b(root: Conduit, index: SpellIndex) -> str:
+    """
+    Purpose:
+        Stage `_ServiceB` on `index` after conjure: bound on an index of its own, stamped there, folded onto `index`.
+    Args:
+        root (Conduit): The Book's root conduit.
+        index (SpellIndex): `_ServiceA`'s index.
+    Returns:
+        str: `_ServiceB`'s spell_id.
+    """
+    return root.bind_inactive(
+        spell=_ServiceB, spell_index=index, existence=Existence.many, permissions="create", spellframe="service",
+        binding_name="a",
+    )
+
+
+def _gate_ids(root: Conduit) -> Set[str]:
+    """
+    Purpose:
+        The index ids the frame's creation-gate controller holds a spell-index gate under.
+    Args:
+        root (Conduit): A root conduit of the frame.
+    Returns:
+        Set[str]: The registered index ids.
+    """
+    return set(root._creation_gate_controller._spell_index_creation_gates)
+
+
+def _assert_meld_waits_for(gate: Optional[CreationGate], meld: Callable[[], object]) -> None:
+    """
+    Purpose:
+        Prove a meld is admitted on `gate`: with the gate closed the meld waits, and it completes once it reopens.
+    Contract:
+        - One meld runs first with the gate open, so the version's context is built and the timed meld is a warm one
+          that would return at once if it did not wait at this gate.
+        - The timed meld runs on a worker thread; its result is read through the future, so a meld that failed
+          raises its own error here, and one that never finishes raises TimeoutError.
+    Args:
+        gate (Optional[CreationGate]): The gate registered under the version's current index id.
+        meld (Callable[[], object]): The meld of the version.
+    Raises:
+        AssertionError: When no gate is registered, or the meld did not wait.
+        TimeoutError: When the meld does not finish within 30 seconds of the gate reopening.
+        Exception: Whatever the meld raises.
+    """
+    assert gate is not None, "no creation gate is registered under the version's index"
+    meld()
+    executor = ThreadPoolExecutor(max_workers=1)
+    try:
+        gate.close()
+        pending = executor.submit(meld)
+        _finished, unfinished = wait([pending], timeout=0.5)
+        gate.open()
+        pending.result(timeout=30)
+    finally:
+        executor.shutdown(wait=False)
+    assert unfinished, "the meld did not wait at its index's closed gate: the version is admitted on another gate"
+
+
+def _lender_world() -> Tuple[Spellbook, Spellbook, Conduit, Conduit, str, str, str]:
+    """
+    Purpose:
+        A lender with `_ServiceA` active and `_ServiceB` parked on its index and `_Solo` alone in its own index, and a
+        borrower linked to it with nothing contracted yet.
+    Returns:
+        Tuple: (lender_book, borrower_book, lender, borrower, id_a, id_b, id_solo).
+    """
+    lender_book = _make_book()
+    borrower_book = _make_book()
+    id_a = lender_book.bind(
+        spell=_ServiceA, existence=Existence.unique, permissions="create", spellframe="service", binding_name="a",
+    )
+    id_solo = lender_book.bind(spell=_Solo, existence=Existence.unique, permissions="create", binding_name="solo")
+    lender = lender_book.conjure(dynamic=True, name="lender")
+    borrower = borrower_book.conjure(dynamic=True, name="borrower")
+    index = lender_book.find_spell_by_spell_id(id_a).spell_index
+    id_b = lender.bind_inactive(
+        spell=_ServiceB, spell_index=index, existence=Existence.unique, permissions="create", spellframe="service",
+        binding_name="a",
+    )
+    lender.link(borrower)
+    return lender_book, borrower_book, lender, borrower, id_a, id_b, id_solo
+
+
+def _link_index_of(lender_book: Spellbook, lender: Conduit, borrower: Conduit, spell_id: str) -> str:
+    """
+    Purpose:
+        The borrower contracts the whole index of `spell_id`.
+    Returns:
+        str: The index's id.
+    """
+    index = lender_book.find_spell_by_spell_id(spell_id).spell_index
+    with borrower.transaction("link", conduits=[borrower, lender]):
+        assert borrower.add_index_to_contract(index=index, conduit=lender, permissions="create")
+    return index.id
+
+
+def _grant(lender_book: Spellbook, lender: Conduit, borrower: Conduit, spell_id: str) -> None:
+    """
+    Purpose:
+        The borrower contracts one active version by its Spell (a version grant).
+    Returns:
+        None.
+    """
+    spell = lender_book.find_spell_by_spell_id(spell_id)
+    with borrower.transaction("link", conduits=[borrower, lender]):
+        assert borrower.add_spell_to_contract(spell=spell, conduit=lender, permissions="create")
+
+
+def _borrowed(borrower_book: Spellbook, lender: Conduit) -> Tuple[List[str], List[str], List[str]]:
+    """
+    Purpose:
+        What the borrower Book holds for the lender: active entries, parked entries and borrowed ids, by spell_id.
+    Returns:
+        Tuple[List[str], List[str], List[str]]: The three sorted id lists.
+    """
+    active = sorted(borrower_book._contracted_spells_by_id.get(lender._id, {}))
+    parked = sorted(borrower_book._inactive_contracted_spells.get(lender._id, {}))
+    ids = sorted(borrower_book._contracted_spell_ids.get(lender._id, set()))
+    return active, parked, ids
+
+
+# --- C1: the frame keeps an emptied Book's spell ids -------------------------------------------------------------
+
+
+@pytest.mark.parametrize("door", ["conduit", "book", "direct"])
+def test_an_emptied_books_later_spell_is_refused_to_another_book_of_its_frame(door: str) -> None:
+    """
+    Book A's last spell is retired, A binds `_Second`, and Book B of the same frame binding `_Second` too is refused
+    as a duplicate. Through 0.2.8317 the retirement dropped the frame's link to A's ids and B's bind went through.
+    """
+    book_a = _make_book()
+    root = book_a.conjure(dynamic=True, name="emptied")
+    book_b = _make_book()
+    try:
+        first_id = book_a.bind(spell=_First, existence=Existence.many)
+        _retire(book_a, root, book_a.find_spell_by_spell_id(first_id), door)
+        book_a.bind(spell=_Second, existence=Existence.many)
+        with pytest.raises(RuntimeError, match="Spell ID collision detected"):
+            book_b.bind(spell=_Second, existence=Existence.many)
+    finally:
+        book_b.cleanup()
+        root.cleanup()
+
+
+def test_an_emptied_books_later_spell_is_refused_to_a_book_of_another_frame() -> None:
+    """
+    Under process-wide spell ids a Book of another frame binding the emptied Book's later spell is refused as a
+    duplicate. Through 0.2.8317 the other frame's check read the dropped link and the bind went through.
+    """
+    book_a = _make_book()
+    root_a = book_a.conjure(dynamic=True, name="emptied")
+    book_c = _make_book("spell-cleanup-route-other")
+    root_c = book_c.conjure(dynamic=True, name="other")
+    try:
+        first_id = book_a.bind(spell=_First, existence=Existence.many)
+        root_a.cleanup_spell(spell=book_a.find_spell_by_spell_id(first_id))
+        book_a.bind(spell=_Second, existence=Existence.many)
+        with pytest.raises(RuntimeError, match="Spell ID collision detected"):
+            book_c.bind(spell=_Second, existence=Existence.many)
+    finally:
+        root_c.cleanup()
+        root_a.cleanup()
+
+
+def test_an_emptied_books_later_spell_refuses_a_second_books_conjure() -> None:
+    """
+    Book D binds `_Second` before its conjure, the emptied Book A binds it too, and D's conjure is refused: its
+    integrity check finds the id among the frame's. Through 0.2.8317 the check read the dropped link and D conjured.
+    """
+    book_a = _make_book()
+    root_a = book_a.conjure(dynamic=True, name="emptied")
+    book_d = _make_book()
+    try:
+        first_id = book_a.bind(spell=_First, existence=Existence.many)
+        root_a.cleanup_spell(spell=book_a.find_spell_by_spell_id(first_id))
+        book_d.bind(spell=_Second, existence=Existence.many)
+        book_a.bind(spell=_Second, existence=Existence.many)
+        with pytest.raises(RuntimeError, match="Conjure refused"):
+            book_d.conjure(dynamic=True, name="second")
+    finally:
+        book_d.cleanup()
+        root_a.cleanup()
+
+
+@pytest.mark.parametrize("emptied", [False, True], ids=["never_bound", "emptied_by_cleanup_spell"])
+def test_a_torn_down_root_leaves_no_frame_entry(emptied: bool) -> None:
+    """
+    A root's teardown takes the root's whole entry out of the frame's spell registry, its link to the Book's ids
+    included, whatever the Book still lists. Through 0.2.8317 it removed only the indexes the Book listed and skipped
+    the call when the Book listed none.
+    """
+    book = _make_book()
+    root = book.conjure(dynamic=True, name="torn-down")
+    root_id = root._id
+    frame = _frame("default")
+    if emptied:
+        solo_id = book.bind(spell=_Solo, existence=Existence.many)
+        root.cleanup_spell(spell=book.find_spell_by_spell_id(solo_id))
+    root.cleanup()
+    assert root_id not in frame._spell_registry
+    assert root_id not in frame._selected_spell_registry
+
+
+# --- C2: an index that ends takes its creation gate ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("door", ["conduit", "book", "direct"])
+def test_retiring_an_indexs_last_version_unregisters_its_gate(door: str) -> None:
+    """The index the retirement of its sole member destroys leaves no gate registered under its id."""
+    book = _make_book()
+    solo_id = book.bind(spell=_Solo, existence=Existence.many)
+    root = book.conjure(dynamic=True, name="gates")
+    controller = root._creation_gate_controller
+    try:
+        solo = book.find_spell_by_spell_id(solo_id)
+        index_id = solo.spell_index.id
+        assert controller.get_spell_index_gate(index_id) is not None
+        _retire(book, root, solo, door)
+        assert controller.get_spell_index_gate(index_id) is None
+    finally:
+        root.cleanup()
+
+
+def test_a_post_conjure_bind_inactive_leaves_no_gate_behind() -> None:
+    """
+    The index a post-conjure `bind_inactive` binds its version on, stamps it there and folds it away from leaves no
+    gate behind. Through 0.2.8317 one gate stayed registered per staged version.
+    """
+    _book, root, index, _id_a = _service_world()
+    try:
+        before = _gate_ids(root)
+        _stage_b(root, index)
+        assert _gate_ids(root) == before
+    finally:
+        root.cleanup()
+
+
+def test_an_index_move_that_empties_its_source_takes_the_sources_gate() -> None:
+    """A version split out of its index and moved back: the index the move emptied leaves no gate behind."""
+    book, root, index, _id_a = _service_world()
+    try:
+        before = _gate_ids(root)
+        id_b = _stage_b(root, index)
+        root.remove_from_spell_index(spell_id=id_b, source_index=index)
+        root.add_to_spell_index(spell_id=id_b, target_index=index)
+        assert book._get_owned_spell(id_b).spell_index is index
+        assert _gate_ids(root) == before
+    finally:
+        root.cleanup()
+
+
+def test_disposing_a_lone_parked_version_takes_its_indexs_gate() -> None:
+    """A parked version alone in the index a split minted is disposed: that index leaves no gate behind."""
+    book, root, index, _id_a = _service_world()
+    try:
+        before = _gate_ids(root)
+        id_b = _stage_b(root, index)
+        root.remove_from_spell_index(spell_id=id_b, source_index=index)
+        root.cleanup_spell(spell=book._get_owned_spell(id_b))
+        assert _gate_ids(root) == before
+    finally:
+        root.cleanup()
+
+
+# --- C3: a moved version is admitted on its index's gate -------------------------------------------------------
+
+
+def test_a_staged_version_notched_active_is_admitted_on_its_indexs_gate() -> None:
+    """
+    A version staged after conjure and notched active is admitted on the gate of the index it serves. Through
+    0.2.8317 it was admitted on the gate of the index it was bound on and folded away from.
+    """
+    _book, root, index, _id_a = _service_world()
+    try:
+        id_b = _stage_b(root, index)
+        root.notch_spell(spell_index=index, spell_id=id_b)
+        gate = root._creation_gate_controller.get_spell_index_gate(index.id)
+        _assert_meld_waits_for(gate, lambda: root.meld(spell_id=id_b))
+    finally:
+        root.cleanup()
+
+
+def test_a_merged_version_notched_active_is_admitted_on_its_indexs_gate() -> None:
+    """A version split out, moved back with `add_to_spell_index` and notched active is admitted on its index's gate."""
+    _book, root, index, _id_a = _service_world()
+    try:
+        id_b = _stage_b(root, index)
+        root.remove_from_spell_index(spell_id=id_b, source_index=index)
+        root.add_to_spell_index(spell_id=id_b, target_index=index)
+        root.notch_spell(spell_index=index, spell_id=id_b)
+        gate = root._creation_gate_controller.get_spell_index_gate(index.id)
+        _assert_meld_waits_for(gate, lambda: root.meld(spell_id=id_b))
+    finally:
+        root.cleanup()
+
+
+def test_a_split_version_notched_active_is_admitted_on_its_new_indexs_gate() -> None:
+    """
+    A version split into an index of its own, notched active there once its old index's active version is retired,
+    is admitted on its new index's gate. Through 0.2.8317 no gate was registered under the new index until a context
+    build, and the version was admitted on the gate of the index it was bound on.
+    """
+    book, root, index, id_a = _service_world()
+    try:
+        id_b = _stage_b(root, index)
+        root.remove_from_spell_index(spell_id=id_b, source_index=index)
+        new_index = book._get_owned_spell(id_b).spell_index
+        root.cleanup_spell(spell=book.find_spell_by_spell_id(id_a))
+        root.notch_spell(spell_index=new_index, spell_id=id_b)
+        gate = root._creation_gate_controller.get_spell_index_gate(new_index.id)
+        _assert_meld_waits_for(gate, lambda: root.meld(spell_id=id_b))
+    finally:
+        root.cleanup()
+
+
+# --- The route: a direct Spell.cleanup() is cleanup_spell -------------------------------------------------------
+
+
+def test_a_direct_cleanup_of_a_sole_member_drops_its_index_link() -> None:
+    """
+    A direct cleanup of an index-linked sole member takes it out of the borrower and drops the borrower's link to
+    the destroyed index. Through 0.2.8317 the borrower kept both.
+    """
+    lender_book, borrower_book, lender, borrower, _id_a, _id_b, id_solo = _lender_world()
+    index_id = _link_index_of(lender_book, lender, borrower, id_solo)
+    try:
+        lender_book.find_spell_by_spell_id(id_solo).cleanup()
+        assert _borrowed(borrower_book, lender) == ([], [], [])
+        assert index_id not in borrower_book._contracted_indexes
+    finally:
+        borrower.cleanup()
+        lender.cleanup()
+
+
+def test_a_direct_cleanup_of_a_granted_sole_member_drops_the_grant() -> None:
+    """A direct cleanup of a version granted to a borrower drops the grant. Through 0.2.8317 the borrower kept it."""
+    lender_book, borrower_book, lender, borrower, _id_a, _id_b, id_solo = _lender_world()
+    _grant(lender_book, lender, borrower, id_solo)
+    try:
+        assert _borrowed(borrower_book, lender)[0] == [id_solo]
+        lender_book.find_spell_by_spell_id(id_solo).cleanup()
+        assert _borrowed(borrower_book, lender) == ([], [], [])
+    finally:
+        borrower.cleanup()
+        lender.cleanup()
+
+
+def test_a_direct_cleanup_disposes_a_parked_version() -> None:
+    """
+    A direct cleanup of a parked version disposes it, as `cleanup_spell` does, and index-link borrowers drop it.
+    Through 0.2.8317 it raised "Spellbook could not resolve the requested local spell." and kept the version.
+    """
+    lender_book, borrower_book, lender, borrower, id_a, id_b, _id_solo = _lender_world()
+    _link_index_of(lender_book, lender, borrower, id_a)
+    spell_b = lender_book._get_owned_spell(id_b)
+    try:
+        spell_b.cleanup()
+        assert spell_b._cleaned
+        assert lender_book._get_owned_spell(id_b) is None
+        assert _borrowed(borrower_book, lender) == ([id_a], [], [id_a])
+    finally:
+        borrower.cleanup()
+        lender.cleanup()
+
+
+@pytest.mark.parametrize("door", ["conduit", "book", "direct"])
+def test_an_automatic_frame_refuses_spell_cleanup_after_conjure(door: str) -> None:
+    """
+    After conjure an automatic frame refuses every way into the route, and the spell stays live and meldable: its
+    spells go only with the root conduit's teardown. Through 0.2.8317 a direct cleanup removed the spell.
+    """
+    book = _make_book(dynamic=False)
+    solo_id = book.bind(spell=_Solo, existence=Existence.many)
+    root = book.conjure(name="automatic")
+    try:
+        solo = book.find_spell_by_spell_id(solo_id)
+        with pytest.raises(RuntimeError, match="^Dynamic environment is not enabled. cleanup_spell requires dynamic"):
+            _retire(book, root, solo, door)
+        assert not solo._cleaned
+        assert book.find_spell_by_spell_id(solo_id) is solo
+        assert isinstance(root.meld(spell_id=solo_id), _Solo)
+    finally:
+        root.cleanup()
+    assert solo._cleaned
+
+
+@pytest.mark.parametrize("door", ["book", "direct"])
+def test_an_automatic_frame_refuses_spell_cleanup_before_conjure(door: str) -> None:
+    """
+    Before conjure an automatic frame refuses the Book's way in and a direct cleanup too: its spells go only with the
+    Book. Through 0.2.8317 a direct cleanup removed the spell.
+    """
+    book = _make_book(dynamic=False)
+    solo_id = book.bind(spell=_Solo, existence=Existence.many)
+    solo = book.find_spell_by_spell_id(solo_id)
+    try:
+        with pytest.raises(RuntimeError, match="^Dynamic environment is not enabled. cleanup_spell requires dynamic"):
+            if door == "book":
+                book.cleanup_spell(spell=solo)
+            else:
+                solo.cleanup()
+        assert not solo._cleaned
+        assert book.find_spell_by_spell_id(solo_id) is solo
+    finally:
+        book.cleanup()
+    assert solo._cleaned
+
+
+@pytest.mark.parametrize("door", ["conduit", "book", "direct"])
+def test_a_dynamic_frame_that_disables_transactions_after_conjure_refuses_spell_cleanup(door: str) -> None:
+    """
+    A dynamic frame that refuses new transactions after conjure - so a bind after conjure too - refuses every way into
+    the route after conjure, and the spell stays live and meldable; its spells go with the root conduit's teardown.
+    """
+    book = _make_book()
+    solo_id = book.bind(spell=_Solo, existence=Existence.many)
+    book._aetheric_frame_configuration.with_disable_all_transactions_after_conjure(True)
+    root = book.conjure(dynamic=True, name="no-late-transactions")
+    try:
+        solo = book.find_spell_by_spell_id(solo_id)
+        with pytest.raises(RuntimeError, match="^cleanup_spell is disabled for the current frame posture"):
+            _retire(book, root, solo, door)
+        assert not solo._cleaned
+        assert book.find_spell_by_spell_id(solo_id) is solo
+        assert isinstance(root.meld(spell_id=solo_id), _Solo)
+    finally:
+        root.cleanup()
+    assert solo._cleaned
+
+
+@pytest.mark.parametrize("door", ["book", "direct"])
+def test_a_dynamic_frame_that_disables_bind_refuses_spell_cleanup_before_conjure(door: str) -> None:
+    """
+    A dynamic frame that disables binding refuses the Book's way in and a direct cleanup before conjure, and the spell
+    stays live; its spells go with their Book.
+    """
+    book = _make_book()
+    solo_id = book.bind(spell=_Solo, existence=Existence.many)
+    book._aetheric_frame_configuration.with_disable_bind(True)
+    solo = book.find_spell_by_spell_id(solo_id)
+    try:
+        with pytest.raises(RuntimeError, match="^cleanup_spell is disabled for the current frame posture"):
+            if door == "book":
+                book.cleanup_spell(spell=solo)
+            else:
+                solo.cleanup()
+        assert not solo._cleaned
+        assert book.find_spell_by_spell_id(solo_id) is solo
+    finally:
+        book.cleanup()
+    assert solo._cleaned
+
+
+@pytest.mark.parametrize("door", ["conduit", "book", "direct"])
+def test_a_dynamic_frame_that_disables_bind_refuses_spell_cleanup_after_conjure(door: str) -> None:
+    """
+    A dynamic frame that disables binding refuses every way into the route after conjure too, and the spell stays live
+    and meldable; its spells go with the root conduit's teardown.
+    """
+    book = _make_book()
+    solo_id = book.bind(spell=_Solo, existence=Existence.many)
+    book._aetheric_frame_configuration.with_disable_bind(True)
+    root = book.conjure(dynamic=True, name="no-binds")
+    try:
+        solo = book.find_spell_by_spell_id(solo_id)
+        with pytest.raises(RuntimeError, match="^cleanup_spell is disabled for the current frame posture"):
+            _retire(book, root, solo, door)
+        assert not solo._cleaned
+        assert isinstance(root.meld(spell_id=solo_id), _Solo)
+    finally:
+        root.cleanup()
+    assert solo._cleaned
+
+
+@pytest.mark.parametrize("door", ["book", "direct"])
+def test_a_dynamic_books_spell_is_retired_before_conjure(door: str) -> None:
+    """
+    Before conjure a dynamic frame retires an active spell through the Book's way in or a direct cleanup, with
+    nothing to invalidate. Through 0.2.8317 `cleanup_spell` refused it at the invalidation, since nothing is stamped
+    dynamic before conjure.
+    """
+    book = _make_book()
+    solo_id = book.bind(spell=_Solo, existence=Existence.many)
+    solo = book.find_spell_by_spell_id(solo_id)
+    try:
+        if door == "book":
+            book.cleanup_spell(spell=solo)
+        else:
+            solo.cleanup()
+        assert solo._cleaned
+        assert book.find_spell_by_spell_id(solo_id) is None
+        assert solo_id not in book._spell_ids
+    finally:
+        book.cleanup()
+
+
+def test_a_direct_cleanup_refuses_an_active_member_with_parked_versions_as_cleanup_spell_does() -> None:
+    """
+    A direct cleanup of the active member of an index that also holds a parked version raises `cleanup_spell`'s
+    refusal and changes nothing. Through 0.2.8317 it raised a refusal of its own.
+    """
+    lender_book, borrower_book, lender, borrower, id_a, id_b, _id_solo = _lender_world()
+    _link_index_of(lender_book, lender, borrower, id_a)
+    spell_a = lender_book.find_spell_by_spell_id(id_a)
+    try:
+        before = _borrowed(borrower_book, lender)
+        pattern = "^cleanup_spell: spell " + re.escape(id_a) + " is the active member of a multi-member index"
+        with pytest.raises(RuntimeError, match=pattern):
+            spell_a.cleanup()
+        assert not spell_a._cleaned
+        assert lender_book.find_spell_by_spell_id(id_a) is spell_a
+        assert lender_book._get_owned_spell(id_b) is not None
+        assert _borrowed(borrower_book, lender) == before
+    finally:
+        borrower.cleanup()
+        lender.cleanup()
+================================================================================
+END FILE: tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spell_crafter.py
@@ -71821,7 +72589,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_spell_map_ra
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spellbook.py
-CONTENT SHA256: 77153ce66e0be90a9b75e6ab3fb98aad0409b849951cda9ebadb259f3007449f
+CONTENT SHA256: efd3cfc59112d6265b4ad0af504fcbc2f3dac726f801ace84fcfd9da0701dfd3
 SOURCE ENCODING: utf-8
 ================================================================================
 import contextlib
@@ -73062,7 +73830,8 @@ def test_component_spellbook_cleanup_unregisters_lineages() -> None:
 def test_component_spellbook_cleanup_and_remove_spell_unregisters_and_removes_local_spell() -> None:
     """
     Purpose:
-        Validate the single-spell removal path unregisters local state before cleanup.
+        Validate the private retirement step `_cleanup_and_remove_spell` (the public
+        `cleanup_and_remove_spell` until 0.2.8318) unregisters local state before cleanup.
     Contract:
         - The spell index is unregistered from SpellSystemStates.
         - The spell is removed from local Spellbook pools/maps.
@@ -73086,7 +73855,7 @@ def test_component_spellbook_cleanup_and_remove_spell_unregisters_and_removes_lo
         assert spell is not None
         spell_index = spell.spell_index
 
-        spellbook.cleanup_and_remove_spell(spell)
+        spellbook._cleanup_and_remove_spell(spell)
 
         assert spell._cleaned is True
         assert spell_index in states.unregistered_lineages
@@ -73100,7 +73869,7 @@ def test_component_spellbook_cleanup_and_remove_spell_unregisters_and_removes_lo
 def test_component_spellbook_cleanup_and_remove_spell_accepts_spell_id() -> None:
     """
     Purpose:
-        Validate the single-spell removal path accepts a versioned spell id.
+        Validate the private retirement step `_cleanup_and_remove_spell` accepts a versioned spell id.
     Contract:
         - The spell is resolved from `_spells_by_id`.
         - Removal semantics match the direct Spell-object path.
@@ -73123,7 +73892,7 @@ def test_component_spellbook_cleanup_and_remove_spell_accepts_spell_id() -> None
         assert spell is not None
         spell_index = spell.spell_index
 
-        spellbook.cleanup_and_remove_spell(spell_id)
+        spellbook._cleanup_and_remove_spell(spell_id)
 
         assert spell._cleaned is True
         assert spell_index in states.unregistered_lineages
@@ -73557,7 +74326,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_spellbook.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_staged_version_keeps_active_signature.py
-CONTENT SHA256: 8e55ab98080978bef0e053a826430bb30d28ffc070cc51a40fce4bc13730b537
+CONTENT SHA256: 9ed928b6d7095004d8b75fcaf0b970f0ee28e7771789171092a75154b69443db
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -73571,7 +74340,8 @@ and released the frame's claim on that key by key, whoever held them. A parked v
 active version it was staged beside, so the active version lost its claim and its route while it still served:
 a meld by address raised KeyError, `find_spell_index` raised, and another Book could bind the signature. The seam
 now drops the route only when it routes the key to the destroyed index and releases only the claim the departing
-version holds (by spell_id), as `cleanup_and_remove_spell` already did.
+version holds (by spell_id), as the retirement of an active version already did (`cleanup_and_remove_spell`, the
+private `_cleanup_and_remove_spell` since 0.2.8318, which ends its lineage through the same seam).
 
 Since 2026-10-25 (STORY-2026-10-17-notch_moves_signature_by_incoming_key_only) every version of an index is bound the
 way its first version was, so a version is staged only under its index's key: staging under another key - another
@@ -74424,7 +75194,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_structural_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_structural_snapshot_parity.py
-CONTENT SHA256: 89a674a9ea980e332b9d914cd91b8bf81535da2558ad648da17452dcbf3221ed
+CONTENT SHA256: c5a95a1b49d1ff0fbc7997b9c774e9d06404b104c37eb755fd1429f95fe9c6a3
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -74663,7 +75433,7 @@ def _event_notch(book: Spellbook, conduit: Conduit, ids: Dict[str, str]) -> Any:
 
 def _event_remove(book: Spellbook, conduit: Conduit, ids: Dict[str, str]) -> Any:
     """Remove the consumer and meld a remaining provider."""
-    book.cleanup_and_remove_spell(ids["Car"])
+    book.cleanup_spell(spell=book.find_spell_by_spell_id(ids["Car"]))
     return (book.find_spell_by_spell_id(ids["Car"]) is None, type(conduit.meld(spell=Engine)).__name__)
 
 
@@ -117039,7 +117809,7 @@ END FILE: tests/integration/melder/aether/test_aether_integration_devops.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/aether/test_aether_integration_error_paths.py
-CONTENT SHA256: 3f4afff07e17e8adbe68dbb05bbdd68d659f7d7c5dd3226ef3db9bb1d826460d
+CONTENT SHA256: ae75f3fbfe2cc4b006a1e42aad04e3f65222071da4c6fceb7dca9e466405f361
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -117228,7 +117998,7 @@ def test_aether_remove_spells_from_aether_missing_conduit_noop() -> None:
     aether = Aether()
     frame_name = "frame-remove-noop"
     aether._ensure_frame(frame_name)
-    aether._remove_spells_from_aether("missing-id", set(), frame_name)
+    aether._remove_spells_from_aether("missing-id", frame_name)
 
 
 def test_aether_default_frame_spell_lookup_works() -> None:
@@ -143605,7 +144375,7 @@ END FILE: tests/integration/melder/crystallizer/test_crystallizer_lifecycle_inte
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_crystallizer_membership_integration.py
-CONTENT SHA256: eb4569d4cf82b3030beca61eb55abc891a648843a42a82538525b4e733b16e96
+CONTENT SHA256: df012f9f8ed76237bca61d2e37bbf3dcf545849283488cbbb9a8cb36acdf8df5
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -143779,7 +144549,7 @@ def test_disposal_evicts_the_membership_snapshot():
     Purpose:
         Verify true removal takes the index twin with the spell.
     Contract:
-        cleanup_and_remove_spell evicts custody AND the membership
+        cleanup_spell evicts custody AND the membership
         snapshot; the checkpoint captures the index tombstone.
     Returns:
         None.
@@ -143788,7 +144558,7 @@ def test_disposal_evicts_the_membership_snapshot():
     """
     crystallizer, book, _conduit, spell_id = _recorded_world()
     crystallizer.create_checkpoint()
-    book.cleanup_and_remove_spell(spell_id)
+    book.cleanup_spell(spell=book.find_spell_by_spell_id(spell_id))
     summary = crystallizer.describe_profile()
     assert summary["spell_index_count"] == 0
     assert summary["spell_crystal_count"] == 0
@@ -144218,7 +144988,7 @@ END FILE: tests/integration/melder/crystallizer/test_crystallizer_parked_disposa
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_crystallizer_record_integration.py
-CONTENT SHA256: cdeba8b7f865fe3844257e7bbf38576f9ebc33bb44b0dd073a5209ec03713d5b
+CONTENT SHA256: 128c3cec0988d5cb488f49cca4a230684467267df77f5ad8cca5c9a35cb9b489
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -144417,7 +145187,8 @@ def test_cleanup_and_remove_spell_evicts_custody():
     Purpose:
         Verify the true-removal seam on the real runtime.
     Contract:
-        cleanup_and_remove_spell evicts the spell's custody from the
+        _cleanup_and_remove_spell (the public cleanup_and_remove_spell
+        until 0.2.8318) evicts the spell's custody from the
         record entirely (restore never rebuilds a shed spell).
     Returns:
         None.
@@ -144432,7 +145203,7 @@ def test_cleanup_and_remove_spell_evicts_custody():
         permissions="create",
     )
     assert crystallizer.get_spell_crystal(spell_id).id == spell_id
-    book.cleanup_and_remove_spell(spell_id)
+    book._cleanup_and_remove_spell(spell_id)
     with pytest.raises(KeyError):
         crystallizer.get_spell_crystal(spell_id)
     assert crystallizer.describe_profile()["spell_crystal_count"] == 0
@@ -144638,7 +145409,7 @@ END FILE: tests/integration/melder/crystallizer/test_crystallizer_record_lanes_i
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_crystallizer_restore_integration.py
-CONTENT SHA256: 4bec3c4899d164741ae65735a6405d5d84d2d07a7edbcc5272ace18fb32f82af
+CONTENT SHA256: 28fc1a6dd93f8e16518b5e2d8c0464144f63ddd0a3e6829469477a0711740eab
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -145042,7 +145813,7 @@ def test_removed_spell_stays_removed_after_restore(cache_root):
         binding_name="doomed",
     )
     book.conjure(dynamic=True, name="root")
-    book.cleanup_and_remove_spell(doomed_id)
+    book.cleanup_spell(spell=book.find_spell_by_spell_id(doomed_id))
     checkpoint_id = crystallizer.create_checkpoint()
     crystallizer.flush_checkpoint(checkpoint_id)
 
@@ -149813,7 +150584,7 @@ END FILE: tests/integration/melder/crystallizer/test_restore_over_active_nexus_i
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_per_frame_spell_worlds_integration.py
-CONTENT SHA256: 30415a4c4a5c85c2713d18b3611f0856453fad93141f20eaf34c59f350841fca
+CONTENT SHA256: a1d6991139cfaced220607afad7ed52592eca515685ae2d58b88c8b115aecb51
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -150116,7 +150887,7 @@ def test_removing_a_spell_in_one_frame_keeps_the_other_frames_custody(cache_root
     crystallizer = _activate_crystallizer()
     book_a, _conduit_a, tenant_id = _tenant_book("tenant_a", TenantService, "root_a")
     _tenant_book("tenant_b", TenantService, "root_b")
-    book_a.cleanup_and_remove_spell(tenant_id)
+    book_a.cleanup_spell(spell=book_a.find_spell_by_spell_id(tenant_id))
 
     assert crystallizer.describe_profile()["spell_crystal_count"] == 1
     assert crystallizer.get_spell_crystal(tenant_id, frame_name="tenant_b").frame_name == "tenant_b"
@@ -158666,7 +159437,7 @@ END FILE: tests/integration/melder/spellbook/test_deferred_annotations.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_direct_cleanup_refuses_active_member_with_parked_versions_integration.py
-CONTENT SHA256: 27094e4f95e0ef39adaa1a6c660ea6a19b5dbd0b29271d50292f893859f69508
+CONTENT SHA256: d7a927877a366c958a7e6687b31ac5a856581942ee21faae059e90dd68e8a4c9
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -158679,6 +159450,10 @@ leaving a version no later call could notch, move, dispose or clean (probe D2 an
 artifacts/correctness_defects_20261017/probes/probe_direct_cleanup_active_member.py). All three now refuse it, each
 message naming the remedies - notch the index to a parked version, dispose the parked versions, or move them out -
 and the sole member of an index is removed as before (the owner's choice, 2026-10-18).
+
+Since 0.2.8318 (spell_cleanup_route_2026_11_30) a direct `Spell.cleanup()` enters the spell-cleanup route
+(`Spellbook.cleanup_spell`) and refuses with `cleanup_spell`'s text, and `cleanup_and_remove_spell` is the route's
+private step `_cleanup_and_remove_spell`, which keeps its own refusal.
 """
 import contextlib
 import re
@@ -158889,12 +159664,13 @@ def test_cleanup_and_remove_spell_refuses_a_member_with_parked_siblings(by_spell
     Regression (probe D3): `cleanup_and_remove_spell(English)` cleaned the index under the parked French.
 
     Contract:
-        - Named by Spell or by spell_id, it raises the multi-member RuntimeError and changes nothing.
+        - Named by Spell or by spell_id, the private step `_cleanup_and_remove_spell` (the public
+          `cleanup_and_remove_spell` until 0.2.8318) raises the multi-member RuntimeError and changes nothing.
     """
     with _world("remove_refused_" + ("id" if by_spell_id else "spell")) as world:
         target = world.english.spell_id if by_spell_id else world.english
         with pytest.raises(RuntimeError, match=_refusal()):
-            world.book.cleanup_and_remove_spell(target)
+            world.book._cleanup_and_remove_spell(target)
 
         _assert_nothing_changed(world)
 
@@ -158967,16 +159743,19 @@ def test_after_the_refusal_moving_the_parked_version_out_lets_the_member_go() ->
         assert world.french.spell_index.spells_in_index() == {french_id}
 
 
-@pytest.mark.parametrize("door", ["spell_cleanup", "cleanup_and_remove_spell"])
+@pytest.mark.parametrize("door", ["spell_cleanup", "_cleanup_and_remove_spell"])
 def test_a_sole_active_member_is_still_removed_directly(door: str) -> None:
-    """Control: English alone on its index is removed by either door, its index cleaned and gone from the frame."""
+    """
+    Control: English alone on its index is removed by a direct cleanup (the spell-cleanup route) and by the private
+    step `_cleanup_and_remove_spell`, its index cleaned and gone from the frame.
+    """
     with _world("sole_member_" + door, stage_french=False) as world:
         english_id = world.english.spell_id
 
         if door == "spell_cleanup":
             world.english.cleanup()
         else:
-            world.book.cleanup_and_remove_spell(english_id)
+            world.book._cleanup_and_remove_spell(english_id)
 
         assert world.english.cleaned and world.index.cleaned
         assert world.find_index(english_id) is None
@@ -180268,7 +181047,7 @@ END FILE: tests/integration/melder/spellbook/test_spellbook_integration_self_dep
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_spellbook_integration_spell_crafter.py
-CONTENT SHA256: 1211f5d3a5cafa62608dd4649e8fb70be6bee718b054a2906021db89ed95e332
+CONTENT SHA256: 770cb7947548dad91399270975a3ed4699fd893ec3705636fb2a3f1b022ad6df
 SOURCE ENCODING: utf-8
 ================================================================================
 import pytest
@@ -181220,7 +181999,10 @@ def test_spell_cleanup_after_run_all_phases_clears_phase_artifacts() -> None:
         assert set(root_spell.dependencies) == {leaf_id}
         assert root_spell.dependency_graph is None  # retired tombstone (2026-09-26)
 
-        root_spell.cleanup()
+        # Since 0.2.8318 an automatic frame retires no spell one at a time: every cleanup door refuses it
+        # (the owner's decision, 2026-11-30), so this automatic frame's spell is cleaned the way such a frame
+        # cleans it: by its root conduit's teardown.
+        conduit.cleanup()
 
         assert root_spell._cleaned is True
         assert not hasattr(root_spell, "spell")
@@ -257525,7 +258307,7 @@ END FILE: tests/unit/melder/aether/spellbook/test_conjure_settle_or_inherit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_aether.py
-CONTENT SHA256: c45bff6cd1ae993ec2d2892f46fe10d1251d253806763389586affd33693cbf9
+CONTENT SHA256: ee4c9687349a5f658cfffcf75a2d1c031c959834a4d79493393738306f1ec405
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 import logging
@@ -258828,36 +259610,36 @@ def test_add_spells_type_error(aether_with_mocks):
         a._add_spells_to_aether("c1", {"not_a_spell"})
 
 def test_remove_spells_from_aether(aether_with_mocks):
-    """_remove_spells_from_aether removes items and refreshes."""
+    """_remove_spells_from_aether drops the root's whole entry through the frame's root-lifetime verb (0.2.8318)."""
     a = aether_with_mocks
     si = MagicMock(spec=SpellIndex)
-    spell_set = {si}
-    a._default_frame._spell_registry = {"c1": spell_set}
-    
-    a._remove_spells_from_aether("c1", spell_set)
-    
-    a._default_frame.unregister_conduit_spells.assert_called_once_with("c1", spell_set)
+    a._default_frame._spell_registry = {"c1": {si}}
+
+    a._remove_spells_from_aether("c1")
+
+    a._default_frame.unregister_conduit_spells.assert_called_once_with("c1")
 
 def test_remove_spells_missing_conduit_ignored(aether_with_mocks):
     """_remove_spells_from_aether does nothing if conduit not found."""
     a = aether_with_mocks
-    a._remove_spells_from_aether("missing", set())
+    a._remove_spells_from_aether("missing")
     # Should not raise
 
 
 def test_remove_spells_from_aether_swallows_remove_errors_and_refreshes(aether_with_mocks):
-    """_remove_spells_from_aether should tolerate remove failures and still refresh versions."""
+    """
+    _remove_spells_from_aether hands the frame verb the root's id alone, whatever the frame's entry holds: since
+    0.2.8318 no index set is passed, so an entry whose members fail to remove is no concern of this forwarder.
+    """
     a = aether_with_mocks
     spell_index = MagicMock(spec=SpellIndex)
     registry_entry = MagicMock()
     registry_entry.remove.side_effect = RuntimeError("remove failed")
     a._default_frame._spell_registry = {"c1": registry_entry}
 
-    a._remove_spells_from_aether("c1", {spell_index})
+    a._remove_spells_from_aether("c1")
 
-    a._default_frame.unregister_conduit_spells.assert_called_once_with(
-        "c1", {spell_index}
-    )
+    a._default_frame.unregister_conduit_spells.assert_called_once_with("c1")
 
 def test_register_single_spell_index(aether_with_mocks):
     """_register_single_spell_index adds spell and refreshes registry."""
@@ -259605,7 +260387,7 @@ def test_remove_spells_from_aether_validates_frame_exists(aether_with_mocks):
     """_remove_spells_from_aether raises ValueError if frame missing."""
     a = aether_with_mocks
     with pytest.raises(ValueError, match="does not exist"):
-        a._remove_spells_from_aether("cid", set(), "missing_frame")
+        a._remove_spells_from_aether("cid", "missing_frame")
 
 def test_register_single_spell_index_validates_frame_exists(aether_with_mocks):
     """_register_single_spell_index raises ValueError if frame missing."""
@@ -260950,7 +261732,7 @@ END FILE: tests/unit/melder/aether/test_aether_utility_system_record.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_aetheric_frame.py
-CONTENT SHA256: bb8e701f26b6b0463b7c514b5f5db2d7331869ea0774b0cf70700b67372757b5
+CONTENT SHA256: 8fba77859e990f8b5928592ea041d26b36a562adcd539f3522056bfbd4622c41
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -261347,13 +262129,34 @@ def test_register_conduit_spells_duplicate_raises(frame):
 
 
 def test_unregister_conduit_spells_discards(frame):
-    """unregister_conduit_spells removes the given indexes; no-op when absent."""
+    """
+    unregister_conduit_spells drops the root's whole entry - its index set and its link to the Book's spell ids -
+    whatever the set still holds (the root-lifetime verb since 0.2.8318); no-op when absent.
+    """
     si = MagicMock(spec=SpellIndex)
     frame._spell_registry = {"c1": {si}}
-    frame.unregister_conduit_spells("c1", {si})
+    frame._selected_spell_registry = {"c1": {"v1"}}
+    frame.unregister_conduit_spells("c1")
     assert "c1" not in frame._spell_registry
+    assert "c1" not in frame._selected_spell_registry
     # Absent conduit is a no-op (no raise).
-    frame.unregister_conduit_spells("missing", {si})
+    frame.unregister_conduit_spells("missing")
+
+
+def test_unregister_spell_index_keeps_the_root_link_when_the_set_empties(frame):
+    """
+    Taking a root's last index out leaves the root's entry and its link to the Book's spell ids, so the frame's
+    readers still see the ids the Book binds afterwards (C1 of #209, 0.2.8318).
+    """
+    si = MagicMock(spec=SpellIndex)
+    spell_ids = {"v1"}
+    frame._spell_registry = {"c1": {si}}
+    frame._selected_spell_registry = {"c1": spell_ids}
+    frame.unregister_spell_index("c1", si)
+    assert frame._spell_registry["c1"] == set()
+    assert frame._selected_spell_registry["c1"] is spell_ids
+    spell_ids.add("v2")
+    assert frame.has_spell("v2")
 
 
 def test_register_spell_index_creates_set(frame):
@@ -372724,7 +373527,7 @@ END FILE: tests/unit/melder/spellbook/test_scan_bind_option_parity.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spell.py
-CONTENT SHA256: 65a06b54744d58df0016073ab0ae9d282d9725b78a4dc0a55693a351165c0146
+CONTENT SHA256: 5c4deffd6e72980bf00fb9ad383e6f833f400d59c6c3486184de6b028bb241d1
 SOURCE ENCODING: utf-8
 ================================================================================
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
@@ -372747,7 +373550,8 @@ class _SpellbookStub:
     def __init__(self, states):
         self._spell_system_states = states
 
-    def cleanup_and_remove_spell(self, spell):
+    def cleanup_spell(self, *, spell):
+        """Stand in for the spell-cleanup route a direct cleanup enters: local teardown, then the index."""
         spell_index = spell.spell_index
         spell._spellbook_cleanup = True
         spell.cleanup()
@@ -372989,7 +373793,8 @@ class _SpellbookStub:
     def __init__(self, states):
         self._spell_system_states = states
 
-    def cleanup_and_remove_spell(self, spell):
+    def cleanup_spell(self, *, spell):
+        """Stand in for the spell-cleanup route a direct cleanup enters: local teardown, then the index."""
         spell_index = spell.spell_index
         spell._spellbook_cleanup = True
         spell.cleanup()
@@ -374313,7 +375118,7 @@ END FILE: tests/unit/melder/spellbook/test_spell.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spell_cleanup_safe_index_read.py
-CONTENT SHA256: 736e9896131d5c6847cb07900176169b97e4d661670b95cc9641ef833529fc53
+CONTENT SHA256: c85e25e07e209b62339763788b4962e7a46bd6861f9096403a1739360e42e480
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -374349,14 +375154,14 @@ class _RecordingStates:
 
 
 class _SpellbookStub:
-    """Minimal Spellbook stand-in: Spell construction reads its states, Spell.cleanup routes removal here."""
+    """Minimal Spellbook stand-in: Spell construction reads its states, Spell.cleanup enters the route here."""
 
     def __init__(self) -> None:
         """Hold the states stand-in the Spell reads at construction."""
         self._spell_system_states = _RecordingStates()
 
-    def cleanup_and_remove_spell(self, spell: Spell) -> None:
-        """Finish the spell's own teardown, then clean its index, as the Book's removal does."""
+    def cleanup_spell(self, *, spell: Spell) -> None:
+        """Finish the spell's own teardown, then clean its index, standing in for the Book's cleanup route."""
         spell_index = spell.spell_index
         spell._spellbook_cleanup = True
         spell.cleanup()
@@ -374468,7 +375273,7 @@ END FILE: tests/unit/melder/spellbook/test_spell_cleanup_safe_index_read.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spell_compiler_foundation.py
-CONTENT SHA256: 821f0907294154e179e47b4499b8d86eb561b7e0e919f039b4aded23d7b96dc4
+CONTENT SHA256: a059fece7832a7dd8cc2a56f5f06f41b75d25900d6d0946b551d1ae5972d752c
 SOURCE ENCODING: utf-8
 ================================================================================
 from unittest.mock import MagicMock
@@ -374519,8 +375324,8 @@ class _SpellbookStub:
         self._lookup_contracted_spells = {}
         self.cleanup_calls = []
 
-    def cleanup_and_remove_spell(self, spell):
-        """Mirror spellbook-owned spell teardown delegation for the foundation tests."""
+    def cleanup_spell(self, *, spell):
+        """Mirror the spell-cleanup route a direct Spell.cleanup() enters, for the foundation tests."""
         self.cleanup_calls.append(spell)
         spell._spellbook_cleanup = True
         spell.cleanup()
@@ -374685,7 +375490,7 @@ END FILE: tests/unit/melder/spellbook/test_spell_constructor_introspection.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spell_managed_quantity_stamp.py
-CONTENT SHA256: 70c631067098c807b073ab3421f238e3a0cdb5b254c8cab4a6cd24111d30d8b8
+CONTENT SHA256: 4db8a349a2bb3b0ccdb51af6524d50eb490f53bc08250d509edbcdc6f0ae58ad
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -374745,14 +375550,14 @@ class _States:
 
 
 class _SpellbookStub:
-    """Minimal owner: the Spell reads `_spell_system_states` and asks the Book to remove it on cleanup."""
+    """Minimal owner: the Spell reads `_spell_system_states` and enters the Book's cleanup route on cleanup."""
 
     def __init__(self) -> None:
         """Hold a states stand-in."""
         self._spell_system_states = _States()
 
-    def cleanup_and_remove_spell(self, spell: Spell) -> None:
-        """Run the local teardown the way the Book does."""
+    def cleanup_spell(self, *, spell: Spell) -> None:
+        """Run the local teardown the way the Book's cleanup route does."""
         spell._spellbook_cleanup = True
         spell.cleanup()
 
@@ -374878,7 +375683,7 @@ END FILE: tests/unit/melder/spellbook/test_spell_managed_quantity_stamp.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spell_managed_spell_options.py
-CONTENT SHA256: 4e0a0ec9b95ccaea7901e878aa20cfe7fda7b7cf3d7662725fc574eff1587068
+CONTENT SHA256: a619e23bf7d248231f30c12068f87504587ed6e8329bf485d77d7d1377124f39
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -374912,8 +375717,8 @@ class _SpellbookStub:
         """Hold a states stand-in."""
         self._spell_system_states = _States()
 
-    def cleanup_and_remove_spell(self, spell: Spell) -> None:
-        """Run the local teardown the way the Book does."""
+    def cleanup_spell(self, *, spell: Spell) -> None:
+        """Run the local teardown the way the Book's cleanup route does."""
         spell._spellbook_cleanup = True
         spell.cleanup()
 
@@ -375007,7 +375812,7 @@ END FILE: tests/unit/melder/spellbook/test_spell_managed_spell_options.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spell_store_key.py
-CONTENT SHA256: facd36dfc44ff9ec289f0e401add146f092112c9dae3880e16a0a93f7cb0fedc
+CONTENT SHA256: 0713719fbe7bf699c962080adf61ec161b11b0e4573f4ad8eb911ca05753b92b
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -375041,8 +375846,8 @@ class _BookStub:
     def __init__(self) -> None:
         self._spell_system_states = _States()
 
-    def cleanup_and_remove_spell(self, spell: Spell) -> None:
-        """Clean the spell as its Book would."""
+    def cleanup_spell(self, *, spell: Spell) -> None:
+        """Clean the spell as its Book's cleanup route would."""
         spell._spellbook_cleanup = True
         spell.cleanup()
 

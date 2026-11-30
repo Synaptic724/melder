@@ -184,7 +184,7 @@ def test_aether_remove_spells_from_aether_missing_conduit_noop() -> None:
     aether = Aether()
     frame_name = "frame-remove-noop"
     aether._ensure_frame(frame_name)
-    aether._remove_spells_from_aether("missing-id", set(), frame_name)
+    aether._remove_spells_from_aether("missing-id", frame_name)
 
 
 def test_aether_default_frame_spell_lookup_works() -> None:

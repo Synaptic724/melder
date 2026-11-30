@@ -1236,7 +1236,8 @@ def test_component_spellbook_cleanup_unregisters_lineages() -> None:
 def test_component_spellbook_cleanup_and_remove_spell_unregisters_and_removes_local_spell() -> None:
     """
     Purpose:
-        Validate the single-spell removal path unregisters local state before cleanup.
+        Validate the private retirement step `_cleanup_and_remove_spell` (the public
+        `cleanup_and_remove_spell` until 0.2.8318) unregisters local state before cleanup.
     Contract:
         - The spell index is unregistered from SpellSystemStates.
         - The spell is removed from local Spellbook pools/maps.
@@ -1260,7 +1261,7 @@ def test_component_spellbook_cleanup_and_remove_spell_unregisters_and_removes_lo
         assert spell is not None
         spell_index = spell.spell_index
 
-        spellbook.cleanup_and_remove_spell(spell)
+        spellbook._cleanup_and_remove_spell(spell)
 
         assert spell._cleaned is True
         assert spell_index in states.unregistered_lineages
@@ -1274,7 +1275,7 @@ def test_component_spellbook_cleanup_and_remove_spell_unregisters_and_removes_lo
 def test_component_spellbook_cleanup_and_remove_spell_accepts_spell_id() -> None:
     """
     Purpose:
-        Validate the single-spell removal path accepts a versioned spell id.
+        Validate the private retirement step `_cleanup_and_remove_spell` accepts a versioned spell id.
     Contract:
         - The spell is resolved from `_spells_by_id`.
         - Removal semantics match the direct Spell-object path.
@@ -1297,7 +1298,7 @@ def test_component_spellbook_cleanup_and_remove_spell_accepts_spell_id() -> None
         assert spell is not None
         spell_index = spell.spell_index
 
-        spellbook.cleanup_and_remove_spell(spell_id)
+        spellbook._cleanup_and_remove_spell(spell_id)
 
         assert spell._cleaned is True
         assert spell_index in states.unregistered_lineages

@@ -1298,36 +1298,36 @@ def test_add_spells_type_error(aether_with_mocks):
         a._add_spells_to_aether("c1", {"not_a_spell"})
 
 def test_remove_spells_from_aether(aether_with_mocks):
-    """_remove_spells_from_aether removes items and refreshes."""
+    """_remove_spells_from_aether drops the root's whole entry through the frame's root-lifetime verb (0.2.8318)."""
     a = aether_with_mocks
     si = MagicMock(spec=SpellIndex)
-    spell_set = {si}
-    a._default_frame._spell_registry = {"c1": spell_set}
-    
-    a._remove_spells_from_aether("c1", spell_set)
-    
-    a._default_frame.unregister_conduit_spells.assert_called_once_with("c1", spell_set)
+    a._default_frame._spell_registry = {"c1": {si}}
+
+    a._remove_spells_from_aether("c1")
+
+    a._default_frame.unregister_conduit_spells.assert_called_once_with("c1")
 
 def test_remove_spells_missing_conduit_ignored(aether_with_mocks):
     """_remove_spells_from_aether does nothing if conduit not found."""
     a = aether_with_mocks
-    a._remove_spells_from_aether("missing", set())
+    a._remove_spells_from_aether("missing")
     # Should not raise
 
 
 def test_remove_spells_from_aether_swallows_remove_errors_and_refreshes(aether_with_mocks):
-    """_remove_spells_from_aether should tolerate remove failures and still refresh versions."""
+    """
+    _remove_spells_from_aether hands the frame verb the root's id alone, whatever the frame's entry holds: since
+    0.2.8318 no index set is passed, so an entry whose members fail to remove is no concern of this forwarder.
+    """
     a = aether_with_mocks
     spell_index = MagicMock(spec=SpellIndex)
     registry_entry = MagicMock()
     registry_entry.remove.side_effect = RuntimeError("remove failed")
     a._default_frame._spell_registry = {"c1": registry_entry}
 
-    a._remove_spells_from_aether("c1", {spell_index})
+    a._remove_spells_from_aether("c1")
 
-    a._default_frame.unregister_conduit_spells.assert_called_once_with(
-        "c1", {spell_index}
-    )
+    a._default_frame.unregister_conduit_spells.assert_called_once_with("c1")
 
 def test_register_single_spell_index(aether_with_mocks):
     """_register_single_spell_index adds spell and refreshes registry."""
@@ -2075,7 +2075,7 @@ def test_remove_spells_from_aether_validates_frame_exists(aether_with_mocks):
     """_remove_spells_from_aether raises ValueError if frame missing."""
     a = aether_with_mocks
     with pytest.raises(ValueError, match="does not exist"):
-        a._remove_spells_from_aether("cid", set(), "missing_frame")
+        a._remove_spells_from_aether("cid", "missing_frame")
 
 def test_register_single_spell_index_validates_frame_exists(aether_with_mocks):
     """_register_single_spell_index raises ValueError if frame missing."""

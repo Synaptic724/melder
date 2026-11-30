@@ -1214,6 +1214,12 @@ class AethericFrame(Cleanable):
     # mutated in place there -- the frame stores the reference and never
     # re-derives ids from index objects. The lock still serializes these writes
     # against the cache readers (`has_spell` / `spells_in_index`).
+    # The verbs split by lifetime (spell_cleanup_route_2026_11_30, 0.2.8318): a
+    # root's entry - its index set and the id-set link - is made at conjure
+    # (`register_conduit_spells`) and dropped at the root's teardown
+    # (`unregister_conduit_spells`); in between, `register_spell_index` and
+    # `unregister_spell_index` change one index and never touch the link, so a
+    # Book whose last index goes keeps its ids visible to the frame's readers.
 
     def register_conduit_spells(
             self,
@@ -1244,14 +1250,39 @@ class AethericFrame(Cleanable):
             # Live REFERENCE to the spellbook's owned-id set -- frame never re-derives.
             self._selected_spell_registry[conduit_id] = spell_ids
 
-    def unregister_conduit_spells(
-            self,
-            conduit_id: str,
-            spell_set: Set[SpellIndex],
-    ) -> None:
+    def unregister_conduit_spells(self, conduit_id: str) -> None:
         """
-        Remove a set of SpellIndexes from one conduit and refresh the version
-        cache, atomically under the frame lock. No-op when the conduit is absent.
+        Drop a root conduit's whole entry from the frame's spell registry: its
+        SpellIndex set and its live link to the owning Book's spell ids.
+
+        Purpose:
+            The root-lifetime counterpart of `register_conduit_spells`: the
+            entry conjure made ends with the root, whatever it still holds.
+
+        Contract:
+            - Pops `_spell_registry[conduit_id]` and
+              `_selected_spell_registry[conduit_id]` together, whatever they
+              hold - an empty index set and its link included.
+            - No-op when the frame holds no entry for `conduit_id`.
+            - The only caller is the root's teardown, through
+              `Spellbook._unregister_conduit_spells_from_aether`. Taking one
+              index out while the root lives is `unregister_spell_index`, which
+              keeps the link. Until 0.2.8318 this verb took a set of indexes
+              and dropped the entry when the set emptied, so the removal of a
+              Book's last spell dropped the link and the frame's readers
+              (`has_spell`, `spells_in_index` and their `_unless_cleaned`
+              forms) missed every id the Book bound afterwards; and a root
+              whose Book listed no index kept its entry past its teardown
+              (spell_cleanup_route_2026_11_30).
+
+        Args:
+            conduit_id: The root conduit whose entry ends.
+
+        Raises:
+            RuntimeError: If the frame has been cleaned.
+
+        Threading:
+            Both pops run under the frame lock, serialized against the readers.
 
         Returns:
             None.
@@ -1260,15 +1291,9 @@ class AethericFrame(Cleanable):
         with self._lock:
             if self._spell_registry is None:
                 return
-            existing = self._spell_registry.get(conduit_id)
-            if existing is None:
-                return
-            for spell_index in list(spell_set):
-                existing.discard(spell_index)
-            # _selected_spell_registry is a live reference (spellbook-maintained); drop empty conduits.
-            if not existing:
-                self._spell_registry.pop(conduit_id, None)
-                self._selected_spell_registry.pop(conduit_id, None)
+            self._spell_registry.pop(conduit_id, None)
+            # The link is the Book's live `_spell_ids` reference; it ends with the root, never with an index.
+            self._selected_spell_registry.pop(conduit_id, None)
 
     def register_spell_index(
             self,
@@ -1276,8 +1301,14 @@ class AethericFrame(Cleanable):
             spell_index: SpellIndex,
     ) -> None:
         """
-        Add a single SpellIndex under a conduit and refresh the version cache,
-        atomically under the frame lock.
+        Add a single SpellIndex under a conduit, atomically under the frame lock.
+
+        Contract:
+            - Creates the conduit's index set when the frame holds none. It
+              never creates or touches the conduit's id-set link: conjure makes
+              that (`register_conduit_spells`) and the root's teardown drops it
+              (`unregister_conduit_spells`); an index set this creates for a
+              conduit with no entry carries no link.
 
         Returns:
             None.
@@ -1300,8 +1331,16 @@ class AethericFrame(Cleanable):
             spell_index: SpellIndex,
     ) -> None:
         """
-        Remove a single SpellIndex from a conduit and refresh the version cache,
-        atomically under the frame lock. No-op when the conduit is absent.
+        Remove a single SpellIndex from a conduit, atomically under the frame
+        lock. No-op when the conduit is absent.
+
+        Contract:
+            - Leaves the conduit's entry and its id-set link in place, even when
+              this empties the index set: every index removal while the root
+              lives comes here (an ended lineage through
+              `Spellbook._destroy_spell_index`, the #330 unwind, a transfer's
+              source), and only the root's teardown drops the entry
+              (`unregister_conduit_spells`).
 
         Returns:
             None.

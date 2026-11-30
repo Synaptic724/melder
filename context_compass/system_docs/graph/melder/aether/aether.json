@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aether.py",
- "source_sha256": "94844af57f38aa0cfedd86a2d1e4af459511a1b484aeea103bbf455b1105ded3",
+ "source_sha256": "bb90d591f6c6757734a62c427afee4b928c7d0d8ddcef619af3ae4a32bdd4c94",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aether": {
@@ -77,7 +77,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "899af928322d9d4ae1c8b9b59d3996617ee522e5f88b5fdcf3a6fcafc8c422d7",
+   "span_sha256": "16efc2f8328fbe1621afd21dc3e9268f2d27c5601bc6678fcd08c57623d154db",
    "role": "Global Melder substrate root.",
    "responsibilities": [
     "owns frames and frame registries",
@@ -89,7 +89,8 @@
     "seals the spell-id regime at the first frame and refuses configure/activate of a configuration with a different process_wide_unique_spell_ids while frames exist",
     "reports the spell-id regime in force (process_wide_unique_spell_ids, lock-free): the sealed value once a frame exists, else the installed configuration's, else True",
     "republishes an immutable (name, frame) view of its frame registry under its lock on every frame birth, detach and teardown; bind's cross-frame duplicate sweep reads it without copying (0.2.8231)",
-    "hosts ReleaseManagedSpell, the class-keyed registry of managed pools: builds it last at boot (ReleaseManagedSpell(aether=self), after Nexus) and cleans it right after the frames, whose root stores unregister their pools as they are torn down (0.2.8244)"
+    "hosts ReleaseManagedSpell, the class-keyed registry of managed pools: builds it last at boot (ReleaseManagedSpell(aether=self), after Nexus) and cleans it right after the frames, whose root stores unregister their pools as they are torn down (0.2.8244)",
+    "drops a torn-down root's whole spell-registry entry through _remove_spells_from_aether(conduit_id, aetheric_frame_name), which forwards AethericFrame.unregister_conduit_spells and takes no index set; one index leaves through _remove_single_spell_index, which keeps the frame's link to the Book's spell ids (#343, 0.2.8318)"
    ],
    "owns_state": [
     "_aetheric_frames",

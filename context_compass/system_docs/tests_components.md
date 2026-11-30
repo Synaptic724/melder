@@ -2361,6 +2361,21 @@ Protects:
   keeps the frame's view of its later spell ids; an in-window abort keeps its spells; a consumer refused because
   of a window spell is re-gated and one the binding thread compiled against it is flagged; and the commit refuses
   a spell the binding thread compiled broken inside its window
+- one route retires a spell (0.2.8318, #343, items C1-C3 of #209; `test_spellbook_component_spell_cleanup_route.py`,
+  21 tests, 35 cases, each in a fresh Aether): after a Book's last spell is retired - through each of the three ways
+  in (`Conduit.cleanup_spell`, `Spellbook.cleanup_spell`, a direct `Spell.cleanup()`) for the same frame's check -
+  the spell it binds next is refused as a duplicate to another Book of its frame, to a Book of another frame under
+  process-wide spell ids and at a second Book's conjure, and a torn-down root leaves no frame entry, emptied or never
+  bound (C1); retiring an index's last version by each way in, a post-conjure `bind_inactive`, an index move that
+  empties its source and the disposal of a lone parked version leave no creation gate behind (C2); a staged, a
+  merged and a split version notched active wait at the closed gate of the index they serve (C3); a direct cleanup
+  of an index-linked sole member drops the borrower's copy and its link to the destroyed index, of a granted one the
+  grant, and of a parked version disposes it, the borrower keeping the active member, while one of an active member
+  with parked siblings raises `cleanup_spell`'s refusal and changes nothing; an automatic frame, before and after
+  conjure, and a dynamic one that disables binding (before and after conjure) or transactions after conjure (after
+  it) refuse every way in with the posture's text, the spell staying live - and meldable once conjured - until its
+  Book or root goes; and a dynamic Book retires an active spell before conjure through the Book's way in or a
+  direct cleanup
 Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_bind.py`
 - `tests/component/melder/spellbook/test_spellbook_component_configuration.py`
@@ -2380,6 +2395,7 @@ Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_index_keeps_its_first_binding.py` (2026-10-25)
 - `tests/component/melder/spellbook/test_spellbook_component_notch_seam_checks_incoming_first.py` (2026-11-08)
 - `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_is_undone.py` (2026-11-23)
+- `tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py` (2026-11-30)
 
 ### Subcomponent: Spellbook Compiler Component Cluster
 Parent Component: Component Test Suite
@@ -2658,7 +2674,9 @@ Protects:
   a refusal each remedy works - a notch to French and then `cleanup_spell` of the parked English,
   `cleanup_spell(French)` and then `English.cleanup()`, `remove_from_spell_index(French)` and then
   `English.cleanup()` (French stays parked, alone in a fresh index); and English alone on its index is still
-  removed by either door, its index cleaned and gone from the frame
+  removed by either door, its index cleaned and gone from the frame. Since 0.2.8318 `English.cleanup()` enters
+  `cleanup_spell` and raises its refusal - the suite matches the part the texts share - and the Book's door is the
+  private `_cleanup_and_remove_spell`, which keeps its own refusal
 - a version moved into an index of its own is known to its frame (0.2.8259;
   `test_separated_version_is_known_to_its_frame_integration.py`, 12 tests): in a dynamic world with English
   active and French parked on English's index under English's binding (its own binding name until 0.2.8273),
@@ -3991,9 +4009,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     describe yet.
 - path: `tests/unit/melder/spellbook/test_spell.py`
   start_line: 1
-  end_line: 1581
-  loc: 1581
-  verified_at: 2026-10-15T22:33:31Z
+  end_line: 1583
+  loc: 1583
+  verified_at: 2026-11-30T16:37:25Z
 - path: `tests/unit/melder/spellbook/test_spell_constructor_introspection.py`
   start_line: 1
   end_line: 53
@@ -4172,9 +4190,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/component/melder/spellbook/test_spellbook_component_spellbook.py`
   start_line: 1
-  end_line: 1728
-  loc: 1728
-  verified_at: 2026-11-23T10:55:43Z
+  end_line: 1729
+  loc: 1729
+  verified_at: 2026-11-30T16:37:25Z
 - path: `tests/component/melder/spellbook/test_spellbook_component_caching_system.py`
   start_line: 1
   end_line: 675
@@ -4320,9 +4338,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/integration/melder/spellbook/test_spellbook_integration_spell_crafter.py`
   start_line: 1
-  end_line: 970
-  loc: 970
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 973
+  loc: 973
+  verified_at: 2026-11-30T16:37:25Z
 - path: `tests/integration/melder/spellbook/test_spell_compiler_system_integration.py`
   start_line: 1
   end_line: 587
@@ -4618,9 +4636,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     Rewritten for one binding per index (0.2.8273).
 - path: `tests/component/melder/spellbook/test_spellbook_component_staged_version_keeps_active_signature.py`
   start_line: 1
-  end_line: 393
-  loc: 393
-  verified_at: 2026-10-25T11:55:34Z
+  end_line: 394
+  loc: 394
+  verified_at: 2026-11-30T16:37:25Z
   note: staging, an index move back and a lone parked disposal keep the active spell's binding signature
     (0.2.8263). Rewritten for one binding per index (0.2.8273): a staging under another key is refused.
 - path: `tests/component/melder/spellbook/test_conjure_refusal_leaves_frame_unsettled_component.py`
@@ -5059,11 +5077,12 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     Rewritten for one binding per index (0.2.8273).
 - path: `tests/integration/melder/spellbook/test_direct_cleanup_refuses_active_member_with_parked_versions_integration.py`
   start_line: 1
-  end_line: 312
-  loc: 312
-  verified_at: 2026-10-18T16:37:15Z
+  end_line: 320
+  loc: 320
+  verified_at: 2026-11-30T16:37:25Z
   note: the three cleanup doors refuse an index's active version while parked versions remain; the
-    remedies; a sole member still removed (0.2.8256).
+    remedies; a sole member still removed (0.2.8256). Since 0.2.8318 a direct cleanup refuses with
+    `cleanup_spell`'s text and the Book's door is the private `_cleanup_and_remove_spell`.
 - path: `tests/integration/melder/spellbook/test_separated_version_is_known_to_its_frame_integration.py`
   start_line: 1
   end_line: 435
@@ -5477,6 +5496,14 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: a meld by SpellIndex id on the three doors - the active version, a notch followed, a borrowed index, the
     refusals, the parked spell_id miss text - and the Book's index-id map after every writer of `_spells`
     (0.2.8317, #346; 17 tests, 23 cases; written failing first).
+- path: `tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py`
+  start_line: 1
+  end_line: 676
+  loc: 676
+  verified_at: 2026-11-30T16:37:25Z
+  note: one route retires a spell - the frame keeps an emptied Book's later spell ids, an ended index takes its
+    creation gate, a moved version is admitted on its index's gate, a direct cleanup is `cleanup_spell`, and only
+    a dynamic frame that can bind retires a spell one at a time (0.2.8318, #343; 21 tests, 35 cases).
 
 ## Diagrams
 ### ASCII Component Diagram (C3/C2)
@@ -5831,6 +5858,15 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-11-30 one route retires a spell (0.2.8318, GitHub #343, items C1-C3 of #209): one new component module,
+`test_spellbook_component_spell_cleanup_route.py` (676 lines; 21 tests, 35 cases), joins the spellbook component
+cluster's coverage list, its file list and the core map. The direct-cleanup refusal's integration suite keeps its
+coverage entry with a note - a direct cleanup now refuses with `cleanup_spell`'s text, which the suite matches by the
+part the texts share - and the core map remeasures it and the four other recorded modules this change edited
+(`test_spell.py`, `test_spellbook_component_spellbook.py`, `test_spellbook_integration_spell_crafter.py`,
+`test_spellbook_component_staged_version_keeps_active_signature.py`). The edited modules no catalog names stay
+uncatalogued, and the tier counts and the core set's number, last recounted at 0.2.8301, are not recounted here.
+
 2026-11-28 a meld by SpellIndex id (0.2.8317, GitHub #346): one new component module,
 `test_conduit_component_meld_by_spell_index_id.py` (560 lines; 17 tests, 23 cases, written failing first), joins the
 conduit component cluster's coverage list, its file list and the core map. Its borrower test melds the notched version

@@ -612,8 +612,11 @@ def test_removed_spell_is_not_served_from_a_stale_name_entry() -> None:
     Purpose:
         Verify a removed spell's stale name entry misses and the meld fails exactly like the full lane.
     Contract:
-        - After `cleanup_and_remove_spell`, a name meld with the stale entry still present raises the
+        - After the spell's removal, a name meld with the stale entry still present raises the
           same exception type and message as the full lane with the entry removed.
+        - The world is automatic: an automatic frame retires no spell one at a time since 0.2.8318 (every cleanup door
+          refuses it), so the removal here is the Book's private retirement step; the door's guard
+          stays its own contract.
     """
     spellbook = _make_spellbook()
     spell_id = spellbook.bind(spell=PerConduitService, existence=Existence.unique_per_conduit)
@@ -621,7 +624,7 @@ def test_removed_spell_is_not_served_from_a_stale_name_entry() -> None:
     try:
         conduit.meld("PerConduitService")
         assert "PerConduitService" in conduit._meld._fast_input_doors
-        spellbook.cleanup_and_remove_spell(spell_id)
+        spellbook._cleanup_and_remove_spell(spell_id)
         with pytest.raises(Exception) as stale_entry:
             conduit.meld("PerConduitService")
         conduit._meld._fast_input_doors.pop("PerConduitService", None)
@@ -639,7 +642,9 @@ def test_removed_name_cannot_be_rebound_after_conjure_in_an_automatic_world() ->
         Pin the posture wall the name registry relies on: in an automatic world a key never comes to
         resolve to a different spell after conjure.
     Contract:
-        - After `cleanup_and_remove_spell`, `meld("svc")` raises the door's KeyError (the stale entry
+        - After the spell's removal - the Book's private retirement step, since every cleanup door refuses
+          an automatic world since 0.2.8318, which keeps the wall higher still - `meld("svc")` raises the
+          door's KeyError (the stale entry
           missed; nothing is served) and a bind under the same spellframe is refused by the frame
           posture, so no second holder of that name can exist in this world.
     """
@@ -648,7 +653,7 @@ def test_removed_name_cannot_be_rebound_after_conjure_in_an_automatic_world() ->
     conduit = spellbook.conjure(name="root")
     try:
         assert type(conduit.meld("svc")) is SharedService
-        spellbook.cleanup_and_remove_spell(old_id)
+        spellbook._cleanup_and_remove_spell(old_id)
         with pytest.raises(KeyError):
             conduit.meld("svc")
         with pytest.raises(RuntimeError, match="disabled after conjure"):

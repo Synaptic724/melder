@@ -674,34 +674,46 @@ class Spellbook(Cleanable):
                     exc_info=True,
                 )
 
-    def cleanup_and_remove_spell(self, spell: Spell | str) -> None:
+    def _cleanup_and_remove_spell(self, spell: Union[Spell, str]) -> None:
         """
-        Public API
+        Internal
 
-        Remove one locally owned spell from this Spellbook and clean it.
+        Retire an ACTIVE version that is the last of its lineage: the step of
+        the spell-cleanup route that ends a lineage whose last version is
+        active.
 
         Purpose:
-            Provide a single authoritative local-spell removal path that
-            unregisters system state, removes Spellbook/Aether/Nexus/risk
-            references, and only then performs local spell teardown.
+            Take the version off every Spellbook, frame, Nexus and risk surface,
+            end its index through `_destroy_spell_index` - the one routine every
+            lineage end runs - and only then tear the version down.
 
         Contract:
-            - Accepts either a live `Spell` or its current `spell_id`.
-            - Supports only locally owned spells in this Spellbook.
+            - Private since 0.2.8318 (the public `cleanup_and_remove_spell`
+              until then): spells are retired through `cleanup_spell` - the
+              Book's way in, through the root conduit's `cleanup_spell` once
+              conjured - which releases the version's contracts, tells
+              index-link borrowers and invalidates the version before it calls
+              this from `_dispose_spell`; a direct `Spell.cleanup()` enters the
+              same route (spell_cleanup_route_2026_11_30).
+            - Accepts either a live `Spell` or its current `spell_id`, of a
+              version this Book owns as active.
             - Refuses the active member of an index that also holds parked
               versions (`SpellIndex.is_sole_member` False) before anything is
-              unregistered, as `cleanup_spell` refuses it, and changes nothing.
-              The sole member of an index is removed with its index. Book
-              teardown and the parked disposal never reach this method.
-            - Unregisters the spell index from `SpellSystemStates` before local
-              spell cleanup.
-            - Removes Spellbook id maps and lookup maps before local spell
-              cleanup so no cleaned spell stays reachable from the pools.
-            - Best-effort unregisters the spell from RiskManager when a
-              conjured conduit currently owns it.
-            - Removes local spell indexes from Aether for the current conduit
-              when conjured.
-            - Cleans the local `Spell` and `SpellIndex` as the final step.
+              unregistered, and changes nothing. `_dispose_spell` refuses it
+              first, so the route never meets this refusal; it guards the step's
+              own invariant. Book teardown and the parked disposal never reach
+              this method.
+            - The order: the spell's crystal leaves the record, the RiskManager
+              entry goes (best effort, when conjured), the owned id maps and the
+              Nexus record go (`_unregister_owned_spell_id`), the index ends in
+              `_destroy_spell_index` (the Book maps, the frame's address claim,
+              the index's frame registration - the frame's link to this Book's
+              spell ids stays -, the lineage state, the index's creation gate,
+              the index crystal, the index), and the spell's local teardown runs
+              last. Until 0.2.8318 this method removed the index from the frame
+              with the root-wide verb, which dropped the frame's link to the
+              Book's spell ids with the Book's last index, and left the index's
+              gate registered.
 
         Args:
             spell:
@@ -728,25 +740,25 @@ class Spellbook(Cleanable):
             Resolves the spell, refuses an active member whose index holds
             parked versions (the index's membership is read under the index
             lock inside the Spellbook lock - Spellbook -> index, the order
-            `_dispose_spell` takes, so no new edge), unregisters its index and
-            drops it from `_spells`, `_spell_indexes_by_id` and `_lookup_spells`
-            under the Spellbook lock; releases the lock for
-            the risk-manager and Aether/frame calls; takes it again to drop the
-            id maps (the Nexus record is removed after); releases the frame
-            lookup; and cleans the spell and its index last, holding no Spellbook
-            or frame lock itself. A direct `Spell.cleanup()` reaches here outside
-            its spell lock (0.2.8233), so Book teardown and conjure's ownership
-            stamping, which take spell locks under the Spellbook lock, never wait
-            on a removal that waits on them. A call that passes `check_cleaned()`
-            and then waits for the lock while the Book is torn down re-checks
-            under it: teardown cleaned every active spell, so a Spell it cleaned
-            returns and anything else raises the cleaned-Book error. A teardown
-            that starts after the first locked section is not ordered against the
+            `_dispose_spell` takes, so no new edge) and emits the spell's
+            removal under the Spellbook lock; releases it for the risk-manager
+            call; takes it again to drop the id maps (the Nexus record is
+            removed after); `_destroy_spell_index` takes it once more for the
+            Book maps and then the frame and gate-controller calls alone; and
+            the spell is cleaned last, holding no Spellbook or frame lock. A
+            direct `Spell.cleanup()` reaches the route outside its spell lock
+            (0.2.8233), so Book teardown and conjure's ownership stamping, which
+            take spell locks under the Spellbook lock, never wait on a removal
+            that waits on them. A call that passes `check_cleaned()` and then
+            waits for the lock while the Book is torn down re-checks under it:
+            teardown cleaned every active spell, so a Spell it cleaned returns
+            and anything else raises the cleaned-Book error. A teardown that
+            starts after the first locked section is not ordered against the
             rest of the removal (callers quiesce removals before tearing a Book
             down). (direct_spell_cleanup_lock_order, 0.2.8233)
         """
         self.check_cleaned()
-        target_spell: Spell | None
+        target_spell: Optional[Spell]
         target_spell_id: str
         with self._lock:
             if self._cleaned:
@@ -773,8 +785,9 @@ class Spellbook(Cleanable):
             target_spell_index = target_spell.spell_index
             # The active member of an index that still holds parked versions is refused, as cleanup_spell refuses
             # it: removing it here would clean the index under those versions, where no later call reaches them.
-            # Book teardown and the parked disposal never route here - they set _spellbook_cleanup first - so this
-            # refuses only a caller's removal (direct_cleanup_refusal, 0.2.8256).
+            # Book teardown and the parked disposal never route here - they set _spellbook_cleanup first - and since
+            # 0.2.8318 the route's `_dispose_spell` refuses it before calling here, so this guards the step's own
+            # invariant (direct_cleanup_refusal, 0.2.8256; spell_cleanup_route_2026_11_30).
             if not target_spell_index.is_sole_member(target_spell_id):
                 refusal = (
                     f"Spellbook cannot remove spell {target_spell_id}: it is the active member of a multi-member "
@@ -782,73 +795,44 @@ class Spellbook(Cleanable):
                     f"the index to one of them, dispose them with cleanup_spell, or move them out with "
                     f"remove_from_spell_index first."
                 )
-                self._logger.error(refusal, "cleanup_and_remove_spell", exc_info=True)
+                self._logger.error(refusal, "_cleanup_and_remove_spell", exc_info=True)
                 raise RuntimeError(refusal)
             target_lookup_key = target_spell.key
             owner_conduit_id = target_spell._owner_conduit_id
 
-            self._spell_system_states.unregister_index(target_spell_index)
             # True removal: custody leaves the record entirely (both
-            # locations) so restore never rebuilds a shed spell.
+            # locations) so restore never rebuilds a shed spell. The index's
+            # membership twin leaves the record with the index, in
+            # `_destroy_spell_index` below.
             if self._crystallizer.activated:
                 self._crystallizer.emit_spell_removed(
                     target_spell_id, frame_name=self._aetheric_frame_name
                 )
-                # The index is torn down at this verb's tail; its
-                # membership twin leaves the record with it.
-                self._crystallizer.emit_spell_index_removed(
-                    target_spell_index.id
-                )
-
-            self._spells.pop(target_spell_index, None)
-            self._spell_indexes_by_id.pop(target_spell_index.id, None)
-            existing_lookup = self._lookup_spells.get(target_lookup_key)
-            if existing_lookup is target_spell_index:
-                self._lookup_spells.pop(target_lookup_key, None)
 
         if self._conjured and owner_conduit_id:
             self._unregister_spell_with_risk_manager(owner_conduit_id, target_spell)
-            self._aether._remove_spells_from_aether(
-                owner_conduit_id,
-                {target_spell_index},
-                self._aetheric_frame_name,
-            )
 
         self._unregister_owned_spell_id(target_spell_id, target_spell)
 
-        # Release the FRAMEWIDE binding-signature claim. Popping
-        # `self._lookup_spells` above only clears this Spellbook's LOCAL map; the
-        # frame's LookupContainer still maps this signature to the id being
-        # destroyed, so a later bind of a different spell under the same
-        # signature would be refused by `claim` naming a spell that no longer
-        # exists. `lookup_container.py:18-20` requires the release: "a spellbook
-        # cleaning up must release its keys".
-        # BY SPELL_ID, NOT BY KEY, and the difference matters: `release_lookup`
-        # pops whoever holds the key, while `release_lookup_by_spell_id` is a
-        # no-op when this spell holds no signature. That keeps the call correct
-        # if this verb is ever widened to parked spells, which claim no
-        # signature and whose sibling holds the key.
-        try:
-            self._aetheric_frame.release_lookup_by_spell_id(target_spell_id)
-        except Exception as e:
-            self._logger.error(
-                f"Error releasing framewide lookup for '{target_spell_id}': {e}",
-                "cleanup_and_remove_spell",
-                exc_info=True,
-            )
+        # The lineage ends in `_destroy_spell_index`, the routine every lineage end runs
+        # (spell_cleanup_route_2026_11_30, 0.2.8318): the Book maps; the FRAMEWIDE binding-signature claim, released
+        # BY SPELL_ID - popping `_lookup_spells` clears only this Book's local map, the frame's LookupContainer would
+        # otherwise keep the signature mapped to the destroyed id and refuse a later bind under it
+        # (`lookup_container.py:18-20`: "a spellbook cleaning up must release its keys"), and
+        # `release_lookup_by_spell_id`, unlike `release_lookup` by key, releases only a claim this spell holds; the
+        # index's frame registration through the single-index verb, so the frame keeps its link to this Book's
+        # spell ids (until 0.2.8318 the root-wide verb dropped it with the Book's last index - C1 of #209); the
+        # lineage state; the index's creation gate (left registered until 0.2.8318 - C2); the index crystal; and
+        # the index. The spell's local teardown runs after, last.
+        self._destroy_spell_index(
+            target_spell_index,
+            spell_id=target_spell_id,
+            binding_key=target_lookup_key,
+            owner_conduit_id=owner_conduit_id,
+        )
 
         target_spell._spellbook_cleanup = True
         target_spell.cleanup()
-
-        try:
-            target_spell_index.cleanup()
-        except Exception as e:
-            self._logger.error(
-                f"Error cleaning spell index '{target_spell_id}': {e}",
-                "cleanup_and_remove_spell",
-                exc_info=True,
-            )
-            raise
 
 
     # -------------------------
@@ -2898,43 +2882,31 @@ class Spellbook(Cleanable):
         """
         Internal
 
-        Remove this Spellbook's local spell indices from Aether for one conduit.
+        Drop the root conduit's whole entry from this Book's frame at the root's teardown.
 
         Contract:
-            - Removes every index this Book has registered: the indexes of its
-              active spells and, since 0.2.8259 (minted_index_registry), an index
-              that holds only parked versions (the one `remove_from_spell_index`
-              mints), so the frame keeps no entry for the torn-down root.
+            - Drops the root's SpellIndex set and its link to this Book's spell
+              ids together (`AethericFrame.unregister_conduit_spells`), whatever
+              the set still holds, so the frame keeps no entry for the torn-down
+              root. The root's teardown is the only caller.
+            - Until 0.2.8318 it removed only the indexes this Book listed - its
+              active spells' and, since 0.2.8259 (minted_index_registry), those
+              only parked versions hold - and skipped the call when it listed
+              none, so a root whose Book held no index kept an empty set and the
+              link past its teardown (spell_cleanup_route_2026_11_30).
 
         Args:
             conduit_id:
-                Conduit id whose local spell indices should be removed from the
-                shared Aether registry.
+                Id of the root conduit being torn down.
 
         Returns:
             None.
 
         Threading:
-            Collects the indexes under the Book lock, reading each parked
-            version's index through its cleanup-safe read (Book -> spell, the
-            order Book teardown takes), and removes them with the frame lock
-            alone after the Book lock is released.
+            Reads no Book state, so it takes no Book lock; the frame removal
+            takes the frame lock alone.
         """
-        with self._lock:
-            spell_set = set(self._spells.keys())
-            # A parked version's index joins the set: an index that holds only parked versions - the one
-            # remove_from_spell_index mints - is registered too (minted_index_registry, 0.2.8259). An index
-            # shared with an active version is already in it; a version cleaned meanwhile is skipped.
-            for parked_spell in self._inactive_spells.values():
-                parked_index = parked_spell._spell_index_unless_cleaned()
-                if parked_index is not None:
-                    spell_set.add(parked_index)
-        if spell_set:
-            self._aether._remove_spells_from_aether(
-                conduit_id,
-                spell_set,
-                self._aetheric_frame_name,
-            )
+        self._aether._remove_spells_from_aether(conduit_id, self._aetheric_frame_name)
 
     def _get_conduit_by_spell_id(
             self,
@@ -4112,6 +4084,53 @@ class Spellbook(Cleanable):
             return True
         return frame_configuration.system_state is not SystemState.dynamic
 
+    def _refuse_spell_cleanup_where_bind_is_refused(self) -> None:
+        """
+        Internal
+
+        Refuse retiring a spell one at a time where this frame refuses binding one.
+
+        Purpose:
+            Spell cleanup follows binding (the owner's decisions of 2026-11-30;
+            spell_cleanup_route_2026_11_30): where a spell cannot be added, it
+            cannot be taken out one at a time, and the frame's spells go only
+            with their Spellbook - its `cleanup()`, or the root conduit's
+            teardown once conjured.
+
+        Contract:
+            - Reads bind's own posture check
+              (`_bind_family_disabled_for_current_posture`): refused when the
+              frame sets `disable_bind` (before and after conjure) or, once this
+              Book has conjured, `disable_all_transactions_after_conjure`.
+            - The automatic posture is refused before this by each way in (the
+              root conduit's dynamic check, or `_is_dynamic_posture` before
+              conjure), with its own text.
+            - Called by both ways in - `Conduit.cleanup_spell` and, before
+              conjure, `cleanup_spell` - before anything is read or changed.
+
+        Raises:
+            RuntimeError: "cleanup_spell is disabled for the current frame
+                posture: ..." when the frame refuses binding.
+
+        Threading:
+            Reads the frame posture under its own lock with no Book lock held,
+            as `bind` reads it.
+
+        Returns:
+            None.
+        """
+        if self._bind_family_disabled_for_current_posture():
+            self._logger.error(
+                "cleanup_spell denied by current frame posture",
+                "cleanup_spell",
+            )
+            raise RuntimeError(
+                "cleanup_spell is disabled for the current frame posture: a spell is retired one at a time only "
+                "where one can be bound, and this frame refuses binding (disable_bind, or "
+                "disable_all_transactions_after_conjure once conjured). Its spells are cleaned only with their "
+                "Spellbook (its cleanup, or its root conduit's teardown once conjured)."
+            )
+
     def _is_dynamic_posture(self) -> bool:
         """
         Internal
@@ -5021,7 +5040,16 @@ class Spellbook(Cleanable):
                On `bind_inactive`'s fold it passes: that verb checked it first.
             4. Remove the spell id from its source index member set, add it to the
                target index, and repoint `spell.spell_index`.
-            5. If the source index is now empty, destroy it.
+            5. Re-point the moved version's creation gate to the target index's
+               (`Spell._repoint_creation_gate`), so its meld doors admit on the
+               gate of the index it now belongs to and no live version holds the
+               source's gate when the source ends. Until 0.2.8318 the version
+               kept the gate of the index its owner stamp found - for a
+               post-conjure `bind_inactive`, the index this fold destroys
+               (spell_cleanup_route_2026_11_30; C3 of #209).
+            6. If the source index is now empty, destroy it
+               (`_destroy_spell_index`, which also unregisters and cleans its
+               gate).
 
         Args:
             spell: The owned, inactive spell to move.
@@ -5081,6 +5109,9 @@ class Spellbook(Cleanable):
             target_index.add_member(spell_id)
             spell.spell_index = target_index
             source_emptied = source_index.is_empty()
+        # The gate follows the index (spell_cleanup_route_2026_11_30): re-pointed after the Book-locked move and
+        # before an emptied source ends, so the source's gate is held by no live version when its destroy cleans it.
+        spell._repoint_creation_gate()
         if source_emptied:
             self._destroy_spell_index(
                 source_index,
@@ -5114,7 +5145,8 @@ class Spellbook(Cleanable):
             owner_conduit_id: str | None,
     ) -> None:
         """
-        Internal -- idempotently destroy an emptied, LOCAL SpellIndex.
+        Internal -- idempotently end a LOCAL SpellIndex: the one routine every
+        lineage end runs.
 
         Tears down every system that can hold a reference to the index. Each step
         is a no-op when the index was never registered there (an inactive-only
@@ -5122,13 +5154,19 @@ class Spellbook(Cleanable):
         the index's history.
 
         NOTE: contracted/borrower fan-out for a SHARED index is intentionally NOT
-        handled here -- this covers the local (un-shared) case only.
+        handled here -- this covers the local (un-shared) case only. The route's
+        door, `Conduit.cleanup_spell`, tells index-link borrowers of the index a
+        disposal ends.
 
         Contract:
-            - Every caller hands it an index a PARKED member just left empty: the
-              index Bind mints for a `bind_inactive` (folded off by
-              `_apply_add_to_index`), a source index an index move emptied, or the
-              index a lone parked version is disposed out of (`_dispose_spell`).
+            - Every caller hands it an index whose lineage ends: the index of an
+              ACTIVE last version being retired (`_cleanup_and_remove_spell`,
+              which retires the version after this returns - since 0.2.8318), or
+              an index a PARKED member just left empty - the index Bind mints for
+              a `bind_inactive` (folded off by `_apply_add_to_index`), a source
+              index an index move emptied, or the index a lone parked version is
+              disposed out of (`_dispose_spell`)
+              (spell_cleanup_route_2026_11_30).
             - It touches no other spell's binding signature: the Book route for
               `binding_key` goes only when it routes the key to THIS index, and the
               frame claim is released only when the departing member `spell_id`
@@ -5137,6 +5175,16 @@ class Spellbook(Cleanable):
               frame - so releasing by key took that version's claim and route while
               it still served (staged_signature_claims_2026_10_19, 0.2.8263;
               STORY-2026-10-17-staged_version_releases_active_signature).
+            - The frame removal is the single-index verb, so the frame keeps its
+              link to this Book's spell ids however many indexes remain; only the
+              root's teardown drops it (C1 of #209).
+            - The index's creation gate is unregistered from the frame's
+              controller and cleaned (C2 of #209). No live version holds it: the
+              index moves re-point a moved version to its new index's gate before
+              they end the source (`Spell._repoint_creation_gate`), a parked
+              version is never admitted at a meld door, and a meld racing the
+              retirement of its own version is lifecycle misuse, loud by the
+              gate's contract.
 
         Steps:
             1. Spellbook: drop the active-map entry and its index-id entry
@@ -5144,12 +5192,16 @@ class Spellbook(Cleanable):
                routes the key to this index.
             2. Frame: release the claim the departing member holds (by spell_id; a
                no-op when it holds none, as a parked version claims no signature)
-               + unregister from the spell registry.
+               + unregister the index from the spell registry.
             3. SpellSystemStates: `unregister_index` (states, closure, risk).
-            4. The index object: `cleanup()`.
+            4. The creation gate: when the Book is conjured, unregister and clean
+               the gate registered under the index's id (`_release_unwound_gate`;
+               a no-op when none is, as in an automatic world).
+            5. The index crystal, when the Crystallizer is activated.
+            6. The index object: `cleanup()`.
 
         Args:
-            spell_index: The emptied index to destroy.
+            spell_index: The index to end.
             spell_id: The departing member's spell_id - the last member the index
                 held, moved out or being disposed.
             binding_key: The `(frame_key, bind_key)` key of the departing member.
@@ -5158,7 +5210,8 @@ class Spellbook(Cleanable):
         Threading:
             The route check and pops run under the Book lock; the claim release is
             the frame lookup's leaf call, taken after the Book lock is released, as
-            before. No lock or lock-order edge is added.
+            before; the gate release takes no Book or frame lock. No lock or
+            lock-order edge is added.
         """
         with self._lock:
             self._spells.pop(spell_index, None)
@@ -5171,15 +5224,22 @@ class Spellbook(Cleanable):
         # BY SPELL_ID, NOT BY KEY: `release_lookup` pops whoever holds the key - the
         # active version keyed like the departing member, in this Book or another of
         # the frame - while `release_lookup_by_spell_id` releases only a claim the
-        # departing member holds, as `cleanup_and_remove_spell` releases (0.2.8263).
+        # departing member holds; an active last version's claim is released here too
+        # since 0.2.8318, when `_cleanup_and_remove_spell` ends its lineage here (0.2.8263).
         self._aetheric_frame.release_lookup_by_spell_id(spell_id)
         if owner_conduit_id is not None:
+            # The single-index verb: the frame keeps its link to this Book's spell ids (C1 of #209).
             Spellbook._aether._remove_single_spell_index(
                 owner_conduit_id,
                 spell_index,
                 self._aetheric_frame_name,
             )
         self._spell_system_states.unregister_index(spell_index)
+        # The index takes its creation gate with it (C2 of #209, 0.2.8318). Gates exist only once the Book is
+        # conjured - the owner stamp registers them through the root conduit's controller - so an unconjured
+        # Book has none to release.
+        if self._conduit is not None:
+            Spellbook._release_unwound_gate(self._conduit._creation_gate_controller, spell_index.id)
         # Membership twin leaves with the destroyed index (tolerant when
         # the index never recorded).
         if self._crystallizer.activated:
@@ -5243,7 +5303,13 @@ class Spellbook(Cleanable):
                index's - so `add_to_spell_index` can move it back, and its index can
                be notched active once no other spell holds its address (2026-10-25,
                STORY-2026-10-17-notch_moves_signature_by_incoming_key_only).
-            4. Register the fresh index in the frame's spell registry the way a
+            4. Re-point the separated version's creation gate to the fresh
+               index's (`Spell._repoint_creation_gate`, which registers that gate
+               when the version is stamped in a dynamic world), so its meld doors
+               admit on the gate of the index it now belongs to. Until 0.2.8318 it
+               kept the gate of the index its owner stamp found
+               (spell_cleanup_route_2026_11_30; C3 of #209).
+            5. Register the fresh index in the frame's spell registry the way a
                post-conjure `bind` registers the index it creates: the same guard
                (the Book is conjured) and the same call, under the Book's root
                conduit. The frame's lookups by spell_id (the Aether conduit lookup,
@@ -5317,6 +5383,9 @@ class Spellbook(Cleanable):
             )
             source_index.remove_member(spell_id)
             spell.spell_index = new_index
+        # The gate follows the index (spell_cleanup_route_2026_11_30): after the Book-locked move, the version is
+        # admitted on the fresh index's gate, registered here when the version is stamped in a dynamic world.
+        spell._repoint_creation_gate()
         # Register the fresh index with the frame the way a post-conjure bind registers the index it creates: the
         # same guard and the same call, under the Book's root conduit, so every lookup that walks the frame's
         # spell registry finds the spell. Frame lock alone, after the Book lock. `_destroy_spell_index`
@@ -5346,8 +5415,9 @@ class Spellbook(Cleanable):
         """
         Public API
 
-        Fully dispose an owned spell. On a conjured Book every contract that holds
-        the version drops it first, through the root conduit's `cleanup_spell`.
+        Fully dispose an owned spell: the Book's way into the spell-cleanup
+        route. On a conjured Book every contract that holds the version drops it
+        first, through the root conduit's `cleanup_spell` - the agents' way in.
         Then invalidate it so the spell and its SpellIndex are flagged dirty (and
         dependents are rechecked) while the index and dependency edges still exist,
         then take it off every resolution surface, destroying its index when the
@@ -5356,24 +5426,47 @@ class Spellbook(Cleanable):
         sole-member index.
 
         Contract:
+            - ONE ROUTE (spell_cleanup_route_2026_11_30, 0.2.8318): this call and
+              `Conduit.cleanup_spell` are the two ways in; a direct
+              `Spell.cleanup()` of a live spell comes here. Every step that
+              retires a version is private to the route
+              (`_dispose_spell`, `_cleanup_and_remove_spell`,
+              `_destroy_spell_index`); until 0.2.8318 a direct cleanup and the
+              public `cleanup_and_remove_spell` removed an active version
+              without its contract release or borrower notice.
+            - ONLY WHERE A SPELL CAN BE BOUND, AND ONLY IN A DYNAMIC FRAME (the
+              owner's decisions, 2026-11-30): an automatic frame retires no
+              spell one at a time, before or after conjure, and neither does a
+              dynamic frame that refuses binding - `disable_bind`, or
+              `disable_all_transactions_after_conjure` once conjured
+              (`_refuse_spell_cleanup_where_bind_is_refused`). Their spells are
+              cleaned only with the Book (its `cleanup()`, or the root
+              conduit's teardown once conjured). The refusal comes before
+              anything is read or changed: before conjure here, after conjure
+              at the root conduit's `cleanup_spell`.
             - Only a spell owned by THIS Spellbook may be disposed.
             - The ACTIVE member of a MULTI-member index cannot be disposed
               (it would leave the index's parked versions without an active
               one): notch the index to one of them, dispose them with
               `cleanup_spell`, or move them out with `remove_from_spell_index`
-              first. `cleanup_and_remove_spell`, and so a direct
-              `Spell.cleanup()`, refuses it the same way. The sole member of an
-              index may always be disposed -- the index is destroyed with it.
+              first. The sole member of an index may always be disposed -- the
+              index is destroyed with it.
             - Invalidation happens before any teardown (`spell.invalidate_spell()`): the creation
               context is cleared and its SpellIndex is marked structurally changed so
               dependents are rechecked, while the index and dependency edges still
-              exist. Teardown only runs afterwards.
-            - An ACTIVE spell is then disposed through `cleanup_and_remove_spell`,
-              the authoritative path that unregisters the index from
-              `SpellSystemStates` (fanning the dependent closure via
-              `compute_impact_closure`), removes every id/lookup map, and cleans the
-              spell and the index. An INACTIVE member is dropped from its index
-              directly; the shared index survives unless this empties it.
+              exist. Teardown only runs afterwards. Before conjure nothing is
+              stamped or compiled, so there is nothing to invalidate and the
+              version is retired directly; ending its lineage still re-checks
+              its dependents (`SpellSystemStates.unregister_index`).
+            - An ACTIVE spell is then retired through `_cleanup_and_remove_spell`,
+              which removes every id/lookup map and ends its index in
+              `_destroy_spell_index`: the index's frame registration (the frame
+              keeps its link to this Book's spell ids), `SpellSystemStates`
+              (fanning the dependent closure via `compute_impact_closure`), the
+              index's creation gate, the index; the spell is cleaned last. An
+              INACTIVE member is dropped from its index directly; the shared
+              index survives unless this empties it, and an emptied one ends in
+              `_destroy_spell_index` too.
             - Conduit Creations persist in this model and are left alone here.
             - NOTE: not yet sealed by a mediator transaction (no cleanup strategy
               exists); the map mutations run under the Spellbook lock.
@@ -5397,6 +5490,17 @@ class Spellbook(Cleanable):
             RuntimeError: If another cleanup_spell of the same spell is still
                 running ("cleanup_spell: spell <id> is already being disposed by
                 another call."; before 0.2.8232 both calls ran the disposal).
+            RuntimeError: If this Spellbook has been cleaned - including one torn
+                down while the call waited for its lock, unless that teardown
+                cleaned the given spell (then the call returns); until 0.2.8318
+                such a call raised AttributeError.
+            RuntimeError: In an automatic frame ("Dynamic environment is not
+                enabled. cleanup_spell requires dynamic mode: ..."), or in one
+                that refuses binding ("cleanup_spell is disabled for the current
+                frame posture: ..."), before conjure from here and after it from
+                the root conduit; nothing changes.
+            RuntimeError: From the root conduit's `cleanup_spell` once conjured
+                (a cleaned conduit; a failed contract release, nothing disposed).
 
         Threading:
             Ownership, activity and sole membership are read under the Book lock
@@ -5413,17 +5517,53 @@ class Spellbook(Cleanable):
             lock is not held across the disposal: that would take the Book and
             frame locks under it, against Book and frame teardown, which take the
             spell lock under theirs. (lock_residuals, 0.2.8232)
+            A call that passes `check_cleaned()` and then waits for the Book lock
+            while the Book is torn down re-checks under it: teardown cleaned
+            every spell it held, so a spell it cleaned returns and anything else
+            raises the cleaned-Book error - what a direct `Spell.cleanup()`
+            racing its Book's teardown needs, now that it comes here
+            (direct_spell_cleanup_lock_order, 0.2.8233; this call since
+            0.2.8318). A teardown that starts after the re-check is not ordered
+            against the disposal (callers quiesce removals before tearing a Book
+            down).
 
         Returns:
             None.
         """
         self.check_cleaned()
-        if self._conduit is not None:
+        with self._lock:
+            if self._cleaned:
+                # Torn down while this call waited for the lock: the teardown cleaned every spell this Book held,
+                # so a spell it cleaned has nothing left to dispose; anything else gets the error a call made after
+                # the teardown gets (direct_spell_cleanup_lock_order, 0.2.8233; spell_cleanup_route_2026_11_30).
+                if spell._cleaned:
+                    return
+                self.check_cleaned()
+            # Read under the lock the re-check above holds: Book teardown deletes `_conduit` after its own locked
+            # section, so a read after releasing the lock could meet a deleted field; this snapshot is the value
+            # the re-check vouched for (spell_cleanup_route_2026_11_30).
+            conduit = self._conduit
+        if conduit is not None:
             # Conjured: the root conduit's cleanup_spell runs this Book's disposal with the contract release
-            # first, so no borrower keeps the version (cleanup_releases_contracts_2026_10_19, 0.2.8261). Before
-            # conjure no conduit and no contract exist.
-            self._conduit.cleanup_spell(spell=spell)
+            # first, so no borrower keeps the version (cleanup_releases_contracts_2026_10_19, 0.2.8261), and it
+            # refuses an automatic frame. Before conjure no conduit and no contract exist.
+            conduit.cleanup_spell(spell=spell)
             return
+        if not self._is_dynamic_posture():
+            # An automatic frame retires no spell one at a time, before conjure either: its spells go with the
+            # Book (the owner's decision, 2026-11-30; spell_cleanup_route_2026_11_30). Read with no Book lock held,
+            # as bind reads the posture.
+            self._logger.error(
+                "cleanup_spell called in non-dynamic posture before conjure",
+                "cleanup_spell",
+            )
+            raise RuntimeError(
+                "Dynamic environment is not enabled. cleanup_spell requires dynamic mode: an automatic frame's "
+                "spells are cleaned only with their Spellbook (its cleanup, or its root conduit's teardown once "
+                "conjured)."
+            )
+        # A dynamic frame that refuses binding refuses this too: cleanup follows binding.
+        self._refuse_spell_cleanup_where_bind_is_refused()
         self._dispose_spell(spell)
 
     def _dispose_spell(
@@ -5474,7 +5614,12 @@ class Spellbook(Cleanable):
             As `cleanup_spell`. (cross_object_lock_gaps, 0.2.8231; the in-flight
             mark, lock_residuals, 0.2.8232) `release_contracts` runs with no Book
             lock held: the decision's section is released before it and the
-            disposal's sections are taken after it.
+            disposal's sections are taken after it. The decision's section opens
+            with the same re-check `cleanup_spell` makes: a Book torn down while
+            the call waited for the lock returns None for a spell the teardown
+            cleaned and raises the cleaned-Book error otherwise; until 0.2.8318
+            it read the deleted in-flight set and raised AttributeError
+            (spell_cleanup_route_2026_11_30).
         """
         self.check_cleaned()
         spell_id = spell.spell_id
@@ -5483,6 +5628,13 @@ class Spellbook(Cleanable):
         is_sole = False
         already_disposing = False
         with self._lock:
+            if self._cleaned:
+                # Torn down while this call waited for the lock: the teardown cleaned every spell this Book held,
+                # so a spell it cleaned has nothing left to dispose; anything else gets the error a call made after
+                # the teardown gets (spell_cleanup_route_2026_11_30, as direct_spell_cleanup_lock_order, 0.2.8233).
+                if spell._cleaned:
+                    return None
+                self.check_cleaned()
             # A disposal of this spell already in flight: refuse before reading or touching anything
             # (lock_residuals, 0.2.8232).
             already_disposing = spell_id in self._disposing_spell_ids
@@ -5548,11 +5700,16 @@ class Spellbook(Cleanable):
             # without invalidation (invalidating a parked spell is pointless, and pre-notch
             # it is not even valid).
             if is_active:
-                # Authoritative disposal: unregisters the index (its compute_impact_closure
-                # fans the dependent closure), removes every id/lookup map, and cleans the
-                # spell and the index. Self-guards re-entry via _spellbook_cleanup.
-                spell.invalidate_spell(change_reason=SpellStateChangeReason.cleaned_up_spell)
-                self.cleanup_and_remove_spell(spell)
+                # Authoritative disposal: removes every id/lookup map and ends the index in
+                # `_destroy_spell_index` (its unregister_index fans the dependent closure through
+                # compute_impact_closure; the index's gate goes with it), then cleans the spell.
+                # Self-guards re-entry via _spellbook_cleanup.
+                # Invalidated only once conjured: the route runs only in a dynamic frame (both doors refuse an
+                # automatic one), where conjure stamps every version dynamic; before conjure nothing is stamped or
+                # compiled, so there is nothing to invalidate (spell_cleanup_route_2026_11_30).
+                if self._conjured:
+                    spell.invalidate_spell(change_reason=SpellStateChangeReason.cleaned_up_spell)
+                self._cleanup_and_remove_spell(spell)
                 return index_id
             else:
                 # Inactive member: drop just this member; the shared index and its other
@@ -5586,7 +5743,7 @@ class Spellbook(Cleanable):
                         )
                     )
                 # Local teardown only (already off the maps); set the guard so
-                # Spell.cleanup() does not re-enter cleanup_and_remove_spell.
+                # Spell.cleanup() does not re-enter the route (`cleanup_spell`).
                 spell._spellbook_cleanup = True
                 spell.cleanup()
                 return index_id if index_emptied else None
@@ -6101,8 +6258,9 @@ class Spellbook(Cleanable):
             The window's scope claims (the Book, its conduit and ward) are held, so no other admitted operation
             touches the Book; another thread's meld of a window spell is refused by its mark until the lineage is
             unregistered, and finds no spell after. Takes the Book lock only for the snapshot and the map pops, and
-            each other component's lock inside the call made to it - the locks `cleanup_and_remove_spell` and
-            `cleanup_spell` take - one at a time; the Book lock is never held across a call into another component.
+            each other component's lock inside the call made to it - the locks the spell-cleanup route takes
+            (`cleanup_spell`, `_cleanup_and_remove_spell`) - one at a time; the Book lock is never held across a call
+            into another component.
         """
         with self._lock:
             late_bind_ids = set(self._pending_late_bind_spell_ids)
@@ -6206,8 +6364,9 @@ class Spellbook(Cleanable):
               existing object, without disposing the object (`Creations.forget_slot`); discard and clean a managed
               pool its stamp composed; clean the Spell and its index; and unregister and clean the creation gate its
               stamp registered.
-            - The same inverses as `cleanup_and_remove_spell`, plus the four that method lacks (the slot, the pool,
-              the gate, the frame-link-safe index removal).
+            - The same inverses as the route's retirement of an active last version (`_cleanup_and_remove_spell`
+              ending its index in `_destroy_spell_index`), plus the two it lacks (the slot, the pool); the gate
+              and the frame-link-safe index removal, which only the unwind had until 0.2.8318, the route has too.
 
         Args:
             spell: The late-bound Spell.
@@ -6367,8 +6526,9 @@ class Spellbook(Cleanable):
         Take an unwound late bind's custody and index twin out of the Crystallizer's record.
 
         Contract:
-            - The removal `cleanup_and_remove_spell` emits for a true removal: the spell's custody, then its index's
-              membership twin. Called only while the Crystallizer records.
+            - The removal the spell-cleanup route emits for a true removal (`_cleanup_and_remove_spell`, then
+              `_destroy_spell_index`): the spell's custody, then its index's membership twin. Called only while
+              the Crystallizer records.
 
         Args:
             spell_id: The unwound spell's id.
@@ -6388,8 +6548,8 @@ class Spellbook(Cleanable):
 
         Contract:
             - Pops `_spells[spell_index]` and `_spell_indexes_by_id[spell_index.id]`, and `_lookup_spells[spell._key]`
-              only while it routes to this index - the pops `cleanup_and_remove_spell` makes, under the Book lock, as
-              every writer of those maps does.
+              only while it routes to this index - the pops `_destroy_spell_index` makes for the spell-cleanup
+              route, under the Book lock, as every writer of those maps does.
 
         Args:
             spell: The unwound Spell.
@@ -6436,9 +6596,9 @@ class Spellbook(Cleanable):
         Clean an unwound late bind's Spell, then its index.
 
         Contract:
-            - Marks the Spell as cleaned by its Book (`_spellbook_cleanup`), so its cleanup does not route back to
-              `cleanup_and_remove_spell`, then cleans it and its index - the last steps of
-              `cleanup_and_remove_spell`.
+            - Marks the Spell as cleaned by its Book (`_spellbook_cleanup`), so its cleanup does not route back
+              into the spell-cleanup route (`cleanup_spell`), then cleans it and its index - the last steps of
+              the route's retirement, in the order the unwind keeps (the Spell, then its index).
 
         Args:
             spell: The unwound Spell, already off every map.
@@ -6456,17 +6616,21 @@ class Spellbook(Cleanable):
         """
         Internal
 
-        Unregister and clean the creation gate an unwound bind's owner stamp registered.
+        Unregister and clean the creation gate registered under an index that ends.
 
         Contract:
             - The frame's controller owns a spell-index gate until it is unregistered; this takes it out
               (`unregister_spell_index_gate`) and cleans it, since no one else owns it after. Nothing to do when no
-              gate is registered under the id (an automatic world registers none).
-            - No meld can hold the gate: every other thread's meld of the spell was refused by its mark before it
-              reached the gate, and the binding thread is running this unwind.
+              gate is registered under the id (an automatic world registers none, and a second call finds none).
+            - Two callers, each when no meld can hold the gate. The #330 unwind, for the gate an unwound bind's
+              owner stamp registered: every other thread's meld of the spell was refused by its mark before it
+              reached the gate, and the binding thread is running the unwind. `_destroy_spell_index`, for the gate
+              of every index whose lineage ends (spell_cleanup_route_2026_11_30, 0.2.8318): the index moves
+              re-point a moved version to its new index's gate first, a parked version never reaches a meld door,
+              and a meld racing the retirement of its own version is lifecycle misuse, loud by the gate's contract.
 
         Args:
-            gate_controller: The frame's CreationGateController the stamp used.
+            gate_controller: The frame's CreationGateController the owner stamps used.
             index_id: The index id the gate is registered under.
 
         Returns:

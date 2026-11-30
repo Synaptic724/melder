@@ -29,8 +29,8 @@ class _BookStub:
     def __init__(self) -> None:
         self._spell_system_states = _States()
 
-    def cleanup_and_remove_spell(self, spell: Spell) -> None:
-        """Clean the spell as its Book would."""
+    def cleanup_spell(self, *, spell: Spell) -> None:
+        """Clean the spell as its Book's cleanup route would."""
         spell._spellbook_cleanup = True
         spell.cleanup()
 

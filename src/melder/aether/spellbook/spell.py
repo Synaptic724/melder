@@ -637,12 +637,24 @@ class Spell(Cleanable):
             - Thread-safe: acquires `_lock`, re-checks `_cleaned`, and then
               performs teardown under the guarded section.
             - A direct call on a live spell - one its Spellbook is not driving
-              (`_spellbook_cleanup` unset) - removes the spell through
-              `Spellbook.cleanup_and_remove_spell`, which takes it off every
-              registry and then calls back here for the local teardown. That
-              removal runs outside `_lock`, under this spell's `_removal_lock`
-              (created by the first direct call), so a second direct call waits
-              for it and then returns.
+              (`_spellbook_cleanup` unset) - retires the spell through the
+              spell-cleanup route: `Spellbook.cleanup_spell(spell=self)`, through
+              the root conduit's `cleanup_spell` once the Book is conjured. The
+              version leaves every contract that holds it, index-link borrowers
+              of an index it ends are told, an active version is invalidated and
+              a parked one disposed, as for `cleanup_spell`; the route then
+              calls back here for the local teardown. Until 0.2.8318 a direct
+              call went to `Spellbook.cleanup_and_remove_spell`, which released
+              no contract and refused a parked version
+              (spell_cleanup_route_2026_11_30). The route runs outside `_lock`,
+              under this spell's `_removal_lock` (created by the first direct
+              call), so a second direct call waits for it and then returns.
+            - In an automatic frame, and in a dynamic one that refuses binding
+              (`disable_bind`, or `disable_all_transactions_after_conjure` once
+              conjured), the route refuses a direct call and the spell stays
+              live: such a frame's spells go only with their Spellbook (its
+              `cleanup()`, or the root conduit's teardown once conjured), which
+              drives this method itself (the owner's decisions, 2026-11-30).
             - Best-effort child cleanup: owned child cleanup failures are
               swallowed so teardown still reaches the final cleared state.
             - Clears hooks, metadata, dependency/build artifacts, execution-plan
@@ -681,28 +693,34 @@ class Spell(Cleanable):
             None.
 
         Raises:
-            RuntimeError: On a direct call, from
-                `Spellbook.cleanup_and_remove_spell`: the spell is not its Book's
-                current active version (a parked version, for one); it is the
-                active version of an index that also holds parked versions
-                (nothing changes: notch the index to one of them, dispose them
-                with `cleanup_spell`, or move them out with
-                `remove_from_spell_index` first); or the Book has been cleaned
-                and did not clean this spell.
+            RuntimeError: On a direct call, what `Spellbook.cleanup_spell`
+                raises: the frame is automatic ("Dynamic environment is not
+                enabled. cleanup_spell requires dynamic mode: ...") or refuses
+                binding ("cleanup_spell is disabled for the current frame
+                posture: ..."), and nothing changes; the spell is the active
+                version of an index that also
+                holds parked versions ("cleanup_spell: spell <id> is the active
+                member of a multi-member index, ..."; nothing changes: notch the
+                index to one of them, dispose them with `cleanup_spell`, or move
+                them out with `remove_from_spell_index` first); another
+                `cleanup_spell` of it is running ("... is already being disposed
+                by another call."); it is not owned by its Book; the Book or its
+                root conduit has been cleaned and did not clean this spell; or a
+                contract release failed (nothing disposed).
 
         """
         if self._cleaned:
             return
         direct_removal = self._direct_removal_route()
         if direct_removal is not None:
-            # A direct call on a live spell: the Book takes it off its registries and calls back here with
-            # `_spellbook_cleanup` set. Run that outside `_lock` - Book and frame teardown and conjure take `_lock`
-            # under the Book lock - and serialize it per spell on the removal lock
-            # (direct_spell_cleanup_lock_order, 0.2.8233).
+            # A direct call on a live spell enters the spell-cleanup route, which takes it off every registry and
+            # contract and calls back here with `_spellbook_cleanup` set (spell_cleanup_route_2026_11_30). Run that
+            # outside `_lock` - Book and frame teardown and conjure take `_lock` under the Book lock - and serialize
+            # it per spell on the removal lock (direct_spell_cleanup_lock_order, 0.2.8233).
             spellbook, removal_lock = direct_removal
             with removal_lock:
                 if not self._cleaned:
-                    spellbook.cleanup_and_remove_spell(self)
+                    spellbook.cleanup_spell(spell=self)
             return
         with self._lock:
             if self._cleaned:
@@ -789,9 +807,11 @@ class Spell(Cleanable):
 
         Contract:
             - Returns None for a cleaned spell, and for a cleanup its Spellbook
-              drives (`_spellbook_cleanup` set: Book teardown,
-              `cleanup_and_remove_spell`, the parked disposal, Bind's retirement
-              of an unpublished spell); `cleanup()` then runs the local teardown.
+              drives (`_spellbook_cleanup` set: Book teardown, the spell-cleanup
+              route's retirement of an active version
+              (`Spellbook._cleanup_and_remove_spell`) and of a parked one, the
+              #330 unwind, Bind's retirement of an unpublished spell);
+              `cleanup()` then runs the local teardown.
             - Otherwise returns the owning Spellbook and this spell's removal
               lock, creating the lock into `_removal_lock` on first use, so every
               direct cleanup of this spell meets the same lock.
@@ -1121,6 +1141,52 @@ class Spell(Cleanable):
         self._creation_gate = (
             self._creation_context_factory.resolve_spell_index_gate(self)
         )
+
+    def _repoint_creation_gate(self) -> None:
+        """
+        Internal
+
+        Re-resolve the borrowed spell-index CreationGate for the index this
+        version belongs to now.
+
+        Purpose:
+            The owner stamp (`_configure_creation_context_factory`) resolves
+            `_creation_gate` once, from the index of that moment, and both meld
+            door kinds admit on it while every context build resolves the
+            current index's gate. An index move changes `spell_index` without a
+            new stamp, so the Spellbook calls this after each move to keep the
+            version admitted on the gate of the index it now belongs to
+            (spell_cleanup_route_2026_11_30, 0.2.8318; C3 of #209). Until then
+            a staged, merged or split version kept its old index's gate, and an
+            ended index's gate could not be cleaned while it held it.
+
+        Contract:
+            - Called by `Spellbook._apply_add_to_index` (a merge, and the fold
+              of a post-conjure `bind_inactive`) and
+              `Spellbook._apply_remove_from_index` (a split), after their
+              Book-locked move and before an index the move emptied ends.
+            - Dynamic mode: `_creation_gate` becomes the gate registered under
+              the current index id, registered there when absent, exactly as
+              a context build resolves it. Automatic mode resolves None.
+            - No change for a version never stamped (no factory: its Book has
+              not conjured, so no gate exists yet; the stamp at conjure
+              resolves the current index's gate) or one cleaned meanwhile (the
+              route is not transactional, #273).
+            - The gate stays borrowed: the frame's CreationGateController owns
+              it.
+
+        Threading:
+            Under the spell's `_lock`, the lock the owner stamp writes
+            `_creation_gate` under; called with no Book lock held. The moved
+            version is parked, so no meld door is admitting on it.
+
+        Returns:
+            None.
+        """
+        with self._lock:
+            if self._cleaned or self._creation_context_factory is None:
+                return
+            self._creation_gate = self._creation_context_factory.resolve_spell_index_gate(self)
 
     def _get_or_build_creation_context(self) -> Any:
         """

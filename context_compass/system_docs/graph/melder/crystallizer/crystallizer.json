@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystallizer.py",
- "source_sha256": "19bedbda2d354d168e7659ee1a5ae3e46e29491871abfb27f747417c3f89f4d9",
+ "source_sha256": "616f4c19d1daeb83ab603bd58a4ec2f66cf0040f7b149a6eb6a31aa221effeef",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystallizer": {
@@ -106,7 +106,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "50a3e4cf95fdac61e5f71f351993dd6e692214baa9bf672fcc64740ca05b86f1",
+   "span_sha256": "f97fc20c43096f9ddef017e340b056fa91622278611129cbd2775308e1f17334",
    "role": "Hosted singleton crystallizer root.",
    "responsibilities": [
     "owns installed crystallizer configuration and activation state",

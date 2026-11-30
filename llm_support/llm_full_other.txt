@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: e19630ea0025c491b0bb0a617805c38688f72115ff8fad3633db045be64b0fd2
+SOURCE FINGERPRINT: 989620663c7d765ec8478f8d9dbd5cd52e04266e796f30bd915acb2de346b893
 FILE COUNT: 426
 
 ================================================================================
@@ -34423,7 +34423,7 @@ END FILE: agents.md
 ================================================================================
 ================================================================================
 BEGIN FILE: agents/MELDER_AGENT_OPERATIONS.md
-CONTENT SHA256: a5746c513c75f28755d06353c2603fe408517afc7f5a33769332a67395e63ae2
+CONTENT SHA256: 7d95c0c1fc126d8d713b1b2231b656d9a45db8460ea87ff428bceb0a38396c58
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder — Agent Operating Cheat Sheet
@@ -34614,6 +34614,14 @@ replacement = root.meld("Connection")
 ```
 
 `purge_all=False` requires an actual instance; a selector alone is insufficient. Return value is the number removed; absent/unretained entries give zero. Qualified registrations may require explicit selectors—do not assume an instance can recover an unknown qualifier. A SpellSpace purges only its local supported lifetimes; a Conduit can purge local `many`/per-conduit stores, while unique/lineage/cluster stores require the owning scope/root/leader. Disposal occurs **after detachment**; a cleanup failure does not restore the removed entries. Existing application references still point to disposed objects: stop using them. [PURGE], [C]
+
+### Retire a definition through the one cleanup route
+
+```python
+root.cleanup_spell(spell=root.get_spell_by_spell_id(spell_id))  # dynamic frames only
+```
+
+Retire a spell (one version of a spell index) with `root.cleanup_spell(spell=...)`, the agents' way; `book.cleanup_spell(spell=...)` is the Book's way and goes through the root once conjured, and a direct `spell.cleanup()` enters the same route (0.2.8318). The route takes the version out of every contract first (index links and grants), disposes it - an active version with its index when it was the index's only version, a parked version alone - and ends its lineage cleanly. It refuses the active version of an index that still holds parked versions: notch to one of them, retire them, or move them out with `remove_from_spell_index` first. Spells are retired one at a time only in a **dynamic** frame, and only where a spell can be bound: an automatic frame refuses every way in (`Dynamic environment is not enabled. cleanup_spell requires dynamic mode`), and so does a dynamic frame that refuses binding (`disable_bind`, or `disable_all_transactions_after_conjure` once conjured: `cleanup_spell is disabled for the current frame posture`); their spells go only with `book.cleanup()` or the root's teardown. Objects already built from the version stay with their holders: purge them or end their scope. `Spellbook.cleanup_and_remove_spell` is private since 0.2.8318. [C: Spellbook Core][C], [CONDUIT]
 
 ### Registration hooks are not construction hooks
 
@@ -34930,7 +34938,7 @@ finally:
 ```
 
 **Operational limits:**
-- Selection parks the outgoing version; it is not automatic disposal, resource retirement, or a rewrite of already-held application objects. Retire versions explicitly after consumers no longer need them.
+- Selection parks the outgoing version; it is not automatic disposal, resource retirement, or a rewrite of already-held application objects. Retire versions explicitly after consumers no longer need them, with `cleanup_spell` (§5).
 - **Borrowers move inside the notch (0.2.8275):** each linked peer parks its copy of the outgoing version and reactivates a parked grant of the incoming one, and index-link receivers move to the new version, all inside the notch's own transaction window; a fan-out error undoes the whole notch. A borrower granted only the outgoing version keeps no active copy afterwards: its contract consumers are refused at their next meld until it is granted the new version or the lender notches back. Re-read grants, selection, and affected consumer behavior. [CONDUIT]
 - **A refused notch moves nothing:** a failed structural check of the incoming version (0.2.8262), an address another spell holds (0.2.8273), a target not parked in this Book or being disposed (0.2.8285), or a borrower fan-out error (0.2.8275) leaves the index, its address and the borrowers as they were. The exception is a RuntimeError ending "This is a Melder bug; please report it with this message.": the reversal itself failed and the refused version can be left active, so inspect the selected ID and consumers before retrying, and report it. Preserve both failure and recovery reports; a recovery failure must not be labeled success.
 - **One index, one binding** (2026-10-25): an index keeps its first version's binding - the spellframe's kind (none, a string category, a Protocol) and the address that gives (the spellframe's name, or a bare class's own name, and the binding name). `bind_inactive` and `add_to_spell_index` refuse a version bound any other way (ValueError, nothing registered or moved), and a notch never moves the address. Stage an edited class under the index's spellframe and binding name; bind versions that carry different class names under one category from the first version on. Crystallizer records older than record version 5.0.0 are refused: record the world again. [CONDUIT]
@@ -82490,10 +82498,10 @@ END FILE: release_docs/0.2.8310.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 7e74aeadcaa63c45429b95b76ba10394379e636dd7287f70a42364216949b3d1
+CONTENT SHA256: 48edbf1db65fcd802567e7a5351b37f6348ed1cda89c581c98901ab5d4f22e7c
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8317
+# Melder 0.2.8318
 
 **Unreleased**
 
@@ -82664,6 +82672,61 @@ the version once through the lender first.
 Unchanged: `spell_id=` and every other form; purge, the live-creation probes and the version verbs, which take
 spell_ids.
 
+## One route retires a spell
+
+A spell - a version of a spell index - is retired through one route, with two ways in: `Conduit.cleanup_spell`, the
+agents' way, and `Spellbook.cleanup_spell`, the Book's, which goes through the root conduit once the Book is conjured.
+A direct `Spell.cleanup()` of a live spell enters the same route (GitHub issue #343). Every retirement takes the
+version out of every contract first (an index link or a version grant), then disposes it - an active version with its
+index when it was the index's only one, a parked version alone - and ends the lineage cleanly when it was the last
+version.
+
+```python
+spell_id = book.bind(spell=ReportService, existence="unique")
+root = book.conjure(dynamic=True)
+report = root.get_spell_by_spell_id(spell_id)
+root.cleanup_spell(spell=report)                   # or book.cleanup_spell(spell=report), or report.cleanup()
+book.bind(spell=ReportService, existence="many")   # bound again, another way
+```
+
+Fixed: once a Book's last spell was removed, its frame no longer saw the spell ids the Book bound afterwards, so the
+same object could be bound again in another Book of the frame - or of another frame, while spell ids are unique per
+process - and a second Book holding it could conjure: one object, two spells. Both are refused again ("Spell ID
+collision detected", "Conjure refused"). A torn-down root also left an empty entry in its frame's spell registry
+when its Book held no index; the root's teardown now takes the whole entry.
+
+Fixed: an index that ended left its creation gate registered with the frame until the frame was torn down - one gate
+per `bind_inactive` after `conjure`, per `cleanup_spell` of an index's last version and per index move that emptied
+its source. An index now takes its gate with it.
+
+Fixed: a version staged after `conjure`, or moved with `add_to_spell_index` or `remove_from_spell_index`, kept the
+creation gate of the index it was first stamped on, so once notched active its melds passed a gate the rest of its
+index did not use, and a rebuild of that index did not wait for them. A moved version now follows its index's gate.
+
+**Breaking change:** `Spellbook.cleanup_and_remove_spell` is private (`_cleanup_and_remove_spell`); call
+`cleanup_spell`.
+
+**Breaking change:** a direct `Spell.cleanup()` of a live spell does what `cleanup_spell` does. It takes the version
+out of every contract and tells index-link borrowers when its index goes; it disposes a parked version, which it
+refused with "Spellbook could not resolve the requested local spell."; and it refuses the active version of an index
+that still holds parked versions with `cleanup_spell`'s text, "cleanup_spell: spell <id> is the active member of a
+multi-member index, ..." (it raised "Spellbook cannot remove spell <id>: ..."), naming the same remedies.
+
+**Breaking change:** a spell is retired one at a time only in a dynamic frame, and only where a spell can be bound.
+In an automatic frame `Conduit.cleanup_spell`, `Spellbook.cleanup_spell` and a direct `Spell.cleanup()` raise
+`RuntimeError` "Dynamic environment is not enabled. cleanup_spell requires dynamic mode: ..." before and after
+`conjure`; in a dynamic frame that refuses binding - `disable_bind`, or `disable_all_transactions_after_conjure` once
+conjured - they raise `RuntimeError` "cleanup_spell is disabled for the current frame posture: ...". Either way nothing
+changes, and the frame's spells go with their Spellbook - `book.cleanup()`, or the root conduit's teardown - as a bind
+is refused there too. Until now a direct cleanup removed the spell, `cleanup_spell` of an active version in an
+automatic frame failed at its invalidation, and the bind flags did not apply. A dynamic frame that binds retires spells
+before and after `conjure`; before it, `cleanup_spell` of an active version now succeeds where it failed at the
+invalidation.
+
+Unchanged: a Book's and a root's teardown; `purge`; the objects already built from a retired version, which stay with
+their holders until they are purged or their scope ends; the index moves and the notch; a late bind that its commit
+refuses, which is still undone by its own steps.
+
 ## Packaging and documentation
 
 The codegen profile docstrings and `docs/expert/codegen.md` now state what a profile enforces on room code: its
@@ -82695,7 +82758,12 @@ measured cost, with a note that moving `spell_id` and `spell_index_id` into a do
 back. The README, `docs/expert/governed-change.md`, `docs/intermediate/managed-spells.md` and beginner example 26 show
 the index form. The source and test maps, their indexes and the source graph describe the change (GitHub issue #346).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8317.
+The docstrings of `Conduit.cleanup_spell`, `Spellbook.cleanup_spell`, `Spell.cleanup`, the frame's spell-registry verbs
+and the Spellbook steps that retire a version describe the one cleanup route, the dynamic-only posture and the gates
+that follow their index. The agent guide (`agents/MELDER_AGENT_OPERATIONS.md`) says how to retire a spell. The source
+and test maps, their indexes and the source graph describe the change (GitHub issue #343).
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8318.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

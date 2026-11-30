@@ -1130,8 +1130,10 @@ class Crystallizer(Cleanable):
         Evict one removed spell's custody from the record.
 
         Purpose:
-            Called by the spellbook's true-removal seam
-            (cleanup_and_remove_spell). Custody leaves both record locations
+            Called by the spellbook's true-removal seams (the spell-cleanup
+            route's `_cleanup_and_remove_spell` for an active version and
+            `_dispose_spell` for a parked one; the public
+            `cleanup_and_remove_spell` until 0.2.8318). Custody leaves both record locations
             so restore never rebuilds a shed spell. The module world is NOT
             touched here: the spell's own cleanup path owns its teardown.
 

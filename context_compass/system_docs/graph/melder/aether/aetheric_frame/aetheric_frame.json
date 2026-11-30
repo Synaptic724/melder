@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/aetheric_frame.py",
- "source_sha256": "2ad6f478740f10782180f853f5946d3de52f512ea7aa5f524ee1be38ed9d864e",
+ "source_sha256": "23634d74dff08b83bdb2ba8862b5805c42e30addf19498c9834ba01769883470",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.aetheric_frame": {
@@ -61,7 +61,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "27184b359d7ce1b13877db79d05f4cd886aa9451bb048e529208ec8fb0bda1ea",
+   "span_sha256": "30b5174b0f59157496389279648d77f4656f0edd3744c9ca8326e030e768851c",
    "role": "Per-frame runtime container.",
    "responsibilities": [
     "stores frame-local conduits and registries",
@@ -74,7 +74,8 @@
     "reports the frame-wide shared rich Spellbook configuration (shared_spellbook_configuration) only while its posture shares one; None otherwise or before a Book binds one",
     "answers cleanup-safe membership probes for Aether's cross-frame sweep (False, None or an empty set once cleaned) and keeps its lock after cleanup (0.2.8231)",
     "reads each conjured Book's live id set in one call, so a bind into that Book cannot tear the read (0.2.8231)",
-    "fronts its LookupContainer for the Books' binding-signature claims (claim_lookup, update_lookup, the releases, get_lookup), including repoint_lookup, the compare-and-set a notch moves its index's address with (2026-10-25)"
+    "fronts its LookupContainer for the Books' binding-signature claims (claim_lookup, update_lookup, the releases, get_lookup), including repoint_lookup, the compare-and-set a notch moves its index's address with (2026-10-25)",
+    "keeps a root's spell-registry entry - its SpellIndex set and the live link to its Book's _spell_ids - from conjure (register_conduit_spells) to the root's teardown (unregister_conduit_spells, which pops both whatever they hold); register_spell_index and unregister_spell_index change one index and never touch the link (#343, 0.2.8318)"
    ],
    "owns_state": [
     "_conduits",
@@ -91,7 +92,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "27184b359d7ce1b13877db79d05f4cd886aa9451bb048e529208ec8fb0bda1ea"
+   "semantics_authored_against": "30b5174b0f59157496389279648d77f4656f0edd3744c9ca8326e030e768851c"
   }
  },
  "edges_out": [

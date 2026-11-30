@@ -6465,12 +6465,15 @@ class Conduit(Cleanable):
         """
         Public API
 
-        Conduit facade for fully disposing an owned spell. The owning Spellbook
-        decides the disposal, every contract that holds the version drops it,
-        then the Spellbook disposes it: it removes the spell from every
-        resolution surface, destroys its index if it was the sole member, and
-        tears the spell object down; when the index was destroyed, its
-        index-link borrowers drop their subscription to it.
+        Conduit facade for fully disposing an owned spell: the agents' way into
+        the spell-cleanup route (spell_cleanup_route_2026_11_30, 0.2.8318). The
+        owning Spellbook decides the disposal, every contract that holds the
+        version drops it, then the Spellbook disposes it: it removes the spell
+        from every resolution surface, destroys its index if it was the sole
+        member - its frame registration, lineage state and creation gate with
+        it, while the frame keeps its link to the Book's spell ids - and tears
+        the spell object down; when the index was destroyed, its index-link
+        borrowers drop their subscription to it.
 
         Contract:
             - CONTRACTS FIRST, THEN THE DISPOSAL (the owner's order, 2026-10-19):
@@ -6483,7 +6486,9 @@ class Conduit(Cleanable):
               (cleanup_releases_contracts_2026_10_19, 0.2.8261)
             - The contracts live on the Book's root conduit, so a call through a
               lesser conduit of its lineage reaches them too; the Spellbook's own
-              `cleanup_spell` comes here once the Book has conjured.
+              `cleanup_spell` - the Book's way in - comes here once the Book has
+              conjured, and so does a direct `Spell.cleanup()` of a live spell,
+              through it (since 0.2.8318).
             - The Spellbook decides, under its own lock, whether the disposal
               destroys the spell's index, and reports the destroyed index's id;
               the destroy is emitted to index-link borrowers exactly then, after
@@ -6492,6 +6497,16 @@ class Conduit(Cleanable):
               sole member). Nothing about the spell or its index is read here
               before that decision.
             - A refused call (see Raises) changes no contract.
+            - DYNAMIC MODE ONLY, AND ONLY WHERE A SPELL CAN BE BOUND (the
+              owner's decisions, 2026-11-30): an automatic frame retires no
+              spell one at a time, and neither does a dynamic frame that refuses
+              a bind after conjure (`disable_bind`, or
+              `disable_all_transactions_after_conjure`); their spells are
+              cleaned only by the root conduit's teardown, so the call is
+              refused before anything is read or changed. Until 0.2.8318 an
+              automatic frame's active spell failed later, at its invalidation,
+              a direct `Spell.cleanup()` removed it, and the bind flags did not
+              apply (spell_cleanup_route_2026_11_30).
             - Not admitted through a transaction (no cleanup strategy exists), so
               a link or grant of the same version that lands between the release
               and the disposal is not ordered against it.
@@ -6501,6 +6516,10 @@ class Conduit(Cleanable):
 
         Raises:
             RuntimeError: If the Conduit is cleaned or has no owning Spellbook.
+            RuntimeError: In an automatic frame ("Dynamic environment is not
+                enabled. cleanup_spell requires dynamic mode: ..."), or in one
+                that refuses a bind after conjure ("cleanup_spell is disabled
+                for the current frame posture: ..."); nothing changes.
             RuntimeError: If the spell has already been disposed, is being disposed
                 by another call, is not owned by the owning Spellbook, or is the
                 active member of a multi-member index (raised by
@@ -6524,8 +6543,22 @@ class Conduit(Cleanable):
             None.
         """
         self.check_cleaned()
+        if not self.__dynamic_environment__:
+            # An automatic frame's spells go only with its root conduit's teardown, as late binding is disabled
+            # there too (the owner's decision, 2026-11-30; spell_cleanup_route_2026_11_30).
+            self._logger.error(
+                "cleanup_spell called in non-dynamic env",
+                "cleanup_spell",
+            )
+            raise RuntimeError(
+                "Dynamic environment is not enabled. cleanup_spell requires dynamic mode: an automatic frame's "
+                "spells are cleaned only by its root conduit's teardown."
+            )
         if self._spellbook is None:
             raise RuntimeError("[CONDUIT] No owning Spellbook for cleanup_spell.")
+        # Cleanup follows binding: a dynamic frame that refuses a bind after conjure refuses this too (the owner's
+        # decision, 2026-11-30).
+        self._spellbook._refuse_spell_cleanup_where_bind_is_refused()
         # The Book's root conduit holds the contracts; a lesser conduit's own ward holds none
         # (cleanup_releases_contracts_2026_10_19, 0.2.8261).
         ward = self._spellbook._conduit._conduit_ward

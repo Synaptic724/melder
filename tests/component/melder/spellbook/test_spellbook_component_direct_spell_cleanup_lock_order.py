@@ -1,19 +1,21 @@
 """
-Component tests: a direct `Spell.cleanup()` against Book teardown, conjure and a second direct cleanup, and
-`Spellbook.cleanup_and_remove_spell` against a Book torn down while it waits (direct_spell_cleanup_lock_order,
-0.2.8233).
+Component tests: a direct `Spell.cleanup()` against Book teardown, conjure and a second direct cleanup, and the
+Book's removal calls against a Book torn down while they wait (direct_spell_cleanup_lock_order, 0.2.8233;
+spell_cleanup_route_2026_11_30, 0.2.8318).
 
-- A direct `Spell.cleanup()` of a live spell held the spell lock while `cleanup_and_remove_spell` took the Book lock,
-  frame locks and the Nexus record. Book teardown (`Spellbook._cleanup_spells`, reached from root and frame teardown)
-  and conjure's ownership stamping (`define_conduit_into_spells`) take the spell lock under the Book lock, so the two
-  hung each other. The removal now runs outside the spell lock, serialized per spell by its removal lock.
-- `cleanup_and_remove_spell` checked the Book before taking its lock and read the id maps under it, so a call that
-  waited while the Book was torn down failed with AttributeError. It now re-checks under the lock.
+- A direct `Spell.cleanup()` of a live spell held the spell lock while the Book removal took the Book lock, frame
+  locks and the Nexus record. Book teardown (`Spellbook._cleanup_spells`, reached from root and frame teardown) and
+  conjure's ownership stamping (`define_conduit_into_spells`) take the spell lock under the Book lock, so the two hung
+  each other. The removal now runs outside the spell lock, serialized per spell by its removal lock.
+- The Book's removal calls checked the Book before taking its lock and read its maps under it, so a call that waited
+  while the Book was torn down failed with AttributeError. `_cleanup_and_remove_spell` (until 0.2.8318 the public
+  `cleanup_and_remove_spell`) re-checks under the lock since 0.2.8233; since 0.2.8318 a direct cleanup goes through
+  `Spellbook.cleanup_spell`, which re-checks under the lock too, as `_dispose_spell` does for the conduit's door.
 
-Each interleaving parks the removing thread in the Book's own cleaned check, the first thing
-`cleanup_and_remove_spell` runs - after the real check, so nothing is skipped - and drives the other operation through
-its public call. Where the old lock order would hang, the test reads whether the parked thread holds the spell lock
-first and fails there without starting the other operation, so a regression fails instead of hanging the run.
+Each interleaving parks the removing thread in the Book's own cleaned check, the first thing the Book call it makes
+runs - after the real check, so nothing is skipped - and drives the other operation through its public call. Where
+the old lock order would hang, the test reads whether the parked thread holds the spell lock first and fails there
+without starting the other operation, so a regression fails instead of hanging the run.
 """
 
 import threading
@@ -107,8 +109,9 @@ def _run_on_other_thread(work: Callable[[], None]) -> None:
 
 class _ParkedRemoval:
     """
-    A removal running on a daemon thread, parked in the Book's cleaned check - the first statement of
-    `Spellbook.cleanup_and_remove_spell` - with what it held there recorded.
+    A removal running on a daemon thread, parked in the Book's cleaned check - the first statement of the Book call
+    the removal makes (`Spellbook.cleanup_spell` for a direct `Spell.cleanup()`, `Spellbook._dispose_spell` for the
+    conduit's `cleanup_spell`) - with what it held there recorded.
 
     Attributes:
         spell_lock_held (bool): Whether the parked thread held the spell's lock at the parking point.
@@ -264,6 +267,7 @@ def test_two_direct_cleanups_of_one_spell_run_the_book_removal_once(monkeypatch:
     the removal runs once, neither call raises, and the spell ends cleaned and gone from the Book. This held before
     0.2.8233 through the spell lock and holds now through the removal lock. The second call is given a bounded half
     second to show it is not waiting; one that started late would only make this test pass vacuously, never fail.
+    Since 0.2.8318 the Book removal a direct cleanup makes is `Spellbook.cleanup_spell`.
     """
     book = _make_book()
     spell_id = _bind(book, _Doomed, "doomed")
@@ -271,16 +275,16 @@ def test_two_direct_cleanups_of_one_spell_run_the_book_removal_once(monkeypatch:
     spell = book.find_spell_by_spell_id(spell_id)
     entries: List[str] = []
     first_inside, release = threading.Event(), threading.Event()
-    real_remove = Spellbook.cleanup_and_remove_spell
+    real_cleanup_spell = Spellbook.cleanup_spell
 
-    def counting(self: Spellbook, target: object) -> None:
+    def counting(self: Spellbook, *, spell: Spell) -> None:
         entries.append(threading.current_thread().name)
         if len(entries) == 1:
             first_inside.set()
             assert release.wait(timeout=30)
-        return real_remove(self, target)
+        return real_cleanup_spell(self, spell=spell)
 
-    monkeypatch.setattr(Spellbook, "cleanup_and_remove_spell", counting)
+    monkeypatch.setattr(Spellbook, "cleanup_spell", counting)
     outcomes: Dict[str, BaseException] = {}
 
     def run(label: str) -> None:
@@ -312,16 +316,16 @@ def test_cleanup_and_remove_spell_that_waited_through_a_book_teardown_returns_fo
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
-    `cleanup_and_remove_spell(spell)` passes the Book's cleaned check, then the root is torn down before it takes the
-    Book lock: the teardown cleaned the spell, so the call returns. Before 0.2.8233 it read the deleted id maps and
-    raised AttributeError.
+    `_cleanup_and_remove_spell(spell)` passes the Book's cleaned check, then the root is torn down before it takes
+    the Book lock: the teardown cleaned the spell, so the call returns. Before 0.2.8233 it read the deleted id maps
+    and raised AttributeError. (The public `cleanup_and_remove_spell` until 0.2.8318.)
     """
     book = _make_book()
     spell_id = _bind(book, _Doomed, "doomed")
     root = book.conjure(dynamic=True, name="owner")
     spell = book.find_spell_by_spell_id(spell_id)
 
-    parked = _ParkedRemoval(monkeypatch, book, spell, lambda: book.cleanup_and_remove_spell(spell))
+    parked = _ParkedRemoval(monkeypatch, book, spell, lambda: book._cleanup_and_remove_spell(spell))
     _run_on_other_thread(root.cleanup)
     outcome = parked.finish()
 
@@ -333,18 +337,68 @@ def test_cleanup_and_remove_spell_by_id_that_waited_through_a_book_teardown_rais
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
-    `cleanup_and_remove_spell(spell_id)` passes the Book's cleaned check, then the root is torn down before it takes
+    `_cleanup_and_remove_spell(spell_id)` passes the Book's cleaned check, then the root is torn down before it takes
     the Book lock: an id names no Spell the teardown can be seen to have cleaned, so the call raises the cleaned-Book
-    RuntimeError a call made after the teardown raises. Before 0.2.8233 it raised AttributeError.
+    RuntimeError a call made after the teardown raises. Before 0.2.8233 it raised AttributeError. (The public
+    `cleanup_and_remove_spell` until 0.2.8318.)
     """
     book = _make_book()
     spell_id = _bind(book, _Doomed, "doomed")
     root = book.conjure(dynamic=True, name="owner")
     spell = book.find_spell_by_spell_id(spell_id)
 
-    parked = _ParkedRemoval(monkeypatch, book, spell, lambda: book.cleanup_and_remove_spell(spell_id))
+    parked = _ParkedRemoval(monkeypatch, book, spell, lambda: book._cleanup_and_remove_spell(spell_id))
     _run_on_other_thread(root.cleanup)
     outcome = parked.finish()
 
     assert isinstance(outcome.get("error"), RuntimeError), outcome.get("error")
     assert "Spellbook has already been cleaned" in str(outcome["error"])
+
+
+def test_conduit_cleanup_spell_that_waited_through_its_roots_teardown_returns_for_the_spell_it_cleaned(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    The root's `cleanup_spell` reaches the Book's `_dispose_spell` and passes its cleaned check, then the root is torn
+    down before the disposal takes the Book lock: the teardown cleaned the spell, so the call returns. Until 0.2.8318
+    the disposal read the deleted in-flight set and raised AttributeError.
+    """
+    book = _make_book()
+    spell_id = _bind(book, _Doomed, "doomed")
+    root = book.conjure(dynamic=True, name="owner")
+    spell = book.find_spell_by_spell_id(spell_id)
+
+    parked = _ParkedRemoval(monkeypatch, book, spell, lambda: root.cleanup_spell(spell=spell))
+    _run_on_other_thread(root.cleanup)
+    outcome = parked.finish()
+
+    assert "error" not in outcome, outcome.get("error")
+    assert spell._cleaned is True
+
+
+def test_spellbook_cleanup_spell_that_waited_through_a_teardown_raises_for_a_spell_it_did_not_clean(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    `Spellbook.cleanup_spell` passes the Book's cleaned check, then the root is torn down before it takes the Book
+    lock: the spell is another Book's, so the teardown did not clean it, and the call raises the cleaned-Book
+    RuntimeError a call made after the teardown raises. Until 0.2.8318 it read the deleted conduit reference and
+    raised AttributeError.
+    """
+    book = _make_book()
+    _bind(book, _Doomed, "doomed")
+    root = book.conjure(dynamic=True, name="owner")
+    other_book = _make_book()
+    keeper_id = _bind(other_book, _Keeper, "keeper")
+    other_spell = other_book.find_spell_by_spell_id(keeper_id)
+
+    try:
+        parked = _ParkedRemoval(monkeypatch, book, other_spell, lambda: book.cleanup_spell(spell=other_spell))
+        _run_on_other_thread(root.cleanup)
+        outcome = parked.finish()
+
+        assert isinstance(outcome.get("error"), RuntimeError), outcome.get("error")
+        assert "Spellbook has already been cleaned" in str(outcome["error"])
+        assert other_spell._cleaned is False
+    finally:
+        other_book.cleanup()
