@@ -53,7 +53,7 @@ exports = ["ProtocolCrafter", "Cleanable", "ULID_Factory", "new_ulid"]
 id = "errors"
 title = "Public errors"
 guide = "reference/troubleshooting"
-exports = ["SpellbookValidationError", "MeldExecutionError", "UnresolvedInputError", "ManagedSpellExhaustedError", "SpellSpaceScopeError", "HookExecutionError", "InternalRegistrationError", "PhaseSchedulerError", "PhaseExecutionError", "PhaseTimeoutError", "DeadReferenceError"]
+exports = ["SpellbookValidationError", "SpellIdCollisionError", "MeldExecutionError", "UnresolvedInputError", "ManagedSpellExhaustedError", "SpellSpaceScopeError", "HookExecutionError", "InternalRegistrationError", "PhaseSchedulerError", "PhaseExecutionError", "PhaseTimeoutError", "DeadReferenceError"]
 
 [[group]]
 id = "metadata"

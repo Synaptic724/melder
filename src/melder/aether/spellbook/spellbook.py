@@ -47,6 +47,7 @@ from melder.aether.spellbook.spell_compiler.phases.compiler_phase_3 import Compi
 from melder.aether.spellbook.spellbook_creation_system import SpellbookCreationSystem
 from melder.nexus.nexus import Nexus
 from melder.utilities.caching_system.caching_system import CachingSystem
+from melder.utilities.custom_exceptions.spell_id_collision_error import SpellIdCollisionError
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.general_helpers import EnumHelpers, SpellInputUtils
@@ -2241,6 +2242,81 @@ class Spellbook(Cleanable):
         # index is not consulted: the spell the index has active is a lookup by index id
         # (get_spell_by_index_id), not by spell_id. Until 0.2.8253 this branch returned that spell.
         return self._inactive_spells.get(spell_id)
+
+    def registered_spell_id(self, target: Any) -> Optional[str]:
+        """
+        Public API
+
+        Return the spell_id under which `target` is already registered where `bind` would refuse it, or None.
+
+        Purpose:
+            Ask, before binding, whether `bind(target)` or `bind_inactive(target)` would be refused with
+            `SpellIdCollisionError`, without registering anything. A caller can branch on the answer and still catch
+            the error for a registration that lands between the question and its bind (GitHub #356).
+
+        Contract:
+            - Derives the spell_id bind would give `target` (`Bind.spell_id_inspector`: the SHA256 of its code, the
+              same whatever binding it is bound with) and returns it when the duplicate spell-ID guard would refuse
+              it - this Book owns a version under it, active or parked, or the frame's registry holds it: the
+              process's frames by default, this Book's frame under per-frame spell ids. Returns None otherwise.
+            - Reads the guard's own test (`_spell_id_registered`), so the answer is not None exactly when `bind` and
+              `bind_inactive` would raise `SpellIdCollisionError` at the moment of the read. None does not promise a
+              bind succeeds: bind still runs its other checks (the internal-registration guard, admission, the
+              binding rules of an index).
+            - Another Book's spell counts once that Book is conjured: its conduit publishes it to the frame's
+              registry. After `cleanup_spell` retires a version, its spell_id answers None again.
+            - Pure: registers, builds and mutates nothing; the spell_id digest is built and cleaned per call.
+
+        Threading:
+            Does not acquire `self._lock`, like `find_spell_by_spell_id`: one set membership test and the frame
+            registry's lock-free read. A bind or a cleanup on another thread can change the answer right after it is
+            read, so the guard's refusal stays the authority.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Args:
+            target:
+                The class, function or object to ask about.
+
+        Returns:
+            Optional[str]: The spell_id `target` is registered under, or None.
+
+        Raises:
+            RuntimeError: This Spellbook has been cleaned.
+        """
+        self.check_cleaned()
+        spell_id = Bind.spell_id_inspector(target)
+        return spell_id if self._spell_id_registered(spell_id) else None
+
+    def _spell_id_registered(self, spell_id: str) -> bool:
+        """
+        Internal
+
+        Whether `spell_id` is taken where a bind would collide with it.
+
+        Contract:
+            - The one test of the duplicate spell-ID guard: `bind` and `bind_inactive` raise `SpellIdCollisionError`
+              exactly when it is True, and `registered_spell_id` answers from it, so the question and the refusal
+              never disagree at the moment they read (GitHub #356).
+            - True when this Book owns a version under it, active or parked (`_spell_ids` holds every owned id), or
+              `Aether._check_for_spell` finds it in the frame's registry - every frame of the process under the
+              default regime, this Book's frame under per-frame spell ids.
+            - Pure read: registers nothing.
+
+        Threading:
+            Takes no lock of its own: a set membership test and `_check_for_spell`'s lock-free read. Inside `bind`
+            and `bind_inactive` it runs where their guard always ran.
+
+        Args:
+            spell_id: A spell_id.
+
+        Returns:
+            bool: True when an object with this spell_id would be refused as already registered.
+        """
+        return spell_id in self._spell_ids or bool(
+            Spellbook._aether._check_for_spell(spell_id, self._aetheric_frame_name)
+        )
 
     def get_spell_permissions(self, spell_index: SpellIndex) -> Optional[str]:
         """
@@ -7067,11 +7143,16 @@ class Spellbook(Cleanable):
                 The SHA256 `spell_id` of the parked inactive spell.
 
         Raises:
+            SpellIdCollisionError:
+                If the object is already registered: its spell_id is taken by a
+                version of this Book, active or parked, or in the frame's registry
+                under the spell-id regime. A `RuntimeError` whose `spell_id` names
+                it, its message unchanged (0.2.8324, GitHub #356);
+                `registered_spell_id` asks first, without binding.
             RuntimeError:
-                If the spell_id collides, the Spellbook is not in a dynamic
-                posture, `spell_index` is not owned here ("... is not owned by
-                this spellbook ...", raised before anything is registered), or
-                `spell_index` has been cleaned.
+                If the Spellbook is not in a dynamic posture, `spell_index` is not
+                owned here ("... is not owned by this spellbook ...", raised before
+                anything is registered), or `spell_index` has been cleaned.
             TypeError:
                 If resolvable is not a bool or the target violates Bind admission rules,
                 including a managed option of the wrong type or a managed non-class.
@@ -7141,27 +7222,14 @@ class Spellbook(Cleanable):
                     },
                 )
 
-                if (
-                        new_spell.spell_id in self._spell_ids
-                        or Spellbook._aether._check_for_spell(new_spell.spell_id, self._aetheric_frame_name)
-                ):
+                # The duplicate spell-ID guard (GitHub #356): one test, shared with `registered_spell_id`.
+                if self._spell_id_registered(new_spell.spell_id):
                     self._logger.error(
                         f"Spell with ID {new_spell.spell_id} already exists in the registry.",
                         "bind",
                         exc_info=True,
                     )
-                    raise RuntimeError(
-                        "Spell ID collision detected: this object is already registered as spell_id "
-                        f"{new_spell.spell_id}. A spell_id is the SHA256 of the object's code (its methods, \n"
-                        "constructor, class-level values and base classes, or an existing object's class and \n"
-                        "data), and one object is one spell: registering it again - under another binding \n"
-                        "name, existence or spellframe, or in another Spellbook where spell_ids are unique \n"
-                        "(the process by default, the frame under per-frame spell ids) - is refused. Use the \n"
-                        "spell already registered (another conduit shares it through a link or a contract), \n"
-                        "or cleanup_spell it and bind it again to change how it is bound. A changed method, \n"
-                        "constructor, class-level value or base class is a new spell_id: stage it with \n"
-                        "bind_inactive and notch to it."
-                    )
+                    raise SpellIdCollisionError.already_registered(spell_id=new_spell.spell_id)
 
                 # The index this version joins must be live, this Book's, and admit the version - bound the way the
                 # index's first version was (2026-10-25, STORY-2026-10-17-notch_moves_signature_by_incoming_key_only).
@@ -7472,6 +7540,12 @@ class Spellbook(Cleanable):
                 wrong type, or when a managed binding targets a non-class.
             ValueError:
                 If a managed option is malformed or set on another existence.
+            SpellIdCollisionError:
+                If the object is already registered: its spell_id is taken by a
+                version of this Book, active or parked, or in the frame's registry
+                under the spell-id regime. A `RuntimeError` whose `spell_id` names
+                it, its message unchanged (0.2.8324, GitHub #356);
+                `registered_spell_id` asks first, without binding.
             HookExecutionError:
                 A registration callback failed; the original error is chained.
                 Activation failure retires its unpublished Spell/index. Post
@@ -7560,27 +7634,14 @@ class Spellbook(Cleanable):
                     },
                 )
 
-                if (
-                        new_spell.spell_id in self._spell_ids
-                        or Spellbook._aether._check_for_spell(new_spell.spell_id, self._aetheric_frame_name)
-                ):
+                # The duplicate spell-ID guard (GitHub #356): one test, shared with `registered_spell_id`.
+                if self._spell_id_registered(new_spell.spell_id):
                     self._logger.error(
                         f"Spell with ID {new_spell.spell_id} already exists in the registry.",
                         "bind",
                         exc_info=True,
                     )
-                    raise RuntimeError(
-                        "Spell ID collision detected: this object is already registered as spell_id "
-                        f"{new_spell.spell_id}. A spell_id is the SHA256 of the object's code (its methods, \n"
-                        "constructor, class-level values and base classes, or an existing object's class and \n"
-                        "data), and one object is one spell: registering it again - under another binding \n"
-                        "name, existence or spellframe, or in another Spellbook where spell_ids are unique \n"
-                        "(the process by default, the frame under per-frame spell ids) - is refused. Use the \n"
-                        "spell already registered (another conduit shares it through a link or a contract), \n"
-                        "or cleanup_spell it and bind it again to change how it is bound. A changed method, \n"
-                        "constructor, class-level value or base class is a new spell_id: stage it with \n"
-                        "bind_inactive and notch to it."
-                    )
+                    raise SpellIdCollisionError.already_registered(spell_id=new_spell.spell_id)
 
                 self._add_hooks_to_spell(new_spell, **kwargs)
                 # Register into local spell maps

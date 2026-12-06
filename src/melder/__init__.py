@@ -162,6 +162,7 @@ from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutio
 from melder.utilities.custom_exceptions.phase_execution_error import PhaseExecutionError
 from melder.utilities.custom_exceptions.phase_scheduler_error import PhaseSchedulerError
 from melder.utilities.custom_exceptions.phase_timeout_error import PhaseTimeoutError
+from melder.utilities.custom_exceptions.spell_id_collision_error import SpellIdCollisionError
 from melder.utilities.custom_exceptions.spell_space_scope_error import (
     SpellSpaceScopeError,
 )
@@ -254,6 +255,7 @@ __all__ = [
     "Spell",
     "SpellBinder",
     "SpellContract",
+    "SpellIdCollisionError",
     "SpellIndex",
     "SpellMap",
     "SpellSpace",
