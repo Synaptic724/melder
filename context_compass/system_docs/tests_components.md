@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-06T12:58:10Z
+- Updated: 2026-12-06T15:01:03Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -489,8 +489,9 @@ Concurrency/Threading:
 
 Invariants/Guarantees:
 - unit tests stay close to class/method behavior
-- the densest tier: 566 `test_*.py` modules among 569 `.py` files (recounted 2026-12-06 for 0.2.8324, which added
-  the spell-ID collision error's module; 565 among 568 for 0.2.8323, which added the source-rules module; 564
+- the densest tier: 567 `test_*.py` modules among 570 `.py` files (recounted 2026-12-06 for 0.2.8325, which added
+  the `spell_id_for` module; 566 among 569 for 0.2.8324, which added the spell-ID collision error's module; 565
+  among 568 for 0.2.8323, which added the source-rules module; 564
   among 567 for 0.2.8319-0.2.8322, which removed the eight `Pack`/`Package`
   modules and added six; it read 555 among 558 at 0.2.8301, recounted
   2026-11-09 with the Rift gate thread-tickets module, and 554 among 557 on 2026-11-08; eleven modules landed
@@ -626,8 +627,9 @@ Concurrency/Threading:
 Invariants/Guarantees:
 - tier intent is explicitly documented in `tests/component/INFO.MD`: real core
   objects, stubbed external boundaries, deterministic, contract-level assertions
-- 187 `test_*.py` modules among 189 `.py` files (recounted 2026-12-06 for 0.2.8324, which added the spell-ID
-  collision module; 186 among 188 for 0.2.8319-0.2.8322, which added two; it
+- 189 `test_*.py` modules among 191 `.py` files (recounted 2026-12-06 for 0.2.8325, which added the two
+  `ensure_bound` modules; 187 among 189 for 0.2.8324, which added the spell-ID collision module; 186 among 188 for
+  0.2.8319-0.2.8322, which added two; it
   read 180 among 182 at 0.2.8301 with the Rift gate-drain module, and four modules landed between that recount and
   this pass uncounted; 179 among 181 at 0.2.8292, 178 among 180 before, and 177 among 179 before the Rift race
   module of 0.2.8289)
@@ -1785,6 +1787,9 @@ Protects:
   limited_quantity declaration at scan time. `test_spellbinder_elastic_retention_options.py` (5 tests):
   `as_managed_spell_quantity` stages them under their bind names, None when unset, the next registration inherits
   none, the bind passthrough carries them, and a cleaned binder refuses
+- the Book's digest id (0.2.8325, GitHub #358): `test_bind_spell_id_for.py` (2 tests, 4 cases, over a stub Book) -
+  `Bind.spell_id_for` gives the inspector's id for a class, a function and an existing object, the first time and
+  again from the memo, and a cleaned Bind refuses with the cleaned RuntimeError
 Key Files (C1):
 - `tests/unit/melder/spellbook/test_spellbook.py`
 - `tests/unit/melder/spellbook/test_spell.py`
@@ -1818,6 +1823,7 @@ Key Files (C1):
 - `tests/unit/melder/spellbook/test_spell_elastic_retention_options.py` (2026-12-06)
 - `tests/unit/melder/spellbook/test_scan_bind_elastic_retention_options.py` (2026-12-06)
 - `tests/unit/melder/spellbook/test_spellbinder_elastic_retention_options.py` (2026-12-06)
+- `tests/unit/melder/spellbook/bind/test_bind_spell_id_for.py` (0.2.8325)
 
 ### Subcomponent: Spellbook Compiler Unit Cluster
 Parent Component: Unit Test Suite
@@ -2325,6 +2331,12 @@ Protects:
   and `bind` with other settings keep the spell_id and the same pool, re-size it and destroy nothing;
   `bind_inactive` stages a version with its own settings and pool, which a notch makes the one melds lease from;
   and a baseline on a limited_quantity binding is refused with nothing registered
+- the Conduit's two doors to the registration question (0.2.8325, GitHub #358;
+  `test_conduit_component_ensure_bound_facade.py`, 5 tests, each in a fresh Aether): the root conduit binds once and
+  then reports the target registered, and finds one its Spellbook bound before conjure; a lesser refuses
+  `ensure_bound` ("Only normal conduits can bind spells.") and answers `check_if_bound` from the Book it shares; a
+  posture that refuses transactions after conjure refuses `ensure_bound` before it answers; a cleaned conduit refuses
+  both
 Key Files (C1):
 - `tests/component/melder/aether/test_frame_descriptor_manager_component.py`
 - `tests/component/melder/aether/test_frame_acl_component.py`
@@ -2359,6 +2371,7 @@ Key Files (C1):
 - `tests/component/melder/aether/conduit/test_conduit_component_hard_retired_lesser_leaves_id_lookup.py` (#354,
   2026-12-06)
 - `tests/component/melder/aether/conduit/test_conduit_component_managed_elastic_retention.py` (#351, 2026-12-06)
+- `tests/component/melder/aether/conduit/test_conduit_component_ensure_bound_facade.py` (#358, 0.2.8325)
 
 ### Subcomponent: Crystallizer Component Cluster
 Parent Component: Component Test Suite
@@ -2485,6 +2498,15 @@ Protects:
   RuntimeError; `registered_spell_id` is not None exactly when bind refuses - an active and a parked version, an
   unbound object, a version retired by `cleanup_spell`, another Book before and after it conjures, and a Book of
   another frame under both spell-id regimes - registers nothing and refuses a cleaned Book
+- binding or finding in one step (0.2.8325, GitHub #358; `test_spellbook_component_ensure_bound.py`, 13 tests, 19
+  cases, each in a fresh Aether): `ensure_bound` binds a class, a function and an existing object once and then
+  reports each registered; it finds a target plain `bind` registered, keeping that binding, a parked version, and a
+  spell another conjured Book of the frame registered; it binds again after `cleanup_spell`; it follows the spell-id
+  regime across frames, as `process_wide_unique_spell_ids` reads it; a hit runs no registration callback while a bind
+  through it runs all three; eight threads racing on one Book, before and after conjure, bind once and all get the
+  spell_id; it refuses a posture that refuses binding even for a registered target; a late bind refused at its commit
+  is undone and raises from it; it joins a bind window already open; `check_if_bound` agrees with
+  `registered_spell_id` case by case; and a cleaned Book refuses the three new calls
 Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_bind.py`
 - `tests/component/melder/spellbook/test_spellbook_component_configuration.py`
@@ -2506,6 +2528,7 @@ Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_is_undone.py` (2026-11-23)
 - `tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py` (2026-11-30)
 - `tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py` (0.2.8324)
+- `tests/component/melder/spellbook/test_spellbook_component_ensure_bound.py` (0.2.8325)
 
 ### Subcomponent: Spellbook Compiler Component Cluster
 Parent Component: Component Test Suite
@@ -5633,6 +5656,13 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   loc: 208
   verified_at: 2026-12-06T12:58:10Z
   note: both raise sites raise the typed error; `registered_spell_id` agrees with bind case by case (#356).
+- path: `tests/component/melder/spellbook/test_spellbook_component_ensure_bound.py`
+  start_line: 1
+  end_line: 380
+  loc: 380
+  verified_at: 2026-12-06T15:01:03Z
+  note: ensure_bound binds once and then finds; hits in the Book, parked, in another Book and across frames by the
+    regime; no callback on a hit; racing threads; the posture; a refused late bind; check_if_bound (#358).
 - path: `tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py`
   start_line: 1
   end_line: 676
@@ -5663,6 +5693,13 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-12-06T11:17:47Z
   note: an elastic pool sized by its Spell's five retention settings, their stretch, pressure window and decay on
     a fake clock, and the rebind that re-sizes it (0.2.8322, #351; 19 tests, 26 cases).
+- path: `tests/unit/melder/spellbook/bind/test_bind_spell_id_for.py`
+  start_line: 1
+  end_line: 70
+  loc: 70
+  verified_at: 2026-12-06T15:01:03Z
+  note: `Bind.spell_id_for` equals the inspector's id for every kind of target, again from the memo; a cleaned Bind
+    refuses (#358).
 - path: `tests/unit/melder/spellbook/bind/test_bind_elastic_retention_options.py`
   start_line: 1
   end_line: 386
@@ -5691,6 +5728,13 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-12-06T11:17:47Z
   note: `SpellBinder.as_managed_spell_quantity` staging the five settings under their bind names (0.2.8322, #351;
     5 tests).
+- path: `tests/component/melder/aether/conduit/test_conduit_component_ensure_bound_facade.py`
+  start_line: 1
+  end_line: 114
+  loc: 114
+  verified_at: 2026-12-06T15:01:03Z
+  note: the Conduit's `ensure_bound` and `check_if_bound`: the root's answers, a lesser's refusal and answer, the
+    posture refusal, a cleaned conduit (#358; 5 tests).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_managed_elastic_retention.py`
   start_line: 1
   end_line: 271
@@ -6076,6 +6120,13 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-06 bind or find in one step (0.2.8325; GitHub #358; patch ensure_bound_2026_12_06): three new modules join
+their clusters' coverage lists, their file lists and the core map - `test_bind_spell_id_for.py` (70 lines; 2 tests, 4
+cases) in the Spellbook Runtime And Binding Unit Cluster, `test_spellbook_component_ensure_bound.py` (380 lines; 13
+tests, 19 cases) in the Spellbook Runtime And Binding Component Cluster and
+`test_conduit_component_ensure_bound_facade.py` (114 lines; 5 tests) in the Aether Component Cluster, all written
+failing first with the GIL off. The unit tier is recounted, 567 among 570, and the component tier, 189 among 191.
+
 2026-12-06 a spell-ID collision has a type (0.2.8324; GitHub #356; patch spell_id_collision_error_2026_12_06): two new
 modules join their clusters' coverage lists, their file lists and the core map - `test_spell_id_collision_error.py`
 (71 lines; 5 tests) in the Utilities Unit Cluster and

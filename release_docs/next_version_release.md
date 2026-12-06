@@ -1,4 +1,4 @@
-# Melder 0.2.8324
+# Melder 0.2.8325
 
 **Unreleased**
 
@@ -324,7 +324,7 @@ Two readers see the spelling itself:
 `ULID_Factory.is_ulid` answers False for a value that is not a string before it decodes anything; it answered False
 before too, by catching the decoder's `TypeError`.
 
-## A spell-ID collision has its own error type, and you can ask before binding
+## A spell-ID collision has its own error type, and you can ask first or bind in one step
 
 `Spellbook.bind` and `Spellbook.bind_inactive` now refuse an object that is already registered with
 `SpellIdCollisionError` (`from melder import SpellIdCollisionError`). It is a `RuntimeError` subclass, so every
@@ -343,7 +343,24 @@ except md.SpellIdCollisionError as error:
 `Spellbook.registered_spell_id(obj)` asks the same question without binding: it returns the spell_id `obj` is
 registered under wherever a bind would be refused - a version of this Book, active or parked, or the frame's registry
 (every frame by default, the Book's frame under per-frame spell ids) - and None otherwise. It registers nothing. A
-bind on another thread can still land between the question and your own bind, so keep catching the error.
+bind on another thread can still land between the question and your own bind; `ensure_bound` closes that gap.
+
+`Spellbook.ensure_bound(...)` and `Conduit.ensure_bound(...)` bind an object unless it is already registered, and
+say which happened (GitHub issue #358). They take `bind`'s arguments and return `(spell_id, bound)`: `bound` is True
+when the call registered the object, False when it was already registered wherever `bind` would have refused it -
+then nothing is built and no registration callback runs. For every bind of one Book the check and the bind are one
+step: threads racing to ensure one object bind it once, and every other call gets its spell_id with False. A hit
+in another Book returns that spell's id too; `book.find_spell_by_spell_id(spell_id)` is None when it is not this
+Book's. `bind` itself still raises on a collision.
+
+```python
+spell_id, bound = book.ensure_bound(spell=Cache, existence="unique")
+```
+
+`check_if_bound(obj)`, on the Spellbook and the Conduit, asks the same question as a bool. The new read-only
+`Spellbook.process_wide_unique_spell_ids` says which spell-id regime the Book lives under, read from the Aether: True
+when a spell_id may be registered only once in the whole process (the default), False when only once per frame - so
+whether an object registered in another frame counts.
 
 ## Packaging and documentation
 
@@ -399,4 +416,10 @@ source graph describe the sweep, and the test map lists the new rule test (GitHu
 `registered_spell_id` and the agent guide (`agents/MELDER_AGENT_OPERATIONS.md`) describe the typed refusal and the
 question; the source and test maps, their indexes and the source graph describe the change (GitHub issue #356).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8324.
+The docstrings of `Spellbook.ensure_bound`, `check_if_bound` and `process_wide_unique_spell_ids` and of the Conduit's
+two doors describe the new calls, and the agent guide lists them with the collision rules. `Spellbook.bind`'s
+docstring no longer says the resolved disposal order is part of the spell_id: it is part of the binding (its
+binding hash) since 0.2.8258. The source and test maps, their indexes and the source graph describe the change
+(GitHub issue #358).
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8325.

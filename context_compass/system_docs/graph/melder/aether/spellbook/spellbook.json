@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spellbook.py",
- "source_sha256": "e9409b49922221a48ab3bad33f16e7ddb553fa1a200f55b40f6cfa2b7eedcbb9",
+ "source_sha256": "ae65e1a14626c18039a739164a7e668dd01f2317802d8256887fe4abac85e5a8",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spellbook": {
@@ -19,7 +19,7 @@
    "label": "Spellbook",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spellbook.py",
-   "lineno": 77,
+   "lineno": 78,
    "bases": [
     "Cleanable"
    ],
@@ -29,6 +29,7 @@
     "begin_transaction",
     "bind",
     "bind_inactive",
+    "check_if_bound",
     "cleanup",
     "cleanup_spell",
     "clear_bind_hooks",
@@ -39,6 +40,7 @@
     "create_new_preset_spellbook",
     "describe_spells_in_spellbook",
     "end_transaction",
+    "ensure_bound",
     "find_spell_by_spell_id",
     "find_spell_index",
     "find_spell_key",
@@ -49,6 +51,7 @@
     "inspect_spell",
     "is_configuration_locked",
     "mutation_research",
+    "process_wide_unique_spell_ids",
     "registered_spell_id",
     "scan",
     "snapshot_state",
@@ -56,11 +59,11 @@
     "transaction"
    ],
    "shape": {
-    "method_count": 167,
+    "method_count": 170,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "57d9f65b50d8af041237b6831a8173e9424d2b424c35d7c62a028879f5a6ba83",
+   "span_sha256": "2761e91e9d057180784dc7ccd09995eb76dfeb358c45b5b327d466dca6714073",
    "role": "Public binding, validation, and conjure surface.",
    "responsibilities": [
     "binds and scans spells into local and contracted lookup surfaces",
@@ -109,7 +112,8 @@
     "ends every lineage in one routine, _destroy_spell_index: the Book maps, the frame claim, the index's frame registration through the single-index verb (the frame keeps its link to the Book's spell ids), the lineage state, the index's creation gate (unregistered and cleaned once conjured, _release_unwound_gate), the index crystal and the index (#343, 0.2.8318)",
     "re-points a moved version's creation gate to its new index's after the Book-locked move of an index move and before an emptied source ends (Spell._repoint_creation_gate, from _apply_add_to_index and _apply_remove_from_index; #343, 0.2.8318)",
     "refuses to retire a spell one at a time where it refuses to bind one: before conjure cleanup_spell refuses an automatic posture, and both ways in refuse a frame that bind's own posture check refuses (_refuse_spell_cleanup_where_bind_is_refused: disable_bind, or disable_all_transactions_after_conjure once conjured), before anything changes (the owner's decisions, 2026-11-30; 0.2.8318)",
-    "refuses a second registration of one object with SpellIdCollisionError (a RuntimeError carrying spell_id, its message unchanged) through one private test, _spell_id_registered - a version of the Book, active or parked, or the frame's registry under the spell-id regime - which registered_spell_id also reads, so the public question (the spell_id bind would collide on, or None) and the refusal agree when they read; the lookup takes no lock and registers nothing (#356, 0.2.8324)"
+    "refuses a second registration of one object with SpellIdCollisionError (a RuntimeError carrying spell_id, its message unchanged) through one private test, _spell_id_registered - a version of the Book, active or parked, or the frame's registry under the spell-id regime - which registered_spell_id also reads, so the public question (the spell_id bind would collide on, or None) and the refusal agree when they read; the lookup takes no lock and registers nothing (#356, 0.2.8324)",
+    "binds an object unless it is registered where bind would refuse it, in one step against every bind of the Book (ensure_bound: the posture refused first, a hit answered at once from the guard's test on the id Bind.spell_id_for gives, a miss tested again and bound inside one bind window; returns (spell_id, bound)), asks the same question as a bool (check_if_bound) and reads the Aether's spell-id regime through (process_wide_unique_spell_ids) (#358, 0.2.8325)"
    ],
    "owns_state": [
     "_bind",
@@ -131,7 +135,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "57d9f65b50d8af041237b6831a8173e9424d2b424c35d7c62a028879f5a6ba83"
+   "semantics_authored_against": "2761e91e9d057180784dc7ccd09995eb76dfeb358c45b5b327d466dca6714073"
   }
  },
  "edges_out": [
@@ -258,6 +262,7 @@
   "Callable": "typing.Callable",
   "ClassVar": "typing.ClassVar",
   "Optional": "typing.Optional",
+  "Tuple": "typing.Tuple",
   "Union": "typing.Union",
   "Aether": "melder.aether.aether.Aether",
   "AethericFrameConfiguration": "melder.aether.aetheric_frame.aetheric_frame_configuration.AethericFrameConfiguration",

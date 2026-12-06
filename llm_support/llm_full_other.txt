@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 4eb26fa511e79ddf3433030101f55c085a219b59d0a4c5e2c8c4a76d84f110b7
+SOURCE FINGERPRINT: c23f9f0999dd57c04a06802460ebafa36bf103d3fe5c9ee2bdcc90ae12c3f797
 FILE COUNT: 426
 
 ================================================================================
@@ -34429,7 +34429,7 @@ END FILE: agents.md
 ================================================================================
 ================================================================================
 BEGIN FILE: agents/MELDER_AGENT_OPERATIONS.md
-CONTENT SHA256: 4873d7bf78f26af998743ec52dce811898cdb728355187d35d34207c74f2c231
+CONTENT SHA256: 2391787e2999b2960bcae90ac68bd0faf1ba35234a3cebbde5833ea3e10915fb
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder — Agent Operating Cheat Sheet
@@ -34540,7 +34540,7 @@ finally:
 
 `spellframe` classifies definitions **inside** a world; `aetheric_frame` selects the world. Binding names normalize case; do not use capitalization as an isolation strategy. Use IDs or complete selectors after discovery. [C: Binding / Meld][C], [E]
 
-**Collision rules:** a spell ID is the SHA256 of the object's code (0.2.8257), and one object is one spell. Binding the same class or object again while it is registered is refused with `md.SpellIdCollisionError` (a `RuntimeError` whose message starts `Spell ID collision detected` and whose `spell_id` names the registered spell, 0.2.8324) under any binding name, category or existence, and in another world too while spell IDs are process-wide (the default); to rebind it differently, `cleanup_spell` it first. Ask before binding with `spellbook.registered_spell_id(obj)`: the spell_id bind would collide on, or None. Duplicate binding keys are refused as well. To give one implementation two roles, use distinctly named role subclasses, e.g. `PrimaryStore(Store)` and `ArchiveStore(Store)`. Do not alter `__name__` or private registries to evade this. [NAMES]
+**Collision rules:** a spell ID is the SHA256 of the object's code (0.2.8257), and one object is one spell. Binding the same class or object again while it is registered is refused with `md.SpellIdCollisionError` (a `RuntimeError` whose message starts `Spell ID collision detected` and whose `spell_id` names the registered spell, 0.2.8324) under any binding name, category or existence, and in another world too while spell IDs are process-wide (the default); to rebind it differently, `cleanup_spell` it first. Ask before binding with `spellbook.registered_spell_id(obj)` (the spell_id bind would collide on, or None) or `check_if_bound(obj)` (the same as a bool, on the spellbook and the conduit); to bind unless already registered in one step, with no race against other binds of the book, use `ensure_bound(spell=obj, ...)` on the spellbook or the conduit - it takes bind's arguments and returns `(spell_id, bound)`, `bound` False when the object was already registered (0.2.8325). `spellbook.process_wide_unique_spell_ids` says whether another world's registration counts. Duplicate binding keys are refused as well. To give one implementation two roles, use distinctly named role subclasses, e.g. `PrimaryStore(Store)` and `ArchiveStore(Store)`. Do not alter `__name__` or private registries to evade this. [NAMES]
 
 ### Constructor decision table
 
@@ -82559,10 +82559,10 @@ END FILE: release_docs/0.2.8310.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 262d0798a058526a91ee616f2324b6cd193a9433fc5a0a6a0134431c82d6a20b
+CONTENT SHA256: c99dae2a53bcc86fefd2b059b5b47386a8033a2d808f042d93862125198613f6
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8324
+# Melder 0.2.8325
 
 **Unreleased**
 
@@ -82888,7 +82888,7 @@ Two readers see the spelling itself:
 `ULID_Factory.is_ulid` answers False for a value that is not a string before it decodes anything; it answered False
 before too, by catching the decoder's `TypeError`.
 
-## A spell-ID collision has its own error type, and you can ask before binding
+## A spell-ID collision has its own error type, and you can ask first or bind in one step
 
 `Spellbook.bind` and `Spellbook.bind_inactive` now refuse an object that is already registered with
 `SpellIdCollisionError` (`from melder import SpellIdCollisionError`). It is a `RuntimeError` subclass, so every
@@ -82907,7 +82907,24 @@ except md.SpellIdCollisionError as error:
 `Spellbook.registered_spell_id(obj)` asks the same question without binding: it returns the spell_id `obj` is
 registered under wherever a bind would be refused - a version of this Book, active or parked, or the frame's registry
 (every frame by default, the Book's frame under per-frame spell ids) - and None otherwise. It registers nothing. A
-bind on another thread can still land between the question and your own bind, so keep catching the error.
+bind on another thread can still land between the question and your own bind; `ensure_bound` closes that gap.
+
+`Spellbook.ensure_bound(...)` and `Conduit.ensure_bound(...)` bind an object unless it is already registered, and
+say which happened (GitHub issue #358). They take `bind`'s arguments and return `(spell_id, bound)`: `bound` is True
+when the call registered the object, False when it was already registered wherever `bind` would have refused it -
+then nothing is built and no registration callback runs. For every bind of one Book the check and the bind are one
+step: threads racing to ensure one object bind it once, and every other call gets its spell_id with False. A hit
+in another Book returns that spell's id too; `book.find_spell_by_spell_id(spell_id)` is None when it is not this
+Book's. `bind` itself still raises on a collision.
+
+```python
+spell_id, bound = book.ensure_bound(spell=Cache, existence="unique")
+```
+
+`check_if_bound(obj)`, on the Spellbook and the Conduit, asks the same question as a bool. The new read-only
+`Spellbook.process_wide_unique_spell_ids` says which spell-id regime the Book lives under, read from the Aether: True
+when a spell_id may be registered only once in the whole process (the default), False when only once per frame - so
+whether an object registered in another frame counts.
 
 ## Packaging and documentation
 
@@ -82963,7 +82980,13 @@ source graph describe the sweep, and the test map lists the new rule test (GitHu
 `registered_spell_id` and the agent guide (`agents/MELDER_AGENT_OPERATIONS.md`) describe the typed refusal and the
 question; the source and test maps, their indexes and the source graph describe the change (GitHub issue #356).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8324.
+The docstrings of `Spellbook.ensure_bound`, `check_if_bound` and `process_wide_unique_spell_ids` and of the Conduit's
+two doors describe the new calls, and the agent guide lists them with the collision rules. `Spellbook.bind`'s
+docstring no longer says the resolved disposal order is part of the spell_id: it is part of the binding (its
+binding hash) since 0.2.8258. The source and test maps, their indexes and the source graph describe the change
+(GitHub issue #358).
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8325.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

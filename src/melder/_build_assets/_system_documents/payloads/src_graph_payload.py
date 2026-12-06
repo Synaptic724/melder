@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 28736
-CONTENT_SHA256 = 'e0d687a0c635dbb97cc184af2e9f5761803c6b1f0b2af33f2941463802681309'
+LINE_COUNT = 28739
+CONTENT_SHA256 = '1fe5e1f5b0c82d009d617a453e0a1204e80b0b9c9328d82f9d7ecceb2a745aeb'
 
 TEXT = """# src_graph
 
@@ -247,7 +247,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `1b12e77d336cbda1fb19f34eef2820cf3c959bf4e691d03f5376478029c0a60e`
+- source_sha256: `6ca3877118e2e8a3bd6eac48c395b456bb9a71b1c0cb2a2a7c617b51e51e16fd`
 - nodes: 1
 
 ### Nodes
@@ -336,7 +336,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `6b269062491c3b368869b5058d81d62fd4ad5d318233b86bdd115372a721f28d`
+- source_sha256: `82cd5cfc0995d2f7f8e5876d26d0ac5615eba82aed6ff1199d08f14c7213b21b`
 - nodes: 1
 
 ### Nodes
@@ -415,7 +415,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `87e77be967687af0868c30e7091f090628b22ed623f8d35aba6db3b2cf9df1ed`
+- source_sha256: `f0385e78d204cb8056d050430a82c4281e8320157369c7b43d7faf00bdddc514`
 - nodes: 1
 
 ### Nodes
@@ -493,7 +493,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `75b77556478ea0127100ea1825c76609e5aa18543501d64414e7d07b8682f3ca`
+- source_sha256: `39e37796ae98eb32fec44bcf6bedfd643013b9dc82f90f4c33367dc7bdd9d088`
 - nodes: 1
 
 ### Nodes
@@ -510,7 +510,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `08b52b9b1b8bff02d969656996fb9df61346ec845df2eef4681a65efb5ffa264`
+- source_sha256: `6736c7689756b4a83ad9a7c02cd28b36ff0ceaeb9837cd2fc772e062523d7d09`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `7c92646b56a20d1e09725e833a14fec4dcf06e6d85eec876ec3ab209cb302d76`
+- source_sha256: `a698e931928fcd8082d1a2f319447b7c0c2dc21acedfbd9fb00202903a3dce68`
 - nodes: 1
 
 ### Nodes
@@ -547,7 +547,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `42f68b17b8b1f6664b8fa8af1031ca1e08da59cdc348a1542271ceaa26df96d2`
+- source_sha256: `d74e40f21faae1f33e2bcaa33d5aa0c36722806c2be410e2c32ab54d73947d39`
 - nodes: 1
 
 ### Nodes
@@ -564,7 +564,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `fbaa2abec86de8452732dfb21a9f5f993081a3a4a268b764361e2305794dddfe`
+- source_sha256: `ae121304ef1fda296945b105f24f95a5e996257ae190925190ae5fb6f18ededa`
 - nodes: 1
 
 ### Nodes
@@ -581,7 +581,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `18bfa1cb9d160a0035b84b8456a0962ba4252d77ed17e4581ae5c88a465593ca`
+- source_sha256: `4ba6e4eaf137005a70a76bb932f4ba7e1af3f2765bbf3d83035d31ebc40db651`
 - nodes: 1
 
 ### Nodes
@@ -4470,7 +4470,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `5f73a79f24bfe8d71489447988da4101747a2589a0a153f6f30c8f7a727845e2`
+- source_sha256: `68aba9c06c3cca8906a8a0bdfff8f99a5c494ee22e7d602316580cffed7f872b`
 - nodes: 2
 
 ### Nodes
@@ -4529,9 +4529,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - melds by spell_index_id in meld and managed_spell_meld: the keyword is tested once at entry, the Spellbook answers the index's active spell_id, and the meld continues in the id lane - under the creation-gate ticket on a dynamic conduit (_meld_by_spell_index_id) (#346, 0.2.8317)
   - is the agents' way into the spell-cleanup route: cleanup_spell refuses an automatic frame (__dynamic_environment__ False) and then a frame that refuses binding (Spellbook._refuse_spell_cleanup_where_bind_is_refused) before reading any ward, contract or spell; a conjured Book's cleanup_spell, and so a direct Spell.cleanup(), reaches the root conduit's (#343, 0.2.8318)
   - a lesser torn down for good (permanent_cleanup) leaves its parent's lesser registry through its ward's cleanup, as a pool return does through _detach_for_pool, so Aether.get_conduit_by_id stops answering it; cleanup_lesser_conduits tears every attached child down over a snapshot of that registry (#354, 0.2.8319)
+  - facades ensure_bound with bind's refusals (a cleaned conduit, a conduit that is not normal, a posture that refuses binding) and answers check_if_bound from any live conduit, a lesser included, through its Spellbook (#358, 0.2.8325)
 - owns_state: `_meld`, `_creations`, `_conduit_ward`, `_creation_gate`, `_spellspace_stack`, `_spellspace_pool`, `_conduit_pool`, `_transaction_identity`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `add_bind_hooks`, `add_index_to_contract`, `add_spell_to_contract`, `add_spell_to_contract_with_dependencies`, `add_spells_to_contract`, `add_to_spell_index`, `begin_transaction`, `bind`, `bind_inactive`, `check_spell_id`, `cleanup`, `cleanup_lesser_conduits` (+67 more)
+- public methods: `add_bind_hooks`, `add_index_to_contract`, `add_spell_to_contract`, `add_spell_to_contract_with_dependencies`, `add_spells_to_contract`, `add_to_spell_index`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `check_spell_id`, `cleanup` (+69 more)
 
 ### Edges out
 
@@ -6172,7 +6173,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/bind.py
 
-- source_sha256: `f31e54ee1896d57127728c0862f4a5360f827ac63c821f2f5a968819d938469a`
+- source_sha256: `608777d73d4f746db3400b889fa438aae3162460132d9614d4d64c06a5fc5d12`
 - nodes: 2
 
 ### Nodes
@@ -6207,9 +6208,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - hands the Spell its spellframe_kind and implemented_protocols; the spell_id does not read the kind, a binding-manifest field
   - validates and normalizes a managed binding's nine options once (_normalize_managed_options: classes only, the mode defaulting to elastic, the limit, the queue-only timeout, callable reset names and - since 0.2.8322 (#351), through _normalize_elastic_retention after the limit - the elastic pool's five retention settings: elastic only, ints within their ranges (the baseline 0 to the limit, the stretch >= 0, the decay percent 0 to 100), the settle time finite and >= 0 and the decay interval finite and > 0, both stored as floats, a bool refused; every refusal before a Spell or index exists) and hands the normalized values to the Spell as its settings, binding-manifest fields (0.2.8242, 0.2.8258); the spell_id never reads them (0.2.8254, and since 0.2.8257 nothing from the bind call does)
   - mints every SpellIndex with SpellIndex.for_binding from the new spell's spellframe, name and binding name, so the index keeps that binding and admits only versions bound the same way (2026-10-25)
+  - gives a target's spell_id from its own memoized SpellCodeDigest under its lock (spell_id_for) - the id spell_id_inspector and _bind_logic give - so Spellbook.ensure_bound's check leaves the code digests in the memo for the bind that may follow (#358, 0.2.8325)
 - owns_state: `_spellbook`, `_spell_examiner`, `_lifecycle_hooks`, `_spell_code_digest`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `add_hooks`, `bind`, `capture_hooks`, `cleanup`, `clear_hooks`, `execute_post_hooks`, `get_hook_names`, `spell_id_inspector`
+- public methods: `add_hooks`, `bind`, `capture_hooks`, `cleanup`, `clear_hooks`, `execute_post_hooks`, `get_hook_names`, `spell_id_for`, `spell_id_inspector`
 
 ### Edges out
 
@@ -15982,7 +15984,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `e9409b49922221a48ab3bad33f16e7ddb553fa1a200f55b40f6cfa2b7eedcbb9`
+- source_sha256: `ae65e1a14626c18039a739164a7e668dd01f2317802d8256887fe4abac85e5a8`
 - nodes: 2
 
 ### Nodes
@@ -15996,7 +15998,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `Spellbook` (class)
 
 - id: `melder.aether.spellbook.spellbook.Spellbook`
-- defined at: `src/melder/aether/spellbook/spellbook.py:77`
+- defined at: `src/melder/aether/spellbook/spellbook.py:78`
 - extends: `Cleanable`
 - role: Public binding, validation, and conjure surface.
 - responsibilities:
@@ -16047,9 +16049,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - re-points a moved version's creation gate to its new index's after the Book-locked move of an index move and before an emptied source ends (Spell._repoint_creation_gate, from _apply_add_to_index and _apply_remove_from_index; #343, 0.2.8318)
   - refuses to retire a spell one at a time where it refuses to bind one: before conjure cleanup_spell refuses an automatic posture, and both ways in refuse a frame that bind's own posture check refuses (_refuse_spell_cleanup_where_bind_is_refused: disable_bind, or disable_all_transactions_after_conjure once conjured), before anything changes (the owner's decisions, 2026-11-30; 0.2.8318)
   - refuses a second registration of one object with SpellIdCollisionError (a RuntimeError carrying spell_id, its message unchanged) through one private test, _spell_id_registered - a version of the Book, active or parked, or the frame's registry under the spell-id regime - which registered_spell_id also reads, so the public question (the spell_id bind would collide on, or None) and the refusal agree when they read; the lookup takes no lock and registers nothing (#356, 0.2.8324)
+  - binds an object unless it is registered where bind would refuse it, in one step against every bind of the Book (ensure_bound: the posture refused first, a hit answered at once from the guard's test on the id Bind.spell_id_for gives, a miss tested again and bound inside one bind window; returns (spell_id, bound)), asks the same question as a bool (check_if_bound) and reads the Aether's spell-id regime through (process_wide_unique_spell_ids) (#358, 0.2.8325)
 - owns_state: `_bind`, `_spells`, `_spells_by_id`, `_lookup_spells`, `_contracted_spells`, `_configuration`, `_conduit`, `_pending_late_bind_spell_ids`, `_pending_inactive_spells`, `_pending_composed_pool_ids`, `_pending_registered_slot_keys`, `_spell_indexes_by_id`
 - phases: `init`, `validation`, `runtime`, `cleanup`
-- public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells`, `create_new_preset_spellbook` (+17 more)
+- public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells` (+20 more)
 
 ### Edges out
 

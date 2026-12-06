@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 6bf1f8e1d685c9ad39f46766c1a243855ce8aa4e90eeb5f029634f60137ed1bd
+SOURCE FINGERPRINT: a91b2ae068a251ba869a0ee6cddbcfbdab5f871be52dd1e7fd87285f8bb92d33
 FILE COUNT: 590
 
 ================================================================================
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: b97ca5fc2e9498171d7d296472fb1a94b604022cb300c633e82c25ccb1aa986a
+CONTENT SHA256: 6ca3877118e2e8a3bd6eac48c395b456bb9a71b1c0cb2a2a7c617b51e51e16fd
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8324"
+__version__ = "0.2.8325"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -45014,7 +45014,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 5f73a79f24bfe8d71489447988da4101747a2589a0a153f6f30c8f7a727845e2
+CONTENT SHA256: 68aba9c06c3cca8906a8a0bdfff8f99a5c494ee22e7d602316580cffed7f872b
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -49051,6 +49051,139 @@ class Conduit(Cleanable):
             managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
             **kwargs,
         )
+
+    def ensure_bound(
+            self,
+            *,
+            spell: Any,
+            existence: Union[str, Existence],
+            permissions: str = "create",
+            spellframe: Any = None,
+            binding_name: Optional[str] = None,
+            profile: str = "general",
+            resolvable: bool = True,
+            managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
+            managed_spell_limit: Optional[int] = None,
+            managed_spell_timeout_seconds: Optional[float] = None,
+            managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
+            **kwargs: Any,
+    ) -> Tuple[str, bool]:
+        """
+        Public API
+
+        Bind a spell through this conduit's Spellbook unless it is already registered, and say which happened.
+
+        Purpose:
+            The conduit door to `Spellbook.ensure_bound` (0.2.8325, GitHub #358), as `bind` is the door to
+            `Spellbook.bind`: an agent working through a conduit binds an object, or learns it is already registered,
+            in one step and without catching `SpellIdCollisionError`.
+
+        Contract:
+            - Refuses, before anything is read, what `bind` refuses: a cleaned conduit, a conduit that is not normal
+              and a frame posture that refuses binding.
+            - Otherwise returns `Spellbook.ensure_bound`'s answer with every argument passed unchanged:
+              `(spell_id, True)` when the call bound `spell`, `(spell_id, False)` when it was already registered
+              where `bind` would refuse it (see `Spellbook.ensure_bound` and `check_if_bound`).
+            - Opens no window of its own: the Spellbook's call opens the bind window, as `bind` does.
+
+        Threading:
+            As `Spellbook.ensure_bound`: the test and the bind share one bind window, which every other bind of the
+            Spellbook waits for.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Args:
+            spell, existence, permissions, spellframe, binding_name, profile, resolvable:
+                As for `bind`, forwarded unchanged.
+            managed_spell_mode, managed_spell_limit, managed_spell_timeout_seconds, managed_spell_reset_methods,
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds:
+                As for `bind`: the settings of an `Existence.managed_spell_quantity` binding, forwarded unchanged.
+            **kwargs:
+                As for `bind`: lifecycle hooks and bind-time metadata (`disposal_method_names` among them), forwarded
+                unchanged.
+
+        Returns:
+            Tuple[str, bool]: The spell_id `spell` is registered under, and True when this call registered it, False
+            when it was already registered.
+
+        Raises:
+            RuntimeError: The conduit is cleaned or not normal, or the frame posture refuses binding; or as
+                `Spellbook.ensure_bound` raises it.
+            ValueError, TypeError, HookExecutionError, SpellbookValidationError: As `Spellbook.ensure_bound` raises
+                them.
+        """
+        self.check_cleaned()
+        if self._conduit_state is not ConduitState.normal:
+            self._logger.error("ensure_bound called when conduit is not normal", "ensure_bound")
+            raise RuntimeError("Only normal conduits can bind spells.")
+        if self._bind_family_blocked_for_current_posture():
+            self._logger.error("ensure_bound denied by current frame posture", "ensure_bound")
+            raise RuntimeError(
+                "[CONDUIT] Bind is disabled for the current frame posture."
+            )
+        return self._spellbook.ensure_bound(
+            spell=spell,
+            existence=existence,
+            permissions=permissions,
+            spellframe=spellframe,
+            binding_name=binding_name,
+            profile=profile,
+            resolvable=resolvable,
+            managed_spell_mode=managed_spell_mode,
+            managed_spell_limit=managed_spell_limit,
+            managed_spell_timeout_seconds=managed_spell_timeout_seconds,
+            managed_spell_reset_methods=managed_spell_reset_methods,
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
+            **kwargs,
+        )
+
+    def check_if_bound(self, target: Any) -> bool:
+        """
+        Public API
+
+        Return whether `target` is already registered where this conduit's Spellbook would refuse to bind it.
+
+        Purpose:
+            The conduit door to `Spellbook.check_if_bound` (0.2.8325, GitHub #358), so an agent holding any conduit
+            can ask the registration question without reaching for its Spellbook.
+
+        Contract:
+            - Returns `Spellbook.check_if_bound(target)`: the duplicate spell-ID guard's own test, following the
+              spell-id regime.
+            - Answers from any live conduit, a lesser included: a lesser shares its root's Spellbook, and the question
+              binds nothing.
+            - Pure: registers, builds and mutates nothing.
+
+        Threading:
+            As `Spellbook.check_if_bound`: no lock, so a bind or a cleanup on another thread can change the answer
+            right after it is read; `ensure_bound` binds unless registered in one step.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Args:
+            target:
+                The class, function or object to ask about.
+
+        Returns:
+            bool: True when `target` is registered where binding it would be refused.
+
+        Raises:
+            RuntimeError: The conduit, or its Spellbook, has been cleaned.
+        """
+        self.check_cleaned()
+        return self._spellbook.check_if_bound(target)
 
     def bind_inactive(
             self,
@@ -75703,7 +75836,7 @@ END FILE: src/melder/aether/conduit/spell_space/spell_space_thread_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/bind.py
-CONTENT SHA256: f31e54ee1896d57127728c0862f4a5360f827ac63c821f2f5a968819d938469a
+CONTENT SHA256: 608777d73d4f746db3400b889fa438aae3162460132d9614d4d64c06a5fc5d12
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -76735,6 +76868,44 @@ class Bind(Cleanable):
             return digest.spell_id(spell)
         finally:
             digest.cleanup()
+
+    def spell_id_for(self, spell: Any) -> str:
+        """
+        Return the spell_id this Bind would register a target under, from its own memoized digest.
+
+        Purpose:
+            `Spellbook.ensure_bound` asks for a target's id before it decides whether to bind it (GitHub #358). The
+            Bind's own `SpellCodeDigest` keeps the digests of the code it has read, so the bind that may follow reads
+            the same code from the memo instead of digesting it again; a fresh digest
+            (`spell_id_inspector`) would read all of it twice.
+
+        Contract:
+            - Returns exactly the id `spell_id_inspector(spell)` returns and `_bind_logic` registers: the SHA256 of
+              the target's code, the same whatever binding it is bound with.
+            - The memo gains the target's code digests, weakly keyed by code object, as a bind of the target would add
+              them. Registers nothing and checks no binding rule.
+
+        Threading:
+            Runs the digest under the Bind's own lock, where `_bind_logic` runs it, because the memo is not
+            thread-safe on its own. The digest takes no lock of its own; as in `_bind_logic`, the only target code
+            it may run is `repr()` of a target with no Python-visible state.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`, before and under the lock.
+
+        Args:
+            spell (Any): The class, function or object to identify.
+
+        Returns:
+            str: The 64-character spell_id.
+
+        Raises:
+            RuntimeError: This Bind has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self.check_cleaned()
+            return self._spell_code_digest.spell_id(spell)
 
     @staticmethod
     def _validate_resolvable(resolvable: bool) -> None:
@@ -140315,7 +140486,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: e9409b49922221a48ab3bad33f16e7ddb553fa1a200f55b40f6cfa2b7eedcbb9
+CONTENT SHA256: ae65e1a14626c18039a739164a7e668dd01f2317802d8256887fe4abac85e5a8
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -140330,6 +140501,7 @@ from typing import (
     Callable,
     ClassVar,
     Optional,
+    Tuple,
     Union,
 )
 
@@ -142608,6 +142780,44 @@ class Spellbook(Cleanable):
         self.check_cleaned()
         spell_id = Bind.spell_id_inspector(target)
         return spell_id if self._spell_id_registered(spell_id) else None
+
+    def check_if_bound(self, target: Any) -> bool:
+        """
+        Public API
+
+        Return whether `target` is already registered where `bind` would refuse it.
+
+        Purpose:
+            The registration question as a bool (0.2.8325, GitHub #358): True exactly when
+            `registered_spell_id(target)` returns a spell_id - when `bind(target)` would raise
+            `SpellIdCollisionError` and `ensure_bound(target)` would return `(spell_id, False)`.
+
+        Contract:
+            - `registered_spell_id(target) is not None`, so it reads the duplicate spell-ID guard's own test and
+              follows the spell-id regime: this Book's active and parked versions, and the frame's registry, which
+              spans every frame of the process under process-wide spell ids (`process_wide_unique_spell_ids`).
+            - Another Book's spell counts once that Book is conjured; a version retired by `cleanup_spell` stops
+              counting.
+            - Pure: registers, builds and mutates nothing.
+
+        Threading:
+            As `registered_spell_id`: no Book lock, so a bind or a cleanup on another thread can change the answer
+            right after it is read. To bind an object unless it is registered, in one step, use `ensure_bound`.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Args:
+            target:
+                The class, function or object to ask about.
+
+        Returns:
+            bool: True when `target` is registered where `bind` would refuse it.
+
+        Raises:
+            RuntimeError: This Spellbook has been cleaned.
+        """
+        return self.registered_spell_id(target) is not None
 
     def _spell_id_registered(self, spell_id: str) -> bool:
         """
@@ -147776,7 +147986,8 @@ class Spellbook(Cleanable):
               bind-family transaction window was opened explicitly or
               implicitly.
             - Disposal names are resolved once for this binding. Both input
-              groups contribute, and the resolved order is included in spell_id.
+              groups contribute, and the resolved order is part of the binding
+              manifest (`Spell.binding_hash`), never of the spell_id (0.2.8258).
               A bind never establishes disposal candidates for a later binding.
             - Captures this Book's registration callbacks once: pre receives the
               reference, activation receives the actual new Spell before profile
@@ -148123,6 +148334,134 @@ class Spellbook(Cleanable):
                     Bind._cleanup_unpublished_spell(new_spell, new_spell.spell_index)
                 self._logger.error(f"Error while binding spell: {e}", "bind", exc_info=True)
                 raise
+
+    def ensure_bound(
+            self,
+            *,
+            spell: Any,
+            existence: Union[str, Existence],
+            permissions: Union[str, Permissions] = "create",
+            spellframe: Any = None,
+            binding_name: Optional[str] = None,
+            disposal_method_names: Optional[Sequence[str]] = None,
+            profile: str = "general",
+            resolvable: bool = True,
+            managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
+            managed_spell_limit: Optional[int] = None,
+            managed_spell_timeout_seconds: Optional[float] = None,
+            managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
+            **kwargs: Any,
+    ) -> Tuple[str, bool]:
+        """
+        Public API
+
+        Bind `spell` unless it is already registered, deciding in one step, and say which happened.
+
+        Purpose:
+            A caller that may meet an object someone else already registered - a registry binding declarations for
+            several consumers - wants the plain outcome: the object is registered, here is its spell_id, and whether
+            this call registered it. A probe (`check_if_bound`) followed by `bind` leaves a window in which another
+            bind can land, so the caller would still have to catch `SpellIdCollisionError`. This call closes that
+            window for every bind of this Book (0.2.8325, GitHub #358).
+
+        Contract:
+            - Refuses first a frame posture that refuses binding, whether or not `spell` is registered.
+            - Runs the duplicate spell-ID guard's own test (`_spell_id_registered`) on the id `bind` would give
+              `spell` (`Bind.spell_id_for`). A hit returns at once; a miss opens a bind window on this Book, runs
+              the test again inside it, and binds there unless that second test hits.
+            - Registered: returns `(spell_id, False)`. Nothing is built or registered, no registration callback runs
+              and nothing is logged. "Registered" is exactly where `bind` would refuse `spell`: a version of this
+              Book, active or parked, or the frame's registry, which spans every frame of the process under
+              process-wide spell ids and only this Book's frame under per-frame ones
+              (`process_wide_unique_spell_ids`). A hit in another Book returns that spell's id too;
+              `find_spell_by_spell_id(spell_id)` is None when this Book does not own it.
+            - A hit counts whatever binding `spell` was registered with: the binding arguments here are used only
+              when this call binds, and a hit does not compare or check them.
+            - Not registered: calls `bind` with every argument unchanged, inside the window, and returns
+              `(spell_id, True)` with the spell_id `bind` returned. Everything `bind` does and promises applies:
+              its registration callbacks, its checks and its errors.
+            - On a thread already inside a bind window of this Book the window joins that one. After conjure the
+              window's commit - at this call's exit, or at the outer window's - compiles a spell this call bound and
+              undoes it if refused, as for `bind`.
+            - `bind`, `bind_inactive` and `registered_spell_id` are unchanged: their collisions still raise.
+
+        Threading:
+            Every bind-family transaction of this Book - `bind`, `bind_inactive`, `scan`, `ensure_bound`'s window -
+            claims the Book's bind transaction-owner scope exclusively, and after conjure its root conduit's scope
+            too, so a window opened on another thread waits until this one ends (up to the frame's transaction
+            wait). The second test and the bind therefore see no other bind of this Book in between: threads racing
+            to ensure one object bind it once, and every other call returns its spell_id with False. A hit is
+            answered before any window opens, which is as sound as inside one: a registration leaves only through
+            `cleanup_spell`, which takes no transaction and so can retire a hit right after this call returns either
+            way. Binds of other Books are not ordered against this one.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Args:
+            spell, existence, permissions, spellframe, binding_name, disposal_method_names, profile, resolvable:
+                As for `bind`, which receives them unchanged when this call binds.
+            managed_spell_mode, managed_spell_limit, managed_spell_timeout_seconds, managed_spell_reset_methods,
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds:
+                As for `bind`: the settings of an `Existence.managed_spell_quantity` binding.
+            **kwargs:
+                As for `bind`: application-object lifecycle hooks (`pre_hooks`, `activation_hooks`, `post_hooks`)
+                and bind-time metadata.
+
+        Returns:
+            Tuple[str, bool]: The spell_id `spell` is registered under, and True when this call registered it, False
+            when it was already registered.
+
+        Raises:
+            RuntimeError: This Spellbook has been cleaned; the frame posture refuses binding, whether or not `spell`
+                is registered; change-control admission is denied or times out.
+            ValueError, TypeError, HookExecutionError: As `bind` raises them, when this call binds.
+            SpellbookValidationError: After conjure, when the window's commit refuses the spell this call bound; it
+                is undone first, as for `bind`.
+        """
+        self.check_cleaned()
+        if self._bind_family_disabled_for_current_posture():
+            self._logger.error("ensure_bound denied by current frame posture", "ensure_bound")
+            raise RuntimeError(
+                "[SPELLBOOK] ensure_bound is disabled for the current frame posture: the frame refuses binding."
+            )
+        spell_id = self._bind.spell_id_for(spell)
+        # A hit needs no window: a registration leaves only through `cleanup_spell`, which no bind window orders,
+        # so the answer is as good before the window as inside it, and a hit skips the window's admission.
+        if self._spell_id_registered(spell_id):
+            return spell_id, False
+        with self.transaction("bind"):
+            # Checked again inside the window: another thread's bind of this Book may have landed since the first
+            # check, and every bind of this Book now waits for this window, so this answer stands until the bind.
+            if self._spell_id_registered(spell_id):
+                return spell_id, False
+            bound_spell_id = self.bind(
+                spell=spell,
+                existence=existence,
+                permissions=permissions,
+                spellframe=spellframe,
+                binding_name=binding_name,
+                disposal_method_names=disposal_method_names,
+                profile=profile,
+                resolvable=resolvable,
+                managed_spell_mode=managed_spell_mode,
+                managed_spell_limit=managed_spell_limit,
+                managed_spell_timeout_seconds=managed_spell_timeout_seconds,
+                managed_spell_reset_methods=managed_spell_reset_methods,
+                managed_spell_baseline_idle=managed_spell_baseline_idle,
+                managed_spell_stretch_percent=managed_spell_stretch_percent,
+                managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+                managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+                managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
+                **kwargs,
+            )
+            return bound_spell_id, True
 
     def scan(self, module: ModuleType) -> list[str]:
         """
@@ -149219,6 +149558,42 @@ class Spellbook(Cleanable):
         """
         self.check_cleaned()
         return self._mutation_research
+
+    @property
+    def process_wide_unique_spell_ids(self) -> bool:
+        """
+        Public API
+
+        Return the spell-id regime this Spellbook lives under: True when a spell_id may be registered only once in the
+        whole process, False when only once per aetheric frame.
+
+        Purpose:
+            Say from the Book where a spell_id must be unique, and so where `bind` looks for a collision and where
+            `ensure_bound` and `check_if_bound` look for an object already registered (0.2.8325, GitHub #358): the
+            frame's registry and, under process-wide spell ids, every other frame of the process.
+
+        Contract:
+            - Reads `Aether.process_wide_unique_spell_ids` on every call: the Aether stays the one source of truth,
+              and the Book keeps no copy.
+            - A Book's frame exists from its construction on, so the answer is the regime the first frame of the
+              process sealed. The Aether refuses another regime while any frame exists, so the answer cannot change
+              while this Book is live.
+            - Read-only: installs, freezes and creates nothing.
+
+        Threading:
+            Lock-free, as the Aether's read is.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Returns:
+            bool: True for process-wide spell ids, False for per-frame spell ids.
+
+        Raises:
+            RuntimeError: If the spellbook has been cleaned.
+        """
+        self.check_cleaned()
+        return Spellbook._aether.process_wide_unique_spell_ids
 
     def _settle_or_inherit_conjure_mode(self, dynamic: bool) -> bool:
         """

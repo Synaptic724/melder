@@ -10,9 +10,9 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_other.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | 4eb26fa511e79ddf3433030101f55c085a219b59d0a4c5e2c8c4a76d84f110b7 |
-| bundle_sha256 | 0d95bf902061260c9e6b16e2fcf2c680b688a7f88573cc34eebff7dfd650e4dd |
-| bundle_line_count | 84054 |
+| source_fingerprint | c23f9f0999dd57c04a06802460ebafa36bf103d3fe5c9ee2bdcc90ae12c3f797 |
+| bundle_sha256 | cb49577aebfc4dd7dceb244fe999c430a2205bc87054caf30121fa46dd3b00f9 |
+| bundle_line_count | 84077 |
 | bundle_line_ending | lf |
 | files | 426 |
 
@@ -251,7 +251,7 @@ Line numbers are 1-based and inclusive.
 | 32952-33897 | 32957-33894 | 40301 | utf-8 | 47f56bb5adea645f9c7b4a1c5410a5d70eb911eb9f441821922157c58fa5a296 | UX_and_AIX_experiences/pytest_examples/test_intermediate_probes.py |
 | 33898-34419 | 33903-34416 | 22966 | utf-8 | de7cdb1329e31c3113038435b5ed36267e1befdc943a34cede645b84734ed2b7 | UX_and_AIX_experiences/pytest_examples/test_managed_spell_probes.py |
 | 34420-34429 | 34425-34426 | 276 | utf-8 | 772064ce4cbeedce0dda17910ba66d7552d0f5855ed8dc938ccbd922725d283d | agents.md |
-| 34430-35106 | 34435-35103 | 56687 | utf-8 | 4873d7bf78f26af998743ec52dce811898cdb728355187d35d34207c74f2c231 | agents/MELDER_AGENT_OPERATIONS.md |
+| 34430-35106 | 34435-35103 | 57146 | utf-8 | 2391787e2999b2960bcae90ac68bd0faf1ba35234a3cebbde5833ea3e10915fb | agents/MELDER_AGENT_OPERATIONS.md |
 | 35107-35167 | 35112-35164 | 2181 | utf-8 | d9e0df434d4b6ef86b60c48c36f691fec3f6b41fb49e025d181c71b4fc8942e4 | architecture_and_design/01_overview/capability_ladder.md |
 | 35168-35244 | 35173-35241 | 2739 | utf-8 | 2941d571b271f00491d3037a4b88dd76d274202a85993ac78095aa7a46996558 | architecture_and_design/01_overview/what_melder_is.md |
 | 35245-35327 | 35250-35324 | 3212 | utf-8 | e1988097e6d6a1235f9e37c00ec3d20258c2252139f905365d679db0cebfcec4 | architecture_and_design/02_architecture/continuity_and_evolution.md |
@@ -441,8 +441,8 @@ Line numbers are 1-based and inclusive.
 | 81537-82067 | 81542-82064 | 35933 | utf-8 | 4e790525877d88c703497865d7a5084cdc23623110c8c210e8d2cefa21896102 | release_docs/0.2.8275.md |
 | 82068-82345 | 82073-82342 | 19844 | utf-8 | d4d2094cfda18c5e30c0069e012bfcb79f0ee7627c2517afdfc95d36a9dbcaf7 | release_docs/0.2.8300.md |
 | 82346-82559 | 82351-82556 | 16872 | utf-8 | 6893a75eed5a1276c7e846e3345d96f35377df628bcee1c25ac7c29b7f8de541 | release_docs/0.2.8310.md |
-| 82560-82969 | 82565-82966 | 28123 | utf-8 | 262d0798a058526a91ee616f2324b6cd193a9433fc5a0a6a0134431c82d6a20b | release_docs/next_version_release.md |
-| 82970-83040 | 82975-83037 | 2570 | utf-8 | fa1313e7bdf5593ff76e92896118e61d7d4d35b22d93df32e741ee187e16c558 | requirements.txt |
-| 83041-83067 | 83046-83064 | 1035 | utf-8 | f2d8050c4a7c4e4ee7cd5067e7d71636969e0387f7a8dd6b7e9c3fbbc1d5cc52 | roadmap.md |
-| 83068-83568 | 83073-83565 | 26171 | utf-8 | c88d2075a3fdea71e193bb3a1082ce0fba894e11d2259b283940453c0cc7ed23 | roadmap/melder-roadmap-expanded.md |
-| 83569-84054 | 83574-84051 | 22675 | utf-8 | 83f37b9881d1f47c25415e94e5b018b5c130677d8adc59e587456ca1d104e32f | roadmap/melder-roadmap-source-notes.md |
+| 82560-82992 | 82565-82989 | 29828 | utf-8 | c99dae2a53bcc86fefd2b059b5b47386a8033a2d808f042d93862125198613f6 | release_docs/next_version_release.md |
+| 82993-83063 | 82998-83060 | 2570 | utf-8 | fa1313e7bdf5593ff76e92896118e61d7d4d35b22d93df32e741ee187e16c558 | requirements.txt |
+| 83064-83090 | 83069-83087 | 1035 | utf-8 | f2d8050c4a7c4e4ee7cd5067e7d71636969e0387f7a8dd6b7e9c3fbbc1d5cc52 | roadmap.md |
+| 83091-83591 | 83096-83588 | 26171 | utf-8 | c88d2075a3fdea71e193bb3a1082ce0fba894e11d2259b283940453c0cc7ed23 | roadmap/melder-roadmap-expanded.md |
+| 83592-84077 | 83597-84074 | 22675 | utf-8 | 83f37b9881d1f47c25415e94e5b018b5c130677d8adc59e587456ca1d104e32f | roadmap/melder-roadmap-source-notes.md |

@@ -60,7 +60,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-06T12:58:10Z
+- Updated: 2026-12-06T15:01:03Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -451,13 +451,13 @@ External interfaces are Python APIs:
   disposed by cleanup_spell, ..." or "notch_spell refused: spell_id '<id>' is not a version parked in this
   Spellbook - ..." and nothing moved (0.2.8285).
   EVIDENCE:
-  - src/melder/aether/conduit/conduit.py:5868, 6017 (`notch_spell`; starts the transaction)
-  - src/melder/aether/conduit/conduit.py:6065-6283 (`_resolve_notch_target`, `_owned_notch_target`,
+  - src/melder/aether/conduit/conduit.py:6001, 6150 (`notch_spell`; starts the transaction)
+  - src/melder/aether/conduit/conduit.py:6198-6416 (`_resolve_notch_target`, `_owned_notch_target`,
     `_check_spell_argument`, `_owned_spell_by_id`, `_resolve_spell_to_move`)
-  - src/melder/aether/conduit/conduit.py:6285, 6383 (`add_to_spell_index`; starts it)
-  - src/melder/aether/conduit/conduit.py:6406, 6481 (`remove_from_spell_index`; starts it)
-  - src/melder/aether/spellbook/spellbook.py:5059 (`_add_to_spell_index` entry)
-  - src/melder/aether/spellbook/spellbook.py:5097 (`_apply_add_to_index` seam)
+  - src/melder/aether/conduit/conduit.py:6418, 6516 (`add_to_spell_index`; starts it)
+  - src/melder/aether/conduit/conduit.py:6539, 6614 (`remove_from_spell_index`; starts it)
+  - src/melder/aether/spellbook/spellbook.py:5098 (`_add_to_spell_index` entry)
+  - src/melder/aether/spellbook/spellbook.py:5136 (`_apply_add_to_index` seam)
 - `Spellbook.find_spell_by_spell_id(spell_id)` and `Conduit.get_spell_by_spell_id(spell_id,
   aetheric_frame_name="default")` (0.2.8253; renamed from `find_spell_by_id` and `get_spell_by_id`, with no
   alias): the spell a spell_id names - the active version, else the parked one - or None from the Book, and
@@ -480,6 +480,11 @@ External interfaces are Python APIs:
 - `Spellbook.registered_spell_id(target)` (0.2.8324, GitHub #356): the spell_id `target` is registered under where
   `bind` would refuse it with `SpellIdCollisionError` - exported from the root, a `RuntimeError` carrying `spell_id` -
   or None; read-only, the guard's own test.
+- `Spellbook.ensure_bound(spell=..., ...)` and `Conduit.ensure_bound(...)` (0.2.8325, GitHub #358): `bind`'s
+  arguments; `(spell_id, True)` when the call bound the target, `(spell_id, False)` when it was already registered
+  where bind would refuse it - one step against every bind of the Book. `check_if_bound(target)` on both asks the same
+  question as a bool, and `Spellbook.process_wide_unique_spell_ids` is the Aether's spell-id regime read through the
+  Book.
 - `Spellbook.conjure(...)` for building a root Conduit.
 - `Conduit.meld(...)` for resolving instances - by a quoted name, a class, `spell_id=` (one version, active only),
   `spell_index_id=` (0.2.8317: a SpellIndex the conduit's Spellbook owns with an active version, or borrows through
@@ -595,7 +600,7 @@ disposed, since the conduit's check is refused and the index keeps its active ve
 incoming version fails its structural check is undone inside the window and refused, its borrowers untouched
 (0.2.8262). Every version of an index is bound the way its first version was, so a notch moves which version
 serves the index's address, never the address, and refuses an address another spell holds (0.2.8273).
-EVIDENCE: src/melder/aether/spellbook/spellbook.py:4420-5489 (the three seams, remeasured 2026-11-30 at 0.2.8318);
+EVIDENCE: src/melder/aether/spellbook/spellbook.py:4459-5528 (the three seams, remeasured 2026-11-30 at 0.2.8318);
 `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`, `Conduit._owned_notch_target` (the target check),
 `Conduit._resolve_spell_to_move` (the index moves' spell_id), `Conduit._deactivate_borrowed_spell`,
 `Conduit._activate_borrowed_spell` and
@@ -1067,16 +1072,16 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:4420-5489 (the three seams, r
    EVIDENCE:
    - `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell`, `Spellbook._check_notched_version`,
      `Spellbook._revert_refused_notch` (step 6)
-   - src/melder/aether/spellbook/spellbook.py:4420-4785 (`_apply_notch`, `_refuse_unparked_incoming`,
+   - src/melder/aether/spellbook/spellbook.py:4459-4824 (`_apply_notch`, `_refuse_unparked_incoming`,
      `_refuse_taken_address`; remeasured 2026-11-30 at 0.2.8318)
-   - src/melder/aether/spellbook/spellbook.py:5097-5214
-   - src/melder/aether/spellbook/spellbook.py:5360-5489
+   - src/melder/aether/spellbook/spellbook.py:5136-5253
+   - src/melder/aether/spellbook/spellbook.py:5399-5528
    - src/melder/aether/aetheric_frame/lookup_container.py:157-201 (`LookupContainer.repoint`)
-   - src/melder/aether/conduit/conduit.py:5868-6063
-   - src/melder/aether/conduit/conduit.py:6065-6283
-   - src/melder/aether/conduit/conduit.py:6285-6494
-   - src/melder/aether/conduit/conduit.py:6638-6667
-   - src/melder/aether/conduit/conduit.py:6669-6712
+   - src/melder/aether/conduit/conduit.py:6001-6196
+   - src/melder/aether/conduit/conduit.py:6198-6416
+   - src/melder/aether/conduit/conduit.py:6418-6627
+   - src/melder/aether/conduit/conduit.py:6771-6800
+   - src/melder/aether/conduit/conduit.py:6802-6845
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:239-269
    - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2351-2416
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1071-1186
@@ -1165,7 +1170,7 @@ check and raises `TypeError("Expected Conduit-compatible object, got {type}")`.
 THIS IS NOT A STRUCTURAL CONTRACT AND CANNOT BE SATISFIED BY DUCK TYPING - a
 conduit-shaped object that is not a `Conduit` subclass is rejected outright.
   EVIDENCE:
-  - src/melder/aether/conduit/conduit.py:5817-5819 (the check and the raise)
+  - src/melder/aether/conduit/conduit.py:5950-5952 (the check and the raise)
   - src/melder/nexus/nexus_frame_builder.py:254 (`create(...) -> Conduit`)
   - src/melder/nexus/rift/rift_space/event_system/rift_event.py
   - src/melder/nexus/rift/rift_space/memory_system/rift_memory.py
@@ -1184,6 +1189,30 @@ each entry in `src_components.md`; this list is the set that crosses components.
 - Validation strategies registered in `SpellValidationSystem`.
 
 ## Operational Invariants
+- An object is bound or found in one step (2026-12-06, 0.2.8325; GitHub #358, written by the MelderOps lead on the
+  owner's request as a follow-up to #356, the owner's decisions of 2026-12-06; patch ensure_bound_2026_12_06):
+  `Spellbook.ensure_bound(spell=..., ...)` and `Conduit.ensure_bound(...)` take `bind`'s arguments and return
+  `(spell_id, bound)`. They refuse a frame posture that refuses binding first, then run the duplicate spell-ID guard's
+  own test (`Spellbook._spell_id_registered`) on the id bind would give the target - from the Book's memoized digest
+  (`Bind.spell_id_for`) - and return `(spell_id, False)` for a hit, with nothing built, no registration callback run
+  and nothing logged; otherwise they open a bind window, test again inside it and bind there, returning
+  `(spell_id, True)`. Registered is where bind would refuse: this Book's active or parked versions, or the frame's
+  registry, which spans every frame of the process under process-wide spell ids; a hit in another Book returns that
+  spell's id too. `check_if_bound(target)`, on the Spellbook and the Conduit, is
+  `registered_spell_id(target) is not None`, and `Spellbook.process_wide_unique_spell_ids` reads
+  `Aether.process_wide_unique_spell_ids` through on every call. `bind`, `bind_inactive` and `registered_spell_id` are
+  unchanged. Locks: none added. Every bind-family transaction of a Book claims the Book's bind transaction-owner scope
+  exclusively, and its root conduit's scope once conjured, so the second test and the bind see no other bind of the
+  Book in between: threads racing to ensure one object bind it once and every other call gets its spell_id with False
+  (measured on 3.14t with the GIL off: eight threads racing a naive check-then-bind collided in 50 of 50 rounds,
+  `ensure_bound` in 0 of 50). A hit is answered before the window opens - a registration leaves only through
+  `cleanup_spell`, which no window orders - and costs 39 us against 110-162 us inside a window; a miss costs about
+  60-90 us more than a plain bind (medians of 300, classes with eight methods). Binds of different Books are not
+  ordered against each other; that is out of scope by the owner's decision.
+  EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.ensure_bound`, `Spellbook.check_if_bound`,
+  `Spellbook.process_wide_unique_spell_ids`, `src/melder/aether/conduit/conduit.py:Conduit.ensure_bound`,
+  `Conduit.check_if_bound`, `src/melder/aether/spellbook/bind/bind.py:Bind.spell_id_for` and
+  `tests/component/melder/spellbook/test_spellbook_component_ensure_bound.py`.
 - A spell-ID collision has a type, and the question has an answer (2026-12-06, 0.2.8324; GitHub #356, written by the
   MelderOps lead on the owner's request, the owner's decisions of 2026-12-06; patch
   spell_id_collision_error_2026_12_06): the duplicate spell-ID guard of `Spellbook.bind` and `bind_inactive` raises
@@ -2972,9 +3001,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   slots, which is why a cleaned Spellbook cannot be re-conjured rather than
   merely refusing to be: the state that would answer the question is gone.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:280 (`_conjured` initialised)
-  - src/melder/aether/spellbook/spellbook.py:813 (ownership check reads it)
-  - src/melder/aether/spellbook/spellbook.py:852 (deleted on cleanup)
+  - src/melder/aether/spellbook/spellbook.py:281 (`_conjured` initialised)
+  - src/melder/aether/spellbook/spellbook.py:814 (ownership check reads it)
+  - src/melder/aether/spellbook/spellbook.py:853 (deleted on cleanup)
 - `SpellbookConfiguration` must be frozen before Conduit creation.
 - Disposal order is established at bind: both groups contribute and book order owns shared
   names. `enforce_priority_disposal_methods=False` puts the book block last; True puts it first.
@@ -3019,10 +3048,10 @@ each entry in `src_components.md`; this list is the set that crosses components.
     gone, because the `dynamic` argument reaching it is now the EFFECTIVE mode
     resolved from the posture, which makes a mismatch structurally impossible.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:8903-8946
+  - src/melder/aether/spellbook/spellbook.py:9107-9150
     (`Spellbook._settle_or_inherit_conjure_mode`; in-place settle :8871-8883,
     effective-mode return :8884; remeasured 2026-12-06 at 0.2.8322)
-  - src/melder/aether/spellbook/spellbook.py:9160
+  - src/melder/aether/spellbook/spellbook.py:9364
     (`conjure` resolves the effective mode as it enters the transaction window,
     passing `dynamic=self._settle_or_inherit_conjure_mode(dynamic)`)
   - src/melder/aether/aetheric_frame/aetheric_frame.py:726-787
@@ -4677,9 +4706,9 @@ Spellbook and binding:
 
 - path: `src/melder/aether/spellbook/spellbook.py`
   start_line: 1
-  end_line: 9729
-  loc: 9729
-  verified_at: 2026-12-06T13:00:48Z
+  end_line: 9933
+  loc: 9933
+  verified_at: 2026-12-06T15:01:03Z
   note: Spellbook core and conjure pipeline.
 - path: `src/melder/aether/spellbook/spellbook_creation_system.py`
   start_line: 1
@@ -4695,9 +4724,9 @@ Spellbook and binding:
   note: fluent binding adapter.
 - path: `src/melder/aether/spellbook/bind/bind.py`
   start_line: 1
-  end_line: 1758
-  loc: 1758
-  verified_at: 2026-12-06T10:53:29Z
+  end_line: 1796
+  loc: 1796
+  verified_at: 2026-12-06T15:01:03Z
   note: binding pipeline.
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
@@ -5413,9 +5442,9 @@ Conduit runtime:
 
 - path: `src/melder/aether/conduit/conduit.py`
   start_line: 1
-  end_line: 8239
-  loc: 8239
-  verified_at: 2026-12-06T10:53:29Z
+  end_line: 8372
+  loc: 8372
+  verified_at: 2026-12-06T15:01:03Z
   note: conduit lifecycle and meld facade.
 - path: `src/melder/aether/conduit/conduit_pool.py`
   start_line: 1
@@ -6208,6 +6237,16 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/utilities/ai_native_support_tools/protocol_crafter.py`
 
 ## Context / Handoff Summary
+2026-12-06 an object is bound or found in one step (0.2.8325; GitHub #358, written by the MelderOps lead on the
+owner's request, the owner's decisions of 2026-12-06; patch ensure_bound_2026_12_06): `ensure_bound` on the Spellbook
+and the Conduit binds a target unless it is registered where bind would refuse it and returns `(spell_id, bound)`;
+`check_if_bound` asks the same question as a bool; `Spellbook.process_wide_unique_spell_ids` reads the Aether's
+regime; `Bind.spell_id_for` gives the id from the Book's memoized digest. A new first operational invariant and a
+boundary bullet carry it; the code map remeasures spellbook.py, conduit.py and bind.py; numeric citations into the
+three past the moved lines are remapped line by line. In source, `Spellbook.bind`'s docstring no longer says the
+resolved disposal order is part of the spell_id. Still unknown: see Unknowns. Where to start: src_components,
+Component: Spellbook Core (Binding and Conjure).
+
 2026-12-06 a spell-ID collision has a type (0.2.8324; GitHub #356, written by the MelderOps lead on the owner's
 request, the owner's decisions of 2026-12-06; patch spell_id_collision_error_2026_12_06): the duplicate spell-ID guard
 of `bind` and `bind_inactive` raises `SpellIdCollisionError`, a RuntimeError carrying `spell_id`, its message
