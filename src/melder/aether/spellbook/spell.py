@@ -322,6 +322,11 @@ class Spell(Cleanable):
         "_managed_spell_limit",
         "_managed_spell_timeout_seconds",
         "_managed_spell_reset_methods",
+        "_managed_spell_baseline_idle",
+        "_managed_spell_stretch_percent",
+        "_managed_spell_settle_time_seconds",
+        "_managed_spell_decay_percent_per_interval",
+        "_managed_spell_decay_interval_seconds",
         "binding_manifest",
         "store_key",
     ]
@@ -349,6 +354,11 @@ class Spell(Cleanable):
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: tuple[str, ...] = (),
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             **kwargs: Any,
     ) -> None:
         """
@@ -386,6 +396,12 @@ class Spell(Cleanable):
             managed_spell_timeout_seconds (Optional[float]): Queue wait in seconds; None otherwise.
             managed_spell_reset_methods (tuple[str, ...]): Reset method names, run in order on every
                 release; empty when none were named or the spell is not managed.
+            managed_spell_baseline_idle (Optional[int]): Elastic idle floor as Bind normalized it; None
+                keeps the pool's default (min(20, limit)) and is the only value on any other mode or existence.
+            managed_spell_stretch_percent (Optional[int]): Elastic stretch headroom percent, or None (0).
+            managed_spell_settle_time_seconds (Optional[float]): Elastic pressure window, or None (1800 s).
+            managed_spell_decay_percent_per_interval (Optional[int]): Elastic decay percent, or None (10).
+            managed_spell_decay_interval_seconds (Optional[float]): Elastic decay interval, or None (600 s).
             **kwargs: Optional keyword metadata map, collected into `metadata`.
 
         Contract:
@@ -456,6 +472,13 @@ class Spell(Cleanable):
         self._managed_spell_limit: Optional[int] = managed_spell_limit
         self._managed_spell_timeout_seconds: Optional[float] = managed_spell_timeout_seconds
         self._managed_spell_reset_methods: tuple[str, ...] = managed_spell_reset_methods
+        # The elastic pool's five retention settings (0.2.8322, GitHub #351): None where the binding left one unset,
+        # which keeps the pool's default; always None on limited_quantity, queue and any other existence.
+        self._managed_spell_baseline_idle: Optional[int] = managed_spell_baseline_idle
+        self._managed_spell_stretch_percent: Optional[int] = managed_spell_stretch_percent
+        self._managed_spell_settle_time_seconds: Optional[float] = managed_spell_settle_time_seconds
+        self._managed_spell_decay_percent_per_interval: Optional[int] = managed_spell_decay_percent_per_interval
+        self._managed_spell_decay_interval_seconds: Optional[float] = managed_spell_decay_interval_seconds
         self._id: str = new_ulid()  # Unique internal ID for tracking
 
         # Spell Data
@@ -614,6 +637,11 @@ class Spell(Cleanable):
             managed_spell_limit=managed_spell_limit,
             managed_spell_timeout_seconds=managed_spell_timeout_seconds,
             managed_spell_reset_methods=managed_spell_reset_methods,
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
         )
         # The key every Creations store files this version's objects under: what it is and how it is bound, so
         # a class bound again under another existence or other disposal names gets its own slot, record and shape,
@@ -777,6 +805,11 @@ class Spell(Cleanable):
             del self._managed_spell_limit
             del self._managed_spell_timeout_seconds
             del self._managed_spell_reset_methods
+            del self._managed_spell_baseline_idle
+            del self._managed_spell_stretch_percent
+            del self._managed_spell_settle_time_seconds
+            del self._managed_spell_decay_percent_per_interval
+            del self._managed_spell_decay_interval_seconds
             del self._mutation_override
             del self.dependencies
             del self.disposal_method_names
@@ -928,6 +961,101 @@ class Spell(Cleanable):
         """
         self.check_cleaned()
         return self._managed_spell_reset_methods
+
+    @property
+    def managed_spell_baseline_idle(self) -> Optional[int]:
+        """
+        Return the idle objects its elastic pool always keeps, as bound (0.2.8322, GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, min(20, managed_spell_limit). Always None on limited_quantity,
+            queue and any other existence.
+
+        Returns:
+            Optional[int]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_baseline_idle
+
+    @property
+    def managed_spell_stretch_percent(self) -> Optional[int]:
+        """
+        Return the headroom, in percent of the idle count, its elastic pool adds when it stretches under pressure,
+        as bound (0.2.8322, GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, 0. Always None on limited_quantity, queue and any other existence.
+
+        Returns:
+            Optional[int]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_stretch_percent
+
+    @property
+    def managed_spell_settle_time_seconds(self) -> Optional[float]:
+        """
+        Return how long after its last miss its elastic pool counts as under pressure, as bound (0.2.8322, GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, 1800 s. Always None on limited_quantity, queue and any other
+            existence.
+
+        Returns:
+            Optional[float]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_settle_time_seconds
+
+    @property
+    def managed_spell_decay_percent_per_interval(self) -> Optional[int]:
+        """
+        Return the percent of the stretched target its elastic pool removes per decay step, as bound (0.2.8322,
+        GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, 10. Always None on limited_quantity, queue and any other existence.
+
+        Returns:
+            Optional[int]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_decay_percent_per_interval
+
+    @property
+    def managed_spell_decay_interval_seconds(self) -> Optional[float]:
+        """
+        Return the seconds between its elastic pool's decay steps once settled, as bound (0.2.8322, GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, 600 s. Always None on limited_quantity, queue and any other
+            existence.
+
+        Returns:
+            Optional[float]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_decay_interval_seconds
 
     @property
     def binding_hash(self) -> str:

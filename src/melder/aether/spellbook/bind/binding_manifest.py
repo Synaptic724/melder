@@ -29,10 +29,16 @@ class BindingManifest:
           of a Protocol contract), `spellframe_kind` (the `SpellframeKind` name), `binding_name` (as written, or None),
           `existence` (the `Existence` name), `disposal_method_names` (the resolved names in execution order),
           `resolvable`, `managed_spell_mode` (the `ManagedSpellMode` name, or None), `managed_spell_limit`,
-          `managed_spell_timeout_seconds` (a float, or None) and `managed_spell_reset_methods`.
+          `managed_spell_timeout_seconds` (a float, or None), `managed_spell_reset_methods`, and the elastic pool's
+          five retention settings (0.2.8322, GitHub #351): `managed_spell_baseline_idle`,
+          `managed_spell_stretch_percent`, `managed_spell_settle_time_seconds` (a float),
+          `managed_spell_decay_percent_per_interval` and `managed_spell_decay_interval_seconds` (a float), each None
+          when the binding left it to the pool's default.
         - `binding_hash` is the SHA256 hex digest of `TAG` ("v1-binding") and one `<field>=<repr(value)>` line per
-          field, in that order, newline-joined. Every value is None, a bool, an int, a float, a str or a tuple of str,
-          so the text, and the hash, are the same in every process and GIL mode.
+          field, in that order, newline-joined - every one of the first twelve fields, and a retention setting only
+          when it is set, so a binding that sets none keeps the hash it had before the five existed and no
+          creation-cache bundle or record identity moves. Every value is None, a bool, an int, a float, a str or a
+          tuple of str, so the text, and the hash, are the same in every process and GIL mode.
         - Not in it: permissions, hooks, application metadata and the aetheric frame - no compiled plan, structural
           row or verdict reads them - and the object's code, which is the spell_id.
         - Immutable: computed once at construction, holds no live reference, exposes read-only properties.
@@ -73,11 +79,24 @@ class BindingManifest:
         "_managed_spell_limit",
         "_managed_spell_timeout_seconds",
         "_managed_spell_reset_methods",
+        "_managed_spell_baseline_idle",
+        "_managed_spell_stretch_percent",
+        "_managed_spell_settle_time_seconds",
+        "_managed_spell_decay_percent_per_interval",
+        "_managed_spell_decay_interval_seconds",
         "_binding_hash",
     )
 
     # The hash domain. Change it whenever the field set or the line format changes meaning.
     TAG: ClassVar[str] = "v1-binding"
+    # Fields hashed only when set (0.2.8322): a binding that leaves them to the pool keeps its earlier hash.
+    _HASHED_WHEN_SET: ClassVar[frozenset[str]] = frozenset((
+        "managed_spell_baseline_idle",
+        "managed_spell_stretch_percent",
+        "managed_spell_settle_time_seconds",
+        "managed_spell_decay_percent_per_interval",
+        "managed_spell_decay_interval_seconds",
+    ))
 
     def __init__(
             self,
@@ -94,6 +113,11 @@ class BindingManifest:
             managed_spell_limit: Optional[int],
             managed_spell_timeout_seconds: Optional[float],
             managed_spell_reset_methods: Tuple[str, ...],
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
     ) -> None:
         """
         Record one binding's fields as plain values and compute its binding hash.
@@ -111,6 +135,11 @@ class BindingManifest:
             managed_spell_limit: The managed limit, or None.
             managed_spell_timeout_seconds: The queue wait in seconds, or None.
             managed_spell_reset_methods: The reset method names, in order.
+            managed_spell_baseline_idle: The elastic idle floor, or None (the pool's default).
+            managed_spell_stretch_percent: The elastic stretch headroom percent, or None.
+            managed_spell_settle_time_seconds: The elastic pressure window in seconds, or None.
+            managed_spell_decay_percent_per_interval: The elastic decay percent per step, or None.
+            managed_spell_decay_interval_seconds: The elastic decay interval in seconds, or None.
 
         Contract:
             - Stores the values as given (`build` converts a Spell's arguments to them) and hashes them once.
@@ -130,7 +159,16 @@ class BindingManifest:
         self._managed_spell_limit: Optional[int] = managed_spell_limit
         self._managed_spell_timeout_seconds: Optional[float] = managed_spell_timeout_seconds
         self._managed_spell_reset_methods: Tuple[str, ...] = managed_spell_reset_methods
-        lines = "\n".join(name + "=" + repr(value) for name, value in self.fields())
+        self._managed_spell_baseline_idle: Optional[int] = managed_spell_baseline_idle
+        self._managed_spell_stretch_percent: Optional[int] = managed_spell_stretch_percent
+        self._managed_spell_settle_time_seconds: Optional[float] = managed_spell_settle_time_seconds
+        self._managed_spell_decay_percent_per_interval: Optional[int] = managed_spell_decay_percent_per_interval
+        self._managed_spell_decay_interval_seconds: Optional[float] = managed_spell_decay_interval_seconds
+        lines = "\n".join(
+            name + "=" + repr(value)
+            for name, value in self.fields()
+            if value is not None or name not in self._HASHED_WHEN_SET
+        )
         self._binding_hash: str = hashlib.sha256(
             (self.TAG + "\n" + lines).encode("utf-8", "surrogatepass")
         ).hexdigest()
@@ -150,14 +188,20 @@ class BindingManifest:
             managed_spell_limit: Optional[int],
             managed_spell_timeout_seconds: Optional[float],
             managed_spell_reset_methods: Sequence[str],
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
     ) -> BindingManifest:
         """
         Build the manifest of a Spell from the arguments it was constructed with.
 
         Contract:
             - Converts each argument to its plain value: the enums to their names, the spellframe to text
-              (`spellframe_text`), the name sequences to tuples and the queue timeout to a float, so equal settings
-              written differently (a list or a tuple, `5` or `5.0`) give one hash.
+              (`spellframe_text`), the name sequences to tuples and the queue timeout and the two retention
+              windows to floats, so equal settings written differently (a list or a tuple, `5` or `5.0`) give one
+              hash.
 
         Args:
             key: The Spell's normalized `(frame_key, binding_key)` address.
@@ -171,6 +215,11 @@ class BindingManifest:
             managed_spell_limit: The managed limit, or None.
             managed_spell_timeout_seconds: The queue wait, or None.
             managed_spell_reset_methods: The reset method names, in order.
+            managed_spell_baseline_idle: The elastic idle floor, or None (the pool's default).
+            managed_spell_stretch_percent: The elastic stretch headroom percent, or None.
+            managed_spell_settle_time_seconds: The elastic pressure window in seconds, or None.
+            managed_spell_decay_percent_per_interval: The elastic decay percent per step, or None.
+            managed_spell_decay_interval_seconds: The elastic decay interval in seconds, or None.
 
         Returns:
             BindingManifest: The manifest.
@@ -191,6 +240,15 @@ class BindingManifest:
                 None if managed_spell_timeout_seconds is None else float(managed_spell_timeout_seconds)
             ),
             managed_spell_reset_methods=tuple(managed_spell_reset_methods),
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=(
+                None if managed_spell_settle_time_seconds is None else float(managed_spell_settle_time_seconds)
+            ),
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=(
+                None if managed_spell_decay_interval_seconds is None else float(managed_spell_decay_interval_seconds)
+            ),
         )
 
     @staticmethod
@@ -236,7 +294,8 @@ class BindingManifest:
         Return the fields as `(name, value)` pairs, in hash order.
 
         Returns:
-            Tuple[Tuple[str, Any], ...]: The twelve fields.
+            Tuple[Tuple[str, Any], ...]: The seventeen fields; the last five are None when unset (and then not
+                hashed).
         """
         return (
             ("frame_key", self._frame_key),
@@ -251,6 +310,11 @@ class BindingManifest:
             ("managed_spell_limit", self._managed_spell_limit),
             ("managed_spell_timeout_seconds", self._managed_spell_timeout_seconds),
             ("managed_spell_reset_methods", self._managed_spell_reset_methods),
+            ("managed_spell_baseline_idle", self._managed_spell_baseline_idle),
+            ("managed_spell_stretch_percent", self._managed_spell_stretch_percent),
+            ("managed_spell_settle_time_seconds", self._managed_spell_settle_time_seconds),
+            ("managed_spell_decay_percent_per_interval", self._managed_spell_decay_percent_per_interval),
+            ("managed_spell_decay_interval_seconds", self._managed_spell_decay_interval_seconds),
         )
 
     @property
@@ -383,12 +447,63 @@ class BindingManifest:
         """
         return self._managed_spell_reset_methods
 
+    @property
+    def managed_spell_baseline_idle(self) -> Optional[int]:
+        """
+        Return one of the elastic pool's retention settings (0.2.8322, GitHub #351).
+
+        Returns:
+            Optional[int]: The elastic idle floor, or None (the pool's default).
+        """
+        return self._managed_spell_baseline_idle
+
+    @property
+    def managed_spell_stretch_percent(self) -> Optional[int]:
+        """
+        Return one of the elastic pool's retention settings (0.2.8322, GitHub #351).
+
+        Returns:
+            Optional[int]: The elastic stretch headroom percent, or None.
+        """
+        return self._managed_spell_stretch_percent
+
+    @property
+    def managed_spell_settle_time_seconds(self) -> Optional[float]:
+        """
+        Return one of the elastic pool's retention settings (0.2.8322, GitHub #351).
+
+        Returns:
+            Optional[float]: The elastic pressure window in seconds, or None.
+        """
+        return self._managed_spell_settle_time_seconds
+
+    @property
+    def managed_spell_decay_percent_per_interval(self) -> Optional[int]:
+        """
+        Return one of the elastic pool's retention settings (0.2.8322, GitHub #351).
+
+        Returns:
+            Optional[int]: The elastic decay percent per step, or None.
+        """
+        return self._managed_spell_decay_percent_per_interval
+
+    @property
+    def managed_spell_decay_interval_seconds(self) -> Optional[float]:
+        """
+        Return one of the elastic pool's retention settings (0.2.8322, GitHub #351).
+
+        Returns:
+            Optional[float]: The elastic decay interval in seconds, or None.
+        """
+        return self._managed_spell_decay_interval_seconds
+
     def describe(self) -> Dict[str, Any]:
         """
         Return the fields and the binding hash as plain, JSON- and marshal-safe data.
 
         Returns:
-            Dict[str, Any]: `binding_hash` and the twelve fields; the two name tuples as lists.
+            Dict[str, Any]: `binding_hash` and the seventeen fields (unset retention settings as None); the two
+                name tuples as lists.
         """
         payload: Dict[str, Any] = {"binding_hash": self._binding_hash}
         for name, value in self.fields():

@@ -6968,6 +6968,11 @@ class Spellbook(Cleanable):
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             **kwargs: Any,
     ) -> str:
         """
@@ -7044,9 +7049,15 @@ class Spellbook(Cleanable):
                 queue only, required there: how long a lease waits for a release before it raises.
             managed_spell_reset_methods (Optional[Sequence[str]]):
                 Names of zero-argument methods of the class run, in order, on every release.
-                The four managed options must stay None on any other existence; they are settings
+                The managed options must stay None on any other existence; they are settings
                 of the spell, not part of its spell_id (0.2.8254).
                 A parked managed version keeps its own options.
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default
+                min(20, limit)), stretch headroom percent (default 0), pressure window in seconds (default
+                1800), decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0;
+                default 600). None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional lifecycle hooks (pre/activation/post).
 
@@ -7105,6 +7116,11 @@ class Spellbook(Cleanable):
                     managed_spell_limit=managed_spell_limit,
                     managed_spell_timeout_seconds=managed_spell_timeout_seconds,
                     managed_spell_reset_methods=managed_spell_reset_methods,
+                    managed_spell_baseline_idle=managed_spell_baseline_idle,
+                    managed_spell_stretch_percent=managed_spell_stretch_percent,
+                    managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+                    managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+                    managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
                     _lifecycle_hooks=bind_hooks,
                     existence=existence_enum,
                     aetheric_frame=self._aetheric_frame_name,
@@ -7345,6 +7361,11 @@ class Spellbook(Cleanable):
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             **kwargs: Any,
     ) -> str:
         """
@@ -7420,8 +7441,14 @@ class Spellbook(Cleanable):
                 queue only, required there: how long a lease waits for a release before it raises.
             managed_spell_reset_methods (Optional[Sequence[str]]):
                 Names of zero-argument methods of the class run, in order, on every release.
-                The four managed options must stay None on any other existence; they are settings
+                The managed options must stay None on any other existence; they are settings
                 of the spell, not part of its spell_id (0.2.8254).
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default
+                min(20, limit)), stretch headroom percent (default 0), pressure window in seconds (default
+                1800), decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0;
+                default 600). None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional application-object lifecycle hooks, executed during Meld
                 and separate from add_bind_hooks registration callbacks:
@@ -7508,6 +7535,11 @@ class Spellbook(Cleanable):
                     managed_spell_limit=managed_spell_limit,
                     managed_spell_timeout_seconds=managed_spell_timeout_seconds,
                     managed_spell_reset_methods=managed_spell_reset_methods,
+                    managed_spell_baseline_idle=managed_spell_baseline_idle,
+                    managed_spell_stretch_percent=managed_spell_stretch_percent,
+                    managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+                    managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+                    managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
                     _lifecycle_hooks=bind_hooks,
                     existence=existence_enum,
                     aetheric_frame=self._aetheric_frame_name,
