@@ -940,7 +940,7 @@ class AethericFrame(Cleanable):
                 result.update(spell_id_set)
         return result
 
-    def find_index_for_spell(self, spell_id: str) -> SpellIndex | None:
+    def find_index_for_spell(self, spell_id: str) -> Optional[SpellIndex]:
         """
         Find and return the `SpellIndex` that contains the given spell_id.
 
@@ -1355,7 +1355,7 @@ class AethericFrame(Cleanable):
             spell_set.discard(spell_index)
             # _selected_spell_registry is a live reference; no re-derivation needed.
 
-    def find_conduit_id_for_spell(self, spell_id: str) -> str | None:
+    def find_conduit_id_for_spell(self, spell_id: str) -> Optional[str]:
         """
         Return the conduit id whose SpellIndex set advertises `spell_id`,
         scanning the frame-owned `_spell_registry` under the frame lock.

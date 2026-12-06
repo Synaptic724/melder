@@ -1,5 +1,5 @@
 from enum import Enum, StrEnum
-from typing import Optional
+from typing import Optional, Union
 from melder.utilities.helpers.general_helpers import EnumHelpers
 
 class ConduitState(StrEnum):
@@ -91,7 +91,7 @@ class ConduitState(StrEnum):
         return self.name.lower()
 
     @staticmethod
-    def resolve(value: str | Enum | None) -> "ConduitState":
+    def resolve(value: Optional[Union[str, Enum]]) -> "ConduitState":
         """
         Normalize external conduit-state input into a `ConduitState` value.
 

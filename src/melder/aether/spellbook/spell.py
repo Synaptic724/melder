@@ -5,6 +5,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Optional,
+    Union,
 )
 
 # Melder Imports
@@ -334,8 +335,8 @@ class Spell(Cleanable):
             self,
             spell: Any,
             spell_index: SpellIndex,
-            spellframe: Any | None,
-            binding_name: str | None,
+            spellframe: Optional[Any],
+            binding_name: Optional[str],
             spell_name: str,
             existence: Existence,
             spell_type: SpellType,
@@ -343,8 +344,8 @@ class Spell(Cleanable):
             permissions: Permissions,
             aetheric_frame: str,
             spellbook: "Spellbook",
-            profile: Any | None = None,
-            existing_object: object | None = None,
+            profile: Optional[Any] = None,
+            existing_object: Optional[object] = None,
             disposal_method_names: Optional[list[str]] = None,
             *args: Any,
             resolvable: bool = True,
@@ -485,7 +486,7 @@ class Spell(Cleanable):
         self.spell_index: SpellIndex = spell_index
         self.spell: Any = spell  # Object reference
         self.spell_id: str = spell_id  # SHA256 of the target's code (SpellCodeDigest)
-        self.spellframe: Any | None = spellframe
+        self.spellframe: Optional[Any] = spellframe
         # Frame kind recorded by Bind (none / category / contract) and the
         # Protocol this spell was structurally checked against. Identity data
         # like `spellframe`: Phase 3 reads the kind instead of inferring a
@@ -515,18 +516,18 @@ class Spell(Cleanable):
             SpellType.LAMBDA_METHOD_WITH_SPELLFRAME,
             SpellType.LAMBDA_METHOD_WITH_BINDING_NAME_WITH_SPELLFRAME,
         )
-        self.user_created_object: object | None = existing_object
-        self.binding_name: str | None = binding_name
+        self.user_created_object: Optional[object] = existing_object
+        self.binding_name: Optional[str] = binding_name
         self.spell_name: str = spell_name
         self.existence: Existence = existence
 
         # Reflective spell profile.
         # Treated as opaque here; downstream consumers normalize general or
         # detailed profiles as needed.
-        self.profile: Any | None = profile
+        self.profile: Optional[Any] = profile
 
         self.aetheric_frame: str = aetheric_frame
-        self.timeout: int | None = None  # Optional timeout for spell execution
+        self.timeout: Optional[int] = None  # Optional timeout for spell execution
         self.retries: int = 0  # Number of retries allowed for spell execution
 
         # Permissions
@@ -539,7 +540,7 @@ class Spell(Cleanable):
         # Spell Metadata
         self.tags = list(args) if args else []
         self.metadata = kwargs if kwargs else {}
-        self._mutation_override: dict[str, Any] | None = None
+        self._mutation_override: Optional[dict[str, Any]] = None
         self.disposal_method_names: list[str] = (
             disposal_method_names if disposal_method_names is not None else []
         )
@@ -576,9 +577,9 @@ class Spell(Cleanable):
             SpellCompilerArtifact(self.spell_id)
         )
         # Spell-owned meld execution context (created lazily by CreationContextFactory).
-        self._creation_context: "CreationContext | None" = None
+        self._creation_context: "Optional[CreationContext]" = None
         # Spell-owned context factory configured at conduit ownership stamp time.
-        self._creation_context_factory: CreationContextFactory | None = None
+        self._creation_context_factory: Optional[CreationContextFactory] = None
         # Spell-owned selector latch for one-leader CreationContext publication.
         self._creation_context_switch: CounterSwitch = CounterSwitch(state=0)
         # Cause of the last failed context build or rebuild window. Melds that
@@ -607,8 +608,8 @@ class Spell(Cleanable):
         self.requires_spellspace_request: bool = False
 
         # Created after Conduit made (ownership / scope integration)
-        self._owner_conduit_id: str | None = None
-        self._owner_conduit_name: str | None = None
+        self._owner_conduit_id: Optional[str] = None
+        self._owner_conduit_name: Optional[str] = None
         self._owner_creations: Any = None  # Scope level creations for singletons
 
         # Spell System State
@@ -1076,9 +1077,9 @@ class Spell(Cleanable):
     def _set_hooks(
             self,
             *,
-            pre_hooks: Sequence[Callable[..., Any]] | None = None,
-            activation_hooks: Sequence[Callable[..., Any]] | None = None,
-            post_hooks: Sequence[Callable[..., Any]] | None = None,
+            pre_hooks: Optional[Sequence[Callable[..., Any]]] = None,
+            activation_hooks: Optional[Sequence[Callable[..., Any]]] = None,
+            post_hooks: Optional[Sequence[Callable[..., Any]]] = None,
     ) -> None:
         """
         Internal
@@ -1459,9 +1460,9 @@ class Spell(Cleanable):
 
     def __exit__(
             self,
-            exc_type: type[BaseException] | None,
-            exc_value: BaseException | None,
-            traceback: TracebackType | None,
+            exc_type: Optional[type[BaseException]],
+            exc_value: Optional[BaseException],
+            traceback: Optional[TracebackType],
     ) -> None:
         """
         Release the spell's internal lock after a context-manager's block.
@@ -1645,7 +1646,7 @@ class Spell(Cleanable):
         return self.user_created_object is not None
 
     @property
-    def owner_conduit_info(self) -> tuple[str | None, str | None]:
+    def owner_conduit_info(self) -> tuple[Optional[str], Optional[str]]:
         """
         Return the current conduit ownership tuple for this spell.
 
@@ -1673,7 +1674,7 @@ class Spell(Cleanable):
         return self._owner_conduit_id, self._owner_conduit_name
 
     @property
-    def requirements(self) -> SpellRequirements | None:
+    def requirements(self) -> Optional[SpellRequirements]:
         """
         Phase 1 artifact for this spell, if it has been computed.
 
@@ -1702,7 +1703,7 @@ class Spell(Cleanable):
         return self._compiler_artifact._requirements
 
     @property
-    def symbolic_graph(self) -> SpellSymbolicGraph | None:
+    def symbolic_graph(self) -> Optional[SpellSymbolicGraph]:
         """
         Phase 2 symbolic graph for this spell, if it has been computed.
 
@@ -1757,7 +1758,7 @@ class Spell(Cleanable):
         return self._compiler_artifact._resolution_frame
 
     @property
-    def validation_result_phase4(self) -> SpellValidationResult | None:
+    def validation_result_phase4(self) -> Optional[SpellValidationResult]:
         """
         Phase 4 validation result for this spell, if it has been computed.
 
@@ -1786,7 +1787,7 @@ class Spell(Cleanable):
         return self._compiler_artifact._validation_result_phase4
 
     @property
-    def validation_result_phase6(self) -> SpellSystemValidationState | None:
+    def validation_result_phase6(self) -> Optional[SpellSystemValidationState]:
         """
         Phase 6 validation result for this spell, if it has been computed.
 
@@ -1875,7 +1876,7 @@ class Spell(Cleanable):
     #region Configuration
     def invalidate_spell(
             self,
-            change_reason: SpellStateChangeReason | None = None,
+            change_reason: Optional[SpellStateChangeReason] = None,
     ) -> None:
         """
         Invalidate this spell for a full next-meld rebuild.
@@ -1944,7 +1945,7 @@ class Spell(Cleanable):
     def _add_owned_conduit(
             self,
             conduit_id: str,
-            conduit_name: str | None = None,
+            conduit_name: Optional[str] = None,
             creations: Any = None,
             *,
             dynamic_environment: bool,
@@ -2040,7 +2041,7 @@ class Spell(Cleanable):
     #endregion Configuration
     #region Spell Mutations
     @property
-    def system_state(self) -> SpellSystemState | None:
+    def system_state(self) -> Optional[SpellSystemState]:
         """
         Return the SpellSystemState instance associated with this spell's SpellIndex.
 
@@ -2142,7 +2143,7 @@ class Spell(Cleanable):
 
     def apply_mutation_override(
             self,
-            override: dict | list | tuple | None,
+            override: Optional[Union[dict, list, tuple]],
     ) -> None:
         """
         Apply or replace the persistent default override payload for this spell.
@@ -2213,8 +2214,8 @@ class Spell(Cleanable):
 
     @staticmethod
     def _normalize_mutation_override_payload(
-            override: dict | list | tuple | None,
-    ) -> dict[str, Any] | None:
+            override: Optional[Union[dict, list, tuple]],
+    ) -> Optional[dict[str, Any]]:
         """
         Normalize one stored mutation override payload into runtime shape.
 

@@ -1,4 +1,4 @@
-from typing import Any, Callable, Dict, List, Set, ClassVar
+from typing import Any, Callable, Dict, List, Set, ClassVar, Optional
 
 
 
@@ -51,7 +51,7 @@ class DagNode(Cleanable):
         "_payload",
         "_tasks",
     ]
-    def __init__(self, key: str, payload: Any | None = None) -> None:
+    def __init__(self, key: str, payload: Optional[Any] = None) -> None:
         """
         Initializes a new DagNode.
 
@@ -61,7 +61,7 @@ class DagNode(Cleanable):
         """
         super().__init__()
         self._id: str = key
-        self._payload: Any | None = payload
+        self._payload: Optional[Any] = payload
 
         # Nodes this node depends on (parents) and nodes that depend on this node (children)
         self._dependencies: Set["DagNode"] = set()
@@ -124,12 +124,12 @@ class DagNode(Cleanable):
         return self._id
 
     @property
-    def payload(self) -> Any | None:
+    def payload(self) -> Optional[Any]:
         """Return the optional payload attached to this node."""
         return self._payload
 
     @payload.setter
-    def payload(self, value: Any | None) -> None:
+    def payload(self, value: Optional[Any]) -> None:
         """Replace the optional payload attached to this node."""
         self.check_cleaned()
         self._payload = value
@@ -175,7 +175,7 @@ class DagNode(Cleanable):
             self,
             dependency: "DagNode",
             *,
-            param_name: str | None = None,
+            param_name: Optional[str] = None,
     ) -> None:
         """
         Adds a dependency edge: `self` depends on `dependency`.

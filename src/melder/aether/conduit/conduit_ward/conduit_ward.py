@@ -12,6 +12,7 @@ from typing import (
     Type,
     Optional,
     ClassVar,
+    Union,
 )
 # Melder Imports
 from melder.utilities.synchronization.safeguard import SafeGuard
@@ -225,8 +226,8 @@ class ConduitWard(Cleanable):
         self._contracts: Dict[str, Contract] = {} # [ContractID] -> Contract
 
         # Lineage Links
-        self._parent_conduit: Conduit | None = None
-        self._root_conduit: Conduit | None = (
+        self._parent_conduit: Optional[Conduit] = None
+        self._root_conduit: Optional[Conduit] = (
             conduit if conduit_type == ConduitState.normal else None
         )
         self._lesser_conduits: Dict[str, Conduit] = {} # [Lesser ConduitID] -> Lesser Conduit
@@ -735,7 +736,7 @@ class ConduitWard(Cleanable):
         with self._lock:
             return Policies.default
 
-    def _set_new_policy(self, policy: str | Policies) -> None:
+    def _set_new_policy(self, policy: Union[str, Policies]) -> None:
         """
         Internal
 
@@ -1686,7 +1687,7 @@ class ConduitWard(Cleanable):
             contract_type: ContractTypes,
             *,
             reason: DetailReason = DetailReason.other,
-            root_spell_id: str | None = None,
+            root_spell_id: Optional[str] = None,
     ) -> Detail:
         """
         Internal
@@ -1879,9 +1880,9 @@ class ConduitWard(Cleanable):
             permissions: str = "create",
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
-            root_spell_id: str | None = None,
+            root_spell_id: Optional[str] = None,
             link_dependencies: bool = False,
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Internal
 
@@ -2866,7 +2867,7 @@ class ConduitWard(Cleanable):
             conduit: Optional[Conduit] = None,
             conduit_id: Optional[str] = None,
             aetheric_frame: str = "default",
-    ) -> dict[str, list[str] | dict[str, str]]:
+    ) -> dict[str, Union[list[str], dict[str, str]]]:
         """
         Internal
 
@@ -3237,9 +3238,10 @@ class ConduitWard(Cleanable):
             walk(dep)
 
 
-    def _add_spells_to_contract(self, *, spell_ids: Optional[list[str]] = None, conduit: Optional[Conduit] = None, conduit_id: Optional[str] = None,
-                                permissions: str = "create", aetheric_frame: str = "default",
-                                reason: DetailReason = DetailReason.manual, link_dependencies: bool = False) -> dict[str, list[str] | dict[str, str]]:
+    def _add_spells_to_contract(self, *, spell_ids: Optional[list[str]] = None, conduit: Optional[Conduit] = None,
+                                conduit_id: Optional[str] = None, permissions: str = "create",
+                                aetheric_frame: str = "default", reason: DetailReason = DetailReason.manual,
+                                link_dependencies: bool = False) -> dict[str, Union[list[str], dict[str, str]]]:
         """
         Internal
 
@@ -3298,8 +3300,10 @@ class ConduitWard(Cleanable):
             "failed": failed_spell_ids,
         }
 
-    def _remove_spell_from_contract(self, *, spell: Optional[Spell] = None, spell_id: Optional[str] = None, conduit: Optional[Conduit] = None,
-                                    conduit_id: Optional[str] = None, root_spell_id: str | None = None, aetheric_frame: str = "default") -> bool | None:
+    def _remove_spell_from_contract(self, *, spell: Optional[Spell] = None, spell_id: Optional[str] = None,
+                                    conduit: Optional[Conduit] = None, conduit_id: Optional[str] = None,
+                                    root_spell_id: Optional[str] = None,
+                                    aetheric_frame: str = "default") -> Optional[bool]:
         """
         Internal
 
@@ -3443,8 +3447,8 @@ class ConduitWard(Cleanable):
 
 
     def _remove_spells_from_contract(self, *, spell_ids: Optional[list[str]] = None, conduit: Optional[Conduit] = None,
-                                     conduit_id: Optional[str] = None, root_spell_id: str | None = None,
-                                     aetheric_frame: str = "default") -> dict[str, list[str] | dict[str, str]]:
+                                     conduit_id: Optional[str] = None, root_spell_id: Optional[str] = None,
+                                     aetheric_frame: str = "default") -> dict[str, Union[list[str], dict[str, str]]]:
         """
         Internal
 
@@ -3499,7 +3503,9 @@ class ConduitWard(Cleanable):
             "failed": failed_spell_ids,
         }
 
-    def _remove_all_spells_from_contract(self, *, conduit: Optional[Conduit] = None, conduit_id: Optional[str] = None, root_spell_id: str | None = None, aetheric_frame: str = "default") -> bool | None:
+    def _remove_all_spells_from_contract(self, *, conduit: Optional[Conduit] = None, conduit_id: Optional[str] = None,
+                                         root_spell_id: Optional[str] = None,
+                                         aetheric_frame: str = "default") -> Optional[bool]:
         """
         Internal
 
@@ -3757,7 +3763,7 @@ class ConduitWard(Cleanable):
 
 
 
-    def _get_spells_in_contract_by_conduit(self, conduit_id: str) -> dict[str, list[tuple[str, Spell]]] | None:
+    def _get_spells_in_contract_by_conduit(self, conduit_id: str) -> Optional[dict[str, list[tuple[str, Spell]]]]:
         """
         Internal
 
@@ -3815,7 +3821,8 @@ class ConduitWard(Cleanable):
         return spells_result
 
 
-    def _get_spells_in_contract_by_conduit_name(self, conduit_name: str) -> dict[str, list[tuple[str, Spell]]] | None:
+    def _get_spells_in_contract_by_conduit_name(self,
+                                                conduit_name: str) -> Optional[dict[str, list[tuple[str, Spell]]]]:
         """
         Internal
 
@@ -3853,7 +3860,7 @@ class ConduitWard(Cleanable):
 
         return None
 
-    def _get_contracted_conduits(self) -> list[Tuple[str, Conduit]] | None:
+    def _get_contracted_conduits(self) -> Optional[list[Tuple[str, Conduit]]]:
         """
         Internal
 
@@ -3880,7 +3887,7 @@ class ConduitWard(Cleanable):
     def _transfer_spell_ownership(
             self,
             *,
-            spell: Spell | str | SpellIndex,
+            spell: Union[Spell, str, SpellIndex],
             target_conduit: Conduit,
             move_creations: bool = True,
             include_dependencies: bool = False,

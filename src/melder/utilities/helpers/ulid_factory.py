@@ -306,6 +306,8 @@ class ULID_Factory:
         Contract:
             - Never raises. This is the ask-first counterpart to the decoders,
               for call sites validating untrusted input.
+            - A value that is not a `str` is answered False before any decoding
+              (the decoders raise TypeError for one, which this caught).
 
         Args:
             value:
@@ -314,8 +316,10 @@ class ULID_Factory:
         Returns:
             bool: True when `value` decodes as a 26-character ULID.
         """
+        if not isinstance(value, str):
+            return False
         try:
-            ULID_Factory.to_int(value)  # type: ignore[arg-type]
+            ULID_Factory.to_int(value)
         except (TypeError, ValueError):
             return False
         return True

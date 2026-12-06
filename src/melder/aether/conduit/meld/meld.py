@@ -426,12 +426,12 @@ class Meld(Cleanable, ABC):
     @abstractmethod
     def meld(
             self,
-            spell: str | object | None = None,
+            spell: Optional[Union[str, object]] = None,
             *,
-            spell_name: str | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
-            spell_override: Optional[dict | list | tuple] = None,
+            spell_name: Optional[str] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
+            spell_override: Optional[Union[dict, list, tuple]] = None,
     ) -> Optional[Any]:
         """
         Entry point for resolving and activating a spell (component) within this Conduit.
@@ -511,11 +511,11 @@ class Meld(Cleanable, ABC):
     @abstractmethod
     def meld_existing_spell(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Any:
         """
         Return an already-live object for one resolved spell or fail.
@@ -682,11 +682,11 @@ class Meld(Cleanable, ABC):
 
     def has_live_creation(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> bool:
         """
         Report whether a resolved spell already has a live creation.
@@ -749,11 +749,11 @@ class Meld(Cleanable, ABC):
     @abstractmethod
     def describe_live_creation_status(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Dict[str, object]:
         """
         Return structured live-creation status for one resolved spell.
@@ -2141,7 +2141,7 @@ class Meld(Cleanable, ABC):
 
     def _normalize_spell_override(
             self,
-            spell_override: Optional[dict | list | tuple]
+            spell_override: Optional[Union[dict, list, tuple]]
     ) -> Optional[dict[str, Any]]:
         """
         Normalize the spell_override input into a consistent dictionary format.
@@ -2277,10 +2277,10 @@ class Meld(Cleanable, ABC):
     def _resolve_spell(
             self,
             *,
-            spell: Any | None,
-            spell_name: str | None,
-            spellframe: Any | None,
-            binding_name: str | None,
+            spell: Optional[Any],
+            spell_name: Optional[str],
+            spellframe: Optional[Any],
+            binding_name: Optional[str],
     ) -> Spell:
         """
         Internal

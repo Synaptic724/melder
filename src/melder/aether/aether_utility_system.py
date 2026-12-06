@@ -1,7 +1,7 @@
 import logging
 import threading
 from collections.abc import Callable, Iterable
-from typing import Any, ClassVar, Optional
+from typing import Any, ClassVar, Optional, Union
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.interfaces.ichannellogger import IChannelLogger
@@ -63,7 +63,7 @@ class AetherUtilitySystem(Cleanable):
         kernel machinery: read it to understand the runtime, do not drive it directly.
     """
 
-    _instance: ClassVar[AetherUtilitySystem | None] = None
+    _instance: ClassVar[Optional[AetherUtilitySystem]] = None
     _singleton_lock: ClassVar[threading.RLock] = threading.RLock()
     _initialized: ClassVar[bool] = False
     __slots__ = Cleanable.__slots__ + [
@@ -124,8 +124,8 @@ class AetherUtilitySystem(Cleanable):
             super().__init__()
             self._lock: threading.RLock = threading.RLock()
             self._channel_logger_activation_enabled: bool = False
-            self._channel_logger_resolver: Callable[..., Any] | None = None
-            self._default_logger: logging.Logger | None = None
+            self._channel_logger_resolver: Optional[Callable[..., Any]] = None
+            self._default_logger: Optional[logging.Logger] = None
             # BUG-146 (2026-07-17 audit): the once-only latch flips while the
             # singleton lock is still held so the unlocked fast path above can
             # only observe a fully initialized provider surface.
@@ -410,7 +410,7 @@ class AetherUtilitySystem(Cleanable):
 
     def resolve_safe_logger(
             self,
-            logger: IChannelLogger | logging.Logger | None,
+            logger: Optional[Union[IChannelLogger, logging.Logger]],
     ) -> SafeLogger:
         """
         Resolve a plain logger-like object into a `SafeLogger`.
@@ -439,10 +439,10 @@ class AetherUtilitySystem(Cleanable):
             self,
             registrant: object,
             *,
-            groups: Iterable[str] | None = None,
-            system_groups: Iterable[str] | None = None,
-            props: dict[str, Any] | None = None,
-            channels: str | Iterable[str] | None = None,
+            groups: Optional[Iterable[str]] = None,
+            system_groups: Optional[Iterable[str]] = None,
+            props: Optional[dict[str, Any]] = None,
+            channels: Optional[Union[str, Iterable[str]]] = None,
     ) -> SafeLogger:
         """
         Resolve a channel-style logger for one registrant.

@@ -1,4 +1,4 @@
-from typing import Dict, Mapping, Tuple, ClassVar
+from typing import Dict, Mapping, Tuple, ClassVar, Union
 
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_types.spell_types import SpellType
@@ -276,7 +276,7 @@ class ResolutionStyleMatrix:
         return cls.BINDING_FAMILY_POLICY[family_name]
 
     @classmethod
-    def get_family_for_spell_type(cls, spell_type: SpellType | str) -> str:
+    def get_family_for_spell_type(cls, spell_type: Union[SpellType, str]) -> str:
         """
         Return the binding family name for a SpellType.
 

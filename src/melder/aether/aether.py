@@ -3,7 +3,7 @@ import time
 from contextlib import contextmanager
 from threading import RLock
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, ClassVar, Optional
+from typing import TYPE_CHECKING, Any, ClassVar, Optional, Union
 
 from melder.aether.aether_configuration import AetherConfiguration
 from melder.aether.aether_configuration_builder import AetherConfigurationBuilder
@@ -117,7 +117,7 @@ class Aether(Cleanable):
         create_configuration()/configure()/activate() for root logger policy, attach_logger(...)
         to install one directly.
     """
-    _instance: ClassVar[Aether | None] = None
+    _instance: ClassVar[Optional[Aether]] = None
     _lock: ClassVar[RLock] = RLock()
     _initialized: ClassVar[bool] = False
 
@@ -186,7 +186,7 @@ class Aether(Cleanable):
                 super().__init__()
                 self._id: str = new_ulid()
                 self._crystallizer: Crystallizer = Crystallizer(aether=self)
-                self._configuration: AetherConfiguration | None = None
+                self._configuration: Optional[AetherConfiguration] = None
                 # The regime, as a PLAIN BOOL on the hot path. Sealed once by
                 # `_collapse_configuration_on_first_frame` and never read from
                 # the configuration again - bind and conjure test it on every
@@ -201,7 +201,7 @@ class Aether(Cleanable):
                 # bind's cross-frame duplicate sweep - take it in one read instead of copying the dict per
                 # call (cross_object_lock_gaps, 0.2.8231).
                 self._aetheric_frame_view: tuple[tuple[str, AethericFrame], ...] = ()
-                self._default_frame: AethericFrame | None = None
+                self._default_frame: Optional[AethericFrame] = None
                 self._aether_utility_system: AetherUtilitySystem = AetherUtilitySystem()
                 # Crystallizer is constructed FIRST so it can be unfolded into
                 # every frame/spellbook/conduit and into MutationResearch as the
@@ -533,9 +533,9 @@ class Aether(Cleanable):
 
     def __exit__(
             self,
-            exc_type: type[BaseException] | None,
-            exc_value: BaseException | None,
-            traceback: TracebackType | None,
+            exc_type: Optional[type[BaseException]],
+            exc_value: Optional[BaseException],
+            traceback: Optional[TracebackType],
     ) -> None:
         """
         Exit the Aether lock context.
@@ -556,7 +556,7 @@ class Aether(Cleanable):
 
 
     @property
-    def logger(self) -> IChannelLogger | logging.Logger | None:
+    def logger(self) -> Optional[Union[IChannelLogger, logging.Logger]]:
         """
         Return the raw logger currently wrapped by the internal `SafeLogger`.
 
@@ -571,7 +571,7 @@ class Aether(Cleanable):
         return self._logger._logger # Accesses the raw logger inside SafeLogger
 
     @logger.setter
-    def logger(self, value: IChannelLogger | logging.Logger | None) -> None:
+    def logger(self, value: Optional[Union[IChannelLogger, logging.Logger]]) -> None:
         """
         Replace the attached logger through the explicit attach path.
 
@@ -588,7 +588,7 @@ class Aether(Cleanable):
 
     def attach_logger(
             self,
-            logger: IChannelLogger | logging.Logger | None,
+            logger: Optional[Union[IChannelLogger, logging.Logger]],
     ) -> None:
         """
         Attach one real logger after Aether boot.
@@ -637,7 +637,7 @@ class Aether(Cleanable):
 
     def enable_logging(
             self,
-            logger: IChannelLogger | logging.Logger | None = None,
+            logger: Optional[Union[IChannelLogger, logging.Logger]] = None,
     ) -> None:
         """
         Enable Aether's own logger after boot.
@@ -734,7 +734,7 @@ class Aether(Cleanable):
         self._logger = next_logger
 
     @property
-    def configuration(self) -> AetherConfiguration | None:
+    def configuration(self) -> Optional[AetherConfiguration]:
         """
         Return the installed Aether root configuration, if any.
 
@@ -1084,7 +1084,7 @@ class Aether(Cleanable):
 
     def activate(
             self,
-            configuration: AetherConfiguration | None = None,
+            configuration: Optional[AetherConfiguration] = None,
     ) -> None:
         """
         Activate the installed Aether root configuration.
@@ -1683,7 +1683,7 @@ class Aether(Cleanable):
                     frame._configuration = configuration
 
 
-    def _get_configuration(self, aetheric_frame_name: str = "default") -> SpellbookConfiguration | None:
+    def _get_configuration(self, aetheric_frame_name: str = "default") -> Optional[SpellbookConfiguration]:
         """
         Return the shared Spellbook configuration object bound to one frame.
 
@@ -1712,7 +1712,7 @@ class Aether(Cleanable):
     def _get_aetheric_frame_configuration(
             self,
             aetheric_frame_name: str = "default",
-    ) -> AethericFrameConfiguration | None:
+    ) -> Optional[AethericFrameConfiguration]:
         """
         Return the narrow frame-level AR posture object for one frame.
 
@@ -2548,7 +2548,7 @@ class Aether(Cleanable):
 
     # region Spell Management
 
-    def _check_for_spell(self, spell_id: str, aetheric_frame_name: str = "default") -> SpellIndex | None:
+    def _check_for_spell(self, spell_id: str, aetheric_frame_name: str = "default") -> Optional[SpellIndex]:
         """
         Checks if a SHA256 spell_id exists in ANY SpellIndex within a frame,
         using the frame's _selected_spell_registry cache (maintained per-conduit as
@@ -2689,7 +2689,7 @@ class Aether(Cleanable):
                 )
 
     def _add_spells_to_aether(self, conduit_id: str, spell_set: set[SpellIndex],
-                              aetheric_frame_name: str = "default", spell_ids: set[str] | None = None) -> None:
+                              aetheric_frame_name: str = "default", spell_ids: Optional[set[str]] = None) -> None:
         """
         Registers a set of SpellIndex objects for a conduit and refreshes version registry.
 

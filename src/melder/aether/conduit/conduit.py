@@ -208,10 +208,10 @@ class Conduit(Cleanable):
             creation_gate_controller: CreationGateController,
             dynamic: bool = False,
             name: Optional[str] = None,
-            logger: Any | None = None,
+            logger: Optional[Any] = None,
             conduit_id: Optional[str] = None,
             root_conduit_id: Optional[str] = None,
-            creation_gate: CreationGate | None = None,
+            creation_gate: Optional[CreationGate] = None,
             conduit_hooks: Optional[dict[str, list[Any]]] = None,
             meld_hooks: Optional[dict[str, list[Callable[..., Any]]]] = None,
     ):
@@ -3897,7 +3897,7 @@ class Conduit(Cleanable):
             self,
             *,
             spell: Any,
-            existence: str | Existence,
+            existence: Union[str, Existence],
             permissions: str = "create",
             spellframe: Any = None,
             binding_name: Optional[str] = None,
@@ -4317,7 +4317,7 @@ class Conduit(Cleanable):
     def transfer_spell_ownership(
             self,
             *,
-            spell: Spell | str | SpellIndex,
+            spell: Union[Spell, str, SpellIndex],
             target_conduit: "Conduit",
             move_creations: bool = True,
             include_dependencies: bool = False,
@@ -4462,7 +4462,7 @@ class Conduit(Cleanable):
     def _build_transfer_transaction_metadata(
             self,
             *,
-            spell: Spell | str | SpellIndex,
+            spell: Union[Spell, str, SpellIndex],
             target_conduit: "Conduit",
             move_creations: bool,
             include_dependencies: bool,
@@ -4941,12 +4941,12 @@ class Conduit(Cleanable):
 
     def meld(
             self,
-            spell: str | object | None = None,
+            spell: Optional[Union[str, object]] = None,
             *,
-            spell_id: str | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
-            override: Optional[dict | list | tuple] = None,
+            spell_id: Optional[str] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
+            override: Optional[Union[dict, list, tuple]] = None,
             spell_index_id: Optional[str] = None,
     ) -> Optional[Any]:
         """
@@ -5503,11 +5503,11 @@ class Conduit(Cleanable):
 
     def meld_existing_spell(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Any:
         """
         Public API
@@ -5582,11 +5582,11 @@ class Conduit(Cleanable):
 
     def has_live_creation(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> bool:
         """
         Public API
@@ -5649,11 +5649,11 @@ class Conduit(Cleanable):
 
     def describe_live_creation_status(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Public API
@@ -7217,7 +7217,7 @@ class Conduit(Cleanable):
             reason: DetailReason = DetailReason.manual,
             root_spell_id: Optional[str] = None,
             link_dependencies: bool = False,
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Public API
 
@@ -7599,7 +7599,7 @@ class Conduit(Cleanable):
             conduit_id: Optional[str] = None,
             root_spell_id: Optional[str] = None,
             aetheric_frame: str = "default",
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Public API
 
@@ -7798,7 +7798,7 @@ class Conduit(Cleanable):
             conduit_id: Optional[str] = None,
             permissions: str = "create",
             aetheric_frame: str = "default",
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Public API helper
 
@@ -7852,7 +7852,7 @@ class Conduit(Cleanable):
             conduit: Optional["Conduit"] = None,
             conduit_id: Optional[str] = None,
             aetheric_frame: str = "default",
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Public API
 
@@ -7955,7 +7955,7 @@ class Conduit(Cleanable):
             raise TypeError(f"Expected spell_id to be a string, got {type(spell_id).__name__}")
         return self._conduit_ward._get_spell_in_contracts(spell_id)
 
-    def get_spells_in_contract_by_conduit(self, conduit_id: str) -> dict[str, list[tuple[str, Spell]]] | None:
+    def get_spells_in_contract_by_conduit(self, conduit_id: str) -> Optional[dict[str, list[tuple[str, Spell]]]]:
         """
         Public API
 
@@ -7981,7 +7981,7 @@ class Conduit(Cleanable):
             raise TypeError(f"Expected conduit_id to be a id, got {type(conduit_id).__name__}")
         return self._conduit_ward._get_spells_in_contract_by_conduit(conduit_id)
 
-    def get_spells_in_contract_by_conduit_name(self, conduit_name: str) -> dict[str, list[tuple[str, Spell]]] | None:
+    def get_spells_in_contract_by_conduit_name(self, conduit_name: str) -> Optional[dict[str, list[tuple[str, Spell]]]]:
         """
         Public API
 
@@ -8006,7 +8006,7 @@ class Conduit(Cleanable):
         return self._conduit_ward._get_spells_in_contract_by_conduit_name(conduit_name)
 
 
-    def get_contracted_conduits(self) -> list[Tuple[str, "Conduit"]] | None:
+    def get_contracted_conduits(self) -> Optional[list[Tuple[str, "Conduit"]]]:
         """
         Public API
 
@@ -8140,7 +8140,7 @@ class Conduit(Cleanable):
     def _resolve_peer_conduit_for_contract_hooks(
             self,
             conduit: Optional["Conduit"],
-            conduit_id: str | None,
+            conduit_id: Optional[str],
             aetheric_frame: str,
     ) -> Optional["Conduit"]:
         """

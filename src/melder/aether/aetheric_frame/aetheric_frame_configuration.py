@@ -506,7 +506,7 @@ class AethericFrameConfiguration(Cleanable):
 
     def with_system_state(
             self,
-            system_state: SystemState | str,
+            system_state: Union[SystemState, str],
     ) -> "AethericFrameConfiguration":
         """
         Set the frame system state before freeze and return `self`.

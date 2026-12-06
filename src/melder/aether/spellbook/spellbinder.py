@@ -134,12 +134,12 @@ class SpellBinder(Cleanable):
         # 3. Initialize Transient State directly (Satisfying __slots__)
         # We initialize these to None/Defaults immediately to ensure the object
         # is valid before any methods (like _reset_current) are called.
-        self._spell: Spell | None = None
+        self._spell: Optional[Spell] = None
         self._existence: Existence = default_existence
         self._permissions: str = default_permissions
         self._profile: str = default_profile
-        self._spellframe: Any | None = None
-        self._binding_name: str | None = None
+        self._spellframe: Optional[Any] = None
+        self._binding_name: Optional[str] = None
         self._kwargs: dict[str, Any] = {}
 
     def cleanup(self) -> None:
@@ -294,11 +294,11 @@ class SpellBinder(Cleanable):
             self,
             spell: Any,
             *,
-            existence: Existence | None = None,
-            permissions: str | None = None,
-            profile: str | None = None,
-            spellframe: Any | None = None,
-            binding_name: str | None = None,
+            existence: Optional[Existence] = None,
+            permissions: Optional[str] = None,
+            profile: Optional[str] = None,
+            spellframe: Optional[Any] = None,
+            binding_name: Optional[str] = None,
             **kwargs: Any,
     ) -> SpellBinder:
         """

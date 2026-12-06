@@ -1,5 +1,5 @@
 import threading
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Optional
 
 from melder.utilities.general_base.cleanable import Cleanable
 
@@ -57,7 +57,7 @@ class CompilerPhase10(Cleanable):
               to construct on conjure paths that skip plan phases.
         """
         super().__init__()
-        self._codegen_planner: "SpellCodegenPlanner | None" = None
+        self._codegen_planner: "Optional[SpellCodegenPlanner]" = None
 
     def cleanup(self) -> None:
         """

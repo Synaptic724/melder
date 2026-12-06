@@ -229,8 +229,8 @@ class Spellbook(Cleanable):
         "_mutation_research",
     ]
 
-    def __init__(self, aetheric_frame: str = "default", configuration: SpellbookConfiguration | None = None,
-                 logger: Any | None = None):
+    def __init__(self, aetheric_frame: str = "default", configuration: Optional[SpellbookConfiguration] = None,
+                 logger: Optional[Any] = None):
         """
         Public API
 
@@ -279,7 +279,7 @@ class Spellbook(Cleanable):
         self._conjured = False
         self._cache_emit_required: bool = False
         self._caching_enabled: bool = False
-        self._caching_system: CachingSystem | None = None
+        self._caching_system: Optional[CachingSystem] = None
         self._pending_binding_frame_keys: set[str] = set()
         self._pending_structural_spells: list[Spell] = []
         # Late-bind window bookkeeping (#330, 2026-11-23): what a bind window opened after conjure registered, kept
@@ -299,7 +299,7 @@ class Spellbook(Cleanable):
         # reused across every conjure phase group and lazy revalidation run.
         # Created on first phase run; cleaned (sentinels + joins) exactly
         # once in Spellbook cleanup.
-        self._phase_scheduler: PhaseScheduler | None = None
+        self._phase_scheduler: Optional[PhaseScheduler] = None
         # Serializes phase RUNS on the shared persistent scheduler: the
         # per-run phase registry is scheduler state, so concurrent meld-time
         # revalidations (which do not hold the Spellbook lock) must not
@@ -309,7 +309,7 @@ class Spellbook(Cleanable):
         # a phase unit (worker thread) - that would deadlock against the
         # owning control thread.
         self._phase_run_lock: threading.RLock = threading.RLock()
-        self._conduit: Conduit | None = None
+        self._conduit: Optional[Conduit] = None
         self._nexus_publish_enabled: bool = False
         self._aetheric_frame_name: str = aetheric_frame
         if not isinstance(self._aetheric_frame_name, str):
@@ -339,9 +339,9 @@ class Spellbook(Cleanable):
         # SpellbookConfiguration state
         self._configuration_locked: bool = False
         self._binds_before_configuration_count: int = 0
-        self._conjure_dynamic_hint: bool | None = None
-        self._configuration: SpellbookConfiguration | None = configuration
-        self._aetheric_frame_configuration: AethericFrameConfiguration | None = None
+        self._conjure_dynamic_hint: Optional[bool] = None
+        self._configuration: Optional[SpellbookConfiguration] = configuration
+        self._aetheric_frame_configuration: Optional[AethericFrameConfiguration] = None
         # Temporary logger for configuration init; will be replaced in _initialize_logging.
         self._logger: SafeLogger = InitHelpers.resolve_safe_logger(None)
         self._initialize_aetheric_frame_configuration()
@@ -895,9 +895,9 @@ class Spellbook(Cleanable):
 
     def __exit__(
             self,
-            exc_type: type[BaseException] | None,
-            exc_value: BaseException | None,
-            traceback: TracebackType | None,
+            exc_type: Optional[type[BaseException]],
+            exc_value: Optional[BaseException],
+            traceback: Optional[TracebackType],
     ) -> None:
         """
         Exit the Spellbook lock context.
@@ -1039,7 +1039,7 @@ class Spellbook(Cleanable):
 
     def _get_or_create_caching_system(
             self,
-            conduit_name: str | None = None,
+            conduit_name: Optional[str] = None,
     ) -> CachingSystem:
         """
         Internal
@@ -1981,7 +1981,7 @@ class Spellbook(Cleanable):
 
     #region Logging
 
-    def _initialize_logging(self, logger: Any | None) -> None:
+    def _initialize_logging(self, logger: Optional[Any]) -> None:
         """
         Internal
 
@@ -2242,7 +2242,7 @@ class Spellbook(Cleanable):
         # (get_spell_by_index_id), not by spell_id. Until 0.2.8253 this branch returned that spell.
         return self._inactive_spells.get(spell_id)
 
-    def get_spell_permissions(self, spell_index: SpellIndex) -> str | None:
+    def get_spell_permissions(self, spell_index: SpellIndex) -> Optional[str]:
         """
         Public API
 
@@ -2290,7 +2290,7 @@ class Spellbook(Cleanable):
         )
         raise RuntimeError(f"Spell with index {spell_index} not found in the spellbook.")
 
-    def _find_spell(self, spell_index: SpellIndex) -> Spell | None:
+    def _find_spell(self, spell_index: SpellIndex) -> Optional[Spell]:
         """
         Internal
 
@@ -2308,7 +2308,7 @@ class Spellbook(Cleanable):
             spell = self._spells.get(spell_index, None)
         return spell
 
-    def _find_contracted_spell(self, spell_index: SpellIndex) -> Spell | None:
+    def _find_contracted_spell(self, spell_index: SpellIndex) -> Optional[Spell]:
         """
         Internal
 
@@ -2333,7 +2333,7 @@ class Spellbook(Cleanable):
     def _find_spell_index_by_index_id(
             self,
             spell_index_id: str,
-    ) -> SpellIndex | None:
+    ) -> Optional[SpellIndex]:
         """
         Internal
 
@@ -2356,7 +2356,7 @@ class Spellbook(Cleanable):
     def _find_contracted_spell_index_by_index_id(
             self,
             spell_index_id: str,
-    ) -> SpellIndex | None:
+    ) -> Optional[SpellIndex]:
         """
         Internal
 
@@ -2380,7 +2380,7 @@ class Spellbook(Cleanable):
     def get_spell_by_index_id(
             self,
             spell_index_id: str,
-    ) -> Spell | None:
+    ) -> Optional[Spell]:
         """
         Public API
 
@@ -2541,7 +2541,7 @@ class Spellbook(Cleanable):
         return count
 
 
-    def find_spell_index(self, spellframe: str, spell_name: str, binding_name: str) -> SpellIndex | None:
+    def find_spell_index(self, spellframe: str, spell_name: str, binding_name: str) -> Optional[SpellIndex]:
         """
         Public API
 
@@ -2597,7 +2597,7 @@ class Spellbook(Cleanable):
             self,
             spellframe: Any,
             spell_name: str,
-            binding_name: str | None,
+            binding_name: Optional[str],
     ) -> tuple[str, str]:
         """
         Internal
@@ -2675,7 +2675,7 @@ class Spellbook(Cleanable):
                 self._logger.error(message, context, exc_info=True)
                 raise RuntimeError(message)
 
-    def find_spell_key(self, spellframe: str, spell_name: str, binding_name: str) -> tuple | None:
+    def find_spell_key(self, spellframe: str, spell_name: str, binding_name: str) -> Optional[tuple]:
         """
         Public API
 
@@ -2731,7 +2731,7 @@ class Spellbook(Cleanable):
             self,
             spell: Any,
             aetheric_frame: str = "default",
-    ) -> str | None:
+    ) -> Optional[str]:
         """
         Public API
 
@@ -3112,7 +3112,7 @@ class Spellbook(Cleanable):
             self,
             spell_id: str,
             aetheric_frame_name: str = "default",
-    ) -> Spell | None:
+    ) -> Optional[Spell]:
         """
         Internal
 
@@ -3258,7 +3258,7 @@ class Spellbook(Cleanable):
 
     #endregion General Methods
     #region Contract API
-    def _find_contracted_spell_by_id(self, spell_id: str, conduit_id: str) -> Spell | None:
+    def _find_contracted_spell_by_id(self, spell_id: str, conduit_id: str) -> Optional[Spell]:
         """
         Internal
 
@@ -3557,7 +3557,7 @@ class Spellbook(Cleanable):
         with self._lock:
             self._contracted_indexes.pop(index_id, None)
 
-    def _get_owned_spell(self, spell_id: str) -> Spell | None:
+    def _get_owned_spell(self, spell_id: str) -> Optional[Spell]:
         """
         Internal
 
@@ -3862,7 +3862,8 @@ class Spellbook(Cleanable):
     def _detach_link_contract(
             self,
             conduit_id: str,
-    ) -> tuple[dict[SpellIndex, Spell], dict[tuple, SpellIndex], set[str], dict[str, Spell], dict[str, Spell] | None] | None:
+    ) -> Optional[tuple[dict[SpellIndex, Spell], dict[tuple, SpellIndex], set[str], dict[str, Spell],
+                        Optional[dict[str, Spell]]]]:
         """
         Internal
 
@@ -3934,7 +3935,7 @@ class Spellbook(Cleanable):
                 dict[tuple, SpellIndex],
                 set[str],
                 dict[str, Spell],
-                dict[str, Spell] | None,
+                Optional[dict[str, Spell]],
             ],
     ) -> None:
         """
@@ -3995,7 +3996,7 @@ class Spellbook(Cleanable):
                 dict[tuple, SpellIndex],
                 set[str],
                 dict[str, Spell],
-                dict[str, Spell] | None,
+                Optional[dict[str, Spell]],
             ],
     ) -> None:
         """
@@ -5142,7 +5143,7 @@ class Spellbook(Cleanable):
             *,
             spell_id: str,
             binding_key: tuple[str, str],
-            owner_conduit_id: str | None,
+            owner_conduit_id: Optional[str],
     ) -> None:
         """
         Internal -- idempotently end a LOCAL SpellIndex: the one routine every
@@ -5757,13 +5758,13 @@ class Spellbook(Cleanable):
             self,
             transaction_type: Union[str, ChangeTransactionType],
             *,
-            conduit_id: str | None = None,
-            conduit_ids: Iterable[str] | None = None,
-            scope_keys: Iterable[str] | None = None,
-            scope_hashes: Iterable[str] | None = None,
-            binding_keys: Iterable[tuple[str, str]] | None = None,
-            contract_keys: Iterable[tuple[str, str, str]] | None = None,
-            metadata: dict[str, Any] | None = None,
+            conduit_id: Optional[str] = None,
+            conduit_ids: Optional[Iterable[str]] = None,
+            scope_keys: Optional[Iterable[str]] = None,
+            scope_hashes: Optional[Iterable[str]] = None,
+            binding_keys: Optional[Iterable[tuple[str, str]]] = None,
+            contract_keys: Optional[Iterable[tuple[str, str, str]]] = None,
+            metadata: Optional[dict[str, Any]] = None,
     ) -> None:
         """
         Public API
@@ -5985,13 +5986,13 @@ class Spellbook(Cleanable):
             self,
             transaction_type: Union[str, ChangeTransactionType],
             *,
-            conduit_id: str | None = None,
-            conduit_ids: Iterable[str] | None = None,
-            scope_keys: Iterable[str] | None = None,
-            scope_hashes: Iterable[str] | None = None,
-            binding_keys: Iterable[tuple[str, str]] | None = None,
-            contract_keys: Iterable[tuple[str, str, str]] | None = None,
-            metadata: dict[str, Any] | None = None,
+            conduit_id: Optional[str] = None,
+            conduit_ids: Optional[Iterable[str]] = None,
+            scope_keys: Optional[Iterable[str]] = None,
+            scope_hashes: Optional[Iterable[str]] = None,
+            binding_keys: Optional[Iterable[tuple[str, str]]] = None,
+            contract_keys: Optional[Iterable[tuple[str, str, str]]] = None,
+            metadata: Optional[dict[str, Any]] = None,
     ) -> Generator[Spellbook]:
         """
         Public API
@@ -6096,10 +6097,10 @@ class Spellbook(Cleanable):
             self,
             *,
             origin_surface: str,
-            conduit_id: str | None,
-            scope_keys: Iterable[str] | None,
-            scope_hashes: Iterable[str] | None,
-            binding_keys: Iterable[tuple[str, str]] | None,
+            conduit_id: Optional[str],
+            scope_keys: Optional[Iterable[str]],
+            scope_hashes: Optional[Iterable[str]],
+            binding_keys: Optional[Iterable[tuple[str, str]]],
     ) -> dict[str, object]:
         """
         Internal
@@ -6125,7 +6126,7 @@ class Spellbook(Cleanable):
 
     def _clear_bind_transaction_state(
             self,
-            _staged: Any | None = None,
+            _staged: Optional[Any] = None,
     ) -> None:
         """
         Internal
@@ -6957,11 +6958,11 @@ class Spellbook(Cleanable):
             *,
             spell: Any,
             spell_index: SpellIndex,
-            existence: str | Existence,
-            permissions: str | Permissions = "create",
+            existence: Union[str, Existence],
+            permissions: Union[str, Permissions] = "create",
             spellframe: Any = None,
-            binding_name: str | None = None,
-            disposal_method_names: Sequence[str] | None = None,
+            binding_name: Optional[str] = None,
+            disposal_method_names: Optional[Sequence[str]] = None,
             profile: str = "general",
             resolvable: bool = True,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
@@ -7318,7 +7319,7 @@ class Spellbook(Cleanable):
 
     def _record_research_promotion(
             self,
-            from_spell_id: str | None,
+            from_spell_id: Optional[str],
             to_spell_id: str,
     ) -> None:
         """
@@ -7350,11 +7351,11 @@ class Spellbook(Cleanable):
             self,
             *,
             spell: Any,
-            existence: str | Existence,
-            permissions: str | Permissions = "create",
+            existence: Union[str, Existence],
+            permissions: Union[str, Permissions] = "create",
             spellframe: Any = None,
-            binding_name: str | None = None,
-            disposal_method_names: Sequence[str] | None = None,
+            binding_name: Optional[str] = None,
+            disposal_method_names: Optional[Sequence[str]] = None,
             profile: str = "general",
             resolvable: bool = True,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
@@ -7885,7 +7886,7 @@ class Spellbook(Cleanable):
               * Otherwise create a fresh SpellbookConfiguration for this frame (unlocked).
         """
         try:
-            aether_config: SpellbookConfiguration | None = self._get_configuration_from_aether()
+            aether_config: Optional[SpellbookConfiguration] = self._get_configuration_from_aether()
             if aether_config is not None:
                 if self._configuration is not None and aether_config is not self._configuration:
                     self._logger.error(
@@ -7925,7 +7926,7 @@ class Spellbook(Cleanable):
             )
             raise
 
-    def _get_configuration_from_aether(self) -> SpellbookConfiguration | None:
+    def _get_configuration_from_aether(self) -> Optional[SpellbookConfiguration]:
         """
         Internal
 
@@ -7955,7 +7956,7 @@ class Spellbook(Cleanable):
 
     def _is_frame_owned_shared_configuration(
             self,
-            configuration: SpellbookConfiguration | None = None,
+            configuration: Optional[SpellbookConfiguration] = None,
     ) -> bool:
         """
         Internal
@@ -8019,7 +8020,7 @@ class Spellbook(Cleanable):
             raise
 
 
-    def _get_risk_manager(self) -> Any | None:
+    def _get_risk_manager(self) -> Optional[Any]:
         """
         Internal
 
@@ -8542,22 +8543,22 @@ class Spellbook(Cleanable):
     def configure_aether_frame(
             self,
             *,
-            system_state: str | None,
-            disposal: bool | None,
-            disposal_method_names: list[str] | None,
-            system_caching_enabled: bool | None = None,
-            ai_native: bool | None = None,
-            rift_enabled: bool | None = None,
-            shared_framewide_spellbook_configuration: bool | None = None,
-            system_cache_root_path: str | Path | None = None,
-            disable_all_transactions_after_conjure: bool | None = None,
-            disable_mutations: bool | None = None,
-            disable_linking: bool | None = None,
-            disable_bind: bool | None = None,
-            disable_conduit_cluster: bool | None = None,
-            disable_transfer_of_ownership: bool | None = None,
-            disable_contract_mutation: bool | None = None,
-            max_transaction_wait_time_in_seconds: float | None = None,
+            system_state: Optional[str],
+            disposal: Optional[bool],
+            disposal_method_names: Optional[list[str]],
+            system_caching_enabled: Optional[bool] = None,
+            ai_native: Optional[bool] = None,
+            rift_enabled: Optional[bool] = None,
+            shared_framewide_spellbook_configuration: Optional[bool] = None,
+            system_cache_root_path: Optional[Union[str, Path]] = None,
+            disable_all_transactions_after_conjure: Optional[bool] = None,
+            disable_mutations: Optional[bool] = None,
+            disable_linking: Optional[bool] = None,
+            disable_bind: Optional[bool] = None,
+            disable_conduit_cluster: Optional[bool] = None,
+            disable_transfer_of_ownership: Optional[bool] = None,
+            disable_contract_mutation: Optional[bool] = None,
+            max_transaction_wait_time_in_seconds: Optional[float] = None,
     ) -> None:
         """
         Public API
@@ -8770,7 +8771,7 @@ class Spellbook(Cleanable):
         return Spellbook(self._aetheric_frame_name, self._configuration)
 
     @property
-    def conduit(self) -> Conduit | None:
+    def conduit(self) -> Optional[Conduit]:
         """
         Return this book's conjured root conduit, or None pre-conjure.
 
@@ -8993,10 +8994,10 @@ class Spellbook(Cleanable):
 
     def conjure(
             self,
-            policy: str | None = "default",
+            policy: Optional[str] = "default",
             dynamic: bool = False,
-            name: str | None = None,
-            conduit_logger: Any | None = None,
+            name: Optional[str] = None,
+            conduit_logger: Optional[Any] = None,
             validation_warnings: bool = False,
     ) -> Conduit:
         """
@@ -9338,10 +9339,10 @@ class Spellbook(Cleanable):
     def _conjure_within_transaction_window(
             self,
             *,
-            policy: str | None,
+            policy: Optional[str],
             dynamic: bool,
-            name: str | None,
-            conduit_logger: Any | None,
+            name: Optional[str],
+            conduit_logger: Optional[Any],
             validation_warnings: bool,
     ) -> Conduit:
         """

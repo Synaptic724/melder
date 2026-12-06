@@ -1,4 +1,4 @@
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Union
 
 from melder.nexus.rift.command_system.command_system import CommandSystem
 
@@ -1032,7 +1032,7 @@ class CapabilityCommandSystem(CommandSystem):
             spellframe: Optional[object] = None,
             binding_name: Optional[str] = None,
             frame_name: Optional[str] = None,
-            override: Optional[dict | list | tuple] = None,
+            override: Optional[Union[dict, list, tuple]] = None,
     ) -> object:
         """
         Resolve and activate one spell through a command-selected conduit.
