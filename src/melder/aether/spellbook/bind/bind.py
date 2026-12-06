@@ -1028,6 +1028,44 @@ class Bind(Cleanable):
         finally:
             digest.cleanup()
 
+    def spell_id_for(self, spell: Any) -> str:
+        """
+        Return the spell_id this Bind would register a target under, from its own memoized digest.
+
+        Purpose:
+            `Spellbook.ensure_bound` asks for a target's id before it decides whether to bind it (GitHub #358). The
+            Bind's own `SpellCodeDigest` keeps the digests of the code it has read, so the bind that may follow reads
+            the same code from the memo instead of digesting it again; a fresh digest
+            (`spell_id_inspector`) would read all of it twice.
+
+        Contract:
+            - Returns exactly the id `spell_id_inspector(spell)` returns and `_bind_logic` registers: the SHA256 of
+              the target's code, the same whatever binding it is bound with.
+            - The memo gains the target's code digests, weakly keyed by code object, as a bind of the target would add
+              them. Registers nothing and checks no binding rule.
+
+        Threading:
+            Runs the digest under the Bind's own lock, where `_bind_logic` runs it, because the memo is not
+            thread-safe on its own. The digest takes no lock of its own; as in `_bind_logic`, the only target code
+            it may run is `repr()` of a target with no Python-visible state.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`, before and under the lock.
+
+        Args:
+            spell (Any): The class, function or object to identify.
+
+        Returns:
+            str: The 64-character spell_id.
+
+        Raises:
+            RuntimeError: This Bind has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self.check_cleaned()
+            return self._spell_code_digest.spell_id(spell)
+
     @staticmethod
     def _validate_resolvable(resolvable: bool) -> None:
         """

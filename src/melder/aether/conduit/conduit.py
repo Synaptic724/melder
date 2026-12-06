@@ -4033,6 +4033,139 @@ class Conduit(Cleanable):
             **kwargs,
         )
 
+    def ensure_bound(
+            self,
+            *,
+            spell: Any,
+            existence: Union[str, Existence],
+            permissions: str = "create",
+            spellframe: Any = None,
+            binding_name: Optional[str] = None,
+            profile: str = "general",
+            resolvable: bool = True,
+            managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
+            managed_spell_limit: Optional[int] = None,
+            managed_spell_timeout_seconds: Optional[float] = None,
+            managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
+            **kwargs: Any,
+    ) -> Tuple[str, bool]:
+        """
+        Public API
+
+        Bind a spell through this conduit's Spellbook unless it is already registered, and say which happened.
+
+        Purpose:
+            The conduit door to `Spellbook.ensure_bound` (0.2.8325, GitHub #358), as `bind` is the door to
+            `Spellbook.bind`: an agent working through a conduit binds an object, or learns it is already registered,
+            in one step and without catching `SpellIdCollisionError`.
+
+        Contract:
+            - Refuses, before anything is read, what `bind` refuses: a cleaned conduit, a conduit that is not normal
+              and a frame posture that refuses binding.
+            - Otherwise returns `Spellbook.ensure_bound`'s answer with every argument passed unchanged:
+              `(spell_id, True)` when the call bound `spell`, `(spell_id, False)` when it was already registered
+              where `bind` would refuse it (see `Spellbook.ensure_bound` and `check_if_bound`).
+            - Opens no window of its own: the Spellbook's call opens the bind window, as `bind` does.
+
+        Threading:
+            As `Spellbook.ensure_bound`: the test and the bind share one bind window, which every other bind of the
+            Spellbook waits for.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Args:
+            spell, existence, permissions, spellframe, binding_name, profile, resolvable:
+                As for `bind`, forwarded unchanged.
+            managed_spell_mode, managed_spell_limit, managed_spell_timeout_seconds, managed_spell_reset_methods,
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds:
+                As for `bind`: the settings of an `Existence.managed_spell_quantity` binding, forwarded unchanged.
+            **kwargs:
+                As for `bind`: lifecycle hooks and bind-time metadata (`disposal_method_names` among them), forwarded
+                unchanged.
+
+        Returns:
+            Tuple[str, bool]: The spell_id `spell` is registered under, and True when this call registered it, False
+            when it was already registered.
+
+        Raises:
+            RuntimeError: The conduit is cleaned or not normal, or the frame posture refuses binding; or as
+                `Spellbook.ensure_bound` raises it.
+            ValueError, TypeError, HookExecutionError, SpellbookValidationError: As `Spellbook.ensure_bound` raises
+                them.
+        """
+        self.check_cleaned()
+        if self._conduit_state is not ConduitState.normal:
+            self._logger.error("ensure_bound called when conduit is not normal", "ensure_bound")
+            raise RuntimeError("Only normal conduits can bind spells.")
+        if self._bind_family_blocked_for_current_posture():
+            self._logger.error("ensure_bound denied by current frame posture", "ensure_bound")
+            raise RuntimeError(
+                "[CONDUIT] Bind is disabled for the current frame posture."
+            )
+        return self._spellbook.ensure_bound(
+            spell=spell,
+            existence=existence,
+            permissions=permissions,
+            spellframe=spellframe,
+            binding_name=binding_name,
+            profile=profile,
+            resolvable=resolvable,
+            managed_spell_mode=managed_spell_mode,
+            managed_spell_limit=managed_spell_limit,
+            managed_spell_timeout_seconds=managed_spell_timeout_seconds,
+            managed_spell_reset_methods=managed_spell_reset_methods,
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
+            **kwargs,
+        )
+
+    def check_if_bound(self, target: Any) -> bool:
+        """
+        Public API
+
+        Return whether `target` is already registered where this conduit's Spellbook would refuse to bind it.
+
+        Purpose:
+            The conduit door to `Spellbook.check_if_bound` (0.2.8325, GitHub #358), so an agent holding any conduit
+            can ask the registration question without reaching for its Spellbook.
+
+        Contract:
+            - Returns `Spellbook.check_if_bound(target)`: the duplicate spell-ID guard's own test, following the
+              spell-id regime.
+            - Answers from any live conduit, a lesser included: a lesser shares its root's Spellbook, and the question
+              binds nothing.
+            - Pure: registers, builds and mutates nothing.
+
+        Threading:
+            As `Spellbook.check_if_bound`: no lock, so a bind or a cleanup on another thread can change the answer
+            right after it is read; `ensure_bound` binds unless registered in one step.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Args:
+            target:
+                The class, function or object to ask about.
+
+        Returns:
+            bool: True when `target` is registered where binding it would be refused.
+
+        Raises:
+            RuntimeError: The conduit, or its Spellbook, has been cleaned.
+        """
+        self.check_cleaned()
+        return self._spellbook.check_if_bound(target)
+
     def bind_inactive(
             self,
             *,
