@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 14635
-CONTENT_SHA256 = '87ac7d042ae90862d80cd9083d983e67802548749381ea3bfcb9d413fbf4f3e3'
+LINE_COUNT = 14858
+CONTENT_SHA256 = '29c6dfbdec6771251928ae807a3538a02527952157906e02a8e148ca31b076cf'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -24,7 +24,7 @@ TEXT = """# Src Components (C3/C2/C1)
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-11-08T20:18:11Z
+- Updated: 2026-12-06T11:09:51Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -377,7 +377,17 @@ Managed-spell root exports (2026-10-15, 0.2.8244): `ManagedSpellMode`, `ReleaseM
 and `ManagedSpellExhaustedError` join `__all__` beside `Existence` (the owner's 2026-07-19 root ruling: user-held
 surfaces, front-facing enums and user-catchable errors reach the flat facade); `ManagedSpellQuantity` stays off the
 root.
-EVIDENCE: `src/melder/__init__.py:210-284`.
+EVIDENCE: `src/melder/__init__.py:210-282` (the `__all__` list; it ended at line 284 until 0.2.8321).
+
+`Pack` and `Package` leave the root (2026-12-06, 0.2.8321; GitHub #353, Breaking, the owner's decision of that day;
+patch elastic_retention_and_small_fixes_2026_12_06): `src/melder/utilities/helpers/package.py`, the callable
+wrapper, is deleted with its eight unit test files. `from melder import Pack, Package` raises ImportError and
+`import melder.utilities.helpers.package` ModuleNotFoundError; `__all__` and the public-helpers group of
+`docs/api.toml` (now `ProtocolCrafter`, `Cleanable`, `ULID_Factory`, `new_ulid`) drop both names, and the comment
+above the `Cleanable` import names the remedy - `functools.partial` or a plain callable. No runtime path used the
+wrapper: outside the generated build assets, the root re-export was its only import in `src/melder`. Those assets
+are rebuilt from the source tree after the notch, so the rebuild drops it (Subcomponent: Registration Refusal).
+EVIDENCE: `src/melder/__init__.py:142-150`, `src/melder/__init__.py:210-282`.
 
 Responsibilities:
 - Warn on Python < 3.14 and on GIL-enabled builds (3.14+ is the supported floor).
@@ -443,6 +453,11 @@ Key Files (C1):
 Purpose:
 - Expose the package-root agent/document surfaces and opt-in helper/config
   utilities that ship alongside the runtime.
+
+Public helpers (2026-12-06, 0.2.8321; GitHub #353): the root's public-helpers group is `ProtocolCrafter`,
+`Cleanable`, `ULID_Factory` and `new_ulid` (`docs/api.toml`, group "helpers"). The callable wrapper `Pack` /
+`Package` left it with its module, Breaking (Component: Public API and Runtime Guardrails).
+EVIDENCE: `src/melder/__init__.py:142-150`.
 
 Responsibilities:
 - Instantiate the package-root hardcopy document objects:
@@ -763,6 +778,18 @@ through `Spell._add_owned_conduit`.
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.bind`, `Spellbook.bind_inactive` and
 `src/melder/aether/spellbook/spell.py:Spell._add_owned_conduit`.
 
+Elastic retention options (2026-12-06, 0.2.8322; GitHub #351; patch elastic_retention_and_small_fixes_2026_12_06):
+`bind` and `bind_inactive` take five more keyword-only managed options - `managed_spell_baseline_idle`,
+`managed_spell_stretch_percent`, `managed_spell_settle_time_seconds`, `managed_spell_decay_percent_per_interval`
+and `managed_spell_decay_interval_seconds`, each None by default, which keeps the elastic pool's default - and pass
+them to Bind beside the four, where they are validated and refused outside `elastic` (Component: Binding
+Pipeline). The Conduit facades forward them, `Spellbook.scan` replays them from `scan_bind` declarations
+(Subcomponent: Scan-Bind Module Scanner) and owner stamping sizes the pool from them (Component: Managed Spell
+Pools). A binding that sets none keeps its binding hash, so no creation-cache generation moved with them and an
+existing bundle stays warm; a binding that sets one has its own hash.
+EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.bind`, `Spellbook.bind_inactive` and
+`src/melder/aether/spellbook/bind/binding_manifest.py:BindingManifest.__init__`.
+
 Conjure validation warnings (2026-09-26): `conjure(..., validation_warnings=False)` is the only public
 opt-in. `_conjure_within_transaction_window` threads it into `SpellbookCreationSystem`, whose
 `_prepare_spellbook_for_conjure` calls `_report_validation_warnings` after the structural phases only when
@@ -976,8 +1003,8 @@ Responsibilities:
   - src/melder/aether/spellbook/spellbook.py:4982, 5020 (`_add_to_spell_index` -> `_apply_add_to_index`)
   - src/melder/aether/spellbook/spellbook.py:5249, 5283 (`_remove_from_spell_index` -> `_apply_remove_from_index`)
   - src/melder/aether/spellbook/spellbook.py:4274-4276 (states the Conduit admits it)
-  - src/melder/aether/conduit/conduit.py:5952, 6331, 6438 (notch/add/remove
-    acquire `_get_required_transaction_mediator()`)
+  - src/melder/aether/conduit/conduit.py:5984, 6363, 6470 (notch/add/remove
+    acquire `_get_required_transaction_mediator()`; remeasured 2026-12-06 at 0.2.8322)
 - Run phase pipelines before conjure.
 - Conjure exactly one Conduit per Spellbook instance.
 - Provide SpellBinder fluent adapter.
@@ -1064,8 +1091,8 @@ Concurrency/Threading:
     caller that takes the run lock and then reaches a `_lock`-guarded Spellbook
     method would introduce the inversion silently.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:9429-9450 (`_run_structural_phases`; the caller-held-lock
-    precondition is stated at :9440; remeasured 2026-11-30 at 0.2.8318)
+  - src/melder/aether/spellbook/spellbook.py:9461-9482 (`_run_structural_phases`; the caller-held-lock
+    precondition is stated at :9472; remeasured 2026-12-06 at 0.2.8322)
   - src/melder/aether/spellbook/spellbook_creation_system.py:2157 (the only
     `_phase_run_lock` acquisition, reached from that path)
 - `_run_structural_phases` documents a CALLER-HELD precondition rather than
@@ -1380,8 +1407,8 @@ Observability:
   There is no info/debug narration of the happy path; absence of log output is
   the normal state, not a sign that nothing ran.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:7859-7864 (`Spellbook._initialize_configuration`, the
-    configuration-mismatch branch; remeasured 2026-11-30 at 0.2.8318)
+  - src/melder/aether/spellbook/spellbook.py:7891-7896 (`Spellbook._initialize_configuration`, the
+    configuration-mismatch branch; remeasured 2026-12-06 at 0.2.8322)
 
 Extension Points:
 - Conduit lifecycle hooks pulled from `SpellbookConfiguration`.
@@ -1511,7 +1538,8 @@ parked). Cost: +37 to +55 us a bind (the gauntlet's 29 classes; 200 generated cl
 Open: a record made before 0.2.8257 that holds one object twice fails at its second replayed bind (S5). Closed in
 0.2.8274: a rebind under another slotted existence kept its spell_id and its first meld could return the removed
 definition's slotted object (S3's store requirement); each binding now has its own store key ("The store key",
-above).
+above). Since 0.2.8322 the manifest also holds the elastic pool's five retention settings, each hashed only when
+set, so a binding that sets none keeps its hash (Elastic retention settings, below).
 EVIDENCE: `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest.spell_id`,
 `SpellCodeDigest._target_encoding`, `SpellCodeDigest._class_digest`, `SpellCodeDigest._namespace_digest`,
 `SpellCodeDigest._function_digest`, `SpellCodeDigest._code_digest`,
@@ -1556,12 +1584,47 @@ read-only properties (`managed_spell_mode`, `managed_spell_limit`, `managed_spel
 `managed_spell_reset_methods`; None, None, None and () otherwise), deleted at cleanup. `scan_bind` takes the four as
 target options (28 reserved metadata keys) and `SpellBinder.as_managed_spell_quantity` is the fluent form.
 `SpellIndex._is_selected_unless_cleaned(spell_id)` answers the release registry's selected-version question without
-raising on a cleaned index (0.2.8244).
+raising on a cleaned index (0.2.8244). SUPERSEDED in part at 0.2.8322 by the elastic retention block below: Bind
+normalizes nine managed options, the Spell keeps nine, and `scan_bind` reserves 33 metadata keys.
 EVIDENCE: `src/melder/aether/spellbook/bind/bind.py:Bind._normalize_managed_options`,
 `Bind.sha256_profile` (until 0.2.8257), `Bind.spell_id_inspector`, `Bind._bind_logic`,
 `src/melder/aether/spellbook/spell.py:Spell.managed_spell_mode`, `src/melder/aether/spellbook/bind/scan.py:scan_bind`,
 `src/melder/aether/spellbook/spellbinder.py:SpellBinder.as_managed_spell_quantity` and
 `src/melder/aether/spellbook/bind/spell_index.py:SpellIndex._is_selected_unless_cleaned`.
+
+Elastic retention settings (2026-12-06, 0.2.8322; GitHub #351, the story re-scoped by the owner from a new mode to
+options on `elastic`; patch elastic_retention_and_small_fixes_2026_12_06): an `elastic` managed binding takes five
+keyword-only options, the parameters of `AbstractElasticPool` under the `managed_spell_` prefix -
+`managed_spell_baseline_idle` (an int from 0 to the limit), `managed_spell_stretch_percent` (an int >= 0),
+`managed_spell_settle_time_seconds` (a finite number >= 0), `managed_spell_decay_percent_per_interval` (an int from
+0 to 100) and `managed_spell_decay_interval_seconds` (a finite number > 0). None, the default, keeps the pool's
+value: baseline min(20, limit), stretch 0, settle 1800 s, decay 10% per 600 s. `Bind._MANAGED_OPTION_NAMES` is now
+nine names, the last five `_ELASTIC_RETENTION_NAMES`. `_normalize_managed_options` hands them to
+`_normalize_elastic_retention(mode, limit, ...)` last, after the limit it bounds the baseline by; it returns the
+five unset for any other existence and refuses each one supplied there in the existing ValueError that names every
+option given. On limited_quantity and queue - which keep every idle object up to their limit and never stretch or
+decay - a setting is a ValueError naming each one given, "only apply to managed_spell_mode 'elastic'", with the
+remedy. `_checked_retention_int` and `_checked_retention_seconds` refuse a bool or a value of the wrong type
+(TypeError naming the option) and a value out of range (ValueError naming the range and what the setting is; a
+baseline above the limit names the limit); they return the ints as ints and the seconds as floats. Every refusal
+comes before a Spell or index exists. The Spell takes the normalized values as five keyword-only constructor
+arguments and keeps them behind read-only properties of the same names (None where unset, always None outside
+`elastic`; each refuses a cleaned Spell), deleted at cleanup; they never enter `metadata`. `BindingManifest` holds
+seventeen fields: `build` writes the two windows as floats, and `_HASHED_WHEN_SET` keeps a retention line out of
+the hashed text while the setting is None, so the twelve-field hash of an unset binding is unchanged; a set one,
+a zero included, is another binding. `describe()` gives all seventeen. `scan_bind` declares them as target options
+(stored as given; Bind checks them at scan time), `ScanBindMetadata.RESERVED_SPELL_METADATA_KEYS` grows from 28 to
+33 names, and `Scan.scan_module` replays them into `Spellbook.bind`. The fluent form is
+`SpellBinder.as_managed_spell_quantity(..., baseline_idle=, stretch_percent=, settle_time_seconds=,
+decay_percent_per_interval=, decay_interval_seconds=)`, staged under the `managed_spell_` bind names. Like the four,
+they are settings, not identity: `spell_id_inspector` takes the target alone and checks none of them, and the
+spell_id of a class is the same whatever its settings.
+EVIDENCE: `src/melder/aether/spellbook/bind/bind.py:Bind._normalize_managed_options`,
+`Bind._normalize_elastic_retention`, `Bind._checked_retention_int`, `Bind._checked_retention_seconds`,
+`Bind.spell_id_inspector`, `src/melder/aether/spellbook/spell.py:Spell.managed_spell_baseline_idle`,
+`src/melder/aether/spellbook/bind/binding_manifest.py:BindingManifest.__init__`, `BindingManifest.build`,
+`src/melder/aether/spellbook/bind/scan.py:scan_bind`, `ScanBindMetadata`, `Scan.scan_module` and
+`src/melder/aether/spellbook/spellbinder.py:SpellBinder.as_managed_spell_quantity`.
 
 Constructor reflection (2026-10-19): `Spell` imports the value enum `ManagedSpellMode` at runtime beside
 `Existence`, so default VALUE-format reads of `Spell` and `Spell.__init__` resolve the optional managed-mode
@@ -1678,10 +1741,10 @@ Outputs:
 - Nothing at all from the internal-registration guard on the success path: it
   returns `None` when the candidate is bindable and raises otherwise.
   EVIDENCE:
-  - src/melder/aether/spellbook/bind/bind.py:475-612 (`bind`, decorator,
-    `_bind_logic -> Spell`)
-  - src/melder/aether/spellbook/spellbook.py:7333-7349 (`Spellbook.bind
-    -> str`)
+  - src/melder/aether/spellbook/bind/bind.py:483-645 (`bind`, decorator,
+    `_bind_logic -> Spell`; remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/spellbook/spellbook.py:7349-7370 (`Spellbook.bind
+    -> str`; remeasured 2026-12-06 at 0.2.8322)
   - src/melder/aether/spellbook/bind/bind.py:66-110 (`assert_allowed`)
 
 Owned State:
@@ -2369,7 +2432,7 @@ Concurrency/Threading:
   those into agreement - argument order is deliberately irrelevant, and treating
   the inconsistency as a bug is how someone talks themselves into replacing
   `SafeGuard` with hand-ordered acquisition.
-  Other live pairs: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:893` (two peer wards), `:1067`
+  Other live pairs: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:920` (two peer wards), `:1094`
   (self + target ward), `src/melder/aether/aetheric_frame/aetheric_frame_configuration.py:2008` (two frame
   configurations), and the conduit-pair sites in `transfer_of_ownership.py`.
   CONSTRAINTS THAT COME WITH IT: a `SafeGuard` is SINGLE-USE (`__exit__` cleans
@@ -2384,7 +2447,7 @@ Concurrency/Threading:
   EVIDENCE:
   - src/melder/utilities/synchronization/safeguard.py:8-80
   - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1006, 1500
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:893, 1067
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:920, 1094 (remeasured 2026-12-06 at 0.2.8322)
 - Teardown holds the frame lock throughout: `cleanup` takes it, sets `_cleaned` and runs
   `_cleanup_data_structures`, which cleans each conduit (`permanent_cleanup`, reaching its ward) before clearing the
   registries, and then detaches from Aether (frame -> Aether). Corrected 2026-10-11: this said the frame did not hold
@@ -2511,6 +2574,22 @@ them), which `RestoreEngine._bind_one_active` / `_bind_one_staged` and `GraftRun
 runtime state: a restore rebuilds them empty at conjure.
 EVIDENCE: `src/melder/crystallizer/crystals/spell_crystal.py:SpellCrystal.managed_bind_options`,
 `src/melder/crystallizer/crystal_loader_system/restore_engine.py:RestoreEngine._bind_one_active` and
+`src/melder/crystallizer/persistence/record_version.py:RecordVersion`.
+
+Elastic retention settings in the record (2026-12-06, 0.2.8322; GitHub #351; patch
+elastic_retention_and_small_fixes_2026_12_06): a managed `SpellCrystal` also captures its Spell's five elastic
+retention settings (`managed_spell_baseline_idle`, `managed_spell_stretch_percent`,
+`managed_spell_settle_time_seconds`, `managed_spell_decay_percent_per_interval`,
+`managed_spell_decay_interval_seconds`; None for every other existence) and deletes them at cleanup. `describe()`
+writes each one only when the binding set it, so a managed payload that sets none is the one 5.0 wrote; the
+`managed_spell_options` property returns all nine options, an unset setting None. `managed_bind_options(payload)`
+passes the five under their bind names as `payload.get(...)` - None where the payload holds none (a binding that
+set none, or a record older than 5.1.0), which replays the pool's defaults - so the restore and graft lanes rebind
+an elastic spell with its settings and its rebuilt pool is sized by them; Bind validates them there. Because an
+unset setting is not hashed, a replayed binding that set none rebuilds its recorded binding hash. RecordVersion
+5.0.1 -> 5.1.0 (minor: added keys 5.0 readers ignore; a 5.0.x record replays the settings unset).
+EVIDENCE: `src/melder/crystallizer/crystals/spell_crystal.py:SpellCrystal.__init__`,
+`SpellCrystal.managed_spell_options`, `SpellCrystal.managed_bind_options`, `SpellCrystal.describe` and
 `src/melder/crystallizer/persistence/record_version.py:RecordVersion`.
 
 Binding hash in the record (2026-10-18, 0.2.8258; S2 of EPIC-2026-10-18-spell_identity_is_the_code, on the owner's
@@ -4368,8 +4447,10 @@ resolves its target as `meld` does, refuses `spell` with
 `spell_id` and a spell of another existence (ValueError, nothing melded), reads the version's pool from its owner
 store (none: the missing-pool MeldExecutionError), melds the version by id and returns `ManagedSpellLease(obj,
 pool)`. With own-parameter overrides the object is fresh and its release still adds it to the pool. `bind` and
-`bind_inactive` forward the four managed options to the Book.
-EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.managed_spell_meld`.
+`bind_inactive` forward the managed options to the Book: the four, and since 0.2.8322 (GitHub #351) the five
+elastic retention settings, each None by default (Component: Binding Pipeline).
+EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.managed_spell_meld`, `Conduit.bind` and
+`Conduit.bind_inactive`.
 
 Elastic pool retention (2026-10-12, 0.2.8234): the conduit's `SpellSpacePool` and a normal root's `ConduitPool` are
 built with baseline 20 and max 256 (`Conduit.__init__`; `upgrade_to_normal` builds the new root's pool the same way).
@@ -4406,6 +4487,20 @@ EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.__exit__`, `Conduit.ente
 `Conduit._prepare_for_pool`, `Conduit._cleanup_spellspaces_for_pool`, `Conduit._permanent_cleanup`,
 `Conduit.enter_spellspace`, `Conduit._leave_cluster_for_teardown` and
 `src/melder/utilities/general_base/cleanable.py:Cleanable._CleanupContext.__exit__`.
+
+A lesser torn down for good leaves its parent's registry (2026-12-06, 0.2.8319; GitHub #354; patch
+elastic_retention_and_small_fixes_2026_12_06): `permanent_cleanup()` of a lesser runs `_permanent_cleanup` ->
+`_cleanup_lesser_conduit` -> `ConduitWard.cleanup()`, and the ward now pops the lesser from its parent ward's
+`_lesser_conduits` before it deletes its parent pointer (ConduitWard and Contracts), as a pool return's
+`_detach_for_pool` does. `Aether.get_conduit_by_id` therefore raises its not-found ValueError for a hard-retired
+lesser, automatic or dynamic, where through 0.2.8318 it returned the cleaned conduit (`_cleaned` True), contrary
+to its contract; and a live parent no longer keeps one dead shell per hard retirement until its own teardown.
+Siblings and the parent stay attached and found; the parent's teardown, its pool return and
+`cleanup_lesser_conduits()` (`ConduitWard.cleanup_all_lesser_conduits`, over a snapshot now) still clean every
+child. The conduit deletes its ward only after the ward's `cleanup()` has cleaned every attached child
+(`_cleanup_lesser_conduit`, `_cleanup_normal_conduit`), so an attached child's pop always finds its parent's ward.
+EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit._cleanup_lesser_conduit`, `Conduit._cleanup_normal_conduit`,
+`Conduit.cleanup_lesser_conduits` and `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard.cleanup`.
 
 Named lifecycle (2026-09-23): create_lesser_conduit(logger=None, *, name=None) supplies an exact
 nonempty frame-unique name for this use only. Fresh and pooled acquisitions assign it before
@@ -4577,7 +4672,7 @@ Failure Modes:
 - TypeError if `link` target is not a `Conduit`. This is a CONCRETE isinstance
   check, not a structural one: a conduit-shaped object that is not a `Conduit`
   subclass is rejected with "Expected Conduit-compatible object, got {type}".
-  EVIDENCE: src/melder/aether/conduit/conduit.py:5785-5787.
+  EVIDENCE: src/melder/aether/conduit/conduit.py:5817-5819 (remeasured 2026-12-06 at 0.2.8322).
 - RuntimeError if `link` target lacks a valid creation context.
 - RuntimeError if `transfer_spell_ownership` is called in non-dynamic mode.
 - RuntimeError "Cannot transfer spell ownership across different AethericFrames: <source> != <target>. ..." from
@@ -4749,7 +4844,7 @@ Outputs:
 - Contracted spell visibility, resolved per conduit rather than globally.
   EVIDENCE:
   - src/melder/aether/conduit/conduit_ward/policies/policies.py:3-20
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:284-288
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:304-308 (remeasured 2026-12-06 at 0.2.8322)
 
 Owned State:
 - `_contracts`, `_initiated_index`, `_received_index`.
@@ -4768,11 +4863,24 @@ Lifecycle/Cleanup:
   prevent this ward from completing teardown, or one dead peer would strand
   every ward that ever contracted with it.
   EVIDENCE:
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:251-314
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:251-334 (remeasured 2026-12-06 at 0.2.8322)
 - Lesser children are torn down with `permanent_cleanup()` (`_clean_up_lesser_conduits_links`): every
   child is attempted, a child's disposal ExceptionGroup is collected, and `cleanup()` raises them as one
   group ("Lesser conduits torn down with disposal failures.") after its own teardown, logger last
   (0.2.8203); other child errors stay logged.
+- A lesser's ward leaves its parent's registry in `cleanup()` (2026-12-06, 0.2.8319; GitHub #354): under this
+  ward's lock, after its own children are cleaned and before `_parent_conduit` is deleted, it runs
+  `parent_conduit._conduit_ward._lesser_conduits.pop(self._id, None)`. A conduit already detached (a pool return,
+  an upgrade, a parent that cleared its registry) makes it a no-op, and a root ward, with no parent, skips it.
+  Through 0.2.8318 a hard teardown deleted only the parent pointer, so the live parent kept the cleaned lesser
+  and the id walk answered it. Nothing is caught around the pop: a conduit deletes its ward only after that
+  ward's `cleanup()` has cleaned every attached child, so the parent's ward is live whenever an attached child
+  is cleaned. `cleanup_all_lesser_conduits()` now walks `list(self._lesser_conduits.values())`, because each
+  child's cleanup takes it out of the dict being walked; `_clean_up_lesser_conduits_links` already walked a
+  snapshot.
+  EVIDENCE: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard.cleanup`,
+  `ConduitWard.cleanup_all_lesser_conduits`, `ConduitWard._clean_up_lesser_conduits_links` and
+  `src/melder/aether/conduit/conduit.py:Conduit._cleanup_lesser_conduit`.
 - Pool return uses `_cleanup_children_for_pool(collect_finished=False)`: children are soft-cleaned outside
   the ward lock from a snapshot. A child that raised but is no longer attached finished its return - its
   error is returned when `collect_finished` (a lesser's own pool return, which runs this first) and logged
@@ -4787,7 +4895,8 @@ Concurrency/Threading:
   `_lesser_conduits` at every level: links write that dict under this ward's lock while a returning child
   pops itself from it under its OWN lock (`_detach_for_pool`), so no single lock gives a stable view. A child
   whose `_conduit_ward` hard teardown deleted is skipped. `Aether.get_conduit_by_id` runs this walk root by
-  root (0.2.79).
+  root (0.2.79). Since 0.2.8319 (GitHub #354) a hard-retired child also pops itself under its own lock, in its
+  ward's `cleanup()` and before its ward is deleted, so only a snapshot taken before that pop still holds it.
   EVIDENCE: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._get_lesser_conduit` and
   `ConduitWard._detach_for_pool`.
 - `Detail.has_spell` and `IndexDetail.has_spell` read membership through `SpellIndex._has_spell_unless_cleaned`
@@ -4822,18 +4931,18 @@ Invariants/Guarantees:
 - Peer links require dynamic mode and normal conduits.
 - LINKS ARE SAME-FRAME ONLY. `_link` refuses when
   `self._conduit._aetheric_frame_name != target_conduit._aetheric_frame_name`.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:801-814.
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:828-841 (remeasured 2026-12-06 at 0.2.8322).
 - `_link` IS IDEMPOTENT: when a contract with the target already exists it
   returns True without creating a second one.
 - `_convert_to_normal_conduit` requires ALL of: the conduit is `lesser`, the
   environment is DYNAMIC, a parent link exists, and it has NO lesser children.
   On success it repoints `_root_conduit` to itself and resets `_policy` to
   `Policies.default`.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:614-672.
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:641-699 (remeasured 2026-12-06 at 0.2.8322).
 - `_get_spell_contract_keys` reads only parameter defaults and reads the signature in
   `Format.FORWARDREF`, like `Meld`, so an annotation naming a `TYPE_CHECKING`-only type cannot raise
   there (2026-09-26).
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:2696-2751.
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:2724-2779 (remeasured 2026-12-06 at 0.2.8322).
 
 Failure Modes:
 - RuntimeError for invalid policy or state transitions.
@@ -4862,15 +4971,16 @@ Failure Modes:
   convert to normal conduit. Unknown error". The preceding log line
   ("missing parent link or children present") distinguishes them; the raised
   message does not.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:665-672.
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:692-699 (remeasured 2026-12-06 at 0.2.8322).
 
 Concurrency detail:
 - Ordered two-ward locking covers BOTH creation and severing. `_sever_link`
   takes `SafeGuard(self._lock, target_conduit._conduit_ward._lock)` before it
   looks for the contract.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:1051-1069
-  (`_sever_link` at :1051, `SafeGuard` acquired at :1067, contract lookup at
-  :1068 - the guard is taken BEFORE the lookup, which is the ordering claim).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:1078-1096
+  (`_sever_link` at :1078, `SafeGuard` acquired at :1094, contract lookup at
+  :1095 - the guard is taken BEFORE the lookup, which is the ordering claim;
+  remeasured 2026-12-06 at 0.2.8322).
 
 Observability:
 - `SafeLogger` with 80 `error` sites and, unusually for this codebase, 12 `info` sites. The info calls all mark
@@ -4882,8 +4992,8 @@ Observability:
   is no way to tell "severed everything" from "stopped partway and swallowed
   the error", because both leave the caller with no exception.
   EVIDENCE:
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:290-292
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:659-660
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:310-312 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:686-687 (remeasured 2026-12-06 at 0.2.8322)
 
 Extension Points:
 - New `Policies` members. Adding one is not a local change: each member must
@@ -5296,6 +5406,23 @@ Purpose:
   managed spell version in its owning root's Creations, a process-wide registry that routes a released object back
   to its pool, and a lease that gives one object back once.
 
+Elastic retention from the binding (2026-12-06, 0.2.8322; GitHub #351; patch
+elastic_retention_and_small_fixes_2026_12_06): `ManagedSpellQuantity._retention_for(mode, spell, limit)`, a
+classmethod, is the one sizing `__init__` and `_rebind_spell` share, so construction and rebind cannot size a pool
+differently. elastic: each of the Spell's five retention settings the binding set (`managed_spell_baseline_idle`,
+`managed_spell_stretch_percent`, `managed_spell_settle_time_seconds`,
+`managed_spell_decay_percent_per_interval`, `managed_spell_decay_interval_seconds`), and for each one left unset
+its default - baseline min(`_ELASTIC_BASELINE_IDLE` 20, limit), and the base pool's class defaults
+`_DEFAULT_STRETCH_PERCENT` 0, `_DEFAULT_SETTLE_TIME_SECONDS` 1800.0, `_DEFAULT_DECAY_PERCENT_PER_INTERVAL` 10 and
+`_DEFAULT_DECAY_INTERVAL_SECONDS` 600.0; `max_idle` is the limit. limited_quantity and queue: baseline the limit and
+the base defaults for the other four, which a fixed-capacity pool never reads. Bind has validated the settings, so
+nothing is checked here, and each default lives in one place. A baseline equal to the limit (a limit of 20 or less
+by default) is a fixed-capacity pool, on which the four timing settings have nothing to act. `describe()` reports
+the effective values under the base pool's retention keys.
+EVIDENCE: `src/melder/aether/conduit/creations/managed_spell_quantity.py:ManagedSpellQuantity.__init__`,
+`ManagedSpellQuantity._retention_for`, `ManagedSpellQuantity._rebind_spell` and
+`src/melder/utilities/general_base/abstract_elastic_pool.py:AbstractElasticPool.__init__`.
+
 Responsibilities:
 - `ManagedSpellQuantity` (an `AbstractElasticPool`): keep one version's idle objects (`_idle`, newest last), count
   the objects built and alive, reserve a place for a build (elastic: always; limited_quantity: below the limit, else
@@ -5318,12 +5445,15 @@ Responsibilities:
   its disposal list, and when a setting differs takes the new mode, limit, timeout and reset names with the
   retention sizes `__init__` gives them (elastic: baseline min(20, limit), maximum the limit; limited_quantity and
   queue: both the limit; the target restarts at the baseline, the decay step follows), then wakes every waiter.
-  Equal settings are a pure re-point. A torn-down pool is left as it is.
+  Equal settings are a pure re-point. A torn-down pool is left as it is. Since 0.2.8322 (GitHub #351) the
+  comparison includes the effective retention `_retention_for` gives, and a differing rebind writes the baseline,
+  stretch, settle, decay percent and decay interval from it under `_condition` (the elastic baseline is the Spell's
+  setting when bound); the miss and decay timestamps stay.
 
 Inputs:
 - The Spell's normalized options (mode, limit, timeout, reset names), its disposal names and its identity, read when
   `Creations.ensure_managed_quantity` composes the pool at owner stamping, and again when a rebind under the same
-  spell_id meets it (0.2.8254).
+  spell_id meets it (0.2.8254); since 0.2.8322 also its five elastic retention settings.
 - Objects built by the emitted plans (a site's miss) and objects handed back by their holders.
 
 Outputs:
@@ -5411,7 +5541,9 @@ Observability:
 
 Extension Points:
 - Bind options only: the mode, the limit, the queue timeout and the reset names (`managed_spell_reset_methods`),
-  plus the Spell's disposal names, which run when the pool destroys an object.
+  plus the Spell's disposal names, which run when the pool destroys an object; since 0.2.8322 (GitHub #351) an
+  elastic pool's floor, stretch headroom, pressure window and decay pace (the five `managed_spell_` retention
+  options).
 
 Key Files (C1):
 - `src/melder/aether/conduit/creations/managed_spell_quantity.py`
@@ -7527,6 +7659,23 @@ Purpose:
 - Provide the process-wide logging provider host plus the adapter and helper
   functions that route runtime logging through it.
 
+ULID minting by character pairs (2026-12-06, 0.2.8320; GitHub #355; patch
+elastic_retention_and_small_fixes_2026_12_06): `new_ulid()`, the module function every runtime identity is minted
+through (`ULID_Factory.new_ulid` is the same function object), encodes its 130-bit field - two zero bits above the
+48-bit millisecond timestamp and the 80 random bits - as 13 lookups in `_CROCKFORD32_PAIRS`, a module-level tuple of
+the 1,024 Crockford character pairs (entry `(high << 5) | low` is `_CROCKFORD32[high] + _CROCKFORD32[low]`), built
+once at import and interned, so they are immortal on the free-threaded build and minting threads never contend on
+their reference counts. The index of each pair is read straight from the 6 timestamp bytes and the 10 bytes of
+`os.urandom(10)` with small-int arithmetic only: the milliseconds are `time_ns() // 125 // 125 // 64` and their low
+48 bits are the last six of eight signed big-endian bytes, which is what `& 0xFFFFFFFFFFFF` gave, a negative clock
+included, and no int constant above 256 is loaded per call. The string is the one 26 per-character 5-bit lookups
+give, byte for byte, so the first character is 0-7; through 0.2.8319 it took 26 generator steps over a 128-bit
+integer. The function docstring records the measurement on 3.14t with the GIL off: about 2.5 -> 1.0 us a call on one
+thread and 640 -> 330 ns a call across 8 threads. Decoding and validation (`ULID_Factory`) are unchanged.
+`src/melder/utilities/helpers/package.py`, the `Pack` / `Package` callable wrapper of the same helpers package, is
+deleted (0.2.8321, GitHub #353; Component: Public API and Runtime Guardrails).
+EVIDENCE: `src/melder/utilities/helpers/ulid_factory.py:new_ulid`, `ULID_Factory` and `src/melder/__init__.py:142-150`.
+
 Responsibilities:
 - Host one process-wide channel-logger resolver and one default stdlib logger
   fallback in `AetherUtilitySystem`.
@@ -7595,6 +7744,7 @@ Key Files (C1):
 - `src/melder/aether/aether_utility_system.py`
 - `src/melder/utilities/logger/safe_logger.py`
 - `src/melder/utilities/helpers/init_helpers.py`
+- `src/melder/utilities/helpers/ulid_factory.py` (the id minting of every runtime object; core since 2026-12-06)
 
 
 #### Architecture narrative
@@ -8013,7 +8163,11 @@ Data Structures:
   imported from the hand-written loader `melder._build_assets._bind_guard.bind_guard`,
   which also re-exports `MANIFEST_VERSION`, `BUILT_FOR_VERSION` and
   `MANIFEST_ENTRY_COUNT` (631 at 0.2.8281, `HiddenProviderStrategy` and `HiddenProviderReport` joined; 629 at
-  0.2.8267, `HolderDisposalEntry` left; 630 at 0.2.8257; 619 at 0.2.8215).
+  0.2.8267, `HolderDisposalEntry` left; 630 at 0.2.8257; 619 at 0.2.8215). The committed manifest built for 0.2.8318
+  lists 637, `('melder.utilities.helpers.package', 'Package')` among them (read 2026-12-06): that module is
+  deleted at 0.2.8321 (GitHub #353), and the builder records every class defined under `src/melder` (`ast` over
+  `rglob("*.py")`), so the asset rebuild of 0.2.8322 dropped the entry: it lists 636 (measured on that rebuild's
+  output, 2026-12-06).
 - The TRUTH is the COMMITTED manifest `_bind_guard/manifest/bind_guard_manifest.py`. The
   loader hydrates it through a `.meldercache` under `__melder_cache__/__bind_guard__/` that is an
   ACCELERATOR, never the source; the manifest module is imported lazily on cache miss
@@ -8033,7 +8187,7 @@ Concurrency/Threading:
 - Stateless. Enforcement is lock-free: a frozenset membership test on an immutable
   module-level object, so it adds no contention to bind.
 Enforcement Surface:
-- Exactly one live call site: `src/melder/aether/spellbook/bind/bind.py:727` (in `Bind._bind_logic`) -
+- Exactly one live call site: `src/melder/aether/spellbook/bind/bind.py:770` (in `Bind._bind_logic`) -
   `assert_allowed(spell, context="bind")`.
 Key Files (C1):
 - `src/melder/aether/spellbook/bind/bind.py` (`assert_allowed`,
@@ -8124,13 +8278,19 @@ Contract/Interface:
 - `Scan.scan_module(...)`
 - `scan_bind(*, existence, permissions, spellframe=None, binding_name=None, profile="general",
   pre_hooks=None, activation_hooks=None, post_hooks=None, resolvable=True, disposal_method_names=None,
-  **spell_metadata)` stores one declaration on the decorated object and returns the object unchanged. The
-  new options take bind's defaults; `permissions` stays required here (direct bind defaults it to "create").
+  managed_spell_mode=None, managed_spell_limit=None, managed_spell_timeout_seconds=None,
+  managed_spell_reset_methods=None, managed_spell_baseline_idle=None, managed_spell_stretch_percent=None,
+  managed_spell_settle_time_seconds=None, managed_spell_decay_percent_per_interval=None,
+  managed_spell_decay_interval_seconds=None, **spell_metadata)` stores one declaration on the decorated object and
+  returns the object unchanged. The new options take bind's defaults; `permissions` stays required here (direct
+  bind defaults it to "create"). The four managed options joined at 0.2.8242 and the five elastic retention
+  settings at 0.2.8322 (GitHub #351); this signature named none of the nine until 2026-12-06.
 - Checked at decoration, each a TypeError: hook groups that are not lists or tuples of callables;
   `disposal_method_names` that is not a list or tuple of strings (a bare string too - bind would iterate it
   per character and match nothing); a metadata key in `ScanBindMetadata.RESERVED_SPELL_METADATA_KEYS`, the
-  24 names the bind chain takes natively (`Spellbook.bind`, `Bind.bind`, `Bind._bind_logic`,
-  `Spell.__init__`, plus the three hook keys) - the message names every offending key, sorted.
+  33 names the bind chain takes natively (`Spellbook.bind`, `Bind.bind`, `Bind._bind_logic`,
+  `Spell.__init__`, plus the three hook keys; 24 at 0.2.8228, 28 with the four managed options of 0.2.8242,
+  33 with the five elastic retention settings of 0.2.8322) - the message names every offending key, sorted.
   `resolvable` is stored as given: Bind's strict bool check and its Protocol rule run at scan time, so a
   Protocol target scans only when it is declared `resolvable=False`.
 - An empty `disposal_method_names` group, like an omitted one, leaves the Book's configured candidates in
@@ -8156,6 +8316,10 @@ Data Structures:
   `resolvable`, `disposal_method_names` (a tuple or None) and `spell_metadata`, a read-only mapping over a
   private shallow copy - keys fixed, values borrowed by identity and never copied or frozen.
   `__setattr__` and `__delattr__` raise AttributeError; its repr lists metadata keys, never values.
+- The declaration also holds the managed options as given - the four since 0.2.8242 (the reset group as a tuple,
+  or None) and the five elastic retention settings since 0.2.8322 (GitHub #351) - its repr shows each of the nine,
+  and `Scan.scan_module` passes them to `Spellbook.bind` explicitly, beside `to_bind_kwargs()`, which leaves the
+  native options out.
 - `ScanBindMetadata.to_bind_kwargs()` returns a dict that is new on every call: the metadata entries,
   fresh hook lists and `profile`. A Spell's cleanup clears its own `metadata` dict in place, so the
   declaration must never be the dict a bind receives.
@@ -8257,15 +8421,15 @@ Purpose:
 Contract/Interface:
 - `Conduit.notch_spell(spell_index=, spell_id= | spell=)` resolves and checks its target
   (`_resolve_notch_target`, `_owned_notch_target`: owned by the Book, a member of the index passed; 0.2.8249),
-  opens the `notch` transaction at `src/melder/aether/conduit/conduit.py:5985`, checks the target again inside
+  opens the `notch` transaction at `src/melder/aether/conduit/conduit.py:6017`, checks the target again inside
   the window, then calls `Spellbook._notch_spell(...)`, which delegates the member-store switch to the seam
   `_apply_notch(...)`.
 - `Conduit.add_to_spell_index(spell_id= | spell=, target_index=)` resolves a spell_id to the spell the Book owns
   (`_resolve_spell_to_move`; 0.2.8249), opens `add_to_index` at
-  `src/melder/aether/conduit/conduit.py:6351`, then calls `Spellbook._add_to_spell_index(...)`, which
+  `src/melder/aether/conduit/conduit.py:6383`, then calls `Spellbook._add_to_spell_index(...)`, which
   delegates the move-in to `_apply_add_to_index(...)`.
 - `Conduit.remove_from_spell_index(spell_id= | spell=, source_index=)` resolves it the same way, opens
-  `remove_from_index` at `src/melder/aether/conduit/conduit.py:6449`, then calls
+  `remove_from_index` at `src/melder/aether/conduit/conduit.py:6481`, then calls
   `Spellbook._remove_from_spell_index(...)`, which delegates the split to
   `_apply_remove_from_index(...)`.
   THE SPLIT OF OWNERSHIP IS THE POINT: the Conduit admits the transaction
@@ -8279,8 +8443,9 @@ Contract/Interface:
   `notch_spell`'s docstring said the same. Since 0.2.8249 all three say the conduit
   admits the transaction (raised on TASK-2026-08-02-stale-source-docstrings).
   EVIDENCE:
-  - src/melder/aether/conduit/conduit.py:5836, 6253, 6374 (public verbs)
-  - src/melder/aether/conduit/conduit.py:6033, 6072, 6127, 6178, 6214 (`_resolve_notch_target`,
+  - src/melder/aether/conduit/conduit.py:5868, 6285, 6406 (public verbs; the conduit.py numbers in this
+    entry remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit.py:6065, 6104, 6159, 6210, 6246 (`_resolve_notch_target`,
     `_owned_notch_target`, `_check_spell_argument`, `_owned_spell_by_id`, `_resolve_spell_to_move`)
   - src/melder/aether/spellbook/spellbook.py:4343, 5020, 5283 (applied seams)
 Data Structures:
@@ -8654,7 +8819,9 @@ Contract/Interface:
   `get_root_conduit_by_id`; private `_get_root_conduit_by_name` / `_get_root_conduit_by_id`, which spell-owner
   resolution (`_get_conduit_by_spell_id`) uses because only roots own spells.
 - NAMED: `get_conduit_by_name` returns the frame Cloud's entry (named roots and active named lessers).
-- LIVE: `get_conduit_by_id` returns a root from the root map or a lesser from a root ward's lineage.
+- LIVE: `get_conduit_by_id` returns a root from the root map or a lesser from a root ward's lineage. A lesser
+  returned to its pool and, since 0.2.8319 (GitHub #354), one torn down with `permanent_cleanup()` have left their
+  parent's registry, so both raise the not-found ValueError; until then a hard-retired lesser was returned, cleaned.
 - Every lookup takes `aetheric_frame_name: str = "default"`; `_resolve_lookup_frame` raises TypeError for a
   non-string frame and otherwise defers to `_get_existing_frame`. Not-found ValueErrors name the frame.
 Data Structures:
@@ -8689,6 +8856,8 @@ Contract/Interface:
   returns the lesser to its pool (0.2.8203).
 - `cleanup()` returns it: descendants, SpellSpaces, own store, retirement or detach, hooks, pool, then
   the disposal failures; a pooled lesser's second soft cleanup does nothing.
+- `permanent_cleanup()` tears it down for good; its ward's `cleanup()` takes it out of its parent's lesser
+  registry, as a pool return does, so the id lookup stops answering it (0.2.8319, GitHub #354).
 Data Structures:
 - ConduitWard lineage maps and Creations delegation.
 Concurrency/Threading:
@@ -8947,9 +9116,15 @@ Contract/Interface:
 - Keys its record entry (0.2.8214): `frame_name` (from `spell.aetheric_frame`) and `custody_key` - the spell
   id, or "<spell_id>@<frame>" when built with `per_frame_custody`; statics `compose_custody_key` and
   `spell_id_of_custody_key` (split at the first "@").
+- Records a managed spell's options (record 4.2.0, 0.2.8242) and, since record 5.1.0 (0.2.8322, GitHub #351),
+  an elastic binding's five retention settings: `describe()` writes a retention setting only when the binding
+  set it, the `managed_spell_options` property returns all nine, and the static `managed_bind_options(payload)`
+  replays them, a setting the payload lacks as None.
 Data Structures:
 - `_analysis` (one carried `CrystalAnalysisResult`).
 - `_frame_name`, `_custody_key` (0.2.8214).
+- The recorded managed options: the four `_managed_spell_*` fields of record 4.2.0 and the five retention
+  fields of 5.1.0, deleted at cleanup.
 Concurrency/Threading:
 - Instance `RLock`.
 Key Files (C1):
@@ -10048,7 +10223,9 @@ These flows describe concrete method sequences for core behaviors.
 2. `Aether.get_conduit_by_id(conduit_id, aetheric_frame_name="default")` resolves the frame the same way,
    then `_find_live_conduit`: `frame._conduits.copy()` answers a root id; otherwise each root's
    `ConduitWard._get_lesser_conduit` walks `_lesser_conduits.copy()` depth-first, skipping deleted or None
-   wards. A miss raises ValueError naming the frame.
+   wards. A miss raises ValueError naming the frame. A pooled lesser and, since 0.2.8319 (GitHub #354), one torn
+   down with `permanent_cleanup()` have left their parent's map (`ConduitWard._detach_for_pool`,
+   `ConduitWard.cleanup`), so both miss; until then the walk returned a hard-retired lesser, cleaned.
 3. The ROOT lookups resolve the frame the same way and read `frame._conduits` / `frame._conduit_ids_by_name`
    only; `_get_conduit_by_spell_id` resolves spell owners through `_get_root_conduit_by_id`.
 4. `CommandSystem._get_conduit_by_id_locked` (after its ACL gates) and `StaticFrameViewer._get_owner_conduit`
@@ -10327,8 +10504,9 @@ are new; steps 3-7 were 1-5.)
    - An `id(obj)` this call already bound is skipped (a module alias).
    - `obj.__module__` must equal the module name, or ValueError (a re-export).
    - `Spellbook.bind(spell=obj, existence, permissions, spellframe, binding_name, resolvable,
-     disposal_method_names, **ScanBindMetadata.to_bind_kwargs())` runs the Bind Spell flow above; the
-     object is then held by id until the call returns.
+     disposal_method_names, <the nine managed options>, **ScanBindMetadata.to_bind_kwargs())` runs the Bind
+     Spell flow above - the four managed options since 0.2.8242, the five elastic retention settings since
+     0.2.8322; the object is then held by id until the call returns.
 4. Returns the spell ids in module order. A raise in step 3 propagates and leaves the earlier targets
    registered; no window rolls them back.
 
@@ -10537,6 +10715,11 @@ are new; steps 3-7 were 1-5.)
    `ConduitWard._cleanup_children_for_pool(collect_finished=True)` -> `Conduit._cleanup_spellspaces_for_pool()`
    -> `Creations.reset_for_pool()` -> `Conduit._prepare_named_for_pool()` or `ConduitWard._detach_for_pool()`
    -> hook reset -> `ConduitPool.return_lesser_conduit()` -> raise the collected disposal failures (0.2.8203).
+7. Hard teardown (`permanent_cleanup()`): `Conduit._permanent_cleanup()` -> `_cleanup_lesser_conduit()`
+   (named retirement, the creation gate and the meld first) -> `ConduitWard.cleanup()`: the lesser's own
+   children for good, then
+   `parent._conduit_ward._lesser_conduits.pop(id, None)` before `_parent_conduit` is deleted (0.2.8319,
+   GitHub #354) -> SpellSpaces -> own store -> raise the collected disposal failures.
 
 ### Flow: Upgrade Lesser Conduit -> Normal
 1. `Conduit._validate_normal_upgrade` checks dynamic, attached, childless lesser state and root name;
@@ -10813,9 +10996,9 @@ description of the file; what changed in a file is recorded in the Context / Han
 
 - path: `src/melder/__init__.py`
   start_line: 1
-  end_line: 284
-  loc: 284
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 282
+  loc: 282
+  verified_at: 2026-12-06T11:09:51Z
 - path: `src/melder/system_document.py`
   start_line: 1
   end_line: 403
@@ -10858,9 +11041,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/spellbook/spellbook.py`
   start_line: 1
-  end_line: 9635
-  loc: 9635
-  verified_at: 2026-11-30T16:37:25Z
+  end_line: 9667
+  loc: 9667
+  verified_at: 2026-12-06T11:09:51Z
 - path: `src/melder/aether/spellbook/spellbook_creation_system.py`
   start_line: 1
   end_line: 3551
@@ -10868,19 +11051,19 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/spellbook/spellbinder.py`
   start_line: 1
-  end_line: 928
-  loc: 928
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 949
+  loc: 949
+  verified_at: 2026-12-06T11:09:51Z
 - path: `src/melder/aether/spellbook/bind/scan.py`
   start_line: 1
-  end_line: 855
-  loc: 855
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 905
+  loc: 905
+  verified_at: 2026-12-06T11:09:51Z
 - path: `src/melder/aether/spellbook/bind/bind.py`
   start_line: 1
-  end_line: 1547
-  loc: 1547
-  verified_at: 2026-11-02T12:02:57Z
+  end_line: 1758
+  loc: 1758
+  verified_at: 2026-12-06T11:09:51Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
   end_line: 1316
@@ -10889,9 +11072,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   note: `SpellCodeDigest`, the spell_id: the SHA256 of a target's code and data (0.2.8257).
 - path: `src/melder/aether/spellbook/bind/binding_manifest.py`
   start_line: 1
-  end_line: 408
-  loc: 408
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 523
+  loc: 523
+  verified_at: 2026-12-06T11:09:51Z
   note: `BindingManifest`, a spell's binding and its SHA256, the binding hash (0.2.8258).
 - path: `src/melder/aether/spellbook/bind/spell_index.py`
   start_line: 1
@@ -10900,9 +11083,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T11:32:52Z
 - path: `src/melder/aether/spellbook/spell.py`
   start_line: 1
-  end_line: 2119
-  loc: 2119
-  verified_at: 2026-11-30T16:37:25Z
+  end_line: 2247
+  loc: 2247
+  verified_at: 2026-12-06T11:09:51Z
 - path: `src/melder/aether/spellbook/spell_types/spell_types.py`
   start_line: 1
   end_line: 135
@@ -10940,9 +11123,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-11-02T12:02:57Z
 - path: `src/melder/aether/aether.py`
   start_line: 1
-  end_line: 3020
-  loc: 3020
-  verified_at: 2026-11-30T16:37:25Z
+  end_line: 3021
+  loc: 3021
+  verified_at: 2026-12-06T11:09:51Z
 - path: `src/melder/crystallizer/crystallizer.py`
   start_line: 1
   end_line: 3091
@@ -11237,9 +11420,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-11-01T23:32:00Z
 - path: `src/melder/aether/conduit/conduit.py`
   start_line: 1
-  end_line: 8207
-  loc: 8207
-  verified_at: 2026-11-30T16:37:25Z
+  end_line: 8239
+  loc: 8239
+  verified_at: 2026-12-06T11:09:51Z
 - path: `src/melder/utilities/synchronization/creation_gate.py`
   start_line: 1
   end_line: 603
@@ -11252,9 +11435,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
   start_line: 1
-  end_line: 4063
-  loc: 4063
-  verified_at: 2026-11-01T13:44:23Z
+  end_line: 4091
+  loc: 4091
+  verified_at: 2026-12-06T11:09:51Z
 - path: `src/melder/aether/conduit/conduit_ward/policies/policies.py`
   start_line: 1
   end_line: 100
@@ -11277,9 +11460,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/conduit/creations/managed_spell_quantity.py`
   start_line: 1
-  end_line: 995
-  loc: 995
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 1062
+  loc: 1062
+  verified_at: 2026-12-06T11:09:51Z
 - path: `src/melder/aether/conduit/creations/release_managed_spell.py`
   start_line: 1
   end_line: 686
@@ -11292,9 +11475,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/spellbook/existence/managed_spell_mode.py`
   start_line: 1
-  end_line: 114
-  loc: 114
-  verified_at: 2026-11-02T12:02:57Z
+  end_line: 118
+  loc: 118
+  verified_at: 2026-12-06T11:09:51Z
 - path: `src/melder/utilities/custom_exceptions/managed_spell_exhausted_error.py`
   start_line: 1
   end_line: 174
@@ -11590,6 +11773,13 @@ description of the file; what changed in a file is recorded in the Context / Han
   end_line: 145
   loc: 145
   verified_at: 2026-10-25T01:07:42Z
+- path: `src/melder/utilities/helpers/ulid_factory.py`
+  start_line: 1
+  end_line: 321
+  loc: 321
+  verified_at: 2026-12-06T11:09:51Z
+  note: `new_ulid()`, the 26-character ULID every runtime identity is minted with, and `ULID_Factory`, its static
+    decoders and validator (Logging and Initialization Helpers).
 - path: `src/melder/aether/spellbook/spell_compiler/spell_examiner/spell_examiner.py`
   start_line: 1
   end_line: 242
@@ -11652,9 +11842,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-11-28T19:42:52Z
 - path: `src/melder/crystallizer/crystals/spell_crystal.py`
   start_line: 1
-  end_line: 1481
-  loc: 1481
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 1530
+  loc: 1530
+  verified_at: 2026-12-06T11:09:51Z
 - path: `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py`
   start_line: 1
   end_line: 2403
@@ -11848,9 +12038,9 @@ Modules of `src/melder/nexus/acl/`:
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py`
   start_line: 1
-  end_line: 653
-  loc: 653
-  verified_at: 2026-11-08T15:30:59Z
+  end_line: 658
+  loc: 658
+  verified_at: 2026-12-06T11:40:12Z
 - path: `src/melder/_build_assets/_build_asset_runner.py`
   start_line: 1
   end_line: 399
@@ -12069,6 +12259,10 @@ still owed.
 0.2.8284 (GitHub #256), was removed by hand, and the aether group's header now counts its 286 listed entries (it read
 285 against 287 listed before the removal); the rest of the walk is unchanged and the module count above is not
 remeasured.
+
+2026-12-06: the entry of `utilities/helpers/package.py`, deleted from source at 0.2.8321 (GitHub #353), was removed
+by hand, and the utilities group's header now counts its 45 listed entries (it read 46); the rest of the walk is
+unchanged and the module count above is not remeasured.
 
 **Package root** - 9 modules
 
@@ -13041,7 +13235,7 @@ through it; see `src/melder/aether/aether.py:222` and `:1225-1249`.)
 - `src/melder/mutation_research/synthesis/structural_synthesizer.py`
   AST-guided source composition over two recorded version texts
 
-**utilities/ - shared primitives and helpers** - 46 modules
+**utilities/ - shared primitives and helpers** - 45 modules
 
 - `src/melder/utilities/ai_native_support_tools/agent_text_reader.py`
   Bounded, resumable text reader for agent consumption of large documents
@@ -13094,7 +13288,6 @@ through it; see `src/melder/aether/aether.py:222` and `:1225-1249`.)
 - `src/melder/utilities/helpers/id_builder.py`
   Purpose: Build stable lineage-style identifiers for runtime-owned objects, so every id in the...
 - `src/melder/utilities/helpers/init_helpers.py` - Centralized startup-time helper wrappers for logger resolution
-- `src/melder/utilities/helpers/package.py` - A lightweight, thread-safe wrapper around a callable (sync or coroutine)
 - `src/melder/utilities/helpers/signature_reflection.py` - Renders signatures with names unbound at runtime (2026-09-26)
 - `src/melder/utilities/helpers/ulid_factory.py` - Minimal internal ULID generator
 - `src/melder/utilities/interfaces/ichannellogger.py`
@@ -13427,7 +13620,9 @@ payloads are byte-compatible supersets (the "admission" key is additive).
   emit means a concurrent same-kind emit may clean the twin
   mid-describe) and ships AFTER (local truth leads the mirror);
   lenient + counted; untapped worlds pay one property read.
-- persistence/record_version.py - RecordVersion (static authority, CURRENT "5.0.0" since 0.2.8273, key
+- persistence/record_version.py - RecordVersion (static authority, CURRENT "5.1.0" since 0.2.8322 - "5.0.0" at
+  0.2.8273, the patch "5.0.1" at 0.2.8302 (#327), the minor "5.1.0" with #351's retention keys; corrected
+  2026-12-06, it read "5.0.0" since 0.2.8273 - key
   "record_version"): stamps to_cached_item, capture_formation_record, and tap envelopes; check_readable refuses
   NEWER-major artifacts and, since 0.2.8273, majors below `OLDEST_READABLE_MAJOR` (5) at from_cached_item (covers
   cache + external reloads) and load_formation_record; absent stamps read "0.0.0" (pre-versioning = oldest,
@@ -13484,7 +13679,7 @@ payloads are byte-compatible supersets (the "admission" key is additive).
 - Restore: crystal_loader_system/graft_runner.py - GraftRunner
   (single-use, Cleanable): RecordVersion gate + graft_kind refusal ->
   unconjured-host refusal (public `Spellbook.conduit` accessor,
-  `src/melder/aether/spellbook/spellbook.py:8741`) -> per-member overlap rule via
+  `src/melder/aether/spellbook/spellbook.py:8773`, remeasured 2026-12-06) -> per-member overlap rule via
   `host_frame.find_index_for_spell`
   (`src/melder/aether/aetheric_frame/aetheric_frame.py:943`; resident member
   REFUSES by default;
@@ -13715,7 +13910,8 @@ Every promoted FACT in this document traces to source. The C3 catalog cites its 
 is the consolidated list of every source file the document cites - the C1 Code Map's core set among them - and the
 tests read for it.
 
-Primary source files (293, all resolved 2026-11-22T16:11:43Z):
+Primary source files (294, all resolved 2026-12-06T11:09:51Z; 293 resolved 2026-11-22T16:11:43Z, and
+`src/melder/utilities/helpers/ulid_factory.py` joined on 2026-12-06):
 
 - `src/melder/__architecture__.py`
 - `src/melder/__components__.py`
@@ -14005,6 +14201,7 @@ Primary source files (293, all resolved 2026-11-22T16:11:43Z):
 - `src/melder/utilities/helpers/general_helpers.py`
 - `src/melder/utilities/helpers/init_helpers.py`
 - `src/melder/utilities/helpers/signature_reflection.py`
+- `src/melder/utilities/helpers/ulid_factory.py`
 - `src/melder/utilities/logger/safe_logger.py`
 - `src/melder/utilities/synchronization/creation_gate.py`
 - `src/melder/utilities/synchronization/creation_gate_controller.py`
@@ -14032,6 +14229,32 @@ Companion documents:
   component and code-description patches are inputs to this document while a lane is open.
 
 ## Context / Handoff Summary
+2026-12-06 the elastic pool's retention becomes bind options, and three small fixes (0.2.8319-0.2.8322; GitHub #354,
+#355, #353 and #351, the owner's decisions of 2026-12-06; patch elastic_retention_and_small_fixes_2026_12_06). What
+component contracts changed: ConduitWard and Contracts - a lesser's ward pops its conduit from its parent ward's
+`_lesser_conduits` in `cleanup()` before it deletes the parent pointer, catching nothing, and
+`cleanup_all_lesser_conduits` walks a snapshot (#354, 0.2.8319); Conduit Runtime - a lesser torn down for good is no
+longer answered by `Aether.get_conduit_by_id`, and `bind` / `bind_inactive` forward the five new options; Logging
+and Initialization Helpers - `new_ulid()` encodes 13 character pairs from the interned `_CROCKFORD32_PAIRS` table,
+byte for byte the old string (#355, 0.2.8320), and `src/melder/utilities/helpers/ulid_factory.py` joins its key files
+and the core map; Public API and Runtime Guardrails, and Packaged Hardcopy Documents And Public Helper Exports -
+`Pack` and `Package` leave the root with their module (#353, 0.2.8321, Breaking); Binding Pipeline, Spellbook Core,
+Managed Spell Pools and the Crystallizer - an elastic binding's five retention settings: Bind validates them
+(`_normalize_elastic_retention`), the Spell and its binding manifest keep them (a line hashed only when set, so an
+unset binding keeps its hash), `scan_bind` (33 reserved keys) and `SpellBinder` carry them, the pool sizes from them
+at construction and rebind (`_retention_for`), and the crystal records the set ones, record 5.1.0 (#351, 0.2.8322).
+The subcomponents Registration Refusal (the manifest's `Package` entry; the enforcement line remeasured), Scan-Bind
+Module Scanner (its signature, which named no managed option until now), Aether Conduit Lookups, Lesser Conduit
+Creation and SpellCrystal Manifest follow; three flows carry the changes (the id lookup, the module scan, a lesser's
+hard teardown as step 7 of its creation flow); the code map remeasures thirteen files and adds the ULID module; the
+inventory drops package.py (utilities 45); the Promoted Patch Detail's RecordVersion line, which still read CURRENT
+"5.0.0", is corrected; and every numeric citation into conduit_ward.py, conduit.py, bind.py and spellbook.py past
+the edits is remapped line by line. Two pre-implementation statements of the patch, corrected there since, are not
+carried over: `Bind.spell_id_inspector` takes the target alone and checks none of the options, and the ward's pop
+tolerates no missing parent ward because none can occur. The internal-bind manifest lists 636 entries after the
+asset rebuild that dropped `Package` (measured 2026-12-06). No test was run by this documentation pass. Where to
+start: Component: Binding Pipeline (Bind, Spell, SpellIndex).
+
 2026-11-30 one route retires a spell (0.2.8318; TASK-2026-11-23-frame_link_and_staged_gate, GitHub #343, items
 C1-C3 of #209; the owner's decisions of 2026-11-30; patch spell_cleanup_route_2026_11_30). What component contracts
 changed: Spellbook Core - `cleanup_spell` is the Book's way in, re-checks a torn-down Book under its lock and, before

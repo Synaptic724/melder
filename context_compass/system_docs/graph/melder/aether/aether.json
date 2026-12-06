@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aether.py",
- "source_sha256": "bb90d591f6c6757734a62c427afee4b928c7d0d8ddcef619af3ae4a32bdd4c94",
+ "source_sha256": "bf1dba5ed1eba2fc013686b69c098f745cd5332c48293dc22f9a84b9d92b2843",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aether": {
@@ -77,14 +77,14 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "16efc2f8328fbe1621afd21dc3e9268f2d27c5601bc6678fcd08c57623d154db",
+   "span_sha256": "06f811b23960e95a0cb922129a31f964bb0ead3817670445a72bbb0e6adf3de3",
    "role": "Global Melder substrate root.",
    "responsibilities": [
     "owns frames and frame registries",
     "hosts hidden support roots",
     "binds frame configuration",
     "registers conduits and spell lineage state",
-    "answers frame-scoped conduit lookups: root maps (*_root_*), the frame Cloud's named scopes (get_conduit_by_name) and every live conduit via root-ward lineage snapshots (get_conduit_by_id)",
+    "answers frame-scoped conduit lookups: root maps (*_root_*), the frame Cloud's named scopes (get_conduit_by_name) and every live conduit via root-ward lineage snapshots (get_conduit_by_id), which never answer a pooled lesser or, since 0.2.8319 (#354), one torn down with permanent_cleanup(): both have left their parent's lesser registry",
     "answers non-creating frame lookups (find_frame, get_frame, list_frame_names)",
     "seals the spell-id regime at the first frame and refuses configure/activate of a configuration with a different process_wide_unique_spell_ids while frames exist",
     "reports the spell-id regime in force (process_wide_unique_spell_ids, lock-free): the sealed value once a frame exists, else the installed configuration's, else True",

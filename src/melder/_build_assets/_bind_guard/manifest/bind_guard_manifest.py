@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8318"
-SOURCE_SHA256 = "610d29563418a65058a957fa70118f410f1089205878d9f68569797dff0d4d44"
-ENTRY_COUNT = 637
+BUILT_FOR_VERSION = "0.2.8322"
+SOURCE_SHA256 = "8810ba3fb5e448597eb5c74e2cdd4f0e15e503a442dd9a7a71f3a3b63ddaf5f8"
+ENTRY_COUNT = 636
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -637,7 +637,6 @@ ENTRIES = (
     ('melder.utilities.helpers.general_helpers', 'SpellInputUtils'),
     ('melder.utilities.helpers.id_builder', 'IDBuilder'),
     ('melder.utilities.helpers.init_helpers', 'InitHelpers'),
-    ('melder.utilities.helpers.package', 'Package'),
     ('melder.utilities.helpers.signature_reflection', 'SignatureReflection'),
     ('melder.utilities.helpers.ulid_factory', 'ULID_Factory'),
     ('melder.utilities.interfaces.ichannellogger', 'IChannelLogger'),

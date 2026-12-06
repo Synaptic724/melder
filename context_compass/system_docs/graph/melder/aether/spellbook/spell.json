@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell.py",
- "source_sha256": "931dfcc031c3f5b205250d749b9a04011802c9165107de640afe85b2c063100a",
+ "source_sha256": "8f357a72d0816daf709e34ce0b39cd8623f9a736ba9a2f1ea77b4735def7fe4d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell": {
@@ -40,9 +40,14 @@
     "is_lambda_spell",
     "is_method_spell",
     "key",
+    "managed_spell_baseline_idle",
+    "managed_spell_decay_interval_seconds",
+    "managed_spell_decay_percent_per_interval",
     "managed_spell_limit",
     "managed_spell_mode",
     "managed_spell_reset_methods",
+    "managed_spell_settle_time_seconds",
+    "managed_spell_stretch_percent",
     "managed_spell_timeout_seconds",
     "mutation_override",
     "owner_conduit_info",
@@ -56,11 +61,11 @@
     "validation_result_phase6"
    ],
    "shape": {
-    "method_count": 40,
+    "method_count": 45,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "5015edf65e97a92a7fc0023644b330c864eac7d5d035594444ee15792fc42869",
+   "span_sha256": "7443c6c5badbf790b971801faa0a7c4b99c8b6a7f46611d77f059420e75fa2f5",
    "role": "Canonical bound spell runtime record.",
    "responsibilities": [
     "wraps one bound target with lineage, lifecycle, and permission policy",
@@ -72,7 +77,7 @@
     "keeps a borrowed spell-index CreationGate under dynamic ownership and the cause of its last failed context build",
     "carries the binding's spellframe_kind and implemented_protocols (the Protocol it was checked against, else ()) as identity data that survives cleanup (0.2.8222)",
     "on a direct cleanup enters the spell-cleanup route (Spellbook.cleanup_spell, since 0.2.8318) outside its own lock, serialized per spell by a removal lock nothing else takes, so Book teardown and conjure, which take its lock under the Book lock, never wait on it (_direct_removal_route, 0.2.8233)",
-    "retains a managed binding's normalized options read-only per version (managed_spell_mode, limit, timeout, reset methods; None, None, None and () on other existences) and, when an owner stamp carries a store, ensures the version's pool there (_add_owned_conduit -> Creations.ensure_managed_quantity, 0.2.8242-0.2.8243)",
+    "retains a managed binding's normalized options read-only per version (managed_spell_mode, limit, timeout, reset methods; None, None, None and () on other existences) and, since 0.2.8322 (#351), the elastic pool's five retention settings (managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds, managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds: None where the binding left one to the pool's default, always None outside elastic), all deleted at cleanup; when an owner stamp carries a store, ensures the version's pool there (_add_owned_conduit -> Creations.ensure_managed_quantity, 0.2.8242-0.2.8243)",
     "a direct cleanup raises what Spellbook.cleanup_spell raises - an automatic frame or one that refuses binding, the active version of an index that also holds parked versions, another disposal of it running - and leaves the spell as it was; a parked version is disposed (0.2.8256; the route's texts since 0.2.8318)",
     "saves its Book's cache on request (emit_cache_file -> bool): False when caching is off, nothing was staged since the last save or the operating system refused the save, which no longer raises (0.2.8266)",
     "carries its store key, store_key = <spell_id>:<binding_hash>, built right after the binding manifest and kept after cleanup: the key every Creations store files this version's objects, disposal record and build guard under, so two bindings of one class never share a slot and a class bound again the same way files where it did (0.2.8274)",
@@ -96,7 +101,12 @@
     "_managed_spell_mode",
     "_managed_spell_limit",
     "_managed_spell_timeout_seconds",
-    "_managed_spell_reset_methods"
+    "_managed_spell_reset_methods",
+    "_managed_spell_baseline_idle",
+    "_managed_spell_stretch_percent",
+    "_managed_spell_settle_time_seconds",
+    "_managed_spell_decay_percent_per_interval",
+    "_managed_spell_decay_interval_seconds"
    ],
    "phases": [
     "init",
@@ -104,7 +114,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "5015edf65e97a92a7fc0023644b330c864eac7d5d035594444ee15792fc42869"
+   "semantics_authored_against": "7443c6c5badbf790b971801faa0a7c4b99c8b6a7f46611d77f059420e75fa2f5"
   }
  },
  "edges_out": [

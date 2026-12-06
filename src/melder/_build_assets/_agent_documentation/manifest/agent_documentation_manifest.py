@@ -19,11 +19,11 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8318"
-SOURCE_SHA256 = "610d29563418a65058a957fa70118f410f1089205878d9f68569797dff0d4d44"
+BUILT_FOR_VERSION = "0.2.8322"
+SOURCE_SHA256 = "8810ba3fb5e448597eb5c74e2cdd4f0e15e503a442dd9a7a71f3a3b63ddaf5f8"
 MARKED_COUNT = 476
 EXEMPT_COUNT = 142
-PENDING_COUNT = 19
+PENDING_COUNT = 18
 
 AGENT_METADATA = {
     ('melder.aether.aether', 'Aether'): ('public', 'access: public. The global singleton root. `Aether()` returns the process-wide instance and boots the hidden substrate (utility system, Crystallizer, Nexus, LoadGate). Creates ZERO frames - the first Spellbook births the frame it names. Use create_configuration()/configure()/activate() for root logger policy, attach_logger(...) to install one directly.'),
@@ -665,7 +665,6 @@ PENDING = (
     ('melder.utilities.helpers.class_surface_ast_describer', 'ClassMemberDescription'),
     ('melder.utilities.helpers.class_surface_ast_describer', 'ClassSurfaceDescription'),
     ('melder.utilities.helpers.class_surface_ast_describer', 'InheritedAgentPurposeDescription'),
-    ('melder.utilities.helpers.package', 'Package'),
     ('melder.utilities.helpers.signature_reflection', 'SignatureReflection'),
     ('melder.utilities.interfaces.ichannellogger', 'IChannelLogger'),
     ('melder.utilities.interfaces.icleanable', 'ICleanable'),
@@ -1179,7 +1178,6 @@ CLASS_BASES = {
     ('melder.utilities.helpers.class_surface_ast_describer', 'ClassMemberDescription'): ('TypedDict',),
     ('melder.utilities.helpers.class_surface_ast_describer', 'ClassSurfaceDescription'): ('TypedDict',),
     ('melder.utilities.helpers.class_surface_ast_describer', 'InheritedAgentPurposeDescription'): ('TypedDict',),
-    ('melder.utilities.helpers.package', 'Package'): ('Cleanable',),
     ('melder.utilities.interfaces.ichannellogger', 'IChannelLogger'): ('Protocol',),
     ('melder.utilities.interfaces.icleanable', 'ICleanable'): ('Protocol',),
     ('melder.utilities.logger.safe_logger', 'SafeLogger'): ('Cleanable',),

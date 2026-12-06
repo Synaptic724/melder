@@ -773,6 +773,12 @@ Choose the mode at bind:
 | `limited_quantity` | All objects alive, idle plus leased; required | Builds below the limit, otherwise raises `md.ManagedSpellExhaustedError` |
 | `queue` | All objects alive, idle plus leased; required | Builds below the limit, otherwise waits up to the required `managed_spell_timeout_seconds`, then raises `md.ManagedSpellExhaustedError` |
 
+An `elastic` pool's floor, headroom, pressure window and decay pace are bind
+options too (`managed_spell_baseline_idle`, `managed_spell_stretch_percent`,
+`managed_spell_settle_time_seconds`, `managed_spell_decay_percent_per_interval`,
+`managed_spell_decay_interval_seconds`); each defaults to the pool's current value.
+See [Tune an elastic pool](https://github.com/Synaptic724/melder/blob/prod/docs/intermediate/managed-spells.md#tune-an-elastic-pool).
+
 **Queue and limited quantity share the same allocation and reuse rules.** Both
 start empty, build on demand below the limit, and reuse returned idle objects.
 They differ when nothing is idle and every place is occupied: `limited_quantity`

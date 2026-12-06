@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 989620663c7d765ec8478f8d9dbd5cd52e04266e796f30bd915acb2de346b893
+SOURCE FINGERPRINT: b15646f4be2e1fc78bfb7b4a6872a8b5842904f236a89ba1ae25ea171c3799c0
 FILE COUNT: 426
 
 ================================================================================
@@ -9086,7 +9086,7 @@ END FILE: NOTICE
 ================================================================================
 ================================================================================
 BEGIN FILE: README.md
-CONTENT SHA256: 9f52e07fdae7e8cd2f595c44d7ddb638f9a30d86c4455dd266683514cbc81fe1
+CONTENT SHA256: 065153c7ab80876459f700a66f17dddc4baee37818e26ad21a18fffba920b31c
 SOURCE ENCODING: utf-8
 ================================================================================
 <div align="center">
@@ -9863,6 +9863,12 @@ Choose the mode at bind:
 | `elastic` (default) | Idle objects kept, 256 by default | Builds another; trims extras on return as demand falls |
 | `limited_quantity` | All objects alive, idle plus leased; required | Builds below the limit, otherwise raises `md.ManagedSpellExhaustedError` |
 | `queue` | All objects alive, idle plus leased; required | Builds below the limit, otherwise waits up to the required `managed_spell_timeout_seconds`, then raises `md.ManagedSpellExhaustedError` |
+
+An `elastic` pool's floor, headroom, pressure window and decay pace are bind
+options too (`managed_spell_baseline_idle`, `managed_spell_stretch_percent`,
+`managed_spell_settle_time_seconds`, `managed_spell_decay_percent_per_interval`,
+`managed_spell_decay_interval_seconds`); each defaults to the pool's current value.
+See [Tune an elastic pool](https://github.com/Synaptic724/melder/blob/prod/docs/intermediate/managed-spells.md#tune-an-elastic-pool).
 
 **Queue and limited quantity share the same allocation and reuse rules.** Both
 start empty, build on demand below the limit, and reuse returned idle objects.
@@ -34423,7 +34429,7 @@ END FILE: agents.md
 ================================================================================
 ================================================================================
 BEGIN FILE: agents/MELDER_AGENT_OPERATIONS.md
-CONTENT SHA256: 7d95c0c1fc126d8d713b1b2231b656d9a45db8460ea87ff428bceb0a38396c58
+CONTENT SHA256: c010b4594343c7954e09347aa1098bea6931dd94fddb98dcb42a49d755aa4a08
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder — Agent Operating Cheat Sheet
@@ -34569,7 +34575,7 @@ finally:
 | `unique_per_conduit_lineage` | Shared within the lineage tree | A child is not necessarily isolated from its root's state. |
 | `unique_per_spell_space` | One per SpellSpace | Resolve through the Space, not an ordinary Conduit door. |
 | `unique_per_conduit_cluster` | Shared cluster store | Needs dynamic cluster setup, links, and an elected leader. |
-| `managed_spell_quantity` | Leased from a per-version pool its owning root keeps | Classes only. `root.managed_spell_meld(...)` returns a lease whose `with` block gives the object back; otherwise return it with `md.ReleaseManagedSpell().release(obj)`. Bind options: `managed_spell_mode` (elastic, limited_quantity, queue), `managed_spell_limit`, `managed_spell_timeout_seconds`, `managed_spell_reset_methods`. |
+| `managed_spell_quantity` | Leased from a per-version pool its owning root keeps | Classes only. `root.managed_spell_meld(...)` returns a lease whose `with` block gives the object back; otherwise return it with `md.ReleaseManagedSpell().release(obj)`. Bind options: `managed_spell_mode` (elastic, limited_quantity, queue), `managed_spell_limit`, `managed_spell_timeout_seconds`, `managed_spell_reset_methods`; for elastic only, the pool's tuning: `managed_spell_baseline_idle`, `managed_spell_stretch_percent`, `managed_spell_settle_time_seconds`, `managed_spell_decay_percent_per_interval`, `managed_spell_decay_interval_seconds`. |
 
 **Scope recipes** — assume `root` already exists and the relevant definitions are registered:
 
@@ -72280,7 +72286,7 @@ END FILE: docs/advanced/workstation.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/api.toml
-CONTENT SHA256: ded23bcc6ac53bf4513e83c1c6e9ecded5ab33f3465cc29db8fd0e1421bf8f4c
+CONTENT SHA256: 08086044f8bd99271702a75e8a9f7d951e4c01405c9c044539193769147619bf
 SOURCE ENCODING: utf-8
 ================================================================================
 schema_version = 1
@@ -72332,7 +72338,7 @@ exports = ["MutationResearch", "MutationResearchConfiguration", "MutationResearc
 id = "helpers"
 title = "Public helpers"
 guide = "expert/self-documents"
-exports = ["ProtocolCrafter", "Cleanable", "Pack", "Package", "ULID_Factory", "new_ulid"]
+exports = ["ProtocolCrafter", "Cleanable", "ULID_Factory", "new_ulid"]
 
 [[group]]
 id = "errors"
@@ -74723,7 +74729,7 @@ END FILE: docs/intermediate/index.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/managed-spells.md
-CONTENT SHA256: 953a469a5965ca8602b6f8b888b22708ea482c469b45fb84a17faf77d0efa312
+CONTENT SHA256: eb9fb0b92d98c29f3ab30edafa29b64f827705695a61b8a84185dc5018fa1b30
 SOURCE ENCODING: utf-8
 ================================================================================
 ---
@@ -74816,6 +74822,61 @@ Run [Managed spell elastic pool](../examples/intermediate/42-managed-spell-elast
 [Managed spell limited quantity](../examples/intermediate/43-managed-spell-limited-quantity.md)
 and [Managed spell queue](../examples/intermediate/44-managed-spell-queue.md) to see each
 mode at its limit.
+
+## Tune an elastic pool
+
+An elastic pool keeps what demand needed and lets it go when demand falls. Between a
+floor and `managed_spell_limit` it follows the idle objects it sees: while a meld has
+built an object recently - the pool is *under pressure* - a release that leaves more
+objects idle raises the pool's target to keep them; once no meld has built one for the
+settle time, the target falls back toward the floor a step at a time, and the next
+releases destroy the oldest idle objects above it. Five bind options tune this, for an
+`elastic` binding only:
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `managed_spell_baseline_idle` | idle objects the pool always keeps, from 0 to the limit | the smaller of 20 and the limit |
+| `managed_spell_stretch_percent` | headroom, in percent of the idle count, added when the target rises | 0 |
+| `managed_spell_settle_time_seconds` | seconds after the last build that the pool counts as under pressure | 1800 |
+| `managed_spell_decay_percent_per_interval` | percent of the raised target removed per decay step, from 0 to 100 | 10 |
+| `managed_spell_decay_interval_seconds` | seconds between decay steps once the pool has settled | 600 |
+
+```python
+book.bind(
+    spell=RenderBuffer,
+    existence=md.Existence.managed_spell_quantity,
+    managed_spell_limit=64,                       # never keep more than 64 idle
+    managed_spell_baseline_idle=4,                # always keep 4
+    managed_spell_settle_time_seconds=30,         # 30 seconds without a build ...
+    managed_spell_decay_percent_per_interval=50,
+    managed_spell_decay_interval_seconds=5,       # ... then halve the surplus every 5 seconds
+    disposal_method_names=["free"],
+)
+```
+
+`SpellBinder.as_managed_spell_quantity` takes them as `baseline_idle`,
+`stretch_percent`, `settle_time_seconds`, `decay_percent_per_interval` and
+`decay_interval_seconds`, and `scan_bind` under their bind names. Leave one out and the
+pool keeps its default: a binding that sets none behaves exactly as an elastic pool did
+before these options existed.
+
+- A baseline equal to the limit is a fixed pool: a release above it destroys the oldest
+  idle object, and the timing options have nothing to act on.
+- A settle time of 0 keeps no burst: every release above the baseline destroys the
+  oldest idle object.
+- A baseline of 0 lets a quiet pool give every object back.
+
+The pool reads the clock only when a release leaves more objects idle than the baseline.
+There is no timer thread, so a pool that sees no release keeps what it holds. The
+snapshot `describe()` returns shows the values a pool runs with (`baseline_idle`,
+`stretch_percent`, `settle_time_seconds`, `decay_percent_per_interval` and
+`decay_interval_seconds`).
+
+Bind refuses these options on `limited_quantity` and `queue`, which keep every idle
+object up to their limit and never stretch or decay, and on any other existence. It
+also refuses a bool or a value that is not a number, a baseline above the limit, a
+negative stretch, a decay percent outside 0-100, a negative or non-finite settle time,
+and a decay interval that is not a positive finite number.
 
 ## Lease objects
 
@@ -74920,8 +74981,8 @@ spell space refuses to purge one (see [spell spaces and scopes](scopes.md)).
 
 ## Change settings or move a pool
 
-A managed spell's mode, limit, queue timeout and reset methods are settings, not part
-of its spell_id. In a [dynamic world](dynamic-linking.md), change them with
+A managed spell's mode, limit, queue timeout, reset methods and elastic tuning options
+are settings, not part of its spell_id. In a [dynamic world](dynamic-linking.md), change them with
 `cleanup_spell` and a new `bind`: the spell_id stays the same and so does the pool,
 and every object alive stays alive and counted under the new settings.
 
@@ -82498,10 +82559,10 @@ END FILE: release_docs/0.2.8310.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 48edbf1db65fcd802567e7a5351b37f6348ed1cda89c581c98901ab5d4f22e7c
+CONTENT SHA256: 04cc2abc23882da66b69319614578dfaf5690b9de4ec06eef0c26a02a0b70840
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8318
+# Melder 0.2.8322
 
 **Unreleased**
 
@@ -82727,6 +82788,82 @@ Unchanged: a Book's and a root's teardown; `purge`; the objects already built fr
 their holders until they are purged or their scope ends; the index moves and the notch; a late bind that its commit
 refuses, which is still undone by its own steps.
 
+## A lesser conduit torn down for good is no longer found by id
+
+`Aether().get_conduit_by_id(lesser_id)` kept answering a lesser conduit torn down with `permanent_cleanup()` while its
+parent lived, handing back the cleaned conduit, and a parent that retired many lessers this way kept every cleaned one
+until the parent itself ended (GitHub issue #354). A lesser torn down for good now leaves its parent's registry, as a
+lesser returned to its pool already did, so the lookup raises its `ValueError` "Conduit with id '<id>' not found in
+frame '<frame>'. ..." and the parent keeps nothing of it.
+
+```python
+lesser = root.create_lesser_conduit()
+lesser_id = lesser.id
+lesser.permanent_cleanup()
+md.Aether().get_conduit_by_id(lesser_id)   # ValueError: Conduit with id '...' not found in frame 'default'. ...
+```
+
+Unchanged: a lesser returned to its pool, its siblings and its parent, and `Conduit.cleanup_lesser_conduits()`, which
+still tears down every child.
+
+## `new_ulid()` costs about half as much
+
+`md.new_ulid()` and `ULID_Factory.new_ulid()` build the same 26-character strings - the same characters for the same
+clock reading and random bytes - by looking up two characters at a time from a table built at import, instead of one
+character at a time (GitHub issue #355). Measured per call on free-threaded CPython 3.14 with the GIL off, against
+0.2.8318: 3,179 -> 1,162 ns on one thread, 2,609 -> 1,126 ns on two, 1,292 -> 600 ns on four and 658 -> 332 ns on eight.
+The table costs about 0.2 ms at import.
+
+## `Pack` and `Package` leave Melder
+
+**Breaking change:** `Pack`, `Package` and the module `melder.utilities.helpers.package` are removed (GitHub issue
+#353). `from melder import Pack, Package` raises `ImportError`, and importing the module raises `ModuleNotFoundError`.
+Nothing in Melder used them. To bind arguments to a callable, use `functools.partial` or a plain function or lambda:
+
+```python
+import functools
+
+send = functools.partial(notifier.send, channel="ops")   # was Package(notifier.send, channel="ops")
+send("deploy finished")
+```
+
+A chain composed with `|` becomes a small function that calls each step in turn.
+
+## An elastic managed pool can be tuned per binding
+
+An `elastic` managed spell's pool kept a fixed retention: a floor of the smaller of 20 and the limit, no headroom, a
+30-minute pressure window and a 10% decay every 10 minutes. Five keyword-only bind options now set them per binding
+(GitHub issue #351), on `Spellbook.bind` and `bind_inactive`, the conduit facades, `scan_bind` and
+`SpellBinder.as_managed_spell_quantity` (as `baseline_idle`, `stretch_percent`, `settle_time_seconds`,
+`decay_percent_per_interval` and `decay_interval_seconds`):
+
+- `managed_spell_baseline_idle` - idle objects the pool always keeps, from 0 to the limit;
+- `managed_spell_stretch_percent` - headroom, in percent of the idle count, added when the pool's target rises;
+- `managed_spell_settle_time_seconds` - how long after the last build the pool counts as under pressure;
+- `managed_spell_decay_percent_per_interval` - the percent of the raised target removed per decay step, 0 to 100;
+- `managed_spell_decay_interval_seconds` - the seconds between decay steps once the pool has settled.
+
+```python
+book.bind(
+    spell=RenderBuffer,
+    existence=md.Existence.managed_spell_quantity,
+    managed_spell_limit=64,
+    managed_spell_baseline_idle=4,
+    managed_spell_settle_time_seconds=30,
+    managed_spell_decay_percent_per_interval=50,
+    managed_spell_decay_interval_seconds=5,
+)
+```
+
+Each option left out keeps its default, so a binding that sets none behaves as before and keeps its binding hash: no
+creation cache goes cold and no record changes. The options are settings of the binding, never part of the spell_id:
+change them as other managed settings change, with `cleanup_spell` and a new `bind`, which keeps the spell's pool and
+every object in it. Bind refuses them before anything is registered on `limited_quantity` and `queue` (which keep
+every idle object up to their limit) and on any other existence, with `ValueError`, and refuses a bool or a value of
+another type with `TypeError` and a value out of range with `ValueError`, each message naming the option and its
+range. A pool's `describe()` shows the values it runs with. Crystallizer records carry the options and restore and
+graft bind with them; records are stamped 5.1.0, and a record written before replays with every option unset.
+
 ## Packaging and documentation
 
 The codegen profile docstrings and `docs/expert/codegen.md` now state what a profile enforces on room code: its
@@ -82763,7 +82900,17 @@ and the Spellbook steps that retire a version describe the one cleanup route, th
 that follow their index. The agent guide (`agents/MELDER_AGENT_OPERATIONS.md`) says how to retire a spell. The source
 and test maps, their indexes and the source graph describe the change (GitHub issue #343).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8318.
+`ConduitWard.cleanup`, `cleanup_all_lesser_conduits` and `Aether.get_conduit_by_id` describe the lesser that leaves
+its parent's registry (GitHub issue #354), and `new_ulid` describes its pair encoding (GitHub issue #355).
+`docs/api.toml` no longer lists `Pack` and `Package`, and the internal-bind guard manifest holds 636 entries (637 at
+0.2.8318): `Package` left with its module (GitHub issue #353). The docstrings of `Spellbook.bind` and
+`bind_inactive`, the conduit facades, `SpellBinder.as_managed_spell_quantity`, `scan_bind`, `Spell`,
+`BindingManifest`, `ManagedSpellMode`, `ManagedSpellQuantity`, `SpellCrystal` and `RecordVersion` describe the
+elastic options; `docs/intermediate/managed-spells.md` gains a section on tuning an elastic pool, and the README and
+the agent guide (`agents/MELDER_AGENT_OPERATIONS.md`) list the options (GitHub issue #351). The source and test maps,
+their indexes and the source graph describe all four changes.
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8322.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

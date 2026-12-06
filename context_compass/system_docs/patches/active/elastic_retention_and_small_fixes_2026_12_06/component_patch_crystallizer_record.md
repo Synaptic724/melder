@@ -21,8 +21,10 @@
 
 ## Interface Deltas
 - Inputs: none.
-- Outputs: a managed crystal's `describe()` payload gains five keys (None when unset); `managed_spell_options()`
-  returns them; `managed_bind_options()` passes the five set ones.
+- Outputs: a managed crystal's `describe()` payload gains each of the five keys the binding set (an unset one is
+  not written, so a payload that sets none is the one 5.0 wrote); `managed_spell_options` returns all five (None
+  when unset); `managed_bind_options()` passes all five, None where the payload lacks one (corrected 2026-12-06
+  at implementation: this said every key is written and only the set ones are passed).
 - Error semantics: none new.
 
 ## State and Lifecycle Deltas

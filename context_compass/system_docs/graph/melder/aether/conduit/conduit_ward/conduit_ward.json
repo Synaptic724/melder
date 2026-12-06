@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/conduit_ward.py",
- "source_sha256": "ccc0cdba73f5d5b5d84e713081f3354d929372aaa4c7c198dc2626b1feeff99e",
+ "source_sha256": "4f794d387ef494335f325559bd579158d7ea88d44d94908e8a2462a0f1bfa205",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.conduit_ward": {
@@ -43,7 +43,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "7a8b63786339f3a52585d47933f2e11965ff2ae55e9c203e875a6a33fae03d04",
+   "span_sha256": "c0e1a2f56ef6b5a5fc6eba394d7ab3300ab6a56480495256b8bc107aa60128b5",
    "role": "Contract and lineage graph manager for a conduit.",
    "responsibilities": [
     "manages peer contracts",
@@ -52,13 +52,14 @@
     "applies policy to link creation and severing",
     "updates contracted spell visibility",
     "retains a descendant that could not finish its pool return and prevents ancestor pooling; a child that finished but raised disposal failures is returned to the pooling parent",
-    "resolves attached lessers by id over per-level dict.copy() snapshots of its child map, skipping children whose ward was torn down",
+    "resolves attached lessers by id over per-level dict.copy() snapshots of its child map, skipping children whose ward was torn down; a pooled shell and, since 0.2.8319, a lesser torn down for good have left the map, so neither is found",
     "raises its lesser children's disposal failures after finishing its own teardown",
     "walks its contract registry under its own lock when it tells index-link borrowers about the owner's notch, member moves and index destroy, so a concurrent link or sever waits (0.2.8231)",
     "reads and writes a contract's detail maps under that contract's lock, answers contract reads by key first and resolves contract listings through the Book's id maps without taking the conduit lock (0.2.8231)",
     "grants one version per add_spell_to_contract - the borrower's copy active while that version is the lineage's active member, parked by a notch away and active again on a notch back - while an index link follows the lineage to every new version (_emit_index_notch); every change of a borrower's active copy ends in the borrower Book's marking mutators (0.2.8250)",
     "resolves a grant's or release's spell_id exactly (_check_spell_id_and_spell), so a parked spell_id is granted or released as itself, and names each granted version's own Spell in the outbound half of a contract listing; the contract dependency walk and its preflight (_link_spell_dependencies, _preflight_contract_dependency_collisions) and the transfer's spell_id handle (_transfer_spell_ownership) take an explicit index step - the spell that owns the spell_id, then the spell its index has active in the owner's Book (0.2.8253)",
-    "releases a disposed version from every contract whose owner side holds its Detail - an index link's member Detail or a version grant, with the borrower's entry, active or parked, and its borrowed id - under its own lock, before the Book disposes it, and emits each changed contract's record afterwards (_emit_spell_disposed, 0.2.8261)"
+    "releases a disposed version from every contract whose owner side holds its Detail - an index link's member Detail or a version grant, with the borrower's entry, active or parked, and its borrowed id - under its own lock, before the Book disposes it, and emits each changed contract's record afterwards (_emit_spell_disposed, 0.2.8261)",
+    "takes its conduit out of its parent ward's _lesser_conduits in cleanup(), under its own lock, after its own children are cleaned and before _parent_conduit is deleted - pop with a default, so a child already detached is a no-op, and a root ward has no parent - so a lesser torn down for good leaves the registry as a pool return does; cleanup_all_lesser_conduits walks a list() snapshot because each child now removes itself while the walk runs (#354, 0.2.8319)"
    ],
    "owns_state": [
     "_contracts",

@@ -20,8 +20,10 @@
   still exist.
 
 ## Edge and Error Semantics
-- A parent whose ward was deleted (its teardown finished) leaves nothing to detach from: the missing attribute is
-  caught as `AttributeError` at that one read, as `_get_lesser_conduit` already does after hard teardown.
+- A parent deletes its ward only after that ward has cleaned every attached child, so the parent's ward is live
+  whenever an attached child is cleaned: the pop reads it directly and catches nothing (corrected 2026-12-06 at
+  implementation: this said a missing parent ward is caught as `AttributeError`; a child cleaned after its parent's
+  teardown already returned at `_cleaned`).
 - `dict.pop(key, None)`: a child already detached (pool return, upgrade, a racing parent clear) is a no-op.
 - A pool torn down between `ensure_managed_quantity`'s check and the rebind is left as it is (unchanged).
 

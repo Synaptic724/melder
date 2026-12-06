@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spellbook.py",
- "source_sha256": "f7babb13c61d86ee47ed5ba2e0e863611feaec9dba92dccaa42634239214247f",
+ "source_sha256": "be31bea68c4b418923965f87edf67d28119b8aef1076558f8010a142073abede",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spellbook": {
@@ -59,7 +59,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "e813ac164f1798325a16d223d347b969bb1607c5e0dcfb1f32ad87c7527da302",
+   "span_sha256": "05f5188ebdcffffdb15b54ab8be989d75b1bf21241998edd4b96fe22dc550cdc",
    "role": "Public binding, validation, and conjure surface.",
    "responsibilities": [
     "binds and scans spells into local and contracted lookup surfaces",
@@ -81,7 +81,7 @@
     "answers contracted-spell lookups by key - the active copy by spell_id, a parked copy through its index - before walking (0.2.8231)",
     "inspects objects holding its lock only for its own spells and asks the frames with no lock held, over a one-call copy of the frame's conduits (inspect_spell, 0.2.8232)",
     "re-checks under its lock a Book torn down while a removal waited for it - _cleanup_and_remove_spell (0.2.8233), cleanup_spell and _dispose_spell (0.2.8318): a spell the teardown cleaned returns, anything else raises the cleaned-Book RuntimeError",
-    "forwards a managed binding's four options through bind and bind_inactive to Bind, where they are validated (0.2.8242); they are the spell's settings, not part of its spell id (0.2.8254), and a parked managed version keeps its own",
+    "forwards a managed binding's options through bind and bind_inactive to Bind, where they are validated - the four of 0.2.8242 and, since 0.2.8322 (#351), the elastic pool's five retention settings; they are the spell's settings, not part of its spell id (0.2.8254), and a parked managed version keeps its own",
     "parks versions with bind_inactive, refusing before the hooks and any registration an index that is cleaned, owned by another Book (RuntimeError) or bound another way (SpellIndex.check_admits, ValueError; 2026-10-25): one parked after conjure is stamped by bind_inactive itself with the owner stamp an active bind uses, one parked before conjure by SpellbookCreationSystem.define_conduit_into_spells at conjure with the same stamp and nothing else (0.2.8248), so either melds after a notch",
     "marks the SpellContract consumers of a changed active contracted copy's key once its Book lock is released - an add, park, reactivation, removal or clear of an active copy; never a parked copy or a change before conjure (_mark_contract_dependents_dirty in the five contracted-map mutators, 0.2.8250)",
     "passes each selected version's binding key to register_index at bind and notch, and after a notch's registration marks everything downstream of the notched lineage (mark_dependents_for_revalidation, 0.2.8250)",
@@ -129,7 +129,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "e813ac164f1798325a16d223d347b969bb1607c5e0dcfb1f32ad87c7527da302"
+   "semantics_authored_against": "05f5188ebdcffffdb15b54ab8be989d75b1bf21241998edd4b96fe22dc550cdc"
   }
  },
  "edges_out": [

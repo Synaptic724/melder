@@ -39,8 +39,9 @@
 ## Failure Mode Deltas
 - Removed failure mode: a cleaned lesser answered by id; dead shells kept in a live parent.
 - Changed failure mode: none.
-- New failure mode: none (the parent ward gone because the parent finished its own teardown is tolerated: nothing
-  is left to detach from).
+- New failure mode: none (a parent's ward is deleted only after it cleaned every attached child, so no attached
+  child's cleanup meets a missing parent ward; corrected 2026-12-06 at implementation: this said such a ward is
+  tolerated).
 
 ## Dependency and Ordering Constraints
 1. The pop runs before `del self._parent_conduit` and under the child ward's lock, the lock `_detach_for_pool` pops

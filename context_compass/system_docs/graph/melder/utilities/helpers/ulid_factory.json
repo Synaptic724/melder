@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/helpers/ulid_factory.py",
- "source_sha256": "cdbc96bc0889f0d315a83b88d0df62b416c7b9281abe5f73362f107b25deea52",
+ "source_sha256": "6ac0c43a385ed285072aa6eb0c8eae19bda6eb23f358f500ad0630164b3e10f0",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.helpers.ulid_factory": {
@@ -14,10 +14,12 @@
    "role": "Minimal internal ULID generator replacing the external dependency.",
    "responsibilities": [
     "produce lexicographically sortable time-ordered ids",
-    "remove a third-party runtime dependency"
+    "remove a third-party runtime dependency",
+    "mint each id from the millisecond clock and os.urandom(10) as 13 lookups in _CROCKFORD32_PAIRS, an import-time tuple of the 1,024 interned Crockford character pairs, read straight from the 16 bytes with small-int arithmetic only - the string the per-character encoding gave, byte for byte, first character 0-7 (0.2.8320, #355)"
    ],
    "owns_state": [
-    "_CROCKFORD32"
+    "_CROCKFORD32",
+    "_CROCKFORD32_PAIRS"
    ],
    "phases": [
     "runtime"
@@ -29,7 +31,7 @@
    "label": "ULID_Factory",
    "kind": "class",
    "file": "src/melder/utilities/helpers/ulid_factory.py",
-   "lineno": 80,
+   "lineno": 111,
    "bases": [],
    "markers": [],
    "public_methods": [
@@ -68,6 +70,7 @@
   "datetime": "datetime.datetime",
   "timezone": "datetime.timezone",
   "os": "os",
+  "sys": "sys",
   "time": "time"
  },
  "collapse_candidate": {

@@ -141,7 +141,7 @@ finally:
 | `unique_per_conduit_lineage` | Shared within the lineage tree | A child is not necessarily isolated from its root's state. |
 | `unique_per_spell_space` | One per SpellSpace | Resolve through the Space, not an ordinary Conduit door. |
 | `unique_per_conduit_cluster` | Shared cluster store | Needs dynamic cluster setup, links, and an elected leader. |
-| `managed_spell_quantity` | Leased from a per-version pool its owning root keeps | Classes only. `root.managed_spell_meld(...)` returns a lease whose `with` block gives the object back; otherwise return it with `md.ReleaseManagedSpell().release(obj)`. Bind options: `managed_spell_mode` (elastic, limited_quantity, queue), `managed_spell_limit`, `managed_spell_timeout_seconds`, `managed_spell_reset_methods`. |
+| `managed_spell_quantity` | Leased from a per-version pool its owning root keeps | Classes only. `root.managed_spell_meld(...)` returns a lease whose `with` block gives the object back; otherwise return it with `md.ReleaseManagedSpell().release(obj)`. Bind options: `managed_spell_mode` (elastic, limited_quantity, queue), `managed_spell_limit`, `managed_spell_timeout_seconds`, `managed_spell_reset_methods`; for elastic only, the pool's tuning: `managed_spell_baseline_idle`, `managed_spell_stretch_percent`, `managed_spell_settle_time_seconds`, `managed_spell_decay_percent_per_interval`, `managed_spell_decay_interval_seconds`. |
 
 **Scope recipes** — assume `root` already exists and the relevant definitions are registered:
 

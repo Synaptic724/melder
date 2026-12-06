@@ -1,4 +1,4 @@
-# Melder 0.2.8318
+# Melder 0.2.8322
 
 **Unreleased**
 
@@ -224,6 +224,82 @@ Unchanged: a Book's and a root's teardown; `purge`; the objects already built fr
 their holders until they are purged or their scope ends; the index moves and the notch; a late bind that its commit
 refuses, which is still undone by its own steps.
 
+## A lesser conduit torn down for good is no longer found by id
+
+`Aether().get_conduit_by_id(lesser_id)` kept answering a lesser conduit torn down with `permanent_cleanup()` while its
+parent lived, handing back the cleaned conduit, and a parent that retired many lessers this way kept every cleaned one
+until the parent itself ended (GitHub issue #354). A lesser torn down for good now leaves its parent's registry, as a
+lesser returned to its pool already did, so the lookup raises its `ValueError` "Conduit with id '<id>' not found in
+frame '<frame>'. ..." and the parent keeps nothing of it.
+
+```python
+lesser = root.create_lesser_conduit()
+lesser_id = lesser.id
+lesser.permanent_cleanup()
+md.Aether().get_conduit_by_id(lesser_id)   # ValueError: Conduit with id '...' not found in frame 'default'. ...
+```
+
+Unchanged: a lesser returned to its pool, its siblings and its parent, and `Conduit.cleanup_lesser_conduits()`, which
+still tears down every child.
+
+## `new_ulid()` costs about half as much
+
+`md.new_ulid()` and `ULID_Factory.new_ulid()` build the same 26-character strings - the same characters for the same
+clock reading and random bytes - by looking up two characters at a time from a table built at import, instead of one
+character at a time (GitHub issue #355). Measured per call on free-threaded CPython 3.14 with the GIL off, against
+0.2.8318: 3,179 -> 1,162 ns on one thread, 2,609 -> 1,126 ns on two, 1,292 -> 600 ns on four and 658 -> 332 ns on eight.
+The table costs about 0.2 ms at import.
+
+## `Pack` and `Package` leave Melder
+
+**Breaking change:** `Pack`, `Package` and the module `melder.utilities.helpers.package` are removed (GitHub issue
+#353). `from melder import Pack, Package` raises `ImportError`, and importing the module raises `ModuleNotFoundError`.
+Nothing in Melder used them. To bind arguments to a callable, use `functools.partial` or a plain function or lambda:
+
+```python
+import functools
+
+send = functools.partial(notifier.send, channel="ops")   # was Package(notifier.send, channel="ops")
+send("deploy finished")
+```
+
+A chain composed with `|` becomes a small function that calls each step in turn.
+
+## An elastic managed pool can be tuned per binding
+
+An `elastic` managed spell's pool kept a fixed retention: a floor of the smaller of 20 and the limit, no headroom, a
+30-minute pressure window and a 10% decay every 10 minutes. Five keyword-only bind options now set them per binding
+(GitHub issue #351), on `Spellbook.bind` and `bind_inactive`, the conduit facades, `scan_bind` and
+`SpellBinder.as_managed_spell_quantity` (as `baseline_idle`, `stretch_percent`, `settle_time_seconds`,
+`decay_percent_per_interval` and `decay_interval_seconds`):
+
+- `managed_spell_baseline_idle` - idle objects the pool always keeps, from 0 to the limit;
+- `managed_spell_stretch_percent` - headroom, in percent of the idle count, added when the pool's target rises;
+- `managed_spell_settle_time_seconds` - how long after the last build the pool counts as under pressure;
+- `managed_spell_decay_percent_per_interval` - the percent of the raised target removed per decay step, 0 to 100;
+- `managed_spell_decay_interval_seconds` - the seconds between decay steps once the pool has settled.
+
+```python
+book.bind(
+    spell=RenderBuffer,
+    existence=md.Existence.managed_spell_quantity,
+    managed_spell_limit=64,
+    managed_spell_baseline_idle=4,
+    managed_spell_settle_time_seconds=30,
+    managed_spell_decay_percent_per_interval=50,
+    managed_spell_decay_interval_seconds=5,
+)
+```
+
+Each option left out keeps its default, so a binding that sets none behaves as before and keeps its binding hash: no
+creation cache goes cold and no record changes. The options are settings of the binding, never part of the spell_id:
+change them as other managed settings change, with `cleanup_spell` and a new `bind`, which keeps the spell's pool and
+every object in it. Bind refuses them before anything is registered on `limited_quantity` and `queue` (which keep
+every idle object up to their limit) and on any other existence, with `ValueError`, and refuses a bool or a value of
+another type with `TypeError` and a value out of range with `ValueError`, each message naming the option and its
+range. A pool's `describe()` shows the values it runs with. Crystallizer records carry the options and restore and
+graft bind with them; records are stamped 5.1.0, and a record written before replays with every option unset.
+
 ## Packaging and documentation
 
 The codegen profile docstrings and `docs/expert/codegen.md` now state what a profile enforces on room code: its
@@ -260,4 +336,14 @@ and the Spellbook steps that retire a version describe the one cleanup route, th
 that follow their index. The agent guide (`agents/MELDER_AGENT_OPERATIONS.md`) says how to retire a spell. The source
 and test maps, their indexes and the source graph describe the change (GitHub issue #343).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8318.
+`ConduitWard.cleanup`, `cleanup_all_lesser_conduits` and `Aether.get_conduit_by_id` describe the lesser that leaves
+its parent's registry (GitHub issue #354), and `new_ulid` describes its pair encoding (GitHub issue #355).
+`docs/api.toml` no longer lists `Pack` and `Package`, and the internal-bind guard manifest holds 636 entries (637 at
+0.2.8318): `Package` left with its module (GitHub issue #353). The docstrings of `Spellbook.bind` and
+`bind_inactive`, the conduit facades, `SpellBinder.as_managed_spell_quantity`, `scan_bind`, `Spell`,
+`BindingManifest`, `ManagedSpellMode`, `ManagedSpellQuantity`, `SpellCrystal` and `RecordVersion` describe the
+elastic options; `docs/intermediate/managed-spells.md` gains a section on tuning an elastic pool, and the README and
+the agent guide (`agents/MELDER_AGENT_OPERATIONS.md`) list the options (GitHub issue #351). The source and test maps,
+their indexes and the source graph describe all four changes.
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8322.

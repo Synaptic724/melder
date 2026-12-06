@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 84725268649697c34c66a8fa5e988c4507d484ad933671c147a7272d119c343e
-FILE COUNT: 590
+SOURCE FINGERPRINT: f80f3b0178dc9878201ff868dfe6ba1515d25a59987f7a3d12254e5a20100869
+FILE COUNT: 589
 
 ================================================================================
 BEGIN FILE: src/melder/__architecture__.py
@@ -270,7 +270,7 @@ END FILE: src/melder/__graph_network__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__init__.py
-CONTENT SHA256: cd330fbbdd22e76f3402351efe8e8845f30f1771a3895e9b8af8863585f5e730
+CONTENT SHA256: 72b32982b5e12ae99d73e8ec94f88eb4d3999aa3a204fdcdce8bb3d5b7c5ca29
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -420,9 +420,9 @@ from melder.utilities.ai_native_support_tools.protocol_crafter import ProtocolCr
 # ---- id generation ----
 from melder.utilities.helpers.ulid_factory import ULID_Factory, new_ulid
 
-# ---- shared base + callable wrapper (CommandOps consumes both) ----
+# ---- shared cleanup base. The callable wrapper `Pack`/`Package` left Melder at 0.2.8321 (GitHub #353): use
+# functools.partial or a plain callable. ----
 from melder.utilities.general_base.cleanable import Cleanable
-from melder.utilities.helpers.package import Pack, Package
 
 # ---- user-catchable error vocabulary (raised through public verbs) ----
 from melder.utilities.custom_exceptions.dead_reference_error import DeadReferenceError
@@ -514,8 +514,6 @@ __all__ = [
     "NexusConfiguration",
     "NexusConfigurationBuilder",
     "NexusFrameMode",
-    "Pack",
-    "Package",
     "Permissions",
     "PhaseExecutionError",
     "PhaseSchedulerError",
@@ -614,7 +612,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 93d6ee2e33a04079b5c4b60970517ffcbb7296f72009102a1f901e3b7636ae5d
+CONTENT SHA256: ef47f0bab74705436d2fe1f404ec1b52ee3e0a37dd48bb35b3b4bf2fed388ba2
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +626,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8318"
+__version__ = "0.2.8322"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -3692,7 +3690,7 @@ END FILE: src/melder/_build_assets/_system_documents/system_documents.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aether.py
-CONTENT SHA256: bb90d591f6c6757734a62c427afee4b928c7d0d8ddcef619af3ae4a32bdd4c94
+CONTENT SHA256: bf1dba5ed1eba2fc013686b69c098f745cd5332c48293dc22f9a84b9d92b2843
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -6014,7 +6012,8 @@ class Aether(Cleanable):
             - Reads snapshots, never live registries: a scope attached or returned while the lookup runs
               may or may not be found, and the lookup never fails because of it.
             - A lesser returned to its pool is detached from its parent and a cleaned scope leaves its
-              registry, so neither resolves.
+              registry, so neither resolves (a lesser torn down with `permanent_cleanup()` leaves its parent's
+              registry since 0.2.8319, GitHub #354; until then it stayed and was returned here, cleaned).
             - Returns a borrowed reference and grants no lease.
             - Frame-scoped; the frame is optional and defaults to "default". Root-only resolution is
               `get_root_conduit_by_id`.
@@ -45013,7 +45012,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 48f74bd128263346b48dbaf1e3986fdf306c1547690bebc43b1ec58421a411bb
+CONTENT SHA256: 63df555e1562083cc937bca8c176b0d542bee6cda68dd0f39e54ba5c4905a4d6
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -48925,6 +48924,11 @@ class Conduit(Cleanable):
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             **kwargs: Any,
     ) -> str:
         """
@@ -48985,8 +48989,14 @@ class Conduit(Cleanable):
             managed_spell_timeout_seconds (Optional[float]):
                 queue only, required there: how long a lease waits for a release.
             managed_spell_reset_methods (Optional[Sequence[str]]):
-                Zero-argument methods of the class run, in order, on every release. The four managed
+                Zero-argument methods of the class run, in order, on every release. The managed
                 options must stay None on any other existence.
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default
+                min(20, limit)), stretch headroom percent (default 0), pressure window in seconds (default
+                1800), decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0;
+                default 600). None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional lifecycle hooks and related bind-time metadata.
 
@@ -49032,6 +49042,11 @@ class Conduit(Cleanable):
             managed_spell_limit=managed_spell_limit,
             managed_spell_timeout_seconds=managed_spell_timeout_seconds,
             managed_spell_reset_methods=managed_spell_reset_methods,
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
             **kwargs,
         )
 
@@ -49050,6 +49065,11 @@ class Conduit(Cleanable):
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             **kwargs: Any,
     ) -> str:
         """
@@ -49107,9 +49127,15 @@ class Conduit(Cleanable):
             managed_spell_timeout_seconds (Optional[float]):
                 queue only, required there: how long a lease waits for a release.
             managed_spell_reset_methods (Optional[Sequence[str]]):
-                Zero-argument methods of the class run, in order, on every release. The four managed
+                Zero-argument methods of the class run, in order, on every release. The managed
                 options must stay None on any other existence.
                 A parked managed version keeps its own options.
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default
+                min(20, limit)), stretch headroom percent (default 0), pressure window in seconds (default
+                1800), decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0;
+                default 600). None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional lifecycle hooks (pre/activation/post).
 
@@ -49154,6 +49180,11 @@ class Conduit(Cleanable):
             managed_spell_limit=managed_spell_limit,
             managed_spell_timeout_seconds=managed_spell_timeout_seconds,
             managed_spell_reset_methods=managed_spell_reset_methods,
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
             **kwargs,
         )
         # The new inactive member joined `spell_index`; if that index is shared
@@ -55052,7 +55083,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: ccc0cdba73f5d5b5d84e713081f3354d929372aaa4c7c198dc2626b1feeff99e
+CONTENT SHA256: 4f794d387ef494335f325559bd579158d7ea88d44d94908e8a2462a0f1bfa205
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -55316,8 +55347,21 @@ class ConduitWard(Cleanable):
           - Permanently clean all lesser conduits and clear lineage references. Every child is
             torn down even when one raises; a child's disposal failures (the ExceptionGroup its
             teardown raises after finishing) are collected, other child errors are logged.
+          - A lesser's ward then takes its conduit out of its parent's lesser registry, as a pool
+            return does (`_detach_for_pool`), so a lesser torn down for good is no longer answered by
+            the id walk (`_get_lesser_conduit`, behind `Aether.get_conduit_by_id`). Through 0.2.8318
+            only the parent pointer was deleted and the live parent kept the cleaned lesser
+            (0.2.8319, GitHub #354). A root ward has no parent and skips this step.
           - Null internal state and mark cleaned. Logger metadata is nulled last.
           - Raises the collected disposal failures last, after this ward is fully cleaned.
+
+        Threading:
+            Runs under this ward's lock. The parent's registry entry is popped under this (the
+            child's) lock, the lock `_detach_for_pool` pops it under; every walk of a registry takes
+            a snapshot first, so a parent walking its children (its own teardown,
+            `cleanup_all_lesser_conduits`) never meets a dict changing size mid-iteration. A parent
+            deletes its ward only after its ward has cleaned every child, so the parent's ward is
+            live whenever an attached child is cleaned.
 
         Returns:
             None
@@ -55337,6 +55381,13 @@ class ConduitWard(Cleanable):
             # Clean up lesser conduits; their disposal failures are raised once
             # this ward has finished its own teardown.
             child_failures = self._clean_up_lesser_conduits_links()
+
+            # Leave the parent's lesser registry, as a pool return does, so the id walk never
+            # answers a conduit torn down for good (#354). pop(..., None): a conduit already
+            # detached (pool return, upgrade, a parent that cleared its registry) is a no-op.
+            parent_conduit = self._parent_conduit
+            if parent_conduit is not None:
+                parent_conduit._conduit_ward._lesser_conduits.pop(self._id, None)
 
             # Clear lineage/contract state
             self._lesser_conduits.clear()
@@ -55431,6 +55482,13 @@ class ConduitWard(Cleanable):
         This is typically used when the parent conduit is undergoing a state change,
         like an upgrade to a normal state, or as part of a controlled shutdown.
 
+        Contract:
+            - Every attached child is torn down for good (`permanent_cleanup()`); an error from one
+              is logged and its siblings still run. The registry is empty afterwards.
+            - Walks a snapshot of the registry (`list(...)`): each child's own ward cleanup takes
+              the child out of this registry while the walk runs (0.2.8319, GitHub #354), so
+              iterating the live dict would raise "dictionary changed size during iteration".
+
         Raises:
             RuntimeError: If the Conduit is cleaned.
 
@@ -55439,7 +55497,7 @@ class ConduitWard(Cleanable):
         """
         self.check_cleaned()
         with self._lock:
-            for conduit in self._lesser_conduits.values():
+            for conduit in list(self._lesser_conduits.values()):
                 try:
                     conduit.permanent_cleanup()
                 except Exception as e:
@@ -56355,7 +56413,8 @@ class ConduitWard(Cleanable):
               whose ward is None (a leaf); neither is searched further.
             - Read-only: takes no lock, grants no lease and changes no state. The returned conduit is borrowed.
             - A child attached or detached while the walk runs may or may not be seen; the walk never raises
-              for it. A pooled idle shell is detached from its parent, so it never matches.
+              for it. A pooled idle shell is detached from its parent, so it never matches, and so is a lesser
+              torn down for good, whose ward cleanup leaves its parent's registry (0.2.8319, GitHub #354).
 
         Threading:
             Safe to call from any thread without holding a ward lock.
@@ -65390,7 +65449,7 @@ END FILE: src/melder/aether/conduit/creations/managed_spell_lease.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/creations/managed_spell_quantity.py
-CONTENT SHA256: 55ed82013f5a3893368e16f241359c02b0d8904e7bb97d95e72d2ac95346b0b7
+CONTENT SHA256: d1b493e6b19b37708ceb037bcb593317e697f1184907b5a14406ab8bd798d22a
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -65427,17 +65486,20 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         - `cleanup()`: dispose every idle object and every recorded child, wake every waiter, retire the pool.
 
     Sizes:
-        - elastic: `baseline_idle = min(20, limit)`, `max_idle = limit`, every other retention argument the base
-          default the kernel pools use (no stretch headroom, settle 1800 s, decay 10% per 600 s). With a limit of
-          20 or less it is a fixed-capacity pool: a return above the limit evicts the oldest idle object.
+        - elastic: `max_idle = limit`; `baseline_idle`, `stretch_percent`, `settle_time_seconds`,
+          `decay_percent_per_interval` and `decay_interval_seconds` are the Spell's five retention settings where
+          the binding set them (0.2.8322, GitHub #351) and otherwise the defaults: baseline min(20, limit), and the
+          base pool's no stretch headroom, settle 1800 s, decay 10% per 600 s. A baseline equal to the limit (a
+          limit of 20 or less by default) is a fixed-capacity pool: a return above the limit evicts the oldest idle
+          object, and the other four settings have nothing to act on.
         - limited_quantity and queue: `baseline_idle = max_idle = limit`. Idle objects never outnumber the count,
           which never exceeds the limit, so nothing is ever evicted.
 
     Contract:
         - Built only by `Creations.ensure_managed_quantity(spell)`: one pool per (root store, managed version).
         - A managed spell's settings are not part of its spell_id (owner ruling 2026-10-17), so a definition bound
-          again under the spell_id with another mode, limit, timeout or reset names meets this pool, which takes
-          the new settings and keeps every object alive and counted (`_rebind_spell`).
+          again under the spell_id with another mode, limit, timeout, reset names or retention settings meets this
+          pool, which takes the new settings and keeps every object alive and counted (`_rebind_spell`).
         - The pool never constructs (`create_object` and `acquire` refuse): the plan builds, after `reserve()`.
         - `count` is the number of objects built and alive, idle plus out. Only `reserve()` raises it (under the
           lock, after the mode's check); a destroy or an abandoned build lowers it, never below 0.
@@ -65537,8 +65599,8 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         Compose the pool of one managed spell version from the Spell's options.
 
         Contract:
-            - Reads the options Bind normalized on the Spell (mode, limit, timeout, reset names) and its disposal
-              list; does not re-validate them.
+            - Reads the options Bind normalized on the Spell (mode, limit, timeout, reset names, the elastic
+              retention settings) and its disposal list; does not re-validate them.
             - Sizes the base pool per mode (see the class docstring) and starts with no object: count 0, idle 0.
             - Keeps the Spell borrowed and its disposal list by reference.
 
@@ -65566,14 +65628,18 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
             )
         mode = spell.managed_spell_mode
         limit = spell.managed_spell_limit
-        if mode is ManagedSpellMode.elastic:
-            super().__init__(
-                baseline_idle=min(self._ELASTIC_BASELINE_IDLE, limit),
-                max_idle=limit,
-                time_func=time_func,
-            )
-        else:
-            super().__init__(baseline_idle=limit, max_idle=limit, time_func=time_func)
+        baseline_idle, stretch_percent, settle_seconds, decay_percent, decay_interval = self._retention_for(
+            mode, spell, limit
+        )
+        super().__init__(
+            baseline_idle=baseline_idle,
+            stretch_percent=stretch_percent,
+            settle_time_seconds=settle_seconds,
+            decay_percent_per_interval=decay_percent,
+            decay_interval_seconds=decay_interval,
+            max_idle=limit,
+            time_func=time_func,
+        )
         self._spell: Spell = spell
         # The registry's key: a managed spell binds a class, and type(obj) of every object it builds is that class.
         self._managed_class: type = spell.spell
@@ -66251,11 +66317,12 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
               same content-stable id; the store re-registers the pool under it.
             - Equal settings: nothing else changes - the elastic target, the decay clock and the count stay as they
               were (an ownership transfer's restamp of the same Spell is such a rebind).
-            - Other settings: the mode, limit, timeout, reset names and `_notify_on_return` take the Spell's values,
-              and the retention sizes follow them exactly as `__init__` sizes them (elastic: baseline
-              min(20, limit), ceiling limit; limited_quantity and queue: baseline = ceiling = limit); the target
-              restarts at the new baseline and the decay step is recomputed from it. Every queue waiter is woken to
-              re-check under the new policy.
+            - Other settings - the five elastic retention settings included (0.2.8322, GitHub #351): the mode,
+              limit, timeout, reset names and `_notify_on_return` take the Spell's values, and the retention
+              fields follow them exactly as `__init__` sizes them (`_retention_for`: elastic from the Spell's
+              settings or the defaults, ceiling limit; limited_quantity and queue: baseline = ceiling = limit);
+              the target restarts at the new baseline and the decay step is recomputed from it. Every queue
+              waiter is woken to re-check under the new policy. The miss and decay timestamps stay.
             - Destroys nothing: objects alive stay alive and counted, idle ones included. A count above a smaller
               new limit stays until destroys bring it down - limited_quantity and queue build again only below the
               limit, and their fixed capacity evicts the oldest idle object on each release above it; elastic
@@ -66281,6 +66348,7 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         limit = spell.managed_spell_limit
         timeout_seconds = spell.managed_spell_timeout_seconds
         reset_method_names = spell.managed_spell_reset_methods
+        retention = self._retention_for(mode, spell, limit)
         condition = self._condition
         with condition:
             if self._cleaned:
@@ -66293,9 +66361,16 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
                     and limit == self._limit
                     and timeout_seconds == self._timeout_seconds
                     and reset_method_names == self._reset_method_names
+                    and retention == (
+                        self._baseline_idle,
+                        self._stretch_percent,
+                        self._settle_time_seconds,
+                        self._decay_percent_per_interval,
+                        self._decay_interval_seconds,
+                    )
             ):
                 return
-            baseline_idle = min(self._ELASTIC_BASELINE_IDLE, limit) if mode is ManagedSpellMode.elastic else limit
+            baseline_idle, stretch_percent, settle_seconds, decay_percent, decay_interval = retention
             self._mode = mode
             self._limit = limit
             self._timeout_seconds = timeout_seconds
@@ -66303,10 +66378,61 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
             # Only queue leases wait, so only a queue release has a waiter to wake.
             self._notify_on_return = mode is ManagedSpellMode.queue
             self._baseline_idle = baseline_idle
+            self._stretch_percent = stretch_percent
+            self._settle_time_seconds = settle_seconds
+            self._decay_percent_per_interval = decay_percent
+            self._decay_interval_seconds = decay_interval
             self._max_idle = limit
             self._target_idle = baseline_idle
-            self._decay_step = max(1, (max(baseline_idle, 1) * self._decay_percent_per_interval) // 100)
+            self._decay_step = max(1, (max(baseline_idle, 1) * decay_percent) // 100)
             condition.notify_all()
+
+    @classmethod
+    def _retention_for(
+            cls,
+            mode: ManagedSpellMode,
+            spell: Spell,
+            limit: int,
+    ) -> Tuple[int, int, float, int, float]:
+        """
+        Return the retention a pool of this mode and Spell runs with: one sizing for `__init__` and the rebind.
+
+        Contract:
+            - elastic: each of the Spell's five retention settings where the binding set it, else its default -
+              baseline min(`_ELASTIC_BASELINE_IDLE`, limit), and for stretch, settle, decay percent and decay
+              interval the class defaults inherited from the base pool (0.2.8322, GitHub #351).
+            - limited_quantity and queue: baseline = limit (their idle objects never outnumber the count), and
+              the base pool's defaults for the other four, which a fixed-capacity pool never reads.
+            - Reads the Spell's settings once; Bind has validated them (baseline within the limit, each window
+              and percent in range), so nothing is checked here.
+
+        Args:
+            mode: The Spell's managed mode.
+            spell: The Spell whose settings are read.
+            limit: The Spell's managed limit.
+
+        Returns:
+            Tuple[int, int, float, int, float]: baseline idle, stretch percent, settle seconds, decay percent per
+                interval and decay interval seconds.
+        """
+        stretch_percent = cls._DEFAULT_STRETCH_PERCENT
+        settle_seconds = cls._DEFAULT_SETTLE_TIME_SECONDS
+        decay_percent = cls._DEFAULT_DECAY_PERCENT_PER_INTERVAL
+        decay_interval = cls._DEFAULT_DECAY_INTERVAL_SECONDS
+        if mode is not ManagedSpellMode.elastic:
+            return limit, stretch_percent, settle_seconds, decay_percent, decay_interval
+        baseline_idle = spell.managed_spell_baseline_idle
+        if baseline_idle is None:
+            baseline_idle = min(cls._ELASTIC_BASELINE_IDLE, limit)
+        if spell.managed_spell_stretch_percent is not None:
+            stretch_percent = spell.managed_spell_stretch_percent
+        if spell.managed_spell_settle_time_seconds is not None:
+            settle_seconds = spell.managed_spell_settle_time_seconds
+        if spell.managed_spell_decay_percent_per_interval is not None:
+            decay_percent = spell.managed_spell_decay_percent_per_interval
+        if spell.managed_spell_decay_interval_seconds is not None:
+            decay_interval = spell.managed_spell_decay_interval_seconds
+        return baseline_idle, stretch_percent, settle_seconds, decay_percent, decay_interval
 
     def _torn_down_error(self, consequence: str) -> RuntimeError:
         """
@@ -75568,7 +75694,7 @@ END FILE: src/melder/aether/conduit/spell_space/spell_space_thread_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/bind.py
-CONTENT SHA256: d29b3d2692f62fd9e9a8887123ffa78853241e4d80d12ba1ace78250fdef0f89
+CONTENT SHA256: f31e54ee1896d57127728c0862f4a5360f827ac63c821f2f5a968819d938469a
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -75781,14 +75907,22 @@ class Bind(Cleanable):
     _EMPTY_HOOKS: ClassVar[BindLifecycleHooks] = ((), (), ())
     _HOOK_NAMES: ClassVar[tuple[str, ...]] = ("bind:pre", "bind:activation", "bind:post")
     # Managed options (Existence.managed_spell_quantity): the idle cap an elastic binding gets when it names
-    # none, and the four option names in signature order (a refusal names the ones the binding supplied).
+    # none, and the nine option names in signature order (a refusal names the ones the binding supplied). The
+    # last five are the elastic pool's retention settings (0.2.8322, GitHub #351), in `_ELASTIC_RETENTION_NAMES`.
     _MANAGED_ELASTIC_DEFAULT_LIMIT: ClassVar[int] = 256
+    _ELASTIC_RETENTION_NAMES: ClassVar[tuple[str, ...]] = (
+        "managed_spell_baseline_idle",
+        "managed_spell_stretch_percent",
+        "managed_spell_settle_time_seconds",
+        "managed_spell_decay_percent_per_interval",
+        "managed_spell_decay_interval_seconds",
+    )
     _MANAGED_OPTION_NAMES: ClassVar[tuple[str, ...]] = (
         "managed_spell_mode",
         "managed_spell_limit",
         "managed_spell_timeout_seconds",
         "managed_spell_reset_methods",
-    )
+    ) + _ELASTIC_RETENTION_NAMES
 
     def __init__(
             self,
@@ -76063,6 +76197,11 @@ class Bind(Cleanable):
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             _lifecycle_hooks: Optional[BindLifecycleHooks] = None,
             **kwargs: Any,
     ) -> Union[Spell, Any]:
@@ -76100,7 +76239,17 @@ class Bind(Cleanable):
             managed_spell_timeout_seconds (Optional[float]): How long a queue lease waits for a
                 release (queue only, required there).
             managed_spell_reset_methods (Optional[Sequence[str]]): Names of zero-argument methods of
-                the class run, in order, on every release. All four options must stay None on any
+                the class run, in order, on every release.
+            managed_spell_baseline_idle (Optional[int]): Elastic only: idle objects the pool always
+                keeps, 0 to the limit; None keeps min(20, limit) (0.2.8322, GitHub #351).
+            managed_spell_stretch_percent (Optional[int]): Elastic only: headroom, in percent of the
+                idle count, added when the pool stretches under pressure; None keeps 0.
+            managed_spell_settle_time_seconds (Optional[float]): Elastic only: how long after the last
+                miss the pool counts as under pressure; None keeps 1800.
+            managed_spell_decay_percent_per_interval (Optional[int]): Elastic only: percent of the
+                stretched target removed per decay step, 0 to 100; None keeps 10.
+            managed_spell_decay_interval_seconds (Optional[float]): Elastic only: seconds between decay
+                steps once settled, > 0; None keeps 600. All nine managed options must stay None on any
                 other existence; `_normalize_managed_options` states every rule.
             _lifecycle_hooks: Internal Book-captured callback set, retained through
                 its later post stage. None captures the current registry when the
@@ -76157,6 +76306,11 @@ class Bind(Cleanable):
                     managed_spell_limit=managed_spell_limit,
                     managed_spell_timeout_seconds=managed_spell_timeout_seconds,
                     managed_spell_reset_methods=managed_spell_reset_methods,
+                    managed_spell_baseline_idle=managed_spell_baseline_idle,
+                    managed_spell_stretch_percent=managed_spell_stretch_percent,
+                    managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+                    managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+                    managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
                     _lifecycle_hooks=_lifecycle_hooks,
                     **kwargs,
                 )
@@ -76180,6 +76334,11 @@ class Bind(Cleanable):
                 managed_spell_limit=managed_spell_limit,
                 managed_spell_timeout_seconds=managed_spell_timeout_seconds,
                 managed_spell_reset_methods=managed_spell_reset_methods,
+                managed_spell_baseline_idle=managed_spell_baseline_idle,
+                managed_spell_stretch_percent=managed_spell_stretch_percent,
+                managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+                managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+                managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
                 _lifecycle_hooks=_lifecycle_hooks,
                 **kwargs,
             )
@@ -76201,6 +76360,11 @@ class Bind(Cleanable):
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             _lifecycle_hooks: Optional[BindLifecycleHooks] = None,
             **kwargs: Any,
     ) -> Spell:
@@ -76226,7 +76390,7 @@ class Bind(Cleanable):
           STORY-2026-10-17-notch_moves_signature_by_incoming_key_only).
         * Resolves disposal names once in group priority order and passes that list to Spell
           without another conversion; it enters the Spell's binding manifest, not the spell_id.
-        * Validates and normalizes the four managed options once
+        * Validates and normalizes the nine managed options once
           (`_normalize_managed_options`), after the profile; the Spell keeps them. They are
           settings of the one spell, not its identity (owner ruling 2026-10-17): the spell_id
           never reads them, and they are part of the binding manifest.
@@ -76252,6 +76416,11 @@ class Bind(Cleanable):
             managed_spell_limit (Optional[int]): Managed idle cap (elastic) or alive limit, or None.
             managed_spell_timeout_seconds (Optional[float]): Queue wait in seconds, or None.
             managed_spell_reset_methods (Optional[Sequence[str]]): Reset method names, or None.
+            managed_spell_baseline_idle (Optional[int]): Elastic idle floor, or None.
+            managed_spell_stretch_percent (Optional[int]): Elastic stretch headroom percent, or None.
+            managed_spell_settle_time_seconds (Optional[float]): Elastic pressure window, or None.
+            managed_spell_decay_percent_per_interval (Optional[int]): Elastic decay percent, or None.
+            managed_spell_decay_interval_seconds (Optional[float]): Elastic decay interval, or None.
             _lifecycle_hooks: Optional callback set captured by Book for this operation.
 
         Hook contract:
@@ -76361,12 +76530,13 @@ class Bind(Cleanable):
             # Managed options (Existence.managed_spell_quantity): validated and normalized here, once,
             # and kept by the Spell. They are settings, not identity: the spell_id below never reads them
             # (owner ruling 2026-10-17); they are part of the Spell's binding manifest. Any other existence
-            # must leave all four unset. Refusals happen before a Spell or index exists.
+            # must leave all nine unset. Refusals happen before a Spell or index exists.
             (
                 normalized_managed_mode,
                 normalized_managed_limit,
                 normalized_managed_timeout,
                 normalized_managed_reset_methods,
+                normalized_elastic_retention,
             ) = Bind._normalize_managed_options(
                 spell,
                 binding_profile,
@@ -76376,6 +76546,13 @@ class Bind(Cleanable):
                 managed_spell_limit,
                 managed_spell_timeout_seconds,
                 managed_spell_reset_methods,
+                (
+                    managed_spell_baseline_idle,
+                    managed_spell_stretch_percent,
+                    managed_spell_settle_time_seconds,
+                    managed_spell_decay_percent_per_interval,
+                    managed_spell_decay_interval_seconds,
+                ),
             )
             # The spell_id is the SHA256 of the target's code - methods with their bodies, inherited code,
             # class-level values, an existing object's data - and of nothing from this bind call
@@ -76462,6 +76639,11 @@ class Bind(Cleanable):
                 managed_spell_limit=normalized_managed_limit,
                 managed_spell_timeout_seconds=normalized_managed_timeout,
                 managed_spell_reset_methods=normalized_managed_reset_methods,
+                managed_spell_baseline_idle=normalized_elastic_retention[0],
+                managed_spell_stretch_percent=normalized_elastic_retention[1],
+                managed_spell_settle_time_seconds=normalized_elastic_retention[2],
+                managed_spell_decay_percent_per_interval=normalized_elastic_retention[3],
+                managed_spell_decay_interval_seconds=normalized_elastic_retention[4],
                 # Owner ruling 2026-07-19: leftover bind kwargs flow into
                 # Spell's OWN kwargs channel (Spell.__init__ stores them as
                 # spell.metadata). Native params stay sovereign: a colliding
@@ -76575,9 +76757,16 @@ class Bind(Cleanable):
             managed_spell_limit: Optional[int],
             managed_spell_timeout_seconds: Optional[float],
             managed_spell_reset_methods: Optional[Sequence[str]],
-    ) -> Tuple[Optional[ManagedSpellMode], Optional[int], Optional[float], Tuple[str, ...]]:
+            elastic_retention: Tuple[Any, Any, Any, Any, Any],
+    ) -> Tuple[
+        Optional[ManagedSpellMode],
+        Optional[int],
+        Optional[float],
+        Tuple[str, ...],
+        Tuple[Optional[int], Optional[int], Optional[float], Optional[int], Optional[float]],
+    ]:
         """
-        Validate and normalize the four managed options of one binding.
+        Validate and normalize the nine managed options of one binding.
 
         Purpose:
             The one place the options of `Existence.managed_spell_quantity` are checked, so a malformed binding
@@ -76586,10 +76775,11 @@ class Bind(Cleanable):
 
         Contract:
             - Any other existence: every option must be None (an empty reset list counts as set); the result is
-              (None, None, None, ()).
+              (None, None, None, (), (None, None, None, None, None)).
             - Managed: the target must be a class - its pool builds and reuses instances of it. The mode defaults
-              to elastic; the limit, timeout and reset names follow `_normalize_managed_limit`,
-              `_normalize_managed_timeout` and `_normalize_managed_reset_methods`, checked in that order.
+              to elastic; the limit, timeout, reset names and the five elastic retention settings follow
+              `_normalize_managed_limit`, `_normalize_managed_timeout`, `_normalize_managed_reset_methods` and
+              `_normalize_elastic_retention`, checked in that order.
             - Reads the target class to check reset names and changes nothing.
 
         Args:
@@ -76601,13 +76791,16 @@ class Bind(Cleanable):
             managed_spell_limit: An int, or None.
             managed_spell_timeout_seconds: A number of seconds, or None.
             managed_spell_reset_methods: A list or tuple of method names, or None.
+            elastic_retention: The supplied `managed_spell_baseline_idle`, `managed_spell_stretch_percent`,
+                `managed_spell_settle_time_seconds`, `managed_spell_decay_percent_per_interval` and
+                `managed_spell_decay_interval_seconds`, in that order, each possibly None.
 
         Returns:
-            Tuple[Optional[ManagedSpellMode], Optional[int], Optional[float], Tuple[str, ...]]:
-                The normalized mode, limit, timeout and reset names.
+            Tuple: The normalized mode, limit, timeout, reset names and the five retention settings (each None
+                where the binding left it unset, which keeps the pool's default).
 
         Raises:
-            ValueError: An option on another existence, or a malformed option (see the three helpers).
+            ValueError: An option on another existence, or a malformed option (see the four helpers).
             TypeError: A managed binding of a function, method, lambda or existing object, or an option of the
                 wrong type.
         """
@@ -76621,7 +76814,7 @@ class Bind(Cleanable):
                         managed_spell_limit,
                         managed_spell_timeout_seconds,
                         managed_spell_reset_methods,
-                    ),
+                    ) + tuple(elastic_retention),
                 )
                 if option_value is not None
             ]
@@ -76634,7 +76827,7 @@ class Bind(Cleanable):
                     f"bound as {existence_text}. Remove {'it' if len(supplied) == 1 else 'them'}, or bind "
                     f"'{spell_name}' with existence=Existence.managed_spell_quantity."
                 )
-            return None, None, None, ()
+            return None, None, None, (), (None, None, None, None, None)
         if not isinstance(binding_profile, ClassBindingProfile):
             target_kind = (
                 "an existing object"
@@ -76650,7 +76843,151 @@ class Bind(Cleanable):
         limit = Bind._normalize_managed_limit(mode, managed_spell_limit, spell_name)
         timeout = Bind._normalize_managed_timeout(mode, managed_spell_timeout_seconds, spell_name)
         reset_methods = Bind._normalize_managed_reset_methods(spell, managed_spell_reset_methods, spell_name)
-        return mode, limit, timeout, reset_methods
+        retention = Bind._normalize_elastic_retention(mode, limit, elastic_retention, spell_name)
+        return mode, limit, timeout, reset_methods, retention
+
+    @staticmethod
+    def _normalize_elastic_retention(
+            mode: ManagedSpellMode,
+            limit: int,
+            elastic_retention: Tuple[Any, Any, Any, Any, Any],
+            spell_name: str,
+    ) -> Tuple[Optional[int], Optional[int], Optional[float], Optional[int], Optional[float]]:
+        """
+        Resolve a managed binding's five elastic retention settings (0.2.8322, GitHub #351).
+
+        Purpose:
+            An elastic pool keeps what demand needed and decays back when it falls; these settings choose its idle
+            floor, its stretch headroom, its pressure window and its decay pace, which were fixed until 0.2.8322.
+            They are the parameters of `AbstractElasticPool` under the `managed_spell_` prefix.
+
+        Contract:
+            - limited_quantity and queue keep every idle object up to their limit and never stretch or decay: every
+              setting must be None there.
+            - elastic, each setting None (keep the pool's default) or:
+              `managed_spell_baseline_idle` an int from 0 to the limit (default min(20, limit));
+              `managed_spell_stretch_percent` an int >= 0 (default 0);
+              `managed_spell_settle_time_seconds` a finite number >= 0 (default 1800);
+              `managed_spell_decay_percent_per_interval` an int from 0 to 100 (default 10);
+              `managed_spell_decay_interval_seconds` a finite number > 0 (default 600).
+            - A bool is refused where a number is expected; seconds are stored as floats, the rest as ints.
+
+        Args:
+            mode: The resolved mode.
+            limit: The resolved limit (the elastic idle cap).
+            elastic_retention: The five supplied settings, in `_ELASTIC_RETENTION_NAMES` order.
+            spell_name: The target's name, for messages.
+
+        Returns:
+            Tuple[Optional[int], Optional[int], Optional[float], Optional[int], Optional[float]]: The normalized
+                settings, None where unset.
+
+        Raises:
+            ValueError: A setting given outside elastic, or out of its range.
+            TypeError: A setting of the wrong type, or a bool.
+        """
+        baseline_idle, stretch_percent, settle_seconds, decay_percent, decay_interval = elastic_retention
+        if mode is not ManagedSpellMode.elastic:
+            supplied = [
+                name for name, value in zip(Bind._ELASTIC_RETENTION_NAMES, elastic_retention) if value is not None
+            ]
+            if supplied:
+                raise ValueError(
+                    f"{', '.join(supplied)} only apply to managed_spell_mode 'elastic'; '{mode}' keeps every idle "
+                    f"object up to its limit and never stretches or decays. Remove "
+                    f"{'it' if len(supplied) == 1 else 'them'}, or bind '{spell_name}' with "
+                    "managed_spell_mode='elastic'."
+                )
+            return None, None, None, None, None
+        return (
+            Bind._checked_retention_int(
+                "managed_spell_baseline_idle", baseline_idle, 0, limit,
+                f"the idle objects of '{spell_name}' the pool always keeps, at most managed_spell_limit ({limit})",
+            ),
+            Bind._checked_retention_int(
+                "managed_spell_stretch_percent", stretch_percent, 0, None,
+                "headroom, in percent of the idle count, added when the pool stretches under pressure",
+            ),
+            Bind._checked_retention_seconds(
+                "managed_spell_settle_time_seconds", settle_seconds, True,
+                "how long after the last miss the pool counts as under pressure",
+            ),
+            Bind._checked_retention_int(
+                "managed_spell_decay_percent_per_interval", decay_percent, 0, 100,
+                "the percent of the stretched target removed per decay step",
+            ),
+            Bind._checked_retention_seconds(
+                "managed_spell_decay_interval_seconds", decay_interval, False,
+                "the seconds between decay steps once the pool has settled",
+            ),
+        )
+
+    @staticmethod
+    def _checked_retention_int(
+            name: str,
+            value: Any,
+            low: int,
+            high: Optional[int],
+            meaning: str,
+    ) -> Optional[int]:
+        """
+        Check one integer elastic retention setting.
+
+        Args:
+            name: The option name, for messages.
+            value: The supplied value, or None.
+            low: The smallest value allowed.
+            high: The largest value allowed, or None for no upper bound.
+            meaning: What the setting is, for the range message.
+
+        Returns:
+            Optional[int]: None when unset; else the value as a plain int.
+
+        Raises:
+            TypeError: Not an int, or a bool.
+            ValueError: Below `low` or above `high`.
+        """
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise TypeError(f"{name} must be an int, got {type(value).__name__}.")
+        if value < low or (high is not None and value > high):
+            bounds = f"at least {low}" if high is None else f"between {low} and {high}"
+            raise ValueError(f"{name} must be {bounds}, got {value}: it is {meaning}.")
+        return int(value)
+
+    @staticmethod
+    def _checked_retention_seconds(
+            name: str,
+            value: Any,
+            allow_zero: bool,
+            meaning: str,
+    ) -> Optional[float]:
+        """
+        Check one seconds-valued elastic retention setting.
+
+        Args:
+            name: The option name, for messages.
+            value: The supplied value, or None.
+            allow_zero: Whether 0 is allowed (the settle window may be 0; the decay interval may not).
+            meaning: What the setting is, for the range message.
+
+        Returns:
+            Optional[float]: None when unset; else the value as a float.
+
+        Raises:
+            TypeError: Not an int or float, or a bool.
+            ValueError: Not finite, negative, or 0 where zero is not allowed.
+        """
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError(f"{name} must be a number of seconds (int or float), got {type(value).__name__}.")
+        seconds = float(value)
+        if not math.isfinite(seconds) or seconds < 0.0 or (seconds == 0.0 and not allow_zero):
+            bounds = "finite and >= 0" if allow_zero else "finite and > 0"
+            raise ValueError(f"{name} must be a number of seconds {bounds}, got {value!r}: it is {meaning}.")
+        return seconds
 
     @staticmethod
     def _normalize_managed_mode(
@@ -77123,7 +77460,7 @@ END FILE: src/melder/aether/spellbook/bind/bind.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/binding_manifest.py
-CONTENT SHA256: 31e27f12430622ce8f9a23ed6f359c77387c850761b648e91e99779c6db855b6
+CONTENT SHA256: 962fe868a6456eeeb89f04d3cee19b87b09a596c4e13c8195fb9aa9cdea607c1
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
@@ -77157,10 +77494,16 @@ class BindingManifest:
           of a Protocol contract), `spellframe_kind` (the `SpellframeKind` name), `binding_name` (as written, or None),
           `existence` (the `Existence` name), `disposal_method_names` (the resolved names in execution order),
           `resolvable`, `managed_spell_mode` (the `ManagedSpellMode` name, or None), `managed_spell_limit`,
-          `managed_spell_timeout_seconds` (a float, or None) and `managed_spell_reset_methods`.
+          `managed_spell_timeout_seconds` (a float, or None), `managed_spell_reset_methods`, and the elastic pool's
+          five retention settings (0.2.8322, GitHub #351): `managed_spell_baseline_idle`,
+          `managed_spell_stretch_percent`, `managed_spell_settle_time_seconds` (a float),
+          `managed_spell_decay_percent_per_interval` and `managed_spell_decay_interval_seconds` (a float), each None
+          when the binding left it to the pool's default.
         - `binding_hash` is the SHA256 hex digest of `TAG` ("v1-binding") and one `<field>=<repr(value)>` line per
-          field, in that order, newline-joined. Every value is None, a bool, an int, a float, a str or a tuple of str,
-          so the text, and the hash, are the same in every process and GIL mode.
+          field, in that order, newline-joined - every one of the first twelve fields, and a retention setting only
+          when it is set, so a binding that sets none keeps the hash it had before the five existed and no
+          creation-cache bundle or record identity moves. Every value is None, a bool, an int, a float, a str or a
+          tuple of str, so the text, and the hash, are the same in every process and GIL mode.
         - Not in it: permissions, hooks, application metadata and the aetheric frame - no compiled plan, structural
           row or verdict reads them - and the object's code, which is the spell_id.
         - Immutable: computed once at construction, holds no live reference, exposes read-only properties.
@@ -77201,11 +77544,24 @@ class BindingManifest:
         "_managed_spell_limit",
         "_managed_spell_timeout_seconds",
         "_managed_spell_reset_methods",
+        "_managed_spell_baseline_idle",
+        "_managed_spell_stretch_percent",
+        "_managed_spell_settle_time_seconds",
+        "_managed_spell_decay_percent_per_interval",
+        "_managed_spell_decay_interval_seconds",
         "_binding_hash",
     )
 
     # The hash domain. Change it whenever the field set or the line format changes meaning.
     TAG: ClassVar[str] = "v1-binding"
+    # Fields hashed only when set (0.2.8322): a binding that leaves them to the pool keeps its earlier hash.
+    _HASHED_WHEN_SET: ClassVar[frozenset[str]] = frozenset((
+        "managed_spell_baseline_idle",
+        "managed_spell_stretch_percent",
+        "managed_spell_settle_time_seconds",
+        "managed_spell_decay_percent_per_interval",
+        "managed_spell_decay_interval_seconds",
+    ))
 
     def __init__(
             self,
@@ -77222,6 +77578,11 @@ class BindingManifest:
             managed_spell_limit: Optional[int],
             managed_spell_timeout_seconds: Optional[float],
             managed_spell_reset_methods: Tuple[str, ...],
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
     ) -> None:
         """
         Record one binding's fields as plain values and compute its binding hash.
@@ -77239,6 +77600,11 @@ class BindingManifest:
             managed_spell_limit: The managed limit, or None.
             managed_spell_timeout_seconds: The queue wait in seconds, or None.
             managed_spell_reset_methods: The reset method names, in order.
+            managed_spell_baseline_idle: The elastic idle floor, or None (the pool's default).
+            managed_spell_stretch_percent: The elastic stretch headroom percent, or None.
+            managed_spell_settle_time_seconds: The elastic pressure window in seconds, or None.
+            managed_spell_decay_percent_per_interval: The elastic decay percent per step, or None.
+            managed_spell_decay_interval_seconds: The elastic decay interval in seconds, or None.
 
         Contract:
             - Stores the values as given (`build` converts a Spell's arguments to them) and hashes them once.
@@ -77258,7 +77624,16 @@ class BindingManifest:
         self._managed_spell_limit: Optional[int] = managed_spell_limit
         self._managed_spell_timeout_seconds: Optional[float] = managed_spell_timeout_seconds
         self._managed_spell_reset_methods: Tuple[str, ...] = managed_spell_reset_methods
-        lines = "\n".join(name + "=" + repr(value) for name, value in self.fields())
+        self._managed_spell_baseline_idle: Optional[int] = managed_spell_baseline_idle
+        self._managed_spell_stretch_percent: Optional[int] = managed_spell_stretch_percent
+        self._managed_spell_settle_time_seconds: Optional[float] = managed_spell_settle_time_seconds
+        self._managed_spell_decay_percent_per_interval: Optional[int] = managed_spell_decay_percent_per_interval
+        self._managed_spell_decay_interval_seconds: Optional[float] = managed_spell_decay_interval_seconds
+        lines = "\n".join(
+            name + "=" + repr(value)
+            for name, value in self.fields()
+            if value is not None or name not in self._HASHED_WHEN_SET
+        )
         self._binding_hash: str = hashlib.sha256(
             (self.TAG + "\n" + lines).encode("utf-8", "surrogatepass")
         ).hexdigest()
@@ -77278,14 +77653,20 @@ class BindingManifest:
             managed_spell_limit: Optional[int],
             managed_spell_timeout_seconds: Optional[float],
             managed_spell_reset_methods: Sequence[str],
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
     ) -> BindingManifest:
         """
         Build the manifest of a Spell from the arguments it was constructed with.
 
         Contract:
             - Converts each argument to its plain value: the enums to their names, the spellframe to text
-              (`spellframe_text`), the name sequences to tuples and the queue timeout to a float, so equal settings
-              written differently (a list or a tuple, `5` or `5.0`) give one hash.
+              (`spellframe_text`), the name sequences to tuples and the queue timeout and the two retention
+              windows to floats, so equal settings written differently (a list or a tuple, `5` or `5.0`) give one
+              hash.
 
         Args:
             key: The Spell's normalized `(frame_key, binding_key)` address.
@@ -77299,6 +77680,11 @@ class BindingManifest:
             managed_spell_limit: The managed limit, or None.
             managed_spell_timeout_seconds: The queue wait, or None.
             managed_spell_reset_methods: The reset method names, in order.
+            managed_spell_baseline_idle: The elastic idle floor, or None (the pool's default).
+            managed_spell_stretch_percent: The elastic stretch headroom percent, or None.
+            managed_spell_settle_time_seconds: The elastic pressure window in seconds, or None.
+            managed_spell_decay_percent_per_interval: The elastic decay percent per step, or None.
+            managed_spell_decay_interval_seconds: The elastic decay interval in seconds, or None.
 
         Returns:
             BindingManifest: The manifest.
@@ -77319,6 +77705,15 @@ class BindingManifest:
                 None if managed_spell_timeout_seconds is None else float(managed_spell_timeout_seconds)
             ),
             managed_spell_reset_methods=tuple(managed_spell_reset_methods),
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=(
+                None if managed_spell_settle_time_seconds is None else float(managed_spell_settle_time_seconds)
+            ),
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=(
+                None if managed_spell_decay_interval_seconds is None else float(managed_spell_decay_interval_seconds)
+            ),
         )
 
     @staticmethod
@@ -77364,7 +77759,8 @@ class BindingManifest:
         Return the fields as `(name, value)` pairs, in hash order.
 
         Returns:
-            Tuple[Tuple[str, Any], ...]: The twelve fields.
+            Tuple[Tuple[str, Any], ...]: The seventeen fields; the last five are None when unset (and then not
+                hashed).
         """
         return (
             ("frame_key", self._frame_key),
@@ -77379,6 +77775,11 @@ class BindingManifest:
             ("managed_spell_limit", self._managed_spell_limit),
             ("managed_spell_timeout_seconds", self._managed_spell_timeout_seconds),
             ("managed_spell_reset_methods", self._managed_spell_reset_methods),
+            ("managed_spell_baseline_idle", self._managed_spell_baseline_idle),
+            ("managed_spell_stretch_percent", self._managed_spell_stretch_percent),
+            ("managed_spell_settle_time_seconds", self._managed_spell_settle_time_seconds),
+            ("managed_spell_decay_percent_per_interval", self._managed_spell_decay_percent_per_interval),
+            ("managed_spell_decay_interval_seconds", self._managed_spell_decay_interval_seconds),
         )
 
     @property
@@ -77511,12 +77912,63 @@ class BindingManifest:
         """
         return self._managed_spell_reset_methods
 
+    @property
+    def managed_spell_baseline_idle(self) -> Optional[int]:
+        """
+        Return one of the elastic pool's retention settings (0.2.8322, GitHub #351).
+
+        Returns:
+            Optional[int]: The elastic idle floor, or None (the pool's default).
+        """
+        return self._managed_spell_baseline_idle
+
+    @property
+    def managed_spell_stretch_percent(self) -> Optional[int]:
+        """
+        Return one of the elastic pool's retention settings (0.2.8322, GitHub #351).
+
+        Returns:
+            Optional[int]: The elastic stretch headroom percent, or None.
+        """
+        return self._managed_spell_stretch_percent
+
+    @property
+    def managed_spell_settle_time_seconds(self) -> Optional[float]:
+        """
+        Return one of the elastic pool's retention settings (0.2.8322, GitHub #351).
+
+        Returns:
+            Optional[float]: The elastic pressure window in seconds, or None.
+        """
+        return self._managed_spell_settle_time_seconds
+
+    @property
+    def managed_spell_decay_percent_per_interval(self) -> Optional[int]:
+        """
+        Return one of the elastic pool's retention settings (0.2.8322, GitHub #351).
+
+        Returns:
+            Optional[int]: The elastic decay percent per step, or None.
+        """
+        return self._managed_spell_decay_percent_per_interval
+
+    @property
+    def managed_spell_decay_interval_seconds(self) -> Optional[float]:
+        """
+        Return one of the elastic pool's retention settings (0.2.8322, GitHub #351).
+
+        Returns:
+            Optional[float]: The elastic decay interval in seconds, or None.
+        """
+        return self._managed_spell_decay_interval_seconds
+
     def describe(self) -> Dict[str, Any]:
         """
         Return the fields and the binding hash as plain, JSON- and marshal-safe data.
 
         Returns:
-            Dict[str, Any]: `binding_hash` and the twelve fields; the two name tuples as lists.
+            Dict[str, Any]: `binding_hash` and the seventeen fields (unset retention settings as None); the two
+                name tuples as lists.
         """
         payload: Dict[str, Any] = {"binding_hash": self._binding_hash}
         for name, value in self.fields():
@@ -77539,7 +77991,7 @@ END FILE: src/melder/aether/spellbook/bind/binding_manifest.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/scan.py
-CONTENT SHA256: 8ce5415830b35dbb0166274209d346d7e8d91f85bbec59491d1bc005768cdce4
+CONTENT SHA256: 795e22c592a4b22fe51a6976181f5c0131fd248f7484d0388c473c40698895eb
 SOURCE ENCODING: utf-8
 ================================================================================
 from types import MappingProxyType, ModuleType
@@ -77740,10 +78192,11 @@ class ScanBindMetadata:
           fresh lists only when handed to `Spellbook.bind`.
         - Per-target disposal names are stored as a tuple (or None) and replayed
           unchanged; Bind resolves them against the Book's candidates.
-        - The four managed options (`managed_spell_mode`, `managed_spell_limit`,
-          `managed_spell_timeout_seconds`, `managed_spell_reset_methods`) are stored
-          as given - the reset group as a tuple (or None) - and replayed unchanged;
-          Bind validates and normalizes them when the module is scanned.
+        - The nine managed options (`managed_spell_mode`, `managed_spell_limit`,
+          `managed_spell_timeout_seconds`, `managed_spell_reset_methods` and the
+          five elastic retention settings, 0.2.8322) are stored as given - the
+          reset group as a tuple (or None) - and replayed unchanged; Bind validates
+          and normalizes them when the module is scanned.
         - Application metadata is stored as a read-only mapping over a private
           shallow copy. Its keys are fixed; its values are borrowed by identity and
           are NOT copied or frozen. Every bind receives a fresh dict of the
@@ -77818,6 +78271,11 @@ class ScanBindMetadata:
         "managed_spell_limit",
         "managed_spell_timeout_seconds",
         "managed_spell_reset_methods",
+        "managed_spell_baseline_idle",
+        "managed_spell_stretch_percent",
+        "managed_spell_settle_time_seconds",
+        "managed_spell_decay_percent_per_interval",
+        "managed_spell_decay_interval_seconds",
     )
 
     # Every name the bind chain takes natively. Metadata under one of these keys
@@ -77838,6 +78296,9 @@ class ScanBindMetadata:
         # The managed options (Spellbook.bind, Bind, Spell.__init__; scan_bind names them too).
         "managed_spell_mode", "managed_spell_limit", "managed_spell_timeout_seconds",
         "managed_spell_reset_methods",
+        # The elastic retention settings (0.2.8322, GitHub #351).
+        "managed_spell_baseline_idle", "managed_spell_stretch_percent", "managed_spell_settle_time_seconds",
+        "managed_spell_decay_percent_per_interval", "managed_spell_decay_interval_seconds",
     })
 
     existence: Union[Existence, str]
@@ -77855,6 +78316,11 @@ class ScanBindMetadata:
     managed_spell_limit: Optional[int]
     managed_spell_timeout_seconds: Optional[float]
     managed_spell_reset_methods: Optional[tuple[str, ...]]
+    managed_spell_baseline_idle: Optional[int]
+    managed_spell_stretch_percent: Optional[int]
+    managed_spell_settle_time_seconds: Optional[float]
+    managed_spell_decay_percent_per_interval: Optional[int]
+    managed_spell_decay_interval_seconds: Optional[float]
 
     def __init__(
             self,
@@ -77874,6 +78340,11 @@ class ScanBindMetadata:
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[tuple[str, ...]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
     ) -> None:
         """
         Store one declaration; `scan_bind`'s decorator calls this with normalized inputs.
@@ -77908,6 +78379,8 @@ class ScanBindMetadata:
             managed_spell_timeout_seconds (Optional[float]): Queue wait as declared, or None.
             managed_spell_reset_methods (Optional[tuple[str, ...]]): Normalized reset group,
                 or None.
+            managed_spell_baseline_idle ... managed_spell_decay_interval_seconds (Optional):
+                The five elastic retention settings as declared, each None when unset.
 
         Returns:
             None.
@@ -77931,6 +78404,11 @@ class ScanBindMetadata:
         object.__setattr__(self, "managed_spell_limit", managed_spell_limit)
         object.__setattr__(self, "managed_spell_timeout_seconds", managed_spell_timeout_seconds)
         object.__setattr__(self, "managed_spell_reset_methods", managed_spell_reset_methods)
+        object.__setattr__(self, "managed_spell_baseline_idle", managed_spell_baseline_idle)
+        object.__setattr__(self, "managed_spell_stretch_percent", managed_spell_stretch_percent)
+        object.__setattr__(self, "managed_spell_settle_time_seconds", managed_spell_settle_time_seconds)
+        object.__setattr__(self, "managed_spell_decay_percent_per_interval", managed_spell_decay_percent_per_interval)
+        object.__setattr__(self, "managed_spell_decay_interval_seconds", managed_spell_decay_interval_seconds)
 
     def __setattr__(self, name: str, value: Any) -> None:
         """
@@ -77982,6 +78460,11 @@ class ScanBindMetadata:
             f"managed_spell_limit={self.managed_spell_limit!r}, "
             f"managed_spell_timeout_seconds={self.managed_spell_timeout_seconds!r}, "
             f"managed_spell_reset_methods={self.managed_spell_reset_methods!r}, "
+            f"managed_spell_baseline_idle={self.managed_spell_baseline_idle!r}, "
+            f"managed_spell_stretch_percent={self.managed_spell_stretch_percent!r}, "
+            f"managed_spell_settle_time_seconds={self.managed_spell_settle_time_seconds!r}, "
+            f"managed_spell_decay_percent_per_interval={self.managed_spell_decay_percent_per_interval!r}, "
+            f"managed_spell_decay_interval_seconds={self.managed_spell_decay_interval_seconds!r}, "
             f"spell_metadata_keys={sorted(self.spell_metadata)!r})"
         )
 
@@ -78005,7 +78488,7 @@ class ScanBindMetadata:
               reserved).
             - Leaves out the native policy arguments (existence, permissions,
               spellframe, binding_name, resolvable, disposal_method_names and the
-              four managed options); `Scan.scan_module` passes those to
+              nine managed options); `Scan.scan_module` passes those to
               `Spellbook.bind` explicitly.
         Returns:
             dict[str, Any]: Keyword arguments for Spellbook.bind hooks, profile and
@@ -78038,6 +78521,11 @@ def scan_bind(
         managed_spell_limit: Optional[int] = None,
         managed_spell_timeout_seconds: Optional[float] = None,
         managed_spell_reset_methods: Optional[Sequence[str]] = None,
+        managed_spell_baseline_idle: Optional[int] = None,
+        managed_spell_stretch_percent: Optional[int] = None,
+        managed_spell_settle_time_seconds: Optional[float] = None,
+        managed_spell_decay_percent_per_interval: Optional[int] = None,
+        managed_spell_decay_interval_seconds: Optional[float] = None,
         **spell_metadata: Any,
 ) -> Callable[[Any], Any]:
     """
@@ -78061,7 +78549,7 @@ def scan_bind(
           silently on the object until module scan time.
         - Accepts every option `Spellbook.bind` accepts for a target, with the
           same defaults: `resolvable`, per-target `disposal_method_names`, the
-          four managed options and keyword application metadata. A scan replays them through
+          nine managed options and keyword application metadata. A scan replays them through
           `Spellbook.bind`, so a scanned registration matches a direct bind of
           the same target with the same options.
         - Intentional differences from direct binding: `permissions` is required
@@ -78114,6 +78602,10 @@ def scan_bind(
         managed_spell_reset_methods (Optional[Sequence[str]]):
             Zero-argument methods run on every release, as a list or tuple of names (checked
             here); the other managed rules are Bind's, at scan time.
+        managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+        managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
+            elastic only (0.2.8322, GitHub #351): the pool's retention settings, stored as given and
+            checked by Bind at scan time.
         **spell_metadata (Any):
             Application metadata for the registered Spell (`Spell.metadata`), as
             direct bind stores its extra keywords. Keys that the bind pipeline
@@ -78173,6 +78665,11 @@ def scan_bind(
             managed_spell_limit=managed_spell_limit,
             managed_spell_timeout_seconds=managed_spell_timeout_seconds,
             managed_spell_reset_methods=managed_spell_reset_methods_tuple,
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
         )
         setattr(obj, _SCAN_BIND_ATTR, metadata)
         return obj
@@ -78388,6 +78885,11 @@ class Scan(Cleanable):
                 managed_spell_limit=metadata.managed_spell_limit,
                 managed_spell_timeout_seconds=metadata.managed_spell_timeout_seconds,
                 managed_spell_reset_methods=metadata.managed_spell_reset_methods,
+                managed_spell_baseline_idle=metadata.managed_spell_baseline_idle,
+                managed_spell_stretch_percent=metadata.managed_spell_stretch_percent,
+                managed_spell_settle_time_seconds=metadata.managed_spell_settle_time_seconds,
+                managed_spell_decay_percent_per_interval=metadata.managed_spell_decay_percent_per_interval,
+                managed_spell_decay_interval_seconds=metadata.managed_spell_decay_interval_seconds,
                 **bind_kwargs,
             )
             bound_objects[id(obj)] = obj
@@ -82355,7 +82857,7 @@ END FILE: src/melder/aether/spellbook/existence/existence.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/existence/managed_spell_mode.py
-CONTENT SHA256: 07b56bb937eec0f9eac86526f8e310049200b309d91d71f8d5ab0244ce993261
+CONTENT SHA256: 341f17a2c4933b5e35ba76871179fe1e83948c7aa73173b68847193f25aa140e
 SOURCE ENCODING: utf-8
 ================================================================================
 from enum import StrEnum
@@ -82379,7 +82881,11 @@ class ManagedSpellMode(StrEnum):
       and the spell's pool in the owning root's store interprets them.
     - `elastic`: a miss always builds. `managed_spell_limit` is the most idle objects kept (default 256); idle
       objects beyond what demand needs are trimmed the way Melder's own SpellSpace and lesser-conduit pools trim
-      theirs. Never refuses.
+      theirs. Never refuses. Its retention is tunable per binding (0.2.8322, GitHub #351):
+      `managed_spell_baseline_idle` (the idle floor, default min(20, limit)), `managed_spell_stretch_percent`
+      (headroom when it stretches under pressure, default 0), `managed_spell_settle_time_seconds` (how long a
+      miss keeps it under pressure, default 1800), `managed_spell_decay_percent_per_interval` (default 10) and
+      `managed_spell_decay_interval_seconds` (default 600); Bind refuses all five on the other two modes.
     - `limited_quantity`: `managed_spell_limit` (required) is the most objects alive at once - idle plus out.
       A miss builds below the limit and refuses at it, before building anything.
     - `queue`: like `limited_quantity`, but a miss at the limit waits for a release, up to
@@ -82978,7 +83484,7 @@ END FILE: src/melder/aether/spellbook/resolution_style_matrix.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell.py
-CONTENT SHA256: 931dfcc031c3f5b205250d749b9a04011802c9165107de640afe85b2c063100a
+CONTENT SHA256: 8f357a72d0816daf709e34ce0b39cd8623f9a736ba9a2f1ea77b4735def7fe4d
 SOURCE ENCODING: utf-8
 ================================================================================
 from collections.abc import Callable, Sequence
@@ -83305,6 +83811,11 @@ class Spell(Cleanable):
         "_managed_spell_limit",
         "_managed_spell_timeout_seconds",
         "_managed_spell_reset_methods",
+        "_managed_spell_baseline_idle",
+        "_managed_spell_stretch_percent",
+        "_managed_spell_settle_time_seconds",
+        "_managed_spell_decay_percent_per_interval",
+        "_managed_spell_decay_interval_seconds",
         "binding_manifest",
         "store_key",
     ]
@@ -83332,6 +83843,11 @@ class Spell(Cleanable):
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: tuple[str, ...] = (),
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             **kwargs: Any,
     ) -> None:
         """
@@ -83369,6 +83885,12 @@ class Spell(Cleanable):
             managed_spell_timeout_seconds (Optional[float]): Queue wait in seconds; None otherwise.
             managed_spell_reset_methods (tuple[str, ...]): Reset method names, run in order on every
                 release; empty when none were named or the spell is not managed.
+            managed_spell_baseline_idle (Optional[int]): Elastic idle floor as Bind normalized it; None
+                keeps the pool's default (min(20, limit)) and is the only value on any other mode or existence.
+            managed_spell_stretch_percent (Optional[int]): Elastic stretch headroom percent, or None (0).
+            managed_spell_settle_time_seconds (Optional[float]): Elastic pressure window, or None (1800 s).
+            managed_spell_decay_percent_per_interval (Optional[int]): Elastic decay percent, or None (10).
+            managed_spell_decay_interval_seconds (Optional[float]): Elastic decay interval, or None (600 s).
             **kwargs: Optional keyword metadata map, collected into `metadata`.
 
         Contract:
@@ -83439,6 +83961,13 @@ class Spell(Cleanable):
         self._managed_spell_limit: Optional[int] = managed_spell_limit
         self._managed_spell_timeout_seconds: Optional[float] = managed_spell_timeout_seconds
         self._managed_spell_reset_methods: tuple[str, ...] = managed_spell_reset_methods
+        # The elastic pool's five retention settings (0.2.8322, GitHub #351): None where the binding left one unset,
+        # which keeps the pool's default; always None on limited_quantity, queue and any other existence.
+        self._managed_spell_baseline_idle: Optional[int] = managed_spell_baseline_idle
+        self._managed_spell_stretch_percent: Optional[int] = managed_spell_stretch_percent
+        self._managed_spell_settle_time_seconds: Optional[float] = managed_spell_settle_time_seconds
+        self._managed_spell_decay_percent_per_interval: Optional[int] = managed_spell_decay_percent_per_interval
+        self._managed_spell_decay_interval_seconds: Optional[float] = managed_spell_decay_interval_seconds
         self._id: str = new_ulid()  # Unique internal ID for tracking
 
         # Spell Data
@@ -83597,6 +84126,11 @@ class Spell(Cleanable):
             managed_spell_limit=managed_spell_limit,
             managed_spell_timeout_seconds=managed_spell_timeout_seconds,
             managed_spell_reset_methods=managed_spell_reset_methods,
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
         )
         # The key every Creations store files this version's objects under: what it is and how it is bound, so
         # a class bound again under another existence or other disposal names gets its own slot, record and shape,
@@ -83760,6 +84294,11 @@ class Spell(Cleanable):
             del self._managed_spell_limit
             del self._managed_spell_timeout_seconds
             del self._managed_spell_reset_methods
+            del self._managed_spell_baseline_idle
+            del self._managed_spell_stretch_percent
+            del self._managed_spell_settle_time_seconds
+            del self._managed_spell_decay_percent_per_interval
+            del self._managed_spell_decay_interval_seconds
             del self._mutation_override
             del self.dependencies
             del self.disposal_method_names
@@ -83911,6 +84450,101 @@ class Spell(Cleanable):
         """
         self.check_cleaned()
         return self._managed_spell_reset_methods
+
+    @property
+    def managed_spell_baseline_idle(self) -> Optional[int]:
+        """
+        Return the idle objects its elastic pool always keeps, as bound (0.2.8322, GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, min(20, managed_spell_limit). Always None on limited_quantity,
+            queue and any other existence.
+
+        Returns:
+            Optional[int]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_baseline_idle
+
+    @property
+    def managed_spell_stretch_percent(self) -> Optional[int]:
+        """
+        Return the headroom, in percent of the idle count, its elastic pool adds when it stretches under pressure,
+        as bound (0.2.8322, GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, 0. Always None on limited_quantity, queue and any other existence.
+
+        Returns:
+            Optional[int]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_stretch_percent
+
+    @property
+    def managed_spell_settle_time_seconds(self) -> Optional[float]:
+        """
+        Return how long after its last miss its elastic pool counts as under pressure, as bound (0.2.8322, GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, 1800 s. Always None on limited_quantity, queue and any other
+            existence.
+
+        Returns:
+            Optional[float]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_settle_time_seconds
+
+    @property
+    def managed_spell_decay_percent_per_interval(self) -> Optional[int]:
+        """
+        Return the percent of the stretched target its elastic pool removes per decay step, as bound (0.2.8322,
+        GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, 10. Always None on limited_quantity, queue and any other existence.
+
+        Returns:
+            Optional[int]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_decay_percent_per_interval
+
+    @property
+    def managed_spell_decay_interval_seconds(self) -> Optional[float]:
+        """
+        Return the seconds between its elastic pool's decay steps once settled, as bound (0.2.8322, GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, 600 s. Always None on limited_quantity, queue and any other
+            existence.
+
+        Returns:
+            Optional[float]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_decay_interval_seconds
 
     @property
     def binding_hash(self) -> str:
@@ -138722,7 +139356,7 @@ END FILE: src/melder/aether/spellbook/spell_types/spell_types.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbinder.py
-CONTENT SHA256: 02c474e986115947d6ff16d8d18af1530732368a7a31b1ae2481009b9488b14d
+CONTENT SHA256: 40fee5b40fe50d2d7b701cb8795710f6022cce7fa7577e2250f01cb4cc68486a
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -139056,7 +139690,8 @@ class SpellBinder(Cleanable):
             **kwargs:
                 Passthrough bind-time keyword arguments, including lifecycle hooks and
                 the managed options (`managed_spell_mode`, `managed_spell_limit`,
-                `managed_spell_timeout_seconds`, `managed_spell_reset_methods`).
+                `managed_spell_timeout_seconds`, `managed_spell_reset_methods` and the five elastic retention
+                settings, `managed_spell_baseline_idle` ... `managed_spell_decay_interval_seconds`).
 
         Returns:
             SpellBinder:
@@ -139281,6 +139916,11 @@ class SpellBinder(Cleanable):
             limit: Optional[int] = None,
             timeout_seconds: Optional[float] = None,
             reset_methods: Optional[Sequence[str]] = None,
+            baseline_idle: Optional[int] = None,
+            stretch_percent: Optional[int] = None,
+            settle_time_seconds: Optional[float] = None,
+            decay_percent_per_interval: Optional[int] = None,
+            decay_interval_seconds: Optional[float] = None,
     ) -> SpellBinder:
         """
         Configures the spell as **Managed** (objects leased from a pool the root owns).
@@ -139296,9 +139936,11 @@ class SpellBinder(Cleanable):
         - Objects that are expensive to build and cheap to reset (loggers, buffers, connections).
 
         Contract:
-            - Sets the existence to `Existence.managed_spell_quantity` and stages the four options under
+            - Sets the existence to `Existence.managed_spell_quantity` and stages the nine options under
               their bind names (`managed_spell_mode`, `managed_spell_limit`,
-              `managed_spell_timeout_seconds`, `managed_spell_reset_methods`) in the passthrough payload,
+              `managed_spell_timeout_seconds`, `managed_spell_reset_methods` and the five elastic retention
+              settings, `managed_spell_baseline_idle` ... `managed_spell_decay_interval_seconds`) in the
+              passthrough payload,
               replacing any staged earlier; `finalize()` sends them to `Spellbook.bind`, where Bind
               validates them. Values are staged as given.
             - A later `as_unique()` (or any other existence) keeps the staged options, so `finalize()`
@@ -139310,6 +139952,14 @@ class SpellBinder(Cleanable):
                 alive at once (required there).
             timeout_seconds: queue only, required there: how long a lease waits for a release.
             reset_methods: Names of zero-argument methods of the class run, in order, on every release.
+            baseline_idle: elastic only: idle objects the pool always keeps, 0 to the limit (default
+                min(20, limit); 0.2.8322, GitHub #351).
+            stretch_percent: elastic only: headroom percent added when the pool stretches (default 0).
+            settle_time_seconds: elastic only: seconds after the last miss the pool counts as under
+                pressure (default 1800).
+            decay_percent_per_interval: elastic only: percent of the stretched target removed per decay
+                step, 0 to 100 (default 10).
+            decay_interval_seconds: elastic only: seconds between decay steps once settled (default 600).
 
         Raises:
             RuntimeError: If the binder has been cleaned or its Spellbook weak reference is dead.
@@ -139326,6 +139976,11 @@ class SpellBinder(Cleanable):
             self._kwargs["managed_spell_limit"] = limit
             self._kwargs["managed_spell_timeout_seconds"] = timeout_seconds
             self._kwargs["managed_spell_reset_methods"] = reset_methods
+            self._kwargs["managed_spell_baseline_idle"] = baseline_idle
+            self._kwargs["managed_spell_stretch_percent"] = stretch_percent
+            self._kwargs["managed_spell_settle_time_seconds"] = settle_time_seconds
+            self._kwargs["managed_spell_decay_percent_per_interval"] = decay_percent_per_interval
+            self._kwargs["managed_spell_decay_interval_seconds"] = decay_interval_seconds
         return self
 
     # ------------------------------------------------------------------
@@ -139658,7 +140313,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: f7babb13c61d86ee47ed5ba2e0e863611feaec9dba92dccaa42634239214247f
+CONTENT SHA256: be31bea68c4b418923965f87edf67d28119b8aef1076558f8010a142073abede
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -146631,6 +147286,11 @@ class Spellbook(Cleanable):
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             **kwargs: Any,
     ) -> str:
         """
@@ -146707,9 +147367,15 @@ class Spellbook(Cleanable):
                 queue only, required there: how long a lease waits for a release before it raises.
             managed_spell_reset_methods (Optional[Sequence[str]]):
                 Names of zero-argument methods of the class run, in order, on every release.
-                The four managed options must stay None on any other existence; they are settings
+                The managed options must stay None on any other existence; they are settings
                 of the spell, not part of its spell_id (0.2.8254).
                 A parked managed version keeps its own options.
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default
+                min(20, limit)), stretch headroom percent (default 0), pressure window in seconds (default
+                1800), decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0;
+                default 600). None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional lifecycle hooks (pre/activation/post).
 
@@ -146768,6 +147434,11 @@ class Spellbook(Cleanable):
                     managed_spell_limit=managed_spell_limit,
                     managed_spell_timeout_seconds=managed_spell_timeout_seconds,
                     managed_spell_reset_methods=managed_spell_reset_methods,
+                    managed_spell_baseline_idle=managed_spell_baseline_idle,
+                    managed_spell_stretch_percent=managed_spell_stretch_percent,
+                    managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+                    managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+                    managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
                     _lifecycle_hooks=bind_hooks,
                     existence=existence_enum,
                     aetheric_frame=self._aetheric_frame_name,
@@ -147008,6 +147679,11 @@ class Spellbook(Cleanable):
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             **kwargs: Any,
     ) -> str:
         """
@@ -147083,8 +147759,14 @@ class Spellbook(Cleanable):
                 queue only, required there: how long a lease waits for a release before it raises.
             managed_spell_reset_methods (Optional[Sequence[str]]):
                 Names of zero-argument methods of the class run, in order, on every release.
-                The four managed options must stay None on any other existence; they are settings
+                The managed options must stay None on any other existence; they are settings
                 of the spell, not part of its spell_id (0.2.8254).
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default
+                min(20, limit)), stretch headroom percent (default 0), pressure window in seconds (default
+                1800), decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0;
+                default 600). None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional application-object lifecycle hooks, executed during Meld
                 and separate from add_bind_hooks registration callbacks:
@@ -147171,6 +147853,11 @@ class Spellbook(Cleanable):
                     managed_spell_limit=managed_spell_limit,
                     managed_spell_timeout_seconds=managed_spell_timeout_seconds,
                     managed_spell_reset_methods=managed_spell_reset_methods,
+                    managed_spell_baseline_idle=managed_spell_baseline_idle,
+                    managed_spell_stretch_percent=managed_spell_stretch_percent,
+                    managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+                    managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+                    managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
                     _lifecycle_hooks=bind_hooks,
                     existence=existence_enum,
                     aetheric_frame=self._aetheric_frame_name,
@@ -179435,7 +180122,7 @@ END FILE: src/melder/crystallizer/crystals/recorded_unit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystals/spell_crystal.py
-CONTENT SHA256: 294526be66bdcad52509c45e5127b0708bdf25b2515655880fe59bb25e069475
+CONTENT SHA256: e6629aed09cf294c6ce445dfb8ed611588b69abc4a3d484d2547c54d061fa89c
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -179598,6 +180285,11 @@ class SpellCrystal(Cleanable):
         "_managed_spell_limit",
         "_managed_spell_timeout_seconds",
         "_managed_spell_reset_methods",
+        "_managed_spell_baseline_idle",
+        "_managed_spell_stretch_percent",
+        "_managed_spell_settle_time_seconds",
+        "_managed_spell_decay_percent_per_interval",
+        "_managed_spell_decay_interval_seconds",
         "_binding_hash",
     ]
 
@@ -179636,6 +180328,8 @@ class SpellCrystal(Cleanable):
             - Captures a managed spell's options (record 4.2.0) as plain values - the
               mode's name, the limit, the queue timeout and the reset names - only when
               the existence is `managed_spell_quantity`; other spells capture nothing new.
+              Record 5.1.0 adds an elastic binding's five retention settings, each None
+              (and absent from `describe()`) when the binding left it to the pool's default.
             - Captures the spell's frame (`spell.aetheric_frame`) and keys the
               record by the spell id, or by "<spell_id>@<frame>" when
               `per_frame_custody` is set (0.2.8214).
@@ -179783,11 +180477,23 @@ class SpellCrystal(Cleanable):
             self._managed_spell_limit: Optional[int] = spell.managed_spell_limit
             self._managed_spell_timeout_seconds: Optional[float] = spell.managed_spell_timeout_seconds
             self._managed_spell_reset_methods: List[str] = list(spell.managed_spell_reset_methods)
+            self._managed_spell_baseline_idle: Optional[int] = spell.managed_spell_baseline_idle
+            self._managed_spell_stretch_percent: Optional[int] = spell.managed_spell_stretch_percent
+            self._managed_spell_settle_time_seconds: Optional[float] = spell.managed_spell_settle_time_seconds
+            self._managed_spell_decay_percent_per_interval: Optional[int] = (
+                spell.managed_spell_decay_percent_per_interval
+            )
+            self._managed_spell_decay_interval_seconds: Optional[float] = spell.managed_spell_decay_interval_seconds
         else:
             self._managed_spell_mode_name = None
             self._managed_spell_limit = None
             self._managed_spell_timeout_seconds = None
             self._managed_spell_reset_methods = []
+            self._managed_spell_baseline_idle = None
+            self._managed_spell_stretch_percent = None
+            self._managed_spell_settle_time_seconds = None
+            self._managed_spell_decay_percent_per_interval = None
+            self._managed_spell_decay_interval_seconds = None
         # Capture-gap fields (restore_engine_2026_07_07 patch lane): the two
         # bind inputs the record previously dropped. Disposal names preserve
         # the spell's cleanup contract across a restore; the profile family
@@ -179916,6 +180622,11 @@ class SpellCrystal(Cleanable):
             del self._managed_spell_limit
             del self._managed_spell_timeout_seconds
             del self._managed_spell_reset_methods
+            del self._managed_spell_baseline_idle
+            del self._managed_spell_stretch_percent
+            del self._managed_spell_settle_time_seconds
+            del self._managed_spell_decay_percent_per_interval
+            del self._managed_spell_decay_interval_seconds
             del self._disposal_method_names
             del self._profile_family
             del self._rebindability
@@ -180321,8 +181032,9 @@ class SpellCrystal(Cleanable):
 
         Contract:
             - A detached dictionary under the bind option names: `managed_spell_mode` (the
-              mode's name), `managed_spell_limit`, `managed_spell_timeout_seconds` and
-              `managed_spell_reset_methods` (a new list).
+              mode's name), `managed_spell_limit`, `managed_spell_timeout_seconds`,
+              `managed_spell_reset_methods` (a new list) and the five elastic retention settings
+              (record 5.1.0; None where the binding left one unset).
             - None for a spell of any other existence.
 
         Returns:
@@ -180340,6 +181052,11 @@ class SpellCrystal(Cleanable):
                 "managed_spell_limit": self._managed_spell_limit,
                 "managed_spell_timeout_seconds": self._managed_spell_timeout_seconds,
                 "managed_spell_reset_methods": list(self._managed_spell_reset_methods),
+                "managed_spell_baseline_idle": self._managed_spell_baseline_idle,
+                "managed_spell_stretch_percent": self._managed_spell_stretch_percent,
+                "managed_spell_settle_time_seconds": self._managed_spell_settle_time_seconds,
+                "managed_spell_decay_percent_per_interval": self._managed_spell_decay_percent_per_interval,
+                "managed_spell_decay_interval_seconds": self._managed_spell_decay_interval_seconds,
             }
 
     @staticmethod
@@ -180348,7 +181065,7 @@ class SpellCrystal(Cleanable):
         Return the bind keywords that replay a recorded spell's managed options.
 
         Purpose:
-            The one reader of the four managed keys for the restore and graft lanes, so each
+            The one reader of the managed keys for the restore and graft lanes, so each
             replayed bind passes a managed version's own settings. The settings are not part of
             the spell id (0.2.8254), so the replayed bind's spell id is the one its class,
             address, existence and disposal names give.
@@ -180356,9 +181073,11 @@ class SpellCrystal(Cleanable):
         Contract:
             - Without a recorded `managed_spell_mode` (another existence, or a record older than
               4.2.0) returns {} - the replay passes nothing new.
-            - Otherwise returns the four bind keywords: the mode as its recorded name (bind
-              converts it), the limit and the timeout as recorded, and the reset names as a new
-              list, or None when none were recorded. Values are not validated here; bind does.
+            - Otherwise returns the bind keywords: the mode as its recorded name (bind
+              converts it), the limit and the timeout as recorded, the reset names as a new
+              list, or None when none were recorded, and the five elastic retention settings as
+              recorded - None when the payload holds none (a binding that set none, or a record
+              older than 5.1.0), which replays today's pool. Values are not validated here; bind does.
 
         Args:
             payload: One spell's custody payload (a `describe()` snapshot, as recorded).
@@ -180378,6 +181097,11 @@ class SpellCrystal(Cleanable):
                 [str(name) for name in reset_methods] if isinstance(reset_methods, (list, tuple))
                 and reset_methods else None
             ),
+            "managed_spell_baseline_idle": payload.get("managed_spell_baseline_idle"),
+            "managed_spell_stretch_percent": payload.get("managed_spell_stretch_percent"),
+            "managed_spell_settle_time_seconds": payload.get("managed_spell_settle_time_seconds"),
+            "managed_spell_decay_percent_per_interval": payload.get("managed_spell_decay_percent_per_interval"),
+            "managed_spell_decay_interval_seconds": payload.get("managed_spell_decay_interval_seconds"),
         }
 
     @property
@@ -180916,6 +181640,18 @@ class SpellCrystal(Cleanable):
                 payload["managed_spell_limit"] = self._managed_spell_limit
                 payload["managed_spell_timeout_seconds"] = self._managed_spell_timeout_seconds
                 payload["managed_spell_reset_methods"] = list(self._managed_spell_reset_methods)
+                # Record 5.1.0: an elastic retention setting joins the payload only when the binding set it, so a
+                # managed payload that sets none is the one 5.0 wrote.
+                if self._managed_spell_baseline_idle is not None:
+                    payload["managed_spell_baseline_idle"] = self._managed_spell_baseline_idle
+                if self._managed_spell_stretch_percent is not None:
+                    payload["managed_spell_stretch_percent"] = self._managed_spell_stretch_percent
+                if self._managed_spell_settle_time_seconds is not None:
+                    payload["managed_spell_settle_time_seconds"] = self._managed_spell_settle_time_seconds
+                if self._managed_spell_decay_percent_per_interval is not None:
+                    payload["managed_spell_decay_percent_per_interval"] = self._managed_spell_decay_percent_per_interval
+                if self._managed_spell_decay_interval_seconds is not None:
+                    payload["managed_spell_decay_interval_seconds"] = self._managed_spell_decay_interval_seconds
             return payload
 
 
@@ -184924,7 +185660,7 @@ END FILE: src/melder/crystallizer/persistence/persistence_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/record_version.py
-CONTENT SHA256: 2945373e3fa30939aab63463dae5df5e1414ac70c69052db7f597c7769c918bb
+CONTENT SHA256: 4d0a79f7ac3e0af914fcd4aef77de2cf33c901c9a5342076da1c4446e2409055
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -185029,7 +185765,11 @@ class RecordVersion:
     # even under a user source root, so it records as a site package (or unknown) with no fingerprint and no
     # retained text. A 5.0.0 record may still list such modules as user source with fingerprints. No key or
     # shape changed; 5.0.0 and 5.0.1 records read alike.
-    CURRENT: ClassVar[str] = "5.0.1"
+    # Minor 5.1 (2026-12-06, #351) adds an elastic managed spell's retention settings to its spell crystal
+    # (`managed_spell_baseline_idle`, `managed_spell_stretch_percent`, `managed_spell_settle_time_seconds`,
+    # `managed_spell_decay_percent_per_interval`, `managed_spell_decay_interval_seconds`), each written only when
+    # the binding set it; 5.0 readers ignore them, and a 5.0 record replays them unset - today's pool.
+    CURRENT: ClassVar[str] = "5.1.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     KEY: ClassVar[str] = "record_version"
 
@@ -289554,1024 +290294,6 @@ class InitHelpers:
 END FILE: src/melder/utilities/helpers/init_helpers.py
 ================================================================================
 ================================================================================
-BEGIN FILE: src/melder/utilities/helpers/package.py
-CONTENT SHA256: 9d99c743c75d5193dffceb40a47d4e45b69f94d909c986adb29d1090c7577ff7
-SOURCE ENCODING: utf-8
-================================================================================
-import inspect
-import types
-from annotationlib import Format
-from functools import update_wrapper
-from threading import RLock
-from types import SimpleNamespace
-
-from melder.utilities.general_base.cleanable import Cleanable
-from melder.utilities.helpers.signature_reflection import SignatureReflection
-from melder.utilities.helpers.ulid_factory import new_ulid
-from typing import (
-    Callable,
-    Generic,
-    ParamSpec,
-    TypeVar,
-    Iterable,
-    Union,
-    Optional,
-    Collection,
-    overload,
-    Dict,
-    Tuple,
-    Awaitable,
-    Any,
-    List,
-    TypeGuard,
-    ClassVar,
-)
-
-P = ParamSpec("P")
-R = TypeVar("R")
-A = TypeVar("A")
-B = TypeVar("B")
-
-
-def _is_async_callable(
-        task: Callable[..., object],
-) -> TypeGuard[Callable[..., Awaitable[object]]]:
-    """
-    Return whether one callable is a coroutine function.
-
-    Args:
-        task:
-            Candidate callable to classify.
-
-    Returns:
-        bool: True when `task` is an `async def` coroutine function.
-    """
-    return inspect.iscoroutinefunction(task)
-
-
-
-class Package(Cleanable, Generic[P, R]):
-    """
-    A lightweight, thread-safe wrapper around a callable (sync or coroutine).
-
-    Summary
-    -------
-    - Accepts **sync** callables and **coroutine functions** (async def).
-    - **Rejects generator functions**.
-    - Calling a Package returns:
-        * the callable's return value for sync functions, or
-        * a **coroutine object** for async functions (caller is responsible for awaiting
-          or scheduling it; this class does not auto-await).
-    - Thread-safe: argument binding and access to internal state are protected; invocation
-      occurs outside the lock to avoid deadlocks.
-    - Stable identity: each instance has a ULID `id`; equality and hashing are based on the
-      wrapped callable and bound args/kwargs.
-    - Utilities: exposes whether the wrapped target is async (`is_async` / `is_coroutine()`),
-      and provides `get_coroutine()` to access the underlying coroutine function when applicable.
-
-    Behavior Details
-    ----------------
-    - Initialization:
-        * Validates the target is callable.
-        * Rejects generator functions.
-        * Records whether the target is a coroutine function (`inspect.iscoroutinefunction`).
-        * Optionally binds initial args/kwargs (curried invocation).
-    - Invocation (`__call__`):
-        * Snapshots args/kwargs under lock, then invokes the underlying callable
-          outside the lock.
-        * If the target is async, returns the coroutine object **without** awaiting it.
-    - Introspection:
-        * `is_async` / `is_coroutine()` reflect whether the target is a coroutine function.
-        * `get_coroutine()` returns the coroutine function if and only if the target is async;
-          otherwise it raises.
-    - Lifecycle:
-        * `cleanup()` clears bound references and best-effort cleans any concurrent containers.
-
-    Example:
-    --------
-    >>> def greet(name, punctuation="!"): return f"Hello, {name}{punctuation}"
-    >>> p = Package(greet, "Alice").bind(punctuation=".")
-    >>> p()
-    'Hello, Alice.'
-
-    >>> q = p.curry("Bob")  # Adds another positional arg (ignored here)
-    >>> q()
-    'Hello, Alice.'
-
-    >>> composed = p | Package(str.upper)
-    >>> composed()
-    'HELLO, ALICE.'
-    """
-
-    __slots__ = Cleanable.__slots__ + ["_func", "_wrapped_func", "_async_func", "_args", "_kwargs", "_signature_cache", "_frozen", "_lock", "_is_async", "_id"]
-
-    def __init__(self, func: Callable[..., R], *args: Any, **kwargs: Any):
-        """
-        Create a new Package wrapping the given function and initial arguments.
-
-        Args:
-            func: The target callable to wrap.
-            *args: Positional arguments to pre-bind.
-            **kwargs: Keyword arguments to pre-bind.
-
-        Raises:
-            TypeError: If func is not a callable or is a coroutine/generator function.
-
-        Returns:
-            None.
-        """
-        super().__init__()
-        if isinstance(func, Package):
-            raise TypeError("Cannot create a Package from an existing Package instance directly. "
-                            "Use .curry() or .bind() on the existing instance if you want to extend it, "
-                            "or Pack.many() for collections.")
-
-        self._lock: RLock = RLock()
-        self._id = new_ulid()
-        normalized = self._normalize_task(func)  # Use helper for validation
-
-        # Check if the normalized function is a coroutine and store the flag.
-        self._is_async = inspect.iscoroutinefunction(normalized)
-        self._async_func: Optional[Callable[..., Awaitable[object]]] = (
-            normalized if _is_async_callable(normalized) else None
-        )
-
-        self._wrapped_func: Callable[..., R] = normalized
-        self._func: Callable[..., R] = update_wrapper(lambda *a, **kw: normalized(*a, **kw), normalized)
-        self._args: List[Any] = list(args) if args else []
-        self._kwargs: Dict[str, Any] = dict(kwargs) if kwargs else {}
-        self._signature_cache: SimpleNamespace | None = None
-        self._frozen: bool = False
-
-    def cleanup(self) -> None:
-        """
-        Clean owned state in two phases and make the package unusable.
-
-        Contract:
-            - Idempotent: repeated calls return immediately.
-            - Marks `_cleaned` while the package lock is held before child
-              cleanup begins.
-            - Performs reference nulling after the lock is released so core
-              teardown does not occur inside the locked section.
-
-        Returns:
-            None.
-        """
-        if self._cleaned:
-            return
-        with self._lock:
-            if self._cleaned:
-                return
-            self._cleaned = True
-            # Phase 1 - components (while holding the lock)
-            self._cleanup_components()
-        # Phase 2 - core teardown (after releasing the lock)
-        self._cleanup_core()
-
-
-
-    def _cleanup_components(self) -> None:
-        """
-        Best-effort clean owned collections while the package lock is held.
-
-        Contract:
-            - Calls `cleanup()` only on owned collections that expose it.
-            - Swallows cleanup errors deliberately so core teardown still runs.
-            - Does not clear references; `_cleanup_core()` performs nulling.
-        """
-        if self._args is not None and hasattr(self._args, "cleanup"):
-            try:
-                self._args.cleanup()
-            except Exception:
-                pass
-
-        if self._kwargs is not None and hasattr(self._kwargs, "cleanup"):
-            try:
-                self._kwargs.cleanup()
-            except Exception:
-                pass
-
-
-    def _cleanup_core(self) -> None:
-        """
-        Clear remaining owned references after locked cleanup is complete.
-
-        Contract:
-            - Must run after `_cleanup_components()` and outside the lock
-              context.
-            - Nulls wrapped callable, bound arguments, and cached signature
-              state.
-            - Best-effort cleans a polymorphic lock if it exposes `cleanup()`,
-              then always drops the lock reference.
-        """
-        # --- Nullify All Component References ---
-        del self._func
-        del self._wrapped_func
-        del self._async_func
-        del self._args
-        del self._kwargs
-        del self._signature_cache
-
-        # --- Final Teardown of the Lock ---
-        # The lock for a standard threading.RLock doesn't have a cleanup,
-        # but we nullify the reference. This structure is ready for AgenticRLock.
-        try:
-            if hasattr(self._lock, 'cleanup'):
-                self._lock.cleanup()
-        except Exception:
-            # Per request, pass silently on exceptions
-            pass
-        finally:
-            del self._lock
-
-    @property
-    def id(self) -> str:
-        """
-        Returns a unique identifier for this Package instance.
-        This is useful for tracking and debugging.
-
-        Returns:
-            A string representing the unique ID of the Package.
-        """
-        return self._id
-
-    def unpack(self) -> Tuple[Callable[..., Any], Tuple[Any, ...], Dict[str, Any]]:
-        """
-        Deconstructs the Package into its core components.
-
-        This method provides a thread-safe way to get a snapshot of the original
-        callable, its pre-bound positional arguments, and its pre-bound keyword
-        arguments.
-
-        Returns:
-            A tuple containing:
-            - The original, unwrapped callable function.
-            - A tuple of the pre-bound positional arguments.
-            - A dictionary of the pre-bound keyword arguments.
-        """
-        with self._lock:
-            # The original function is stored in the __wrapped__ attribute by functools.update_wrapper
-            func = self._wrapped_func
-
-            # Return copies to prevent modification of the Package's internal state
-            args = tuple(self._args)
-            kwargs = dict(self._kwargs)
-
-            return func, args, kwargs
-
-    def unpack_and_cleanup(self) -> Tuple[Callable[..., Any], Tuple[Any, ...], Dict[str, Any]]:
-        """
-        Destructively unpacks the Package and cleans it up in one atomic operation.
-
-        This method retrieves the original callable and its arguments, and then
-        immediately disposes of the Package instance, making it unusable for any
-        future operations. This is useful for "fire-and-forget" or "use-once"
-        scenarios.
-
-        Returns:
-            A tuple containing:
-            - The original, unwrapped callable function.
-            - A tuple of the pre-bound positional arguments.
-            - A dictionary of the pre-bound keyword arguments.
-
-        Raises:
-            RuntimeError: If the Package has already been cleaned.
-        """
-        if self._cleaned:
-            raise RuntimeError("Cannot unpack and clean a cleaned Package.")
-        with self._lock:
-            # Double-check inside the lock to prevent race conditions
-            if self._cleaned:
-                raise RuntimeError("Cannot unpack and clean a cleaned Package.")
-
-            # 1. Get the components to return before cleaning
-            func = self._wrapped_func
-            args = tuple(self._args)
-            kwargs = dict(self._kwargs)
-
-            # 2. Perform cleanup of internal state.
-            # Deliberately INLINE rather than calling self.cleanup(). cleanup()
-            # ends in _cleanup_core(), which is documented to run outside the
-            # lock context - calling it from in here would execute the whole
-            # teardown, including `del self._lock`, while this frame still holds
-            # that lock. `_args`/`_kwargs` are plain list/dict and own nothing,
-            # so dropping the references IS the teardown.
-            self._cleaned = True
-            del self._func
-            del self._wrapped_func
-            del self._async_func
-            del self._args
-            del self._kwargs
-            del self._signature_cache
-            del self._lock
-
-        # 5. Return the extracted components
-        return func, args, kwargs
-
-    def describe(self) -> str:
-        """
-        Provides a human-readable description of the wrapped callable and its signature.
-
-        Contract:
-            - The signature text is the default `inspect.signature` rendering when
-              every annotation name is available. An annotation naming a type that
-              is unbound at runtime (a TYPE_CHECKING-only import under Python 3.14
-              lazy annotations) is rendered as its source text instead of raising.
-            - Callables without an inspectable signature render as
-              `(uninspectable)`.
-
-        Returns:
-            A string describing the function's name and parameters.
-        """
-        with self._lock:
-            if self._cleaned:
-                return "Package(cleaned)"
-
-            func = self._wrapped_func
-            func_name = getattr(func, '__name__', 'unnamed')
-            qual_name = getattr(func, '__qualname__', func_name)
-
-            try:
-                sig = SignatureReflection.display_signature(func)
-                params_str = str(sig)
-            except (ValueError, TypeError):
-                params_str = "(uninspectable)"
-
-            if func_name == '<lambda>':
-                return f"A lambda function with signature: {params_str}"
-            else:
-                return f"A callable '{qual_name}' with signature: {params_str}"
-
-    def is_coroutine(self) -> bool:
-        """
-        Checks if the wrapped callable is a coroutine function.
-
-        Returns:
-            bool: True if the wrapped item is a coroutine function, False otherwise.
-        """
-        return self._is_async
-
-    @property
-    def __doc__(self) -> str:
-        """
-        Proxy the wrapped callable's docstring.
-
-        Contract:
-            - Returns "" rather than None when the wrapped callable has no
-              docstring, so callers can concatenate without a None check.
-            - Returns "" on a cleaned package instead of raising; the owned
-              slots are deleted by then and a docstring lookup is not worth an
-              exception.
-
-        Note:
-            This was a `__getattribute__` override, which is correct but puts a
-            Python-level hook on EVERY attribute access of the runtime's hottest
-            object - every `self._lock`, `self._args`, `self._func` inside this
-            class included. A property costs nothing until `__doc__` is actually
-            read.
-        """
-        try:
-            func = object.__getattribute__(self, "_func")
-            doc = getattr(func, "__doc__", "")
-            return "" if doc is None else doc
-        except Exception:
-            return ""
-
-    def get_coroutine(self) -> Callable[..., Awaitable[object]]:
-        """
-        Returns the underlying coroutine function if the Package is async.
-
-        Returns:
-            The awaitable coroutine function.
-
-        Raises:
-            TypeError: If the wrapped function is not a coroutine.
-        """
-        async_func = self._async_func
-        if async_func is None:
-            raise TypeError("Package does not contain a coroutine function.")
-        return async_func
-
-    @property
-    def is_async(self) -> bool:
-        """
-        Check if the underlying function is async (coroutine). This is for info only.
-
-        Returns:
-            bool: True if the original function was a coroutine function.
-        """
-        return inspect.iscoroutinefunction(self._wrapped_func)
-
-    def __or__(self: "Package[P, A]", other: "Package[[A], B]") -> "Package[P, B]":
-        """
-        Compose two packages into a left-to-right pipeline.
-
-        Contract:
-            - `self` receives the external call arguments.
-            - The result of `self` becomes the sole positional input to
-              `other`.
-            - The composed package calls `other._func(...)` directly, so
-              `other`'s stored bound arguments are intentionally bypassed.
-        """
-        if not isinstance(other, Package):
-            raise TypeError("| expects another Package")
-
-        # This correctly calls the underlying function of `other` to bypass
-        # its stored arguments, creating a true pipeline.
-        def composed_callable(*a: P.args, **kw: P.kwargs) -> B:
-            """
-            Compose two packages into a left-to-right pipeline.
-            """
-            result_of_first: A = self(*a, **kw)
-            return other._func(result_of_first)
-
-        return Package(composed_callable)
-
-    @staticmethod
-    def bundle(
-            item: Optional[
-                Union[Callable[P, R], "Package[P, R]", Iterable[Union[Callable[P, R], "Package[P, R]"]]]
-            ]
-    ) -> Union["Package[P, R]", List["Package[P, R]"]]:
-        """
-        Normalize one callable/package or an iterable of them into package objects.
-
-        Args:
-            item: The input to normalize. Can be one callable, one `Package`,
-                or an iterable containing a mix of both.
-
-        Returns:
-            Union["Package[P, R]", List["Package[P, R]"]]: Existing package for
-            single-package input, new package for single-callable input, or a
-            list of package objects for iterable input.
-
-        Raises:
-            TypeError: If `item` is `None` or contains invalid callable input.
-        """
-        if item is None:
-            raise TypeError("Cannot Packify None input.")
-
-        # If it is already one package instance, return it directly.
-        if isinstance(item, Package):
-            return item
-
-        # If it is an iterable, normalize each element into package form.
-        if isinstance(item, Iterable) and not isinstance(item, str):
-            return Pack._pack_many(item)
-
-        # If it is one callable, wrap it in a new package instance.
-        if callable(item):
-            # The package constructor performs the callable validation itself.
-            return Pack(item)
-
-        # If none of the above matched, the input type is invalid.
-        raise TypeError(
-            f"Cannot Packify input of type {type(item).__name__}. Expected callable, Package, or iterable thereof.")
-    # Deterministic dual-lock ordering helper.
-    @staticmethod
-    def _acquire_two(a: "Package", b: "Package") -> Tuple["Package", "Package"]:
-        """
-        Deterministic ordering helper for dual-lock acquisition.
-        Always returns the two Package instances in ascending id() order, so
-        every thread grabs multiple Package locks in the same sequence.
-        """
-        return (a, b) if id(a) <= id(b) else (b, a)
-
-
-    def __eq__(self, other: object) -> bool:
-        """
-        Return whether two packages wrap the same callable and bound arguments.
-
-        Contract:
-            - Compares the unwrapped callable by identity.
-            - Compares bound positional and keyword arguments by value.
-            - Uses deterministic dual-lock ordering to reduce deadlock risk.
-        """
-        if not isinstance(other, Package):
-            return False
-
-        first, second = Package._acquire_two(self, other)
-        with first._lock, second._lock:
-            return (
-                    self._wrapped_func is other._wrapped_func and
-                    tuple(self._args) == tuple(other._args) and
-                    dict(self._kwargs) == dict(other._kwargs)
-            )
-
-
-    def __hash__(self) -> int:
-        """
-        Return a stable hash derived from the wrapped callable and bound arguments.
-
-        Contract:
-            - Snapshots the current callable and bound args/kwargs under lock.
-            - Hashes the callable by identity and the bound arguments by value.
-        """
-        # Freeze-on-hash: equality/hash derive from the mutable bindings, so the
-        # package is frozen the first time it is hashed to keep its hash and
-        # set/dict membership stable for its lifetime (binding mutators then raise).
-        with self._lock:
-            self._frozen = True
-            f = self._wrapped_func
-            a = tuple(self._args)
-            k = frozenset(self._kwargs.items())
-        return hash((id(f), a, k))
-
-    def __call__(self, *extra_args: P.args, **extra_kwargs: P.kwargs) -> R:
-        """
-        Calls the wrapped function with all stored and extra arguments.
-        Gathers the arguments under the lock, then releases the lock
-        before invoking the underlying function to avoid cross-thread
-        contention when nested calls occur.
-        """
-        # Snapshot bound args/kwargs under the lock, then invoke lock-free.
-        with self._lock:
-            all_args = tuple(self._args) + extra_args
-            all_kwargs = {**dict(self._kwargs), **extra_kwargs}
-        # Invoke outside the lock to avoid deadlocks during nested calls.
-        return self._func(*all_args, **all_kwargs)
-
-    def execute_sync(self, *extra_args: P.args, **extra_kwargs: P.kwargs) -> R:
-        """
-        Calls the wrapped function synchronously if it is sync.
-
-        This method is a convenience for invoking synchronous package objects.
-        It gathers the arguments under the lock, then releases the lock
-        before invoking the underlying function to avoid cross-thread
-        contention when nested calls occur.
-
-        Returns:
-            The return value of the wrapped function.
-
-        Raises:
-            TypeError: If the wrapped callable is asynchronous.
-        """
-        # Invoke outside the lock to avoid deadlocks during nested calls.
-        if self._is_async:
-            raise TypeError("Cannot execute asynchronously wrapped function as sync.")
-        # Snapshot bound args/kwargs under the lock, then invoke lock-free.
-        with self._lock:
-            all_args = tuple(self._args) + extra_args
-            all_kwargs = {**dict(self._kwargs), **extra_kwargs}
-
-        return self._func(*all_args, **all_kwargs)
-
-    async def execute_async(self, *extra_args: P.args, **extra_kwargs: P.kwargs) -> Any:
-        """
-        Calls the wrapped function as a coroutine if it is async.
-
-        This method is a convenience for invoking asynchronous package objects.
-        It gathers the arguments under the lock, then releases the lock
-        before invoking the underlying function to avoid cross-thread
-        contention when nested calls occur.
-
-        Returns:
-            The coroutine object returned by the wrapped function.
-
-        Raises:
-            TypeError: If the wrapped callable is synchronous.
-        """
-        # Invoke outside the lock to avoid deadlocks during nested calls.
-        async_func = self._async_func
-        if async_func is None:
-            raise TypeError("Cannot execute synchronously wrapped function as async.")
-        # Snapshot bound args/kwargs under the lock, then invoke lock-free.
-        with self._lock:
-            all_args = tuple(self._args) + extra_args
-            all_kwargs = {**dict(self._kwargs), **extra_kwargs}
-
-        return await async_func(*all_args, **all_kwargs)
-
-
-    @staticmethod
-    def verify(item_to_check: Any) -> bool:
-        """
-        Validate a package or iterable of packages.
-
-        This helper provides one boundary check for APIs that accept either one
-        `Package` or a collection of `Package` objects.
-
-        Args:
-            item_to_check (Any):
-                The item to validate. Can be one `Package` instance or an
-                iterable containing package objects.
-
-        Returns:
-            bool:
-                Returns True if the validation succeeds.
-
-        Raises:
-            TypeError:
-                If the `item_to_check` (or any element within it) is not an
-                instance of `Package`.
-        """
-        # Strings are excluded so textual input is not treated as a task list.
-        if isinstance(item_to_check, Collection) and not isinstance(item_to_check, str):
-            for task in item_to_check:
-                # Recursively validate each collection member.
-                Pack.verify(task)
-            return True
-
-        # Non-collection input must be one concrete package instance.
-        if isinstance(item_to_check, Package):
-            return True
-
-        # Anything else violates the package-or-iterable contract.
-        raise TypeError(
-            f"Expected a Pack instance or an iterable of Packs, but got "
-            f"{type(item_to_check).__name__}."
-        )
-
-    @staticmethod
-    def merge_many(packs: Iterable["Package[..., Any]"]) -> "Package[..., Any]":
-        """
-        Pipe a sequence of Packages left-to-right into a single composite Package.
-
-        Example:
-            combo = Package.merge_many([p1, p2, p3])
-            result = combo(x)   # approximately p3(p2(p1(x)))
-        """
-        packs_iter = list(packs)
-        if not packs_iter:
-            raise ValueError("merge_many() requires at least one Package")
-        for i, p in enumerate(packs_iter):
-            if not isinstance(p, Package):
-                raise TypeError(f"Item at index {i} is not a Package: {p!r}")
-
-        def _composed(*a: Any, **kw: Any) -> Any:
-            val = packs_iter[0](*a, **kw)
-            for p_item in packs_iter[1:]:
-                val = p_item(val)
-            return val
-
-        return Package(_composed)
-
-    @staticmethod
-    def _normalize_task(task: Union[Callable[P, R], "Package[P, R]"]) -> Callable[P, R]:
-        """
-        Validate a callable or Package. If it's a Package, return its inner function.
-        If it's a callable, validate it. No wrapping is done here to avoid recursion.
-
-        Args:
-            task: A raw callable or Package.
-
-        Returns:
-            A validated callable (either unwrapped or raw).
-
-        Raises:
-            TypeError: If task is invalid.
-        """
-        if task is None:
-            raise TypeError("Cannot normalize None as a task.")
-        if isinstance(task, Package):
-            return task._wrapped_func
-        if not callable(task):
-            raise TypeError(f"Expected callable, got {type(task).__name__}")
-        if inspect.isgeneratorfunction(task):
-            raise TypeError(f"Generator functions are not supported: {getattr(task, '__name__', repr(task))}")
-        return task
-
-    @staticmethod
-    def _normalize_many(
-            tasks: Union[Callable[P, R], "Package[P, R]", Iterable[Union[Callable[P, R], "Package[P, R]"]]]
-    ) -> List["Package[P, R]"]:
-        """
-        Normalize one callable/package or an iterable of them into package objects.
-
-        This helper ensures downstream callers receive concrete `Package`
-        instances without double-wrapping existing package input.
-
-        Args:
-            tasks: A single task or a collection of tasks.
-
-        Returns:
-            List["Package[P, R]"]: Validated package objects.
-
-        Raises:
-            TypeError: If any task is invalid, None, or an async/coroutine/generator.
-        """
-        if tasks is None:
-            raise TypeError("Tasks input cannot be None.")
-
-        # Single task input still normalizes to a one-element package list.
-        # An existing Package is returned as-is so its bound args/kwargs survive;
-        # only a raw callable is wrapped. Routing a Package through _normalize_task
-        # (which unwraps to the inner callable) would silently drop its bindings.
-        if isinstance(tasks, Package):
-            return [tasks]
-        if callable(tasks):
-            return [Package(Package._normalize_task(tasks))]
-
-        if not isinstance(tasks, Iterable):
-            raise TypeError(f"Expected a callable or iterable of callables, got {type(tasks).__name__}")
-
-        result: List["Package[P, R]"] = []
-        for i, task in enumerate(tasks):
-            try:
-                if task is None:
-                    raise TypeError("Task is None.")
-                if not callable(task):
-                    raise TypeError(f"Expected callable, got {type(task).__name__}")
-                if inspect.isgeneratorfunction(task):
-                    raise TypeError(f"Generator functions are not supported: {getattr(task, '__name__', repr(task))}")
-                result.append(task if isinstance(task, Package) else Package(task))
-            except Exception as e:
-                raise TypeError(f"Invalid task at index {i}: {e}") from e
-
-        return result
-    # Internal packing helpers.
-    # Single-item pack helper.
-    @staticmethod
-    def _pack(task: Union[Callable[P, R], "Package[P, R]"]) -> "Package[P, R]":
-        """
-        Return an existing package or wrap one callable in a new package.
-        """
-        if isinstance(task, Package):
-            return task
-        return Pack(task)
-    # Many-item pack helper.
-    @staticmethod
-    def _pack_many(
-            tasks: Union[
-                Callable[P, R],
-                "Package[P, R]",
-                Iterable[Union[Callable[P, R], "Package[P, R]"]]
-            ]
-    ) -> List["Package[P, R]"]:
-        """
-        Normalize batch input into a list of package objects.
-
-        Args:
-            tasks: A single task or iterable of tasks.
-
-        Returns:
-            List["Package[P, R]"]: Package objects for each accepted task.
-
-        Raises:
-            TypeError: On invalid input.
-        """
-        if tasks is None:
-            raise TypeError("Tasks input cannot be None.")
-
-        if isinstance(tasks, Package) or callable(tasks):
-            return [Package._pack(tasks)]
-
-        if not isinstance(tasks, Iterable) or isinstance(tasks, str):
-            raise TypeError(f"Expected a callable or iterable of callables, got {type(tasks).__name__}")
-
-        result: List["Package[P, R]"] = []
-        for i, task in enumerate(tasks):
-            try:
-                result.append(Package._pack(task))
-            except Exception as e:
-                raise TypeError(f"Invalid task at index {i}: {e}") from e
-
-        return result
-
-    def bind_args(self, *new_args: Any) -> "Package[P, R]":
-        """
-        Mutably replace the positional arguments of this Package.
-
-        Args:
-            *new_args: New positional arguments to replace the current ones.
-
-        Returns:
-            self
-
-        Raises:
-            RuntimeError: If the package is frozen.
-        """
-        with self._lock:
-            if self._frozen:
-                raise RuntimeError("Package is frozen.")
-            self._args.clear()
-            self._args.extend(new_args)
-            self._signature_cache = None
-            return self
-
-    def bind(self, **new_kwargs: Any) -> "Package[P, R]":
-        """
-        Mutably add or update keyword arguments.
-
-        Args:
-            **new_kwargs: Keyword arguments to merge into the package.
-
-        Returns:
-            self
-
-        Raises:
-            RuntimeError: If the package is frozen.
-        """
-        with self._lock:
-            if new_kwargs:
-                if self._frozen:
-                    raise RuntimeError("Package is frozen.")
-                self._kwargs.update(new_kwargs)
-                self._signature_cache = None
-            return self
-
-    def override(self, *args: Any, **kwargs: Any) -> "Package[P, R]":
-        """
-        Mutably override both args and kwargs.
-        WARNING: This modifies the original Package!
-
-        Args:
-            *args: Positional arguments to set.
-            **kwargs: Keyword arguments to merge.
-
-        Returns:
-            self
-
-        Raises:
-            RuntimeError: If the package is frozen.
-        """
-        with self._lock:
-            if self._frozen:
-                raise RuntimeError("Package is frozen.")
-            self._args.clear()
-            self._args.extend(args)
-            self._kwargs.clear()
-            self._kwargs.update(kwargs)
-            self._signature_cache = None
-            return self
-
-    def curry(self, *args: Any, **kwargs: Any) -> "Package[P, R]":
-        """
-        Create a new Package with additional positional and keyword arguments.
-
-        Args:
-            *args: Extra args to append.
-            **kwargs: Extra kwargs to merge.
-
-        Returns:
-            A new Package with combined arguments.
-        """
-        with self._lock:
-            func = self._wrapped_func
-            # Merge new bindings on top of the package's stored arguments.
-            combined_args = tuple(self._args) + args
-            combined_kwargs = {**dict(self._kwargs), **kwargs}
-            return Package(func, *combined_args, **combined_kwargs)
-
-    def freeze(self) -> None:
-        """
-        Prevent future argument mutation on this package instance.
-
-        Returns:
-            None.
-        """
-        with self._lock:
-            self._frozen = True
-
-    @property
-    def args(self) -> Tuple[Any, ...]:
-        """Return the stored positional arguments."""
-        with self._lock:
-            return tuple(self._args)
-
-    @property
-    def kwargs(self) -> Dict:
-        """Return a copy of the stored keyword arguments.
-
-        A copy is returned (mirroring `args`) so external mutation cannot
-        bypass `bind()`/`freeze()` and leave the cached signature stale.
-        """
-        with self._lock:
-            return dict(self._kwargs)
-
-    @property
-    def signature(self) ->  Any:
-        """
-        Return a pseudo-signature object representing bound args.
-
-        Returns:
-            SimpleNamespace: Namespace whose `arguments` mapping contains
-            positional placeholders (`arg0`, `arg1`, ...) plus keyword entries.
-        """
-        with self._lock:
-            if self._signature_cache is None:
-                # FORWARDREF: only proves the callable has a signature; a VALUE read
-                # raises NameError on TYPE_CHECKING-only annotation names.
-                sig = inspect.signature(self._wrapped_func, annotation_format=Format.FORWARDREF)
-                arg_map = {}
-                for i, value in enumerate(self._args):
-                    arg_map[f"arg{i}"] = value
-                arg_map.update(self._kwargs)
-                self._signature_cache = types.SimpleNamespace(arguments=arg_map)
-            return self._signature_cache
-
-
-    def __add__(self, other: "Package") -> "Package":
-        """
-        Return a package that adds the results of two package invocations.
-
-        Example:
-            (Pack(f) + Pack(g))(...) == f(...) + g(...)
-
-        Returns:
-            A new Package that adds both results.
-        """
-        if not isinstance(other, Package):
-            raise TypeError("+ expects another Package")
-        return Package(lambda *a, **kw: self(*a, **kw) + other(*a, **kw))
-
-    def __getattr__(self, item: str) -> Callable[..., R]:
-        """
-        Fallback missing-attribute access to the wrapped callable object.
-
-        This is not a full per-attribute proxy. The current implementation
-        returns the wrapped callable reference itself when the package does not
-        define `item`.
-        """
-        # object.__getattribute__ avoids re-entering __getattr__ (no recursion).
-        # After cleanup the owned slots (_func, _lock, ...) are deleted, so any
-        # access lands here; surface the canonical cleaned-object error.
-        try:
-            cleaned = object.__getattribute__(self, "_cleaned")
-        except AttributeError:
-            cleaned = False
-        if cleaned:
-            raise RuntimeError(f"{type(self).__name__} has already been cleaned. ")
-        try:
-            func = object.__getattribute__(self, "_func")
-        except AttributeError:
-            raise AttributeError(item) from None
-
-        # Two contracts meet here and both are pinned by tests:
-        #   - PROXY when the wrapped callable actually has `item`. `pkg.__name__`
-        #     must be the name string, and `inspect.signature(pkg)` must find the
-        #     real parameters by following `pkg.__wrapped__` to the original
-        #     function rather than to the forwarding lambda.
-        #   - FALL BACK to the callable itself when it does not. That is what
-        #     `pkg.some_missing_attribute` is documented to yield, and the caller
-        #     gets something callable rather than an AttributeError.
-        # Returning `func` unconditionally satisfies only the second; proxying
-        # unconditionally satisfies only the first.
-        try:
-            return getattr(func, item)
-        except AttributeError:
-            pass
-
-        # NEVER fall back for a dunder. Protocol lookups must be allowed to FAIL:
-        # `inspect.signature(pkg)` probes `__signature__`, and answering that with
-        # a function object makes inspect raise
-        # "unexpected object ... in __signature__ attribute" instead of moving on
-        # to `__wrapped__`. The same applies to every duck-typing check in the
-        # stdlib - `__iter__`, `__len__`, `__enter__` - which test for absence.
-        if item.startswith("__") and item.endswith("__"):
-            raise AttributeError(item)
-
-        return func
-
-    def __dir__(self) -> List[str]:
-        """
-        Merge package and wrapped-callable attributes for introspection.
-        """
-        return sorted(
-            set(super().__dir__())
-            | set(dir(self._func))
-            | set(dir(self._wrapped_func))
-        )
-
-    def __repr__(self) -> str:
-        """
-        Return a debug-oriented representation of the wrapped callable and bindings.
-
-        Contract:
-            - RAISES RuntimeError on a cleaned package, deliberately. The owned
-              slots are deleted by `_cleanup_core()`, so `self._lock` lands in
-              `__getattr__`, which surfaces the canonical cleaned-object error.
-              `test_bug269_operations_after_cleanup_raise_canonical_runtimeerror`
-              asserts exactly that for `repr()` alongside `unpack()` and `()`.
-              A defensive repr that returns a placeholder instead would silence a
-              use-after-clean bug this was written to expose.
-        """
-        with self._lock:
-            func = self._func
-            args = self._args
-            kwargs = self._kwargs
-
-            if func is None:
-                func_name = "None"
-            else:
-                try:
-                    func_name = func.__name__
-                except Exception:
-                    func_name = type(func).__name__
-
-            args_repr = tuple(args) if args is not None else ()
-            kwargs_repr = dict(kwargs) if kwargs is not None else {}
-
-            return f"Package({func_name}, args={args_repr}, kwargs={kwargs_repr})"
-
-
-# Short alias
-Pack = Package
-
-================================================================================
-END FILE: src/melder/utilities/helpers/package.py
-================================================================================
-================================================================================
 BEGIN FILE: src/melder/utilities/helpers/signature_reflection.py
 CONTENT SHA256: 321758767eb79f64dce74f4add62a9ba76b84b387cb4c443d03761d5b7aa3720
 SOURCE ENCODING: utf-8
@@ -290826,7 +290548,7 @@ END FILE: src/melder/utilities/helpers/signature_reflection.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/helpers/ulid_factory.py
-CONTENT SHA256: cdbc96bc0889f0d315a83b88d0df62b416c7b9281abe5f73362f107b25deea52
+CONTENT SHA256: 6ac0c43a385ed285072aa6eb0c8eae19bda6eb23f358f500ad0630164b3e10f0
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -290865,9 +290587,17 @@ Shape of this module - why minting is a bare function:
 
 from datetime import datetime, timezone
 import os
+import sys
 import time
 
 _CROCKFORD32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+# Every pair of Crockford characters, indexed by the 10-bit value they encode: entry (high << 5) | low is
+# _CROCKFORD32[high] + _CROCKFORD32[low]. `new_ulid` encodes its 130-bit field as 13 such pairs instead of 26
+# single characters (0.2.8320, GitHub #355). The pairs are interned, which makes them immortal on the free-threaded
+# build, so threads minting at once never contend on their reference counts the way they would on 1,024 ordinary
+# strings (single characters are immortal already). Built once at import, about 0.2 ms.
+_CROCKFORD32_PAIRS = tuple(sys.intern(high + low) for high in _CROCKFORD32 for low in _CROCKFORD32)
 
 # Canonical Crockford decoding: case-insensitive, and I/L decode as 1 while
 # O decodes as 0. Those aliases never appear in our own output (the encode
@@ -290895,17 +290625,40 @@ def new_ulid() -> str:
           lexicographically sortable across calls in different ms.
         - 80 random bits from `os.urandom` make collisions negligible
           (2^80 space per millisecond).
+        - Encodes the 130-bit field (two zero bits above the 128-bit value)
+          as 13 lookups of 10 bits each in `_CROCKFORD32_PAIRS`, read straight
+          from the 6 timestamp bytes and the 10 random bytes and joined once.
+          The string is the one 26 per-character 5-bit lookups give, byte for
+          byte, so the first character is 0-7 (0.2.8320, GitHub #355; through
+          0.2.8319 it took 26 generator steps over a 128-bit integer).
+        - Measured on 3.14t with the GIL off, whether the module was loaded
+          from bytecode or compiled at import: about 2.5 -> 1.0 us a call on
+          one thread and 640 -> 330 ns a call across 8 threads.
 
     Returns:
         str: A fresh 26-character ULID.
     """
-    value = (
-        ((time.time_ns() // 1_000_000) & 0xFFFFFFFFFFFF) << 80
-    ) | int.from_bytes(os.urandom(10), "big")
-    encode = _CROCKFORD32
-    return "".join(
-        encode[(value >> shift) & 0x1F] for shift in range(125, -1, -5)
-    )
+    # Small-int arithmetic only, on purpose. An int constant above 256 is a shared object that the free-threaded
+    # build makes immortal only when the module's code is loaded from bytecode; compiled at import (as under
+    # PYTHONDONTWRITEBYTECODE) each load of it updates its reference count across every minting thread, which
+    # measured 1.6x slower than 0.2.8319 at 8 threads for a version with three such loads. So the milliseconds are
+    # time_ns // 1_000_000 as three floor divisions by 125, 125 and 64, and their low 48 bits are the last six of
+    # eight two's-complement bytes - what `& 0xFFFFFFFFFFFF` gives, for a negative clock too.
+    _, _, t0, t1, t2, t3, t4, t5 = (time.time_ns() // 125 // 125 // 64).to_bytes(8, "big", signed=True)
+    r0, r1, r2, r3, r4, r5, r6, r7, r8, r9 = os.urandom(10)
+    pairs = _CROCKFORD32_PAIRS
+    # The field is 2 zero bits and these 16 bytes, so its first pair is t0 itself (< 256, hence a leading 0-7), and
+    # each later run of 5 bytes is 4 pairs. Unrolled on purpose: a loop over 13 shifts measured slower on one thread
+    # and several times slower across threads.
+    return "".join((
+        pairs[t0],
+        pairs[(t1 << 2) | (t2 >> 6)], pairs[((t2 & 63) << 4) | (t3 >> 4)],
+        pairs[((t3 & 15) << 6) | (t4 >> 2)], pairs[((t4 & 3) << 8) | t5],
+        pairs[(r0 << 2) | (r1 >> 6)], pairs[((r1 & 63) << 4) | (r2 >> 4)],
+        pairs[((r2 & 15) << 6) | (r3 >> 2)], pairs[((r3 & 3) << 8) | r4],
+        pairs[(r5 << 2) | (r6 >> 6)], pairs[((r6 & 63) << 4) | (r7 >> 4)],
+        pairs[((r7 & 15) << 6) | (r8 >> 2)], pairs[((r8 & 3) << 8) | r9],
+    ))
 
 
 class ULID_Factory:

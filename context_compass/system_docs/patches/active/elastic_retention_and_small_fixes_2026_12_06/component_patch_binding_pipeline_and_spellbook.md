@@ -42,7 +42,8 @@
 
 ## Dependency and Ordering Constraints
 1. Validation runs after the mode and the limit are resolved (the options need both).
-2. `spell_id_inspector` checks managed options as bind does; it gains the five.
+2. `Bind.spell_id_inspector` takes the target alone - a spell_id is the target's code (0.2.8257) - so it checks no
+   bind option and gains none of the five (corrected 2026-12-06 at implementation: this said it gains them).
 
 ## Validation Expectations
 - Unit: each refusal; an elastic binding's normalized values; the hash of an unset binding equals the hash the
