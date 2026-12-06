@@ -145,9 +145,9 @@ from melder.utilities.ai_native_support_tools.protocol_crafter import ProtocolCr
 # ---- id generation ----
 from melder.utilities.helpers.ulid_factory import ULID_Factory, new_ulid
 
-# ---- shared base + callable wrapper (CommandOps consumes both) ----
+# ---- shared cleanup base. The callable wrapper `Pack`/`Package` left Melder at 0.2.8321 (GitHub #353): use
+# functools.partial or a plain callable. ----
 from melder.utilities.general_base.cleanable import Cleanable
-from melder.utilities.helpers.package import Pack, Package
 
 # ---- user-catchable error vocabulary (raised through public verbs) ----
 from melder.utilities.custom_exceptions.dead_reference_error import DeadReferenceError
@@ -239,8 +239,6 @@ __all__ = [
     "NexusConfiguration",
     "NexusConfigurationBuilder",
     "NexusFrameMode",
-    "Pack",
-    "Package",
     "Permissions",
     "PhaseExecutionError",
     "PhaseSchedulerError",

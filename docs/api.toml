@@ -47,7 +47,7 @@ exports = ["MutationResearch", "MutationResearchConfiguration", "MutationResearc
 id = "helpers"
 title = "Public helpers"
 guide = "expert/self-documents"
-exports = ["ProtocolCrafter", "Cleanable", "Pack", "Package", "ULID_Factory", "new_ulid"]
+exports = ["ProtocolCrafter", "Cleanable", "ULID_Factory", "new_ulid"]
 
 [[group]]
 id = "errors"
