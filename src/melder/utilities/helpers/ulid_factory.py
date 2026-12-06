@@ -34,9 +34,17 @@ Shape of this module - why minting is a bare function:
 
 from datetime import datetime, timezone
 import os
+import sys
 import time
 
 _CROCKFORD32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+# Every pair of Crockford characters, indexed by the 10-bit value they encode: entry (high << 5) | low is
+# _CROCKFORD32[high] + _CROCKFORD32[low]. `new_ulid` encodes its 130-bit field as 13 such pairs instead of 26
+# single characters (0.2.8320, GitHub #355). The pairs are interned, which makes them immortal on the free-threaded
+# build, so threads minting at once never contend on their reference counts the way they would on 1,024 ordinary
+# strings (single characters are immortal already). Built once at import, about 0.2 ms.
+_CROCKFORD32_PAIRS = tuple(sys.intern(high + low) for high in _CROCKFORD32 for low in _CROCKFORD32)
 
 # Canonical Crockford decoding: case-insensitive, and I/L decode as 1 while
 # O decodes as 0. Those aliases never appear in our own output (the encode
@@ -64,17 +72,40 @@ def new_ulid() -> str:
           lexicographically sortable across calls in different ms.
         - 80 random bits from `os.urandom` make collisions negligible
           (2^80 space per millisecond).
+        - Encodes the 130-bit field (two zero bits above the 128-bit value)
+          as 13 lookups of 10 bits each in `_CROCKFORD32_PAIRS`, read straight
+          from the 6 timestamp bytes and the 10 random bytes and joined once.
+          The string is the one 26 per-character 5-bit lookups give, byte for
+          byte, so the first character is 0-7 (0.2.8320, GitHub #355; through
+          0.2.8319 it took 26 generator steps over a 128-bit integer).
+        - Measured on 3.14t with the GIL off, whether the module was loaded
+          from bytecode or compiled at import: about 2.5 -> 1.0 us a call on
+          one thread and 640 -> 330 ns a call across 8 threads.
 
     Returns:
         str: A fresh 26-character ULID.
     """
-    value = (
-        ((time.time_ns() // 1_000_000) & 0xFFFFFFFFFFFF) << 80
-    ) | int.from_bytes(os.urandom(10), "big")
-    encode = _CROCKFORD32
-    return "".join(
-        encode[(value >> shift) & 0x1F] for shift in range(125, -1, -5)
-    )
+    # Small-int arithmetic only, on purpose. An int constant above 256 is a shared object that the free-threaded
+    # build makes immortal only when the module's code is loaded from bytecode; compiled at import (as under
+    # PYTHONDONTWRITEBYTECODE) each load of it updates its reference count across every minting thread, which
+    # measured 1.6x slower than 0.2.8319 at 8 threads for a version with three such loads. So the milliseconds are
+    # time_ns // 1_000_000 as three floor divisions by 125, 125 and 64, and their low 48 bits are the last six of
+    # eight two's-complement bytes - what `& 0xFFFFFFFFFFFF` gives, for a negative clock too.
+    _, _, t0, t1, t2, t3, t4, t5 = (time.time_ns() // 125 // 125 // 64).to_bytes(8, "big", signed=True)
+    r0, r1, r2, r3, r4, r5, r6, r7, r8, r9 = os.urandom(10)
+    pairs = _CROCKFORD32_PAIRS
+    # The field is 2 zero bits and these 16 bytes, so its first pair is t0 itself (< 256, hence a leading 0-7), and
+    # each later run of 5 bytes is 4 pairs. Unrolled on purpose: a loop over 13 shifts measured slower on one thread
+    # and several times slower across threads.
+    return "".join((
+        pairs[t0],
+        pairs[(t1 << 2) | (t2 >> 6)], pairs[((t2 & 63) << 4) | (t3 >> 4)],
+        pairs[((t3 & 15) << 6) | (t4 >> 2)], pairs[((t4 & 3) << 8) | t5],
+        pairs[(r0 << 2) | (r1 >> 6)], pairs[((r1 & 63) << 4) | (r2 >> 4)],
+        pairs[((r2 & 15) << 6) | (r3 >> 2)], pairs[((r3 & 3) << 8) | r4],
+        pairs[(r5 << 2) | (r6 >> 6)], pairs[((r6 & 63) << 4) | (r7 >> 4)],
+        pairs[((r7 & 15) << 6) | (r8 >> 2)], pairs[((r8 & 3) << 8) | r9],
+    ))
 
 
 class ULID_Factory:
