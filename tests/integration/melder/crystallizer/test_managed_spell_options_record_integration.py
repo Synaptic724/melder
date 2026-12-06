@@ -56,12 +56,23 @@ ACTIVE_OPTIONS: Dict[str, Any] = {
     "managed_spell_limit": 3,
     "managed_spell_timeout_seconds": 0.75,
     "managed_spell_reset_methods": ["reset", "flush"],
+    # The elastic retention settings (record 5.1.0): unset here, so recorded as None.
+    "managed_spell_baseline_idle": None,
+    "managed_spell_stretch_percent": None,
+    "managed_spell_settle_time_seconds": None,
+    "managed_spell_decay_percent_per_interval": None,
+    "managed_spell_decay_interval_seconds": None,
 }
 PARKED_OPTIONS: Dict[str, Any] = {
     "managed_spell_mode": "limited_quantity",
     "managed_spell_limit": 5,
     "managed_spell_timeout_seconds": None,
     "managed_spell_reset_methods": ["flush"],
+    "managed_spell_baseline_idle": None,
+    "managed_spell_stretch_percent": None,
+    "managed_spell_settle_time_seconds": None,
+    "managed_spell_decay_percent_per_interval": None,
+    "managed_spell_decay_interval_seconds": None,
 }
 
 
