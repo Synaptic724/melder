@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: cffc43b748979653bfa292d3822c030c6c6a6b9bb8bc69b55b538d82b46eb773
+SOURCE FINGERPRINT: 362b638880af0bafc1be9841c31528c290d97c0d04a4e8530a1a60dfdc7c29d7
 FILE COUNT: 1226
 
 ================================================================================
@@ -144118,7 +144118,7 @@ END FILE: tests/integration/melder/crystallizer/test_bind_hook_recording.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_cleaned_record_names_656.py
-CONTENT SHA256: 9a5f72d3b544ae521a741c1a609761bd44f5c60edd84d2a20f4f400c02811c54
+CONTENT SHA256: 7b46dcf247a99e65f22e9d99352bbe728843086c61141b3357159e967442d00b
 SOURCE ENCODING: utf-8
 ================================================================================
 """Major5 cached records retain terminal intent across CLEANED naming and both restore drivers."""
@@ -144205,7 +144205,7 @@ def _record_world(
 def _terminal_name_fixture(cache_file: Path, state_name: str) -> Dict[str, object]:
     """Keep a real major5 cached item intact apart from its documented legacy terminal-name spelling."""
     item = cast(Dict[str, object], json.loads(cache_file.read_text(encoding="utf-8")))
-    assert item["record_version"] == "5.0.1"
+    assert item["record_version"] == "5.1.0"
     payloads = cast(Dict[str, Dict[str, Dict[str, object]]], item["captured_payloads"])
     journal = cast(List[List[Union[int, str]]], item["journal_segment"])
     for kind in ("nexus_state", "mutation_research_state"):
@@ -150335,7 +150335,7 @@ END FILE: tests/integration/melder/crystallizer/test_named_lesser_persistence.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py
-CONTENT SHA256: 2f4999f889c6ede212666d594fee56905e6072c658a0bf8adb0c02e68b93de9f
+CONTENT SHA256: cec5c3231481705b806038829d8ec1c04978b70ad8d77ef11b5e82324d8fe82e
 SOURCE ENCODING: utf-8
 ================================================================================
 """Real Nexus configuration checkpoint and cached reload enum contracts."""
@@ -150422,7 +150422,7 @@ def test_nexus_enum_names_remain_plain_through_checkpoint_and_cached_reload(
     profile = str(recorder.describe_checkpoint(checkpoint_id)["profile_name"])
     cache_file = cache_root / profile / f"{checkpoint_id}.json"
     cached = json.loads(cache_file.read_text(encoding="utf-8"))
-    assert cached["record_version"] == "5.0.1"
+    assert cached["record_version"] == "5.1.0"
     saved = cached["captured_payloads"]["nexus"]["root"]["configuration_payload"]
     for key, value in expected.items():
         assert saved[key] == value

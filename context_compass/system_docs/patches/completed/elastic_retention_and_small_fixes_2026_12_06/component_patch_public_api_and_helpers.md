@@ -3,10 +3,11 @@
 ## Metadata
 - Patch ID: elastic_retention_and_small_fixes_2026_12_06
 - Component: Public API and Runtime Guardrails; Logging and Initialization Helpers (utilities/helpers)
-- Status: active
+- Status: implemented at 0.2.8319-0.2.8322; merged into src_architecture, src_components,
+  tests_components and the source graph
 - Owner: Mark (owner); executor melder_0 (synaptic_python_developer)
 - Created: 2026-12-06T09:57:24Z
-- Updated: 2026-12-06T09:57:24Z
+- Updated: 2026-12-06T11:38:16Z
 
 ## Component Purpose and Boundary
 - Current boundary: the package root exports `Pack` and `Package` from `utilities/helpers/package.py`, a callable
@@ -50,7 +51,7 @@
 - DECISION_REQUEST: none.
 
 ## Context / Handoff Summary
-- What changed: nothing yet.
-- Remaining risks: an unknown downstream user of `Pack`/`Package` beyond MelderOps (agent_systems is known and out of
-  scope by the owner's word).
-- Next entrypoint: `src/melder/__init__.py`.
+- What changed: the behaviour above, implemented with its tests.
+- Remaining risks: none known.
+- What remains: nothing in this patch.
+- Next entrypoint: none (completed).

@@ -3,10 +3,11 @@
 ## Metadata
 - Patch ID: elastic_retention_and_small_fixes_2026_12_06
 - Component: Managed Spell Pools; ConduitWard and Contracts
-- Status: active
+- Status: implemented at 0.2.8319-0.2.8322; merged into src_architecture, src_components,
+  tests_components and the source graph
 - Owner: Mark (owner); executor melder_0 (synaptic_python_developer)
 - Created: 2026-12-06T09:57:24Z
-- Updated: 2026-12-06T09:57:24Z
+- Updated: 2026-12-06T11:38:16Z
 
 ## Control Flow Commitments
 - Elastic sizing (#351): `ManagedSpellQuantity` resolves one effective tuple - baseline, stretch, settle, decay

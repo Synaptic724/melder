@@ -10,8 +10,8 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_tests.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | cffc43b748979653bfa292d3822c030c6c6a6b9bb8bc69b55b538d82b46eb773 |
-| bundle_sha256 | 059c9a211c0ab5b533fc12a6e50a051204304e4e0cf78fa2abdf915b4ee0914b |
+| source_fingerprint | 362b638880af0bafc1be9841c31528c290d97c0d04a4e8530a1a60dfdc7c29d7 |
+| bundle_sha256 | a767c46de634dee572718504aa8fdfd050b60ad6857d3d9c6a24c1b27dcbc963 |
 | bundle_line_count | 401124 |
 | bundle_line_ending | lf |
 | files | 1226 |
@@ -534,7 +534,7 @@ Line numbers are 1-based and inclusive.
 | 143052-143653 | 143057-143650 | 25213 | utf-8 | 199ed38fc04520d95599e33db705a4c03caacd4852c88572f4fb70fbfceba87e | tests/integration/melder/conduit/test_conduit_integration_windows_held_cache_bundle.py |
 | 143654-143794 | 143659-143791 | 5479 | utf-8 | 28d54b3e7b650ef5bc8dea5845edd953acca5331b828991059b810e64aa6211d | tests/integration/melder/conduit/test_ordered_disposal_runtime.py |
 | 143795-144118 | 143800-144115 | 14332 | utf-8 | 5ee41b4008d8e93aaec5372522aacea35ab153cb13dbe5d0ea5230b104d712d6 | tests/integration/melder/crystallizer/test_bind_hook_recording.py |
-| 144119-144296 | 144124-144293 | 7778 | utf-8 | 9a5f72d3b544ae521a741c1a609761bd44f5c60edd84d2a20f4f400c02811c54 | tests/integration/melder/crystallizer/test_cleaned_record_names_656.py |
+| 144119-144296 | 144124-144293 | 7778 | utf-8 | 7b46dcf247a99e65f22e9d99352bbe728843086c61141b3357159e967442d00b | tests/integration/melder/crystallizer/test_cleaned_record_names_656.py |
 | 144297-144449 | 144302-144446 | 5803 | utf-8 | 0eda4e3cdd889e7b926d19259983309841f8a396d70c9ec34e8c8b4c9a6cbc8d | tests/integration/melder/crystallizer/test_crystallizer_aether_twin_integration.py |
 | 144450-144860 | 144455-144857 | 15649 | utf-8 | 6db48126c8745125fea7111129e84f0ff42db2606ad646d700babfe05db3e600 | tests/integration/melder/crystallizer/test_crystallizer_lifecycle_integration.py |
 | 144861-145353 | 144866-145350 | 17988 | utf-8 | df012f9f8ed76237bca61d2e37bbf3dcf545849283488cbbb9a8cb36acdf8df5 | tests/integration/melder/crystallizer/test_crystallizer_membership_integration.py |
@@ -546,7 +546,7 @@ Line numbers are 1-based and inclusive.
 | 149377-149492 | 149382-149489 | 4694 | utf-8 | eeaf1278c56b6f0903598e27d24ef72340558b2044599ac44c5b6addb3d1c189 | tests/integration/melder/crystallizer/test_graft_refuses_an_address_the_host_frame_serves_integration.py |
 | 149493-149802 | 149498-149799 | 13840 | utf-8 | b41d7f22038484ac575e2fb37dae34f187fcba551e0664d7b9159e9d9e8d5ae5 | tests/integration/melder/crystallizer/test_managed_spell_options_record_integration.py |
 | 149803-150335 | 149808-150332 | 25268 | utf-8 | c5ce8c22889e00c3859a62346802b82bc60c369624a8b0a7b9ff4785c0a30b64 | tests/integration/melder/crystallizer/test_named_lesser_persistence.py |
-| 150336-150441 | 150341-150438 | 3923 | utf-8 | 2f4999f889c6ede212666d594fee56905e6072c658a0bf8adb0c02e68b93de9f | tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py |
+| 150336-150441 | 150341-150438 | 3923 | utf-8 | cec5c3231481705b806038829d8ec1c04978b70ad8d77ef11b5e82324d8fe82e | tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py |
 | 150442-150808 | 150447-150805 | 18376 | utf-8 | cb7306106066e2bd519561f8730728afc6b0ae74e0afec4900d4500d373012d7 | tests/integration/melder/crystallizer/test_ordered_disposal_replay.py |
 | 150809-151037 | 150814-151034 | 8814 | utf-8 | e9655b624539c358fa5a05922b023446eb6f38e44c4e0ee79280d521a51d22c5 | tests/integration/melder/crystallizer/test_recorded_leaf_source_read_integration.py |
 | 151038-151181 | 151043-151178 | 5415 | utf-8 | e261986d541ef45e4528ce8d3c6058bb94192f7db9965ec92ffb8894dee92ab9 | tests/integration/melder/crystallizer/test_restore_over_active_nexus_integration.py |

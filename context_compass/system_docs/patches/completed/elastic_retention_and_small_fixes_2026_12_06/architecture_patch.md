@@ -2,10 +2,11 @@
 
 ## Metadata
 - Patch ID: elastic_retention_and_small_fixes_2026_12_06
-- Status: active
+- Status: implemented at 0.2.8319-0.2.8322; merged into src_architecture, src_components,
+  tests_components and the source graph
 - Owner: Mark (owner); executor melder_0 (synaptic_python_developer)
 - Created: 2026-12-06T09:57:24Z
-- Updated: 2026-12-06T09:57:24Z
+- Updated: 2026-12-06T11:38:16Z
 
 ## Patch Scope and Non-Goals
 - One pass of four tickets the owner chose on 2026-12-06, landed together, one notch each:
@@ -98,6 +99,7 @@
 - DECISION_REQUEST: none open.
 
 ## Context / Handoff Summary
-- What changed: nothing yet; the patch is written before the code.
-- What remains: all five steps of the migration order.
-- Next entrypoint: #354's failing-first test.
+- What changed: all five steps of the migration order at 0.2.8319-0.2.8322 (the Notes of #354, #355, #353
+  and #351); #355 measured faster at every thread count, so it landed; the full suite passes with the GIL off.
+- What remains: nothing in this patch.
+- Next entrypoint: none (completed).
