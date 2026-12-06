@@ -2317,7 +2317,8 @@ class Aether(Cleanable):
             - Reads snapshots, never live registries: a scope attached or returned while the lookup runs
               may or may not be found, and the lookup never fails because of it.
             - A lesser returned to its pool is detached from its parent and a cleaned scope leaves its
-              registry, so neither resolves.
+              registry, so neither resolves (a lesser torn down with `permanent_cleanup()` leaves its parent's
+              registry since 0.2.8319, GitHub #354; until then it stayed and was returned here, cleaned).
             - Returns a borrowed reference and grants no lease.
             - Frame-scoped; the frame is optional and defaults to "default". Root-only resolution is
               `get_root_conduit_by_id`.

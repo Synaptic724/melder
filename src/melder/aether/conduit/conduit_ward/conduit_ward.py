@@ -259,8 +259,21 @@ class ConduitWard(Cleanable):
           - Permanently clean all lesser conduits and clear lineage references. Every child is
             torn down even when one raises; a child's disposal failures (the ExceptionGroup its
             teardown raises after finishing) are collected, other child errors are logged.
+          - A lesser's ward then takes its conduit out of its parent's lesser registry, as a pool
+            return does (`_detach_for_pool`), so a lesser torn down for good is no longer answered by
+            the id walk (`_get_lesser_conduit`, behind `Aether.get_conduit_by_id`). Through 0.2.8318
+            only the parent pointer was deleted and the live parent kept the cleaned lesser
+            (0.2.8319, GitHub #354). A root ward has no parent and skips this step.
           - Null internal state and mark cleaned. Logger metadata is nulled last.
           - Raises the collected disposal failures last, after this ward is fully cleaned.
+
+        Threading:
+            Runs under this ward's lock. The parent's registry entry is popped under this (the
+            child's) lock, the lock `_detach_for_pool` pops it under; every walk of a registry takes
+            a snapshot first, so a parent walking its children (its own teardown,
+            `cleanup_all_lesser_conduits`) never meets a dict changing size mid-iteration. A parent
+            deletes its ward only after its ward has cleaned every child, so the parent's ward is
+            live whenever an attached child is cleaned.
 
         Returns:
             None
@@ -280,6 +293,13 @@ class ConduitWard(Cleanable):
             # Clean up lesser conduits; their disposal failures are raised once
             # this ward has finished its own teardown.
             child_failures = self._clean_up_lesser_conduits_links()
+
+            # Leave the parent's lesser registry, as a pool return does, so the id walk never
+            # answers a conduit torn down for good (#354). pop(..., None): a conduit already
+            # detached (pool return, upgrade, a parent that cleared its registry) is a no-op.
+            parent_conduit = self._parent_conduit
+            if parent_conduit is not None:
+                parent_conduit._conduit_ward._lesser_conduits.pop(self._id, None)
 
             # Clear lineage/contract state
             self._lesser_conduits.clear()
@@ -374,6 +394,13 @@ class ConduitWard(Cleanable):
         This is typically used when the parent conduit is undergoing a state change,
         like an upgrade to a normal state, or as part of a controlled shutdown.
 
+        Contract:
+            - Every attached child is torn down for good (`permanent_cleanup()`); an error from one
+              is logged and its siblings still run. The registry is empty afterwards.
+            - Walks a snapshot of the registry (`list(...)`): each child's own ward cleanup takes
+              the child out of this registry while the walk runs (0.2.8319, GitHub #354), so
+              iterating the live dict would raise "dictionary changed size during iteration".
+
         Raises:
             RuntimeError: If the Conduit is cleaned.
 
@@ -382,7 +409,7 @@ class ConduitWard(Cleanable):
         """
         self.check_cleaned()
         with self._lock:
-            for conduit in self._lesser_conduits.values():
+            for conduit in list(self._lesser_conduits.values()):
                 try:
                     conduit.permanent_cleanup()
                 except Exception as e:
@@ -1298,7 +1325,8 @@ class ConduitWard(Cleanable):
               whose ward is None (a leaf); neither is searched further.
             - Read-only: takes no lock, grants no lease and changes no state. The returned conduit is borrowed.
             - A child attached or detached while the walk runs may or may not be seen; the walk never raises
-              for it. A pooled idle shell is detached from its parent, so it never matches.
+              for it. A pooled idle shell is detached from its parent, so it never matches, and so is a lesser
+              torn down for good, whose ward cleanup leaves its parent's registry (0.2.8319, GitHub #354).
 
         Threading:
             Safe to call from any thread without holding a ward lock.
