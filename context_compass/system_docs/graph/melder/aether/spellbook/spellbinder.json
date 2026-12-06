@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spellbinder.py",
- "source_sha256": "40fee5b40fe50d2d7b701cb8795710f6022cce7fa7577e2250f01cb4cc68486a",
+ "source_sha256": "b53eac36c5ba0e647c481335481c100e35085a4412a523cb04651495a594c5d2",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spellbinder": {
@@ -52,7 +52,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "4bf49705696c30d7d2de8734c817c2bdf3b137904ff210b91f6a911ade382de1",
+   "span_sha256": "1b59b3422290c42dde49f99eddca10328ce349179477aa2112e2120f4cd0488a",
    "role": "Fluent registration helper for Spellbook bind operations.",
    "responsibilities": [
     "accumulates bind-time choices for one pending registration and delegates them to Spellbook.bind on finalize",
@@ -75,7 +75,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "4bf49705696c30d7d2de8734c817c2bdf3b137904ff210b91f6a911ade382de1"
+   "semantics_authored_against": "1b59b3422290c42dde49f99eddca10328ce349179477aa2112e2120f4cd0488a"
   }
  },
  "edges_out": [

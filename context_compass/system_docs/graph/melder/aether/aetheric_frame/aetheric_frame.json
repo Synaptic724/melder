@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/aetheric_frame.py",
- "source_sha256": "23634d74dff08b83bdb2ba8862b5805c42e30addf19498c9834ba01769883470",
+ "source_sha256": "6b40de67eb3e3d0e06e21e33d22dd1d3d340e9039e0f30d8525cf69838d2acfe",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.aetheric_frame": {
@@ -61,7 +61,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "30b5174b0f59157496389279648d77f4656f0edd3744c9ca8326e030e768851c",
+   "span_sha256": "a94576d0f431a026367a0c73742d4e776d9e4629b24c4366c58025c959877efe",
    "role": "Per-frame runtime container.",
    "responsibilities": [
     "stores frame-local conduits and registries",
@@ -92,7 +92,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "30b5174b0f59157496389279648d77f4656f0edd3744c9ca8326e030e768851c"
+   "semantics_authored_against": "a94576d0f431a026367a0c73742d4e776d9e4629b24c4366c58025c959877efe"
   }
  },
  "edges_out": [

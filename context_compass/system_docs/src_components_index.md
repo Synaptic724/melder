@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-06T11:26:14Z |
-| line_count | 14858 |
+| generated_at | 2026-12-06T12:34:17Z |
+| line_count | 14868 |
 | line_ending | lf |
-| content_sha256 | `29c6dfbdec6771251928ae807a3538a02527952157906e02a8e148ca31b076cf` |
+| content_sha256 | `f4b8d2f293e4346400b90baabede906fdc9590aafdebac9ad24d8b105b72412d` |
 | sections | 158 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -184,4 +184,4 @@ which you did.
 | 13841-13855 | 3 | Diagrams > Mermaid: Managed Pools |
 | 13856-13872 | 3 | Diagrams > Mermaid: Ownership Transfer |
 | 13873-14211 | 2 | Information Sources |
-| 14212-14858 | 2 | Context / Handoff Summary |
+| 14212-14868 | 2 | Context / Handoff Summary |

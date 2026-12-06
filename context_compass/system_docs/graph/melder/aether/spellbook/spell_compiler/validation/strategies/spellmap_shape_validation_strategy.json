@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/validation/strategies/spellmap_shape_validation_strategy.py",
- "source_sha256": "b3b355d72b3688e0fb55ab525cf65567e7afbf4888007ad84d3f74fa3b398a06",
+ "source_sha256": "ef0ac95a6b667958eb138c9a6702adcad5b99679e3ff5f49fd77a7243c6faf2f",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.validation.strategies.spellmap_shape_validation_strategy": {
@@ -26,7 +26,7 @@
    "label": "SpellMapShapeValidationStrategy",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spell_compiler/validation/strategies/spellmap_shape_validation_strategy.py",
-   "lineno": 22,
+   "lineno": 20,
    "bases": [
     "SpellValidationStrategy"
    ],
@@ -71,7 +71,6 @@
  ],
  "published_aliases": [],
  "imports": {
-  "annotations": "__future__.annotations",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "SpellMap": "melder.aether.conduit.meld.contracts.spell_map.SpellMap",
   "ParameterDIShape": "melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape.ParameterDIShape",

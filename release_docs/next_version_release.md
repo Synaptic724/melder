@@ -1,4 +1,4 @@
-# Melder 0.2.8322
+# Melder 0.2.8323
 
 **Unreleased**
 
@@ -300,6 +300,30 @@ another type with `TypeError` and a value out of range with `ValueError`, each m
 range. A pool's `describe()` shows the values it runs with. Crystallizer records carry the options and restore and
 graft bind with them; records are stamped 5.1.0, and a record written before replays with every option unset.
 
+## Melder's own annotations spell unions with `Optional` and `Union`
+
+Melder's type annotations now spell a union as `Optional[X]` or `Union[A, B]`, never with PEP 604's `|`: a codemod
+rewrote 452 annotations in 40 modules and proved every module's code otherwise unchanged, and the package's one
+`type: ignore` and four `from __future__ import annotations` are gone (GitHub issue #357). A test now fails the suite
+when any of the three comes back. On Python 3.14 both spellings evaluate to the same `typing.Union`, so
+`typing.get_type_hints`, `inspect.signature` and every runtime check see what they saw before.
+
+Two readers see the spelling itself:
+
+- A room's command catalog shows signatures as the source spells them. In a capability room, `meld`'s `override` reads
+  `Optional[Union[dict, list, tuple]]` in `describe_command("meld")` and `describe_commands()` where it read
+  `Optional[dict | list | tuple]`; `tool_definitions()` is unchanged.
+- A spell_id covers the code of every class outside the standard library that a class inherits from, annotations
+  included. A class of yours that subclasses one of these Melder classes gets a new spell_id, as it does whenever a
+  Melder base class's code changes: `Aether`, `AetherConfiguration`, `AetherConfigurationBuilder`,
+  `AethericFrameConfiguration`, `Conduit`, `Crystallizer`, `CrystallizerConfigurationBuilder`, `MutationResearch`,
+  `ProtocolCrafter`, `Spell`, `SpellBinder`, `SpellContract`, `SpellIndex`, `SpellMap`, `Spellbook` and
+  `ULID_Factory`. A class that only holds Melder objects or classes, or subclasses a Melder class this release left
+  alone such as `Cleanable`, keeps its spell_id.
+
+`ULID_Factory.is_ulid` answers False for a value that is not a string before it decodes anything; it answered False
+before too, by catching the decoder's `TypeError`.
+
 ## Packaging and documentation
 
 The codegen profile docstrings and `docs/expert/codegen.md` now state what a profile enforces on room code: its
@@ -346,4 +370,7 @@ elastic options; `docs/intermediate/managed-spells.md` gains a section on tuning
 the agent guide (`agents/MELDER_AGENT_OPERATIONS.md`) list the options (GitHub issue #351). The source and test maps,
 their indexes and the source graph describe all four changes.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8322.
+The docstring of `ULID_Factory.is_ulid` describes its string check. The source and test maps, their indexes and the
+source graph describe the sweep, and the test map lists the new rule test (GitHub issue #357).
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8323.

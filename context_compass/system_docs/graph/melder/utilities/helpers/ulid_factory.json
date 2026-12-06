@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/helpers/ulid_factory.py",
- "source_sha256": "6ac0c43a385ed285072aa6eb0c8eae19bda6eb23f358f500ad0630164b3e10f0",
+ "source_sha256": "17712afb183e3839750217b865104f7905452110beda6c231ac42ed036873957",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.helpers.ulid_factory": {
@@ -47,7 +47,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "59f9c407a96ce49c8f0cde8779e34236469313e7db5b7113fdf801e606d49bb7"
+   "span_sha256": "e8d69cd5c8ab6a74b4be5485dc6b4e4c4509f97a08d3225363977a24d083bc61"
   }
  },
  "edges_out": [],

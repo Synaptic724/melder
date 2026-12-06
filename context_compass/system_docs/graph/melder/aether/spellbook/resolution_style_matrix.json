@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/resolution_style_matrix.py",
- "source_sha256": "1f44aadb25bd855b2581b379379f1b5a4914f25aea92bdf25c55884d08094467",
+ "source_sha256": "5ef0d1a497f7233dc2316db8a6185ee1eddace8aceb85ba09f374f8c112e4e9b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.resolution_style_matrix": {
@@ -35,7 +35,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "80816556f9acd4f1a95f261f5b736c404049e37fe109ef59505784f8c23002c0",
+   "span_sha256": "970c3d45a372212da85f6c558b39f4c95d75745e0b2cbabbee57a2601ecbbb88",
    "role": "Canonical support matrix for resolution styles.",
    "responsibilities": [
     "maps binding families and spell types to supported existence modes",
@@ -52,7 +52,7 @@
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "80816556f9acd4f1a95f261f5b736c404049e37fe109ef59505784f8c23002c0"
+   "semantics_authored_against": "970c3d45a372212da85f6c558b39f4c95d75745e0b2cbabbee57a2601ecbbb88"
   }
  },
  "edges_out": [],
@@ -63,6 +63,7 @@
   "Mapping": "typing.Mapping",
   "Tuple": "typing.Tuple",
   "ClassVar": "typing.ClassVar",
+  "Union": "typing.Union",
   "Existence": "melder.aether.spellbook.existence.existence.Existence",
   "SpellType": "melder.aether.spellbook.spell_types.spell_types.SpellType"
  },

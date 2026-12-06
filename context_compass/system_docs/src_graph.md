@@ -228,7 +228,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `ef47f0bab74705436d2fe1f404ec1b52ee3e0a37dd48bb35b3b4bf2fed388ba2`
+- source_sha256: `1b12e77d336cbda1fb19f34eef2820cf3c959bf4e691d03f5376478029c0a60e`
 - nodes: 1
 
 ### Nodes
@@ -317,7 +317,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `6bd2bfa3c9b0ca00a065143947402fab6e2c9ab19ca8fd30595b559832923409`
+- source_sha256: `0d935c2899e1815a8feab06a8e028a1c23d68ea4eb513c2967ee61fb2d985173`
 - nodes: 1
 
 ### Nodes
@@ -396,7 +396,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `cb2ac4ae6457b7d925e5f87b576b78df2ac04fbbd4f700a895b2f85b9ef693a0`
+- source_sha256: `d8249927c2d2cda74d6171c885328d835be55557334d3a37ccc2690dab6385a2`
 - nodes: 1
 
 ### Nodes
@@ -474,7 +474,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `5eea240843de828e552822b31186b72ebbf8293a2b2dd2e516e9deb3cd79e979`
+- source_sha256: `d496e2301470b9052d35479b0bd116b37a0acb351b7960f50fb2f9c3cf761676`
 - nodes: 1
 
 ### Nodes
@@ -491,7 +491,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `d44e0303bcaec07c24ae220ee8ba307f524d26edf05dadfd2613516c398903b9`
+- source_sha256: `dce1a5d6517809dfa0e35621a98dd21d5903541696586ac1712ef59425bc7197`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `fd36bd102b3f57d33707c116f406f23eccbf9bbbe96503d47bd87473fcd3a228`
+- source_sha256: `609b53fbadb090a1fadfcf013d1720ba9046176a179be8db9b7e1c57d3f8d9d2`
 - nodes: 1
 
 ### Nodes
@@ -528,7 +528,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `acddda0b85eb0dbf41b49af0c4bc708c4c707653eb1271a69305843a9047977f`
+- source_sha256: `816a8800f9ebd2c8f84d7d2bf3995c8212ba4b7cefe55e5867dc7c2fbc1688b4`
 - nodes: 1
 
 ### Nodes
@@ -545,7 +545,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `96b0bef0b5cff29f0b5d4377b67ab942791018e2c0df5ba6d98d251a0ac7217d`
+- source_sha256: `bcf2f8666bd530e9cabd6d8a054a329069471d6065b3f641e21050372673e5f3`
 - nodes: 1
 
 ### Nodes
@@ -562,7 +562,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `680f5d7717faf46dd1014fa28e8b02efce771351db084ac17e7ce8cd75b6fed9`
+- source_sha256: `b236e478e6b22622e18c965b67a1945ddabc675d62d63ab80cdbdc86c10ce57e`
 - nodes: 1
 
 ### Nodes
@@ -606,7 +606,7 @@ descriptors and reassemble.
 
 ## src/melder/aether/aether.py
 
-- source_sha256: `bf1dba5ed1eba2fc013686b69c098f745cd5332c48293dc22f9a84b9d92b2843`
+- source_sha256: `7dbcb675c37e5f67fecedaeafd8a979bcc4cf14aa2ac016cd14f3cc5ec1710a6`
 - nodes: 2
 
 ### Nodes
@@ -697,7 +697,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aether_configuration.py
 
-- source_sha256: `c546c2849c3622fe951122805e0c0924491b8b00845fd7d5dc425678257a0e2b`
+- source_sha256: `73b72badef325ffc33c4440c17faaa4326363837ee6cc69666f406d9085d7dc0`
 - nodes: 2
 
 ### Nodes
@@ -756,7 +756,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aether_configuration_builder.py
 
-- source_sha256: `7462a0e8a7bcc5fd3edad3efced821bd66f6e0480466d2f067fc048092285c1f`
+- source_sha256: `2b2e1c4745ccd21b83abf26c41f927878c62a1df9b0b5c4aff7c097398e13649`
 - nodes: 2
 
 ### Nodes
@@ -811,7 +811,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aether_utility_system.py
 
-- source_sha256: `d6b1d8e9e0fb8e4528c93b594244e5f7a43e5e74a5d3be1e0f3612a8a8df7d19`
+- source_sha256: `732891f503bcbee5efcd9f6cd6c35d03d18dddea06f6655b6f405a60465d2b5f`
 - nodes: 2
 
 ### Nodes
@@ -864,7 +864,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/aetheric_frame.py
 
-- source_sha256: `23634d74dff08b83bdb2ba8862b5805c42e30addf19498c9834ba01769883470`
+- source_sha256: `6b40de67eb3e3d0e06e21e33d22dd1d3d340e9039e0f30d8525cf69838d2acfe`
 - nodes: 2
 
 ### Nodes
@@ -942,7 +942,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/aetheric_frame_configuration.py
 
-- source_sha256: `0ce578055633258f20dae7cf25987d3b62c89cd2d69b0100f09c69b734c2d6ac`
+- source_sha256: `102400faa9b6af5f06dccef9f5cdef4d1edb25211a8bd6903a75657f7bdbb63b`
 - nodes: 2
 
 ### Nodes
@@ -3159,7 +3159,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py
 
-- source_sha256: `1d977178aeb57bfde365ea6ff86efcf8a00e893c81c9266f438518517542273b`
+- source_sha256: `88bb5affe340e80164112f6b362e638221a80cfef8199baac16d2d79301f4598`
 - nodes: 2
 
 ### Nodes
@@ -4451,7 +4451,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `63df555e1562083cc937bca8c176b0d542bee6cda68dd0f39e54ba5c4905a4d6`
+- source_sha256: `5f73a79f24bfe8d71489447988da4101747a2589a0a153f6f30c8f7a727845e2`
 - nodes: 2
 
 ### Nodes
@@ -4685,7 +4685,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_state/conduit_state.py
 
-- source_sha256: `b0ca8b4c5cdc5bed9ea9141f70a61d8b0eba7ee7ed2c0fb509c76a839344f6a7`
+- source_sha256: `92b4e36eedfe80be070a6f237fa36413feb4adb755fbae721b106517eb2fc113`
 - nodes: 2
 
 ### Nodes
@@ -4724,7 +4724,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `4f794d387ef494335f325559bd579158d7ea88d44d94908e8a2462a0f1bfa205`
+- source_sha256: `acf57a0b22ea001b49d32a8e5ffd16c1a98a0406a2f88d59055cbf8788ba59cf`
 - nodes: 2
 
 ### Nodes
@@ -4743,7 +4743,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ConduitWard` (class)
 
 - id: `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard`
-- defined at: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:55`
+- defined at: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:56`
 - extends: `Cleanable`
 - role: Contract and lineage graph manager for a conduit.
 - responsibilities:
@@ -4802,7 +4802,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/contract/contract.py
 
-- source_sha256: `0c7ae73c87e689138009f08c80fc445ec2329589502487270d90da4c0e6aaf2e`
+- source_sha256: `e55b418dd3a410a4988462bc1270932ca132977ac5d6c13da1aa75f3a385dd94`
 - nodes: 2
 
 ### Nodes
@@ -4922,7 +4922,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/contract/details.py
 
-- source_sha256: `81e511ec6e1b6a42889b65c4e05f6d91cae549b10edcdbc39274bfe3cc0965a0`
+- source_sha256: `8db19882730985952d6d0d5ddc19434cf9a9c722f29c426b39f594b81f2646eb`
 - nodes: 3
 
 ### Nodes
@@ -5471,7 +5471,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/conduit_meld.py
 
-- source_sha256: `31e4d89e277edd2d9ced848c3c724af489d9c3a9534523285a9564418a13c5f7`
+- source_sha256: `54793ced63a7e363994810e00ab925eef0653216e744a6ccf7917c38e3e2188f`
 - nodes: 2
 
 ### Nodes
@@ -5533,7 +5533,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/contracts/spell_contract.py
 
-- source_sha256: `78976958fbe82278c1c995d4d4556a5fa801b52787a8b7ae8c7849b375710e8c`
+- source_sha256: `2a63bcbcf5417dc3c0806ff073f492ebecd03b5d48b7d438a1a1aa63557a61a3`
 - nodes: 2
 
 ### Nodes
@@ -5580,7 +5580,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/contracts/spell_map.py
 
-- source_sha256: `a5383a395a66ed52134372d15eb207f8692b7e5b2d49cbcae41b57d660dcea64`
+- source_sha256: `0b9cfab44174cd3d58d5e77815805e4389a72b7d92be45885ab90bbdace9dc9e`
 - nodes: 2
 
 ### Nodes
@@ -5817,7 +5817,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/meld.py
 
-- source_sha256: `b4a453700838027d0b4d60f29d49232bee39fe9644110142e35ace280c1f49fa`
+- source_sha256: `ef9e601f6eefaceba1fa44259a4a5e2393075f4878b4e91e11fb901a3be59237`
 - nodes: 2
 
 ### Nodes
@@ -5907,7 +5907,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/spellspace_meld.py
 
-- source_sha256: `0740734b769872e1c28d50bb6b049124718464086f64619dc73668197c0257da`
+- source_sha256: `842c11f12b80f1447521e593606ec751d190bc4362ede54bc6755d73fb746967`
 - nodes: 2
 
 ### Nodes
@@ -6389,7 +6389,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/spell_index.py
 
-- source_sha256: `2a3d87a92fe5e04d708eeb005b398b0d6539c1513cef4c9091594d6d56447c17`
+- source_sha256: `69c7b5500093c828c2b7bd129191d4cfb8d71c668c886462ee8b5876bed43426`
 - nodes: 2
 
 ### Nodes
@@ -6590,7 +6590,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/resolution_style_matrix.py
 
-- source_sha256: `1f44aadb25bd855b2581b379379f1b5a4914f25aea92bdf25c55884d08094467`
+- source_sha256: `5ef0d1a497f7233dc2316db8a6185ee1eddace8aceb85ba09f374f8c112e4e9b`
 - nodes: 2
 
 ### Nodes
@@ -6630,7 +6630,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell.py
 
-- source_sha256: `8f357a72d0816daf709e34ce0b39cd8623f9a736ba9a2f1ea77b4735def7fe4d`
+- source_sha256: `9291f924acd09f4d19c799b3ffd4c284e895c41041f56001ecfe70bb877ec4b5`
 - nodes: 2
 
 ### Nodes
@@ -6644,7 +6644,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `Spell` (class)
 
 - id: `melder.aether.spellbook.spell.Spell`
-- defined at: `src/melder/aether/spellbook/spell.py:64`
+- defined at: `src/melder/aether/spellbook/spell.py:65`
 - extends: `Cleanable`
 - role: Canonical bound spell runtime record.
 - responsibilities:
@@ -11034,7 +11034,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/dag/dag_node.py
 
-- source_sha256: `759900ec88cae8c750161ba32454ef6a97200d2097b4e03179908c9f245ac861`
+- source_sha256: `7efe724dec3c6346e88b93b9bcb2404abf1e50d3a8eb04d9f0b28af9009ce8c8`
 - nodes: 2
 
 ### Nodes
@@ -11079,7 +11079,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/dag/directed_acyclic_work_graph.py
 
-- source_sha256: `6a079df81e4d696522ed0ac6b0a48a2be02598a4ebacaea2eb264044a7549b7d`
+- source_sha256: `d73b20c49030a069374b7277fb1d1872df2d4da338995f95e723742b92243b68`
 - nodes: 2
 
 ### Nodes
@@ -11201,7 +11201,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/dag/target_spec.py
 
-- source_sha256: `fd96b7fe0613421ae8c5ed025dd73428b381b92b7849f6f040324d1692e141bd`
+- source_sha256: `afb92cc8931ee670af76b0137fc77e05b43782efae0ce282e9c992d4b86f3426`
 - nodes: 3
 
 ### Nodes
@@ -11349,7 +11349,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_10.py
 
-- source_sha256: `b5fc4996843adb8763406bffbe144b0bdbcfb03453337ca29c3927ffb34a4659`
+- source_sha256: `f0feca0252c9b6cf2a3ca0dee652c29a684953433cb7c6b23951ea5e81552796`
 - nodes: 2
 
 ### Nodes
@@ -11401,7 +11401,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_11.py
 
-- source_sha256: `c5341b25f932cf5e1b63992ee3c614281dcec2b04238bdb6d599f1a4726eedd9`
+- source_sha256: `50577ae156210a08242a14ceb1841aa66e8cf85225eb877a6d60c3a5e37b8d62`
 - nodes: 2
 
 ### Nodes
@@ -13515,7 +13515,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_snapshot.py
 
-- source_sha256: `78bdf9dd8481f22b3eccb903a1392f62570f47ebcd7675a6d6be41bc2316b71e`
+- source_sha256: `677772de158130f645a791de2c48f21bc07b1813f1d38a9967f5ffab859934a5`
 - nodes: 2
 
 ### Nodes
@@ -15072,7 +15072,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/validation/strategies/ambiguous_provider_strategy.py
 
-- source_sha256: `47ea71c0e70bd393060ff7738e141cd63aa000c81973493c5ecb7bec4c126e7c`
+- source_sha256: `3114cef4826d631f5194032c894073d5d2429250ce7e68896cc95df76c8b0304`
 - nodes: 2
 
 ### Nodes
@@ -15215,7 +15215,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/validation/strategies/callable_profile_hygiene_strategy.py
 
-- source_sha256: `f5351a15eaaa775d369c653f5fd21bc675850090d54e91a7cc3bc50cc46ca2ee`
+- source_sha256: `7434af5c1e35876c2c2319deb1bd9af2fbdb3611ac60b2d086f18d28e4461f88`
 - nodes: 2
 
 ### Nodes
@@ -15232,7 +15232,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CallableProfileHygieneStrategy` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.validation.strategies.callable_profile_hygiene_strategy.CallableProfileHygieneStrategy`
-- defined at: `src/melder/aether/spellbook/spell_compiler/validation/strategies/callable_profile_hygiene_strategy.py:32`
+- defined at: `src/melder/aether/spellbook/spell_compiler/validation/strategies/callable_profile_hygiene_strategy.py:30`
 - extends: `SpellValidationStrategy`
 - role: Checks that a spell's binding profile matches its declared kind - class, callable, or existing creation.
 - responsibilities:
@@ -15448,7 +15448,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/validation/strategies/existing_creation_compatibility_strategy.py
 
-- source_sha256: `8a6446c5c5179a094cb818e97779991c6254bb5ca0d02870b66e3081fdc8a203`
+- source_sha256: `2cddaf47175621f75b5c562488d6dd2b997a7ee261a92bc30a35e2d3268650e3`
 - nodes: 2
 
 ### Nodes
@@ -15465,7 +15465,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ExistingCreationCompatibilityStrategy` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.validation.strategies.existing_creation_compatibility_strategy.ExistingCreationCompatibilityStrategy`
-- defined at: `src/melder/aether/spellbook/spell_compiler/validation/strategies/existing_creation_compatibility_strategy.py:29`
+- defined at: `src/melder/aether/spellbook/spell_compiler/validation/strategies/existing_creation_compatibility_strategy.py:27`
 - extends: `SpellValidationStrategy`
 - role: Enforces the invariants that make an existing-creation spell - one binding an already-constructed object rather than a class Melder instantiates - resolvable.
 - responsibilities:
@@ -15544,7 +15544,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/validation/strategies/parameter_policy_strategy.py
 
-- source_sha256: `809462c886f714dd22fe3730e6a2ba4dce06f9999ae567074174a594c22a4428`
+- source_sha256: `f8ca1e29dc6d7f64d94fb4b6bb282350a41977405ac02026eaa226db307754f9`
 - nodes: 2
 
 ### Nodes
@@ -15561,7 +15561,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ParameterPolicyStrategy` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.validation.strategies.parameter_policy_strategy.ParameterPolicyStrategy`
-- defined at: `src/melder/aether/spellbook/spell_compiler/validation/strategies/parameter_policy_strategy.py:24`
+- defined at: `src/melder/aether/spellbook/spell_compiler/validation/strategies/parameter_policy_strategy.py:22`
 - extends: `SpellValidationStrategy`
 - role: The DI-annotation policy pass over Phase-1 parameters and their ParameterDIShape.
 - responsibilities:
@@ -15769,7 +15769,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/validation/strategies/spellmap_shape_validation_strategy.py
 
-- source_sha256: `b3b355d72b3688e0fb55ab525cf65567e7afbf4888007ad84d3f74fa3b398a06`
+- source_sha256: `ef0ac95a6b667958eb138c9a6702adcad5b99679e3ff5f49fd77a7243c6faf2f`
 - nodes: 2
 
 ### Nodes
@@ -15786,7 +15786,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `SpellMapShapeValidationStrategy` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.validation.strategies.spellmap_shape_validation_strategy.SpellMapShapeValidationStrategy`
-- defined at: `src/melder/aether/spellbook/spell_compiler/validation/strategies/spellmap_shape_validation_strategy.py:22`
+- defined at: `src/melder/aether/spellbook/spell_compiler/validation/strategies/spellmap_shape_validation_strategy.py:20`
 - extends: `SpellValidationStrategy`
 - role: Validates the SpellMap defaults captured on Phase-1 parameters, one pass per SPELLMAP_DEFAULT parameter.
 - responsibilities:
@@ -15914,7 +15914,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbinder.py
 
-- source_sha256: `40fee5b40fe50d2d7b701cb8795710f6022cce7fa7577e2250f01cb4cc68486a`
+- source_sha256: `b53eac36c5ba0e647c481335481c100e35085a4412a523cb04651495a594c5d2`
 - nodes: 2
 
 ### Nodes
@@ -15963,7 +15963,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `be31bea68c4b418923965f87edf67d28119b8aef1076558f8010a142073abede`
+- source_sha256: `3315f9aadb0d6d249e52310c41e9cd08ba889a0d26127fabce50c83c6bedcf2f`
 - nodes: 2
 
 ### Nodes
@@ -16099,7 +16099,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook_creation_system.py
 
-- source_sha256: `45878b64174db3a888bad9ae6a12485017a2bcfccc5af10f04ab365604594fee`
+- source_sha256: `0b8cfd7fc4318facb2d203c7277c7f028f49bbf2fe4a51ea3948f7d609731c40`
 - nodes: 2
 
 ### Nodes
@@ -16113,7 +16113,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `SpellbookCreationSystem` (class)
 
 - id: `melder.aether.spellbook.spellbook_creation_system.SpellbookCreationSystem`
-- defined at: `src/melder/aether/spellbook/spellbook_creation_system.py:54`
+- defined at: `src/melder/aether/spellbook/spellbook_creation_system.py:55`
 - extends: `Cleanable`
 - role: Conjure orchestration helper for Spellbook; its static phase drivers also serve Conduit.validate_resolution and meld-time reruns.
 - responsibilities:
@@ -16546,7 +16546,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/configuration/crystallizer_configuration_builder.py
 
-- source_sha256: `4d8cd2c36f3c0c7aca46aded19d500fdc93bbdc15c8117bc3b13d5c87260a259`
+- source_sha256: `ad398a8915a19997b574b07c64be9bb44b1163e0f607bb7da2aa541751009d85`
 - nodes: 2
 
 ### Nodes
@@ -18187,7 +18187,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystallizer.py
 
-- source_sha256: `616f4c19d1daeb83ab603bd58a4ec2f66cf0040f7b149a6eb6a31aa221effeef`
+- source_sha256: `486cab98d44260aa7ab385a71f77193f5b3961593065879c79adfde7febfa490`
 - nodes: 2
 
 ### Nodes
@@ -19560,7 +19560,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/mutation_research/mutation_research.py
 
-- source_sha256: `a2437bdceffe5cb9fbeccb2be726b10bb1478c260fad77f68fa0ff6c982e9d4d`
+- source_sha256: `c6835cfcebf865b8c5bfc9fdf2a8947c1299497eb343449a05fa3d4d87239b26`
 - nodes: 2
 
 ### Nodes
@@ -24803,7 +24803,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/command_system/capability_command_system.py
 
-- source_sha256: `d701444a5dba5b09992cbd1075251d2736367b2208db725308741ca938fa80e1`
+- source_sha256: `5449b45a806f0732a15f72ceccd62d19042b2be84420da08abe8a6f3e2ff0852`
 - nodes: 2
 
 ### Nodes
@@ -26428,7 +26428,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/ai_native_support_tools/protocol_crafter.py
 
-- source_sha256: `6f7f348d6359501bf8512a6b135435cbb02da838dde72b0939767c546fc8f988`
+- source_sha256: `c1a70a8bb0ba52febe895d358cfb42f51f5d8090407c82fa5d632067745b1b9e`
 - nodes: 2
 
 ### Nodes
@@ -26446,7 +26446,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ProtocolCrafter` (class)
 
 - id: `melder.utilities.ai_native_support_tools.protocol_crafter.ProtocolCrafter`
-- defined at: `src/melder/utilities/ai_native_support_tools/protocol_crafter.py:22`
+- defined at: `src/melder/utilities/ai_native_support_tools/protocol_crafter.py:23`
 - extends: `Cleanable`
 - role: AI-native support utility for protocol generation and interface-file maintenance.
 - responsibilities:
@@ -27265,7 +27265,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py
 
-- source_sha256: `84e237321d1b2c245cd9b0e29381c0226bb47d99d60e8e52cdb01126c7bd7b99`
+- source_sha256: `22fbb0f43de29fa82bb8c1c0bc7c0eeea989bf55378570f87bbef22aa0d42d89`
 - nodes: 2
 
 ### Nodes
@@ -27682,7 +27682,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/helpers/general_helpers.py
 
-- source_sha256: `4d2eddc3e8527d81b1fc1280d7a515611baa39f50ffb7a6f329da829d4a3cb67`
+- source_sha256: `9cbb796bacc003e28844a91505862127c3fce8c667c8b24871b5bf195c09f55e`
 - nodes: 3
 
 ### Nodes
@@ -27748,7 +27748,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/helpers/id_builder.py
 
-- source_sha256: `6331c8c40c19233ede718c1c34f730163a55df3b1c0fdc5cb9e3af00e229f31b`
+- source_sha256: `c27f19a43415a7a6f349ba61f4396af316cc122bea5e98185635c4cb42bf6016`
 - nodes: 2
 
 ### Nodes
@@ -27765,7 +27765,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `IDBuilder` (class)
 
 - id: `melder.utilities.helpers.id_builder.IDBuilder`
-- defined at: `src/melder/utilities/helpers/id_builder.py:5`
+- defined at: `src/melder/utilities/helpers/id_builder.py:6`
 - role: Stateless ULID and lineage-id helper.
 - responsibilities:
   - creates fresh ULID strings for runtime-owned identities
@@ -27801,7 +27801,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/helpers/init_helpers.py
 
-- source_sha256: `89a0ab3da7f842baa7c5d3905583a85c1b8b52a5dc47ba595b6a92ee6584e742`
+- source_sha256: `e6085478bb6a0f5fe063fe79292b11a4f0cd3265c2ca7b955649340282542e26`
 - nodes: 2
 
 ### Nodes
@@ -27886,7 +27886,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/helpers/ulid_factory.py
 
-- source_sha256: `6ac0c43a385ed285072aa6eb0c8eae19bda6eb23f358f500ad0630164b3e10f0`
+- source_sha256: `17712afb183e3839750217b865104f7905452110beda6c231ac42ed036873957`
 - nodes: 2
 
 ### Nodes
@@ -27987,7 +27987,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/logger/safe_logger.py
 
-- source_sha256: `777bb328d07c9965a2f47b4c31e8e9e4779c650e4e7bcb2a2e8797fcd31ea5d0`
+- source_sha256: `671e48619710556b22bf71e3c911e37ec3c2871a9ebcaacd495c5952d35c8c5a`
 - nodes: 2
 
 ### Nodes

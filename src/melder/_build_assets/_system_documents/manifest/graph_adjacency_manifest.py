@@ -13,7 +13,7 @@ Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
-BUILT_FOR_VERSION = "0.2.8322"
+BUILT_FOR_VERSION = "0.2.8323"
 NODE_COUNT = 1241
 EDGE_COUNT = 1450
 WHY_COUNT = 987
@@ -243,7 +243,7 @@ NODES = {
     'melder.aether.conduit.conduit_state.conduit_state': ('src/melder/aether/conduit/conduit_state/conduit_state.py', 'conduit_state', 'module', 1, False),
     'melder.aether.conduit.conduit_state.conduit_state.ConduitState': ('src/melder/aether/conduit/conduit_state/conduit_state.py', 'ConduitState', 'enum', 5, False),
     'melder.aether.conduit.conduit_ward.conduit_ward': ('src/melder/aether/conduit/conduit_ward/conduit_ward.py', 'conduit_ward', 'module', 1, False),
-    'melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard': ('src/melder/aether/conduit/conduit_ward/conduit_ward.py', 'ConduitWard', 'class', 55, False),
+    'melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard': ('src/melder/aether/conduit/conduit_ward/conduit_ward.py', 'ConduitWard', 'class', 56, False),
     'melder.aether.conduit.conduit_ward.contract.contract': ('src/melder/aether/conduit/conduit_ward/contract/contract.py', 'contract', 'module', 1, False),
     'melder.aether.conduit.conduit_ward.contract.contract.Contract': ('src/melder/aether/conduit/conduit_ward/contract/contract.py', 'Contract', 'class', 19, False),
     'melder.aether.conduit.conduit_ward.contract.contract_types.contract_types': ('src/melder/aether/conduit/conduit_ward/contract/contract_types/contract_types.py', 'contract_types', 'module', 1, False),
@@ -319,7 +319,7 @@ NODES = {
     'melder.aether.spellbook.resolution_style_matrix': ('src/melder/aether/spellbook/resolution_style_matrix.py', 'resolution_style_matrix', 'module', 1, False),
     'melder.aether.spellbook.resolution_style_matrix.ResolutionStyleMatrix': ('src/melder/aether/spellbook/resolution_style_matrix.py', 'ResolutionStyleMatrix', 'class', 44, False),
     'melder.aether.spellbook.spell': ('src/melder/aether/spellbook/spell.py', 'spell', 'module', 1, False),
-    'melder.aether.spellbook.spell.Spell': ('src/melder/aether/spellbook/spell.py', 'Spell', 'class', 64, False),
+    'melder.aether.spellbook.spell.Spell': ('src/melder/aether/spellbook/spell.py', 'Spell', 'class', 65, False),
     'melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_injection_analysis': ('src/melder/aether/spellbook/spell_compiler/artifact_processor/data/spell_injection_analysis.py', 'spell_injection_analysis', 'module', 1, False),
     'melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_injection_analysis.SpellInjectionAnalysis': ('src/melder/aether/spellbook/spell_compiler/artifact_processor/data/spell_injection_analysis.py', 'SpellInjectionAnalysis', 'class', 169, False),
     'melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_injection_analysis.SpellInjectionInstanceSpec': ('src/melder/aether/spellbook/spell_compiler/artifact_processor/data/spell_injection_analysis.py', 'SpellInjectionInstanceSpec', 'class', 81, False),
@@ -694,7 +694,7 @@ NODES = {
     'melder.aether.spellbook.spell_compiler.validation.strategies.binding_resolution_cycle_strategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/binding_resolution_cycle_strategy.py', 'binding_resolution_cycle_strategy', 'module', 1, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.binding_resolution_cycle_strategy.BindingResolutionCycleStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/binding_resolution_cycle_strategy.py', 'BindingResolutionCycleStrategy', 'class', 30, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.callable_profile_hygiene_strategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/callable_profile_hygiene_strategy.py', 'callable_profile_hygiene_strategy', 'module', 1, False),
-    'melder.aether.spellbook.spell_compiler.validation.strategies.callable_profile_hygiene_strategy.CallableProfileHygieneStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/callable_profile_hygiene_strategy.py', 'CallableProfileHygieneStrategy', 'class', 32, False),
+    'melder.aether.spellbook.spell_compiler.validation.strategies.callable_profile_hygiene_strategy.CallableProfileHygieneStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/callable_profile_hygiene_strategy.py', 'CallableProfileHygieneStrategy', 'class', 30, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.circular_dependency_strategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/circular_dependency_strategy.py', 'circular_dependency_strategy', 'module', 1, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.circular_dependency_strategy.CircularDependencyStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/circular_dependency_strategy.py', 'CircularDependencyStrategy', 'class', 15, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.contract_provider_presence_strategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/contract_provider_presence_strategy.py', 'contract_provider_presence_strategy', 'module', 1, False),
@@ -704,11 +704,11 @@ NODES = {
     'melder.aether.spellbook.spell_compiler.validation.strategies.duplicate_spell_name_strategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/duplicate_spell_name_strategy.py', 'duplicate_spell_name_strategy', 'module', 1, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.duplicate_spell_name_strategy.DuplicateSpellNameStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/duplicate_spell_name_strategy.py', 'DuplicateSpellNameStrategy', 'class', 14, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.existing_creation_compatibility_strategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/existing_creation_compatibility_strategy.py', 'existing_creation_compatibility_strategy', 'module', 1, False),
-    'melder.aether.spellbook.spell_compiler.validation.strategies.existing_creation_compatibility_strategy.ExistingCreationCompatibilityStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/existing_creation_compatibility_strategy.py', 'ExistingCreationCompatibilityStrategy', 'class', 29, False),
+    'melder.aether.spellbook.spell_compiler.validation.strategies.existing_creation_compatibility_strategy.ExistingCreationCompatibilityStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/existing_creation_compatibility_strategy.py', 'ExistingCreationCompatibilityStrategy', 'class', 27, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.hidden_provider_strategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/hidden_provider_strategy.py', 'hidden_provider_strategy', 'module', 1, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.hidden_provider_strategy.HiddenProviderStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/hidden_provider_strategy.py', 'HiddenProviderStrategy', 'class', 20, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.parameter_policy_strategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/parameter_policy_strategy.py', 'parameter_policy_strategy', 'module', 1, False),
-    'melder.aether.spellbook.spell_compiler.validation.strategies.parameter_policy_strategy.ParameterPolicyStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/parameter_policy_strategy.py', 'ParameterPolicyStrategy', 'class', 24, False),
+    'melder.aether.spellbook.spell_compiler.validation.strategies.parameter_policy_strategy.ParameterPolicyStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/parameter_policy_strategy.py', 'ParameterPolicyStrategy', 'class', 22, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.required_holes_strategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/required_holes_strategy.py', 'required_holes_strategy', 'module', 1, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.required_holes_strategy.RequiredHolesStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/required_holes_strategy.py', 'RequiredHolesStrategy', 'class', 18, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.resolution_frame_presence_strategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/resolution_frame_presence_strategy.py', 'resolution_frame_presence_strategy', 'module', 1, False),
@@ -718,7 +718,7 @@ NODES = {
     'melder.aether.spellbook.spell_compiler.validation.strategies.spell_validation_strategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/spell_validation_strategy.py', 'spell_validation_strategy', 'module', 1, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.spell_validation_strategy.SpellValidationStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/spell_validation_strategy.py', 'SpellValidationStrategy', 'class', 9, False),
     'melder.aether.spellbook.spell_compiler.validation.strategies.spellmap_shape_validation_strategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/spellmap_shape_validation_strategy.py', 'spellmap_shape_validation_strategy', 'module', 1, False),
-    'melder.aether.spellbook.spell_compiler.validation.strategies.spellmap_shape_validation_strategy.SpellMapShapeValidationStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/spellmap_shape_validation_strategy.py', 'SpellMapShapeValidationStrategy', 'class', 22, False),
+    'melder.aether.spellbook.spell_compiler.validation.strategies.spellmap_shape_validation_strategy.SpellMapShapeValidationStrategy': ('src/melder/aether/spellbook/spell_compiler/validation/strategies/spellmap_shape_validation_strategy.py', 'SpellMapShapeValidationStrategy', 'class', 20, False),
     'melder.aether.spellbook.spell_compiler.validation.validation_system': ('src/melder/aether/spellbook/spell_compiler/validation/validation_system.py', 'validation_system', 'module', 1, False),
     'melder.aether.spellbook.spell_compiler.validation.validation_system.SpellValidationSystem': ('src/melder/aether/spellbook/spell_compiler/validation/validation_system.py', 'SpellValidationSystem', 'class', 68, False),
     'melder.aether.spellbook.spell_types.spell_types': ('src/melder/aether/spellbook/spell_types/spell_types.py', 'spell_types', 'module', 1, False),
@@ -728,7 +728,7 @@ NODES = {
     'melder.aether.spellbook.spellbook': ('src/melder/aether/spellbook/spellbook.py', 'spellbook', 'module', 1, False),
     'melder.aether.spellbook.spellbook.Spellbook': ('src/melder/aether/spellbook/spellbook.py', 'Spellbook', 'class', 76, False),
     'melder.aether.spellbook.spellbook_creation_system': ('src/melder/aether/spellbook/spellbook_creation_system.py', 'spellbook_creation_system', 'module', 1, False),
-    'melder.aether.spellbook.spellbook_creation_system.SpellbookCreationSystem': ('src/melder/aether/spellbook/spellbook_creation_system.py', 'SpellbookCreationSystem', 'class', 54, False),
+    'melder.aether.spellbook.spellbook_creation_system.SpellbookCreationSystem': ('src/melder/aether/spellbook/spellbook_creation_system.py', 'SpellbookCreationSystem', 'class', 55, False),
     'melder.aether.spellbook.spellframe_kind.spellframe_kind': ('src/melder/aether/spellbook/spellframe_kind/spellframe_kind.py', 'spellframe_kind', 'module', 1, False),
     'melder.aether.spellbook.spellframe_kind.spellframe_kind.SpellframeKind': ('src/melder/aether/spellbook/spellframe_kind/spellframe_kind.py', 'SpellframeKind', 'enum', 4, False),
     'melder.crystallizer.asset_management.adapters.sqlite_mesh_adapter': ('src/melder/crystallizer/asset_management/adapters/sqlite_mesh_adapter.py', 'sqlite_mesh_adapter', 'module', 1, False),
@@ -1155,7 +1155,7 @@ NODES = {
     'melder.utilities.ai_native_support_tools.agent_text_reader.ReaderPolicy': ('src/melder/utilities/ai_native_support_tools/agent_text_reader.py', 'ReaderPolicy', 'class', 69, False),
     'melder.utilities.ai_native_support_tools.agent_text_reader.TextChunk': ('src/melder/utilities/ai_native_support_tools/agent_text_reader.py', 'TextChunk', 'record', 119, False),
     'melder.utilities.ai_native_support_tools.protocol_crafter': ('src/melder/utilities/ai_native_support_tools/protocol_crafter.py', 'protocol_crafter', 'module', 1, False),
-    'melder.utilities.ai_native_support_tools.protocol_crafter.ProtocolCrafter': ('src/melder/utilities/ai_native_support_tools/protocol_crafter.py', 'ProtocolCrafter', 'class', 22, False),
+    'melder.utilities.ai_native_support_tools.protocol_crafter.ProtocolCrafter': ('src/melder/utilities/ai_native_support_tools/protocol_crafter.py', 'ProtocolCrafter', 'class', 23, False),
     'melder.utilities.ai_native_support_tools.system_document_view': ('src/melder/utilities/ai_native_support_tools/system_document_view.py', 'system_document_view', 'module', 1, False),
     'melder.utilities.ai_native_support_tools.system_document_view.Edge': ('src/melder/utilities/ai_native_support_tools/system_document_view.py', 'Edge', 'record', 187, False),
     'melder.utilities.ai_native_support_tools.system_document_view.Group': ('src/melder/utilities/ai_native_support_tools/system_document_view.py', 'Group', 'record', 162, False),
@@ -1224,7 +1224,7 @@ NODES = {
     'melder.utilities.helpers.general_helpers.EnumHelpers': ('src/melder/utilities/helpers/general_helpers.py', 'EnumHelpers', 'class', 13, False),
     'melder.utilities.helpers.general_helpers.SpellInputUtils': ('src/melder/utilities/helpers/general_helpers.py', 'SpellInputUtils', 'class', 128, False),
     'melder.utilities.helpers.id_builder': ('src/melder/utilities/helpers/id_builder.py', 'id_builder', 'module', 1, False),
-    'melder.utilities.helpers.id_builder.IDBuilder': ('src/melder/utilities/helpers/id_builder.py', 'IDBuilder', 'class', 5, False),
+    'melder.utilities.helpers.id_builder.IDBuilder': ('src/melder/utilities/helpers/id_builder.py', 'IDBuilder', 'class', 6, False),
     'melder.utilities.helpers.init_helpers': ('src/melder/utilities/helpers/init_helpers.py', 'init_helpers', 'module', 1, False),
     'melder.utilities.helpers.init_helpers.InitHelpers': ('src/melder/utilities/helpers/init_helpers.py', 'InitHelpers', 'class', 10, False),
     'melder.utilities.helpers.signature_reflection': ('src/melder/utilities/helpers/signature_reflection.py', 'signature_reflection', 'module', 1, False),

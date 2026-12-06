@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-06T11:17:47Z
+- Updated: 2026-12-06T12:34:17Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -383,7 +383,8 @@ Responsibilities:
 - Cover repository tooling that is not `melder`: the CI scripts under `.github/scripts/`
   (`github_workflows`), the LLM support bundle builder (`llm_support`) and the
   architecture-docs tool (`architecture_and_design`), whose tree since 2026-11-08 also checks the design
-  pages' lifetime list against the live `Existence` enum.
+  pages' lifetime list against the live `Existence` enum and since 0.2.8323 src/melder's three typing rules
+  (GitHub #357).
 - Exercise direct API and lifecycle/error-path behavior.
 - Reset singleton runtime surfaces around runtime-heavy files, and boot a fresh
   `Aether()` after each reset.
@@ -488,8 +489,9 @@ Concurrency/Threading:
 
 Invariants/Guarantees:
 - unit tests stay close to class/method behavior
-- the densest tier: 564 `test_*.py` modules among 567 `.py` files (recounted 2026-12-06 for 0.2.8319-0.2.8322,
-  which removed the eight `Pack`/`Package` modules and added six; it read 555 among 558 at 0.2.8301, recounted
+- the densest tier: 565 `test_*.py` modules among 568 `.py` files (recounted 2026-12-06 for 0.2.8323, which added
+  the source-rules module; 564 among 567 for 0.2.8319-0.2.8322, which removed the eight `Pack`/`Package`
+  modules and added six; it read 555 among 558 at 0.2.8301, recounted
   2026-11-09 with the Rift gate thread-tickets module, and 554 among 557 on 2026-11-08; eleven modules landed
   between 0.2.8301 and this pass uncounted)
 - CI-script tests never import `melder`; each script is loaded as a standalone module
@@ -535,8 +537,8 @@ Key Files (C1):
   cluster and `test_cleaned_enum_contracts_656.py` and `test_cleaned_strenum_657.py` under the Native Enum
   and Cached Terminal State Contracts component (the second since 2026-11-08; it read "in no cluster yet").
 - `tests/unit/github_workflows/conftest.py`
-- The repository-tooling trees carry 13 `test_*.py` modules (github_workflows 10,
-  llm_support 1, architecture_and_design 2), cited in their C2 cluster.
+- The repository-tooling trees carry 14 `test_*.py` modules (github_workflows 10,
+  llm_support 1, architecture_and_design 3), cited in their C2 cluster.
 
 ### Component: Component Test Suite
 Purpose:
@@ -741,8 +743,8 @@ Concurrency/Threading:
 
 Invariants/Guarantees:
 - integration tests use real runtime stacks rather than hand-built shallow mocks
-- 189 `test_*.py` modules among 196 `.py` files (recounted 2026-11-08); the others are benches and the
-  live-sim application
+- 192 `test_*.py` modules among 199 `.py` files (recounted 2026-12-06 for 0.2.8323; 189 among 196 on
+  2026-11-08, three modules landed since uncounted); the others are benches and the live-sim application
 
 Failure Modes:
 - expensive or flaky runtime setup if singleton/reset discipline drifts
@@ -2087,6 +2089,11 @@ Protects:
   (the bare name would pass vacuously for `unique` and `many`), iterating the live enum, so a member added later
   fails here until both pages describe it; it proves a page names a member, not that it describes it
   correctly, and checks no drawing
+- src/melder's typing rules (0.2.8323; `test_source_follows_the_code_rules.py`, 7 tests; GitHub #357): every
+  annotation of a parameter, a return or an annotated assignment, quoted or not, spells a union with
+  `Optional`/`Union`, no comment holds `type: ignore` and no module imports `annotations` from `__future__`, read with
+  `ast` and `tokenize`, nothing imported; four tests first show each detector flags a crafted violation and passes
+  clean code, so a broken detector cannot pass the tree vacuously
 Key Files (C1):
 - `tests/unit/github_workflows/conftest.py`
 - `tests/unit/github_workflows/test_ci_policy.py`
@@ -2102,6 +2109,7 @@ Key Files (C1):
 - `tests/unit/llm_support/test_builder.py`
 - `tests/unit/architecture_and_design/test_architecture_docs_tool.py`
 - `tests/unit/architecture_and_design/test_lifetime_pages_name_every_existence_member.py` (2026-11-08)
+- `tests/unit/architecture_and_design/test_source_follows_the_code_rules.py` (0.2.8323)
 
 ### Subcomponent: Aether Component Cluster
 Parent Component: Component Test Suite
@@ -5363,6 +5371,12 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   loc: 104
   verified_at: 2026-11-08T12:43:38Z
   note: both lifetime design pages name every `Existence` member as a code span (GitHub #255).
+- path: `tests/unit/architecture_and_design/test_source_follows_the_code_rules.py`
+  start_line: 1
+  end_line: 239
+  loc: 239
+  verified_at: 2026-12-06T12:34:17Z
+  note: no `|` union annotation, `type: ignore` or `__future__` annotations import in src/melder (#357).
 - path: `tests/unit/melder/spellbook/spell_crafter/validation/strategies/test_hidden_provider_strategy.py`
   start_line: 1
   end_line: 304
@@ -5908,6 +5922,7 @@ graph TD
 - `tests/component/melder/spellbook/test_spellbook_component_notch_seam_checks_incoming_first.py`
 - `tests/unit/melder/test_package_ships_no_scratch_modules.py`
 - `tests/unit/architecture_and_design/test_lifetime_pages_name_every_existence_member.py`
+- `tests/unit/architecture_and_design/test_source_follows_the_code_rules.py`
 - `tests/unit/melder/spellbook/test_cache_runtime_verification.py`
 - `tests/unit/melder/aether/test_frame_link_contract_profiles.py`
 - `tests/unit/melder/aether/dev_ops/change_control_manager/test_conflict_manager.py`
@@ -6034,6 +6049,15 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-06 Melder's annotations spell unions with Optional and Union (0.2.8323; GitHub #357; patch
+union_annotation_sweep_2026_12_06): one new module joins the Repository Tooling Unit Cluster's coverage list, its file
+list and the core map - `test_source_follows_the_code_rules.py` (239 lines; 7 tests), written failing first on the
+unchanged tree with the GIL off (452 union annotations, 1 `type: ignore`, 4 future imports) - and the
+repository-tooling count becomes 14. The unit tier is recounted from disk, 565 among 568; the integration tier,
+flagged by the last pass, is recounted too, 192 among 199 (it read 189 among 196 from 2026-11-08). No other test
+module changed: no test pinned the old spelling. Next to map: the three integration modules counted for the first time
+here, and the fifteen modules the last pass counted first, against the catalogs.
+
 2026-12-06 the elastic pool's retention as bind options and three small fixes (0.2.8319-0.2.8322; GitHub #354, #355,
 #353 and #351; patch elastic_retention_and_small_fixes_2026_12_06): eight new modules join their clusters' coverage
 lists, their file lists and the core map - the #354 component module (215 lines; 6 tests, 8 cases, written failing

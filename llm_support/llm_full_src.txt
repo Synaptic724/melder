@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: f80f3b0178dc9878201ff868dfe6ba1515d25a59987f7a3d12254e5a20100869
+SOURCE FINGERPRINT: 5f28d6ec9ffa930fd3bf3ad53e2f1df39e0bd72ea30ddb8828d7e01403b0d2a0
 FILE COUNT: 589
 
 ================================================================================
@@ -612,7 +612,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: ef47f0bab74705436d2fe1f404ec1b52ee3e0a37dd48bb35b3b4bf2fed388ba2
+CONTENT SHA256: 1b12e77d336cbda1fb19f34eef2820cf3c959bf4e691d03f5376478029c0a60e
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -626,7 +626,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8322"
+__version__ = "0.2.8323"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -3690,7 +3690,7 @@ END FILE: src/melder/_build_assets/_system_documents/system_documents.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aether.py
-CONTENT SHA256: bf1dba5ed1eba2fc013686b69c098f745cd5332c48293dc22f9a84b9d92b2843
+CONTENT SHA256: 7dbcb675c37e5f67fecedaeafd8a979bcc4cf14aa2ac016cd14f3cc5ec1710a6
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -3698,7 +3698,7 @@ import time
 from contextlib import contextmanager
 from threading import RLock
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, ClassVar, Optional
+from typing import TYPE_CHECKING, Any, ClassVar, Optional, Union
 
 from melder.aether.aether_configuration import AetherConfiguration
 from melder.aether.aether_configuration_builder import AetherConfigurationBuilder
@@ -3812,7 +3812,7 @@ class Aether(Cleanable):
         create_configuration()/configure()/activate() for root logger policy, attach_logger(...)
         to install one directly.
     """
-    _instance: ClassVar[Aether | None] = None
+    _instance: ClassVar[Optional[Aether]] = None
     _lock: ClassVar[RLock] = RLock()
     _initialized: ClassVar[bool] = False
 
@@ -3881,7 +3881,7 @@ class Aether(Cleanable):
                 super().__init__()
                 self._id: str = new_ulid()
                 self._crystallizer: Crystallizer = Crystallizer(aether=self)
-                self._configuration: AetherConfiguration | None = None
+                self._configuration: Optional[AetherConfiguration] = None
                 # The regime, as a PLAIN BOOL on the hot path. Sealed once by
                 # `_collapse_configuration_on_first_frame` and never read from
                 # the configuration again - bind and conjure test it on every
@@ -3896,7 +3896,7 @@ class Aether(Cleanable):
                 # bind's cross-frame duplicate sweep - take it in one read instead of copying the dict per
                 # call (cross_object_lock_gaps, 0.2.8231).
                 self._aetheric_frame_view: tuple[tuple[str, AethericFrame], ...] = ()
-                self._default_frame: AethericFrame | None = None
+                self._default_frame: Optional[AethericFrame] = None
                 self._aether_utility_system: AetherUtilitySystem = AetherUtilitySystem()
                 # Crystallizer is constructed FIRST so it can be unfolded into
                 # every frame/spellbook/conduit and into MutationResearch as the
@@ -4228,9 +4228,9 @@ class Aether(Cleanable):
 
     def __exit__(
             self,
-            exc_type: type[BaseException] | None,
-            exc_value: BaseException | None,
-            traceback: TracebackType | None,
+            exc_type: Optional[type[BaseException]],
+            exc_value: Optional[BaseException],
+            traceback: Optional[TracebackType],
     ) -> None:
         """
         Exit the Aether lock context.
@@ -4251,7 +4251,7 @@ class Aether(Cleanable):
 
 
     @property
-    def logger(self) -> IChannelLogger | logging.Logger | None:
+    def logger(self) -> Optional[Union[IChannelLogger, logging.Logger]]:
         """
         Return the raw logger currently wrapped by the internal `SafeLogger`.
 
@@ -4266,7 +4266,7 @@ class Aether(Cleanable):
         return self._logger._logger # Accesses the raw logger inside SafeLogger
 
     @logger.setter
-    def logger(self, value: IChannelLogger | logging.Logger | None) -> None:
+    def logger(self, value: Optional[Union[IChannelLogger, logging.Logger]]) -> None:
         """
         Replace the attached logger through the explicit attach path.
 
@@ -4283,7 +4283,7 @@ class Aether(Cleanable):
 
     def attach_logger(
             self,
-            logger: IChannelLogger | logging.Logger | None,
+            logger: Optional[Union[IChannelLogger, logging.Logger]],
     ) -> None:
         """
         Attach one real logger after Aether boot.
@@ -4332,7 +4332,7 @@ class Aether(Cleanable):
 
     def enable_logging(
             self,
-            logger: IChannelLogger | logging.Logger | None = None,
+            logger: Optional[Union[IChannelLogger, logging.Logger]] = None,
     ) -> None:
         """
         Enable Aether's own logger after boot.
@@ -4429,7 +4429,7 @@ class Aether(Cleanable):
         self._logger = next_logger
 
     @property
-    def configuration(self) -> AetherConfiguration | None:
+    def configuration(self) -> Optional[AetherConfiguration]:
         """
         Return the installed Aether root configuration, if any.
 
@@ -4779,7 +4779,7 @@ class Aether(Cleanable):
 
     def activate(
             self,
-            configuration: AetherConfiguration | None = None,
+            configuration: Optional[AetherConfiguration] = None,
     ) -> None:
         """
         Activate the installed Aether root configuration.
@@ -5378,7 +5378,7 @@ class Aether(Cleanable):
                     frame._configuration = configuration
 
 
-    def _get_configuration(self, aetheric_frame_name: str = "default") -> SpellbookConfiguration | None:
+    def _get_configuration(self, aetheric_frame_name: str = "default") -> Optional[SpellbookConfiguration]:
         """
         Return the shared Spellbook configuration object bound to one frame.
 
@@ -5407,7 +5407,7 @@ class Aether(Cleanable):
     def _get_aetheric_frame_configuration(
             self,
             aetheric_frame_name: str = "default",
-    ) -> AethericFrameConfiguration | None:
+    ) -> Optional[AethericFrameConfiguration]:
         """
         Return the narrow frame-level AR posture object for one frame.
 
@@ -6243,7 +6243,7 @@ class Aether(Cleanable):
 
     # region Spell Management
 
-    def _check_for_spell(self, spell_id: str, aetheric_frame_name: str = "default") -> SpellIndex | None:
+    def _check_for_spell(self, spell_id: str, aetheric_frame_name: str = "default") -> Optional[SpellIndex]:
         """
         Checks if a SHA256 spell_id exists in ANY SpellIndex within a frame,
         using the frame's _selected_spell_registry cache (maintained per-conduit as
@@ -6384,7 +6384,7 @@ class Aether(Cleanable):
                 )
 
     def _add_spells_to_aether(self, conduit_id: str, spell_set: set[SpellIndex],
-                              aetheric_frame_name: str = "default", spell_ids: set[str] | None = None) -> None:
+                              aetheric_frame_name: str = "default", spell_ids: Optional[set[str]] = None) -> None:
         """
         Registers a set of SpellIndex objects for a conduit and refreshes version registry.
 
@@ -6719,13 +6719,13 @@ END FILE: src/melder/aether/aether.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aether_configuration.py
-CONTENT SHA256: c546c2849c3622fe951122805e0c0924491b8b00845fd7d5dc425678257a0e2b
+CONTENT SHA256: 73b72badef325ffc33c4440c17faaa4326363837ee6cc69666f406d9085d7dc0
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
 import threading
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Optional
 
 from melder.crystallizer.crystallizer import Crystallizer
 from melder.crystallizer.crystals.aether_crystal import AetherCrystal
@@ -6978,7 +6978,7 @@ class AetherConfiguration(Cleanable):
         return value
 
     @property
-    def channel_logger_resolver(self) -> Callable[..., Any] | None:
+    def channel_logger_resolver(self) -> Optional[Callable[..., Any]]:
         """
         Return the configured channel logger resolver, if any.
 
@@ -7011,7 +7011,7 @@ class AetherConfiguration(Cleanable):
         return value
 
     @property
-    def default_logger(self) -> logging.Logger | None:
+    def default_logger(self) -> Optional[logging.Logger]:
         """
         Return the configured stdlib fallback logger, if any.
 
@@ -7255,7 +7255,7 @@ class AetherConfiguration(Cleanable):
 
     def with_channel_logger_resolver(
             self,
-            resolver: Callable[..., Any] | None,
+            resolver: Optional[Callable[..., Any]],
     ) -> AetherConfiguration:
         """
         Set the channel logger resolver used by the utility system.
@@ -7287,7 +7287,7 @@ class AetherConfiguration(Cleanable):
 
     def with_default_logger(
             self,
-            logger: logging.Logger | None,
+            logger: Optional[logging.Logger],
     ) -> AetherConfiguration:
         """
         Set the stdlib fallback logger used by the utility system.
@@ -7381,7 +7381,7 @@ class AetherConfiguration(Cleanable):
 
     def set_channel_logger_resolver(
             self,
-            resolver: Callable[..., Any] | None,
+            resolver: Optional[Callable[..., Any]],
     ) -> None:
         """
         Set the channel logger resolver.
@@ -7411,7 +7411,7 @@ class AetherConfiguration(Cleanable):
 
     def set_default_logger(
             self,
-            logger: logging.Logger | None,
+            logger: Optional[logging.Logger],
     ) -> None:
         """
         Set the stdlib fallback logger.
@@ -7664,13 +7664,13 @@ END FILE: src/melder/aether/aether_configuration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aether_configuration_builder.py
-CONTENT SHA256: 7462a0e8a7bcc5fd3edad3efced821bd66f6e0480466d2f067fc048092285c1f
+CONTENT SHA256: 2b2e1c4745ccd21b83abf26c41f927878c62a1df9b0b5c4aff7c097398e13649
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
 import threading
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Optional
 
 from melder.aether.aether_configuration import AetherConfiguration
 from melder.utilities.general_base.cleanable import Cleanable
@@ -7841,7 +7841,7 @@ class AetherConfigurationBuilder(Cleanable):
 
     def with_channel_logger_resolver(
             self,
-            resolver: Callable[..., Any] | None,
+            resolver: Optional[Callable[..., Any]],
     ) -> AetherConfigurationBuilder:
         """
         Set the channel logger resolver.
@@ -7873,7 +7873,7 @@ class AetherConfigurationBuilder(Cleanable):
 
     def with_default_logger(
             self,
-            logger: logging.Logger | None,
+            logger: Optional[logging.Logger],
     ) -> AetherConfigurationBuilder:
         """
         Set the stdlib fallback logger.
@@ -7958,13 +7958,13 @@ END FILE: src/melder/aether/aether_configuration_builder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aether_utility_system.py
-CONTENT SHA256: d6b1d8e9e0fb8e4528c93b594244e5f7a43e5e74a5d3be1e0f3612a8a8df7d19
+CONTENT SHA256: 732891f503bcbee5efcd9f6cd6c35d03d18dddea06f6655b6f405a60465d2b5f
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
 import threading
 from collections.abc import Callable, Iterable
-from typing import Any, ClassVar, Optional
+from typing import Any, ClassVar, Optional, Union
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.interfaces.ichannellogger import IChannelLogger
@@ -8026,7 +8026,7 @@ class AetherUtilitySystem(Cleanable):
         kernel machinery: read it to understand the runtime, do not drive it directly.
     """
 
-    _instance: ClassVar[AetherUtilitySystem | None] = None
+    _instance: ClassVar[Optional[AetherUtilitySystem]] = None
     _singleton_lock: ClassVar[threading.RLock] = threading.RLock()
     _initialized: ClassVar[bool] = False
     __slots__ = Cleanable.__slots__ + [
@@ -8087,8 +8087,8 @@ class AetherUtilitySystem(Cleanable):
             super().__init__()
             self._lock: threading.RLock = threading.RLock()
             self._channel_logger_activation_enabled: bool = False
-            self._channel_logger_resolver: Callable[..., Any] | None = None
-            self._default_logger: logging.Logger | None = None
+            self._channel_logger_resolver: Optional[Callable[..., Any]] = None
+            self._default_logger: Optional[logging.Logger] = None
             # BUG-146 (2026-07-17 audit): the once-only latch flips while the
             # singleton lock is still held so the unlocked fast path above can
             # only observe a fully initialized provider surface.
@@ -8373,7 +8373,7 @@ class AetherUtilitySystem(Cleanable):
 
     def resolve_safe_logger(
             self,
-            logger: IChannelLogger | logging.Logger | None,
+            logger: Optional[Union[IChannelLogger, logging.Logger]],
     ) -> SafeLogger:
         """
         Resolve a plain logger-like object into a `SafeLogger`.
@@ -8402,10 +8402,10 @@ class AetherUtilitySystem(Cleanable):
             self,
             registrant: object,
             *,
-            groups: Iterable[str] | None = None,
-            system_groups: Iterable[str] | None = None,
-            props: dict[str, Any] | None = None,
-            channels: str | Iterable[str] | None = None,
+            groups: Optional[Iterable[str]] = None,
+            system_groups: Optional[Iterable[str]] = None,
+            props: Optional[dict[str, Any]] = None,
+            channels: Optional[Union[str, Iterable[str]]] = None,
     ) -> SafeLogger:
         """
         Resolve a channel-style logger for one registrant.
@@ -8461,7 +8461,7 @@ END FILE: src/melder/aether/aether_utility_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/aetheric_frame.py
-CONTENT SHA256: 23634d74dff08b83bdb2ba8862b5805c42e30addf19498c9834ba01769883470
+CONTENT SHA256: 6b40de67eb3e3d0e06e21e33d22dd1d3d340e9039e0f30d8525cf69838d2acfe
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -9406,7 +9406,7 @@ class AethericFrame(Cleanable):
                 result.update(spell_id_set)
         return result
 
-    def find_index_for_spell(self, spell_id: str) -> SpellIndex | None:
+    def find_index_for_spell(self, spell_id: str) -> Optional[SpellIndex]:
         """
         Find and return the `SpellIndex` that contains the given spell_id.
 
@@ -9821,7 +9821,7 @@ class AethericFrame(Cleanable):
             spell_set.discard(spell_index)
             # _selected_spell_registry is a live reference; no re-derivation needed.
 
-    def find_conduit_id_for_spell(self, spell_id: str) -> str | None:
+    def find_conduit_id_for_spell(self, spell_id: str) -> Optional[str]:
         """
         Return the conduit id whose SpellIndex set advertises `spell_id`,
         scanning the frame-owned `_spell_registry` under the frame lock.
@@ -9846,7 +9846,7 @@ END FILE: src/melder/aether/aetheric_frame/aetheric_frame.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/aetheric_frame_configuration.py
-CONTENT SHA256: 0ce578055633258f20dae7cf25987d3b62c89cd2d69b0100f09c69b734c2d6ac
+CONTENT SHA256: 102400faa9b6af5f06dccef9f5cdef4d1edb25211a8bd6903a75657f7bdbb63b
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -10357,7 +10357,7 @@ class AethericFrameConfiguration(Cleanable):
 
     def with_system_state(
             self,
-            system_state: SystemState | str,
+            system_state: Union[SystemState, str],
     ) -> "AethericFrameConfiguration":
         """
         Set the frame system state before freeze and return `self`.
@@ -32337,7 +32337,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_sta
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py
-CONTENT SHA256: 1d977178aeb57bfde365ea6ff86efcf8a00e893c81c9266f438518517542273b
+CONTENT SHA256: 88bb5affe340e80164112f6b362e638221a80cfef8199baac16d2d79301f4598
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -32494,7 +32494,7 @@ class SpellSystemState(Cleanable):
         self._flags: Set[SpellState] = set()
         self._flags.add(SpellState.new_index)
 
-        self._change_reason: SpellStateChangeReason | None = SpellStateChangeReason.new_index
+        self._change_reason: Optional[SpellStateChangeReason] = SpellStateChangeReason.new_index
         self._transitively_dirty: bool = False
         self._last_validated_at: Optional[float] = None
         self._risk_manager: Optional[RiskManager] = None
@@ -45012,7 +45012,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 63df555e1562083cc937bca8c176b0d542bee6cda68dd0f39e54ba5c4905a4d6
+CONTENT SHA256: 5f73a79f24bfe8d71489447988da4101747a2589a0a153f6f30c8f7a727845e2
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -45225,10 +45225,10 @@ class Conduit(Cleanable):
             creation_gate_controller: CreationGateController,
             dynamic: bool = False,
             name: Optional[str] = None,
-            logger: Any | None = None,
+            logger: Optional[Any] = None,
             conduit_id: Optional[str] = None,
             root_conduit_id: Optional[str] = None,
-            creation_gate: CreationGate | None = None,
+            creation_gate: Optional[CreationGate] = None,
             conduit_hooks: Optional[dict[str, list[Any]]] = None,
             meld_hooks: Optional[dict[str, list[Callable[..., Any]]]] = None,
     ):
@@ -48914,7 +48914,7 @@ class Conduit(Cleanable):
             self,
             *,
             spell: Any,
-            existence: str | Existence,
+            existence: Union[str, Existence],
             permissions: str = "create",
             spellframe: Any = None,
             binding_name: Optional[str] = None,
@@ -49334,7 +49334,7 @@ class Conduit(Cleanable):
     def transfer_spell_ownership(
             self,
             *,
-            spell: Spell | str | SpellIndex,
+            spell: Union[Spell, str, SpellIndex],
             target_conduit: "Conduit",
             move_creations: bool = True,
             include_dependencies: bool = False,
@@ -49479,7 +49479,7 @@ class Conduit(Cleanable):
     def _build_transfer_transaction_metadata(
             self,
             *,
-            spell: Spell | str | SpellIndex,
+            spell: Union[Spell, str, SpellIndex],
             target_conduit: "Conduit",
             move_creations: bool,
             include_dependencies: bool,
@@ -49958,12 +49958,12 @@ class Conduit(Cleanable):
 
     def meld(
             self,
-            spell: str | object | None = None,
+            spell: Optional[Union[str, object]] = None,
             *,
-            spell_id: str | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
-            override: Optional[dict | list | tuple] = None,
+            spell_id: Optional[str] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
+            override: Optional[Union[dict, list, tuple]] = None,
             spell_index_id: Optional[str] = None,
     ) -> Optional[Any]:
         """
@@ -50520,11 +50520,11 @@ class Conduit(Cleanable):
 
     def meld_existing_spell(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Any:
         """
         Public API
@@ -50599,11 +50599,11 @@ class Conduit(Cleanable):
 
     def has_live_creation(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> bool:
         """
         Public API
@@ -50666,11 +50666,11 @@ class Conduit(Cleanable):
 
     def describe_live_creation_status(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Public API
@@ -52234,7 +52234,7 @@ class Conduit(Cleanable):
             reason: DetailReason = DetailReason.manual,
             root_spell_id: Optional[str] = None,
             link_dependencies: bool = False,
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Public API
 
@@ -52616,7 +52616,7 @@ class Conduit(Cleanable):
             conduit_id: Optional[str] = None,
             root_spell_id: Optional[str] = None,
             aetheric_frame: str = "default",
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Public API
 
@@ -52815,7 +52815,7 @@ class Conduit(Cleanable):
             conduit_id: Optional[str] = None,
             permissions: str = "create",
             aetheric_frame: str = "default",
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Public API helper
 
@@ -52869,7 +52869,7 @@ class Conduit(Cleanable):
             conduit: Optional["Conduit"] = None,
             conduit_id: Optional[str] = None,
             aetheric_frame: str = "default",
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Public API
 
@@ -52972,7 +52972,7 @@ class Conduit(Cleanable):
             raise TypeError(f"Expected spell_id to be a string, got {type(spell_id).__name__}")
         return self._conduit_ward._get_spell_in_contracts(spell_id)
 
-    def get_spells_in_contract_by_conduit(self, conduit_id: str) -> dict[str, list[tuple[str, Spell]]] | None:
+    def get_spells_in_contract_by_conduit(self, conduit_id: str) -> Optional[dict[str, list[tuple[str, Spell]]]]:
         """
         Public API
 
@@ -52998,7 +52998,7 @@ class Conduit(Cleanable):
             raise TypeError(f"Expected conduit_id to be a id, got {type(conduit_id).__name__}")
         return self._conduit_ward._get_spells_in_contract_by_conduit(conduit_id)
 
-    def get_spells_in_contract_by_conduit_name(self, conduit_name: str) -> dict[str, list[tuple[str, Spell]]] | None:
+    def get_spells_in_contract_by_conduit_name(self, conduit_name: str) -> Optional[dict[str, list[tuple[str, Spell]]]]:
         """
         Public API
 
@@ -53023,7 +53023,7 @@ class Conduit(Cleanable):
         return self._conduit_ward._get_spells_in_contract_by_conduit_name(conduit_name)
 
 
-    def get_contracted_conduits(self) -> list[Tuple[str, "Conduit"]] | None:
+    def get_contracted_conduits(self) -> Optional[list[Tuple[str, "Conduit"]]]:
         """
         Public API
 
@@ -53157,7 +53157,7 @@ class Conduit(Cleanable):
     def _resolve_peer_conduit_for_contract_hooks(
             self,
             conduit: Optional["Conduit"],
-            conduit_id: str | None,
+            conduit_id: Optional[str],
             aetheric_frame: str,
     ) -> Optional["Conduit"]:
         """
@@ -54956,11 +54956,11 @@ END FILE: src/melder/aether/conduit/conduit_pool.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
-CONTENT SHA256: b0ca8b4c5cdc5bed9ea9141f70a61d8b0eba7ee7ed2c0fb509c76a839344f6a7
+CONTENT SHA256: 92b4e36eedfe80be070a6f237fa36413feb4adb755fbae721b106517eb2fc113
 SOURCE ENCODING: utf-8
 ================================================================================
 from enum import Enum, StrEnum
-from typing import Optional
+from typing import Optional, Union
 from melder.utilities.helpers.general_helpers import EnumHelpers
 
 class ConduitState(StrEnum):
@@ -55052,7 +55052,7 @@ class ConduitState(StrEnum):
         return self.name.lower()
 
     @staticmethod
-    def resolve(value: str | Enum | None) -> "ConduitState":
+    def resolve(value: Optional[Union[str, Enum]]) -> "ConduitState":
         """
         Normalize external conduit-state input into a `ConduitState` value.
 
@@ -55083,7 +55083,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: 4f794d387ef494335f325559bd579158d7ea88d44d94908e8a2462a0f1bfa205
+CONTENT SHA256: acf57a0b22ea001b49d32a8e5ffd16c1a98a0406a2f88d59055cbf8788ba59cf
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -55100,6 +55100,7 @@ from typing import (
     Type,
     Optional,
     ClassVar,
+    Union,
 )
 # Melder Imports
 from melder.utilities.synchronization.safeguard import SafeGuard
@@ -55313,8 +55314,8 @@ class ConduitWard(Cleanable):
         self._contracts: Dict[str, Contract] = {} # [ContractID] -> Contract
 
         # Lineage Links
-        self._parent_conduit: Conduit | None = None
-        self._root_conduit: Conduit | None = (
+        self._parent_conduit: Optional[Conduit] = None
+        self._root_conduit: Optional[Conduit] = (
             conduit if conduit_type == ConduitState.normal else None
         )
         self._lesser_conduits: Dict[str, Conduit] = {} # [Lesser ConduitID] -> Lesser Conduit
@@ -55823,7 +55824,7 @@ class ConduitWard(Cleanable):
         with self._lock:
             return Policies.default
 
-    def _set_new_policy(self, policy: str | Policies) -> None:
+    def _set_new_policy(self, policy: Union[str, Policies]) -> None:
         """
         Internal
 
@@ -56774,7 +56775,7 @@ class ConduitWard(Cleanable):
             contract_type: ContractTypes,
             *,
             reason: DetailReason = DetailReason.other,
-            root_spell_id: str | None = None,
+            root_spell_id: Optional[str] = None,
     ) -> Detail:
         """
         Internal
@@ -56967,9 +56968,9 @@ class ConduitWard(Cleanable):
             permissions: str = "create",
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
-            root_spell_id: str | None = None,
+            root_spell_id: Optional[str] = None,
             link_dependencies: bool = False,
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Internal
 
@@ -57954,7 +57955,7 @@ class ConduitWard(Cleanable):
             conduit: Optional[Conduit] = None,
             conduit_id: Optional[str] = None,
             aetheric_frame: str = "default",
-    ) -> dict[str, list[str] | dict[str, str]]:
+    ) -> dict[str, Union[list[str], dict[str, str]]]:
         """
         Internal
 
@@ -58325,9 +58326,10 @@ class ConduitWard(Cleanable):
             walk(dep)
 
 
-    def _add_spells_to_contract(self, *, spell_ids: Optional[list[str]] = None, conduit: Optional[Conduit] = None, conduit_id: Optional[str] = None,
-                                permissions: str = "create", aetheric_frame: str = "default",
-                                reason: DetailReason = DetailReason.manual, link_dependencies: bool = False) -> dict[str, list[str] | dict[str, str]]:
+    def _add_spells_to_contract(self, *, spell_ids: Optional[list[str]] = None, conduit: Optional[Conduit] = None,
+                                conduit_id: Optional[str] = None, permissions: str = "create",
+                                aetheric_frame: str = "default", reason: DetailReason = DetailReason.manual,
+                                link_dependencies: bool = False) -> dict[str, Union[list[str], dict[str, str]]]:
         """
         Internal
 
@@ -58386,8 +58388,10 @@ class ConduitWard(Cleanable):
             "failed": failed_spell_ids,
         }
 
-    def _remove_spell_from_contract(self, *, spell: Optional[Spell] = None, spell_id: Optional[str] = None, conduit: Optional[Conduit] = None,
-                                    conduit_id: Optional[str] = None, root_spell_id: str | None = None, aetheric_frame: str = "default") -> bool | None:
+    def _remove_spell_from_contract(self, *, spell: Optional[Spell] = None, spell_id: Optional[str] = None,
+                                    conduit: Optional[Conduit] = None, conduit_id: Optional[str] = None,
+                                    root_spell_id: Optional[str] = None,
+                                    aetheric_frame: str = "default") -> Optional[bool]:
         """
         Internal
 
@@ -58531,8 +58535,8 @@ class ConduitWard(Cleanable):
 
 
     def _remove_spells_from_contract(self, *, spell_ids: Optional[list[str]] = None, conduit: Optional[Conduit] = None,
-                                     conduit_id: Optional[str] = None, root_spell_id: str | None = None,
-                                     aetheric_frame: str = "default") -> dict[str, list[str] | dict[str, str]]:
+                                     conduit_id: Optional[str] = None, root_spell_id: Optional[str] = None,
+                                     aetheric_frame: str = "default") -> dict[str, Union[list[str], dict[str, str]]]:
         """
         Internal
 
@@ -58587,7 +58591,9 @@ class ConduitWard(Cleanable):
             "failed": failed_spell_ids,
         }
 
-    def _remove_all_spells_from_contract(self, *, conduit: Optional[Conduit] = None, conduit_id: Optional[str] = None, root_spell_id: str | None = None, aetheric_frame: str = "default") -> bool | None:
+    def _remove_all_spells_from_contract(self, *, conduit: Optional[Conduit] = None, conduit_id: Optional[str] = None,
+                                         root_spell_id: Optional[str] = None,
+                                         aetheric_frame: str = "default") -> Optional[bool]:
         """
         Internal
 
@@ -58845,7 +58851,7 @@ class ConduitWard(Cleanable):
 
 
 
-    def _get_spells_in_contract_by_conduit(self, conduit_id: str) -> dict[str, list[tuple[str, Spell]]] | None:
+    def _get_spells_in_contract_by_conduit(self, conduit_id: str) -> Optional[dict[str, list[tuple[str, Spell]]]]:
         """
         Internal
 
@@ -58903,7 +58909,8 @@ class ConduitWard(Cleanable):
         return spells_result
 
 
-    def _get_spells_in_contract_by_conduit_name(self, conduit_name: str) -> dict[str, list[tuple[str, Spell]]] | None:
+    def _get_spells_in_contract_by_conduit_name(self,
+                                                conduit_name: str) -> Optional[dict[str, list[tuple[str, Spell]]]]:
         """
         Internal
 
@@ -58941,7 +58948,7 @@ class ConduitWard(Cleanable):
 
         return None
 
-    def _get_contracted_conduits(self) -> list[Tuple[str, Conduit]] | None:
+    def _get_contracted_conduits(self) -> Optional[list[Tuple[str, Conduit]]]:
         """
         Internal
 
@@ -58968,7 +58975,7 @@ class ConduitWard(Cleanable):
     def _transfer_spell_ownership(
             self,
             *,
-            spell: Spell | str | SpellIndex,
+            spell: Union[Spell, str, SpellIndex],
             target_conduit: Conduit,
             move_creations: bool = True,
             include_dependencies: bool = False,
@@ -59182,7 +59189,7 @@ END FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/contract/contract.py
-CONTENT SHA256: 0c7ae73c87e689138009f08c80fc445ec2329589502487270d90da4c0e6aaf2e
+CONTENT SHA256: e55b418dd3a410a4988462bc1270932ca132977ac5d6c13da1aa75f3a385dd94
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Optional, Any, Dict, ClassVar
@@ -59371,9 +59378,9 @@ class Contract(Cleanable):
 
     def __exit__(
             self,
-            exc_type: type[BaseException] | None,
-            exc_value: BaseException | None,
-            traceback: TracebackType | None,
+            exc_type: Optional[type[BaseException]],
+            exc_value: Optional[BaseException],
+            traceback: Optional[TracebackType],
     ) -> None:
         """
         Release the contract lock acquired by `__enter__`.
@@ -59569,7 +59576,7 @@ class Contract(Cleanable):
         """
         return index_id in self._get_index_detail_map(ward)
 
-    def _remove_source(self, ward: ConduitWard, spell_id: str, root_spell_id: str | None) -> bool:
+    def _remove_source(self, ward: ConduitWard, spell_id: str, root_spell_id: Optional[str]) -> bool:
         """
         Internal
 
@@ -59630,7 +59637,7 @@ class Contract(Cleanable):
         return spell_id in detail_map
 
 
-    def _find_spell_in_ward(self, spell_id: str) -> ConduitWard | None:
+    def _find_spell_in_ward(self, spell_id: str) -> Optional[ConduitWard]:
         """
         Internal
 
@@ -59855,7 +59862,7 @@ END FILE: src/melder/aether/conduit/conduit_ward/contract/detail_reason.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/contract/details.py
-CONTENT SHA256: 81e511ec6e1b6a42889b65c4e05f6d91cae549b10edcdbc39274bfe3cc0965a0
+CONTENT SHA256: 8db19882730985952d6d0d5ddc19434cf9a9c722f29c426b39f594b81f2646eb
 SOURCE ENCODING: utf-8
 ================================================================================
 from threading import RLock
@@ -59954,7 +59961,7 @@ class Detail(Cleanable):
             permissions: Permissions,
             contract_type: ContractTypes,
             reason: DetailReason = DetailReason.other,
-            sources: Set[str] | None = None,
+            sources: Optional[Set[str]] = None,
     ) -> None:
         """
         Initialize a contract detail.
@@ -67213,7 +67220,7 @@ END FILE: src/melder/aether/conduit/creations/release_managed_spell.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/conduit_meld.py
-CONTENT SHA256: 31e4d89e277edd2d9ced848c3c724af489d9c3a9534523285a9564418a13c5f7
+CONTENT SHA256: 54793ced63a7e363994810e00ab925eef0653216e744a6ccf7917c38e3e2188f
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Optional, Dict, Any, Callable, ClassVar, Union
@@ -67517,12 +67524,12 @@ class ConduitMeld(Meld):
 
     def meld(
             self,
-            spell: str | object | None = None,
+            spell: Optional[Union[str, object]] = None,
             *,
-            spell_name: str | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
-            spell_override: Optional[dict | list | tuple] = None,
+            spell_name: Optional[str] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
+            spell_override: Optional[Union[dict, list, tuple]] = None,
     ) -> Optional[Any]:
         """
         Entry point for resolving and activating a spell (component) within this Conduit.
@@ -67968,11 +67975,11 @@ class ConduitMeld(Meld):
 
     def meld_existing_spell(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Any:
         """
         Return an already-live object for one resolved spell or fail.
@@ -68131,11 +68138,11 @@ class ConduitMeld(Meld):
 
     def describe_live_creation_status(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Dict[str, object]:
         """
         Return structured live-creation status for one resolved spell.
@@ -68364,7 +68371,7 @@ END FILE: src/melder/aether/conduit/meld/conduit_meld.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/contracts/spell_contract.py
-CONTENT SHA256: 78976958fbe82278c1c995d4d4556a5fa801b52787a8b7ae8c7849b375710e8c
+CONTENT SHA256: 2a63bcbcf5417dc3c0806ff073f492ebecd03b5d48b7d438a1a1aa63557a61a3
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Any, Optional, Union, Tuple, ClassVar
@@ -68488,7 +68495,7 @@ class SpellContract(Cleanable):
 
     def __init__(
         self,
-        spell: Any | None = None,
+        spell: Optional[Any] = None,
         *,
         spellframe: Optional[Any] = None,
         binding_name: Optional[str] = None,
@@ -68723,7 +68730,7 @@ END FILE: src/melder/aether/conduit/meld/contracts/spell_contract.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/contracts/spell_map.py
-CONTENT SHA256: a5383a395a66ed52134372d15eb207f8692b7e5b2d49cbcae41b57d660dcea64
+CONTENT SHA256: 0b9cfab44174cd3d58d5e77815805e4389a72b7d92be45885ab90bbdace9dc9e
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Any, Optional, Union, Tuple, ClassVar
@@ -68872,7 +68879,7 @@ class SpellMap(Cleanable):
 
     def __init__(
         self,
-        spell: Any | None = None,
+        spell: Optional[Any] = None,
         *,
         spellframe: Optional[Any] = None,
         binding_name: Optional[str] = None,
@@ -70309,7 +70316,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: b4a453700838027d0b4d60f29d49232bee39fe9644110142e35ace280c1f49fa
+CONTENT SHA256: ef9e601f6eefaceba1fa44259a4a5e2393075f4878b4e91e11fb901a3be59237
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -70740,12 +70747,12 @@ class Meld(Cleanable, ABC):
     @abstractmethod
     def meld(
             self,
-            spell: str | object | None = None,
+            spell: Optional[Union[str, object]] = None,
             *,
-            spell_name: str | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
-            spell_override: Optional[dict | list | tuple] = None,
+            spell_name: Optional[str] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
+            spell_override: Optional[Union[dict, list, tuple]] = None,
     ) -> Optional[Any]:
         """
         Entry point for resolving and activating a spell (component) within this Conduit.
@@ -70825,11 +70832,11 @@ class Meld(Cleanable, ABC):
     @abstractmethod
     def meld_existing_spell(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Any:
         """
         Return an already-live object for one resolved spell or fail.
@@ -70996,11 +71003,11 @@ class Meld(Cleanable, ABC):
 
     def has_live_creation(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> bool:
         """
         Report whether a resolved spell already has a live creation.
@@ -71063,11 +71070,11 @@ class Meld(Cleanable, ABC):
     @abstractmethod
     def describe_live_creation_status(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Dict[str, object]:
         """
         Return structured live-creation status for one resolved spell.
@@ -72455,7 +72462,7 @@ class Meld(Cleanable, ABC):
 
     def _normalize_spell_override(
             self,
-            spell_override: Optional[dict | list | tuple]
+            spell_override: Optional[Union[dict, list, tuple]]
     ) -> Optional[dict[str, Any]]:
         """
         Normalize the spell_override input into a consistent dictionary format.
@@ -72591,10 +72598,10 @@ class Meld(Cleanable, ABC):
     def _resolve_spell(
             self,
             *,
-            spell: Any | None,
-            spell_name: str | None,
-            spellframe: Any | None,
-            binding_name: str | None,
+            spell: Optional[Any],
+            spell_name: Optional[str],
+            spellframe: Optional[Any],
+            binding_name: Optional[str],
     ) -> Spell:
         """
         Internal
@@ -73075,7 +73082,7 @@ END FILE: src/melder/aether/conduit/meld/meld.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/spellspace_meld.py
-CONTENT SHA256: 0740734b769872e1c28d50bb6b049124718464086f64619dc73668197c0257da
+CONTENT SHA256: 842c11f12b80f1447521e593606ec751d190bc4362ede54bc6755d73fb746967
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Optional, Dict, Any, Callable, ClassVar, Union
@@ -73325,12 +73332,12 @@ class SpellSpaceMeld(Meld):
 
     def meld(
             self,
-            spell: str | object | None = None,
+            spell: Optional[Union[str, object]] = None,
             *,
-            spell_name: str | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
-            spell_override: Optional[dict | list | tuple] = None,
+            spell_name: Optional[str] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
+            spell_override: Optional[Union[dict, list, tuple]] = None,
     ) -> Optional[Any]:
         """
         Entry point for resolving and activating a spell (component) within this Conduit.
@@ -73763,11 +73770,11 @@ class SpellSpaceMeld(Meld):
 
     def meld_existing_spell(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Any:
         """
         Return an already-live object for one resolved spell or fail.
@@ -73926,11 +73933,11 @@ class SpellSpaceMeld(Meld):
 
     def describe_live_creation_status(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Dict[str, object]:
         """
         Return structured live-creation status for one resolved spell.
@@ -80228,7 +80235,7 @@ END FILE: src/melder/aether/spellbook/bind/spell_code_digest.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/spell_index.py
-CONTENT SHA256: 2a3d87a92fe5e04d708eeb005b398b0d6539c1513cef4c9091594d6d56447c17
+CONTENT SHA256: 69c7b5500093c828c2b7bd129191d4cfb8d71c668c886462ee8b5876bed43426
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -81057,9 +81064,9 @@ class SpellIndex(Cleanable):
 
     def __exit__(
             self,
-            exc_type: type[BaseException] | None,
-            exc_value: BaseException | None,
-            traceback: TracebackType | None,
+            exc_type: Optional[type[BaseException]],
+            exc_value: Optional[BaseException],
+            traceback: Optional[TracebackType],
     ) -> None:
         """
         Release the internal lock acquired by `__enter__`.
@@ -82983,10 +82990,10 @@ END FILE: src/melder/aether/spellbook/existence/managed_spell_mode.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/resolution_style_matrix.py
-CONTENT SHA256: 1f44aadb25bd855b2581b379379f1b5a4914f25aea92bdf25c55884d08094467
+CONTENT SHA256: 5ef0d1a497f7233dc2316db8a6185ee1eddace8aceb85ba09f374f8c112e4e9b
 SOURCE ENCODING: utf-8
 ================================================================================
-from typing import Dict, Mapping, Tuple, ClassVar
+from typing import Dict, Mapping, Tuple, ClassVar, Union
 
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_types.spell_types import SpellType
@@ -83264,7 +83271,7 @@ class ResolutionStyleMatrix:
         return cls.BINDING_FAMILY_POLICY[family_name]
 
     @classmethod
-    def get_family_for_spell_type(cls, spell_type: SpellType | str) -> str:
+    def get_family_for_spell_type(cls, spell_type: Union[SpellType, str]) -> str:
         """
         Return the binding family name for a SpellType.
 
@@ -83484,7 +83491,7 @@ END FILE: src/melder/aether/spellbook/resolution_style_matrix.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell.py
-CONTENT SHA256: 8f357a72d0816daf709e34ce0b39cd8623f9a736ba9a2f1ea77b4735def7fe4d
+CONTENT SHA256: 9291f924acd09f4d19c799b3ffd4c284e895c41041f56001ecfe70bb877ec4b5
 SOURCE ENCODING: utf-8
 ================================================================================
 from collections.abc import Callable, Sequence
@@ -83494,6 +83501,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Optional,
+    Union,
 )
 
 # Melder Imports
@@ -83823,8 +83831,8 @@ class Spell(Cleanable):
             self,
             spell: Any,
             spell_index: SpellIndex,
-            spellframe: Any | None,
-            binding_name: str | None,
+            spellframe: Optional[Any],
+            binding_name: Optional[str],
             spell_name: str,
             existence: Existence,
             spell_type: SpellType,
@@ -83832,8 +83840,8 @@ class Spell(Cleanable):
             permissions: Permissions,
             aetheric_frame: str,
             spellbook: "Spellbook",
-            profile: Any | None = None,
-            existing_object: object | None = None,
+            profile: Optional[Any] = None,
+            existing_object: Optional[object] = None,
             disposal_method_names: Optional[list[str]] = None,
             *args: Any,
             resolvable: bool = True,
@@ -83974,7 +83982,7 @@ class Spell(Cleanable):
         self.spell_index: SpellIndex = spell_index
         self.spell: Any = spell  # Object reference
         self.spell_id: str = spell_id  # SHA256 of the target's code (SpellCodeDigest)
-        self.spellframe: Any | None = spellframe
+        self.spellframe: Optional[Any] = spellframe
         # Frame kind recorded by Bind (none / category / contract) and the
         # Protocol this spell was structurally checked against. Identity data
         # like `spellframe`: Phase 3 reads the kind instead of inferring a
@@ -84004,18 +84012,18 @@ class Spell(Cleanable):
             SpellType.LAMBDA_METHOD_WITH_SPELLFRAME,
             SpellType.LAMBDA_METHOD_WITH_BINDING_NAME_WITH_SPELLFRAME,
         )
-        self.user_created_object: object | None = existing_object
-        self.binding_name: str | None = binding_name
+        self.user_created_object: Optional[object] = existing_object
+        self.binding_name: Optional[str] = binding_name
         self.spell_name: str = spell_name
         self.existence: Existence = existence
 
         # Reflective spell profile.
         # Treated as opaque here; downstream consumers normalize general or
         # detailed profiles as needed.
-        self.profile: Any | None = profile
+        self.profile: Optional[Any] = profile
 
         self.aetheric_frame: str = aetheric_frame
-        self.timeout: int | None = None  # Optional timeout for spell execution
+        self.timeout: Optional[int] = None  # Optional timeout for spell execution
         self.retries: int = 0  # Number of retries allowed for spell execution
 
         # Permissions
@@ -84028,7 +84036,7 @@ class Spell(Cleanable):
         # Spell Metadata
         self.tags = list(args) if args else []
         self.metadata = kwargs if kwargs else {}
-        self._mutation_override: dict[str, Any] | None = None
+        self._mutation_override: Optional[dict[str, Any]] = None
         self.disposal_method_names: list[str] = (
             disposal_method_names if disposal_method_names is not None else []
         )
@@ -84065,9 +84073,9 @@ class Spell(Cleanable):
             SpellCompilerArtifact(self.spell_id)
         )
         # Spell-owned meld execution context (created lazily by CreationContextFactory).
-        self._creation_context: "CreationContext | None" = None
+        self._creation_context: "Optional[CreationContext]" = None
         # Spell-owned context factory configured at conduit ownership stamp time.
-        self._creation_context_factory: CreationContextFactory | None = None
+        self._creation_context_factory: Optional[CreationContextFactory] = None
         # Spell-owned selector latch for one-leader CreationContext publication.
         self._creation_context_switch: CounterSwitch = CounterSwitch(state=0)
         # Cause of the last failed context build or rebuild window. Melds that
@@ -84096,8 +84104,8 @@ class Spell(Cleanable):
         self.requires_spellspace_request: bool = False
 
         # Created after Conduit made (ownership / scope integration)
-        self._owner_conduit_id: str | None = None
-        self._owner_conduit_name: str | None = None
+        self._owner_conduit_id: Optional[str] = None
+        self._owner_conduit_name: Optional[str] = None
         self._owner_creations: Any = None  # Scope level creations for singletons
 
         # Spell System State
@@ -84565,9 +84573,9 @@ class Spell(Cleanable):
     def _set_hooks(
             self,
             *,
-            pre_hooks: Sequence[Callable[..., Any]] | None = None,
-            activation_hooks: Sequence[Callable[..., Any]] | None = None,
-            post_hooks: Sequence[Callable[..., Any]] | None = None,
+            pre_hooks: Optional[Sequence[Callable[..., Any]]] = None,
+            activation_hooks: Optional[Sequence[Callable[..., Any]]] = None,
+            post_hooks: Optional[Sequence[Callable[..., Any]]] = None,
     ) -> None:
         """
         Internal
@@ -84948,9 +84956,9 @@ class Spell(Cleanable):
 
     def __exit__(
             self,
-            exc_type: type[BaseException] | None,
-            exc_value: BaseException | None,
-            traceback: TracebackType | None,
+            exc_type: Optional[type[BaseException]],
+            exc_value: Optional[BaseException],
+            traceback: Optional[TracebackType],
     ) -> None:
         """
         Release the spell's internal lock after a context-manager's block.
@@ -85134,7 +85142,7 @@ class Spell(Cleanable):
         return self.user_created_object is not None
 
     @property
-    def owner_conduit_info(self) -> tuple[str | None, str | None]:
+    def owner_conduit_info(self) -> tuple[Optional[str], Optional[str]]:
         """
         Return the current conduit ownership tuple for this spell.
 
@@ -85162,7 +85170,7 @@ class Spell(Cleanable):
         return self._owner_conduit_id, self._owner_conduit_name
 
     @property
-    def requirements(self) -> SpellRequirements | None:
+    def requirements(self) -> Optional[SpellRequirements]:
         """
         Phase 1 artifact for this spell, if it has been computed.
 
@@ -85191,7 +85199,7 @@ class Spell(Cleanable):
         return self._compiler_artifact._requirements
 
     @property
-    def symbolic_graph(self) -> SpellSymbolicGraph | None:
+    def symbolic_graph(self) -> Optional[SpellSymbolicGraph]:
         """
         Phase 2 symbolic graph for this spell, if it has been computed.
 
@@ -85246,7 +85254,7 @@ class Spell(Cleanable):
         return self._compiler_artifact._resolution_frame
 
     @property
-    def validation_result_phase4(self) -> SpellValidationResult | None:
+    def validation_result_phase4(self) -> Optional[SpellValidationResult]:
         """
         Phase 4 validation result for this spell, if it has been computed.
 
@@ -85275,7 +85283,7 @@ class Spell(Cleanable):
         return self._compiler_artifact._validation_result_phase4
 
     @property
-    def validation_result_phase6(self) -> SpellSystemValidationState | None:
+    def validation_result_phase6(self) -> Optional[SpellSystemValidationState]:
         """
         Phase 6 validation result for this spell, if it has been computed.
 
@@ -85364,7 +85372,7 @@ class Spell(Cleanable):
     #region Configuration
     def invalidate_spell(
             self,
-            change_reason: SpellStateChangeReason | None = None,
+            change_reason: Optional[SpellStateChangeReason] = None,
     ) -> None:
         """
         Invalidate this spell for a full next-meld rebuild.
@@ -85433,7 +85441,7 @@ class Spell(Cleanable):
     def _add_owned_conduit(
             self,
             conduit_id: str,
-            conduit_name: str | None = None,
+            conduit_name: Optional[str] = None,
             creations: Any = None,
             *,
             dynamic_environment: bool,
@@ -85529,7 +85537,7 @@ class Spell(Cleanable):
     #endregion Configuration
     #region Spell Mutations
     @property
-    def system_state(self) -> SpellSystemState | None:
+    def system_state(self) -> Optional[SpellSystemState]:
         """
         Return the SpellSystemState instance associated with this spell's SpellIndex.
 
@@ -85631,7 +85639,7 @@ class Spell(Cleanable):
 
     def apply_mutation_override(
             self,
-            override: dict | list | tuple | None,
+            override: Optional[Union[dict, list, tuple]],
     ) -> None:
         """
         Apply or replace the persistent default override payload for this spell.
@@ -85702,8 +85710,8 @@ class Spell(Cleanable):
 
     @staticmethod
     def _normalize_mutation_override_payload(
-            override: dict | list | tuple | None,
-    ) -> dict[str, Any] | None:
+            override: Optional[Union[dict, list, tuple]],
+    ) -> Optional[dict[str, Any]]:
         """
         Normalize one stored mutation override payload into runtime shape.
 
@@ -109753,10 +109761,10 @@ END FILE: src/melder/aether/spellbook/spell_compiler/dag/dag_index.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/dag/dag_node.py
-CONTENT SHA256: 759900ec88cae8c750161ba32454ef6a97200d2097b4e03179908c9f245ac861
+CONTENT SHA256: 7efe724dec3c6346e88b93b9bcb2404abf1e50d3a8eb04d9f0b28af9009ce8c8
 SOURCE ENCODING: utf-8
 ================================================================================
-from typing import Any, Callable, Dict, List, Set, ClassVar
+from typing import Any, Callable, Dict, List, Set, ClassVar, Optional
 
 
 
@@ -109809,7 +109817,7 @@ class DagNode(Cleanable):
         "_payload",
         "_tasks",
     ]
-    def __init__(self, key: str, payload: Any | None = None) -> None:
+    def __init__(self, key: str, payload: Optional[Any] = None) -> None:
         """
         Initializes a new DagNode.
 
@@ -109819,7 +109827,7 @@ class DagNode(Cleanable):
         """
         super().__init__()
         self._id: str = key
-        self._payload: Any | None = payload
+        self._payload: Optional[Any] = payload
 
         # Nodes this node depends on (parents) and nodes that depend on this node (children)
         self._dependencies: Set["DagNode"] = set()
@@ -109882,12 +109890,12 @@ class DagNode(Cleanable):
         return self._id
 
     @property
-    def payload(self) -> Any | None:
+    def payload(self) -> Optional[Any]:
         """Return the optional payload attached to this node."""
         return self._payload
 
     @payload.setter
-    def payload(self, value: Any | None) -> None:
+    def payload(self, value: Optional[Any]) -> None:
         """Replace the optional payload attached to this node."""
         self.check_cleaned()
         self._payload = value
@@ -109933,7 +109941,7 @@ class DagNode(Cleanable):
             self,
             dependency: "DagNode",
             *,
-            param_name: str | None = None,
+            param_name: Optional[str] = None,
     ) -> None:
         """
         Adds a dependency edge: `self` depends on `dependency`.
@@ -110000,7 +110008,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/dag/dag_node.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/dag/directed_acyclic_work_graph.py
-CONTENT SHA256: 6a079df81e4d696522ed0ac6b0a48a2be02598a4ebacaea2eb264044a7549b7d
+CONTENT SHA256: d73b20c49030a069374b7277fb1d1872df2d4da338995f95e723742b92243b68
 SOURCE ENCODING: utf-8
 ================================================================================
 import heapq
@@ -110124,7 +110132,7 @@ class DirectedAcyclicWorkGraph(Cleanable):
         """
         return self._nodes
 
-    def add_node(self, key: str, payload: Any | None = None) -> DagNode:
+    def add_node(self, key: str, payload: Optional[Any] = None) -> DagNode:
         """
         Adds (or retrieves) a node with the given key.
 
@@ -110188,8 +110196,8 @@ class DirectedAcyclicWorkGraph(Cleanable):
             parent_key: str,
             child_key: str,
             *,
-            param_name: str | None = None,
-            socket_kind: SocketKind | None = None,
+            param_name: Optional[str] = None,
+            socket_kind: Optional[SocketKind] = None,
     ) -> None:
         """
         Adds a dependency edge using node keys.
@@ -110804,7 +110812,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/dag/socket_kind.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/dag/target_spec.py
-CONTENT SHA256: fd96b7fe0613421ae8c5ed025dd73428b381b92b7849f6f040324d1692e141bd
+CONTENT SHA256: afb92cc8931ee670af76b0137fc77e05b43782efae0ce282e9c992d4b86f3426
 SOURCE ENCODING: utf-8
 ================================================================================
 from dataclasses import dataclass
@@ -110900,8 +110908,8 @@ class TargetSpec:
     # Unannotated on purpose: an annotated class var could be misread as a
     # dataclass field on some Python versions; unannotated attrs never are.
     kind: TargetSpecKind
-    path: Tuple[str, ...] | None = None
-    param_name: str | None = None
+    path: Optional[Tuple[str, ...]] = None
+    param_name: Optional[str] = None
 
     @staticmethod
     def parse(raw: str) -> "TargetSpec":
@@ -111590,11 +111598,11 @@ END FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_1.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_10.py
-CONTENT SHA256: b5fc4996843adb8763406bffbe144b0bdbcfb03453337ca29c3927ffb34a4659
+CONTENT SHA256: f0feca0252c9b6cf2a3ca0dee652c29a684953433cb7c6b23951ea5e81552796
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Optional
 
 from melder.utilities.general_base.cleanable import Cleanable
 
@@ -111652,7 +111660,7 @@ class CompilerPhase10(Cleanable):
               to construct on conjure paths that skip plan phases.
         """
         super().__init__()
-        self._codegen_planner: "SpellCodegenPlanner | None" = None
+        self._codegen_planner: "Optional[SpellCodegenPlanner]" = None
 
     def cleanup(self) -> None:
         """
@@ -111710,11 +111718,11 @@ END FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_10.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_11.py
-CONTENT SHA256: c5341b25f932cf5e1b63992ee3c614281dcec2b04238bdb6d599f1a4726eedd9
+CONTENT SHA256: 50577ae156210a08242a14ceb1841aa66e8cf85225eb877a6d60c3a5e37b8d62
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Optional
 
 from melder.utilities.general_base.cleanable import Cleanable
 
@@ -111778,7 +111786,7 @@ class CompilerPhase11(Cleanable):
               that skip plan phases.
         """
         super().__init__()
-        self._codegen_creation_system: "CodegenCreationSystem | None" = None
+        self._codegen_creation_system: "Optional[CodegenCreationSystem]" = None
 
     def cleanup(self) -> None:
         """
@@ -129214,7 +129222,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacen
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_snapshot.py
-CONTENT SHA256: 78bdf9dd8481f22b3eccb903a1392f62570f47ebcd7675a6d6be41bc2316b71e
+CONTENT SHA256: 677772de158130f645a791de2c48f21bc07b1813f1d38a9967f5ffab859934a5
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Collection, Dict, Optional, Set, TYPE_CHECKING, ClassVar
@@ -129347,7 +129355,7 @@ class SpellSystemAdjacencySnapshot(Cleanable):
         return self._root_spell_ids
 
     @property
-    def topologies(self) -> dict[str, Optional[SpellLocalTopology]] | None:
+    def topologies(self) -> Optional[dict[str, Optional[SpellLocalTopology]]]:
         """
         Snapshot of local constructor topologies keyed by spell_id.
 
@@ -135465,10 +135473,10 @@ END FILE: src/melder/aether/spellbook/spell_compiler/validation/spell_validation
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/ambiguous_provider_strategy.py
-CONTENT SHA256: 47ea71c0e70bd393060ff7738e141cd63aa000c81973493c5ecb7bec4c126e7c
+CONTENT SHA256: 3114cef4826d631f5194032c894073d5d2429250ce7e68896cc95df76c8b0304
 SOURCE ENCODING: utf-8
 ================================================================================
-from typing import TYPE_CHECKING, Any, Dict, List
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 
 
@@ -135591,7 +135599,7 @@ class AmbiguousProviderStrategy(SpellValidationStrategy):
             )
 
     @staticmethod
-    def _expected_type_for(requirements: "SpellRequirements | None", param_name: str) -> str:
+    def _expected_type_for(requirements: "Optional[SpellRequirements]", param_name: str) -> str:
         """
         Name the expected type of the ambiguous parameter.
 
@@ -135636,7 +135644,7 @@ class AmbiguousProviderStrategy(SpellValidationStrategy):
         described: List[Dict[str, Any]] = []
         spellbook = context.spellbook
         for candidate_id in socket.referenced_spell_ids:
-            candidate: "Spell | None" = (
+            candidate: "Optional[Spell]" = (
                 spellbook.find_spell_by_spell_id(candidate_id) if spellbook is not None else None
             )
             if candidate is None:
@@ -136310,11 +136318,9 @@ END FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/bindi
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/callable_profile_hygiene_strategy.py
-CONTENT SHA256: f5351a15eaaa775d369c653f5fd21bc675850090d54e91a7cc3bc50cc46ca2ee
+CONTENT SHA256: 7434af5c1e35876c2c2319deb1bd9af2fbdb3611ac60b2d086f18d28e4461f88
 SOURCE ENCODING: utf-8
 ================================================================================
-from __future__ import annotations
-
 import inspect
 from typing import TYPE_CHECKING
 
@@ -137346,11 +137352,9 @@ END FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/dupli
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/existing_creation_compatibility_strategy.py
-CONTENT SHA256: 8a6446c5c5179a094cb818e97779991c6254bb5ca0d02870b66e3081fdc8a203
+CONTENT SHA256: 2cddaf47175621f75b5c562488d6dd2b997a7ee261a92bc30a35e2d3268650e3
 SOURCE ENCODING: utf-8
 ================================================================================
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 
@@ -137786,11 +137790,9 @@ END FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/hidde
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/parameter_policy_strategy.py
-CONTENT SHA256: 809462c886f714dd22fe3730e6a2ba4dce06f9999ae567074174a594c22a4428
+CONTENT SHA256: f8ca1e29dc6d7f64d94fb4b6bb282350a41977405ac02026eaa226db307754f9
 SOURCE ENCODING: utf-8
 ================================================================================
-from __future__ import annotations
-
 import inspect
 import typing
 from typing import TYPE_CHECKING, Any
@@ -138690,11 +138692,9 @@ END FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/spell
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/spellmap_shape_validation_strategy.py
-CONTENT SHA256: b3b355d72b3688e0fb55ab525cf65567e7afbf4888007ad84d3f74fa3b398a06
+CONTENT SHA256: ef0ac95a6b667958eb138c9a6702adcad5b99679e3ff5f49fd77a7243c6faf2f
 SOURCE ENCODING: utf-8
 ================================================================================
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 
@@ -139356,7 +139356,7 @@ END FILE: src/melder/aether/spellbook/spell_types/spell_types.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbinder.py
-CONTENT SHA256: 40fee5b40fe50d2d7b701cb8795710f6022cce7fa7577e2250f01cb4cc68486a
+CONTENT SHA256: b53eac36c5ba0e647c481335481c100e35085a4412a523cb04651495a594c5d2
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -139495,12 +139495,12 @@ class SpellBinder(Cleanable):
         # 3. Initialize Transient State directly (Satisfying __slots__)
         # We initialize these to None/Defaults immediately to ensure the object
         # is valid before any methods (like _reset_current) are called.
-        self._spell: Spell | None = None
+        self._spell: Optional[Spell] = None
         self._existence: Existence = default_existence
         self._permissions: str = default_permissions
         self._profile: str = default_profile
-        self._spellframe: Any | None = None
-        self._binding_name: str | None = None
+        self._spellframe: Optional[Any] = None
+        self._binding_name: Optional[str] = None
         self._kwargs: dict[str, Any] = {}
 
     def cleanup(self) -> None:
@@ -139655,11 +139655,11 @@ class SpellBinder(Cleanable):
             self,
             spell: Any,
             *,
-            existence: Existence | None = None,
-            permissions: str | None = None,
-            profile: str | None = None,
-            spellframe: Any | None = None,
-            binding_name: str | None = None,
+            existence: Optional[Existence] = None,
+            permissions: Optional[str] = None,
+            profile: Optional[str] = None,
+            spellframe: Optional[Any] = None,
+            binding_name: Optional[str] = None,
             **kwargs: Any,
     ) -> SpellBinder:
         """
@@ -140313,7 +140313,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: be31bea68c4b418923965f87edf67d28119b8aef1076558f8010a142073abede
+CONTENT SHA256: 3315f9aadb0d6d249e52310c41e9cd08ba889a0d26127fabce50c83c6bedcf2f
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -140547,8 +140547,8 @@ class Spellbook(Cleanable):
         "_mutation_research",
     ]
 
-    def __init__(self, aetheric_frame: str = "default", configuration: SpellbookConfiguration | None = None,
-                 logger: Any | None = None):
+    def __init__(self, aetheric_frame: str = "default", configuration: Optional[SpellbookConfiguration] = None,
+                 logger: Optional[Any] = None):
         """
         Public API
 
@@ -140597,7 +140597,7 @@ class Spellbook(Cleanable):
         self._conjured = False
         self._cache_emit_required: bool = False
         self._caching_enabled: bool = False
-        self._caching_system: CachingSystem | None = None
+        self._caching_system: Optional[CachingSystem] = None
         self._pending_binding_frame_keys: set[str] = set()
         self._pending_structural_spells: list[Spell] = []
         # Late-bind window bookkeeping (#330, 2026-11-23): what a bind window opened after conjure registered, kept
@@ -140617,7 +140617,7 @@ class Spellbook(Cleanable):
         # reused across every conjure phase group and lazy revalidation run.
         # Created on first phase run; cleaned (sentinels + joins) exactly
         # once in Spellbook cleanup.
-        self._phase_scheduler: PhaseScheduler | None = None
+        self._phase_scheduler: Optional[PhaseScheduler] = None
         # Serializes phase RUNS on the shared persistent scheduler: the
         # per-run phase registry is scheduler state, so concurrent meld-time
         # revalidations (which do not hold the Spellbook lock) must not
@@ -140627,7 +140627,7 @@ class Spellbook(Cleanable):
         # a phase unit (worker thread) - that would deadlock against the
         # owning control thread.
         self._phase_run_lock: threading.RLock = threading.RLock()
-        self._conduit: Conduit | None = None
+        self._conduit: Optional[Conduit] = None
         self._nexus_publish_enabled: bool = False
         self._aetheric_frame_name: str = aetheric_frame
         if not isinstance(self._aetheric_frame_name, str):
@@ -140657,9 +140657,9 @@ class Spellbook(Cleanable):
         # SpellbookConfiguration state
         self._configuration_locked: bool = False
         self._binds_before_configuration_count: int = 0
-        self._conjure_dynamic_hint: bool | None = None
-        self._configuration: SpellbookConfiguration | None = configuration
-        self._aetheric_frame_configuration: AethericFrameConfiguration | None = None
+        self._conjure_dynamic_hint: Optional[bool] = None
+        self._configuration: Optional[SpellbookConfiguration] = configuration
+        self._aetheric_frame_configuration: Optional[AethericFrameConfiguration] = None
         # Temporary logger for configuration init; will be replaced in _initialize_logging.
         self._logger: SafeLogger = InitHelpers.resolve_safe_logger(None)
         self._initialize_aetheric_frame_configuration()
@@ -141213,9 +141213,9 @@ class Spellbook(Cleanable):
 
     def __exit__(
             self,
-            exc_type: type[BaseException] | None,
-            exc_value: BaseException | None,
-            traceback: TracebackType | None,
+            exc_type: Optional[type[BaseException]],
+            exc_value: Optional[BaseException],
+            traceback: Optional[TracebackType],
     ) -> None:
         """
         Exit the Spellbook lock context.
@@ -141357,7 +141357,7 @@ class Spellbook(Cleanable):
 
     def _get_or_create_caching_system(
             self,
-            conduit_name: str | None = None,
+            conduit_name: Optional[str] = None,
     ) -> CachingSystem:
         """
         Internal
@@ -142299,7 +142299,7 @@ class Spellbook(Cleanable):
 
     #region Logging
 
-    def _initialize_logging(self, logger: Any | None) -> None:
+    def _initialize_logging(self, logger: Optional[Any]) -> None:
         """
         Internal
 
@@ -142560,7 +142560,7 @@ class Spellbook(Cleanable):
         # (get_spell_by_index_id), not by spell_id. Until 0.2.8253 this branch returned that spell.
         return self._inactive_spells.get(spell_id)
 
-    def get_spell_permissions(self, spell_index: SpellIndex) -> str | None:
+    def get_spell_permissions(self, spell_index: SpellIndex) -> Optional[str]:
         """
         Public API
 
@@ -142608,7 +142608,7 @@ class Spellbook(Cleanable):
         )
         raise RuntimeError(f"Spell with index {spell_index} not found in the spellbook.")
 
-    def _find_spell(self, spell_index: SpellIndex) -> Spell | None:
+    def _find_spell(self, spell_index: SpellIndex) -> Optional[Spell]:
         """
         Internal
 
@@ -142626,7 +142626,7 @@ class Spellbook(Cleanable):
             spell = self._spells.get(spell_index, None)
         return spell
 
-    def _find_contracted_spell(self, spell_index: SpellIndex) -> Spell | None:
+    def _find_contracted_spell(self, spell_index: SpellIndex) -> Optional[Spell]:
         """
         Internal
 
@@ -142651,7 +142651,7 @@ class Spellbook(Cleanable):
     def _find_spell_index_by_index_id(
             self,
             spell_index_id: str,
-    ) -> SpellIndex | None:
+    ) -> Optional[SpellIndex]:
         """
         Internal
 
@@ -142674,7 +142674,7 @@ class Spellbook(Cleanable):
     def _find_contracted_spell_index_by_index_id(
             self,
             spell_index_id: str,
-    ) -> SpellIndex | None:
+    ) -> Optional[SpellIndex]:
         """
         Internal
 
@@ -142698,7 +142698,7 @@ class Spellbook(Cleanable):
     def get_spell_by_index_id(
             self,
             spell_index_id: str,
-    ) -> Spell | None:
+    ) -> Optional[Spell]:
         """
         Public API
 
@@ -142859,7 +142859,7 @@ class Spellbook(Cleanable):
         return count
 
 
-    def find_spell_index(self, spellframe: str, spell_name: str, binding_name: str) -> SpellIndex | None:
+    def find_spell_index(self, spellframe: str, spell_name: str, binding_name: str) -> Optional[SpellIndex]:
         """
         Public API
 
@@ -142915,7 +142915,7 @@ class Spellbook(Cleanable):
             self,
             spellframe: Any,
             spell_name: str,
-            binding_name: str | None,
+            binding_name: Optional[str],
     ) -> tuple[str, str]:
         """
         Internal
@@ -142993,7 +142993,7 @@ class Spellbook(Cleanable):
                 self._logger.error(message, context, exc_info=True)
                 raise RuntimeError(message)
 
-    def find_spell_key(self, spellframe: str, spell_name: str, binding_name: str) -> tuple | None:
+    def find_spell_key(self, spellframe: str, spell_name: str, binding_name: str) -> Optional[tuple]:
         """
         Public API
 
@@ -143049,7 +143049,7 @@ class Spellbook(Cleanable):
             self,
             spell: Any,
             aetheric_frame: str = "default",
-    ) -> str | None:
+    ) -> Optional[str]:
         """
         Public API
 
@@ -143430,7 +143430,7 @@ class Spellbook(Cleanable):
             self,
             spell_id: str,
             aetheric_frame_name: str = "default",
-    ) -> Spell | None:
+    ) -> Optional[Spell]:
         """
         Internal
 
@@ -143576,7 +143576,7 @@ class Spellbook(Cleanable):
 
     #endregion General Methods
     #region Contract API
-    def _find_contracted_spell_by_id(self, spell_id: str, conduit_id: str) -> Spell | None:
+    def _find_contracted_spell_by_id(self, spell_id: str, conduit_id: str) -> Optional[Spell]:
         """
         Internal
 
@@ -143875,7 +143875,7 @@ class Spellbook(Cleanable):
         with self._lock:
             self._contracted_indexes.pop(index_id, None)
 
-    def _get_owned_spell(self, spell_id: str) -> Spell | None:
+    def _get_owned_spell(self, spell_id: str) -> Optional[Spell]:
         """
         Internal
 
@@ -144180,7 +144180,8 @@ class Spellbook(Cleanable):
     def _detach_link_contract(
             self,
             conduit_id: str,
-    ) -> tuple[dict[SpellIndex, Spell], dict[tuple, SpellIndex], set[str], dict[str, Spell], dict[str, Spell] | None] | None:
+    ) -> Optional[tuple[dict[SpellIndex, Spell], dict[tuple, SpellIndex], set[str], dict[str, Spell],
+                        Optional[dict[str, Spell]]]]:
         """
         Internal
 
@@ -144252,7 +144253,7 @@ class Spellbook(Cleanable):
                 dict[tuple, SpellIndex],
                 set[str],
                 dict[str, Spell],
-                dict[str, Spell] | None,
+                Optional[dict[str, Spell]],
             ],
     ) -> None:
         """
@@ -144313,7 +144314,7 @@ class Spellbook(Cleanable):
                 dict[tuple, SpellIndex],
                 set[str],
                 dict[str, Spell],
-                dict[str, Spell] | None,
+                Optional[dict[str, Spell]],
             ],
     ) -> None:
         """
@@ -145460,7 +145461,7 @@ class Spellbook(Cleanable):
             *,
             spell_id: str,
             binding_key: tuple[str, str],
-            owner_conduit_id: str | None,
+            owner_conduit_id: Optional[str],
     ) -> None:
         """
         Internal -- idempotently end a LOCAL SpellIndex: the one routine every
@@ -146075,13 +146076,13 @@ class Spellbook(Cleanable):
             self,
             transaction_type: Union[str, ChangeTransactionType],
             *,
-            conduit_id: str | None = None,
-            conduit_ids: Iterable[str] | None = None,
-            scope_keys: Iterable[str] | None = None,
-            scope_hashes: Iterable[str] | None = None,
-            binding_keys: Iterable[tuple[str, str]] | None = None,
-            contract_keys: Iterable[tuple[str, str, str]] | None = None,
-            metadata: dict[str, Any] | None = None,
+            conduit_id: Optional[str] = None,
+            conduit_ids: Optional[Iterable[str]] = None,
+            scope_keys: Optional[Iterable[str]] = None,
+            scope_hashes: Optional[Iterable[str]] = None,
+            binding_keys: Optional[Iterable[tuple[str, str]]] = None,
+            contract_keys: Optional[Iterable[tuple[str, str, str]]] = None,
+            metadata: Optional[dict[str, Any]] = None,
     ) -> None:
         """
         Public API
@@ -146303,13 +146304,13 @@ class Spellbook(Cleanable):
             self,
             transaction_type: Union[str, ChangeTransactionType],
             *,
-            conduit_id: str | None = None,
-            conduit_ids: Iterable[str] | None = None,
-            scope_keys: Iterable[str] | None = None,
-            scope_hashes: Iterable[str] | None = None,
-            binding_keys: Iterable[tuple[str, str]] | None = None,
-            contract_keys: Iterable[tuple[str, str, str]] | None = None,
-            metadata: dict[str, Any] | None = None,
+            conduit_id: Optional[str] = None,
+            conduit_ids: Optional[Iterable[str]] = None,
+            scope_keys: Optional[Iterable[str]] = None,
+            scope_hashes: Optional[Iterable[str]] = None,
+            binding_keys: Optional[Iterable[tuple[str, str]]] = None,
+            contract_keys: Optional[Iterable[tuple[str, str, str]]] = None,
+            metadata: Optional[dict[str, Any]] = None,
     ) -> Generator[Spellbook]:
         """
         Public API
@@ -146414,10 +146415,10 @@ class Spellbook(Cleanable):
             self,
             *,
             origin_surface: str,
-            conduit_id: str | None,
-            scope_keys: Iterable[str] | None,
-            scope_hashes: Iterable[str] | None,
-            binding_keys: Iterable[tuple[str, str]] | None,
+            conduit_id: Optional[str],
+            scope_keys: Optional[Iterable[str]],
+            scope_hashes: Optional[Iterable[str]],
+            binding_keys: Optional[Iterable[tuple[str, str]]],
     ) -> dict[str, object]:
         """
         Internal
@@ -146443,7 +146444,7 @@ class Spellbook(Cleanable):
 
     def _clear_bind_transaction_state(
             self,
-            _staged: Any | None = None,
+            _staged: Optional[Any] = None,
     ) -> None:
         """
         Internal
@@ -147275,11 +147276,11 @@ class Spellbook(Cleanable):
             *,
             spell: Any,
             spell_index: SpellIndex,
-            existence: str | Existence,
-            permissions: str | Permissions = "create",
+            existence: Union[str, Existence],
+            permissions: Union[str, Permissions] = "create",
             spellframe: Any = None,
-            binding_name: str | None = None,
-            disposal_method_names: Sequence[str] | None = None,
+            binding_name: Optional[str] = None,
+            disposal_method_names: Optional[Sequence[str]] = None,
             profile: str = "general",
             resolvable: bool = True,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
@@ -147636,7 +147637,7 @@ class Spellbook(Cleanable):
 
     def _record_research_promotion(
             self,
-            from_spell_id: str | None,
+            from_spell_id: Optional[str],
             to_spell_id: str,
     ) -> None:
         """
@@ -147668,11 +147669,11 @@ class Spellbook(Cleanable):
             self,
             *,
             spell: Any,
-            existence: str | Existence,
-            permissions: str | Permissions = "create",
+            existence: Union[str, Existence],
+            permissions: Union[str, Permissions] = "create",
             spellframe: Any = None,
-            binding_name: str | None = None,
-            disposal_method_names: Sequence[str] | None = None,
+            binding_name: Optional[str] = None,
+            disposal_method_names: Optional[Sequence[str]] = None,
             profile: str = "general",
             resolvable: bool = True,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
@@ -148203,7 +148204,7 @@ class Spellbook(Cleanable):
               * Otherwise create a fresh SpellbookConfiguration for this frame (unlocked).
         """
         try:
-            aether_config: SpellbookConfiguration | None = self._get_configuration_from_aether()
+            aether_config: Optional[SpellbookConfiguration] = self._get_configuration_from_aether()
             if aether_config is not None:
                 if self._configuration is not None and aether_config is not self._configuration:
                     self._logger.error(
@@ -148243,7 +148244,7 @@ class Spellbook(Cleanable):
             )
             raise
 
-    def _get_configuration_from_aether(self) -> SpellbookConfiguration | None:
+    def _get_configuration_from_aether(self) -> Optional[SpellbookConfiguration]:
         """
         Internal
 
@@ -148273,7 +148274,7 @@ class Spellbook(Cleanable):
 
     def _is_frame_owned_shared_configuration(
             self,
-            configuration: SpellbookConfiguration | None = None,
+            configuration: Optional[SpellbookConfiguration] = None,
     ) -> bool:
         """
         Internal
@@ -148337,7 +148338,7 @@ class Spellbook(Cleanable):
             raise
 
 
-    def _get_risk_manager(self) -> Any | None:
+    def _get_risk_manager(self) -> Optional[Any]:
         """
         Internal
 
@@ -148860,22 +148861,22 @@ class Spellbook(Cleanable):
     def configure_aether_frame(
             self,
             *,
-            system_state: str | None,
-            disposal: bool | None,
-            disposal_method_names: list[str] | None,
-            system_caching_enabled: bool | None = None,
-            ai_native: bool | None = None,
-            rift_enabled: bool | None = None,
-            shared_framewide_spellbook_configuration: bool | None = None,
-            system_cache_root_path: str | Path | None = None,
-            disable_all_transactions_after_conjure: bool | None = None,
-            disable_mutations: bool | None = None,
-            disable_linking: bool | None = None,
-            disable_bind: bool | None = None,
-            disable_conduit_cluster: bool | None = None,
-            disable_transfer_of_ownership: bool | None = None,
-            disable_contract_mutation: bool | None = None,
-            max_transaction_wait_time_in_seconds: float | None = None,
+            system_state: Optional[str],
+            disposal: Optional[bool],
+            disposal_method_names: Optional[list[str]],
+            system_caching_enabled: Optional[bool] = None,
+            ai_native: Optional[bool] = None,
+            rift_enabled: Optional[bool] = None,
+            shared_framewide_spellbook_configuration: Optional[bool] = None,
+            system_cache_root_path: Optional[Union[str, Path]] = None,
+            disable_all_transactions_after_conjure: Optional[bool] = None,
+            disable_mutations: Optional[bool] = None,
+            disable_linking: Optional[bool] = None,
+            disable_bind: Optional[bool] = None,
+            disable_conduit_cluster: Optional[bool] = None,
+            disable_transfer_of_ownership: Optional[bool] = None,
+            disable_contract_mutation: Optional[bool] = None,
+            max_transaction_wait_time_in_seconds: Optional[float] = None,
     ) -> None:
         """
         Public API
@@ -149088,7 +149089,7 @@ class Spellbook(Cleanable):
         return Spellbook(self._aetheric_frame_name, self._configuration)
 
     @property
-    def conduit(self) -> Conduit | None:
+    def conduit(self) -> Optional[Conduit]:
         """
         Return this book's conjured root conduit, or None pre-conjure.
 
@@ -149311,10 +149312,10 @@ class Spellbook(Cleanable):
 
     def conjure(
             self,
-            policy: str | None = "default",
+            policy: Optional[str] = "default",
             dynamic: bool = False,
-            name: str | None = None,
-            conduit_logger: Any | None = None,
+            name: Optional[str] = None,
+            conduit_logger: Optional[Any] = None,
             validation_warnings: bool = False,
     ) -> Conduit:
         """
@@ -149656,10 +149657,10 @@ class Spellbook(Cleanable):
     def _conjure_within_transaction_window(
             self,
             *,
-            policy: str | None,
+            policy: Optional[str],
             dynamic: bool,
-            name: str | None,
-            conduit_logger: Any | None,
+            name: Optional[str],
+            conduit_logger: Optional[Any],
             validation_warnings: bool,
     ) -> Conduit:
         """
@@ -149988,7 +149989,7 @@ END FILE: src/melder/aether/spellbook/spellbook.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook_creation_system.py
-CONTENT SHA256: 45878b64174db3a888bad9ae6a12485017a2bcfccc5af10f04ab365604594fee
+CONTENT SHA256: 0b8cfd7fc4318facb2d203c7277c7f028f49bbf2fe4a51ea3948f7d609731c40
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -149997,6 +149998,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     ClassVar,
+    Optional,
 )
 
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
@@ -150126,10 +150128,10 @@ class SpellbookCreationSystem(Cleanable):
             self,
             *,
             spellbook: Spellbook,
-            policy: str | None,
+            policy: Optional[str],
             dynamic: bool,
-            name: str | None,
-            conduit_logger: Any | None,
+            name: Optional[str],
+            conduit_logger: Optional[Any],
             phase_scheduler_cls: type[PhaseScheduler],
             validation_warnings: bool = False,
     ) -> None:
@@ -150160,9 +150162,9 @@ class SpellbookCreationSystem(Cleanable):
         """
         super().__init__()
         self._spellbook: Spellbook = spellbook
-        self._policy: str | None = policy
+        self._policy: Optional[str] = policy
         self._dynamic: bool = dynamic
-        self._name: str | None = name
+        self._name: Optional[str] = name
         self._conduit_logger = conduit_logger
         self._phase_scheduler_cls: type[PhaseScheduler] = phase_scheduler_cls
         self._validation_warnings: bool = validation_warnings
@@ -150298,7 +150300,7 @@ class SpellbookCreationSystem(Cleanable):
             spellbook: Spellbook,
             phase_scheduler_cls: type[PhaseScheduler],
             validation_warnings: bool = False,
-            conduit_name: str | None = None,
+            conduit_name: Optional[str] = None,
     ) -> None:
         """
         Purpose:
@@ -150356,7 +150358,7 @@ class SpellbookCreationSystem(Cleanable):
     def _build_structural_cache_state(
             *,
             spellbook: Spellbook,
-            conduit_name: str | None,
+            conduit_name: Optional[str],
             validation_warnings: bool,
     ) -> dict[str, Any]:
         """
@@ -150511,7 +150513,7 @@ class SpellbookCreationSystem(Cleanable):
             *,
             spellbook: Spellbook,
             phase_scheduler_cls: type[PhaseScheduler],
-            force_skip_plan_phases: bool | None = None,
+            force_skip_plan_phases: Optional[bool] = None,
     ) -> str:
         """
         Purpose:
@@ -150610,7 +150612,7 @@ class SpellbookCreationSystem(Cleanable):
             *,
             spellbook: Spellbook,
             dynamic: bool,
-            conduit_name: str | None = None,
+            conduit_name: Optional[str] = None,
     ) -> dict[str, Any]:
         """
         Build the cache-state summary used by conjure cache orchestration.
@@ -150665,7 +150667,7 @@ class SpellbookCreationSystem(Cleanable):
             for spell_id, spell in spellbook._spell_id_pool.items()
             if spell.resolvable and not spell.is_existing_creation
         }
-        caching_system: CachingSystem | None = None
+        caching_system: Optional[CachingSystem] = None
         cached_spell_ids: set[str] = set()
         world_stamp = ""
         world_matches = False
@@ -150870,7 +150872,7 @@ class SpellbookCreationSystem(Cleanable):
     def _resolve_conjure_policy(
             *,
             spellbook: Spellbook,
-            policy: str | None,
+            policy: Optional[str],
             dynamic: bool,
     ) -> Policies:
         """
@@ -150905,8 +150907,8 @@ class SpellbookCreationSystem(Cleanable):
     def _build_conduit(
             *,
             spellbook: Spellbook,
-            name: str | None,
-            conduit_logger: Any | None,
+            name: Optional[str],
+            conduit_logger: Optional[Any],
             dynamic: bool,
             policy: Policies,
             conduit_id: str,
@@ -151004,8 +151006,8 @@ class SpellbookCreationSystem(Cleanable):
             *,
             spellbook: Spellbook,
             conduit: Conduit,
-            hook_map: Mapping[str, list[Callable]] | None,
-            cache_state: dict[str, Any] | None = None,
+            hook_map: Optional[Mapping[str, list[Callable]]],
+            cache_state: Optional[dict[str, Any]] = None,
     ) -> None:
         """
         Purpose:
@@ -151418,7 +151420,7 @@ class SpellbookCreationSystem(Cleanable):
                     )
 
     @staticmethod
-    def get_conjure_hook_map(spellbook: Spellbook) -> Mapping[str, list[Callable]] | None:
+    def get_conjure_hook_map(spellbook: Spellbook) -> Optional[Mapping[str, list[Callable]]]:
         """
         Purpose:
             Fetch registered conduit lifecycle hooks for the Spellbook id.
@@ -151457,7 +151459,7 @@ class SpellbookCreationSystem(Cleanable):
     @staticmethod
     def fire_conjure_hooks(
             spellbook: Spellbook,
-            hook_map: Mapping[str, list[Callable]] | None,
+            hook_map: Optional[Mapping[str, list[Callable]]],
             hook_name: str,
             *args: Any,
     ) -> None:
@@ -151658,7 +151660,7 @@ class SpellbookCreationSystem(Cleanable):
             conduit_id: str,
             phase_scheduler_cls: type[PhaseScheduler] = PhaseScheduler,
             *,
-            force_skip_plan_phases: bool | None = None,
+            force_skip_plan_phases: Optional[bool] = None,
     ) -> dict[str, Sequence[UnitOfWork]]:
         """
         Purpose:
@@ -151686,7 +151688,7 @@ class SpellbookCreationSystem(Cleanable):
             raise ValueError("conduit_id must not be empty.")
 
         resolved_skip_plan_phases = bool(force_skip_plan_phases)
-        plan_skip_state: list[bool | None] = [None]
+        plan_skip_state: list[Optional[bool]] = [None]
         compiler_system = SpellCompilerSystem()
         try:
             results = SpellbookCreationSystem._run_scheduler_with_phases(
@@ -151981,7 +151983,7 @@ class SpellbookCreationSystem(Cleanable):
             scheduler: PhaseScheduler,
             compiler_system: SpellCompilerSystem,
             conduit_id: str,
-            plan_skip_state: list[bool | None],
+            plan_skip_state: list[Optional[bool]],
             force_skip_plan_phases: bool = False,
     ) -> None:
         """
@@ -152659,7 +152661,7 @@ class SpellbookCreationSystem(Cleanable):
     @staticmethod
     def cleanup_phase_artifacts_after_resolution(
             spellbook: Spellbook,
-            spell_ids: Collection[str] | None = None,
+            spell_ids: Optional[Collection[str]] = None,
     ) -> None:
         """
         Purpose:
@@ -158631,7 +158633,7 @@ END FILE: src/melder/crystallizer/configuration/crystallizer_configuration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/configuration/crystallizer_configuration_builder.py
-CONTENT SHA256: 4d8cd2c36f3c0c7aca46aded19d500fdc93bbdc15c8117bc3b13d5c87260a259
+CONTENT SHA256: ad398a8915a19997b574b07c64be9bb44b1163e0f607bb7da2aa541751009d85
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -158723,7 +158725,7 @@ class CrystallizerConfigurationBuilder(Cleanable):
         super().__init__()
         self._id: str = IDBuilder.create_id()
         self._lock: threading.RLock = threading.RLock()
-        self._configuration: CrystallizerConfiguration | None = (
+        self._configuration: Optional[CrystallizerConfiguration] = (
             CrystallizerConfiguration()
         )
 
@@ -174962,7 +174964,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystallizer.py
-CONTENT SHA256: 616f4c19d1daeb83ab603bd58a4ec2f66cf0040f7b149a6eb6a31aa221effeef
+CONTENT SHA256: 486cab98d44260aa7ab385a71f77193f5b3961593065879c79adfde7febfa490
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -175142,8 +175144,8 @@ class Crystallizer(Cleanable):
     def __init__(
             self,
             *,
-            aether: Aether | None = None,
-            configuration: CrystallizerConfiguration | None = None,
+            aether: Optional[Aether] = None,
+            configuration: Optional[CrystallizerConfiguration] = None,
     ) -> None:
         """
         Initialize the singleton crystallizer root.
@@ -175201,8 +175203,8 @@ class Crystallizer(Cleanable):
         try:
             super().__init__()
             self._id: str = IDBuilder.create_id()
-            self._aether: Aether | None = aether
-            self._configuration: CrystallizerConfiguration | None = None
+            self._aether: Optional[Aether] = aether
+            self._configuration: Optional[CrystallizerConfiguration] = None
             self._configured: bool = False
             self._activated: bool = False
             self._persistence_system: PersistenceSystem = PersistenceSystem()
@@ -175448,7 +175450,7 @@ class Crystallizer(Cleanable):
         return self.activated
 
     @property
-    def configuration(self) -> CrystallizerConfiguration | None:
+    def configuration(self) -> Optional[CrystallizerConfiguration]:
         """
         Return the installed configuration, if any.
 
@@ -175571,7 +175573,7 @@ class Crystallizer(Cleanable):
 
     def activate(
             self,
-            configuration: CrystallizerConfiguration | None = None,
+            configuration: Optional[CrystallizerConfiguration] = None,
     ) -> None:
         """
         Activate the crystallizer root using one activated configuration.
@@ -175660,7 +175662,7 @@ class Crystallizer(Cleanable):
         ):
             self._aether.configuration.emit_configured_twin_when_recording()
 
-    def _emit_policy_twin(self, profile_name: str | None = None) -> None:
+    def _emit_policy_twin(self, profile_name: Optional[str] = None) -> None:
         """
         Internal emission seam
 
@@ -175842,7 +175844,7 @@ class Crystallizer(Cleanable):
             spell_id, frame_name=frame_name
         )
 
-    def describe_mutation_research_record(self) -> dict[str, object] | None:
+    def describe_mutation_research_record(self) -> Optional[dict[str, object]]:
         """
         Return the recorded MutationResearch twin payload (active profile).
 
@@ -175877,8 +175879,8 @@ class Crystallizer(Cleanable):
 
     def analyze_impact(
             self,
-            module_name: str | None = None,
-            spell_id: str | None = None,
+            module_name: Optional[str] = None,
+            spell_id: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Answer blast-radius questions over the recorded custody surface.
@@ -175978,7 +175980,7 @@ class Crystallizer(Cleanable):
             graft_record: dict[str, object],
             host_spellbook: Any,
             skip_resident: bool = False,
-            merge_into_index: Any | None = None,
+            merge_into_index: Optional[Any] = None,
             adopt_recorded_selection: bool = False,
     ) -> dict[str, object]:
         """
@@ -176642,7 +176644,7 @@ class Crystallizer(Cleanable):
     def create_spell_crystal(
             self,
             spell: Spell,
-            spellbook_id: str | None = None,
+            spellbook_id: Optional[str] = None,
     ) -> SpellCrystal:
         """
         Build one `SpellCrystal` using the installed crystallizer policy.
@@ -176781,7 +176783,7 @@ class Crystallizer(Cleanable):
         self._require_activated()
         self._persistence_system.set_active_profile(profile_name)
 
-    def describe_profile(self, profile_name: str | None = None) -> dict[str, object]:
+    def describe_profile(self, profile_name: Optional[str] = None) -> dict[str, object]:
         """
         Return a detached structural summary of one persistence profile.
 
@@ -176910,8 +176912,8 @@ class Crystallizer(Cleanable):
 
     def create_checkpoint(
             self,
-            profile_name: str | None = None,
-            description: str | None = None,
+            profile_name: Optional[str] = None,
+            description: Optional[str] = None,
     ) -> str:
         """
         Snapshot one persistence profile and return the checkpoint's ULID id.
@@ -177076,7 +177078,7 @@ class Crystallizer(Cleanable):
         self._require_activated()
         return self._persistence_system.checkpoint_replay_data(checkpoint_id)
 
-    def flush_checkpoint(self, checkpoint_id: str | None = None) -> list[str]:
+    def flush_checkpoint(self, checkpoint_id: Optional[str] = None) -> list[str]:
         """
         Flush sealed checkpoint(s) into the local crystallizer cache.
 
@@ -177180,7 +177182,7 @@ class Crystallizer(Cleanable):
 
     def verify_checkpoint_chain(
             self,
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Report one profile's checkpoint-chain fold-safety (read-only).
@@ -177262,9 +177264,9 @@ class Crystallizer(Cleanable):
     def save_formation(
             self,
             formation_name: str,
-            conduit_id: str | None = None,
-            frame_name: str | None = None,
-            profile_name: str | None = None,
+            conduit_id: Optional[str] = None,
+            frame_name: Optional[str] = None,
+            profile_name: Optional[str] = None,
             description: str = "",
     ) -> str:
         """
@@ -177318,8 +177320,8 @@ class Crystallizer(Cleanable):
     def restore_formation(
             self,
             formation_name: str,
-            profile_name: str | None = None,
-            target_frame_name: str | None = None,
+            profile_name: Optional[str] = None,
+            target_frame_name: Optional[str] = None,
             skip_existing: bool = False,
     ) -> dict[str, object]:
         """
@@ -177393,7 +177395,7 @@ class Crystallizer(Cleanable):
 
     def list_formations(
             self,
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
     ) -> list[str]:
         """
         Return the targeted profile's stored formation names.
@@ -177425,7 +177427,7 @@ class Crystallizer(Cleanable):
     def analyze_formation(
             self,
             formation_name: str,
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Pre-flight one stored formation's bootload viability.
@@ -177633,7 +177635,7 @@ class Crystallizer(Cleanable):
 
     def reload_formations_from_external(
             self,
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Download and store EVERY remote formation of one profile.
@@ -177681,8 +177683,8 @@ class Crystallizer(Cleanable):
 
     def apply_external_retention(
             self,
-            profile_name: str | None = None,
-            max_checkpoints: int | None = None,
+            profile_name: Optional[str] = None,
+            max_checkpoints: Optional[int] = None,
     ) -> list[str]:
         """
         Trim the remote checkpoint history to one retention cap.
@@ -177776,7 +177778,7 @@ class Crystallizer(Cleanable):
     def delete_formation(
             self,
             formation_name: str,
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
             include_remote: bool = False,
     ) -> dict[str, object]:
         """
@@ -177825,7 +177827,7 @@ class Crystallizer(Cleanable):
     def store_index_graft_external(
             self,
             graft_record: dict[str, object],
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
     ) -> str:
         """
         Ship one captured spell-index graft through the generic mesh.
@@ -177908,7 +177910,7 @@ class Crystallizer(Cleanable):
 
     def list_index_grafts_external(
             self,
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
     ) -> list[str]:
         """
         List one profile's stored graft ids through the generic lane.
@@ -190973,7 +190975,7 @@ END FILE: src/melder/mutation_research/mutation_configuration_builder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/mutation_research/mutation_research.py
-CONTENT SHA256: a2437bdceffe5cb9fbeccb2be726b10bb1478c260fad77f68fa0ff6c982e9d4d
+CONTENT SHA256: c6835cfcebf865b8c5bfc9fdf2a8947c1299497eb343449a05fa3d4d87239b26
 SOURCE ENCODING: utf-8
 ================================================================================
 import ast
@@ -190982,7 +190984,7 @@ import hashlib
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Optional
 
 if TYPE_CHECKING:
     from melder.aether.aether import Aether
@@ -191101,7 +191103,7 @@ class MutationResearch(Cleanable):
 
     DEFAULT_RESEARCH_SET_NAME: ClassVar[str] = "default"
 
-    _instance: ClassVar[MutationResearch | None] = None
+    _instance: ClassVar[Optional[MutationResearch]] = None
     _lock: ClassVar[threading.RLock] = threading.RLock()
     _initialized: ClassVar[bool] = False
     __slots__ = Cleanable.__slots__ + [
@@ -191155,8 +191157,8 @@ class MutationResearch(Cleanable):
     def __init__(
             self,
             *,
-            aether: Aether | None = None,
-            configuration: MutationResearchConfiguration | None = None,
+            aether: Optional[Aether] = None,
+            configuration: Optional[MutationResearchConfiguration] = None,
     ) -> None:
         """
         Initialize the singleton mutation-research root.
@@ -191244,15 +191246,15 @@ class MutationResearch(Cleanable):
             self._emission_lock: threading.RLock = threading.RLock()
             self._aether: Aether = aether
             self._crystallizer: Crystallizer = aether._crystallizer
-            self._configuration: MutationResearchConfiguration | None = None
+            self._configuration: Optional[MutationResearchConfiguration] = None
             self._configured: bool = False
             self._activated: bool = False
             self._research_sets_by_name: dict[str, ResearchSet] = {}
-            self._diff_engine: DiffEngine | None = None
-            self._group_diff_engine: GroupDiffEngine | None = None
-            self._synthesizer: StructuralSynthesizer | None = None
-            self._active_campaign: str | None = None
-            self._staged_ancestry: list[str] | None = None
+            self._diff_engine: Optional[DiffEngine] = None
+            self._group_diff_engine: Optional[GroupDiffEngine] = None
+            self._synthesizer: Optional[StructuralSynthesizer] = None
+            self._active_campaign: Optional[str] = None
+            self._staged_ancestry: Optional[list[str]] = None
             self._research_sets_by_name[
                 MutationResearch.DEFAULT_RESEARCH_SET_NAME
             ] = ResearchSet(
@@ -191511,7 +191513,7 @@ class MutationResearch(Cleanable):
         return self.activated
 
     @property
-    def configuration(self) -> MutationResearchConfiguration | None:
+    def configuration(self) -> Optional[MutationResearchConfiguration]:
         """
         Return the installed configuration, if any.
 
@@ -191623,7 +191625,7 @@ class MutationResearch(Cleanable):
 
     def activate(
             self,
-            configuration: MutationResearchConfiguration | None = None,
+            configuration: Optional[MutationResearchConfiguration] = None,
             *,
             hydrate_from_record: bool = True,
     ) -> None:
@@ -192013,7 +192015,7 @@ class MutationResearch(Cleanable):
     # ------------------------------------------------------------------
 
     @property
-    def active_campaign(self) -> str | None:
+    def active_campaign(self) -> Optional[str]:
         """
         Return the ambient campaign stamp, when one is set.
 
@@ -192105,7 +192107,7 @@ class MutationResearch(Cleanable):
     # ------------------------------------------------------------------
 
     @property
-    def staged_ancestry(self) -> list[str] | None:
+    def staged_ancestry(self) -> Optional[list[str]]:
         """
         Return the staged parent identities, when any.
 
@@ -192217,9 +192219,9 @@ class MutationResearch(Cleanable):
             spell_id: str,
             *,
             staged: bool = False,
-            author: str | None = None,
-            reason: str | None = None,
-            campaign: str | None = None,
+            author: Optional[str] = None,
+            reason: Optional[str] = None,
+            campaign: Optional[str] = None,
     ) -> bool:
         """
         Idempotently declare one world-entry into the default set.
@@ -192290,12 +192292,12 @@ class MutationResearch(Cleanable):
 
     def record_promotion(
             self,
-            from_spell_id: str | None,
+            from_spell_id: Optional[str],
             to_spell_id: str,
             *,
-            actor: str | None = None,
-            reason: str | None = None,
-            campaign: str | None = None,
+            actor: Optional[str] = None,
+            reason: Optional[str] = None,
+            campaign: Optional[str] = None,
     ) -> None:
         """
         Record one runtime selection change (notch) into the default set.
@@ -192398,10 +192400,10 @@ class MutationResearch(Cleanable):
             raise ValueError("spell_id must be a non-empty string.")
         research_set = self.research_set(set_name)
         lane_id = research_set.residence_of(spell_id)
-        lane_name: str | None = None
-        lane_state: str | None = None
-        lane_type: str | None = None
-        node_type: str | None = None
+        lane_name: Optional[str] = None
+        lane_state: Optional[str] = None
+        lane_type: Optional[str] = None
+        node_type: Optional[str] = None
         if lane_id is not None:
             lane = research_set.get_lane(lane_id)
             lane_name = lane.name
@@ -192468,7 +192470,7 @@ class MutationResearch(Cleanable):
     def _locate_live_membership(
             self,
             spell_id: str,
-    ) -> tuple[str | None, str | None, bool]:
+    ) -> tuple[Optional[str], Optional[str], bool]:
         """
         Scan live frames for one identity's index membership.
 
@@ -192497,8 +192499,8 @@ class MutationResearch(Cleanable):
                 identity is not a live index member anywhere.
         """
         aether = self._aether
-        parked_frame: str | None = None
-        parked_index: str | None = None
+        parked_frame: Optional[str] = None
+        parked_index: Optional[str] = None
         for frame_name, frame in list(aether._aetheric_frames.items()):
             try:
                 if frame.cleaned:
@@ -192520,7 +192522,7 @@ class MutationResearch(Cleanable):
                 parked_index = index.id
         return parked_frame, parked_index, False
 
-    def _probe_custody(self, spell_id: str) -> bool | None:
+    def _probe_custody(self, spell_id: str) -> Optional[bool]:
         """
         Probe crystallizer custody for one identity, without raising.
 
@@ -192578,7 +192580,7 @@ class MutationResearch(Cleanable):
             left_spell_id: str,
             right_spell_id: str,
             *,
-            strategy: str | None = None,
+            strategy: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Compute one derived diff between two version identities.
@@ -192748,7 +192750,7 @@ class MutationResearch(Cleanable):
             self,
             identity: str,
             set_name: str = "default",
-    ) -> GroupedResearchNode | None:
+    ) -> Optional[GroupedResearchNode]:
         """
         Return the resident composition for one identity, or None.
 
@@ -192896,7 +192898,7 @@ class MutationResearch(Cleanable):
             self,
             spell_id: str,
             *,
-            module_name: str | None = None,
+            module_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Return the code of one spell's module world (or one module of it).
@@ -193018,7 +193020,7 @@ class MutationResearch(Cleanable):
                 except Exception:
                     text = None
                 if text is not None:
-                    drifted: bool | None = None
+                    drifted: Optional[bool] = None
                     fingerprints = payload.get(
                         "physical_module_fingerprints"
                     )
@@ -193047,8 +193049,8 @@ class MutationResearch(Cleanable):
     def impact_view(
             self,
             *,
-            spell_id: str | None = None,
-            module_name: str | None = None,
+            spell_id: Optional[str] = None,
+            module_name: Optional[str] = None,
             set_name: str = "default",
     ) -> dict[str, object]:
         """
@@ -193168,7 +193170,7 @@ class MutationResearch(Cleanable):
                 }
                 continue
             lane = research_set.get_lane(lane_id)
-            campaign: str | None = None
+            campaign: Optional[str] = None
             if lane.has_node(spell_id):
                 campaign = lane.get_node(spell_id).campaign
             joined[spell_id] = {
@@ -193388,8 +193390,8 @@ class MutationResearch(Cleanable):
             spell_id: str,
             part_name: str,
             *,
-            kind: str | None = None,
-            module_name: str | None = None,
+            kind: Optional[str] = None,
+            module_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Return one named top-level part's text from a version's world.
@@ -193512,7 +193514,7 @@ class MutationResearch(Cleanable):
             self,
             spell_id: str,
             *,
-            module_name: str | None = None,
+            module_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Return every top-level part of a version's world, with code.
@@ -193602,8 +193604,8 @@ class MutationResearch(Cleanable):
             right_spell_id: str,
             part_name: str,
             *,
-            kind: str | None = None,
-            module_name: str | None = None,
+            kind: Optional[str] = None,
+            module_name: Optional[str] = None,
             set_name: str = "default",
     ) -> dict[str, object]:
         """
@@ -193720,9 +193722,9 @@ class MutationResearch(Cleanable):
             spell_id: str,
             part_name: str,
             *,
-            kind: str | None,
-            module_name: str | None,
-    ) -> dict[str, object] | None:
+            kind: Optional[str],
+            module_name: Optional[str],
+    ) -> Optional[dict[str, object]]:
         """
         Locate one part in one version's RECORDED material only.
 
@@ -193797,8 +193799,8 @@ class MutationResearch(Cleanable):
             self,
             code: str,
             *,
-            against_spell_id: str | None = None,
-            module_name: str | None = None,
+            against_spell_id: Optional[str] = None,
+            module_name: Optional[str] = None,
             set_name: str = "default",
     ) -> dict[str, object]:
         """
@@ -193874,7 +193876,7 @@ class MutationResearch(Cleanable):
         }
         if analysis["parse_error"] is not None:
             return result
-        target_module: str | None = module_name
+        target_module: Optional[str] = module_name
         if against_spell_id is not None:
             left_material = self._resolve_diff_material(against_spell_id)
             root_payload = self._get_spell_crystal_for_read(
@@ -193965,8 +193967,8 @@ class MutationResearch(Cleanable):
             base_spell_id: str,
             donor_spell_id: str,
             *,
-            take_functions: list[str] | None = None,
-            take_classes: list[str] | None = None,
+            take_functions: Optional[list[str]] = None,
+            take_classes: Optional[list[str]] = None,
             stage_ancestry: bool = False,
             set_name: str = "default",
     ) -> dict[str, object]:
@@ -194381,11 +194383,11 @@ class MutationResearch(Cleanable):
             self,
             member_spell_ids: list[str],
             *,
-            lane: str | None = None,
-            parent_group_ids: list[str] | None = None,
-            author: str | None = None,
-            campaign: str | None = None,
-            reason: str | None = None,
+            lane: Optional[str] = None,
+            parent_group_ids: Optional[list[str]] = None,
+            author: Optional[str] = None,
+            campaign: Optional[str] = None,
+            reason: Optional[str] = None,
             set_name: str = "default",
     ) -> GroupedResearchNode:
         """
@@ -194446,11 +194448,11 @@ class MutationResearch(Cleanable):
             self,
             previous_group_id: str,
             *,
-            add: list[str] | None = None,
-            remove: list[str] | None = None,
-            author: str | None = None,
-            campaign: str | None = None,
-            reason: str | None = None,
+            add: Optional[list[str]] = None,
+            remove: Optional[list[str]] = None,
+            author: Optional[str] = None,
+            campaign: Optional[str] = None,
+            reason: Optional[str] = None,
             set_name: str = "default",
     ) -> GroupedResearchNode:
         """
@@ -194534,7 +194536,7 @@ class MutationResearch(Cleanable):
             # a mixed/default lane displace a still-resident composition
             # out of the reverse lift. Registration order decides; ordinary
             # spell records never revoke an informational composition.
-            latest_group: GroupedResearchNode | None = None
+            latest_group: Optional[GroupedResearchNode] = None
             for candidate_id in lane.node_spell_ids():
                 candidate = lane.get_node(candidate_id)
                 if isinstance(candidate, GroupedResearchNode):
@@ -194736,7 +194738,7 @@ class MutationResearch(Cleanable):
             self,
             group_id: str,
             *,
-            campaign: str | None = None,
+            campaign: Optional[str] = None,
             set_name: str = "default",
     ) -> dict[str, object]:
         """
@@ -194886,7 +194888,7 @@ class MutationResearch(Cleanable):
             }
         internal = sorted(affected_spells & member_set)
         outbound = sorted(affected_spells - member_set)
-        closure: float | None = None
+        closure: Optional[float] = None
         if affected_spells:
             closure = len(internal) / len(affected_spells)
         research_set = self.research_set(set_name)
@@ -239673,10 +239675,10 @@ END FILE: src/melder/nexus/rift/codegen_system/validation/strategies/codegen_ref
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/command_system/capability_command_system.py
-CONTENT SHA256: d701444a5dba5b09992cbd1075251d2736367b2208db725308741ca938fa80e1
+CONTENT SHA256: 5449b45a806f0732a15f72ceccd62d19042b2be84420da08abe8a6f3e2ff0852
 SOURCE ENCODING: utf-8
 ================================================================================
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Union
 
 from melder.nexus.rift.command_system.command_system import CommandSystem
 
@@ -240710,7 +240712,7 @@ class CapabilityCommandSystem(CommandSystem):
             spellframe: Optional[object] = None,
             binding_name: Optional[str] = None,
             frame_name: Optional[str] = None,
-            override: Optional[dict | list | tuple] = None,
+            override: Optional[Union[dict, list, tuple]] = None,
     ) -> object:
         """
         Resolve and activate one spell through a command-selected conduit.
@@ -274585,7 +274587,7 @@ END FILE: src/melder/utilities/ai_native_support_tools/agent_text_reader.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/ai_native_support_tools/protocol_crafter.py
-CONTENT SHA256: 6f7f348d6359501bf8512a6b135435cbb02da838dde72b0939767c546fc8f988
+CONTENT SHA256: c1a70a8bb0ba52febe895d358cfb42f51f5d8090407c82fa5d632067745b1b9e
 SOURCE ENCODING: utf-8
 ================================================================================
 import ast
@@ -274598,6 +274600,7 @@ from pathlib import Path
 from typing import (
     Any,
     ClassVar,
+    Optional,
     Union,
     get_args,
     get_origin,
@@ -274865,10 +274868,10 @@ class ProtocolCrafter(Cleanable):
 
     def craft_protocol_module_code_from_source_file(
             self,
-            source_file_path: str | Path,
+            source_file_path: Union[str, Path],
             class_name: str,
             *,
-            protocol_name: str | None = None,
+            protocol_name: Optional[str] = None,
     ) -> str:
         """
         Build one complete protocol-module string from a source file and class.
@@ -274916,11 +274919,11 @@ class ProtocolCrafter(Cleanable):
 
     def write_protocol_module_from_source_file(
             self,
-            source_file_path: str | Path,
+            source_file_path: Union[str, Path],
             class_name: str,
-            output_directory: str | Path,
+            output_directory: Union[str, Path],
             *,
-            protocol_name: str | None = None,
+            protocol_name: Optional[str] = None,
     ) -> Path:
         """
         Write one generated protocol module into a chosen directory.
@@ -274972,7 +274975,7 @@ class ProtocolCrafter(Cleanable):
 
     def craft_joined_protocol_module_code(
             self,
-            targets: Sequence[tuple[str | Path, str]],
+            targets: Sequence[tuple[Union[str, Path], str]],
             protocol_name: str,
     ) -> str:
         """
@@ -275021,9 +275024,9 @@ class ProtocolCrafter(Cleanable):
 
     def write_joined_protocol_module(
             self,
-            targets: Sequence[tuple[str | Path, str]],
+            targets: Sequence[tuple[Union[str, Path], str]],
             protocol_name: str,
-            output_directory: str | Path,
+            output_directory: Union[str, Path],
     ) -> Path:
         """
         Write one joined protocol module into a chosen directory.
@@ -275070,7 +275073,7 @@ class ProtocolCrafter(Cleanable):
 
     def add_protocol_to_interface_file(
             self,
-            interface_file_path: str | Path,
+            interface_file_path: Union[str, Path],
             protocol_code: str,
     ) -> str:
         """
@@ -275118,7 +275121,7 @@ class ProtocolCrafter(Cleanable):
 
     def remove_protocol_from_interface_file(
             self,
-            interface_file_path: str | Path,
+            interface_file_path: Union[str, Path],
             protocol_name: str,
     ) -> str:
         """
@@ -275147,7 +275150,7 @@ class ProtocolCrafter(Cleanable):
             path.write_text(updated_text, encoding="utf-8")
             return updated_text
 
-    def _normalize_target(self, target: object) -> tuple[type, object | None]:
+    def _normalize_target(self, target: object) -> tuple[type, Optional[object]]:
         """
         Normalize one protocol-crafting target into class and optional instance state.
 
@@ -275172,7 +275175,7 @@ class ProtocolCrafter(Cleanable):
     def _collect_attributes(
             self,
             target_class: type,
-            target_instance: object | None,
+            target_instance: Optional[object],
             *,
             include_inheritance: bool,
     ) -> dict[str, str]:
@@ -275540,7 +275543,7 @@ class ProtocolCrafter(Cleanable):
     def _unwrap_method_candidate(
             self,
             value: object,
-    ) -> Callable[..., Any] | None:
+    ) -> Optional[Callable[..., Any]]:
         """
         Return the underlying function for one method-like class member.
 
@@ -275563,7 +275566,7 @@ class ProtocolCrafter(Cleanable):
 
     def _build_docstring_lines(
             self,
-            docstring_text: str | None,
+            docstring_text: Optional[str],
             *,
             fallback: str,
             indent: str,
@@ -275635,7 +275638,7 @@ class ProtocolCrafter(Cleanable):
 
     def _load_joined_source_models(
             self,
-            targets: Sequence[tuple[str | Path, str]],
+            targets: Sequence[tuple[Union[str, Path], str]],
     ) -> list[tuple[Path, str, ast.ClassDef]]:
         """
         Resolve multiple `(file, class)` targets into parsed class nodes.
@@ -275694,7 +275697,7 @@ class ProtocolCrafter(Cleanable):
             class_node: ast.ClassDef,
             class_name: str,
             protocol_name: str,
-    ) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
+    ) -> list[Union[ast.FunctionDef, ast.AsyncFunctionDef]]:
         """
         Build public protocol methods from one source class.
 
@@ -275710,7 +275713,7 @@ class ProtocolCrafter(Cleanable):
             List[Union[ast.FunctionDef, ast.AsyncFunctionDef]]:
                 Protocol method nodes.
         """
-        method_nodes: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
+        method_nodes: list[Union[ast.FunctionDef, ast.AsyncFunctionDef]] = []
         for function_node in self._collect_public_source_methods(class_node):
             method_nodes.append(
                 self._build_protocol_method_from_source(
@@ -275783,7 +275786,7 @@ class ProtocolCrafter(Cleanable):
     def _collect_public_source_methods(
             self,
             class_node: ast.ClassDef,
-    ) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
+    ) -> list[Union[ast.FunctionDef, ast.AsyncFunctionDef]]:
         """
         Collect public source methods suitable for protocol generation.
 
@@ -275795,7 +275798,7 @@ class ProtocolCrafter(Cleanable):
             List[Union[ast.FunctionDef, ast.AsyncFunctionDef]]:
                 Public method definitions in source order.
         """
-        method_nodes: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
+        method_nodes: list[Union[ast.FunctionDef, ast.AsyncFunctionDef]] = []
         for statement in class_node.body:
             if not isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
@@ -275862,7 +275865,7 @@ class ProtocolCrafter(Cleanable):
             self,
             source_models: Sequence[tuple[Path, str, ast.ClassDef]],
             protocol_name: str,
-    ) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
+    ) -> list[Union[ast.FunctionDef, ast.AsyncFunctionDef]]:
         """
         Build the shared method surface across multiple classes.
 
@@ -275880,12 +275883,12 @@ class ProtocolCrafter(Cleanable):
             return []
         placeholder_name = "__SELF_PROTOCOL__"
         method_maps: list[
-            dict[str, tuple[str, str, str | None, ast.FunctionDef | ast.AsyncFunctionDef]]
+            dict[str, tuple[str, str, Optional[str], Union[ast.FunctionDef, ast.AsyncFunctionDef]]]
         ] = []
         for _, class_name, class_node in source_models:
             method_map: dict[
                 str,
-                tuple[str, str, str | None, ast.FunctionDef | ast.AsyncFunctionDef]
+                tuple[str, str, Optional[str], Union[ast.FunctionDef, ast.AsyncFunctionDef]]
             ] = {}
             for function_node in self._collect_public_source_methods(class_node):
                 method_map[function_node.name] = (
@@ -275902,7 +275905,7 @@ class ProtocolCrafter(Cleanable):
         common_names = set(method_maps[0].keys())
         for method_map in method_maps[1:]:
             common_names &= set(method_map.keys())
-        method_nodes: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
+        method_nodes: list[Union[ast.FunctionDef, ast.AsyncFunctionDef]] = []
         for method_name in sorted(common_names):
             first_key, first_class_name, first_docstring, first_function_node = method_maps[0][method_name]
             if all(
@@ -275932,7 +275935,7 @@ class ProtocolCrafter(Cleanable):
             class_name: str,
             protocol_name: str,
             *,
-            override_docstring: str | None = None,
+            override_docstring: Optional[str] = None,
     ) -> FunctionNode:
         """
         Build one protocol method node from one source function node.
@@ -276074,7 +276077,7 @@ class ProtocolCrafter(Cleanable):
     def _render_source_parameter_text(
             self,
             parameter: ast.arg,
-            default_node: ast.expr | None,
+            default_node: Optional[ast.expr],
             class_name: str,
             self_protocol_name: str,
             *,
@@ -276206,7 +276209,7 @@ class ProtocolCrafter(Cleanable):
     def _find_source_init_method(
             self,
             class_node: ast.ClassDef,
-    ) -> ast.FunctionDef | None:
+    ) -> Optional[ast.FunctionDef]:
         """
         Return the source `__init__` method when present.
 
@@ -276290,7 +276293,7 @@ class ProtocolCrafter(Cleanable):
         return self._infer_source_attribute_annotation_text(value_node)
 
     @staticmethod
-    def _get_public_self_attribute_target(target: ast.expr) -> ast.Attribute | None:
+    def _get_public_self_attribute_target(target: ast.expr) -> Optional[ast.Attribute]:
         """
         Return one public `self.<name>` assignment target when present.
 
@@ -276315,7 +276318,7 @@ class ProtocolCrafter(Cleanable):
 
     def _render_source_annotation_text(
             self,
-            annotation_node: ast.expr | None,
+            annotation_node: Optional[ast.expr],
             class_name: str,
             self_protocol_name: str,
     ) -> str:
@@ -276548,7 +276551,7 @@ class ProtocolCrafter(Cleanable):
 
     def _build_source_method_key(
             self,
-            function_node: ast.FunctionDef | ast.AsyncFunctionDef,
+            function_node: Union[ast.FunctionDef, ast.AsyncFunctionDef],
             class_name: str,
             self_protocol_name: str,
     ) -> str:
@@ -276582,7 +276585,7 @@ class ProtocolCrafter(Cleanable):
             protocol_name: str,
             class_docstring: str,
             attribute_nodes: Sequence[ast.AnnAssign],
-            method_nodes: Sequence[ast.FunctionDef | ast.AsyncFunctionDef],
+            method_nodes: Sequence[Union[ast.FunctionDef, ast.AsyncFunctionDef]],
     ) -> ast.Module:
         """
         Assemble one full protocol module AST.
@@ -276776,7 +276779,7 @@ class ProtocolCrafter(Cleanable):
 
     def _render_protocol_method_lines(
             self,
-            method_node: ast.FunctionDef | ast.AsyncFunctionDef,
+            method_node: Union[ast.FunctionDef, ast.AsyncFunctionDef],
             *,
             indent: str,
     ) -> list[str]:
@@ -276821,7 +276824,7 @@ class ProtocolCrafter(Cleanable):
 
     def _render_ast_function_signature_text(
             self,
-            function_node: ast.FunctionDef | ast.AsyncFunctionDef,
+            function_node: Union[ast.FunctionDef, ast.AsyncFunctionDef],
     ) -> str:
         """
         Render one generated function signature from its AST node.
@@ -276876,7 +276879,7 @@ class ProtocolCrafter(Cleanable):
     def _render_ast_parameter_text(
             self,
             parameter: ast.arg,
-            default_node: ast.expr | None,
+            default_node: Optional[ast.expr],
             *,
             prefix: str = "",
     ) -> str:
@@ -277001,7 +277004,7 @@ class ProtocolCrafter(Cleanable):
     def _write_protocol_module_text(
             self,
             module_text: str,
-            output_directory: str | Path,
+            output_directory: Union[str, Path],
             protocol_name: str,
     ) -> Path:
         """
@@ -277041,7 +277044,7 @@ class ProtocolCrafter(Cleanable):
 
     def _extract_supported_decorator_names(
             self,
-            function_node: ast.FunctionDef | ast.AsyncFunctionDef,
+            function_node: Union[ast.FunctionDef, ast.AsyncFunctionDef],
     ) -> list[str]:
         """
         Return supported decorator names for protocol method generation.
@@ -277068,7 +277071,7 @@ class ProtocolCrafter(Cleanable):
 
     def _build_supported_decorator_lines(
             self,
-            function_node: ast.FunctionDef | ast.AsyncFunctionDef,
+            function_node: Union[ast.FunctionDef, ast.AsyncFunctionDef],
     ) -> list[str]:
         """
         Render supported decorators into source lines for one protocol method.
@@ -277087,7 +277090,7 @@ class ProtocolCrafter(Cleanable):
 
     def _should_skip_source_method(
             self,
-            function_node: ast.FunctionDef | ast.AsyncFunctionDef,
+            function_node: Union[ast.FunctionDef, ast.AsyncFunctionDef],
     ) -> bool:
         """
         Return whether one source method should be skipped for protocol output.
@@ -284169,12 +284172,12 @@ END FILE: src/melder/utilities/data_structures/weak_data_structures/weak_concurr
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py
-CONTENT SHA256: 84e237321d1b2c245cd9b0e29381c0226bb47d99d60e8e52cdb01126c7bd7b99
+CONTENT SHA256: 22fbb0f43de29fa82bb8c1c0bc7c0eeea989bf55378570f87bbef22aa0d42d89
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
 from types import TracebackType
-from typing import Any, Callable, Optional, List, TypeVar, Generic, cast, ClassVar
+from typing import Any, Callable, Optional, List, TypeVar, Generic, cast, ClassVar, Union
 from collections.abc import Iterable, Iterator
 from functools import reduce as _reduce
 
@@ -284552,7 +284555,7 @@ class WeakConcurrentList(Generic[_T], Cleanable):
     # Core sequence interface
     # -------------------------------------------------------------------------
 
-    def __getitem__(self, index: int | slice) -> _T | List[_T]:
+    def __getitem__(self, index: Union[int, slice]) -> Union[_T, List[_T]]:
         """
         Get an item or a slice from the list.
 
@@ -284582,7 +284585,7 @@ class WeakConcurrentList(Generic[_T], Cleanable):
                 nodes = self._list[index]
                 return self._materialize_slice(nodes)
 
-    def __setitem__(self, index: int | slice, value: _T | Iterable[_T]) -> None:
+    def __setitem__(self, index: Union[int, slice], value: Union[_T, Iterable[_T]]) -> None:
         """
         Set an item or slice in the list, wrapping new values in `WeakRefNode`.
 
@@ -284611,7 +284614,7 @@ class WeakConcurrentList(Generic[_T], Cleanable):
                     nodes = [self._make_node(value)]
                 self._list[index] = nodes
 
-    def __delitem__(self, index: int | slice) -> None:
+    def __delitem__(self, index: Union[int, slice]) -> None:
         """
         Delete an item or slice from the list.
 
@@ -289452,7 +289455,7 @@ END FILE: src/melder/utilities/helpers/class_wraps.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/helpers/general_helpers.py
-CONTENT SHA256: 4d2eddc3e8527d81b1fc1280d7a515611baa39f50ffb7a6f329da829d4a3cb67
+CONTENT SHA256: 9cbb796bacc003e28844a91505862127c3fce8c667c8b24871b5bf195c09f55e
 SOURCE ENCODING: utf-8
 ================================================================================
 from enum import Enum
@@ -289837,7 +289840,7 @@ class SpellInputUtils:
     @staticmethod
     def make_spell_key_from_parts(
             *,
-            spellframe: Any | None,
+            spellframe: Optional[Any],
             spell_name: str,
             binding_name: Optional[str],
     ) -> Tuple[str, str]:
@@ -289876,8 +289879,8 @@ class SpellInputUtils:
     @staticmethod
     def normalize_spell_key(
             *,
-            spell: Any | None = None,
-            spellframe: Any | None = None,
+            spell: Optional[Any] = None,
+            spellframe: Optional[Any] = None,
             binding_name: Optional[str] = None,
     ) -> Tuple[str, str]:
         """
@@ -289962,9 +289965,10 @@ END FILE: src/melder/utilities/helpers/general_helpers.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/helpers/id_builder.py
-CONTENT SHA256: 6331c8c40c19233ede718c1c34f730163a55df3b1c0fdc5cb9e3af00e229f31b
+CONTENT SHA256: c27f19a43415a7a6f349ba61f4396af316cc122bea5e98185635c4cb42bf6016
 SOURCE ENCODING: utf-8
 ================================================================================
+from typing import Optional
 from melder.utilities.helpers.ulid_factory import new_ulid
 
 
@@ -290055,7 +290059,7 @@ class IDBuilder:
     # ---------------------------------------------------------------------
 
     @staticmethod
-    def compose(base_obj: object, new_obj: object | None = None) -> str:
+    def compose(base_obj: object, new_obj: Optional[object] = None) -> str:
         """
         Compose a lineage ID from one or two objects.
 
@@ -290142,7 +290146,7 @@ END FILE: src/melder/utilities/helpers/id_builder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/helpers/init_helpers.py
-CONTENT SHA256: 89a0ab3da7f842baa7c5d3905583a85c1b8b52a5dc47ba595b6a92ee6584e742
+CONTENT SHA256: e6085478bb6a0f5fe063fe79292b11a4f0cd3265c2ca7b955649340282542e26
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -290230,7 +290234,7 @@ class InitHelpers:
     __slots__ = ()
 
     @staticmethod
-    def resolve_safe_logger(logger: IChannelLogger | logging.Logger | None) -> SafeLogger:
+    def resolve_safe_logger(logger: Optional[Union[IChannelLogger, logging.Logger]]) -> SafeLogger:
         """
         Resolve a plain logger-like object into a `SafeLogger`.
 
@@ -290548,7 +290552,7 @@ END FILE: src/melder/utilities/helpers/signature_reflection.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/helpers/ulid_factory.py
-CONTENT SHA256: 6ac0c43a385ed285072aa6eb0c8eae19bda6eb23f358f500ad0630164b3e10f0
+CONTENT SHA256: 17712afb183e3839750217b865104f7905452110beda6c231ac42ed036873957
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -290859,6 +290863,8 @@ class ULID_Factory:
         Contract:
             - Never raises. This is the ask-first counterpart to the decoders,
               for call sites validating untrusted input.
+            - A value that is not a `str` is answered False before any decoding
+              (the decoders raise TypeError for one, which this caught).
 
         Args:
             value:
@@ -290867,8 +290873,10 @@ class ULID_Factory:
         Returns:
             bool: True when `value` decodes as a 26-character ULID.
         """
+        if not isinstance(value, str):
+            return False
         try:
-            ULID_Factory.to_int(value)  # type: ignore[arg-type]
+            ULID_Factory.to_int(value)
         except (TypeError, ValueError):
             return False
         return True
@@ -291829,7 +291837,7 @@ END FILE: src/melder/utilities/interfaces/icleanable.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/logger/safe_logger.py
-CONTENT SHA256: 777bb328d07c9965a2f47b4c31e8e9e4779c650e4e7bcb2a2e8797fcd31ea5d0
+CONTENT SHA256: 671e48619710556b22bf71e3c911e37ec3c2871a9ebcaacd495c5952d35c8c5a
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -291938,7 +291946,7 @@ class SafeLogger(Cleanable):
         "critical": logging.CRITICAL,
     }
 
-    def __init__(self, logger: logging.Logger | IChannelLogger | None, level_name: str = "INFO"):
+    def __init__(self, logger: Optional[Union[logging.Logger, IChannelLogger]], level_name: str = "INFO"):
         """
         Initialize the logger adapter around one concrete logger or null target.
 
@@ -292342,9 +292350,9 @@ class SafeLogger(Cleanable):
             method_name: str,
             *,
             mask: bool = False,
-            owner: object | None = None,
-            owner_id: str | None = None,
-            owner_display: str | None = None,
+            owner: Optional[object] = None,
+            owner_id: Optional[str] = None,
+            owner_display: Optional[str] = None,
             groups: Optional[Iterable[str]] = None,
             system_groups: Optional[Iterable[str]] = None,
             properties: Optional[Dict[str, Any]] = None,
@@ -292496,9 +292504,9 @@ class SafeLogger(Cleanable):
             method_name: str,
             *,
             mask: bool = False,
-            owner: object | None = None,
-            owner_id: str | None = None,
-            owner_display: str | None = None,
+            owner: Optional[object] = None,
+            owner_id: Optional[str] = None,
+            owner_display: Optional[str] = None,
             groups: Optional[Iterable[str]] = None,
             system_groups: Optional[Iterable[str]] = None,
             properties: Optional[Dict[str, Any]] = None,

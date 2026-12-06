@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 6818
-CONTENT_SHA256 = '8de69055a1c98b73513ba2e0df44260d4a4f3f21ef2426006322a5055ed6d50c'
+LINE_COUNT = 6850
+CONTENT_SHA256 = 'd52b584387224e055fa59e615a7bcd91be8060bb64d896ae5897ee8d1febddf4'
 
 TEXT = """# Src Architecture (C4)
 
@@ -79,7 +79,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-06T10:53:29Z
+- Updated: 2026-12-06T12:34:17Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -475,8 +475,8 @@ External interfaces are Python APIs:
     `_check_spell_argument`, `_owned_spell_by_id`, `_resolve_spell_to_move`)
   - src/melder/aether/conduit/conduit.py:6285, 6383 (`add_to_spell_index`; starts it)
   - src/melder/aether/conduit/conduit.py:6406, 6481 (`remove_from_spell_index`; starts it)
-  - src/melder/aether/spellbook/spellbook.py:4982 (`_add_to_spell_index` entry)
-  - src/melder/aether/spellbook/spellbook.py:5020 (`_apply_add_to_index` seam)
+  - src/melder/aether/spellbook/spellbook.py:4983 (`_add_to_spell_index` entry)
+  - src/melder/aether/spellbook/spellbook.py:5021 (`_apply_add_to_index` seam)
 - `Spellbook.find_spell_by_spell_id(spell_id)` and `Conduit.get_spell_by_spell_id(spell_id,
   aetheric_frame_name="default")` (0.2.8253; renamed from `find_spell_by_id` and `get_spell_by_id`, with no
   alias): the spell a spell_id names - the active version, else the parked one - or None from the Book, and
@@ -611,7 +611,7 @@ disposed, since the conduit's check is refused and the index keeps its active ve
 incoming version fails its structural check is undone inside the window and refused, its borrowers untouched
 (0.2.8262). Every version of an index is bound the way its first version was, so a notch moves which version
 serves the index's address, never the address, and refuses an address another spell holds (0.2.8273).
-EVIDENCE: src/melder/aether/spellbook/spellbook.py:4343-5412 (the three seams, remeasured 2026-11-30 at 0.2.8318);
+EVIDENCE: src/melder/aether/spellbook/spellbook.py:4344-5413 (the three seams, remeasured 2026-11-30 at 0.2.8318);
 `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`, `Conduit._owned_notch_target` (the target check),
 `Conduit._resolve_spell_to_move` (the index moves' spell_id), `Conduit._deactivate_borrowed_spell`,
 `Conduit._activate_borrowed_spell` and
@@ -825,9 +825,9 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:4343-5412 (the three seams, r
      the cache, and does not re-enforce the resolution verdict (it was
      enforced when the bundle was built). No cache path skips phases 1-7.
      EVIDENCE:
-     - src/melder/aether/spellbook/spellbook_creation_system.py:242-263
-     - src/melder/aether/spellbook/spellbook_creation_system.py:517-544
-     - src/melder/aether/spellbook/spellbook_creation_system.py:616-746
+     - src/melder/aether/spellbook/spellbook_creation_system.py:243-264
+     - src/melder/aether/spellbook/spellbook_creation_system.py:518-545
+     - src/melder/aether/spellbook/spellbook_creation_system.py:617-747
    - Live 8-11 mapping:
      - phase 8 analyzer
      - phase 9 processor
@@ -1083,10 +1083,10 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:4343-5412 (the three seams, r
    EVIDENCE:
    - `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell`, `Spellbook._check_notched_version`,
      `Spellbook._revert_refused_notch` (step 6)
-   - src/melder/aether/spellbook/spellbook.py:4343-4708 (`_apply_notch`, `_refuse_unparked_incoming`,
+   - src/melder/aether/spellbook/spellbook.py:4344-4709 (`_apply_notch`, `_refuse_unparked_incoming`,
      `_refuse_taken_address`; remeasured 2026-11-30 at 0.2.8318)
-   - src/melder/aether/spellbook/spellbook.py:5020-5137
-   - src/melder/aether/spellbook/spellbook.py:5283-5412
+   - src/melder/aether/spellbook/spellbook.py:5021-5138
+   - src/melder/aether/spellbook/spellbook.py:5284-5413
    - src/melder/aether/aetheric_frame/lookup_container.py:157-201 (`LookupContainer.repoint`)
    - src/melder/aether/conduit/conduit.py:5868-6063
    - src/melder/aether/conduit/conduit.py:6065-6283
@@ -1094,7 +1094,7 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:4343-5412 (the three seams, r
    - src/melder/aether/conduit/conduit.py:6638-6667
    - src/melder/aether/conduit/conduit.py:6669-6712
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:239-269
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2350-2415
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2351-2416
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1071-1186
 
 ### Sequence: Change-Control Revalidation
@@ -1200,6 +1200,26 @@ each entry in `src_components.md`; this list is the set that crosses components.
 - Validation strategies registered in `SpellValidationSystem`.
 
 ## Operational Invariants
+- Melder's own annotations spell unions with `Optional` and `Union` (2026-12-06, 0.2.8323; GitHub #357, the owner's
+  decision of 2026-12-06; patch union_annotation_sweep_2026_12_06): no annotation in src/melder - of a parameter, a
+  return or an annotated assignment, quoted or not - spells a union with PEP 604's `|`, no comment holds
+  `type: ignore`, and no module imports `annotations` from `__future__`; `test_source_follows_the_code_rules.py` reads
+  src/melder with `ast` and `tokenize` and fails the suite on any of the three. A codemod rewrote the 452 union
+  annotations of 40 modules and proved each module's AST unchanged apart from annotation spelling. Evaluated
+  annotations do not change: on 3.14 `Optional[X]`, `Union[A, B]` and the `|` forms evaluate to equal `typing.Union`
+  objects. Two readers see the spelling. The room command catalog renders signatures with
+  `annotationlib.Format.STRING`, so `meld`'s `override` reads `Optional[Union[dict, list, tuple]]` in
+  `describe_command` and `describe_commands` (`tool_definitions()` is unchanged, measured). The spell_id digest reads
+  the annotations' code of every non-standard-library class in a target's MRO, so a user class that subclasses a
+  Melder class changed here gets a new spell_id, as on any change to a Melder base's code; measured, subclasses of
+  `ProtocolCrafter` and `SpellMap` move, while a subclass of `Cleanable`, a class holding `Conduit` as a value and a
+  plain class keep theirs. `ULID_Factory.is_ulid` answers a non-str False before decoding instead of catching the
+  decoder's TypeError: the same answer for every input. Not changed: `|` in docstrings, left for later by the owner.
+  EVIDENCE: `tests/unit/architecture_and_design/test_source_follows_the_code_rules.py:SourceTypingRules`,
+  `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest._class_digest`,
+  `SpellCodeDigest._function_digest`,
+  `src/melder/nexus/rift/command_system/command_catalog.py:CommandCatalog._read_text_signature` and
+  `src/melder/utilities/helpers/ulid_factory.py:ULID_Factory.is_ulid`.
 - An elastic managed binding chooses its pool's retention (2026-12-06, 0.2.8322; GitHub #351, re-scoped by the
   owner on 2026-12-06 from a new managed mode to options on `elastic`; patch
   elastic_retention_and_small_fixes_2026_12_06): `Spellbook.bind` / `bind_inactive`, the Conduit facades,
@@ -2998,17 +3018,17 @@ each entry in `src_components.md`; this list is the set that crosses components.
     gone, because the `dynamic` argument reaching it is now the EFFECTIVE mode
     resolved from the posture, which makes a mismatch structurally impossible.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:8841-8884
+  - src/melder/aether/spellbook/spellbook.py:8842-8885
     (`Spellbook._settle_or_inherit_conjure_mode`; in-place settle :8871-8883,
     effective-mode return :8884; remeasured 2026-12-06 at 0.2.8322)
-  - src/melder/aether/spellbook/spellbook.py:9098
+  - src/melder/aether/spellbook/spellbook.py:9099
     (`conjure` resolves the effective mode as it enters the transaction window,
     passing `dynamic=self._settle_or_inherit_conjure_mode(dynamic)`)
   - src/melder/aether/aetheric_frame/aetheric_frame.py:726-787
     (`bind_frame_configuration` unfrozen branch: the fourteen-value copy plus
     `frame_configuration.cleanup()` on the donor, then freeze with
     `origin_frame_name`)
-  - src/melder/aether/spellbook/spellbook_creation_system.py:1288-1335
+  - src/melder/aether/spellbook/spellbook_creation_system.py:1289-1336
     (`SpellbookCreationSystem.check_system_state`: missing-posture refusal and
     the non-dynamic default-policy-only rule)
 - A SpellSpace melds and purges only while leased: a space released to its pool refuses both with
@@ -3031,7 +3051,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   ask.
   EVIDENCE:
   - src/melder/aether/spellbook/configuration/system_state.py:SystemState
-  - src/melder/aether/spellbook/spellbook_creation_system.py:1288-1335
+  - src/melder/aether/spellbook/spellbook_creation_system.py:1289-1336
 - Method/lambda spells must use `Existence.unique`, because a method or lambda
   has no stable identity to share: two resolutions of a non-unique existence
   would have to return the same object, and there is no object to return until
@@ -4655,15 +4675,15 @@ Spellbook and binding:
 
 - path: `src/melder/aether/spellbook/spellbook.py`
   start_line: 1
-  end_line: 9667
-  loc: 9667
-  verified_at: 2026-12-06T10:53:29Z
+  end_line: 9668
+  loc: 9668
+  verified_at: 2026-12-06T12:28:20Z
   note: Spellbook core and conjure pipeline.
 - path: `src/melder/aether/spellbook/spellbook_creation_system.py`
   start_line: 1
-  end_line: 3551
-  loc: 3551
-  verified_at: 2026-10-24T22:31:53Z
+  end_line: 3552
+  loc: 3552
+  verified_at: 2026-12-06T12:28:20Z
   note: conjure and target-local resolution orchestration.
 - path: `src/melder/aether/spellbook/spellbinder.py`
   start_line: 1
@@ -4709,9 +4729,9 @@ Spellbook and binding:
   note: stable index that categorizes/targets spells and holds the active selected spell.
 - path: `src/melder/aether/spellbook/spell.py`
   start_line: 1
-  end_line: 2247
-  loc: 2247
-  verified_at: 2026-12-06T10:53:29Z
+  end_line: 2248
+  loc: 2248
+  verified_at: 2026-12-06T12:28:20Z
   note: spell metadata and hooks.
 - path: `src/melder/aether/spellbook/existence/existence.py`
   start_line: 1
@@ -5409,9 +5429,9 @@ Conduit runtime:
   note: conduit state enum.
 - path: `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
   start_line: 1
-  end_line: 4091
-  loc: 4091
-  verified_at: 2026-12-06T10:53:29Z
+  end_line: 4098
+  loc: 4098
+  verified_at: 2026-12-06T12:28:20Z
   note: contracts and lineage.
 - path: `src/melder/aether/conduit/conduit_ward/policies/policies.py`
   start_line: 1
@@ -5597,21 +5617,21 @@ Utilities:
   note: logger adapter.
 - path: `src/melder/utilities/ai_native_support_tools/protocol_crafter.py`
   start_line: 1
-  end_line: 2733
-  loc: 2733
-  verified_at: 2026-10-24T22:31:53Z
+  end_line: 2734
+  loc: 2734
+  verified_at: 2026-12-06T12:28:20Z
   note: protocol generation and bounded interface-file maintenance utility.
 - path: `src/melder/utilities/helpers/id_builder.py`
   start_line: 1
-  end_line: 172
-  loc: 172
-  verified_at: 2026-10-24T22:31:53Z
+  end_line: 173
+  loc: 173
+  verified_at: 2026-12-06T12:28:20Z
   note: id generation.
 - path: `src/melder/utilities/helpers/ulid_factory.py`
   start_line: 1
-  end_line: 321
-  loc: 321
-  verified_at: 2026-12-06T10:53:29Z
+  end_line: 325
+  loc: 325
+  verified_at: 2026-12-06T12:28:20Z
   note: `new_ulid` and `ULID_Factory`: 26-character Crockford ULIDs, encoded by character pairs (0.2.8320).
 - path: `src/melder/utilities/helpers/init_helpers.py`
   start_line: 1
@@ -6178,6 +6198,18 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/utilities/ai_native_support_tools/protocol_crafter.py`
 
 ## Context / Handoff Summary
+2026-12-06 Melder's annotations spell unions with Optional and Union (0.2.8323; GitHub #357, the owner's decision of
+2026-12-06; patch union_annotation_sweep_2026_12_06): a codemod rewrote the 452 PEP 604 union annotations of
+src/melder (447 in code in 37 modules, 5 inside quoted annotations), each module proven AST-equal apart from
+annotation spelling; the one `type: ignore` (`ULID_Factory.is_ulid`) and the four `from __future__ import annotations`
+(validation strategies) went by hand; a rule test pins all three. A new first operational invariant carries it with
+its two visible effects - the command catalog's text of `meld`'s `override` and the spell_ids of user subclasses of
+the changed classes. The code map remeasures seven files whose length changed, and 25 numeric citations into
+spellbook.py, spellbook_creation_system.py and conduit_ward.py past the moved lines are remapped line by line. Not
+changed: `|` in docstrings (72 lines), left for later by the owner. Still unknown: see Unknowns. Where to start:
+src_components, Component: SpellCompiler and Validation Pipeline, then tests_components, Subcomponent: Repository
+Tooling Unit Cluster.
+
 2026-12-06 four changes in one pass (0.2.8319-0.2.8322; GitHub #354, #355, #353 and #351, chosen by the owner that
 day; patch elastic_retention_and_small_fixes_2026_12_06): a lesser torn down for good leaves its parent's lesser
 registry, so `Aether.get_conduit_by_id` no longer answers it (0.2.8319); `new_ulid()` encodes by character pairs, the

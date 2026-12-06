@@ -19,8 +19,8 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8322"
-SOURCE_SHA256 = "8d8231f682b4c088379b5a39dab2107b68d1650f0c9da9d5651872a259055700"
+BUILT_FOR_VERSION = "0.2.8323"
+SOURCE_SHA256 = "0c74397dced977fe6874c1fc1d11489ffffab5232184862acefd3e8b6bf2b3e9"
 DOCUMENT_COUNT = 4
 
 READ_ORDER = (
@@ -40,8 +40,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_architecture.md',
         'payload_module': 'src_architecture_payload',
-        'line_count': 6818,
-        'content_sha256': '8de69055a1c98b73513ba2e0df44260d4a4f3f21ef2426006322a5055ed6d50c',
+        'line_count': 6850,
+        'content_sha256': 'd52b584387224e055fa59e615a7bcd91be8060bb64d896ae5897ee8d1febddf4',
     },
     '__components__': {
         'name': '__components__',
@@ -52,8 +52,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_components.md',
         'payload_module': 'src_components_payload',
-        'line_count': 14858,
-        'content_sha256': '29c6dfbdec6771251928ae807a3538a02527952157906e02a8e148ca31b076cf',
+        'line_count': 14868,
+        'content_sha256': 'f4b8d2f293e4346400b90baabede906fdc9590aafdebac9ad24d8b105b72412d',
     },
     '__graph_network__': {
         'name': '__graph_network__',
@@ -65,7 +65,7 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 28702,
-        'content_sha256': 'b5b8518fc8aa9382fa3f49bc54c67dae5800d2279ed476d7af5781014f6d09e6',
+        'content_sha256': '9afbab8852b8870d74cb6ee8618d0ea304df631fc8f6eb47a105494aa185a7f2',
     },
     '__graph_details__': {
         'name': '__graph_details__',
@@ -77,6 +77,6 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 28702,
-        'content_sha256': 'b5b8518fc8aa9382fa3f49bc54c67dae5800d2279ed476d7af5781014f6d09e6',
+        'content_sha256': '9afbab8852b8870d74cb6ee8618d0ea304df631fc8f6eb47a105494aa185a7f2',
     },
 }

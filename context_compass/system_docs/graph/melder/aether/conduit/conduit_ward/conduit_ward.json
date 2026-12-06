@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/conduit_ward.py",
- "source_sha256": "4f794d387ef494335f325559bd579158d7ea88d44d94908e8a2462a0f1bfa205",
+ "source_sha256": "acf57a0b22ea001b49d32a8e5ffd16c1a98a0406a2f88d59055cbf8788ba59cf",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.conduit_ward": {
@@ -28,7 +28,7 @@
    "label": "ConduitWard",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit_ward/conduit_ward.py",
-   "lineno": 55,
+   "lineno": 56,
    "bases": [
     "Cleanable"
    ],
@@ -43,7 +43,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c0e1a2f56ef6b5a5fc6eba394d7ab3300ab6a56480495256b8bc107aa60128b5",
+   "span_sha256": "c0052251469d44192d84c4b1aaadcf7e683e3a7385d49bcdce329619d7c9696a",
    "role": "Contract and lineage graph manager for a conduit.",
    "responsibilities": [
     "manages peer contracts",
@@ -165,6 +165,7 @@
   "Type": "typing.Type",
   "Optional": "typing.Optional",
   "ClassVar": "typing.ClassVar",
+  "Union": "typing.Union",
   "SafeGuard": "melder.utilities.synchronization.safeguard.SafeGuard",
   "ContractTypes": "melder.aether.conduit.conduit_ward.contract.contract_types.contract_types.ContractTypes",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
