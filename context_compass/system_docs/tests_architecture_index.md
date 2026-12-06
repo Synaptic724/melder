@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_architecture.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-06T12:34:17Z |
-| line_count | 1751 |
+| generated_at | 2026-12-06T12:58:12Z |
+| line_count | 1756 |
 | line_ending | lf |
-| content_sha256 | `1704cb51816f44661f6033a3d35a3367aac1faefb60e94f6d252c0243936b8e2` |
+| content_sha256 | `dd210e0a3c95e7aedaa1c059c4b5383115e2db76e21de660f277a14128dfa5fe` |
 | sections | 35 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -50,15 +50,15 @@ which you did.
 | 452-460 | 3 | Data Flows and Sequences > Flow: Cached Terminal State Round Trip |
 | 461-470 | 3 | Data Flows and Sequences > Flow: One Active Spell Per Address World |
 | 471-648 | 2 | Operational Invariants |
-| 649-691 | 2 | Source Coverage and Evidence |
-| 692-720 | 2 | Core Responsibilities |
-| 721-741 | 2 | C3 Components Overview |
-| 742-786 | 2 | C2 Subcomponents Overview |
-| 787-794 | 2 | Open Questions |
-| 795-860 | 2 | Failure Modes and Error Paths |
-| 861-1255 | 2 | C1 Code Map (Core Only) |
-| 1256-1311 | 2 | Diagrams |
-| 1257-1283 | 3 | Diagrams > ASCII Diagram (C4) |
-| 1284-1311 | 3 | Diagrams > Mermaid Diagram (C4) |
-| 1312-1434 | 2 | Information Sources |
-| 1435-1751 | 2 | Context / Handoff Summary |
+| 649-692 | 2 | Source Coverage and Evidence |
+| 693-721 | 2 | Core Responsibilities |
+| 722-742 | 2 | C3 Components Overview |
+| 743-787 | 2 | C2 Subcomponents Overview |
+| 788-795 | 2 | Open Questions |
+| 796-861 | 2 | Failure Modes and Error Paths |
+| 862-1256 | 2 | C1 Code Map (Core Only) |
+| 1257-1312 | 2 | Diagrams |
+| 1258-1284 | 3 | Diagrams > ASCII Diagram (C4) |
+| 1285-1312 | 3 | Diagrams > Mermaid Diagram (C4) |
+| 1313-1435 | 2 | Information Sources |
+| 1436-1756 | 2 | Context / Handoff Summary |

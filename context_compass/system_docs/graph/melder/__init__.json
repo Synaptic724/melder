@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/__init__.py",
- "source_sha256": "72b32982b5e12ae99d73e8ec94f88eb4d3999aa3a204fdcdce8bb3d5b7c5ca29",
+ "source_sha256": "5301471971760a469231255519784404d96332515edeb9d143427c634a55bf57",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder": {
@@ -89,6 +89,7 @@
   "PhaseExecutionError": "melder.utilities.custom_exceptions.phase_execution_error.PhaseExecutionError",
   "PhaseSchedulerError": "melder.utilities.custom_exceptions.phase_scheduler_error.PhaseSchedulerError",
   "PhaseTimeoutError": "melder.utilities.custom_exceptions.phase_timeout_error.PhaseTimeoutError",
+  "SpellIdCollisionError": "melder.utilities.custom_exceptions.spell_id_collision_error.SpellIdCollisionError",
   "SpellSpaceScopeError": "melder.utilities.custom_exceptions.spell_space_scope_error.SpellSpaceScopeError",
   "SpellbookValidationError": "melder.utilities.custom_exceptions.spellbook_validation_error.SpellbookValidationError",
   "UnresolvedInputError": "melder.utilities.custom_exceptions.unresolved_input_error.UnresolvedInputError"

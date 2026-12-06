@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8323"
-SOURCE_SHA256 = "1741c5aa2f9bbdcf002d6cd272376506873adca6913047580866f919b95e1085"
-MARKED_COUNT = 476
+BUILT_FOR_VERSION = "0.2.8324"
+SOURCE_SHA256 = "86a2265f0b38866d2c24b906890bb4326387bfd0d2c5b8e7e7e3210f8e75bf47"
+MARKED_COUNT = 477
 EXEMPT_COUNT = 142
 PENDING_COUNT = 18
 
@@ -472,6 +472,7 @@ AGENT_METADATA = {
     ('melder.utilities.custom_exceptions.phase_execution_error', 'PhaseExecutionError'): ('public', 'access: public. Raised when units of work in a conjure phase raise; read the full errors list (the message truncates to three). phase_name locates the break.'),
     ('melder.utilities.custom_exceptions.phase_scheduler_error', 'PhaseSchedulerError'): ('public', "access: public. Base type for PhaseScheduler failures; catch it to mean 'the conjure phase pipeline aborted' without enumerating PhaseExecutionError vs PhaseTimeoutError."),
     ('melder.utilities.custom_exceptions.phase_timeout_error', 'PhaseTimeoutError'): ('public', 'access: public. Raised when a conjure phase exceeds its barrier timeout; phase_name + timeout_ms locate it. Usually a blocked constructor/lock/hook, not slow work.'),
+    ('melder.utilities.custom_exceptions.spell_id_collision_error', 'SpellIdCollisionError'): ('public', 'access: public. Raised by bind/bind_inactive when the object is already registered (its spell_id is taken); error.spell_id names it. Use the registered spell, or cleanup_spell it and bind again; ask first with Spellbook.registered_spell_id(obj).'),
     ('melder.utilities.custom_exceptions.spell_space_scope_error', 'SpellSpaceScopeError'): ('public', 'access: public. Raised when a unique_per_spell_space spell is resolved with no active SpellSpace, or a SpellSpace is used cross-conduit or after close; enter conduit.enter_spellspace() first.'),
     ('melder.utilities.custom_exceptions.spellbook_validation_error', 'SpellbookValidationError'): ('public', "access: public. The build-time 'your graph is broken' error from conjure/meld; the message lists each broken spell's errors by name with a fix, plus whole-graph errors. Fix the binding, not the validator."),
     ('melder.utilities.custom_exceptions.unresolved_input_error', 'UnresolvedInputError'): ('public', "access: public. Raised at meld when an object whose typed parameter has no registered provider, or whose SpellMap default's address has nothing bound, is built without that value; supply it by override (root key, `>param` path key or `**param`), or bind a provider for expected_type (for a SpellMap, a spell at its address)."),
@@ -1166,6 +1167,7 @@ CLASS_BASES = {
     ('melder.utilities.custom_exceptions.phase_execution_error', 'PhaseExecutionError'): ('PhaseSchedulerError',),
     ('melder.utilities.custom_exceptions.phase_scheduler_error', 'PhaseSchedulerError'): ('RuntimeError',),
     ('melder.utilities.custom_exceptions.phase_timeout_error', 'PhaseTimeoutError'): ('PhaseSchedulerError',),
+    ('melder.utilities.custom_exceptions.spell_id_collision_error', 'SpellIdCollisionError'): ('RuntimeError',),
     ('melder.utilities.custom_exceptions.spell_space_scope_error', 'SpellSpaceScopeError'): ('RuntimeError',),
     ('melder.utilities.custom_exceptions.spellbook_validation_error', 'SpellbookValidationError'): ('RuntimeError',),
     ('melder.utilities.custom_exceptions.unresolved_input_error', 'UnresolvedInputError'): ('MeldExecutionError',),

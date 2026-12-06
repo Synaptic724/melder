@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: c5276902b8baf140fcd24f1c887f3ae1e84e8b7c7a92ca3c1317218e74b167af
-FILE COUNT: 1227
+SOURCE FINGERPRINT: 4903e84fd24f9abb6135068eb4be81ee3f4afd960bc9d91ca40a4d6cf8f100dd
+FILE COUNT: 1229
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -72222,6 +72222,222 @@ def test_component_spell_crafter_run_phase_system_validation_local_scopes_result
 
 ================================================================================
 END FILE: tests/component/melder/spellbook/test_spellbook_component_spell_crafter.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py
+CONTENT SHA256: a6cc645a908bccc41abf51444a373a4c7ef3c6e0295139eb605259d6c3ab9533
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: the duplicate spell-ID guard raises `SpellIdCollisionError`, and `Spellbook.registered_spell_id` answers
+the same question without binding (0.2.8324, GitHub #356).
+
+Both raise sites - `Spellbook.bind` and `Spellbook.bind_inactive` - refuse an object whose spell_id is already
+registered: in the Book (an active or a parked version), or in the frame's registry, which spans the process by
+default and the frame under per-frame spell ids. They now raise the typed error with the unchanged message and the
+colliding spell_id. `registered_spell_id(target)` reads the same check and registers nothing, so, case by case, it is
+not None exactly when bind refuses. Real Spellbooks and frames throughout; nothing is mocked.
+"""
+from typing import Iterator, Optional
+
+import pytest
+
+from melder import SpellIdCollisionError
+from melder.aether.aether import Aether
+from melder.aether.aether_configuration import AetherConfiguration
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.bind.bind import Bind
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spellbook import Spellbook
+from tests._frame_posture_test_support import apply_dynamic_defaults_for_spellbook_configuration
+
+
+class _Alpha:
+    """A target the tests register under one binding and then try under another."""
+
+
+class _Beta:
+    """A target two Books of one frame both try to register."""
+
+
+class _Staged:
+    """An index's active version, bound under spellframe 'service' and binding name 'a'."""
+
+
+class _Tenant:
+    """A target registered in one frame and probed from another."""
+
+
+@pytest.fixture(autouse=True)
+def isolated_aether() -> Iterator[None]:
+    """
+    Give each test a fresh Aether singleton, so frames, registries and the spell-id regime never leak.
+
+    Yields:
+        None: Control returns to the test between the two resets.
+    """
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+    yield
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+def _book(frame: str = "default") -> Spellbook:
+    """
+    A dynamic-posture Spellbook of `frame` with one phase worker (dynamic, so `cleanup_spell` may retire a spell).
+
+    Args:
+        frame: The aetheric frame the Book belongs to.
+
+    Returns:
+        Spellbook: The new, unconjured Book.
+    """
+    configuration = SpellbookConfiguration(frame)
+    apply_dynamic_defaults_for_spellbook_configuration(configuration)
+    configuration.set_property("phase_scheduler_workers_per_spellbook", 1)
+    return Spellbook(aetheric_frame=frame, configuration=configuration)
+
+
+def _bind_refusal(book: Spellbook, target: type) -> Optional[SpellIdCollisionError]:
+    """
+    Try `book.bind(target)` under a fresh binding name and report the collision it raised, if any.
+
+    Callers use it where the guard is expected to refuse; a bind that succeeds instead stays registered, and the
+    caller's assertion on the returned None fails.
+
+    Args:
+        book: The Book to bind in.
+        target: The class to bind.
+
+    Returns:
+        Optional[SpellIdCollisionError]: The refusal, or None when the bind succeeded.
+    """
+    try:
+        book.bind(spell=target, existence=Existence.many, permissions="create", binding_name="probe")
+    except SpellIdCollisionError as error:
+        return error
+    return None
+
+
+def test_bind_of_a_registered_object_raises_the_typed_error_with_its_spell_id() -> None:
+    """`bind` refuses a second registration with `SpellIdCollisionError`: a RuntimeError, the id, the same text."""
+    book = _book()
+    spell_id = book.bind(spell=_Alpha, existence=Existence.many, permissions="create", binding_name="first")
+    with pytest.raises(RuntimeError) as caught:
+        book.bind(spell=_Alpha, existence=Existence.unique, permissions="create", binding_name="second")
+    error = caught.value
+    assert type(error) is SpellIdCollisionError
+    assert error.spell_id == spell_id
+    assert str(error) == str(SpellIdCollisionError.already_registered(spell_id=spell_id))
+    assert str(error).startswith(f"Spell ID collision detected: this object is already registered as spell_id "
+                                 f"{spell_id}. ")
+
+
+def test_bind_inactive_of_a_registered_object_raises_it_too() -> None:
+    """`bind_inactive`, the other raise site, refuses the same object with the same typed error."""
+    book = _book()
+    spell_id = book.bind(spell=_Staged, existence=Existence.many, permissions="create", spellframe="service",
+                         binding_name="a")
+    index = book.find_spell_by_spell_id(spell_id).spell_index
+    with pytest.raises(SpellIdCollisionError) as caught:
+        book.bind_inactive(spell=_Staged, spell_index=index, existence=Existence.many, permissions="create",
+                           spellframe="service", binding_name="a")
+    assert caught.value.spell_id == spell_id
+    assert str(caught.value) == str(SpellIdCollisionError.already_registered(spell_id=spell_id))
+
+
+def test_the_lookup_answers_none_for_an_object_never_registered_and_registers_nothing() -> None:
+    """Unbound: None, twice; the Book still owns no spell under that id, and a bind afterwards succeeds."""
+    book = _book()
+    spell_id = Bind.spell_id_inspector(_Alpha)
+    assert book.registered_spell_id(_Alpha) is None
+    assert book.registered_spell_id(_Alpha) is None
+    assert book.find_spell_by_spell_id(spell_id) is None
+    assert book.bind(spell=_Alpha, existence=Existence.many, permissions="create") == spell_id
+
+
+def test_the_lookup_answers_the_spell_id_of_an_active_version_exactly_when_bind_refuses() -> None:
+    """Active: the lookup gives the id bind returned, and bind of the same object refuses."""
+    book = _book()
+    spell_id = book.bind(spell=_Alpha, existence=Existence.many, permissions="create", binding_name="first")
+    assert book.registered_spell_id(_Alpha) == spell_id
+    assert _bind_refusal(book, _Alpha) is not None
+
+
+def test_the_lookup_answers_a_parked_version() -> None:
+    """Parked with `bind_inactive`: the lookup gives its id, and bind refuses it."""
+    book = _book()
+    active_id = book.bind(spell=_Staged, existence=Existence.many, permissions="create", spellframe="service",
+                          binding_name="a")
+    index = book.find_spell_by_spell_id(active_id).spell_index
+    parked_id = book.bind_inactive(spell=_Alpha, spell_index=index, existence=Existence.many, permissions="create",
+                                   spellframe="service", binding_name="a")
+    assert book.registered_spell_id(_Alpha) == parked_id
+    assert _bind_refusal(book, _Alpha).spell_id == parked_id
+
+
+def test_the_lookup_answers_none_once_cleanup_spell_released_the_registration() -> None:
+    """After `cleanup_spell` the object is no longer registered: None, and binding it again succeeds."""
+    book = _book()
+    spell_id = book.bind(spell=_Alpha, existence=Existence.many, permissions="create")
+    book.conjure(dynamic=True, name="released")
+    book.cleanup_spell(spell=book.find_spell_by_spell_id(spell_id))
+    assert book.registered_spell_id(_Alpha) is None
+    assert book.bind(spell=_Alpha, existence=Existence.many, permissions="create") == spell_id
+
+
+def test_the_lookup_follows_the_frame_registry_another_book_fills_at_conjure() -> None:
+    """Another Book of the frame: unregistered until it conjures (lookup None, bind succeeds), then both refuse."""
+    owner = _book()
+    other = _book()
+    owner.bind(spell=_Beta, existence=Existence.many, permissions="create")
+    assert other.registered_spell_id(_Beta) is None
+    owner.conjure(dynamic=True, name="owner")
+    spell_id = other.registered_spell_id(_Beta)
+    assert spell_id == Bind.spell_id_inspector(_Beta)
+    with pytest.raises(SpellIdCollisionError) as caught:
+        other.bind(spell=_Beta, existence=Existence.many, permissions="create")
+    assert caught.value.spell_id == spell_id
+
+
+@pytest.mark.parametrize("process_wide", [True, False], ids=["process_wide", "per_frame"])
+def test_the_lookup_follows_the_spell_id_regime_across_frames(process_wide: bool) -> None:
+    """
+    Registered and conjured in frame A, probed from a Book of frame B: the id under the process-wide regime (bind
+    refuses), None under per-frame spell ids (bind succeeds).
+    """
+    configuration = AetherConfiguration().with_defaults()
+    configuration.set_process_wide_unique_spell_ids(process_wide)
+    Spellbook._aether._configuration = configuration
+    owner = _book("tenant_a")
+    owner.bind(spell=_Tenant, existence=Existence.many, permissions="create")
+    owner.conjure(dynamic=True, name="tenant_a")
+    probe = _book("tenant_b")
+    answer = probe.registered_spell_id(_Tenant)
+    if process_wide:
+        refusal = _bind_refusal(probe, _Tenant)
+        assert answer == Bind.spell_id_inspector(_Tenant)
+        assert refusal is not None and refusal.spell_id == answer
+    else:
+        assert answer is None
+        spell_id = probe.bind(spell=_Tenant, existence=Existence.many, permissions="create")
+        assert spell_id == Bind.spell_id_inspector(_Tenant)
+
+
+def test_a_cleaned_book_refuses_the_lookup() -> None:
+    """Like the Book's other lookups, `registered_spell_id` refuses a cleaned Book with a RuntimeError."""
+    book = _book()
+    book.cleanup()
+    with pytest.raises(RuntimeError):
+        book.registered_spell_id(_Alpha)
+================================================================================
+END FILE: tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spell_id_integrity.py
@@ -390852,6 +391068,85 @@ def test_phase_timeout_error_attributes_and_message() -> None:
     assert "1500 ms" in str(error)
 ================================================================================
 END FILE: tests/unit/melder/utilities/custom_exceptions/test_phase_timeout_error.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/utilities/custom_exceptions/test_spell_id_collision_error.py
+CONTENT SHA256: 77a9189ceec803376349cd68b8414e3e6df1238b72ca448668dff2862bc6fa58
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit: `SpellIdCollisionError`, the duplicate spell-ID guard's typed refusal (0.2.8324, GitHub #356).
+
+The guard of `Spellbook.bind` and `Spellbook.bind_inactive` raised a plain `RuntimeError`, so a caller that must tell a
+collision apart from any other failure could only match its message. The typed error is a `RuntimeError` subclass,
+so every `except RuntimeError` keeps catching it, carries the colliding `spell_id`, and keeps the message byte for
+byte: `already_registered` owns the text the guard raised through 0.2.8323.
+"""
+import pytest
+
+import melder
+from melder.utilities.custom_exceptions.spell_id_collision_error import SpellIdCollisionError
+
+SPELL_ID = "5f" * 32
+
+
+def _message_through_0_2_8323(spell_id: str) -> str:
+    """
+    The guard's message as `Spellbook.bind` raised it through 0.2.8323, copied from that source.
+
+    Args:
+        spell_id: The colliding spell_id.
+
+    Returns:
+        str: The exact text, embedded newlines included.
+    """
+    return (
+        "Spell ID collision detected: this object is already registered as spell_id "
+        f"{spell_id}. A spell_id is the SHA256 of the object's code (its methods, \n"
+        "constructor, class-level values and base classes, or an existing object's class and \n"
+        "data), and one object is one spell: registering it again - under another binding \n"
+        "name, existence or spellframe, or in another Spellbook where spell_ids are unique \n"
+        "(the process by default, the frame under per-frame spell ids) - is refused. Use the \n"
+        "spell already registered (another conduit shares it through a link or a contract), \n"
+        "or cleanup_spell it and bind it again to change how it is bound. A changed method, \n"
+        "constructor, class-level value or base class is a new spell_id: stage it with \n"
+        "bind_inactive and notch to it."
+    )
+
+
+def test_it_is_a_runtime_error_so_existing_handlers_keep_catching_it() -> None:
+    """A subclass of RuntimeError: `except RuntimeError` still catches the guard's refusal."""
+    assert issubclass(SpellIdCollisionError, RuntimeError)
+    with pytest.raises(RuntimeError):
+        raise SpellIdCollisionError.already_registered(spell_id=SPELL_ID)
+
+
+def test_already_registered_keeps_the_guard_message_byte_for_byte() -> None:
+    """The builder writes exactly the text the guard raised through 0.2.8323, so text matchers keep working."""
+    error = SpellIdCollisionError.already_registered(spell_id=SPELL_ID)
+    assert str(error) == _message_through_0_2_8323(SPELL_ID)
+    assert error.args == (_message_through_0_2_8323(SPELL_ID),)
+
+
+def test_the_error_names_the_colliding_spell_id() -> None:
+    """`spell_id` is the id the object is already registered under."""
+    assert SpellIdCollisionError.already_registered(spell_id=SPELL_ID).spell_id == SPELL_ID
+
+
+def test_direct_construction_is_keyword_only() -> None:
+    """The constructor takes `spell_id` and `message` by keyword, so the two strings cannot be swapped."""
+    error = SpellIdCollisionError(spell_id=SPELL_ID, message="custom text")
+    assert (error.spell_id, str(error)) == (SPELL_ID, "custom text")
+    with pytest.raises(TypeError):
+        SpellIdCollisionError(SPELL_ID, "custom text")  # positional arguments are refused
+
+
+def test_the_package_root_exports_it() -> None:
+    """`from melder import SpellIdCollisionError` gives the type the guard raises, and `__all__` lists it."""
+    assert melder.SpellIdCollisionError is SpellIdCollisionError
+    assert "SpellIdCollisionError" in melder.__all__
+================================================================================
+END FILE: tests/unit/melder/utilities/custom_exceptions/test_spell_id_collision_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/custom_exceptions/test_spell_space_scope_error.py

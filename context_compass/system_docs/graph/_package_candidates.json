@@ -261,7 +261,7 @@
    "id": "src.melder.utilities.custom_exceptions",
    "kind": "package",
    "file": "src/melder/utilities/custom_exceptions/",
-   "member_count": 13,
+   "member_count": 14,
    "shared_suffix": "error",
    "cohesion": 1.0
   }

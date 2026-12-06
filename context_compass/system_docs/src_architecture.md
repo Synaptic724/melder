@@ -60,7 +60,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-06T12:34:17Z
+- Updated: 2026-12-06T12:58:10Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -456,8 +456,8 @@ External interfaces are Python APIs:
     `_check_spell_argument`, `_owned_spell_by_id`, `_resolve_spell_to_move`)
   - src/melder/aether/conduit/conduit.py:6285, 6383 (`add_to_spell_index`; starts it)
   - src/melder/aether/conduit/conduit.py:6406, 6481 (`remove_from_spell_index`; starts it)
-  - src/melder/aether/spellbook/spellbook.py:4983 (`_add_to_spell_index` entry)
-  - src/melder/aether/spellbook/spellbook.py:5021 (`_apply_add_to_index` seam)
+  - src/melder/aether/spellbook/spellbook.py:5059 (`_add_to_spell_index` entry)
+  - src/melder/aether/spellbook/spellbook.py:5097 (`_apply_add_to_index` seam)
 - `Spellbook.find_spell_by_spell_id(spell_id)` and `Conduit.get_spell_by_spell_id(spell_id,
   aetheric_frame_name="default")` (0.2.8253; renamed from `find_spell_by_id` and `get_spell_by_id`, with no
   alias): the spell a spell_id names - the active version, else the parked one - or None from the Book, and
@@ -477,6 +477,9 @@ External interfaces are Python APIs:
     `CommandSystem.get_spell_by_source_id`
   - `src/melder/nexus/rift/command_system/static_command_system.py:StaticCommandSystem.get_spell_by_spell_id`,
     `StaticCommandSystem.get_spell_by_source_id`
+- `Spellbook.registered_spell_id(target)` (0.2.8324, GitHub #356): the spell_id `target` is registered under where
+  `bind` would refuse it with `SpellIdCollisionError` - exported from the root, a `RuntimeError` carrying `spell_id` -
+  or None; read-only, the guard's own test.
 - `Spellbook.conjure(...)` for building a root Conduit.
 - `Conduit.meld(...)` for resolving instances - by a quoted name, a class, `spell_id=` (one version, active only),
   `spell_index_id=` (0.2.8317: a SpellIndex the conduit's Spellbook owns with an active version, or borrows through
@@ -592,7 +595,7 @@ disposed, since the conduit's check is refused and the index keeps its active ve
 incoming version fails its structural check is undone inside the window and refused, its borrowers untouched
 (0.2.8262). Every version of an index is bound the way its first version was, so a notch moves which version
 serves the index's address, never the address, and refuses an address another spell holds (0.2.8273).
-EVIDENCE: src/melder/aether/spellbook/spellbook.py:4344-5413 (the three seams, remeasured 2026-11-30 at 0.2.8318);
+EVIDENCE: src/melder/aether/spellbook/spellbook.py:4420-5489 (the three seams, remeasured 2026-11-30 at 0.2.8318);
 `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`, `Conduit._owned_notch_target` (the target check),
 `Conduit._resolve_spell_to_move` (the index moves' spell_id), `Conduit._deactivate_borrowed_spell`,
 `Conduit._activate_borrowed_spell` and
@@ -1064,10 +1067,10 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:4344-5413 (the three seams, r
    EVIDENCE:
    - `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell`, `Spellbook._check_notched_version`,
      `Spellbook._revert_refused_notch` (step 6)
-   - src/melder/aether/spellbook/spellbook.py:4344-4709 (`_apply_notch`, `_refuse_unparked_incoming`,
+   - src/melder/aether/spellbook/spellbook.py:4420-4785 (`_apply_notch`, `_refuse_unparked_incoming`,
      `_refuse_taken_address`; remeasured 2026-11-30 at 0.2.8318)
-   - src/melder/aether/spellbook/spellbook.py:5021-5138
-   - src/melder/aether/spellbook/spellbook.py:5284-5413
+   - src/melder/aether/spellbook/spellbook.py:5097-5214
+   - src/melder/aether/spellbook/spellbook.py:5360-5489
    - src/melder/aether/aetheric_frame/lookup_container.py:157-201 (`LookupContainer.repoint`)
    - src/melder/aether/conduit/conduit.py:5868-6063
    - src/melder/aether/conduit/conduit.py:6065-6283
@@ -1181,6 +1184,23 @@ each entry in `src_components.md`; this list is the set that crosses components.
 - Validation strategies registered in `SpellValidationSystem`.
 
 ## Operational Invariants
+- A spell-ID collision has a type, and the question has an answer (2026-12-06, 0.2.8324; GitHub #356, written by the
+  MelderOps lead on the owner's request, the owner's decisions of 2026-12-06; patch
+  spell_id_collision_error_2026_12_06): the duplicate spell-ID guard of `Spellbook.bind` and `bind_inactive` raises
+  `SpellIdCollisionError` - a `RuntimeError` subclass from
+  `melder.utilities.custom_exceptions.spell_id_collision_error`, exported from the package root, carrying the
+  colliding `spell_id` - with the message it raised as a plain RuntimeError, unchanged.
+  `Spellbook.registered_spell_id(target)` returns the spell_id bind would give `target` when the guard would refuse it
+  - the Book owns a version under it, active or parked, or the frame's registry holds it (every frame of the process
+  by default, the Book's frame under per-frame spell ids) - and None otherwise. Both read one private test,
+  `Spellbook._spell_id_registered`, so the answer is not None exactly when bind would refuse at the moment of the
+  read. The lookup registers nothing and takes no Book lock, so a bind on another thread can make its answer stale and
+  the refusal stays the authority; another Book's spell counts once that Book is conjured, and a version retired by
+  `cleanup_spell` stops counting. Locks: none added.
+  EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.registered_spell_id`,
+  `Spellbook._spell_id_registered`,
+  `src/melder/utilities/custom_exceptions/spell_id_collision_error.py:SpellIdCollisionError.already_registered`
+  and `tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py`.
 - Melder's own annotations spell unions with `Optional` and `Union` (2026-12-06, 0.2.8323; GitHub #357, the owner's
   decision of 2026-12-06; patch union_annotation_sweep_2026_12_06): no annotation in src/melder - of a parameter, a
   return or an annotated assignment, quoted or not - spells a union with PEP 604's `|`, no comment holds
@@ -2952,9 +2972,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   slots, which is why a cleaned Spellbook cannot be re-conjured rather than
   merely refusing to be: the state that would answer the question is gone.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:279 (`_conjured` initialised)
-  - src/melder/aether/spellbook/spellbook.py:812 (ownership check reads it)
-  - src/melder/aether/spellbook/spellbook.py:851 (deleted on cleanup)
+  - src/melder/aether/spellbook/spellbook.py:280 (`_conjured` initialised)
+  - src/melder/aether/spellbook/spellbook.py:813 (ownership check reads it)
+  - src/melder/aether/spellbook/spellbook.py:852 (deleted on cleanup)
 - `SpellbookConfiguration` must be frozen before Conduit creation.
 - Disposal order is established at bind: both groups contribute and book order owns shared
   names. `enforce_priority_disposal_methods=False` puts the book block last; True puts it first.
@@ -2999,10 +3019,10 @@ each entry in `src_components.md`; this list is the set that crosses components.
     gone, because the `dynamic` argument reaching it is now the EFFECTIVE mode
     resolved from the posture, which makes a mismatch structurally impossible.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:8842-8885
+  - src/melder/aether/spellbook/spellbook.py:8903-8946
     (`Spellbook._settle_or_inherit_conjure_mode`; in-place settle :8871-8883,
     effective-mode return :8884; remeasured 2026-12-06 at 0.2.8322)
-  - src/melder/aether/spellbook/spellbook.py:9099
+  - src/melder/aether/spellbook/spellbook.py:9160
     (`conjure` resolves the effective mode as it enters the transaction window,
     passing `dynamic=self._settle_or_inherit_conjure_mode(dynamic)`)
   - src/melder/aether/aetheric_frame/aetheric_frame.py:726-787
@@ -3709,7 +3729,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/aether.py:Aether._check_for_spell`.
 - Breaking (0.2.8257-0.2.8258): every spell_id moves once, and from then on it moves with the object's code and with
   nothing from the bind call. A second registration of one object is refused: `bind` and `bind_inactive` raise
-  RuntimeError "Spell ID collision detected: this object is already registered as spell_id <id>. A spell_id is the
+  RuntimeError (`SpellIdCollisionError` since 0.2.8324, carrying `spell_id`) "Spell ID collision detected: this
+  object is already registered as spell_id <id>. A spell_id is the
   SHA256 of the object's code (its methods, constructor, class-level values and base classes, or an existing
   object's class and data), and one object is one spell: registering it again ... is refused. Use the spell already
   registered ..., or cleanup_spell it and bind it again to change how it is bound. A changed method, constructor,
@@ -4586,9 +4607,9 @@ Package root:
 
 - path: `src/melder/__init__.py`
   start_line: 1
-  end_line: 282
-  loc: 282
-  verified_at: 2026-12-06T10:53:29Z
+  end_line: 284
+  loc: 284
+  verified_at: 2026-12-06T12:55:35Z
   note: runtime warnings, version metadata.
 - path: `src/melder/_build_assets/_bind_guard/bind_guard.py`
   start_line: 1
@@ -4656,9 +4677,9 @@ Spellbook and binding:
 
 - path: `src/melder/aether/spellbook/spellbook.py`
   start_line: 1
-  end_line: 9668
-  loc: 9668
-  verified_at: 2026-12-06T12:28:20Z
+  end_line: 9729
+  loc: 9729
+  verified_at: 2026-12-06T13:00:48Z
   note: Spellbook core and conjure pipeline.
 - path: `src/melder/aether/spellbook/spellbook_creation_system.py`
   start_line: 1
@@ -5627,6 +5648,13 @@ Utilities:
   verified_at: 2026-10-24T22:31:53Z
   note: `ManagedSpellExhaustedError`, a MeldExecutionError raised before a refused managed meld builds
     anything (0.2.8243).
+- path: `src/melder/utilities/custom_exceptions/spell_id_collision_error.py`
+  start_line: 1
+  end_line: 106
+  loc: 106
+  verified_at: 2026-12-06T12:58:10Z
+  note: `SpellIdCollisionError`, the RuntimeError the duplicate spell-ID guard raises, carrying `spell_id`
+    (0.2.8324).
 - path: `src/melder/utilities/custom_exceptions/spellbook_validation_error.py`
   start_line: 1
   end_line: 541
@@ -6153,6 +6181,7 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/utilities/general_base/cleanable.py`
 - `src/melder/utilities/custom_exceptions/spell_space_scope_error.py`
 - `src/melder/utilities/custom_exceptions/managed_spell_exhausted_error.py`
+- `src/melder/utilities/custom_exceptions/spell_id_collision_error.py`
 - `src/melder/utilities/custom_exceptions/spellbook_validation_error.py`
 - `src/melder/aether/conduit/meld/meld.py`
 - `src/melder/aether/conduit/meld/conduit_meld.py`
@@ -6179,6 +6208,15 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/utilities/ai_native_support_tools/protocol_crafter.py`
 
 ## Context / Handoff Summary
+2026-12-06 a spell-ID collision has a type (0.2.8324; GitHub #356, written by the MelderOps lead on the owner's
+request, the owner's decisions of 2026-12-06; patch spell_id_collision_error_2026_12_06): the duplicate spell-ID guard
+of `bind` and `bind_inactive` raises `SpellIdCollisionError`, a RuntimeError carrying `spell_id`, its message
+unchanged, and `Spellbook.registered_spell_id(target)` answers the guard's own test without binding. A new first
+operational invariant carries it; the boundary list adds the lookup; the 0.2.8257 failure mode names the type; the
+code map adds the error's module and remeasures spellbook.py and the package root; numeric citations into spellbook.py
+past the moved lines are remapped line by line. Still unknown: see Unknowns. Where to start: src_components,
+Component: Spellbook Core (Binding and Conjure).
+
 2026-12-06 Melder's annotations spell unions with Optional and Union (0.2.8323; GitHub #357, the owner's decision of
 2026-12-06; patch union_annotation_sweep_2026_12_06): a codemod rewrote the 452 PEP 604 union annotations of
 src/melder (447 in code in 37 modules, 5 inside quoted annotations), each module proven AST-equal apart from

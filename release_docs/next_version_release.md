@@ -1,4 +1,4 @@
-# Melder 0.2.8323
+# Melder 0.2.8324
 
 **Unreleased**
 
@@ -324,6 +324,27 @@ Two readers see the spelling itself:
 `ULID_Factory.is_ulid` answers False for a value that is not a string before it decodes anything; it answered False
 before too, by catching the decoder's `TypeError`.
 
+## A spell-ID collision has its own error type, and you can ask before binding
+
+`Spellbook.bind` and `Spellbook.bind_inactive` now refuse an object that is already registered with
+`SpellIdCollisionError` (`from melder import SpellIdCollisionError`). It is a `RuntimeError` subclass, so every
+existing `except RuntimeError` keeps catching it; its message is the same text as before; and its `spell_id` attribute
+names the spell the object is already registered as (GitHub issue #356).
+
+```python
+import melder as md
+
+try:
+    book.bind(spell=Cache, existence="unique", binding_name="second")
+except md.SpellIdCollisionError as error:
+    registered_as = error.spell_id
+```
+
+`Spellbook.registered_spell_id(obj)` asks the same question without binding: it returns the spell_id `obj` is
+registered under wherever a bind would be refused - a version of this Book, active or parked, or the frame's registry
+(every frame by default, the Book's frame under per-frame spell ids) - and None otherwise. It registers nothing. A
+bind on another thread can still land between the question and your own bind, so keep catching the error.
+
 ## Packaging and documentation
 
 The codegen profile docstrings and `docs/expert/codegen.md` now state what a profile enforces on room code: its
@@ -373,4 +394,9 @@ their indexes and the source graph describe all four changes.
 The docstring of `ULID_Factory.is_ulid` describes its string check. The source and test maps, their indexes and the
 source graph describe the sweep, and the test map lists the new rule test (GitHub issue #357).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8323.
+`docs/api.toml` lists `SpellIdCollisionError` with the errors, and the internal-bind guard manifest holds 637 entries
+(636 at 0.2.8323): the new type cannot be bound. The docstrings of `Spellbook.bind`, `bind_inactive` and
+`registered_spell_id` and the agent guide (`agents/MELDER_AGENT_OPERATIONS.md`) describe the typed refusal and the
+question; the source and test maps, their indexes and the source graph describe the change (GitHub issue #356).
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8324.

@@ -13,8 +13,8 @@ Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
-BUILT_FOR_VERSION = "0.2.8323"
-NODE_COUNT = 1241
+BUILT_FOR_VERSION = "0.2.8324"
+NODE_COUNT = 1243
 EDGE_COUNT = 1450
 WHY_COUNT = 987
 RELATIONS = ('binds_into', 'borrows', 'creates', 'delegates_to', 'holds', 'implements', 'owns', 'owns_lifecycle_of', 'specializes', 'used_by', 'uses', 'validates')
@@ -726,7 +726,7 @@ NODES = {
     'melder.aether.spellbook.spellbinder': ('src/melder/aether/spellbook/spellbinder.py', 'spellbinder', 'module', 1, False),
     'melder.aether.spellbook.spellbinder.SpellBinder': ('src/melder/aether/spellbook/spellbinder.py', 'SpellBinder', 'class', 16, False),
     'melder.aether.spellbook.spellbook': ('src/melder/aether/spellbook/spellbook.py', 'spellbook', 'module', 1, False),
-    'melder.aether.spellbook.spellbook.Spellbook': ('src/melder/aether/spellbook/spellbook.py', 'Spellbook', 'class', 76, False),
+    'melder.aether.spellbook.spellbook.Spellbook': ('src/melder/aether/spellbook/spellbook.py', 'Spellbook', 'class', 77, False),
     'melder.aether.spellbook.spellbook_creation_system': ('src/melder/aether/spellbook/spellbook_creation_system.py', 'spellbook_creation_system', 'module', 1, False),
     'melder.aether.spellbook.spellbook_creation_system.SpellbookCreationSystem': ('src/melder/aether/spellbook/spellbook_creation_system.py', 'SpellbookCreationSystem', 'class', 55, False),
     'melder.aether.spellbook.spellframe_kind.spellframe_kind': ('src/melder/aether/spellbook/spellframe_kind/spellframe_kind.py', 'spellframe_kind', 'module', 1, False),
@@ -1189,6 +1189,8 @@ NODES = {
     'melder.utilities.custom_exceptions.phase_scheduler_error.PhaseSchedulerError': ('src/melder/utilities/custom_exceptions/phase_scheduler_error.py', 'PhaseSchedulerError', 'class', 4, False),
     'melder.utilities.custom_exceptions.phase_timeout_error': ('src/melder/utilities/custom_exceptions/phase_timeout_error.py', 'phase_timeout_error', 'module', 1, False),
     'melder.utilities.custom_exceptions.phase_timeout_error.PhaseTimeoutError': ('src/melder/utilities/custom_exceptions/phase_timeout_error.py', 'PhaseTimeoutError', 'class', 5, False),
+    'melder.utilities.custom_exceptions.spell_id_collision_error': ('src/melder/utilities/custom_exceptions/spell_id_collision_error.py', 'spell_id_collision_error', 'module', 1, False),
+    'melder.utilities.custom_exceptions.spell_id_collision_error.SpellIdCollisionError': ('src/melder/utilities/custom_exceptions/spell_id_collision_error.py', 'SpellIdCollisionError', 'class', 1, False),
     'melder.utilities.custom_exceptions.spell_space_scope_error': ('src/melder/utilities/custom_exceptions/spell_space_scope_error.py', 'spell_space_scope_error', 'module', 1, False),
     'melder.utilities.custom_exceptions.spell_space_scope_error.SpellSpaceScopeError': ('src/melder/utilities/custom_exceptions/spell_space_scope_error.py', 'SpellSpaceScopeError', 'class', 5, False),
     'melder.utilities.custom_exceptions.spellbook_validation_error': ('src/melder/utilities/custom_exceptions/spellbook_validation_error.py', 'spellbook_validation_error', 'module', 1, False),

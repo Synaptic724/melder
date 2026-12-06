@@ -170,7 +170,7 @@ descriptors and reassemble.
 
 ## src/melder/__init__.py
 
-- source_sha256: `72b32982b5e12ae99d73e8ec94f88eb4d3999aa3a204fdcdce8bb3d5b7c5ca29`
+- source_sha256: `5301471971760a469231255519784404d96332515edeb9d143427c634a55bf57`
 - nodes: 1
 
 ### Nodes
@@ -317,7 +317,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `0d935c2899e1815a8feab06a8e028a1c23d68ea4eb513c2967ee61fb2d985173`
+- source_sha256: `6b269062491c3b368869b5058d81d62fd4ad5d318233b86bdd115372a721f28d`
 - nodes: 1
 
 ### Nodes
@@ -396,7 +396,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `d8249927c2d2cda74d6171c885328d835be55557334d3a37ccc2690dab6385a2`
+- source_sha256: `87e77be967687af0868c30e7091f090628b22ed623f8d35aba6db3b2cf9df1ed`
 - nodes: 1
 
 ### Nodes
@@ -474,7 +474,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `d496e2301470b9052d35479b0bd116b37a0acb351b7960f50fb2f9c3cf761676`
+- source_sha256: `75b77556478ea0127100ea1825c76609e5aa18543501d64414e7d07b8682f3ca`
 - nodes: 1
 
 ### Nodes
@@ -491,7 +491,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `dce1a5d6517809dfa0e35621a98dd21d5903541696586ac1712ef59425bc7197`
+- source_sha256: `08b52b9b1b8bff02d969656996fb9df61346ec845df2eef4681a65efb5ffa264`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `609b53fbadb090a1fadfcf013d1720ba9046176a179be8db9b7e1c57d3f8d9d2`
+- source_sha256: `7c92646b56a20d1e09725e833a14fec4dcf06e6d85eec876ec3ab209cb302d76`
 - nodes: 1
 
 ### Nodes
@@ -528,7 +528,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `816a8800f9ebd2c8f84d7d2bf3995c8212ba4b7cefe55e5867dc7c2fbc1688b4`
+- source_sha256: `42f68b17b8b1f6664b8fa8af1031ca1e08da59cdc348a1542271ceaa26df96d2`
 - nodes: 1
 
 ### Nodes
@@ -545,7 +545,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `bcf2f8666bd530e9cabd6d8a054a329069471d6065b3f641e21050372673e5f3`
+- source_sha256: `fbaa2abec86de8452732dfb21a9f5f993081a3a4a268b764361e2305794dddfe`
 - nodes: 1
 
 ### Nodes
@@ -562,7 +562,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `b236e478e6b22622e18c965b67a1945ddabc675d62d63ab80cdbdc86c10ce57e`
+- source_sha256: `18bfa1cb9d160a0035b84b8456a0962ba4252d77ed17e4581ae5c88a465593ca`
 - nodes: 1
 
 ### Nodes
@@ -15963,7 +15963,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `3315f9aadb0d6d249e52310c41e9cd08ba889a0d26127fabce50c83c6bedcf2f`
+- source_sha256: `e9409b49922221a48ab3bad33f16e7ddb553fa1a200f55b40f6cfa2b7eedcbb9`
 - nodes: 2
 
 ### Nodes
@@ -15977,7 +15977,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `Spellbook` (class)
 
 - id: `melder.aether.spellbook.spellbook.Spellbook`
-- defined at: `src/melder/aether/spellbook/spellbook.py:76`
+- defined at: `src/melder/aether/spellbook/spellbook.py:77`
 - extends: `Cleanable`
 - role: Public binding, validation, and conjure surface.
 - responsibilities:
@@ -16027,9 +16027,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - ends every lineage in one routine, _destroy_spell_index: the Book maps, the frame claim, the index's frame registration through the single-index verb (the frame keeps its link to the Book's spell ids), the lineage state, the index's creation gate (unregistered and cleaned once conjured, _release_unwound_gate), the index crystal and the index (#343, 0.2.8318)
   - re-points a moved version's creation gate to its new index's after the Book-locked move of an index move and before an emptied source ends (Spell._repoint_creation_gate, from _apply_add_to_index and _apply_remove_from_index; #343, 0.2.8318)
   - refuses to retire a spell one at a time where it refuses to bind one: before conjure cleanup_spell refuses an automatic posture, and both ways in refuse a frame that bind's own posture check refuses (_refuse_spell_cleanup_where_bind_is_refused: disable_bind, or disable_all_transactions_after_conjure once conjured), before anything changes (the owner's decisions, 2026-11-30; 0.2.8318)
+  - refuses a second registration of one object with SpellIdCollisionError (a RuntimeError carrying spell_id, its message unchanged) through one private test, _spell_id_registered - a version of the Book, active or parked, or the frame's registry under the spell-id regime - which registered_spell_id also reads, so the public question (the spell_id bind would collide on, or None) and the refusal agree when they read; the lookup takes no lock and registers nothing (#356, 0.2.8324)
 - owns_state: `_bind`, `_spells`, `_spells_by_id`, `_lookup_spells`, `_contracted_spells`, `_configuration`, `_conduit`, `_pending_late_bind_spell_ids`, `_pending_inactive_spells`, `_pending_composed_pool_ids`, `_pending_registered_slot_keys`, `_spell_indexes_by_id`
 - phases: `init`, `validation`, `runtime`, `cleanup`
-- public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells`, `create_new_preset_spellbook` (+16 more)
+- public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells`, `create_new_preset_spellbook` (+17 more)
 
 ### Edges out
 
@@ -27043,6 +27044,39 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.utilities.custom_exceptions.phase_timeout_error.PhaseTimeoutError` | specializes | `melder.utilities.custom_exceptions.phase_scheduler_error.PhaseSchedulerError` | - | - | derived |
 
 <!-- END FILE: src/melder/utilities/custom_exceptions/phase_timeout_error.py -->
+
+<!-- BEGIN FILE: src/melder/utilities/custom_exceptions/spell_id_collision_error.py -->
+
+## src/melder/utilities/custom_exceptions/spell_id_collision_error.py
+
+- source_sha256: `d34c7e665eb6646b59214dc5e8824d5beb98bb43dec348d419f271700e1c43d4`
+- nodes: 2
+
+### Nodes
+
+#### `spell_id_collision_error` (module)
+
+- id: `melder.utilities.custom_exceptions.spell_id_collision_error`
+- defined at: `src/melder/utilities/custom_exceptions/spell_id_collision_error.py:1`
+- role: Module holding SpellIdCollisionError, the duplicate spell-ID guard's typed refusal.
+- responsibilities:
+  - exports the error; it imports nothing from the runtime, so the Spellbook depends on it and not the reverse
+- phases: `runtime`
+
+#### `SpellIdCollisionError` (class)
+
+- id: `melder.utilities.custom_exceptions.spell_id_collision_error.SpellIdCollisionError`
+- defined at: `src/melder/utilities/custom_exceptions/spell_id_collision_error.py:1`
+- markers: `RuntimeError`
+- role: RuntimeError raised by Spellbook.bind and bind_inactive when the object's spell_id is already registered - by a version of the Book, active or parked, or in the frame's registry under the spell-id regime.
+- responsibilities:
+  - built by already_registered(spell_id=...), which owns the message: the guard's text through 0.2.8323, byte for byte
+  - carries the colliding spell_id; a RuntimeError, so existing handlers and message matchers keep working; exported at the package root (#356, 0.2.8324)
+- owns_state: `spell_id`
+- phases: `runtime`
+- public methods: `already_registered`
+
+<!-- END FILE: src/melder/utilities/custom_exceptions/spell_id_collision_error.py -->
 
 <!-- BEGIN FILE: src/melder/utilities/custom_exceptions/spell_space_scope_error.py -->
 

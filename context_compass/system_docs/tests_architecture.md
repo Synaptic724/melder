@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-06T12:34:17Z
+- Updated: 2026-12-06T12:58:10Z
 
 ## Scope and Intent
 This document describes the tests architecture (C4) for `tests/` and how it
@@ -674,10 +674,10 @@ Direct evidence used in this pass:
 - direct filesystem inventory over `tests/`
 
 Current Python test inventory from direct filesystem count:
-- `unit/`: 568 `.py` files, 565 of them `test_*.py` (558 and 555 at 0.2.8301, 557 and 554 on 2026-11-08, 465 on
-  2026-09-26, 334 on 2026-06-13)
-- `component/`: 188 `.py` files, 186 of them `test_*.py` (182 and 180 at 0.2.8301, 181 and 179 on 2026-11-08 at
-  0.2.8292, 178 and 177 earlier that day, 143, 81)
+- `unit/`: 569 `.py` files, 566 of them `test_*.py` (568 and 565 at 0.2.8323, 558 and 555 at 0.2.8301, 557 and
+  554 on 2026-11-08, 465 on 2026-09-26, 334 on 2026-06-13)
+- `component/`: 189 `.py` files, 187 of them `test_*.py` (188 and 186 at 0.2.8323, 182 and 180 at 0.2.8301, 181
+  and 179 on 2026-11-08 at 0.2.8292, 178 and 177 earlier that day, 143, 81)
 - `integration/`: 199 `.py` files, 192 of them `test_*.py` (196 and 189 on 2026-11-08, 149, 88)
 - `mocks/`: 44 `.py` files (44, 42)
 - `experimentation/`: 204 `.py` files, 33 of them `test_*.py` (196 on 2026-09-26)
@@ -685,8 +685,9 @@ Recounted 2026-11-08 with `find tests/<tier> -name '*.py'` (pycache excluded), e
 the day's three untracked test modules among them, then again at 0.2.8289 with the untracked Rift race module,
 at 0.2.8292 with the untracked Rift agents-and-teardown module, and on 2026-11-09 at 0.2.8301 with the two untracked
 Rift gate modules (one unit, one component; mocks 44 and experimentation 204 unchanged), and on 2026-12-06 at
-0.2.8323 with the source-rules module (mocks 44 and experimentation 204 unchanged); the three tiers' 943
-`test_*.py` modules (924 at 0.2.8301, 922 before those two, 921 before the agents-and-teardown module, 920 before
+0.2.8323 with the source-rules module and at 0.2.8324 with the two spell-ID collision modules (mocks 44 and
+experimentation 204 unchanged); the three tiers' 945 `test_*.py` modules (943 at 0.2.8323, 924 at 0.2.8301, 922
+before those two, 921 before the agents-and-teardown module, 920 before
 the race module, 880 on 2026-11-01) are the count `tests_components` states.
 
 ## Core Responsibilities
@@ -1433,6 +1434,10 @@ graph TD
 - `src/melder/nexus/rift/rift_gate/rift_gate.py`
 
 ## Context / Handoff Summary
+2026-12-06 a spell-ID collision has a type (0.2.8324; GitHub #356; patch spell_id_collision_error_2026_12_06): the
+inventory follows the two new modules - unit 569 `.py`, 566 of them `test_*.py`; component 189, 187; integration 199,
+192 - the three tiers' 945 test modules.
+
 2026-12-06 Melder's annotations spell unions with Optional and Union (0.2.8323; GitHub #357; patch
 union_annotation_sweep_2026_12_06): the `architecture_and_design` tree also checks src/melder's three typing rules
 (`test_source_follows_the_code_rules.py`, read with `ast` and `tokenize`, nothing imported), and the inventory is

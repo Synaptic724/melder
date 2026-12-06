@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 67825850d739e2b6a3b06dc40b1d201f722c8bee4689045e78ec533c16718f28
+SOURCE FINGERPRINT: 4eb26fa511e79ddf3433030101f55c085a219b59d0a4c5e2c8c4a76d84f110b7
 FILE COUNT: 426
 
 ================================================================================
@@ -34429,7 +34429,7 @@ END FILE: agents.md
 ================================================================================
 ================================================================================
 BEGIN FILE: agents/MELDER_AGENT_OPERATIONS.md
-CONTENT SHA256: c010b4594343c7954e09347aa1098bea6931dd94fddb98dcb42a49d755aa4a08
+CONTENT SHA256: 4873d7bf78f26af998743ec52dce811898cdb728355187d35d34207c74f2c231
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder — Agent Operating Cheat Sheet
@@ -34540,7 +34540,7 @@ finally:
 
 `spellframe` classifies definitions **inside** a world; `aetheric_frame` selects the world. Binding names normalize case; do not use capitalization as an isolation strategy. Use IDs or complete selectors after discovery. [C: Binding / Meld][C], [E]
 
-**Collision rules:** a spell ID is the SHA256 of the object's code (0.2.8257), and one object is one spell. Binding the same class or object again while it is registered is refused (`Spell ID collision detected`) under any binding name, category or existence, and in another world too while spell IDs are process-wide (the default); to rebind it differently, `cleanup_spell` it first. Duplicate binding keys are refused as well. To give one implementation two roles, use distinctly named role subclasses, e.g. `PrimaryStore(Store)` and `ArchiveStore(Store)`. Do not alter `__name__` or private registries to evade this. [NAMES]
+**Collision rules:** a spell ID is the SHA256 of the object's code (0.2.8257), and one object is one spell. Binding the same class or object again while it is registered is refused with `md.SpellIdCollisionError` (a `RuntimeError` whose message starts `Spell ID collision detected` and whose `spell_id` names the registered spell, 0.2.8324) under any binding name, category or existence, and in another world too while spell IDs are process-wide (the default); to rebind it differently, `cleanup_spell` it first. Ask before binding with `spellbook.registered_spell_id(obj)`: the spell_id bind would collide on, or None. Duplicate binding keys are refused as well. To give one implementation two roles, use distinctly named role subclasses, e.g. `PrimaryStore(Store)` and `ArchiveStore(Store)`. Do not alter `__name__` or private registries to evade this. [NAMES]
 
 ### Constructor decision table
 
@@ -72286,7 +72286,7 @@ END FILE: docs/advanced/workstation.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/api.toml
-CONTENT SHA256: 08086044f8bd99271702a75e8a9f7d951e4c01405c9c044539193769147619bf
+CONTENT SHA256: 038a019c10dab39b44d67450b0fd084eb5aea73b556b2dedec9aa22bfbdeb6da
 SOURCE ENCODING: utf-8
 ================================================================================
 schema_version = 1
@@ -72344,7 +72344,7 @@ exports = ["ProtocolCrafter", "Cleanable", "ULID_Factory", "new_ulid"]
 id = "errors"
 title = "Public errors"
 guide = "reference/troubleshooting"
-exports = ["SpellbookValidationError", "MeldExecutionError", "UnresolvedInputError", "ManagedSpellExhaustedError", "SpellSpaceScopeError", "HookExecutionError", "InternalRegistrationError", "PhaseSchedulerError", "PhaseExecutionError", "PhaseTimeoutError", "DeadReferenceError"]
+exports = ["SpellbookValidationError", "SpellIdCollisionError", "MeldExecutionError", "UnresolvedInputError", "ManagedSpellExhaustedError", "SpellSpaceScopeError", "HookExecutionError", "InternalRegistrationError", "PhaseSchedulerError", "PhaseExecutionError", "PhaseTimeoutError", "DeadReferenceError"]
 
 [[group]]
 id = "metadata"
@@ -82559,10 +82559,10 @@ END FILE: release_docs/0.2.8310.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 88947e32266c456a6eca5d4f00ada49cdf42288cdafa9a61e9395971b44bdbce
+CONTENT SHA256: 262d0798a058526a91ee616f2324b6cd193a9433fc5a0a6a0134431c82d6a20b
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8323
+# Melder 0.2.8324
 
 **Unreleased**
 
@@ -82888,6 +82888,27 @@ Two readers see the spelling itself:
 `ULID_Factory.is_ulid` answers False for a value that is not a string before it decodes anything; it answered False
 before too, by catching the decoder's `TypeError`.
 
+## A spell-ID collision has its own error type, and you can ask before binding
+
+`Spellbook.bind` and `Spellbook.bind_inactive` now refuse an object that is already registered with
+`SpellIdCollisionError` (`from melder import SpellIdCollisionError`). It is a `RuntimeError` subclass, so every
+existing `except RuntimeError` keeps catching it; its message is the same text as before; and its `spell_id` attribute
+names the spell the object is already registered as (GitHub issue #356).
+
+```python
+import melder as md
+
+try:
+    book.bind(spell=Cache, existence="unique", binding_name="second")
+except md.SpellIdCollisionError as error:
+    registered_as = error.spell_id
+```
+
+`Spellbook.registered_spell_id(obj)` asks the same question without binding: it returns the spell_id `obj` is
+registered under wherever a bind would be refused - a version of this Book, active or parked, or the frame's registry
+(every frame by default, the Book's frame under per-frame spell ids) - and None otherwise. It registers nothing. A
+bind on another thread can still land between the question and your own bind, so keep catching the error.
+
 ## Packaging and documentation
 
 The codegen profile docstrings and `docs/expert/codegen.md` now state what a profile enforces on room code: its
@@ -82937,7 +82958,12 @@ their indexes and the source graph describe all four changes.
 The docstring of `ULID_Factory.is_ulid` describes its string check. The source and test maps, their indexes and the
 source graph describe the sweep, and the test map lists the new rule test (GitHub issue #357).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8323.
+`docs/api.toml` lists `SpellIdCollisionError` with the errors, and the internal-bind guard manifest holds 637 entries
+(636 at 0.2.8323): the new type cannot be bound. The docstrings of `Spellbook.bind`, `bind_inactive` and
+`registered_spell_id` and the agent guide (`agents/MELDER_AGENT_OPERATIONS.md`) describe the typed refusal and the
+question; the source and test maps, their indexes and the source graph describe the change (GitHub issue #356).
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8324.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

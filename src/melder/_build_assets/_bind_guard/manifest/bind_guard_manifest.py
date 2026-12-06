@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8323"
-SOURCE_SHA256 = "1741c5aa2f9bbdcf002d6cd272376506873adca6913047580866f919b95e1085"
-ENTRY_COUNT = 636
+BUILT_FOR_VERSION = "0.2.8324"
+SOURCE_SHA256 = "86a2265f0b38866d2c24b906890bb4326387bfd0d2c5b8e7e7e3210f8e75bf47"
+ENTRY_COUNT = 637
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -614,6 +614,7 @@ ENTRIES = (
     ('melder.utilities.custom_exceptions.phase_execution_error', 'PhaseExecutionError'),
     ('melder.utilities.custom_exceptions.phase_scheduler_error', 'PhaseSchedulerError'),
     ('melder.utilities.custom_exceptions.phase_timeout_error', 'PhaseTimeoutError'),
+    ('melder.utilities.custom_exceptions.spell_id_collision_error', 'SpellIdCollisionError'),
     ('melder.utilities.custom_exceptions.spell_space_scope_error', 'SpellSpaceScopeError'),
     ('melder.utilities.custom_exceptions.spellbook_validation_error', 'SpellbookValidationError'),
     ('melder.utilities.custom_exceptions.unresolved_input_error', 'UnresolvedInputError'),

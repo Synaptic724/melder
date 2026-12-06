@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 3715110,
-        "lines": 84028,
+        "bytes": 3716944,
+        "lines": 84054,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "ce9e690a765faeb8d4f1d700d9fd806493054b3ce1972e2a803d44dddc634793"
+        "sha256": "0d95bf902061260c9e6b16e2fcf2c680b688a7f88573cc34eebff7dfd650e4dd"
       },
-      "content_bytes": 3478855,
-      "content_lines": 80614,
+      "content_bytes": 3480689,
+      "content_lines": 80640,
       "file_count": 426,
       "files": {
         ".gitattributes": {
@@ -1398,9 +1398,9 @@
           "source_encoding": "utf-8"
         },
         "agents/MELDER_AGENT_OPERATIONS.md": {
-          "content_bytes": 56452,
+          "content_bytes": 56687,
           "content_lines": 669,
-          "content_sha256": "c010b4594343c7954e09347aa1098bea6931dd94fddb98dcb42a49d755aa4a08",
+          "content_sha256": "4873d7bf78f26af998743ec52dce811898cdb728355187d35d34207c74f2c231",
           "source_encoding": "utf-8"
         },
         "architecture_and_design/01_overview/capability_ladder.md": {
@@ -2112,9 +2112,9 @@
           "source_encoding": "utf-8"
         },
         "docs/api.toml": {
-          "content_bytes": 4079,
+          "content_bytes": 4104,
           "content_lines": 111,
-          "content_sha256": "08086044f8bd99271702a75e8a9f7d951e4c01405c9c044539193769147619bf",
+          "content_sha256": "038a019c10dab39b44d67450b0fd084eb5aea73b556b2dedec9aa22bfbdeb6da",
           "source_encoding": "utf-8"
         },
         "docs/beginner/capstone.md": {
@@ -2538,9 +2538,9 @@
           "source_encoding": "utf-8"
         },
         "release_docs/next_version_release.md": {
-          "content_bytes": 26549,
-          "content_lines": 376,
-          "content_sha256": "88947e32266c456a6eca5d4f00ada49cdf42288cdafa9a61e9395971b44bdbce",
+          "content_bytes": 28123,
+          "content_lines": 402,
+          "content_sha256": "262d0798a058526a91ee616f2324b6cd193a9433fc5a0a6a0134431c82d6a20b",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2572,20 +2572,20 @@
         "bytes": 71184,
         "lines": 448,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "475cd62192e8ca8a10900a7190567e8f49803e24a64c5dd6da51df2f99fc8501"
+        "sha256": "d8aa7d136c0665853bd01bc942a61dccd72ebbcc52ad0599bc5efc150b92de43"
       },
-      "source_fingerprint": "67825850d739e2b6a3b06dc40b1d201f722c8bee4689045e78ec533c16718f28"
+      "source_fingerprint": "4eb26fa511e79ddf3433030101f55c085a219b59d0a4c5e2c8c4a76d84f110b7"
     },
     "src": {
       "bundle": {
-        "bytes": 12112983,
-        "lines": 298949,
+        "bytes": 12121354,
+        "lines": 299126,
         "path": "llm_support/llm_full_src.txt",
-        "sha256": "3300e1d2a3344ea1a1ff1acb9c7094da1f55d158a74fb7f933429830d397decc"
+        "sha256": "9f42a69b743ecf6233d24ccaee01039462bc883b1761ec78b9f3945f31e28729"
       },
-      "content_bytes": 11756262,
-      "content_lines": 294231,
-      "file_count": 589,
+      "content_bytes": 11764049,
+      "content_lines": 294400,
+      "file_count": 590,
       "files": {
         "src/melder/__architecture__.py": {
           "content_bytes": 1904,
@@ -2624,9 +2624,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/__init__.py": {
-          "content_bytes": 10925,
-          "content_lines": 282,
-          "content_sha256": "72b32982b5e12ae99d73e8ec94f88eb4d3999aa3a204fdcdce8bb3d5b7c5ca29",
+          "content_bytes": 11048,
+          "content_lines": 284,
+          "content_sha256": "5301471971760a469231255519784404d96332515edeb9d143427c634a55bf57",
           "source_encoding": "utf-8"
         },
         "src/melder/__license__.py": {
@@ -2644,7 +2644,7 @@
         "src/melder/__version__.py": {
           "content_bytes": 316,
           "content_lines": 12,
-          "content_sha256": "1b12e77d336cbda1fb19f34eef2820cf3c959bf4e691d03f5376478029c0a60e",
+          "content_sha256": "b97ca5fc2e9498171d7d296472fb1a94b604022cb300c633e82c25ccb1aa986a",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_agent_documentation/_builder.py": {
@@ -4568,9 +4568,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spellbook.py": {
-          "content_bytes": 463660,
-          "content_lines": 9668,
-          "content_sha256": "3315f9aadb0d6d249e52310c41e9cd08ba889a0d26127fabce50c83c6bedcf2f",
+          "content_bytes": 466336,
+          "content_lines": 9729,
+          "content_sha256": "e9409b49922221a48ab3bad33f16e7ddb553fa1a200f55b40f6cfa2b7eedcbb9",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spellbook_creation_system.py": {
@@ -5929,6 +5929,12 @@
           "content_sha256": "ca139b8f871bdc750ceb249be55890788943c6ff1915fc0836a6a0be06e37d9e",
           "source_encoding": "utf-8"
         },
+        "src/melder/utilities/custom_exceptions/spell_id_collision_error.py": {
+          "content_bytes": 4988,
+          "content_lines": 106,
+          "content_sha256": "d34c7e665eb6646b59214dc5e8824d5beb98bb43dec348d419f271700e1c43d4",
+          "source_encoding": "utf-8"
+        },
         "src/melder/utilities/custom_exceptions/spell_space_scope_error.py": {
           "content_bytes": 2967,
           "content_lines": 81,
@@ -6123,23 +6129,23 @@
         }
       },
       "index": {
-        "bytes": 115322,
-        "lines": 611,
+        "bytes": 115507,
+        "lines": 612,
         "path": "llm_support/llm_full_src_index.md",
-        "sha256": "f48a77d532022db49e8836d5ca4e4684a64ccedcbe3fd5fb18eb3a0feb52855e"
+        "sha256": "ddd32bd43007e986dd8617c324059d8cd5e4645e3af0b1af55b045495daa2e9d"
       },
-      "source_fingerprint": "5f28d6ec9ffa930fd3bf3ad53e2f1df39e0bd72ea30ddb8828d7e01403b0d2a0"
+      "source_fingerprint": "6bf1f8e1d685c9ad39f46766c1a243855ce8aa4e90eeb5f029634f60137ed1bd"
     },
     "tests": {
       "bundle": {
-        "bytes": 15012450,
-        "lines": 401371,
+        "bytes": 15026825,
+        "lines": 401666,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "182372960233d99d914edc24409ec6eac30df4c549d80335793e8bd7f9d03e95"
+        "sha256": "cd4d8248e01a2878a50e22e8f8fa7da6efc75154afdc636c31f4eb33540aa5b8"
       },
-      "content_bytes": 14263446,
-      "content_lines": 391549,
-      "file_count": 1227,
+      "content_bytes": 14276559,
+      "content_lines": 391828,
+      "file_count": 1229,
       "files": {
         "tests/_annotation_audit_support.py": {
           "content_bytes": 29598,
@@ -7219,6 +7225,12 @@
           "content_bytes": 60618,
           "content_lines": 1821,
           "content_sha256": "466e4852e66dcdb45513e4864bc1a54dccc0a63bcab7ace61e02ec36c9bd92dd",
+          "source_encoding": "utf-8"
+        },
+        "tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py": {
+          "content_bytes": 9568,
+          "content_lines": 208,
+          "content_sha256": "a6cc645a908bccc41abf51444a373a4c7ef3c6e0295139eb605259d6c3ab9533",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/spellbook/test_spellbook_component_spell_id_integrity.py": {
@@ -13275,6 +13287,12 @@
           "content_sha256": "76125992a2c94329dc4463b95652b3bcb26fde99e6f318953dc667280492bf34",
           "source_encoding": "utf-8"
         },
+        "tests/unit/melder/utilities/custom_exceptions/test_spell_id_collision_error.py": {
+          "content_bytes": 3545,
+          "content_lines": 71,
+          "content_sha256": "77a9189ceec803376349cd68b8414e3e6df1238b72ca448668dff2862bc6fa58",
+          "source_encoding": "utf-8"
+        },
         "tests/unit/melder/utilities/custom_exceptions/test_spell_space_scope_error.py": {
           "content_bytes": 589,
           "content_lines": 17,
@@ -13505,12 +13523,12 @@
         }
       },
       "index": {
-        "bytes": 241769,
-        "lines": 1249,
+        "bytes": 242182,
+        "lines": 1251,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "d4212ba7f31e244ea73793946e85b905663fcd54f75a6d28f9fb6a8e43325bcf"
+        "sha256": "a472eb555d6e77e342c8f3282c3bb5e1e3123db386f1b4bcbe08541f94bff861"
       },
-      "source_fingerprint": "c5276902b8baf140fcd24f1c887f3ae1e84e8b7c7a92ca3c1317218e74b167af"
+      "source_fingerprint": "4903e84fd24f9abb6135068eb4be81ee3f4afd960bc9d91ca40a4d6cf8f100dd"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

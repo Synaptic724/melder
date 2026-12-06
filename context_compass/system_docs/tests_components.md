@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-06T12:34:17Z
+- Updated: 2026-12-06T12:58:10Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -489,8 +489,9 @@ Concurrency/Threading:
 
 Invariants/Guarantees:
 - unit tests stay close to class/method behavior
-- the densest tier: 565 `test_*.py` modules among 568 `.py` files (recounted 2026-12-06 for 0.2.8323, which added
-  the source-rules module; 564 among 567 for 0.2.8319-0.2.8322, which removed the eight `Pack`/`Package`
+- the densest tier: 566 `test_*.py` modules among 569 `.py` files (recounted 2026-12-06 for 0.2.8324, which added
+  the spell-ID collision error's module; 565 among 568 for 0.2.8323, which added the source-rules module; 564
+  among 567 for 0.2.8319-0.2.8322, which removed the eight `Pack`/`Package`
   modules and added six; it read 555 among 558 at 0.2.8301, recounted
   2026-11-09 with the Rift gate thread-tickets module, and 554 among 557 on 2026-11-08; eleven modules landed
   between 0.2.8301 and this pass uncounted)
@@ -625,7 +626,8 @@ Concurrency/Threading:
 Invariants/Guarantees:
 - tier intent is explicitly documented in `tests/component/INFO.MD`: real core
   objects, stubbed external boundaries, deterministic, contract-level assertions
-- 186 `test_*.py` modules among 188 `.py` files (recounted 2026-12-06 for 0.2.8319-0.2.8322, which added two; it
+- 187 `test_*.py` modules among 189 `.py` files (recounted 2026-12-06 for 0.2.8324, which added the spell-ID
+  collision module; 186 among 188 for 0.2.8319-0.2.8322, which added two; it
   read 180 among 182 at 0.2.8301 with the Rift gate-drain module, and four modules landed between that recount and
   this pass uncounted; 179 among 181 at 0.2.8292, 178 among 180 before, and 177 among 179 before the Rift race
   module of 0.2.8289)
@@ -2023,6 +2025,9 @@ Protects:
   threads minting 2,000 ids each get 16,000 valid, distinct ids; `ULID_Factory.new_ulid` is the module function.
   The eight `Pack`/`Package` modules of tests/unit/melder/utilities/helpers/ left with their module (0.2.8321,
   GitHub #353); none of them was catalogued here
+- the duplicate spell-ID guard's typed error (0.2.8324, GitHub #356; `test_spell_id_collision_error.py`, 5 tests): a
+  `RuntimeError` subclass carrying the colliding `spell_id`; `already_registered` writes the guard's text through
+  0.2.8323 byte for byte; construction is keyword-only; the package root exports it and `__all__` lists it
 Key Files (C1):
 - `tests/unit/melder/utilities/synchronization/test_creation_gate.py`
 - `tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py`
@@ -2036,6 +2041,7 @@ Key Files (C1):
 - `tests/unit/melder/utilities/general_base/test_cleanable_cleanup_contexts.py`
 - `tests/unit/melder/utilities/custom_exceptions/test_managed_spell_exhausted_error.py` (2026-10-15)
 - `tests/unit/melder/utilities/custom_exceptions/test_spellbook_validation_error_preface.py` (2026-10-19)
+- `tests/unit/melder/utilities/custom_exceptions/test_spell_id_collision_error.py` (0.2.8324)
 - `tests/unit/melder/utilities/test_caching_system_refused_save.py` (refused saves, 2026-10-24)
 - `tests/unit/melder/utilities/custom_exceptions/test_unresolved_input_error.py` (hidden candidates, 2026-11-07)
 - `tests/unit/melder/utilities/helpers/test_ulid_factory.py` (the pair encoding, 2026-12-06)
@@ -2473,6 +2479,12 @@ Protects:
   it) refuse every way in with the posture's text, the spell staying live - and meldable once conjured - until its
   Book or root goes; and a dynamic Book retires an active spell before conjure through the Book's way in or a
   direct cleanup
+- the typed collision and the registration question (0.2.8324, GitHub #356;
+  `test_spellbook_component_spell_id_collision_and_registered_lookup.py`, 9 tests, 10 cases, each in a fresh Aether):
+  `bind` and `bind_inactive` raise `SpellIdCollisionError` with the colliding spell_id and the unchanged text, still a
+  RuntimeError; `registered_spell_id` is not None exactly when bind refuses - an active and a parked version, an
+  unbound object, a version retired by `cleanup_spell`, another Book before and after it conjures, and a Book of
+  another frame under both spell-id regimes - registers nothing and refuses a cleaned Book
 Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_bind.py`
 - `tests/component/melder/spellbook/test_spellbook_component_configuration.py`
@@ -2493,6 +2505,7 @@ Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_notch_seam_checks_incoming_first.py` (2026-11-08)
 - `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_is_undone.py` (2026-11-23)
 - `tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py` (2026-11-30)
+- `tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py` (0.2.8324)
 
 ### Subcomponent: Spellbook Compiler Component Cluster
 Parent Component: Component Test Suite
@@ -5065,6 +5078,12 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   loc: 52
   verified_at: 2026-10-15T22:33:31Z
   note: the exhaustion error's texts and type (0.2.8243).
+- path: `tests/unit/melder/utilities/custom_exceptions/test_spell_id_collision_error.py`
+  start_line: 1
+  end_line: 71
+  loc: 71
+  verified_at: 2026-12-06T12:58:10Z
+  note: the guard's typed error, its spell_id, its unchanged text and the root export (GitHub #356).
 - path: `tests/unit/melder/utilities/custom_exceptions/test_spellbook_validation_error_preface.py`
   start_line: 1
   end_line: 97
@@ -5608,6 +5627,12 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: a meld by SpellIndex id on the three doors - the active version, a notch followed, a borrowed index, the
     refusals, the parked spell_id miss text - and the Book's index-id map after every writer of `_spells`
     (0.2.8317, #346; 17 tests, 23 cases; written failing first).
+- path: `tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py`
+  start_line: 1
+  end_line: 208
+  loc: 208
+  verified_at: 2026-12-06T12:58:10Z
+  note: both raise sites raise the typed error; `registered_spell_id` agrees with bind case by case (#356).
 - path: `tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py`
   start_line: 1
   end_line: 676
@@ -5838,6 +5863,8 @@ graph TD
 - `tests/unit/melder/spellbook/test_spell_managed_spell_options.py`
 - `tests/unit/melder/spellbook/test_spellbinder_managed_options.py`
 - `tests/unit/melder/utilities/custom_exceptions/test_managed_spell_exhausted_error.py`
+- `tests/unit/melder/utilities/custom_exceptions/test_spell_id_collision_error.py`
+- `tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py`
 - `tests/component/melder/aether/conduit/test_conduit_component_managed_spell_quantity.py`
 - `tests/integration/melder/conduit/test_conduit_integration_managed_quantity_pool.py`
 - `tests/integration/melder/conduit/test_conduit_integration_managed_spell_quantity.py`
@@ -6049,6 +6076,13 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-06 a spell-ID collision has a type (0.2.8324; GitHub #356; patch spell_id_collision_error_2026_12_06): two new
+modules join their clusters' coverage lists, their file lists and the core map - `test_spell_id_collision_error.py`
+(71 lines; 5 tests) in the Utilities Unit Cluster and
+`test_spellbook_component_spell_id_collision_and_registered_lookup.py` (208 lines; 9 tests, 10 cases) in the Spellbook
+Runtime And Binding Component Cluster, both written failing first with the GIL off. The unit tier is recounted, 566
+among 569, and the component tier, 187 among 189.
+
 2026-12-06 Melder's annotations spell unions with Optional and Union (0.2.8323; GitHub #357; patch
 union_annotation_sweep_2026_12_06): one new module joins the Repository Tooling Unit Cluster's coverage list, its file
 list and the core map - `test_source_follows_the_code_rules.py` (239 lines; 7 tests), written failing first on the
