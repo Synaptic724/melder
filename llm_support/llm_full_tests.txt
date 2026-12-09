@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 977c497e9141b13dd1be04d6cd72d7390f5002c5336da8b698b020b3d786e316
+SOURCE FINGERPRINT: 5db5f19d50a952610b3ec711f3c208abb0c121e20cbab690f8a15a3c35f9ad24
 FILE COUNT: 1232
 
 ================================================================================
@@ -6438,7 +6438,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_f
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster.py
-CONTENT SHA256: d928379488177097932f5d58596f633faabf13254a776baebf4c4805cd819938
+CONTENT SHA256: 62320477734f7137221236a64525a151999e461509c876f2bec8d393b668ccf8
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -6898,9 +6898,11 @@ def test_component_cluster_handle_join_shares_real_spells_between_peers() -> Non
         existence=Existence.unique_per_conduit_cluster,
         permissions="create",
     )
+    # The peer binds a class of its own: one object is one spell, so a second Book binding BasicService is refused
+    # at its bind, conjured or not (GitHub #361).
     peer_book = _make_spellbook()
     peer_spell_id = peer_book.bind(
-        spell=BasicService,
+        spell=BasicConfig,
         existence=Existence.unique_per_conduit_cluster,
         permissions="create",
     )
@@ -7366,7 +7368,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster.p
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster_transactions.py
-CONTENT SHA256: eb1e37f03a8f5ab9af08b6c44203d6db074e8317da6699be953b447ca05dca3c
+CONTENT SHA256: 1594c01b001ca8425971a6e8a75c26eba74554838b94fb9b941d4db73b9eb474
 SOURCE ENCODING: utf-8
 ================================================================================
 from contextlib import contextmanager
@@ -7388,7 +7390,7 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_req
 )
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spellbook import Spellbook
-from tests.mocks.spellbook.core_classes import BasicService
+from tests.mocks.spellbook.core_classes import BasicConfig, BasicService
 
 
 @pytest.fixture(autouse=True)
@@ -7932,11 +7934,26 @@ def test_elect_leader_raises_when_leader_conduit_cannot_be_resolved() -> None:
 # ---------------------------------------------------------------------------
 # Fan-out under the seal (the core "subsumes cluster_link" invariant)
 # ---------------------------------------------------------------------------
-def _stub_with_cluster_spell(conduit_id: str, mediator: _RecordingMediator) -> _MembershipConduitStub:
-    """Build a membership stub whose spellbook has one unique_per_conduit_cluster spell bound."""
+def _stub_with_cluster_spell(
+        conduit_id: str,
+        mediator: _RecordingMediator,
+        spell: type = BasicService,
+) -> _MembershipConduitStub:
+    """
+    Build a membership stub whose spellbook has one unique_per_conduit_cluster spell bound.
+
+    Args:
+        conduit_id: The stub conduit's id.
+        mediator: The recording mediator the stub submits to.
+        spell: The class to bind. Each member binds its own class: one object is one spell, so a second Book
+            binding the same class is refused at its bind (GitHub #361).
+
+    Returns:
+        _MembershipConduitStub: The stub, its Book holding the bound spell.
+    """
     spellbook = _make_spellbook()
     spellbook.bind(
-        spell=BasicService,
+        spell=spell,
         existence=Existence.unique_per_conduit_cluster,
         permissions="create",
     )
@@ -7958,7 +7975,7 @@ def test_handle_join_fans_out_shares_in_both_directions_without_nested_transacti
     """
     mediator = _RecordingMediator()
     member = _stub_with_cluster_spell("m-a", mediator)
-    joiner = _stub_with_cluster_spell("j-1", mediator)
+    joiner = _stub_with_cluster_spell("j-1", mediator, BasicConfig)
     cluster = _cluster_with((member, joiner))
     cluster.members.add("m-a")
 
@@ -7986,7 +8003,7 @@ def test_handle_leave_tears_down_shares_in_both_directions_without_nested_transa
     """
     mediator = _RecordingMediator()
     member = _stub_with_cluster_spell("m-a", mediator)
-    leaver = _stub_with_cluster_spell("l-1", mediator)
+    leaver = _stub_with_cluster_spell("l-1", mediator, BasicConfig)
     cluster = _cluster_with((member, leaver))
     cluster.members.update({"m-a", "l-1"})
     cluster.refresh_shareable_roots(member)
@@ -25019,7 +25036,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_unresolve
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_waiting_consumer_wakes_for_its_provider.py
-CONTENT SHA256: 5d9c116d7ec8e454fd90344ed8e8a04d541082e2f5a05e6e577407e44250e3dd
+CONTENT SHA256: 0d3f17bde8fb1f0df8e6e6befd8932209e9755746460a18d93c0d14ec9fc1d75
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -25732,6 +25749,9 @@ def test_class_consumer_refused_for_a_framed_index_is_released_by_a_notch_away_a
     assert _refusal(lambda: beside.conjure(dynamic=True, name="root")) == report, (
         f"the conjure of ByClass beside English filed at the {shape} address is not refused as HIDDEN_PROVIDER"
     )
+    # The refused Book still owns what it bound; it gives the objects up with its cleanup, so the next Book can bind
+    # them (one object is one spell, claimed at bind - GitHub #361).
+    beside.cleanup()
     frame = f"notch-back-{shape}"
     book = _book(frame)
     english_id = _bind(book, English, shape)
@@ -35039,199 +35059,8 @@ def test_component_collapse_never_blocks_a_frame_from_being_born() -> None:
 END FILE: tests/component/melder/aether/test_aether_component_configuration_collapse_on_first_frame.py
 ================================================================================
 ================================================================================
-BEGIN FILE: tests/component/melder/aether/test_aether_component_frame_sweep_races.py
-CONTENT SHA256: 63789a42c9b1cbe05a12f0201a491da36169f7b03b0a1579775e8ad1efc5fe51
-SOURCE ENCODING: utf-8
-================================================================================
-"""
-Component tests: bind's cross-frame duplicate sweep against frame birth and frame cleanup
-(cross_object_lock_gaps, 0.2.8231).
-
-With two or more frames under process-wide spell ids (the default), every bind asks each other frame whether it
-holds the new spell id (Aether._check_for_spell). Bind's transaction is the binding frame's own; frame birth takes
-the aetheric plane's FRAME_CREATE claim and the Aether lock, frame detach the Aether lock - nothing the sweep holds.
-The sweep walked the frame registry live, so a frame born or detached mid-sweep made bind raise "dictionary changed
-size during iteration". These tests park the binding thread inside the sweep, right after frame-b answered (as it
-releases frame-b's lock), and change the registry from the main thread through the public paths.
-"""
-
-import threading
-from typing import Any, Callable, Dict, Iterator
-
-import pytest
-
-from melder.aether.aether import Aether
-from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
-from melder.aether.conduit.conduit import Conduit
-from melder.aether.spellbook.existence.existence import Existence
-from melder.aether.spellbook.spellbook import Spellbook
-
-
-class SweepRaceService:
-    """Bound in frame-a while another frame is born or cleaned."""
-
-
-@pytest.fixture(autouse=True)
-def reset_aether_singleton_for_sweep() -> Iterator[None]:
-    """
-    Purpose:
-        Give each test a clean Aether singleton and frame registry.
-    Returns:
-        Iterator[None]: Control returns to the test between the two resets.
-    """
-    Aether._reset_singleton_for_tests()
-    aether = Aether()
-    Spellbook._aether = aether
-    Conduit._aether = aether
-    yield
-    Aether._reset_singleton_for_tests()
-    aether = Aether()
-    Spellbook._aether = aether
-    Conduit._aether = aether
-
-
-class _ParkBinderAfterAnswer:
-    """
-    Purpose:
-        Frame-b's lock for one test. It delegates every acquire and release to the frame's real RLock and, the
-        first time the binding thread releases it, parks that thread until the test has changed the frame registry.
-        Releasing frame-b's lock is the moment frame-b has answered the sweep; every shape of the sweep passes it,
-        and no lock or claim is skipped.
-    """
-
-    def __init__(self, real: Any, binder: threading.Thread, parked: threading.Event,
-                 release: threading.Event) -> None:
-        """
-        Args:
-            real: Frame-b's own RLock, which does the locking.
-            binder: The thread whose bind is parked.
-            parked: Set when the binder is parked.
-            release: Set by the test once the registry has changed.
-        """
-        self._real = real
-        self._binder = binder
-        self._parked = parked
-        self._release = release
-
-    def acquire(self, *args: Any, **kwargs: Any) -> bool:
-        """
-        Returns:
-            bool: What the real lock's acquire returns.
-        """
-        return self._real.acquire(*args, **kwargs)
-
-    def release(self) -> None:
-        """
-        Release the real lock, then park the binder once.
-        """
-        self._real.release()
-        self._park_binder_once()
-
-    def __enter__(self) -> _ParkBinderAfterAnswer:
-        """
-        Returns:
-            _ParkBinderAfterAnswer: This lock, held.
-        """
-        self._real.acquire()
-        return self
-
-    def __exit__(self, *exc_info: Any) -> None:
-        """
-        Release the real lock, then park the binder once.
-        """
-        self._real.release()
-        self._park_binder_once()
-
-    def _park_binder_once(self) -> None:
-        """
-        Park the binding thread the first time it gets here; any other thread passes through.
-        """
-        if threading.current_thread() is self._binder and not self._parked.is_set():
-            self._parked.set()
-            assert self._release.wait(timeout=30)
-
-
-def _bind_with_registry_change_mid_sweep(
-        monkeypatch: pytest.MonkeyPatch,
-        book_a: Spellbook,
-        frame_b: AethericFrame,
-        change_registry: Callable[[], None],
-) -> Dict[str, object]:
-    """
-    Purpose:
-        Bind SweepRaceService into `book_a` on a worker thread, park that thread inside the cross-frame sweep after
-        frame-b answered, run `change_registry` on this thread, then let the bind finish.
-    Returns:
-        Dict[str, object]: "spell_id" on success or "error" with the exception raised by bind.
-    """
-    parked, release = threading.Event(), threading.Event()
-    outcome: Dict[str, object] = {}
-
-    def bind() -> None:
-        try:
-            outcome["spell_id"] = book_a.bind(
-                spell=SweepRaceService, existence=Existence.unique, permissions="create",
-            )
-        except Exception as exc:
-            outcome["error"] = exc
-
-    binder = threading.Thread(target=bind)
-    monkeypatch.setattr(frame_b, "_lock", _ParkBinderAfterAnswer(frame_b._lock, binder, parked, release))
-    binder.start()
-    try:
-        assert parked.wait(timeout=30), "the bind never reached frame-b in the cross-frame sweep"
-        change_registry()
-    finally:
-        release.set()
-        binder.join(timeout=30)
-    assert not binder.is_alive()
-    return outcome
-
-
-def test_bind_succeeds_when_a_frame_is_born_during_the_cross_frame_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
-    """
-    A tenant's first Spellbook births its frame while another frame's bind is sweeping: the bind registers its spell.
-    """
-    aether = Spellbook._aether
-    book_a = Spellbook(aetheric_frame="frame-a")
-    Spellbook(aetheric_frame="frame-b")
-    born = []
-
-    outcome = _bind_with_registry_change_mid_sweep(
-        monkeypatch, book_a, aether.get_frame("frame-b"),
-        lambda: born.append(Spellbook(aetheric_frame="frame-c")),
-    )
-
-    assert "error" not in outcome, outcome.get("error")
-    assert book_a.find_spell_by_spell_id(outcome["spell_id"]) is not None
-    assert aether.list_frame_names() == ("frame-a", "frame-b", "frame-c")
-
-
-def test_bind_succeeds_when_another_frame_is_cleaned_during_the_cross_frame_sweep(
-        monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """
-    A frame torn down (cleaned and detached) while another frame's bind is sweeping counts as holding nothing.
-    """
-    aether = Spellbook._aether
-    book_a = Spellbook(aetheric_frame="frame-a")
-    Spellbook(aetheric_frame="frame-b")
-    Spellbook(aetheric_frame="frame-x")
-    frame_x = aether.get_frame("frame-x")
-
-    outcome = _bind_with_registry_change_mid_sweep(
-        monkeypatch, book_a, aether.get_frame("frame-b"), frame_x.cleanup,
-    )
-
-    assert "error" not in outcome, outcome.get("error")
-    assert book_a.find_spell_by_spell_id(outcome["spell_id"]) is not None
-    assert aether.find_frame("frame-x") is None
-================================================================================
-END FILE: tests/component/melder/aether/test_aether_component_frame_sweep_races.py
-================================================================================
-================================================================================
 BEGIN FILE: tests/component/melder/aether/test_aether_component_process_wide_spell_id_regime.py
-CONTENT SHA256: 9f254d370a08a1b42db89ccccb4560dfd8d49032b5b50b0bd587431f03c19a65
+CONTENT SHA256: aa1252383ad55fdcd785ed962c828ddffb7e630e1e9471a1cad4a3aa4c3b45a8
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -35243,9 +35072,13 @@ id in every frame. Owner ruling 2026-08-02: one spell_id means one spell,
 process-wide. `AetherConfiguration.process_wide_unique_spell_ids` defaults True;
 setting it False restores per-frame scoping (the multi-tenant shape).
 
-The cross-frame sweep in `Aether._check_for_spell` is GATED ON FRAME COUNT, so a
-single-frame process does no cross-frame work at all. These tests cover both
-regimes, the single-frame short-circuit, and concurrency.
+Under the process-wide regime every frame shares the Aether's spell-id registry,
+and every Spellbook claims its spell_ids there as it binds (0.2.8327, GitHub #361),
+so the second Book binding the same class is refused at its bind, in any frame and
+before either conjures; under per-frame spell ids each frame owns its registry.
+Until 0.2.8327 the refusal came at the second Book's conjure, through a
+cross-frame sweep and a conjure preflight, and racing conjures could both pass.
+These tests cover both regimes, a single-frame world, and concurrency.
 
 The configuration is installed by assigning `aether._configuration` directly
 rather than through `configure()`/`activate()`. That is deliberate: it exercises
@@ -35262,6 +35095,7 @@ from melder.aether.aether import Aether
 from melder.aether.aether_configuration import AetherConfiguration
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.custom_exceptions.spell_id_collision_error import SpellIdCollisionError
 
 
 class RegimeTenantCache:
@@ -35331,11 +35165,12 @@ def test_component_regime_default_is_process_wide_without_configuration() -> Non
     Contract:
         - Frames are lazy, so a frame can be born before any configuration is
           installed; the default must still be the documented one.
-        - Two frames binding the same class must therefore collide.
+        - Two frames binding the same class must therefore collide, at the
+          second bind, before either Book conjures (GitHub #361).
     Returns:
         None.
     Raises:
-        AssertionError: If the second conjure is permitted.
+        AssertionError: If the second bind is permitted.
     """
     aether = Spellbook._aether
     assert aether._configuration is None, (
@@ -35350,11 +35185,8 @@ def test_component_regime_default_is_process_wide_without_configuration() -> Non
     book_a = _book("regime-default-a")
     book_b = _book("regime-default-b")
     book_a.bind(spell=RegimeTenantCache, existence="unique")
-    book_b.bind(spell=RegimeTenantCache, existence="unique")
-
-    book_a.conjure(name="regime-default-conduit-a")
-    with pytest.raises(RuntimeError, match="Conjure refused"):
-        book_b.conjure(name="regime-default-conduit-b")
+    with pytest.raises(SpellIdCollisionError):
+        book_b.bind(spell=RegimeTenantCache, existence="unique")
 
 
 def test_component_regime_on_refuses_same_class_across_frames() -> None:
@@ -35371,11 +35203,11 @@ def test_component_regime_on_refuses_same_class_across_frames() -> None:
     book_a = _book("regime-on-a")
     book_b = _book("regime-on-b")
     book_a.bind(spell=RegimeTenantCache, existence="unique")
-    book_b.bind(spell=RegimeTenantCache, existence="unique")
-
+    with pytest.raises(SpellIdCollisionError):
+        book_b.bind(spell=RegimeTenantCache, existence="unique")
     book_a.conjure(name="regime-on-conduit-a")
-    with pytest.raises(RuntimeError, match="Conjure refused"):
-        book_b.conjure(name="regime-on-conduit-b")
+    with pytest.raises(SpellIdCollisionError):
+        book_b.bind(spell=RegimeTenantCache, existence="unique")
 
 
 def test_component_regime_off_restores_per_frame_isolation() -> None:
@@ -35410,11 +35242,11 @@ def test_component_regime_off_restores_per_frame_isolation() -> None:
 def test_component_single_frame_is_unaffected_by_the_regime() -> None:
     """
     Purpose:
-        Prove the frame-count gate: with ONE frame there is no cross-frame work
-        and ordinary binding is untouched.
+        Prove a single-frame world binds, conjures and melds as before under
+        the process-wide regime.
     Contract:
-        - The sweep engages only when `len(_aetheric_frames) > 1`, so a
-          single-frame process pays nothing.
+        - The one frame borrows the Aether's shared spell-id registry; the
+          duplicate check is one dict lookup whatever the frame count.
     Returns:
         None.
     Raises:
@@ -35432,51 +35264,29 @@ def test_component_single_frame_is_unaffected_by_the_regime() -> None:
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "OPEN: the conjure sweep is a PREFLIGHT, not a mutual exclusion. It reads "
-        "the frame set under the Spellbook lock while the write lands later under "
-        "the FRAME lock inside Conduit.__init__, so every thread can pass before "
-        "any thread registers. Closing it needs the atomic check-and-set in "
-        "AethericFrame.register_conduit_spells - "
-        "STORY-2026-08-02-aether-unified-spell-id-set. STRICT ON PURPOSE: when "
-        "that story lands this test starts passing, xfail(strict) turns that into "
-        "a FAILURE, and whoever fixed it is told to delete this marker. Do NOT "
-        "loosen the assertion below to make this green."
-    ),
-)
-def test_component_concurrent_conjures_across_frames_admit_at_most_one() -> None:
+def test_component_concurrent_binds_across_frames_admit_exactly_one() -> None:
     """
     Purpose:
-        Probe the regime under concurrency: several threads, each with its own
-        Spellbook on its own frame, all binding the SAME class, all conjuring at
-        once. Exactly one should be admitted.
+        Probe the regime under concurrency: several threads, each with its own Spellbook on its own frame, all
+        binding the SAME class at once. Exactly one bind is admitted.
 
     Contract:
-        - A RED HERE IS A KNOWN, DOCUMENTED RACE, NOT A REGRESSION. The conjure
-          sweep is a PREFLIGHT: it holds the Spellbook lock while the frame write
-          happens later under the FRAME lock inside `Conduit.__init__`, so two
-          threads can both pass the check before either registers. The
-          authoritative check-and-set belongs in
-          `AethericFrame.register_conduit_spells`, under the lock that guards the
-          registry - see STORY-2026-08-02-aether-unified-spell-id-set.
-        - Treat a failure as the proof that story is needed, and record the
-          observed admit count rather than loosening the assertion.
+        - Every Book claims the spell_id in the Aether's shared registry as it binds, in one atomic step, so of the
+          racing binds exactly one registers it and every other is refused with SpellIdCollisionError, before any
+          Book conjures (0.2.8327, GitHub #361).
+        - Until 0.2.8327 the binds all passed and the threads raced their conjures through a preflight that read
+          the frame set under the Spellbook lock while the write landed later under the frame lock, so every
+          conjure could pass; this test was a strict xfail pinning that race
+          (STORY-2026-08-02-aether-unified-spell-id-set).
     Returns:
         None.
     Raises:
-        AssertionError: If more than one conjure is admitted.
+        AssertionError: If more or fewer than one bind is admitted, or a bind fails another way.
     """
     _install_regime(True)
 
     thread_count = 8
-    books: List[Spellbook] = []
-    for index in range(thread_count):
-        book = _book(f"regime-race-{index}")
-        book.bind(spell=RegimeTenantCache, existence="unique")
-        books.append(book)
-
+    books: List[Spellbook] = [_book(f"regime-race-{index}") for index in range(thread_count)]
     admitted: List[int] = []
     refused: List[int] = []
     unexpected: List[str] = []
@@ -35484,21 +35294,22 @@ def test_component_concurrent_conjures_across_frames_admit_at_most_one() -> None
     start = threading.Barrier(thread_count)
 
     def _attempt(index: int) -> None:
-        """Conjure one book, recording the outcome."""
+        """
+        Bind the shared class in one book once every thread is ready, recording the outcome.
+
+        Args:
+            index: The book to bind in.
+        """
         start.wait()
         try:
-            books[index].conjure(name=f"regime-race-conduit-{index}")
-        except RuntimeError as exc:
-            if "Conjure refused" in str(exc):
-                with lock:
-                    refused.append(index)
-            else:
-                with lock:
-                    unexpected.append(f"{index}: {exc}")
+            books[index].bind(spell=RegimeTenantCache, existence="unique")
+        except SpellIdCollisionError:
+            with lock:
+                refused.append(index)
             return
         except Exception as exc:
             # Broad catch is deliberate and NOT swallowing: anything that is not
-            # the integrity refusal is recorded and asserted on below, so an
+            # the collision refusal is recorded and asserted on below, so an
             # unrelated failure surfaces as a named test failure rather than
             # being miscounted as a refusal.
             with lock:
@@ -35516,24 +35327,9 @@ def test_component_concurrent_conjures_across_frames_admit_at_most_one() -> None
     for thread in threads:
         thread.join(timeout=30)
 
-    print(
-        f"\nadmitted={len(admitted)}  refused={len(refused)}  "
-        f"unexpected={len(unexpected)}"
-    )
-    for line in unexpected:
-        print(f"  UNEXPECTED {line}")
-
-    assert not unexpected, (
-        f"conjure raised something other than the integrity refusal: {unexpected}"
-    )
-    assert len(admitted) == 1, (
-        f"{len(admitted)} conjures were admitted; exactly one may hold a given "
-        "spell_id process-wide. This is the PREFLIGHT RACE documented in "
-        "STORY-2026-08-02-aether-unified-spell-id-set: the check holds the "
-        "Spellbook lock while the write happens later under the frame lock. Do "
-        "NOT loosen this assertion - it is the evidence that the atomic "
-        "check-and-set in register_conduit_spells is required."
-    )
+    assert not unexpected, f"bind raised something other than the collision refusal: {unexpected}"
+    assert len(admitted) == 1, f"{len(admitted)} binds were admitted; exactly one may hold a spell_id process-wide"
+    assert len(refused) == thread_count - 1
 ================================================================================
 END FILE: tests/component/melder/aether/test_aether_component_process_wide_spell_id_regime.py
 ================================================================================
@@ -56624,7 +56420,7 @@ END FILE: tests/component/melder/spellbook/spell_crafter/validation/test_spellbo
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_bind_lifecycle_hooks.py
-CONTENT SHA256: 1d1727bdb49abe0aba274fb92fe9ab3334b3bc8a6805b9a0e9e1b54c46c5a34b
+CONTENT SHA256: cc333b8e3572c6f415dc70f989b027f7d58e7f5b0d65c80ab2db94f01e04a64b
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -56667,6 +56463,10 @@ class HookService:
 
 class HookAlternative:
     """Distinct dependency-free version used for staged and repeated registration tests."""
+
+
+class HookPresetService:
+    """A third dependency-free class, bound by a preset Book: one object is one spell, so each Book binds its own."""
 
 
 @pytest.fixture(autouse=True)
@@ -57173,8 +56973,10 @@ def test_book_hooks_do_not_leak_through_shared_configuration_or_presets() -> Non
     calls: list[object] = []
     try:
         book.add_bind_hooks(pre=[calls.append])
-        other.bind(spell=HookService, existence="unique", binding_name="other")
-        preset.bind(spell=HookService, existence="unique", binding_name="preset")
+        # Each Book binds a class of its own: a second Book binding one object is refused at its bind, conjured or
+        # not (GitHub #361).
+        other.bind(spell=HookAlternative, existence="unique", binding_name="other")
+        preset.bind(spell=HookPresetService, existence="unique", binding_name="preset")
         assert calls == []
         book.bind(spell=HookService, existence="unique", binding_name="owner")
         assert calls == [HookService]
@@ -58986,7 +58788,7 @@ END FILE: tests/component/melder/spellbook/test_inherited_disposal_binding.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_ordered_disposal_binding.py
-CONTENT SHA256: 92176d9de6b2458aba1c8e2d96dfa8565c7830bb48129a141c9d52ca5470c48d
+CONTENT SHA256: d72faac4b7908bf7bcb6d2d39e9ec799d6d7a5c6e4216ebed67fbfad623f6c4e
 SOURCE ENCODING: utf-8
 ================================================================================
 """Producer contracts for ordered book/per-spell disposal metadata and bind identity."""
@@ -59331,23 +59133,28 @@ def test_rebinding_resolved_names_under_same_policy_is_idempotent(
         priority: bool,
         expected: list[str],
 ) -> None:
-    """Passing the final list back into a new bind preserves both order and structural identity."""
+    """
+    Passing the final list back into a new bind preserves both order and structural identity. The first Book is
+    cleaned up before the second binds: one object is one spell, so a second Book binding it while the first holds it
+    is refused at its bind, conjured or not (GitHub #361).
+    """
     with configured_book(["flush", "close"], priority, frame="original-order") as book:
         original_id = book.bind(
             spell=OrderedDisposalService, existence="many", disposal_method_names=["close", "stop"],
         )
         original = book.find_spell_by_spell_id(original_id)
         assert original is not None
-        with configured_book(["flush", "close"], priority, frame="replayed-order") as replayed:
-            replayed_id = replayed.bind(
-                spell=OrderedDisposalService, existence="many",
-                disposal_method_names=original.disposal_method_names,
-            )
-            restored = replayed.find_spell_by_spell_id(replayed_id)
-            assert restored is not None
-            assert restored.disposal_method_names == expected
-            assert original.disposal_method_names == expected
-            assert replayed_id == original_id
+        original_names = list(original.disposal_method_names)
+        assert original_names == expected
+    with configured_book(["flush", "close"], priority, frame="replayed-order") as replayed:
+        replayed_id = replayed.bind(
+            spell=OrderedDisposalService, existence="many",
+            disposal_method_names=original_names,
+        )
+        restored = replayed.find_spell_by_spell_id(replayed_id)
+        assert restored is not None
+        assert restored.disposal_method_names == expected
+        assert replayed_id == original_id
 
 
 def test_real_bind_fingerprint_is_stable_across_hash_seeds() -> None:
@@ -70222,7 +70029,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_spell.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py
-CONTENT SHA256: dab4e7b0586e33875e8f7a0917c421c04ce8f739a75dff9bc0e4605315df00c6
+CONTENT SHA256: 8d08da7805f05078d74fa058044dd26b63ba482c9c4550171b05d8e8b9b2ce37
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -70252,8 +70059,9 @@ index retired, active or parked, or an index a fold or a move emptied - runs `Sp
   `Spell.cleanup()` removed such a frame's spell, `cleanup_spell` refused an automatic frame's only at the
   invalidation, and the bind flags did not apply.
 
-The registry reads (`_spell_registry`, `_selected_spell_registry`, `_spell_index_creation_gates`) are the state under
-test: a leaked frame entry or gate has no other observable effect.
+The registry reads (`_spell_registry`, `_spell_index_creation_gates`) are the state under test: a leaked frame entry
+or gate has no other observable effect. (The frame's links to each Book's spell ids, `_selected_spell_registry`, left
+with the spell-id registry at 0.2.8327, GitHub #361.)
 """
 
 import re
@@ -70549,10 +70357,11 @@ def test_an_emptied_books_later_spell_is_refused_to_a_book_of_another_frame() ->
         root_a.cleanup()
 
 
-def test_an_emptied_books_later_spell_refuses_a_second_books_conjure() -> None:
+def test_an_emptied_book_is_refused_a_spell_an_unconjured_book_holds() -> None:
     """
-    Book D binds `_Second` before its conjure, the emptied Book A binds it too, and D's conjure is refused: its
-    integrity check finds the id among the frame's. Through 0.2.8317 the check read the dropped link and D conjured.
+    Book D binds `_Second` before its conjure, and the emptied Book A's bind of it is refused at once: D claimed the
+    id at its bind (0.2.8327, GitHub #361), and D conjures with it. Through 0.2.8317 A's check read the dropped link;
+    through 0.2.8326 A's bind went through and D's conjure was refused by its integrity check.
     """
     book_a = _make_book()
     root_a = book_a.conjure(dynamic=True, name="emptied")
@@ -70560,10 +70369,11 @@ def test_an_emptied_books_later_spell_refuses_a_second_books_conjure() -> None:
     try:
         first_id = book_a.bind(spell=_First, existence=Existence.many)
         root_a.cleanup_spell(spell=book_a.find_spell_by_spell_id(first_id))
-        book_d.bind(spell=_Second, existence=Existence.many)
-        book_a.bind(spell=_Second, existence=Existence.many)
-        with pytest.raises(RuntimeError, match="Conjure refused"):
-            book_d.conjure(dynamic=True, name="second")
+        second_id = book_d.bind(spell=_Second, existence=Existence.many)
+        with pytest.raises(RuntimeError, match="Spell ID collision detected"):
+            book_a.bind(spell=_Second, existence=Existence.many)
+        root_d = book_d.conjure(dynamic=True, name="second")
+        assert root_d.get_spell_by_spell_id(second_id, "default") is not None
     finally:
         book_d.cleanup()
         root_a.cleanup()
@@ -70572,9 +70382,8 @@ def test_an_emptied_books_later_spell_refuses_a_second_books_conjure() -> None:
 @pytest.mark.parametrize("emptied", [False, True], ids=["never_bound", "emptied_by_cleanup_spell"])
 def test_a_torn_down_root_leaves_no_frame_entry(emptied: bool) -> None:
     """
-    A root's teardown takes the root's whole entry out of the frame's spell registry, its link to the Book's ids
-    included, whatever the Book still lists. Through 0.2.8317 it removed only the indexes the Book listed and skipped
-    the call when the Book listed none.
+    A root's teardown takes the root's whole entry out of the frame's spell registry, whatever the Book still lists.
+    Through 0.2.8317 it removed only the indexes the Book listed and skipped the call when the Book listed none.
     """
     book = _make_book()
     root = book.conjure(dynamic=True, name="torn-down")
@@ -70585,7 +70394,6 @@ def test_a_torn_down_root_leaves_no_frame_entry(emptied: bool) -> None:
         root.cleanup_spell(spell=book.find_spell_by_spell_id(solo_id))
     root.cleanup()
     assert root_id not in frame._spell_registry
-    assert root_id not in frame._selected_spell_registry
 
 
 # --- C2: an index that ends takes its creation gate ------------------------------------------------------------
@@ -72735,7 +72543,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_spell_crafte
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py
-CONTENT SHA256: a6cc645a908bccc41abf51444a373a4c7ef3c6e0295139eb605259d6c3ab9533
+CONTENT SHA256: d391f90c046aa58d5ec752acd3b5f2191da9f856c00673f984b669420a300214
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -72743,10 +72551,11 @@ Component: the duplicate spell-ID guard raises `SpellIdCollisionError`, and `Spe
 the same question without binding (0.2.8324, GitHub #356).
 
 Both raise sites - `Spellbook.bind` and `Spellbook.bind_inactive` - refuse an object whose spell_id is already
-registered: in the Book (an active or a parked version), or in the frame's registry, which spans the process by
-default and the frame under per-frame spell ids. They now raise the typed error with the unchanged message and the
-colliding spell_id. `registered_spell_id(target)` reads the same check and registers nothing, so, case by case, it is
-not None exactly when bind refuses. Real Spellbooks and frames throughout; nothing is mocked.
+registered by a Book of its uniqueness scope (an active or a parked version, this Book's or another's, conjured or
+not since 0.2.8327, GitHub #361), which spans the process by default and the frame under per-frame spell ids. They
+now raise the typed error with the unchanged message and the colliding spell_id. `registered_spell_id(target)` reads
+the same check and registers nothing, so, case by case, it is not None exactly when bind refuses. Real Spellbooks and
+frames throughout; nothing is mocked.
 """
 from typing import Iterator, Optional
 
@@ -72902,18 +72711,23 @@ def test_the_lookup_answers_none_once_cleanup_spell_released_the_registration() 
     assert book.bind(spell=_Alpha, existence=Existence.many, permissions="create") == spell_id
 
 
-def test_the_lookup_follows_the_frame_registry_another_book_fills_at_conjure() -> None:
-    """Another Book of the frame: unregistered until it conjures (lookup None, bind succeeds), then both refuse."""
+def test_the_lookup_sees_another_books_spell_from_its_bind() -> None:
+    """
+    Another Book of the frame: registered from its bind, conjured or not (0.2.8327, GitHub #361; until then only
+    once it conjured) - the lookup names the id and the bind refuses, before and after the owner's conjure.
+    """
     owner = _book()
     other = _book()
     owner.bind(spell=_Beta, existence=Existence.many, permissions="create")
-    assert other.registered_spell_id(_Beta) is None
-    owner.conjure(dynamic=True, name="owner")
     spell_id = other.registered_spell_id(_Beta)
     assert spell_id == Bind.spell_id_inspector(_Beta)
     with pytest.raises(SpellIdCollisionError) as caught:
         other.bind(spell=_Beta, existence=Existence.many, permissions="create")
     assert caught.value.spell_id == spell_id
+    owner.conjure(dynamic=True, name="owner")
+    assert other.registered_spell_id(_Beta) == spell_id
+    with pytest.raises(SpellIdCollisionError):
+        other.bind(spell=_Beta, existence=Existence.many, permissions="create")
 
 
 @pytest.mark.parametrize("process_wide", [True, False], ids=["process_wide", "per_frame"])
@@ -72951,26 +72765,23 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_spell_id_col
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spell_id_integrity.py
-CONTENT SHA256: 3d16f6c8ad41a999eb030b1af46c7ada5be8c5ab6e41bff31a9cead7e455898a
+CONTENT SHA256: e103ee35b85f589a389e78ed85081eaa197a0585921701dae5b9ad2889c33a64
 SOURCE ENCODING: utf-8
 ================================================================================
 """
-Component test: `Spellbook._spell_id_integrity_checker` refuses a conjure whose
-owned spell_ids are already registered in the aetheric frame.
+Component test: a second Spellbook binding an object another Book of its uniqueness scope holds is refused at its
+bind (0.2.8327, GitHub #361; until then at its conjure, by `Spellbook._spell_id_integrity_checker`).
 
-WHY THIS EXISTS. `spell_id` is a SHA256 over the bind-time fingerprint and does
-NOT include the frame, so two Spellbooks binding the same target with the same
-bind parameters mint the SAME id. Uniqueness is a per-frame law, enforced at
-bind through `Aether._check_for_spell`. But a Spellbook's owned-id set only
-reaches the frame when its Conduit is constructed, so two books that both bind
-BEFORE either conjures are invisible to each other and both bind-time checks
-pass. That hole was reachable from the public API with four ordinary calls.
+WHY THIS EXISTS. `spell_id` is the SHA256 of the object's code and does NOT include the frame or the bind call, so
+two Spellbooks binding the same object mint the SAME id, and one object is one spell. Through 0.2.8326 a Book's
+owned ids reached the frame only when its Conduit was constructed, so two Books that both bound BEFORE either
+conjured were invisible to each other: both binds passed, and a preflight at the second conjure refused it. Every
+Book now claims its spell_ids in the spell-id registry as it binds, so the second bind is refused at once, before
+either conjures, and the conjure preflight is gone.
 
-SCOPE, post owner-ruling 2026-08-02: uniqueness is PROCESS-WIDE. Two frames
-binding the same class are BOTH refused - the fingerprint has no frame in it, so
-a second frame was never an escape, it was only a blind spot. Per-frame
-behaviour survives solely as an opt-out
-(`process_wide_unique_spell_ids = False`), covered in
+SCOPE, post owner-ruling 2026-08-02: uniqueness is PROCESS-WIDE. Two frames binding the same class are refused
+just the same - the code has no frame in it, so a second frame was never an escape. Per-frame behaviour survives
+solely as an opt-out (`process_wide_unique_spell_ids = False`), covered in
 tests/component/melder/aether/test_aether_component_process_wide_spell_id_regime.py.
 """
 
@@ -72980,7 +72791,9 @@ import pytest
 
 from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.bind.bind import Bind
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.custom_exceptions.spell_id_collision_error import SpellIdCollisionError
 
 
 class IntegrityTenantCache:
@@ -73030,101 +72843,67 @@ def _book(frame_name: str) -> Spellbook:
     return spellbook
 
 
-def test_component_conjure_refuses_duplicate_spell_id_in_same_frame() -> None:
+def test_component_second_book_is_refused_at_its_bind_in_the_same_frame() -> None:
     """
     Purpose:
-        Prove the pre-conjure integrity sweep catches the cross-Spellbook
-        collision that every bind-time check misses.
+        Prove the cross-Spellbook collision is refused where it happens - at the second Book's bind - in the window
+        no bind-time check used to see: neither Book conjured.
     Contract:
-        - Both books bind BEFORE either conjures, which is the ordinary usage
-          order and the exact window the bind-time check cannot see.
-        - The FIRST conjure succeeds and publishes its ids into the frame.
-        - The SECOND conjure is refused BEFORE its Conduit is constructed.
+        - Both books bind BEFORE either conjures, which is the ordinary usage order.
+        - The second bind raises SpellIdCollisionError naming the spell_id and registers nothing.
+        - Both Books conjure afterwards: the first with the object, the second without it.
     Returns:
         None.
     Raises:
-        AssertionError: If the second conjure is permitted.
+        AssertionError: If the second bind is permitted, or a conjure is refused.
     """
     book_a = _book("integrity-tenant")
     book_b = _book("integrity-tenant")
 
-    book_a.bind(spell=IntegrityTenantCache, existence="unique")
-    book_b.bind(spell=IntegrityTenantCache, existence="unique")
+    spell_id = book_a.bind(spell=IntegrityTenantCache, existence="unique")
+    with pytest.raises(SpellIdCollisionError) as excinfo:
+        book_b.bind(spell=IntegrityTenantCache, existence="unique")
 
-    conduit_a = book_a.conjure(name="integrity-conduit-a")
-    assert conduit_a is not None, "the first conjure must succeed"
-
-    with pytest.raises(RuntimeError) as excinfo:
-        book_b.conjure(name="integrity-conduit-b")
-
-    message = str(excinfo.value)
-    assert "Conjure refused" in message, (
-        f"refused for the wrong reason; got: {message}"
-    )
-    assert "integrity-tenant" in message, (
-        "the refusal should name the frame the collision occurred in"
-    )
-    assert book_b._conduit is None, (
-        "book_b must have NO conduit: the sweep runs before SpellbookCreationSystem, "
-        "so a refusal must not leave a half-built conduit behind"
-    )
+    assert excinfo.value.spell_id == spell_id
+    assert book_b.find_spell_by_spell_id(spell_id) is None
+    assert book_a.conjure(name="integrity-conduit-a") is not None
+    assert book_b.conjure(name="integrity-conduit-b") is not None
 
 
-def test_component_conjure_refuses_same_class_in_different_frames() -> None:
+def test_component_second_book_is_refused_at_its_bind_in_another_frame() -> None:
     """
     Purpose:
-        THE REGIME ITSELF. A spell_id is unique per PROCESS, so the same class
-        bound with the same parameters is refused in a SECOND frame just as it is
-        in the same frame.
+        THE REGIME ITSELF. A spell_id is unique per PROCESS, so the same class bound in a SECOND frame is refused
+        just as it is in the same frame, before either Book conjures.
 
     Contract:
-        - Identical fingerprints, therefore identical spell_ids. The frame is not
-          in the fingerprint and never was.
-        - The first conjure succeeds; the second is refused before its Conduit is
-          built.
-        - The refusal must NOT advise moving frames - under this regime that is
-          not an escape, and saying so sends the caller in a circle.
+        - Identical code, therefore identical spell_ids. The frame is not in the spell_id and never was.
+        - The refusal must NOT advise moving frames - under this regime that is not an escape, and saying so sends
+          the caller in a circle.
 
     History:
-        This was written as a NEGATIVE CONTROL asserting per-frame multi-tenancy
-        survived the integrity sweep. Owner ruling 2026-08-02 then made
-        uniqueness process-wide and deliberately retired that multi-tenancy, so
-        the control was asserting the retired law - the same defect as the six
-        frame-per-scope fixtures deleted under
-        EPIC-2026-08-02-process-wide-spell-id-uniqueness. Inverted, not deleted:
-        the cross-frame case is exactly what the regime exists to refuse.
-        Per-frame behaviour with the flag OFF is covered by
+        This was written as a NEGATIVE CONTROL asserting per-frame multi-tenancy survived the integrity sweep. Owner
+        ruling 2026-08-02 then made uniqueness process-wide, and the control was inverted: the cross-frame case is
+        exactly what the regime exists to refuse. Until 0.2.8327 the refusal came at the second Book's conjure; it
+        comes at its bind now (GitHub #361). Per-frame behaviour with the flag OFF is covered by
         `test_component_regime_off_restores_per_frame_isolation`.
 
     Returns:
         None.
     Raises:
-        AssertionError: If the second frame is allowed to conjure, or the refusal
-            recommends a frame move.
+        AssertionError: If the second frame's bind is allowed, or the refusal recommends a frame move.
     """
     book_a = _book("integrity-frame-a")
     book_b = _book("integrity-frame-b")
 
     book_a.bind(spell=IntegrityTenantCache, existence="unique")
-    book_b.bind(spell=IntegrityTenantCache, existence="unique")
-
-    conduit_a = book_a.conjure(name="integrity-a")
-    assert conduit_a is not None, "the first conjure must succeed"
-
-    with pytest.raises(RuntimeError) as excinfo:
-        book_b.conjure(name="integrity-b")
+    with pytest.raises(SpellIdCollisionError) as excinfo:
+        book_b.bind(spell=IntegrityTenantCache, existence="unique")
 
     message = str(excinfo.value)
-    assert "Conjure refused" in message, (
-        f"refused for the wrong reason; got: {message}"
-    )
-    assert "conjure into a different aetheric frame" not in message.lower(), (
-        "the refusal advises the one fix that cannot work here: the fingerprint "
-        "has no frame in it, so another frame mints the same id and the caller "
-        "is sent in a circle"
-    )
-    assert book_b._conduit is None, (
-        "a refusal must not leave a half-built conduit behind"
+    assert "different aetheric frame" not in message.lower(), (
+        "the refusal advises the one fix that cannot work here: the spell_id has no frame in it, so another frame "
+        "mints the same id and the caller is sent in a circle"
     )
 
 
@@ -73164,10 +72943,8 @@ def test_component_a_parked_spell_still_reserves_its_spell_id() -> None:
     # A SECOND book now binds the SAME staged class, so it mints the identical
     # spell_id (a spell_id is the class's code, whatever the bind call says,
     # since 0.2.8257) - which is parked, not active.
-    # REFUSED AT BIND, not at conjure: the parked id is already published to the
-    # frame by the owner's conjure above, so the bind-time check sees it. The
-    # conjure preflight only catches the pre-conjure window where neither book
-    # is visible to the other yet.
+    # REFUSED AT BIND: the owner claimed the parked id in the spell-id registry
+    # when it staged it (GitHub #361), conjured or not.
     intruder = _book("integrity-parked")
 
     with pytest.raises(RuntimeError) as excinfo:
@@ -73180,34 +72957,31 @@ def test_component_a_parked_spell_still_reserves_its_spell_id() -> None:
     )
 
 
-def test_component_refusal_names_the_spell_not_just_a_sha() -> None:
+def test_component_refusal_names_the_spell_id_and_the_remedies() -> None:
     """
     Purpose:
-        Prove the refusal is diagnosable. A bare SHA256 tells a caller nothing
-        about WHICH binding collided.
+        Prove the refusal is diagnosable. The caller of a refused bind holds the object it passed; the error names
+        the spell_id it collided on and says what to do.
     Contract:
-        - `_describe_colliding_spells` resolves each colliding id back to the
-          owned Spell and reports its name and binding signature.
-        - It runs on the FAILURE PATH ONLY, so a healthy conjure pays nothing.
+        - `SpellIdCollisionError.spell_id` is the id the object's code gives (`Bind.spell_id_inspector`).
+        - The message states the one-object-one-spell rule and the remedies (use the registered spell, or
+          `cleanup_spell` it and bind again).
     Returns:
         None.
     Raises:
-        AssertionError: If the message carries no human-readable identifier.
+        AssertionError: If the error carries no spell_id or no remedy.
     """
     book_a = _book("integrity-message")
     book_b = _book("integrity-message")
     book_a.bind(spell=IntegrityTenantCache, existence="unique")
-    book_b.bind(spell=IntegrityTenantCache, existence="unique")
 
-    book_a.conjure(name="integrity-message-a")
-    with pytest.raises(RuntimeError) as excinfo:
-        book_b.conjure(name="integrity-message-b")
+    with pytest.raises(SpellIdCollisionError) as excinfo:
+        book_b.bind(spell=IntegrityTenantCache, existence="unique")
 
+    assert excinfo.value.spell_id == Bind.spell_id_inspector(IntegrityTenantCache)
     message = str(excinfo.value)
-    assert IntegrityTenantCache.__name__.lower() in message.lower(), (
-        f"the refusal identifies no spell by name, only ids. Got:\n{message}"
-    )
-    assert "id=" in message, "the short id prefix should still be present"
+    assert "one object is one spell" in message
+    assert "cleanup_spell" in message
 
 
 def test_component_conjure_allows_distinct_classes_in_one_frame() -> None:
@@ -73218,7 +72992,7 @@ def test_component_conjure_allows_distinct_classes_in_one_frame() -> None:
     Contract:
         - Distinct classes produce distinct fingerprints and distinct ids.
         - This is the shape existing cluster/contract fixtures rely on; if it
-          fails, the sweep is too strict and the 3224-green sweep was luck.
+          fails, the registry refuses too much.
     Returns:
         None.
     Raises:
@@ -73236,6 +73010,326 @@ def test_component_conjure_allows_distinct_classes_in_one_frame() -> None:
     assert conduit_a is not None and conduit_b is not None
 ================================================================================
 END FILE: tests/component/melder/spellbook/test_spellbook_component_spell_id_integrity.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spell_id_registry.py
+CONTENT SHA256: 6af2a5da3cf7dd4f503a2c80e57b3d3d7973107b4f0f3e5f6f91d52283f6d410
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: one registry owns spell-id ownership, and a bind registers in one atomic step (0.2.8327, GitHub #361 under
+epic #359, patch spell_id_registry_2026_12_09).
+
+A spell_id belongs to one Spellbook in its uniqueness scope - the process under process-wide unique spell ids (the
+default), the frame under per-frame ones. Every Book claims the id in its frame's `SpellIdRegistry` when it binds,
+before conjure too, so a second Book binding the same object is refused at that bind (`ensure_bound` answers it as
+found), whatever the timing; the id is released when the Book gives it up. Through 0.2.8326 a Book's ids reached the
+frame only at its conjure, and two Books racing one object could both own it (#359). Real Spellbooks and frames
+throughout; nothing is mocked.
+"""
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from typing import Callable, Iterator, List, Optional, Tuple, Union
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_configuration import AetherConfiguration
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.bind.bind import Bind
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.custom_exceptions.spell_id_collision_error import SpellIdCollisionError
+from tests._frame_posture_test_support import apply_dynamic_defaults_for_spellbook_configuration
+
+Outcome = Union[str, Tuple[str, bool], SpellIdCollisionError]
+
+
+class _Held:
+    """A target one Book holds and another Book asks for."""
+
+
+class _Tenant:
+    """A target bound in two frames."""
+
+
+class _Released:
+    """A target released by one Book and bound by another."""
+
+
+class _Slotted:
+    """A target bound at an address another spell already holds, so its bind is refused after the guard."""
+
+
+class _Occupant:
+    """The spell holding the address `_Slotted` asks for."""
+
+
+class _Moved:
+    """A target whose ownership is transferred between two Books."""
+
+
+class _Seen:
+    """A target one Book holds before conjure, seen by another Book's questions."""
+
+
+@pytest.fixture(autouse=True)
+def isolated_aether() -> Iterator[None]:
+    """
+    Give each test a fresh Aether singleton, so frames, registries and the spell-id regime never leak.
+
+    Yields:
+        None: Control returns to the test between the two resets.
+    """
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+    yield
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+def _set_regime(process_wide: bool) -> None:
+    """
+    Install the spell-id regime before any frame exists; the first frame seals it.
+
+    Args:
+        process_wide: True for process-wide unique spell ids, False for per-frame ones.
+    """
+    configuration = AetherConfiguration().with_defaults()
+    configuration.set_process_wide_unique_spell_ids(process_wide)
+    Spellbook._aether._configuration = configuration
+
+
+def _book(frame: str = "default") -> Spellbook:
+    """
+    A dynamic-posture Spellbook of `frame` with one phase worker (dynamic, so it binds after conjure).
+
+    Args:
+        frame: The aetheric frame the Book belongs to.
+
+    Returns:
+        Spellbook: The new, unconjured Book.
+    """
+    configuration = SpellbookConfiguration(frame)
+    apply_dynamic_defaults_for_spellbook_configuration(configuration)
+    configuration.set_property("phase_scheduler_workers_per_spellbook", 1)
+    return Spellbook(aetheric_frame=frame, configuration=configuration)
+
+
+def _fresh_class(name: str) -> type:
+    """
+    A class no other test binds, so its spell_id is new to the registry.
+
+    Args:
+        name: The class name, part of its spell_id.
+
+    Returns:
+        type: The class.
+    """
+    return type(name, (), {"__doc__": f"Raced target {name}.", "marker": name})
+
+
+def _race(calls: List[Callable[[], Union[str, Tuple[str, bool]]]]) -> List[Outcome]:
+    """
+    Run the calls at once on their own threads, released together by a barrier.
+
+    Args:
+        calls: One zero-argument call per thread.
+
+    Returns:
+        List[Outcome]: Each call's return value, or the `SpellIdCollisionError` it raised, in call order. Any other
+            error re-raises in the test thread.
+    """
+    barrier = threading.Barrier(len(calls))
+
+    def run(call: Callable[[], Union[str, Tuple[str, bool]]]) -> Outcome:
+        """
+        Wait for every thread, then make the call.
+
+        Args:
+            call: The call to make.
+
+        Returns:
+            Outcome: The call's return value, or the collision it was refused with.
+        """
+        barrier.wait(timeout=30)
+        try:
+            return call()
+        except SpellIdCollisionError as refused:
+            return refused
+
+    with ThreadPoolExecutor(max_workers=len(calls)) as pool:
+        futures = [pool.submit(run, call) for call in calls]
+        return [future.result(timeout=90) for future in futures]
+
+
+def test_a_second_book_is_refused_an_object_another_book_holds_before_conjure() -> None:
+    """Neither Book conjured: the second bind of one object is refused at once, naming its spell_id."""
+    holder = _book()
+    other = _book()
+    spell_id = holder.bind(spell=_Held, existence=Existence.many, permissions="create")
+    with pytest.raises(SpellIdCollisionError) as refused:
+        other.bind(spell=_Held, existence=Existence.many, permissions="create")
+    assert refused.value.spell_id == spell_id
+    assert other.find_spell_by_spell_id(spell_id) is None
+    assert holder.find_spell_by_spell_id(spell_id) is not None
+    assert holder._aetheric_frame.spell_id_registry.owner_of(spell_id) is holder
+
+
+def test_process_wide_ids_refuse_a_book_of_another_frame_before_conjure() -> None:
+    """Under process-wide spell ids a Book of another frame is refused too, with neither Book conjured."""
+    _set_regime(process_wide=True)
+    holder = _book("tenant_a")
+    other = _book("tenant_b")
+    spell_id = holder.bind(spell=_Tenant, existence=Existence.many, permissions="create")
+    with pytest.raises(SpellIdCollisionError):
+        other.bind(spell=_Tenant, existence=Existence.many, permissions="create")
+    assert other._aetheric_frame.spell_id_registry.owner_of(spell_id) is holder
+
+
+def test_per_frame_ids_let_two_frames_own_one_object_and_still_refuse_within_a_frame() -> None:
+    """Under per-frame spell ids Books of two frames each own the object; a second Book of one frame is refused."""
+    _set_regime(process_wide=False)
+    first = _book("tenant_a")
+    second = _book("tenant_b")
+    same_frame = _book("tenant_a")
+    spell_id = first.bind(spell=_Tenant, existence=Existence.many, permissions="create")
+    assert second.bind(spell=_Tenant, existence=Existence.many, permissions="create") == spell_id
+    with pytest.raises(SpellIdCollisionError):
+        same_frame.bind(spell=_Tenant, existence=Existence.many, permissions="create")
+    assert first._aetheric_frame.spell_id_registry.owner_of(spell_id) is first
+    assert second._aetheric_frame.spell_id_registry.owner_of(spell_id) is second
+
+
+@pytest.mark.parametrize("process_wide", [True, False], ids=["process_wide", "per_frame"])
+def test_each_frame_takes_the_aethers_registry_or_its_own_by_regime(process_wide: bool) -> None:
+    """Process-wide ids: every frame shares the Aether's registry. Per-frame ids: each frame owns a registry."""
+    _set_regime(process_wide)
+    first = _book("tenant_a")._aetheric_frame.spell_id_registry
+    second = _book("tenant_b")._aetheric_frame.spell_id_registry
+    shared = Spellbook._aether._spell_id_registry
+    if process_wide:
+        assert first is shared and second is shared
+    else:
+        assert first is not second and shared not in (first, second)
+
+
+@pytest.mark.parametrize(
+    ("frames", "conjured"),
+    [(("default", "default"), False), (("default", "default"), True), (("tenant_a", "tenant_b"), True)],
+    ids=["one_frame_before_conjure", "one_frame_after_conjure", "two_frames_process_wide"],
+)
+def test_racing_books_never_both_own_one_spell_id(frames: Tuple[str, str], conjured: bool) -> None:
+    """Two Books bind one fresh object at the same moment, 25 times: each time one binds and the other is refused."""
+    books = [_book(frame) for frame in frames]
+    if conjured:
+        for number, book in enumerate(books):
+            book.conjure(dynamic=True, name=f"racer_{number}")
+    for round_number in range(25):
+        target = _fresh_class(f"_RacedBind{round_number}")
+        outcomes = _race([
+            lambda book=book: book.bind(spell=target, existence=Existence.many, permissions="create")
+            for book in books
+        ])
+        bound = [outcome for outcome in outcomes if isinstance(outcome, str)]
+        refused = [outcome for outcome in outcomes if isinstance(outcome, SpellIdCollisionError)]
+        assert (len(bound), len(refused)) == (1, 1), outcomes
+        winner = books[outcomes.index(bound[0])]
+        assert books[0]._aetheric_frame.spell_id_registry.owner_of(bound[0]) is winner
+        assert sum(1 for book in books if book.find_spell_by_spell_id(bound[0]) is not None) == 1
+
+
+@pytest.mark.parametrize("conjured", [False, True], ids=["before_conjure", "after_conjure"])
+def test_ensure_bound_across_books_binds_once_and_never_raises(conjured: bool) -> None:
+    """Two Books ensure one fresh object at once, 25 times: one binds, the other finds it, neither raises."""
+    books = [_book(), _book()]
+    if conjured:
+        for number, book in enumerate(books):
+            book.conjure(dynamic=True, name=f"ensurer_{number}")
+    for round_number in range(25):
+        target = _fresh_class(f"_RacedEnsure{round_number}")
+        outcomes = _race([
+            lambda book=book: book.ensure_bound(spell=target, existence=Existence.many, permissions="create")
+            for book in books
+        ])
+        assert all(isinstance(outcome, tuple) for outcome in outcomes), outcomes
+        assert {outcome[0] for outcome in outcomes} == {Bind.spell_id_inspector(target)}
+        assert sorted(outcome[1] for outcome in outcomes) == [False, True]
+
+
+def test_a_cleaned_book_releases_every_spell_id_it_held() -> None:
+    """Once the holding Book is cleaned up, another Book binds the object it was refused."""
+    holder = _book()
+    other = _book()
+    spell_id = holder.bind(spell=_Released, existence=Existence.many, permissions="create")
+    with pytest.raises(SpellIdCollisionError):
+        other.bind(spell=_Released, existence=Existence.many, permissions="create")
+    holder.cleanup()
+    assert other.bind(spell=_Released, existence=Existence.many, permissions="create") == spell_id
+    assert other._aetheric_frame.spell_id_registry.owner_of(spell_id) is other
+
+
+def test_cleanup_spell_releases_the_spell_id_for_another_book() -> None:
+    """After the holder retires the spell with `cleanup_spell`, a conjured Book of the frame binds the object."""
+    holder = _book()
+    other = _book()
+    spell_id = holder.bind(spell=_Released, existence=Existence.many, permissions="create")
+    holder.conjure(dynamic=True, name="holder")
+    other.conjure(dynamic=True, name="other")
+    holder.cleanup_spell(spell=holder.find_spell_by_spell_id(spell_id))
+    assert holder._aetheric_frame.spell_id_registry.owner_of(spell_id) is None
+    assert other.bind(spell=_Released, existence=Existence.many, permissions="create") == spell_id
+
+
+def test_a_bind_refused_after_its_claim_leaves_the_object_free() -> None:
+    """
+    A bind refused at its address claim, after the spell-id claim, releases that claim: the object binds elsewhere.
+    """
+    occupant_book = _book()
+    refused_book = _book()
+    occupant_book.bind(
+        spell=_Occupant, existence=Existence.many, permissions="create", spellframe="slot", binding_name="a",
+    )
+    with pytest.raises(RuntimeError):
+        refused_book.bind(
+            spell=_Slotted, existence=Existence.many, permissions="create", spellframe="slot", binding_name="a",
+        )
+    spell_id = Bind.spell_id_inspector(_Slotted)
+    assert refused_book._aetheric_frame.spell_id_registry.owner_of(spell_id) is None
+    assert refused_book.bind(spell=_Slotted, existence=Existence.many, permissions="create") == spell_id
+
+
+def test_a_transfer_moves_the_registry_entry_to_the_target_book() -> None:
+    """After `transfer_spell_ownership` the target Book owns the spell_id, and a third Book is still refused."""
+    owner_book = _book()
+    target_book = _book()
+    spell_id = owner_book.bind(spell=_Moved, existence=Existence.unique, permissions="create")
+    owner = owner_book.conjure(dynamic=True, name="owner")
+    target = target_book.conjure(dynamic=True, name="target")
+    owner.transfer_spell_ownership(spell=spell_id, target_conduit=target)
+    registry = owner_book._aetheric_frame.spell_id_registry
+    assert registry.owner_of(spell_id) is target_book
+    with pytest.raises(SpellIdCollisionError):
+        _book().bind(spell=_Moved, existence=Existence.unique, permissions="create")
+
+
+def test_another_books_questions_see_a_registration_made_before_conjure() -> None:
+    """`check_if_bound`, `registered_spell_id` and `inspect_spell` of another Book see an unconjured Book's spell."""
+    holder = _book()
+    other = _book()
+    spell_id = holder.bind(spell=_Seen, existence=Existence.many, permissions="create")
+    assert other.check_if_bound(_Seen) is True
+    assert other.registered_spell_id(_Seen) == spell_id
+    found: Optional[str] = other.inspect_spell(_Seen)
+    assert found == spell_id
+    assert other.ensure_bound(spell=_Seen, existence=Existence.many, permissions="create") == (spell_id, False)
+================================================================================
+END FILE: tests/component/melder/spellbook/test_spellbook_component_spell_id_registry.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spell_identity.py
@@ -119020,7 +119114,7 @@ END FILE: tests/integration/melder/aether/test_aether_integration_devops.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/aether/test_aether_integration_error_paths.py
-CONTENT SHA256: ae75f3fbfe2cc4b006a1e42aad04e3f65222071da4c6fceb7dca9e466405f361
+CONTENT SHA256: 92cf7fbc446a5731eb1917848fa4d0ddc2a16f51b0be59e318aada3a3284c061
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -119161,10 +119255,11 @@ def test_aether_conduit_cloud_register_unregister_missing_frame_raises() -> None
     assert not hasattr(aether, "_unregister_conduit_cloud")
 
 
-def test_aether_get_all_spell_ids_missing_frame_raises() -> None:
+def test_aether_check_for_spell_missing_frame_raises() -> None:
     """
     Purpose:
-        Validate _get_all_spell_ids rejects missing frames.
+        Validate _check_for_spell rejects missing frames (its whole-set twin `_get_all_spell_ids` left with the
+        conjure preflight, 0.2.8327, GitHub #361).
     Contract:
         - ValueError is raised when the frame is missing.
     Returns:
@@ -119174,7 +119269,7 @@ def test_aether_get_all_spell_ids_missing_frame_raises() -> None:
     """
     aether = Aether()
     with pytest.raises(ValueError, match="does not exist"):
-        aether._get_all_spell_ids("missing-frame")
+        aether._check_for_spell("spell-id", "missing-frame")
 
 
 def test_aether_add_spells_to_aether_rejects_invalid_type() -> None:
@@ -119803,7 +119898,7 @@ END FILE: tests/integration/melder/aether/test_aether_integration_frame_cleanup.
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/aether/test_aether_integration_frames.py
-CONTENT SHA256: a594aed3dab14ee95d2fe61a7ad4f9c7a98f606afa1c02445af1f84358c4e98b
+CONTENT SHA256: f956a575a2469fc87fd521a8e7d7074e6084e2e91c5c57e2211f86d0a9c7d62f
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -119989,18 +120084,19 @@ def test_aether_conduit_cloud_isolated_by_frame() -> None:
         conduit_a.permanent_cleanup()
 
 
-def test_aetheric_frame_selected_spell_registry_tracks_bound_spells() -> None:
+def test_aetheric_frame_spell_id_registry_tracks_bound_spells() -> None:
     """
     Purpose:
-        Validate AethericFrame version registry tracks bound spell versions.
+        Validate the frame's spell-id registry and index registry track bound spell versions.
     Contract:
-        - has_spell returns True for bound spell ids.
-        - spells_in_index includes bound spell ids.
-        - find_index_for_spell resolves the SpellIndex lineage.
+        - The spell-id registry names the binding Book the owner of each bound id from its bind, before conjure
+          (0.2.8327, GitHub #361; the frame's `has_spell` and `spells_in_index`, which saw them only after conjure,
+          are retired).
+        - find_index_for_spell resolves the SpellIndex lineage once the Book is conjured.
     Returns:
         None.
     Raises:
-        AssertionError: If version registry does not reflect bound spells.
+        AssertionError: If the registries do not reflect bound spells.
     """
     aether = Aether()
     frame_name = "frame-versions"
@@ -120020,14 +120116,12 @@ def test_aetheric_frame_selected_spell_registry_tracks_bound_spells() -> None:
         existence=Existence.unique,
         permissions="create",
     )
+    registry = frame.spell_id_registry
+    assert registry.owner_of(service_id) is spellbook
+    assert registry.owner_of(config_id) is spellbook
     conduit = spellbook.conjure(name="root")
     try:
-        # Version cache is maintained per-conduit during conjure; no manual refresh.
-        assert frame.has_spell(service_id) is True
-        assert frame.has_spell(config_id) is True
-        all_versions = frame.spells_in_index()
-        assert service_id in all_versions
-        assert config_id in all_versions
+        assert registry.owner_of(service_id) is spellbook
         spell_index = frame.find_index_for_spell(service_id)
         assert spell_index is not None
         assert spell_index.selected_spell_id == service_id
@@ -120153,14 +120247,14 @@ def test_aether_managers_are_scoped_by_frame() -> None:
 def test_aether_spell_ids_drop_after_conduit_cleanup() -> None:
     """
     Purpose:
-        Validate Aether version registry reflects conduit cleanup.
+        Validate the Aether's spell-id check reflects the root's teardown.
     Contract:
-        - Bound spell ids appear in Aether version queries.
-        - Cleanup removes those spell ids from the frame registry.
+        - Bound spell ids are registered from their bind (`_check_for_spell`), conjured or not.
+        - The root's teardown cleans its Book, which releases every id it owned.
     Returns:
         None.
     Raises:
-        AssertionError: If Aether version registry is stale after cleanup.
+        AssertionError: If the spell-id check is stale after cleanup.
     """
     aether = Aether()
     frame_name = "frame-spell-versions"
@@ -120178,22 +120272,22 @@ def test_aether_spell_ids_drop_after_conduit_cleanup() -> None:
         existence=Existence.unique,
         permissions="create",
     )
+    assert aether._check_for_spell(service_id, frame_name) is True
     conduit = spellbook.conjure(name="root")
-
-    versions = aether._get_all_spell_ids(frame_name)
-    assert service_id in versions
-    assert config_id in versions
+    assert aether._check_for_spell(service_id, frame_name) is True
+    assert aether._check_for_spell(config_id, frame_name) is True
 
     conduit.permanent_cleanup()
 
     assert frame_name in aether._aetheric_frames
-    assert aether._get_all_spell_ids(frame_name) == set()
+    assert aether._check_for_spell(service_id, frame_name) is False
+    assert aether._check_for_spell(config_id, frame_name) is False
 
     aether._ensure_frame(frame_name).cleanup()
 
     assert frame_name not in aether._aetheric_frames
     with pytest.raises(ValueError, match="does not exist"):
-        aether._get_all_spell_ids(frame_name)
+        aether._check_for_spell(service_id, frame_name)
 ================================================================================
 END FILE: tests/integration/melder/aether/test_aether_integration_frames.py
 ================================================================================
@@ -120354,7 +120448,7 @@ END FILE: tests/integration/melder/aether/test_aether_integration_nexus_passive_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/aether/test_aether_integration_registry_ops.py
-CONTENT SHA256: c99e3961f1046c5956e888143d11d4fcf4469401d8a7082cfbf835534fa1e58e
+CONTENT SHA256: 54bcfc7902fc433497551792a5dea6b82a563230bb35dd397fa1c727eb4be7c0
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -120603,14 +120697,16 @@ def test_aether_rejects_duplicate_root_conduit_names_per_frame() -> None:
 def test_aether_remove_single_spell_index_updates_registry() -> None:
     """
     Purpose:
-        Validate removal of a single SpellIndex updates the version registry.
+        Validate removal of a single SpellIndex updates the frame's index registry and leaves ownership alone.
     Contract:
         - _check_for_spell finds both spell ids before removal.
-        - After removal, the removed spell id is no longer found.
+        - After removal, the frame's index registry no longer finds the removed index, while the spell_id stays
+          registered: the Book still owns the version, and `_check_for_spell` answers ownership from the spell-id
+          registry (0.2.8327, GitHub #361; until then it answered from the index registry and returned the index).
     Returns:
         None.
     Raises:
-        AssertionError: If the version registry is stale after removal.
+        AssertionError: If the index registry is stale after removal, or ownership changed.
     """
     frame_name = "frame-remove-index"
     spellbook = Spellbook(
@@ -120631,16 +120727,18 @@ def test_aether_remove_single_spell_index_updates_registry() -> None:
         )
     aether = Aether()
     try:
-        assert aether._check_for_spell(service_id, frame_name) is not None
-        assert aether._check_for_spell(config_id, frame_name) is not None
+        assert aether._check_for_spell(service_id, frame_name) is True
+        assert aether._check_for_spell(config_id, frame_name) is True
 
         config_index = next(
             idx for idx in spellbook._spells.keys() if idx.selected_spell_id == config_id
         )
         aether._remove_single_spell_index(conduit.id, config_index, frame_name)
 
-        assert aether._check_for_spell(config_id, frame_name) is None
-        assert aether._check_for_spell(service_id, frame_name) is not None
+        frame = aether.get_frame(frame_name)
+        assert frame.find_index_for_spell(config_id) is None
+        assert frame.find_index_for_spell(service_id) is not None
+        assert aether._check_for_spell(config_id, frame_name) is True
     finally:
         conduit.cleanup()
         spellbook.cleanup()
@@ -120662,21 +120760,21 @@ def test_aether_check_for_spell_missing_frame_raises() -> None:
         aether._check_for_spell("spell-id", "missing-frame")
 
 
-def test_aether_get_all_spell_ids_empty_frame() -> None:
+def test_aether_check_for_spell_empty_frame() -> None:
     """
     Purpose:
-        Validate _get_all_spell_ids returns empty set for new frames.
+        Validate a new frame registers no spell id (`_get_all_spell_ids`, which listed them, is retired with the
+        conjure preflight, 0.2.8327, GitHub #361).
     Contract:
-        - New frames have no spell versions.
+        - New frames report no spell id as registered.
     Returns:
         None.
     Raises:
-        AssertionError: If new frames report non-empty versions.
+        AssertionError: If a new frame reports a registered id.
     """
     aether = Aether()
     aether._ensure_frame("empty-frame")
-    versions = aether._get_all_spell_ids("empty-frame")
-    assert versions == set()
+    assert aether._check_for_spell("spell-id", "empty-frame") is False
 
 
 def test_aether_revalidate_dirty_roots_calls_change_control() -> None:
@@ -136943,7 +137041,7 @@ END FILE: tests/integration/melder/conduit/test_conduit_integration_many_child_b
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/conduit/test_conduit_integration_notch_revalidation.py
-CONTENT SHA256: 1a9e075ae56416d4d75e5efa38352a33d28c6d85e7106cd7616dae30d53f175f
+CONTENT SHA256: ba0d84518087750c40d9d77ed5b9634c7956a5fcd147c7e0f138fe663e59f0b2
 SOURCE ENCODING: utf-8
 ================================================================================
 """Integration regressions for contract_recheck_on_notch_2026_10_16: rule 2 and D2 (melder_1, 2026-10-16).
@@ -137485,7 +137583,13 @@ def _chain(frame: str, *, by_class: bool = False) -> Tuple[Spellbook, Conduit, S
         p_cls, q_cls = PChain, QChain
     book.bind(spell=p_cls, existence=Existence.many, permissions="create")
     book.bind(spell=q_cls, existence=Existence.many, permissions="create")
-    root = book.conjure(dynamic=True, name="root")
+    try:
+        root = book.conjure(dynamic=True, name="root")
+    except SpellbookValidationError:
+        # A refused conjure leaves the Book holding what it bound; its cleanup gives the objects up, so a later
+        # Book can bind them (one object is one spell, claimed at bind - GitHub #361).
+        book.cleanup()
+        raise
     return book, root, book.find_spell_by_spell_id(dep_id).spell_index, p_cls, q_cls
 
 
@@ -162056,7 +162160,7 @@ END FILE: tests/integration/melder/spellbook/test_provider_artifact_ownership.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_separated_version_is_known_to_its_frame_integration.py
-CONTENT SHA256: 15e21c874b7a0b5301bf6239578d388b23cd492b5f7682e665eb75f56017347a
+CONTENT SHA256: 1821739573e93b9e835f329eac562dd243466a74598824f185dd483e8a49fc02
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -162425,7 +162529,8 @@ def test_a_separated_version_is_registered_under_its_root_until_the_root_is_torn
     Contract:
         - While the lender lives the frame finds French's index under the lender.
         - After the lender's teardown (another root keeps the frame alive) the frame finds neither French's index nor
-          a conduit for it, holds no entry for French's spell_id, and a new Book of the frame may bind French.
+          a conduit for it, the spell-id registry holds no owner for French's spell_id (the lender's Book released
+          it at its teardown - GitHub #361), and a new Book of the frame may bind French.
     """
     with _lender("root_teardown") as world:
         world.peer("keeper")
@@ -162440,7 +162545,7 @@ def test_a_separated_version_is_registered_under_its_root_until_the_root_is_torn
         assert not frame.cleaned
         assert frame.find_index_for_spell(french_id) is None
         assert frame.find_conduit_id_for_spell(french_id) is None
-        assert not frame.has_spell(french_id)
+        assert frame.spell_id_registry.owner_of(french_id) is None
         assert _bind_french(_book("root_teardown")) == french_id
 
 
@@ -163629,7 +163734,7 @@ END FILE: tests/integration/melder/spellbook/test_spellbook_integration_conjure_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_spellbook_integration_core.py
-CONTENT SHA256: 9e5d730d27dc6db8e021d828a13e8d2a671b78894e4044f3f6747a937d53caac
+CONTENT SHA256: 976a8ee0a7f89aacd1e531e3cb56562a1104234fa595057fdb7e11e7cddcfd5b
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -163873,8 +163978,9 @@ def test_spellbook_integration_conjure_registers_spell_ids_and_cleanup_clears_re
         Validate conjure registers spell versions into the Aether registry and cleanup clears them.
     Contract:
         - Conduit registration inserts SpellIndex entries into the frame spell registry.
-        - The frame version registry contains the bound spell's spell_id.
-        - Conduit cleanup removes the spell_id from the frame registry.
+        - The frame's spell-id registry names the Book the owner of the bound spell's spell_id (from its bind,
+          0.2.8327, GitHub #361).
+        - Conduit cleanup releases the spell_id: the Book's teardown gives it up.
     Returns:
         None.
     Raises:
@@ -163899,13 +164005,13 @@ def test_spellbook_integration_conjure_registers_spell_ids_and_cleanup_clears_re
         registry = frame_obj._spell_registry
         assert conduit_id in registry
         assert registry[conduit_id] == spell_indices
-        assert frame_obj.has_spell(spell_id) is True
+        assert frame_obj.spell_id_registry.owner_of(spell_id) is spellbook
     finally:
         conduit.permanent_cleanup()
 
     assert frame in Spellbook._aether._aetheric_frames
     frame_obj = Spellbook._aether._aetheric_frames[frame]
-    assert frame_obj.has_spell(spell_id) is False
+    assert frame_obj.spell_id_registry.owner_of(spell_id) is None
 
     Spellbook._aether._ensure_frame(frame).cleanup()
 
@@ -209955,7 +210061,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_permission_policy_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership.py
-CONTENT SHA256: 1a9694d64ac7ebcbc9da91952d197ad13bdc74cf25e4c8855f240303e3af31b8
+CONTENT SHA256: bc51e0a27f3ec4547fd7d9ad779c575f88be49d03af0155d3042d260b5f94b9f
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -209974,6 +210080,7 @@ from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity imp
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import SpellStateChangeReason
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
+from melder.aether.aetheric_frame.spell_id_registry import SpellIdRegistry
 from melder.aether.spellbook.bind.spell_index import SpellIndex
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
@@ -210699,12 +210806,15 @@ class FakeSpellbook:
         states_system: FakeSpellStatesSystem,
         *,
         aether: Optional[FakeAether] = None,
+        spell_id_registry: Optional[SpellIdRegistry] = None,
     ) -> None:
         """
         Initialize spellbook storage and state system reference.
 
         Args:
             states_system: Spell state system backing the book.
+            aether: The fake Aether the book reads, when the test needs one.
+            spell_id_registry: The registry the environment's Books share; a new one when None.
         """
         self._lock = threading.RLock()
         self._spells: Dict[SpellIndex, Any] = {}
@@ -210715,6 +210825,12 @@ class FakeSpellbook:
         self._contracted_spells: Dict[str, Dict[SpellIndex, Any]] = {}
         self._spell_system_states = states_system
         self._spell_id_pool: Dict[str, SpellIndex] = {}
+        # Owned ids and the spell-id registry they are claimed in, as the real Book keeps them (GitHub #361). The
+        # Books of one environment share one registry, as the Books of one frame do.
+        self._spell_ids: Set[str] = set()
+        self._spell_id_registry: SpellIdRegistry = (
+            spell_id_registry if spell_id_registry is not None else SpellIdRegistry()
+        )
         self._risk_register_calls: List[Dict[str, Any]] = []
         self._risk_unregister_calls: List[Dict[str, Any]] = []
         self._nexus_publish_enabled: bool = True
@@ -210748,6 +210864,20 @@ class FakeSpellbook:
         """
         self._risk_unregister_calls.append({"conduit_id": conduit_id, "spell": spell_obj})
 
+    def _own_spell_id(self, spell_id: str) -> None:
+        """
+        Claim `spell_id` for this Book and record it as owned, as a real bind does (GitHub #361).
+
+        Args:
+            spell_id: The id the environment places in this Book.
+
+        Raises:
+            AssertionError: If another Book of the environment already holds the id.
+        """
+        holder = self._spell_id_registry.claim(spell_id, self)
+        assert holder is None or holder is self, f"spell_id {spell_id} is already another Book's"
+        self._spell_ids.add(spell_id)
+
     def _unregister_owned_spell_id(self, spell_id: str, spell_obj: Any) -> None:
         """
         Remove owned spell_id mappings for the given spell.
@@ -210767,6 +210897,10 @@ class FakeSpellbook:
         if existing_pool is not None and existing_pool is not spell_obj:
             raise RuntimeError(f"spell_id_pool mapped to a different spell (spell_id={spell_id}).")
         self._spell_id_pool.pop(spell_id, None)
+        # As the real Book (GitHub #361): the id leaves the owned-id set and the spell-id registry; a transfer moved
+        # the registry entry to its target first, so the release finds another holder and leaves it.
+        self._spell_ids.discard(spell_id)
+        self._spell_id_registry.release(spell_id, self)
 
     def _publish_spell_record_to_nexus(self, spell_obj: Any) -> None:
         """
@@ -211164,9 +211298,10 @@ def build_environment(
     FakeConduit._aether = aether
 
     states_system = FakeSpellStatesSystem()
-    source_book = FakeSpellbook(states_system, aether=aether)
-    target_book = FakeSpellbook(states_system, aether=aether)
-    peer_book = FakeSpellbook(states_system, aether=aether)
+    spell_id_registry = SpellIdRegistry()
+    source_book = FakeSpellbook(states_system, aether=aether, spell_id_registry=spell_id_registry)
+    target_book = FakeSpellbook(states_system, aether=aether, spell_id_registry=spell_id_registry)
+    peer_book = FakeSpellbook(states_system, aether=aether, spell_id_registry=spell_id_registry)
 
     source_creations_obj = FakeCreations(source_creations)
     target_creations_obj = FakeCreations(target_creations)
@@ -211214,6 +211349,7 @@ def build_environment(
     source_book._spells[spell_index] = spell_obj
     source_book._lookup_spells[spell_obj._key] = spell_index
     source_book._spells_by_id[spell_index.selected_spell_id] = spell_obj
+    source_book._own_spell_id(spell_index.selected_spell_id)
 
     frame._spell_registry[SOURCE_ID] = {spell_index}
     frame._spell_registry[TARGET_ID] = set()
@@ -211235,6 +211371,7 @@ def build_environment(
             source_book._spells[dep_index] = dep_spell
             source_book._lookup_spells[dep_spell._key] = dep_index
             source_book._spells_by_id[dep_index.selected_spell_id] = dep_spell
+            source_book._own_spell_id(dep_index.selected_spell_id)
             dependency_spells[dep_id] = dep_spell
 
     if dependencies and target_has_deps:
@@ -211279,6 +211416,7 @@ def build_environment(
     return SimpleNamespace(
         aether=aether,
         frame=frame,
+        spell_id_registry=spell_id_registry,
         change_control_manager=change_control_manager,
         incident_manager=incident_manager,
         states_system=states_system,
@@ -214469,7 +214607,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_o
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_contracts.py
-CONTENT SHA256: 80370987657cbdcfa8f5e5350c1057ecc89362e85bc40e34304aa7c0c134b08e
+CONTENT SHA256: d4765b35d113afd03a9d6886773b933f3a0bafa278777383e63820650f7e4c14
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -214488,6 +214626,7 @@ from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity imp
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import SpellStateChangeReason
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
+from melder.aether.aetheric_frame.spell_id_registry import SpellIdRegistry
 from melder.aether.spellbook.bind.spell_index import SpellIndex
 from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
     SpellCompilerArtifact,
@@ -215177,12 +215316,15 @@ class FakeSpellbook:
         states_system: FakeSpellStatesSystem,
         *,
         aether: Optional[FakeAether] = None,
+        spell_id_registry: Optional[SpellIdRegistry] = None,
     ) -> None:
         """
         Initialize spell storage and the state system link.
 
         Args:
             states_system: Spell state system used by transfers.
+            aether: The fake Aether the book reads, when the test needs one.
+            spell_id_registry: The registry the environment's Books share; a new one when None.
         """
         self._lock = threading.RLock()
         self._spells: Dict[SpellIndex, Any] = {}
@@ -215194,6 +215336,12 @@ class FakeSpellbook:
         self._contracted_spells: Dict[str, Dict[SpellIndex, Any]] = {}
         self._contracted_spells_by_id: Dict[str, Any] = {}
         self._spell_id_pool: Dict[str, SpellIndex] = {}
+        # Owned ids and the spell-id registry they are claimed in, as the real Book keeps them (GitHub #361). The
+        # Books of one environment share one registry, as the Books of one frame do.
+        self._spell_ids: Set[str] = set()
+        self._spell_id_registry: SpellIdRegistry = (
+            spell_id_registry if spell_id_registry is not None else SpellIdRegistry()
+        )
         self._risk_register_calls: List[Dict[str, Any]] = []
         self._risk_unregister_calls: List[Dict[str, Any]] = []
         self._nexus_publish_enabled: bool = True
@@ -215237,6 +215385,20 @@ class FakeSpellbook:
         """
         self._nexus_publish_calls.append(spell_obj)
 
+    def _own_spell_id(self, spell_id: str) -> None:
+        """
+        Claim `spell_id` for this Book and record it as owned, as a real bind does (GitHub #361).
+
+        Args:
+            spell_id: The id the environment places in this Book.
+
+        Raises:
+            AssertionError: If another Book of the environment already holds the id.
+        """
+        holder = self._spell_id_registry.claim(spell_id, self)
+        assert holder is None or holder is self, f"spell_id {spell_id} is already another Book's"
+        self._spell_ids.add(spell_id)
+
     def _unregister_owned_spell_id(self, spell_id: str, spell_obj: Any) -> None:
         """
         Remove owned spell_id mappings for the given spell.
@@ -215256,6 +215418,10 @@ class FakeSpellbook:
         if existing_pool is not None and existing_pool is not spell_obj:
             raise RuntimeError(f"spell_id_pool mapped to a different spell (spell_id={spell_id}).")
         self._spell_id_pool.pop(spell_id, None)
+        # As the real Book (GitHub #361): the id leaves the owned-id set and the spell-id registry; a transfer moved
+        # the registry entry to its target first, so the release finds another holder and leaves it.
+        self._spell_ids.discard(spell_id)
+        self._spell_id_registry.release(spell_id, self)
 
     def _resolve_system_caching_enabled(self) -> bool:
         """
@@ -215629,9 +215795,10 @@ def build_environment(
     FakeConduit._aether = aether
 
     states_system = FakeSpellStatesSystem()
-    source_book = FakeSpellbook(states_system, aether=aether)
-    target_book = FakeSpellbook(states_system, aether=aether)
-    peer_book = FakeSpellbook(states_system, aether=aether)
+    spell_id_registry = SpellIdRegistry()
+    source_book = FakeSpellbook(states_system, aether=aether, spell_id_registry=spell_id_registry)
+    target_book = FakeSpellbook(states_system, aether=aether, spell_id_registry=spell_id_registry)
+    peer_book = FakeSpellbook(states_system, aether=aether, spell_id_registry=spell_id_registry)
 
     source_ward = FakeConduitWard(Policies.default)
     target_ward = FakeConduitWard(target_policy)
@@ -215675,6 +215842,7 @@ def build_environment(
     source_book._spells[spell_index] = spell_obj
     source_book._lookup_spells[spell_obj._key] = spell_index
     source_book._spells_by_id[spell_index.selected_spell_id] = spell_obj
+    source_book._own_spell_id(spell_index.selected_spell_id)
 
     frame._spell_registry[SOURCE_ID] = {spell_index}
     frame._spell_registry[TARGET_ID] = set()
@@ -215695,6 +215863,7 @@ def build_environment(
         source_book._spells[dep_index] = dep_spell
         source_book._lookup_spells[dep_spell._key] = dep_index
         source_book._spells_by_id[dep_index.selected_spell_id] = dep_spell
+        source_book._own_spell_id(dep_index.selected_spell_id)
         dependency_spells[dep_id] = dep_spell
         if register_dependency_indices:
             frame._spell_registry[SOURCE_ID].add(dep_index)
@@ -216095,7 +216264,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_o
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_owner_stamps.py
-CONTENT SHA256: 905b85f9c15db36590e74773869d687b49a80a120324d74457aa5332b7048d36
+CONTENT SHA256: 56a8219d88a490bdcd06cb367697ac415b8d2d8ea9a825f09cc55bf0a792f3d4
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -216290,7 +216459,6 @@ def _environment(
     env.target_creations = target_store
     for book in (env.source._spellbook, env.target._spellbook):
         book._inactive_spells = {}
-        book._spell_ids = set()
     env.spell.existence = existence
     env.spell._add_owned_conduit = _stamper(env.spell, log)
     _stamp_with(env.spell, env.source)
@@ -216303,7 +216471,7 @@ def _environment(
         member._spell_system_states = env.states_system
         env.spell_index.add_member(member.spell_id)
         env.source._spellbook._inactive_spells[member.spell_id] = member
-        env.source._spellbook._spell_ids.add(member.spell_id)
+        env.source._spellbook._own_spell_id(member.spell_id)
         if parked_stamped:
             _stamp_with(member, env.source)
         env.parked.append(member)
@@ -216340,6 +216508,10 @@ def test_the_flip_stamps_the_active_member_onto_the_target_store() -> None:
     assert env.spell._owner_creations is env.target._creations
     assert env.spell._owner_conduit_id == TARGET_ID
     assert env.target._creations.get_managed_quantity(DEFAULT_SPELL_ID) is not None
+    # The spell_id's registry entry and owned id moved with it (GitHub #361).
+    assert env.spell_id_registry.owner_of(DEFAULT_SPELL_ID) is env.target._spellbook
+    assert DEFAULT_SPELL_ID in env.target._spellbook._spell_ids
+    assert DEFAULT_SPELL_ID not in env.source._spellbook._spell_ids
 
 
 def test_the_stamp_carries_the_owner_root_gate_controller_and_its_books_caching_posture(
@@ -216368,6 +216540,10 @@ def test_a_rollback_after_the_flip_stamps_the_active_member_back_onto_the_source
     assert env.spell._owner_conduit_id == SOURCE_ID
     assert env.source._creations.get_managed_quantity(DEFAULT_SPELL_ID) is source_pool
     assert not source_pool.cleaned
+    # The registry entry and owned id went back to the source (GitHub #361).
+    assert env.spell_id_registry.owner_of(DEFAULT_SPELL_ID) is env.source._spellbook
+    assert DEFAULT_SPELL_ID in env.source._spellbook._spell_ids
+    assert DEFAULT_SPELL_ID not in env.target._spellbook._spell_ids
 
 
 def test_a_rollback_after_the_flip_discards_and_cleans_the_pool_the_stamp_composed() -> None:
@@ -216434,6 +216610,7 @@ def test_migrate_restamps_a_stamped_parked_member_onto_the_target() -> None:
     assert member._owner_conduit_id == TARGET_ID
     assert env.target._creations.get_managed_quantity(member.spell_id) is not None
     assert member.spell_id in env.target._spellbook._inactive_spells
+    assert env.spell_id_registry.owner_of(member.spell_id) is env.target._spellbook
 
 
 def test_migrate_leaves_a_parked_member_staged_before_conjure_unstamped() -> None:
@@ -216465,6 +216642,7 @@ def test_a_rollback_after_migrate_stamps_parked_members_back_onto_the_source() -
     assert all(member._owner_conduit_id == SOURCE_ID for member in env.parked)
     assert set(env.source._spellbook._inactive_spells) == {member.spell_id for member in env.parked}
     assert env.target._spellbook._inactive_spells == {}
+    assert all(env.spell_id_registry.owner_of(member.spell_id) is env.source._spellbook for member in env.parked)
 
 
 def test_a_rollback_after_migrate_discards_the_parked_pools_the_stamps_composed() -> None:
@@ -216547,6 +216725,8 @@ def test_a_failed_move_leaves_every_stamp_and_pool_with_the_source(monkeypatch: 
         _transfer(env).execute()
     assert env.spell._owner_creations is env.source._creations
     assert env.parked[0]._owner_creations is env.source._creations
+    for spell_id in (DEFAULT_SPELL_ID, _parked_id(1)):
+        assert env.spell_id_registry.owner_of(spell_id) is env.source._spellbook
     for spell_id, pool in source_pools.items():
         assert env.source._creations.get_managed_quantity(spell_id) is pool
         assert env.target._creations.get_managed_quantity(spell_id) is None
@@ -244911,7 +245091,7 @@ END FILE: tests/unit/melder/aether/dev_ops/change_control_manager/test_devops_tr
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/change_control_manager/test_embargo_manager.py
-CONTENT SHA256: daac2eeb17610bf03c3a11219560b102a395c5fe57e48c3d0021b0da5b1b6fee
+CONTENT SHA256: 8f4e9a812dbfd141331d8c491f905451939654cc58db664356581ddb55682a9d
 SOURCE ENCODING: utf-8
 ================================================================================
 import pytest
@@ -245006,6 +245186,57 @@ def test_embargo_manager_open_and_extend_validate_required_arguments() -> None:
         manager.open_embargo(scope_keys=["scope-a"], reason_tag="", owner_request_id="tx-1")
     with pytest.raises(ValueError, match="owner_request_id and reason_tag are required"):
         manager.extend_embargoes(owner_request_id="", scope_keys=["scope-a"], reason_tag="bind")
+
+
+def test_extend_embargoes_refuses_a_key_another_request_holds_and_records_nothing() -> None:
+    """
+    Purpose:
+        A late claim never shares an exclusive key (0.2.8327, GitHub #361): when another request holds any of the
+        new keys, the whole extension is refused before anything is recorded.
+    Contract:
+        - RuntimeError names the held key.
+        - The free key in the same refused call stays unclaimed.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the extension records a key or does not raise.
+    """
+    manager = ChangeControlEmbargoManager()
+    manager.open_embargo(scope_keys=["binding:frame:held"], reason_tag="bind", owner_request_id="tx-1")
+
+    with pytest.raises(RuntimeError, match="binding:frame:held"):
+        manager.extend_embargoes(
+            owner_request_id="tx-2",
+            scope_keys=["binding:frame:free", "binding:frame:held"],
+            reason_tag="bind",
+        )
+    assert manager.find_embargoes(["binding:frame:free"]) == ()
+
+
+def test_extend_embargoes_accepts_the_requests_own_keys_and_free_keys() -> None:
+    """
+    Purpose:
+        A request widening into keys it already holds, or into keys nobody holds, is recorded as before.
+    Contract:
+        - Its own held key is skipped; the free key is recorded; after the first holder releases, a key it held
+          can be claimed late by another request.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If an accepted extension raises or records nothing.
+    """
+    manager = ChangeControlEmbargoManager()
+    manager.open_embargo(scope_keys=["binding:frame:own"], reason_tag="bind", owner_request_id="tx-1")
+
+    manager.extend_embargoes(
+        owner_request_id="tx-1",
+        scope_keys=["binding:frame:own", "binding:frame:free"],
+        reason_tag="bind",
+    )
+    assert manager.find_embargoes(["binding:frame:free"]) == ("binding:frame:free",)
+    manager.release_owner("tx-1")
+    manager.extend_embargoes(owner_request_id="tx-2", scope_keys=["binding:frame:own"], reason_tag="bind")
+    assert manager.find_embargoes(["binding:frame:own"]) == ("binding:frame:own",)
 
 
 def test_embargo_manager_close_embargo_preserves_other_owner_records() -> None:
@@ -260364,7 +260595,7 @@ END FILE: tests/unit/melder/aether/spellbook/test_conjure_settle_or_inherit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_aether.py
-CONTENT SHA256: ee4c9687349a5f658cfffcf75a2d1c031c959834a4d79493393738306f1ec405
+CONTENT SHA256: e3bf28ba03a9056d5b3b9195e9398e7d7715d3ded4bf825758418a1b05666728
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 import logging
@@ -260380,6 +260611,7 @@ from melder.aether.aether_configuration_builder import AetherConfigurationBuilde
 from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
 from melder.aether.aetheric_frame.aetheric_frame_configuration import AethericFrameConfiguration
 from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
+from melder.aether.aetheric_frame.spell_id_registry import SpellIdRegistry
 from melder.aether.aether_utility_system import AetherUtilitySystem
 from melder.nexus.nexus import Nexus
 from melder.crystallizer.crystallizer import Crystallizer
@@ -260512,9 +260744,8 @@ def mock_frame_cls():
         mock_instance._conduit_ids_by_name = {}
         mock_instance._spell_registry = {}
         mock_instance._conduit_cloud = _FrameConduitCloudStub(mock_instance)
-        # Ensure methods return sensible defaults
-        mock_instance.has_spell.return_value = False
-        mock_instance.spells_in_index.return_value = set()
+        # A real spell-id registry, as a frame holds one (0.2.8327, GitHub #361): `_check_for_spell` reads it.
+        mock_instance.spell_id_registry = SpellIdRegistry()
         mock_instance._cleaned = False # Ensure frame is not considered cleaned by default
         
         mock_cls.return_value = mock_instance
@@ -261620,24 +261851,22 @@ def test_bind_aetheric_frame_configuration_conflict_keeps_original_and_logs_warn
     assert original._cleaned is True
     a._logger.warning.assert_called_once()
 
-def test_check_for_spell_delegates(aether_with_mocks):
-    """_check_for_spell delegates to frame.has_spell."""
+def test_check_for_spell_answers_from_the_frames_spell_id_registry(aether_with_mocks):
+    """_check_for_spell is True exactly while a Book owns the id in the frame's spell-id registry (GitHub #361)."""
     a = aether_with_mocks
-    frame_mock = a._default_frame
-    frame_mock.has_spell.return_value = True
-    frame_mock.find_index_for_spell.return_value = "found_index"
-    
-    result = a._check_for_spell("hash123")
-    
-    frame_mock.has_spell.assert_called_with("hash123")
-    assert result == "found_index"
+    registry = a._default_frame.spell_id_registry
+    owner = object()
+    registry.claim("hash123", owner)
 
-def test_check_for_spell_returns_none_if_missing(aether_with_mocks):
-    """_check_for_spell returns None if has_spell is False."""
+    assert a._check_for_spell("hash123") is True
+    registry.release("hash123", owner)
+    assert a._check_for_spell("hash123") is False
+
+def test_check_for_spell_returns_false_if_missing(aether_with_mocks):
+    """_check_for_spell returns False for an id no Book owns."""
     a = aether_with_mocks
-    a._default_frame.has_spell.return_value = False
-    
-    assert a._check_for_spell("missing") is None
+
+    assert a._check_for_spell("missing") is False
 
 def test_add_spells_to_aether(aether_with_mocks):
     """_add_spells_to_aether updates registry and refreshes versions."""
@@ -261649,7 +261878,7 @@ def test_add_spells_to_aether(aether_with_mocks):
     
     a._add_spells_to_aether("c1", spell_set)
     
-    frame_mock.register_conduit_spells.assert_called_once_with("c1", spell_set, None)
+    frame_mock.register_conduit_spells.assert_called_once_with("c1", spell_set)
 
 def test_add_spells_duplicate_conduit_raises(aether_with_mocks):
     """_add_spells_to_aether propagates the frame's duplicate-conduit ValueError."""
@@ -261729,14 +261958,6 @@ def test_remove_single_spell_index_missing(aether_with_mocks):
     
     # Should not raise
     a._remove_single_spell_index("c1", si)
-
-def test_get_all_spell_ids(aether_with_mocks):
-    """_get_all_spell_ids returns set from frame."""
-    a = aether_with_mocks
-    expected = {"hash1", "hash2"}
-    a._default_frame.spells_in_index.return_value = expected
-    
-    assert a._get_all_spell_ids() == expected
 
 def test_get_conduit_by_spell_id(aether_with_mocks):
     """_get_conduit_by_spell_id resolves via frame.find_conduit_id_for_spell."""
@@ -262458,11 +262679,11 @@ def test_remove_single_spell_index_validates_frame_exists(aether_with_mocks):
     with pytest.raises(ValueError, match="does not exist"):
         a._remove_single_spell_index("cid", MagicMock(), "missing_frame")
 
-def test_get_all_spell_ids_validates_frame_exists(aether_with_mocks):
-    """_get_all_spell_ids raises ValueError if frame missing."""
+def test_check_for_spell_validates_frame_exists(aether_with_mocks):
+    """_check_for_spell raises ValueError if frame missing."""
     a = aether_with_mocks
     with pytest.raises(ValueError, match="does not exist"):
-        a._get_all_spell_ids("missing_frame")
+        a._check_for_spell("hash123", "missing_frame")
 
 def test_get_mutation_research_raises_after_cleanup(aether_with_mocks):
     """_get_mutation_research raises after cleanup."""
@@ -263789,7 +264010,7 @@ END FILE: tests/unit/melder/aether/test_aether_utility_system_record.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_aetheric_frame.py
-CONTENT SHA256: 8fba77859e990f8b5928592ea041d26b36a562adcd539f3522056bfbd4622c41
+CONTENT SHA256: eb6acad89c9ff284163b0542da209a47180b39f6c9f1f0f301eacfa087d8f760
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -264096,48 +264317,40 @@ def test_property_accessors_fail_after_cleanup(frame):
         _ = frame.frame_configuration
 
 # ----------------------------------------------------------------------
-# 5. Version Query Tests (derived live from _spell_registry)
+# 5. Spell-id registry and version queries (0.2.8327, GitHub #361)
 # ----------------------------------------------------------------------
 
-def test_has_spell_true(frame):
+def test_spell_id_registry_is_the_aethers_shared_one_under_process_wide_ids(frame):
     """
-    Verify `has_spell` returns True for a cached version.
-
-    Contract:
-    - Reads the per-conduit version cache maintained on registration.
+    Under process-wide unique spell ids (the default) a frame borrows the Aether's registry and leaves it live at
+    its own teardown, because every frame of the process shares it.
     """
-    si = MagicMock(spec=SpellIndex)
-    si.spells_in_index.return_value = {"v1", "v2"}
-    frame.register_conduit_spells("c1", {si}, {"v1", "v2"})
-    assert frame.has_spell("v1") is True
+    shared = Aether()._spell_id_registry
+    assert frame.spell_id_registry is shared
+    frame.cleanup()
+    assert shared.claim("v1", object()) is None
 
-def test_has_spell_false(frame):
-    """Test has_spell returns False if missing."""
-    si = MagicMock(spec=SpellIndex)
-    si.spells_in_index.return_value = {"v1", "v2"}
-    frame.register_conduit_spells("c1", {si}, {"v1", "v2"})
-    assert frame.has_spell("v3") is False
 
-def test_has_spell_empty_arg(frame):
-    """Test has_spell returns False for empty/None input."""
-    assert frame.has_spell("") is False
-    assert frame.has_spell(None) is False
+def test_spell_id_registry_is_the_frames_own_under_per_frame_ids(mock_dependencies):
+    """
+    Under per-frame spell ids a frame owns a registry of its own and cleans it at its teardown, so a Book of the
+    torn-down frame can claim nothing in it.
+    """
+    aether = Aether()
+    aether._process_wide_unique_spell_ids = False
+    per_frame = AethericFrame(aether, "per_frame")
+    registry = per_frame.spell_id_registry
+    assert registry is not aether._spell_id_registry
+    per_frame.cleanup()
+    with pytest.raises(RuntimeError):
+        registry.claim("v1", object())
 
-def test_spells_in_index(frame):
-    """Test spells_in_index unions every conduit's cached versions."""
-    si1 = MagicMock(spec=SpellIndex)
-    si1.spells_in_index.return_value = {"v1", "v2"}
-    si2 = MagicMock(spec=SpellIndex)
-    si2.spells_in_index.return_value = {"v2", "v3"}
-    frame.register_conduit_spells("c1", {si1}, {"v1", "v2"})
-    frame.register_conduit_spells("c2", {si2}, {"v2", "v3"})
-    result = frame.spells_in_index()
-    assert result == {"v1", "v2", "v3"}
 
-def test_spells_in_index_empty(frame):
-    """Test spells_in_index returns empty set."""
-    frame._spell_registry = {}
-    assert frame.spells_in_index() == set()
+def test_spell_id_registry_raises_after_cleanup(frame):
+    """The registry property refuses a cleaned frame."""
+    frame.cleanup()
+    with pytest.raises(RuntimeError):
+        _ = frame.spell_id_registry
 
 def test_find_index_for_spell_found(frame):
     """
@@ -264173,47 +264386,42 @@ def test_register_conduit_spells_adds(frame):
     """register_conduit_spells writes the spell set and reindexes its versions."""
     si = MagicMock(spec=SpellIndex)
     si.spells_in_index.return_value = {"v1"}
-    frame.register_conduit_spells("c1", {si}, {"v1"})
+    frame.register_conduit_spells("c1", {si})
     assert frame._spell_registry["c1"] == {si}
-    assert frame._selected_spell_registry["c1"] == {"v1"}
 
 
 def test_register_conduit_spells_duplicate_raises(frame):
     """register_conduit_spells rejects a conduit that is already registered."""
     frame._spell_registry = {"c1": set()}
     with pytest.raises(ValueError, match="already contains"):
-        frame.register_conduit_spells("c1", {MagicMock(spec=SpellIndex)}, set())
+        frame.register_conduit_spells("c1", {MagicMock(spec=SpellIndex)})
 
 
 def test_unregister_conduit_spells_discards(frame):
     """
-    unregister_conduit_spells drops the root's whole entry - its index set and its link to the Book's spell ids -
-    whatever the set still holds (the root-lifetime verb since 0.2.8318); no-op when absent.
+    unregister_conduit_spells drops the root's whole entry, whatever its index set still holds (the root-lifetime
+    verb since 0.2.8318); no-op when absent.
     """
     si = MagicMock(spec=SpellIndex)
     frame._spell_registry = {"c1": {si}}
-    frame._selected_spell_registry = {"c1": {"v1"}}
     frame.unregister_conduit_spells("c1")
     assert "c1" not in frame._spell_registry
-    assert "c1" not in frame._selected_spell_registry
     # Absent conduit is a no-op (no raise).
     frame.unregister_conduit_spells("missing")
 
 
-def test_unregister_spell_index_keeps_the_root_link_when_the_set_empties(frame):
+def test_unregister_spell_index_keeps_the_root_entry_when_the_set_empties(frame):
     """
-    Taking a root's last index out leaves the root's entry and its link to the Book's spell ids, so the frame's
-    readers still see the ids the Book binds afterwards (C1 of #209, 0.2.8318).
+    Taking a root's last index out leaves the root's entry, empty, until the root's teardown drops it (0.2.8318);
+    the index set takes the Book's later indexes.
     """
     si = MagicMock(spec=SpellIndex)
-    spell_ids = {"v1"}
+    later = MagicMock(spec=SpellIndex)
     frame._spell_registry = {"c1": {si}}
-    frame._selected_spell_registry = {"c1": spell_ids}
     frame.unregister_spell_index("c1", si)
     assert frame._spell_registry["c1"] == set()
-    assert frame._selected_spell_registry["c1"] is spell_ids
-    spell_ids.add("v2")
-    assert frame.has_spell("v2")
+    frame.register_spell_index("c1", later)
+    assert frame._spell_registry["c1"] == {later}
 
 
 def test_register_spell_index_creates_set(frame):
@@ -264231,25 +264439,6 @@ def test_unregister_spell_index_discards(frame):
     assert frame._spell_registry["c1"] == set()
     frame.unregister_spell_index("missing", si)  # no raise
 
-
-def test_spells_in_index_unions_across_conduits(frame):
-    """
-    spells_in_index unions each conduit's cached versions.
-
-    Contract:
-    - register_conduit_spells reindexes each conduit's version cache.
-    - Duplicate versions across conduits collapse in the global union.
-    """
-    si1 = MagicMock(spec=SpellIndex)
-    si1.spells_in_index.return_value = {"v1"}
-
-    si2 = MagicMock(spec=SpellIndex)
-    si2.spells_in_index.return_value = {"v1", "v2"}
-
-    frame.register_conduit_spells("c1", {si1}, {"v1"})
-    frame.register_conduit_spells("c2", {si2}, {"v1", "v2"})
-
-    assert frame.spells_in_index() == {"v1", "v2"}
 
 def test_find_index_for_spell_first_match(frame):
     """
@@ -264292,14 +264481,11 @@ def test_cleanup_handles_none_registries_gracefully(frame):
     # ----------------------------------------------------------------------
 
 def test_cleaned_checks_on_methods(frame):
-    """Verify version-query methods raise RuntimeError if cleaned."""
+    """Verify the spell-id and version-query surfaces raise RuntimeError if cleaned."""
     frame.cleanup()
 
     with pytest.raises(RuntimeError):
-        frame.has_spell("v1")
-
-    with pytest.raises(RuntimeError):
-        frame.spells_in_index()
+        _ = frame.spell_id_registry
 
     with pytest.raises(RuntimeError):
         frame.find_index_for_spell("v1")
@@ -264310,232 +264496,6 @@ def test_init_sets_configuration_none(frame):
 
 ================================================================================
 END FILE: tests/unit/melder/aether/test_aetheric_frame.py
-================================================================================
-================================================================================
-BEGIN FILE: tests/unit/melder/aether/test_aetheric_frame_cleanup_race.py
-CONTENT SHA256: bffa7b916904b7452b5534cfc1e0562a96ce194bf5de6b1a9ba4b303789e0c5f
-SOURCE ENCODING: utf-8
-================================================================================
-"""
-Unit tests: AethericFrame membership reads against a racing cleanup and a binding Book (cross_object_lock_gaps,
-0.2.8231).
-
-`has_spell` and `spells_in_index` checked cleaned before taking the frame lock while `cleanup()` deleted the
-registries under it (and then the lock itself), so a cleanup landing between the check and the lock surfaced as
-AttributeError. They now check again under the lock, which cleanup keeps, and raise their documented RuntimeError.
-The cleanup-safe probes that Aether's cross-frame sweep uses answer as an empty frame once the frame is cleaned.
-
-The frame's cached-id registry holds LIVE references to each conjured Book's `_spell_ids`, which that Book writes
-under its own lock. `spells_in_index` copied them element by element, so a bind into the Book mid-read raised "Set
-changed size during iteration"; the frame now takes each set with one update call.
-"""
-
-import threading
-from typing import Callable, Dict, Iterator, Set, Tuple
-from unittest.mock import MagicMock, patch
-
-import pytest
-
-from melder.aether.aether import Aether
-from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
-from melder.aether.spellbook.bind.spell_index import SpellIndex
-
-
-@pytest.fixture(autouse=True)
-def fresh_aether() -> Iterator[None]:
-    """
-    Purpose:
-        Reset the Aether singleton around each test.
-    Returns:
-        Iterator[None]: Control returns to the test between the two resets.
-    """
-    Aether._reset_singleton_for_tests()
-    yield
-    Aether._reset_singleton_for_tests()
-
-
-@pytest.fixture
-def mocked_frame_services() -> Iterator[None]:
-    """
-    Purpose:
-        Mock the frame's heavy collaborators (as in test_aetheric_frame.py) while a test builds frames.
-    Returns:
-        Iterator[None]: Control returns to the test with the collaborators patched.
-    """
-    with patch("melder.aether.aetheric_frame.aetheric_frame.ConduitCloud") as mock_cloud, \
-            patch("melder.aether.aetheric_frame.aetheric_frame.SpellSystemStates"), \
-            patch("melder.aether.aetheric_frame.aetheric_frame.DevOpsManager"):
-        mock_cloud.return_value._conduit_clusters = {}
-        yield
-
-
-@pytest.fixture
-def frame_and_index(mocked_frame_services: None) -> Iterator[Tuple[AethericFrame, MagicMock]]:
-    """
-    Purpose:
-        A frame holding one conduit's index with the versions v1 and v2; the index answers membership like a live
-        SpellIndex.
-    Returns:
-        Iterator[Tuple[AethericFrame, MagicMock]]: The live frame and the index it holds.
-    """
-    live = AethericFrame(Aether(), "race_frame")
-    index = MagicMock(spec=SpellIndex)
-    index.spells_in_index.return_value = {"v1", "v2"}
-    index._has_spell_unless_cleaned.side_effect = lambda spell_id: spell_id in {"v1", "v2"}
-    live.register_conduit_spells("c1", {index}, {"v1", "v2"})
-    yield live, index
-
-
-class _IdSetPausingMidCopy(set):
-    """
-    Purpose:
-        Stand in for a conjured Book's live `_spell_ids`. Iterating it element by element - the copy
-        spells_in_index used to make - pauses after the first element, so the test can add an id in the middle of
-        the frame's read, as that Book's own bind does under the Book's lock.
-    """
-
-    def __init__(self, ids: Set[str], paused: threading.Event, resume: threading.Event) -> None:
-        """
-        Args:
-            ids: The initial spell_ids.
-            paused: Set once an element-by-element read has taken the first element.
-            resume: Released by the test after it added an id.
-        """
-        super().__init__(ids)
-        self.paused = paused
-        self.resume = resume
-
-    def __iter__(self) -> Iterator[str]:
-        """
-        Yields:
-            str: Each id; after the first one, waits until the test has added an id and released the read.
-        """
-        first = True
-        for spell_id in set.__iter__(self):
-            yield spell_id
-            if first:
-                first = False
-                self.paused.set()
-                assert self.resume.wait(timeout=30)
-
-
-def _clean_after_first_check(monkeypatch: pytest.MonkeyPatch, frame: AethericFrame) -> None:
-    """
-    Purpose:
-        Make the next `check_cleaned()` of `frame` pass the real check and then have another thread clean the frame
-        completely before the caller goes on to take the frame lock - the interleaving of a racing cleanup.
-    Args:
-        monkeypatch: Restores `AethericFrame.check_cleaned` after the test.
-        frame: The frame to clean.
-    """
-    real_check: Callable[[AethericFrame], None] = AethericFrame.check_cleaned
-    fired = threading.Event()
-
-    def check_then_clean(self: AethericFrame) -> None:
-        real_check(self)
-        if self is frame and not fired.is_set():
-            fired.set()
-            cleaner = threading.Thread(target=frame.cleanup)
-            cleaner.start()
-            cleaner.join(timeout=10)
-            assert not cleaner.is_alive()
-
-    monkeypatch.setattr(AethericFrame, "check_cleaned", check_then_clean)
-
-
-def test_has_spell_raises_runtime_error_when_cleanup_lands_between_check_and_lock(
-        monkeypatch: pytest.MonkeyPatch,
-        frame_and_index: Tuple[AethericFrame, MagicMock],
-) -> None:
-    """
-    A cleanup between has_spell's first check and its lock raises the documented RuntimeError, not AttributeError.
-    """
-    frame, _ = frame_and_index
-    _clean_after_first_check(monkeypatch, frame)
-    with pytest.raises(RuntimeError, match="cleaned"):
-        frame.has_spell("v1")
-
-
-def test_spells_in_index_raises_runtime_error_when_cleanup_lands_between_check_and_lock(
-        monkeypatch: pytest.MonkeyPatch,
-        frame_and_index: Tuple[AethericFrame, MagicMock],
-) -> None:
-    """
-    A cleanup between spells_in_index's first check and its lock raises the documented RuntimeError.
-    """
-    frame, _ = frame_and_index
-    _clean_after_first_check(monkeypatch, frame)
-    with pytest.raises(RuntimeError, match="cleaned"):
-        frame.spells_in_index()
-
-
-def test_cleanup_safe_probes_answer_like_the_public_reads_on_a_live_frame(
-        frame_and_index: Tuple[AethericFrame, MagicMock],
-) -> None:
-    """
-    On a live frame the probes give the public answers: membership, the owning index (None for an id no index
-    holds), the version set.
-    """
-    frame, index = frame_and_index
-    assert frame._has_spell_unless_cleaned("v1") is True
-    assert frame._has_spell_unless_cleaned("v9") is False
-    assert frame._find_index_for_spell_unless_cleaned("v2") is index
-    assert frame._find_index_for_spell_unless_cleaned("v9") is None
-    assert frame._spells_in_index_unless_cleaned() == {"v1", "v2"}
-
-
-def test_cleanup_safe_probes_answer_as_an_empty_frame_once_cleaned(
-        frame_and_index: Tuple[AethericFrame, MagicMock],
-) -> None:
-    """
-    Once the frame is cleaned the probes answer False, None and an empty set instead of raising, while the public
-    reads keep raising RuntimeError.
-    """
-    frame, _ = frame_and_index
-    frame.cleanup()
-    assert frame._has_spell_unless_cleaned("v1") is False
-    assert frame._find_index_for_spell_unless_cleaned("v1") is None
-    assert frame._spells_in_index_unless_cleaned() == set()
-    with pytest.raises(RuntimeError):
-        frame.has_spell("v1")
-
-
-@pytest.mark.parametrize("reader_name", ["spells_in_index", "_spells_in_index_unless_cleaned"])
-def test_frame_id_read_returns_when_a_conjured_book_binds_mid_read(
-        mocked_frame_services: None,
-        reader_name: str,
-) -> None:
-    """
-    A conjured Book adding to its `_spell_ids` while the frame reads its cached ids no longer makes the read raise
-    "Set changed size during iteration": the read returns the ids from before or after the add.
-    """
-    paused, resume = threading.Event(), threading.Event()
-    frame = AethericFrame(Aether(), "race_frame")
-    book_ids = _IdSetPausingMidCopy({"v1", "v2"}, paused, resume)
-    frame.register_conduit_spells("c1", set(), book_ids)
-    outcome: Dict[str, object] = {}
-
-    def read() -> None:
-        try:
-            outcome["ids"] = getattr(frame, reader_name)()
-        except Exception as exc:
-            outcome["error"] = exc
-
-    reader = threading.Thread(target=read)
-    reader.start()
-    while reader.is_alive() and not paused.is_set():
-        paused.wait(timeout=0.01)
-    if paused.is_set():
-        # The Book's bind, between two elements of an element-by-element copy.
-        book_ids.add("v3")
-    resume.set()
-    reader.join(timeout=30)
-
-    assert not reader.is_alive()
-    assert "error" not in outcome, outcome.get("error")
-    assert outcome["ids"] in ({"v1", "v2"}, {"v1", "v2", "v3"})
-================================================================================
-END FILE: tests/unit/melder/aether/test_aetheric_frame_cleanup_race.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_aetheric_frame_configuration.py
@@ -298388,6 +298348,112 @@ def test_spell_descriptor_payload_cleanup_is_idempotent() -> None:
     assert payload.cleaned is True
 ================================================================================
 END FILE: tests/unit/melder/aether/test_spell_descriptor_payload.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/aether/test_spell_id_registry.py
+CONTENT SHA256: 78957d46fa99f05749032979396d3e62c70421347d5194c6b529c05a2635e605
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit tests: `SpellIdRegistry`, the one owner of spell-id ownership (0.2.8327, GitHub #361, patch
+spell_id_registry_2026_12_09).
+
+The registry maps a spell_id to the Book that owns it. `claim` records an owner in one atomic call and otherwise
+names the holder; `release` and `move` change only the holder's own entry; `owner_of` answers in one lookup. The
+owners here are plain objects: the registry stores and compares owners by identity and calls nothing on them.
+"""
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from typing import List, Optional
+
+import pytest
+
+from melder.aether.aetheric_frame.spell_id_registry import SpellIdRegistry
+
+
+class _Owner:
+    """A stand-in for a Spellbook: compared by identity only."""
+
+
+def test_claim_records_a_new_owner_and_names_the_holder_afterwards() -> None:
+    """The first claim registers and returns None; later claims return the holder, the holder itself included."""
+    registry = SpellIdRegistry()
+    first, second = _Owner(), _Owner()
+    assert registry.claim("id-1", first) is None
+    assert registry.owner_of("id-1") is first
+    assert registry.claim("id-1", second) is first
+    assert registry.claim("id-1", first) is first
+    assert registry.owner_of("missing") is None
+
+
+def test_release_removes_only_the_holders_own_entry_and_is_idempotent() -> None:
+    """Another owner's release leaves the entry; the holder's removes it; a second release does nothing."""
+    registry = SpellIdRegistry()
+    holder, other = _Owner(), _Owner()
+    registry.claim("id-1", holder)
+    registry.release("id-1", other)
+    assert registry.owner_of("id-1") is holder
+    registry.release("id-1", holder)
+    registry.release("id-1", holder)
+    assert registry.owner_of("id-1") is None
+    assert registry.claim("id-1", other) is None
+
+
+def test_move_hands_the_entry_from_the_holder_to_another_owner() -> None:
+    """A move from the holder re-points the entry; a move from anyone else raises and changes nothing."""
+    registry = SpellIdRegistry()
+    source, target, stranger = _Owner(), _Owner(), _Owner()
+    registry.claim("id-1", source)
+    with pytest.raises(RuntimeError, match="id-1"):
+        registry.move("id-1", stranger, target)
+    assert registry.owner_of("id-1") is source
+    registry.move("id-1", source, target)
+    assert registry.owner_of("id-1") is target
+    assert registry.claim("id-1", source) is target
+
+
+def test_cleanup_empties_the_registry_makes_release_a_no_op_and_refuses_claims() -> None:
+    """After cleanup nothing is registered, a release is quietly ignored and a claim raises the cleaned error."""
+    registry = SpellIdRegistry()
+    owner = _Owner()
+    registry.claim("id-1", owner)
+    registry.cleanup()
+    registry.cleanup()
+    registry.release("id-1", owner)
+    assert registry.owner_of("id-1") is None
+    with pytest.raises(RuntimeError):
+        registry.claim("id-2", owner)
+
+
+def test_sixteen_threads_claiming_one_spell_id_leave_exactly_one_owner() -> None:
+    """Sixteen owners claim one id at once, 200 times: each time exactly one claim registers and all name it."""
+    for round_number in range(200):
+        registry = SpellIdRegistry()
+        owners = [_Owner() for _ in range(16)]
+        barrier = threading.Barrier(len(owners))
+        spell_id = f"id-{round_number}"
+
+        def claim(owner: _Owner) -> Optional[_Owner]:
+            """
+            Wait for every thread, then claim the id.
+
+            Args:
+                owner: The owner claiming.
+
+            Returns:
+                Optional[_Owner]: What `claim` returned.
+            """
+            barrier.wait(timeout=30)
+            return registry.claim(spell_id, owner)
+
+        with ThreadPoolExecutor(max_workers=len(owners)) as pool:
+            results: List[Optional[_Owner]] = list(pool.map(claim, owners))
+        winners = [owner for owner, result in zip(owners, results) if result is None]
+        assert len(winners) == 1
+        assert all(result is winners[0] for result in results if result is not None)
+        assert registry.owner_of(spell_id) is winners[0]
+================================================================================
+END FILE: tests/unit/melder/aether/test_spell_id_registry.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_spell_record.py

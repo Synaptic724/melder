@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py",
- "source_sha256": "374656a680920d21a9af408e629b236ee2ab5c3aa34f1689bbf8e069127da8f6",
+ "source_sha256": "ba7e059c839e88a5988342a0eee1d686b0e20c8244c01cf4c0ac4dd9502abe0d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager": {
@@ -65,7 +65,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9cc398517b6ecaee7d2a910de26c1c82432a2f9990fe6b2f543185c44975cfd2",
+   "span_sha256": "35cfa2f361e075b0b6e61150210004719799d40a390d5bce88c4e27f5d2f32c1",
    "role": "Frame-level change-control registry and admission surface.",
    "responsibilities": [
     "tracks pending changes and dirty roots by conduit",
@@ -90,7 +90,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "9cc398517b6ecaee7d2a910de26c1c82432a2f9990fe6b2f543185c44975cfd2"
+   "semantics_authored_against": "35cfa2f361e075b0b6e61150210004719799d40a390d5bce88c4e27f5d2f32c1"
   }
  },
  "edges_out": [

@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8326"
-SOURCE_SHA256 = "df3cea397288801738066be11de5d835f415b03befcbf6f31949e14fa724dcbe"
-ENTRY_COUNT = 638
+BUILT_FOR_VERSION = "0.2.8327"
+SOURCE_SHA256 = "f6b02fb28b6d75df22df18295a10fb694b7199348bac927ebea61f1f065fc8d7"
+ENTRY_COUNT = 639
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -83,6 +83,7 @@ ENTRIES = (
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states', 'SpellSystemStates'),
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity', 'SpellValidity'),
     ('melder.aether.aetheric_frame.lookup_container', 'LookupContainer'),
+    ('melder.aether.aetheric_frame.spell_id_registry', 'SpellIdRegistry'),
     ('melder.aether.aetheric_mediator.admission_orchestrator', 'AdmissionOrchestrator'),
     ('melder.aether.aetheric_mediator.admission_result', 'AdmissionReason'),
     ('melder.aether.aetheric_mediator.admission_result', 'AdmissionResult'),

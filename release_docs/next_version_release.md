@@ -1,4 +1,4 @@
-# Melder 0.2.8326
+# Melder 0.2.8327
 
 **Unreleased**
 
@@ -339,7 +339,16 @@ Two readers see the spelling itself:
 `ULID_Factory.is_ulid` answers False for a value that is not a string before it decodes anything; it answered False
 before too, by catching the decoder's `TypeError`.
 
-## A spell-ID collision has its own error type, and you can ask first or bind in one step
+## A spell-ID collision has its own error type, one Book owns each spell ID, and you can ask first or bind in one step
+
+**Breaking change:** a spell ID now belongs to one Spellbook from the moment it is bound (GitHub issue #361). A Book
+that binds an object another Book already holds - in the same frame, or in any frame while spell IDs are process-wide,
+the default - is refused at that bind with `SpellIdCollisionError`, before either Book conjures. Until now that second
+bind went through and the second Book's conjure was refused instead ("Conjure refused: ..."), and two Books binding or
+conjuring at the same moment could both end up owning the object. A Book holds what it binds until `cleanup_spell` or
+the Book's own `cleanup()` gives it up. To use one object in several Books, bind it in one and share it with the others
+through a link or a contract, or bind a distinct class in each. Under per-frame spell IDs each frame still keeps its
+own: Books of different frames may each bind the object, and within a frame it belongs to one Book.
 
 `Spellbook.bind` and `Spellbook.bind_inactive` now refuse an object that is already registered with
 `SpellIdCollisionError` (`from melder import SpellIdCollisionError`). It is a `RuntimeError` subclass, so every
@@ -356,17 +365,19 @@ except md.SpellIdCollisionError as error:
 ```
 
 `Spellbook.registered_spell_id(obj)` asks the same question without binding: it returns the spell_id `obj` is
-registered under wherever a bind would be refused - a version of this Book, active or parked, or the frame's registry
-(every frame by default, the Book's frame under per-frame spell ids) - and None otherwise. It registers nothing. A
-bind on another thread can still land between the question and your own bind; `ensure_bound` closes that gap.
+registered under wherever a bind would be refused - a version of this Book, active or parked, or another Book's from
+the moment that Book binds it (every frame by default, the Book's frame under per-frame spell ids) - and None
+otherwise. It registers nothing. The answer costs one lookup however many Books and frames exist (about 0.2
+microseconds, measured with the GIL off, where a hit used to cost up to half a millisecond with 300 Books). A bind on
+another thread can still land between the question and your own bind; `ensure_bound` closes that gap.
 
 `Spellbook.ensure_bound(...)` and `Conduit.ensure_bound(...)` bind an object unless it is already registered, and
 say which happened (GitHub issue #358). They take `bind`'s arguments and return `(spell_id, bound)`: `bound` is True
 when the call registered the object, False when it was already registered wherever `bind` would have refused it -
-then nothing is built and no registration callback runs. For every bind of one Book the check and the bind are one
-step: threads racing to ensure one object bind it once, and every other call gets its spell_id with False. A hit
-in another Book returns that spell's id too; `book.find_spell_by_spell_id(spell_id)` is None when it is not this
-Book's. `bind` itself still raises on a collision.
+then nothing is built and no registration callback runs. The check and the bind are one step against every bind of
+every Book: threads racing to ensure one object, through one Book or several, bind it once, and every other call gets
+its spell_id with False. A hit in another Book returns that spell's id too; `book.find_spell_by_spell_id(spell_id)`
+is None when it is not this Book's. `bind` itself still raises on a collision.
 
 ```python
 spell_id, bound = book.ensure_bound(spell=Cache, existence="unique")
@@ -376,6 +387,10 @@ spell_id, bound = book.ensure_bound(spell=Cache, existence="unique")
 `Spellbook.process_wide_unique_spell_ids` says which spell-id regime the Book lives under, read from the Aether: True
 when a spell_id may be registered only once in the whole process (the default), False when only once per frame - so
 whether an object registered in another frame counts.
+
+A transaction window that widens its scope after admission into a key another window holds now fails, with nothing
+claimed, instead of holding that key alongside it (GitHub issue #361). A bind meets this only when a `cleanup_spell`
+frees an address while another bind window holds it.
 
 ## Packaging and documentation
 
@@ -442,4 +457,10 @@ describe the per-thread minting, what a thread keeps and the fork hook. The inte
 entries (637 at 0.2.8325): the new internal class `_ThreadMint` cannot be bound. The source and test maps, their
 indexes and the source graph describe the change (GitHub issue #360).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8326.
+The docstrings of `Spellbook.bind`, `bind_inactive`, `registered_spell_id`, `check_if_bound` and `ensure_bound`
+describe the claim at bind and its release, and the agent guide's collision rules say a Book holds what it binds until
+it gives it up. The internal-bind guard manifest holds 639 entries (638 at 0.2.8326): the new internal class
+`SpellIdRegistry` cannot be bound. The source and test maps, their indexes and the source graph describe the change
+(GitHub issue #361).
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8327.

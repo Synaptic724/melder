@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-09T13:16:17Z
+- Updated: 2026-12-09T22:37:53Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -1359,8 +1359,16 @@ Protects:
   commands; the execute payload pins in `test_nexus.py`, `test_codegen_support_object_unit_matrix.py`,
   `test_codegen_output_capture_unit.py` and `test_codegen_system_unit_matrix.py` gain `run_id`; and
   `test_codegen_namespace_runtime_unit_matrix.py` hands the executor the run's kept source, as the engine does
+- the spell-id registry (0.2.8327, GitHub #361; `test_spell_id_registry.py`, 5 tests, written failing first): a claim
+  records a new owner and names the holder afterwards, the holder included; a release removes only the holder's own
+  entry and repeats harmlessly; a move hands the entry on and refuses a source that does not hold it; cleanup empties
+  the registry, makes a release a no-op and refuses a claim; and sixteen threads claiming one spell_id leave exactly
+  one owner. `test_aether.py` and `test_aetheric_frame.py` read the registry where they read the retired frame links,
+  sweeps and conjure preflight, and `test_aetheric_frame_cleanup_race.py`, which raced those reads against a frame's
+  cleanup, is deleted with them
 Key Files (C1):
 - `tests/unit/melder/aether/test_nexus.py`
+- `tests/unit/melder/aether/test_spell_id_registry.py` (the spell-id registry, 0.2.8327)
 - `tests/unit/melder/aether/test_codegen_validation_strategy_unit_matrix.py` (binding forms, GitHub #337)
 - `tests/unit/melder/aether/test_codegen_output_capture_unit.py` (captured output, GitHub #337, 2026-11-21)
 - `tests/unit/melder/aether/test_rift_configuration.py` (room output settings, GitHub #337)
@@ -1445,8 +1453,12 @@ Protects:
 - the Book-flag refresh (0.2.8316, #330; `test_risk_manager_refresh_spellbook_flag.py`, 4 tests, 5 cases, a real
   registry): it writes once the flag the risk sets call for, True or False, and changes no risk set; an empty id
   or an unregistered conduit writes nothing; a cleaned manager refuses
+- late claims arbitrate (0.2.8327, GitHub #361; two tests in `test_embargo_manager.py`, written failing first): an
+  extension into a key another request holds raises RuntimeError naming the key and its holder and records none of
+  the new keys, and the request's own keys and free keys are accepted
 Key Files (C1):
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_non_resolvable.py` (2026-10-16)
+- `tests/unit/melder/aether/dev_ops/change_control_manager/test_embargo_manager.py` (extension arbitration, 0.2.8327)
 - `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_non_resolvable.py` (2026-10-16)
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependent_walk.py` (2026-10-16)
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_late_bind_marks.py` (2026-11-23)
@@ -2347,6 +2359,11 @@ Protects:
   `ensure_bound` ("Only normal conduits can bind spells.") and answers `check_if_bound` from the Book it shares; a
   posture that refuses transactions after conjure refuses `ensure_bound` before it answers; a cleaned conduit refuses
   both
+- the spell-id regime across frames (`test_aether_component_process_wide_spell_id_regime.py`, 5 tests): an
+  unconfigured Aether and the process-wide regime refuse a second Book of another frame binding one class at its bind
+  (since 0.2.8327, GitHub #361; until then at its conjure), per-frame ids give each frame its own singleton, one frame
+  binds, conjures and melds as before, and of eight Books racing to bind one class on frames of their own exactly one
+  registers - a strict xfail pinning the racing conjures until 0.2.8327
 Key Files (C1):
 - `tests/component/melder/aether/test_frame_descriptor_manager_component.py`
 - `tests/component/melder/aether/test_frame_acl_component.py`
@@ -2382,6 +2399,7 @@ Key Files (C1):
   2026-12-06)
 - `tests/component/melder/aether/conduit/test_conduit_component_managed_elastic_retention.py` (#351, 2026-12-06)
 - `tests/component/melder/aether/conduit/test_conduit_component_ensure_bound_facade.py` (#358, 0.2.8325)
+- `tests/component/melder/aether/test_aether_component_process_wide_spell_id_regime.py` (bind-time refusal, 0.2.8327)
 
 ### Subcomponent: Crystallizer Component Cluster
 Parent Component: Component Test Suite
@@ -2490,10 +2508,11 @@ Protects:
 - one route retires a spell (0.2.8318, #343, items C1-C3 of #209; `test_spellbook_component_spell_cleanup_route.py`,
   21 tests, 35 cases, each in a fresh Aether): after a Book's last spell is retired - through each of the three ways
   in (`Conduit.cleanup_spell`, `Spellbook.cleanup_spell`, a direct `Spell.cleanup()`) for the same frame's check -
-  the spell it binds next is refused as a duplicate to another Book of its frame, to a Book of another frame under
-  process-wide spell ids and at a second Book's conjure, and a torn-down root leaves no frame entry, emptied or never
-  bound (C1); retiring an index's last version by each way in, a post-conjure `bind_inactive`, an index move that
-  empties its source and the disposal of a lone parked version leave no creation gate behind (C2); a staged, a
+  the spell it binds next is refused as a duplicate to another Book of its frame and to a Book of another frame under
+  process-wide spell ids, the emptied Book is refused a spell an unconjured Book holds (until 0.2.8327 that Book's
+  conjure was refused instead), and a torn-down root leaves no frame entry, emptied or never bound (C1); retiring an
+  index's last version by each way in, a post-conjure `bind_inactive`, an index move that empties its source and the
+  disposal of a lone parked version leave no creation gate behind (C2); a staged, a
   merged and a split version notched active wait at the closed gate of the index they serve (C3); a direct cleanup
   of an index-linked sole member drops the borrower's copy and its link to the destroyed index, of a granted one the
   grant, and of a parked version disposes it, the borrower keeping the active member, while one of an active member
@@ -2506,8 +2525,9 @@ Protects:
   `test_spellbook_component_spell_id_collision_and_registered_lookup.py`, 9 tests, 10 cases, each in a fresh Aether):
   `bind` and `bind_inactive` raise `SpellIdCollisionError` with the colliding spell_id and the unchanged text, still a
   RuntimeError; `registered_spell_id` is not None exactly when bind refuses - an active and a parked version, an
-  unbound object, a version retired by `cleanup_spell`, another Book before and after it conjures, and a Book of
-  another frame under both spell-id regimes - registers nothing and refuses a cleaned Book
+  unbound object, a version retired by `cleanup_spell`, another Book from its bind, before and after it conjures
+  (until 0.2.8327 only after), and a Book of another frame under both spell-id regimes - registers nothing and refuses
+  a cleaned Book
 - binding or finding in one step (0.2.8325, GitHub #358; `test_spellbook_component_ensure_bound.py`, 13 tests, 19
   cases, each in a fresh Aether): `ensure_bound` binds a class, a function and an existing object once and then
   reports each registered; it finds a target plain `bind` registered, keeping that binding, a parked version, and a
@@ -2517,6 +2537,21 @@ Protects:
   spell_id; it refuses a posture that refuses binding even for a registered target; a late bind refused at its commit
   is undone and raises from it; it joins a bind window already open; `check_if_bound` agrees with
   `registered_spell_id` case by case; and a cleaned Book refuses the three new calls
+- one owner per spell_id, claimed at bind (0.2.8327, GitHub #361; `test_spellbook_component_spell_id_registry.py`,
+  11 tests, 15 cases, each in a fresh Aether, written failing first with the GIL off): a second Book is refused an
+  object another Book holds before either conjures, and a Book of another frame under process-wide spell ids; under
+  per-frame ids two frames each own the object while a second Book within a frame is refused; each frame takes the
+  Aether's registry or its own by the regime; two Books racing to bind one fresh object 25 times - in one frame before
+  and after conjure, and across frames - leave one owner each time, the registry naming it; two Books racing
+  `ensure_bound`, before and after conjure, bind once and find once, never raising; a cleaned Book, a `cleanup_spell`
+  and a bind refused after its claim (at the address claim) each leave the object free for another Book; a transfer
+  moves the registry entry to the target Book; and another Book's `registered_spell_id`, `check_if_bound` and
+  `ensure_bound` see a registration made before conjure
+- the duplicate refused at bind, not at conjure (0.2.8327, GitHub #361;
+  `test_spellbook_component_spell_id_integrity.py`, 5 tests, rewritten from the retired conjure integrity check): a
+  second Book binding one class is refused at its bind in the same frame and in another frame under process-wide spell
+  ids, a parked version still reserves its spell_id, the refusal names the spell_id and the remedies, and distinct
+  classes in one frame conjure
 Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_bind.py`
 - `tests/component/melder/spellbook/test_spellbook_component_configuration.py`
@@ -2539,6 +2574,8 @@ Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py` (2026-11-30)
 - `tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py` (0.2.8324)
 - `tests/component/melder/spellbook/test_spellbook_component_ensure_bound.py` (0.2.8325)
+- `tests/component/melder/spellbook/test_spellbook_component_spell_id_registry.py` (0.2.8327)
+- `tests/component/melder/spellbook/test_spellbook_component_spell_id_integrity.py` (0.2.8327)
 
 ### Subcomponent: Spellbook Compiler Component Cluster
 Parent Component: Component Test Suite
@@ -5662,9 +5699,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     (0.2.8317, #346; 17 tests, 23 cases; written failing first).
 - path: `tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py`
   start_line: 1
-  end_line: 208
-  loc: 208
-  verified_at: 2026-12-06T12:58:10Z
+  end_line: 214
+  loc: 214
+  verified_at: 2026-12-09T22:40:00Z
   note: both raise sites raise the typed error; `registered_spell_id` agrees with bind case by case (#356).
 - path: `tests/component/melder/spellbook/test_spellbook_component_ensure_bound.py`
   start_line: 1
@@ -5673,11 +5710,43 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-12-06T15:01:03Z
   note: ensure_bound binds once and then finds; hits in the Book, parked, in another Book and across frames by the
     regime; no callback on a hit; racing threads; the posture; a refused late bind; check_if_bound (#358).
+- path: `tests/component/melder/spellbook/test_spellbook_component_spell_id_registry.py`
+  start_line: 1
+  end_line: 312
+  loc: 312
+  verified_at: 2026-12-09T22:40:00Z
+  note: one owner per spell_id, claimed at bind - before and after conjure, across frames and per frame, racing
+    binds and `ensure_bound`, release by teardown, `cleanup_spell` and a refused bind, transfer (#361).
+- path: `tests/component/melder/spellbook/test_spellbook_component_spell_id_integrity.py`
+  start_line: 1
+  end_line: 240
+  loc: 240
+  verified_at: 2026-12-09T22:40:00Z
+  note: a second Book's duplicate is refused at its bind, in one frame and across frames; a parked version keeps
+    its id (#361).
+- path: `tests/component/melder/aether/test_aether_component_process_wide_spell_id_regime.py`
+  start_line: 1
+  end_line: 267
+  loc: 267
+  verified_at: 2026-12-09T22:40:00Z
+  note: the spell-id regime across frames; eight racing binds admit exactly one (#361).
+- path: `tests/unit/melder/aether/test_spell_id_registry.py`
+  start_line: 1
+  end_line: 98
+  loc: 98
+  verified_at: 2026-12-09T22:40:00Z
+  note: `SpellIdRegistry` claim, release, move, cleanup and a sixteen-thread claim (#361).
+- path: `tests/unit/melder/aether/dev_ops/change_control_manager/test_embargo_manager.py`
+  start_line: 1
+  end_line: 266
+  loc: 266
+  verified_at: 2026-12-09T22:40:00Z
+  note: the embargo manager, its extension arbitration included (#361).
 - path: `tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py`
   start_line: 1
-  end_line: 676
-  loc: 676
-  verified_at: 2026-11-30T16:37:25Z
+  end_line: 677
+  loc: 677
+  verified_at: 2026-12-09T22:40:00Z
   note: one route retires a spell - the frame keeps an emptied Book's later spell ids, an ended index takes its
     creation gate, a moved version is admitted on its index's gate, a direct cleanup is `cleanup_spell`, and only
     a dynamic frame that can bind retires a spell one at a time (0.2.8318, #343; 21 tests, 35 cases).
@@ -5921,6 +5990,8 @@ graph TD
 - `tests/unit/melder/utilities/custom_exceptions/test_managed_spell_exhausted_error.py`
 - `tests/unit/melder/utilities/custom_exceptions/test_spell_id_collision_error.py`
 - `tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py`
+- `tests/component/melder/spellbook/test_spellbook_component_spell_id_registry.py`
+- `tests/unit/melder/aether/test_spell_id_registry.py`
 - `tests/component/melder/aether/conduit/test_conduit_component_managed_spell_quantity.py`
 - `tests/integration/melder/conduit/test_conduit_integration_managed_quantity_pool.py`
 - `tests/integration/melder/conduit/test_conduit_integration_managed_spell_quantity.py`
@@ -6136,6 +6207,17 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-09 one registry decides which Book owns a spell_id (0.2.8327; GitHub #361; patch spell_id_registry_2026_12_09):
+two new files - `test_spellbook_component_spell_id_registry.py` (312 lines; 11 tests, 15 cases) in the Spellbook
+Runtime And Binding Component Cluster and `test_spell_id_registry.py` (98 lines; 5 tests) in the Aether/Nexus/Rift
+Unit Cluster - and two `extend_embargoes` tests in the DevOps Control Plane Unit Cluster. Tests that bound one object in
+two Books of one scope bind distinct classes, or clean the first Book, on purpose; the regime file's strict xfail of
+racing conjures is a passing test of racing binds; the integrity file is rewritten to bind-time refusals; the frame,
+Aether and integration tests read the registry or `_check_for_spell`'s bool where they read the retired links, sweeps
+and preflight; `test_aetheric_frame_cleanup_race.py` and `test_aether_component_frame_sweep_races.py`, which raced the
+retired reads, are deleted. The code map adds five entries and remeasures two. Still unknown: see Unknowns. Where to
+start: Subcomponent: Spellbook Runtime And Binding Component Cluster.
+
 2026-12-09 `new_ulid()` mints from per-thread state (0.2.8326; GitHub #360; patch new_ulid_thread_minting_2026_12_09):
 `test_ulid_factory.py` grows from 6 tests to 13 (327 lines) in the Utilities Unit Cluster - the reference tests now
 pin 16 random bytes through a `pin` fixture that drops the thread's minting state, and the new ones cover the random

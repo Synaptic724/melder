@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8326"
-SOURCE_SHA256 = "df3cea397288801738066be11de5d835f415b03befcbf6f31949e14fa724dcbe"
-MARKED_COUNT = 477
+BUILT_FOR_VERSION = "0.2.8327"
+SOURCE_SHA256 = "f6b02fb28b6d75df22df18295a10fb694b7199348bac927ebea61f1f065fc8d7"
+MARKED_COUNT = 478
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
 
@@ -90,6 +90,7 @@ AGENT_METADATA = {
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states', 'SpellSystemStates'): ('internal', 'access: internal. Per-frame registry for all SpellSystemState instances. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity', 'SpellValidity'): ('internal', 'access: internal. Coarse validity gate used for both structural and resolution state. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.lookup_container', 'LookupContainer'): ('internal', 'access: internal. Frame-wide, thread-safe registry of ACTIVE binding-signature lookups. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
+    ('melder.aether.aetheric_frame.spell_id_registry', 'SpellIdRegistry'): ('internal', 'access: internal. Which Spellbook owns each spell_id in one uniqueness scope: claimed at bind, released when the Book gives the id up. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_mediator.admission_orchestrator', 'AdmissionOrchestrator'): ('internal', 'access: internal. Serialized admission decision point. One atomic claim acquisition per request; refusals carry blocking evidence.'),
     ('melder.aether.aetheric_mediator.admission_result', 'AdmissionReason'): ('internal', 'access: internal. Machine-readable admission refusal codes. Branch on these rather than parsing evidence strings.'),
     ('melder.aether.aetheric_mediator.admission_result', 'AdmissionResult'): ('internal', 'access: internal. Immutable admission verdict carrying refusal reasons, contended scope keys, and rendered blocking evidence.'),
@@ -726,6 +727,7 @@ CLASS_BASES = {
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state', 'SpellSystemState'): ('Cleanable',),
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states', 'SpellSystemStates'): ('Cleanable',),
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity', 'SpellValidity'): ('StrEnum',),
+    ('melder.aether.aetheric_frame.spell_id_registry', 'SpellIdRegistry'): ('Cleanable',),
     ('melder.aether.aetheric_mediator.admission_orchestrator', 'AdmissionOrchestrator'): ('Cleanable',),
     ('melder.aether.aetheric_mediator.admission_result', 'AdmissionReason'): ('StrEnum',),
     ('melder.aether.aetheric_mediator.admission_result', 'AdmissionResult'): ('Cleanable',),

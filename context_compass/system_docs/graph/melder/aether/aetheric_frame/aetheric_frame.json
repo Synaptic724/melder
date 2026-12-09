@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/aetheric_frame.py",
- "source_sha256": "6b40de67eb3e3d0e06e21e33d22dd1d3d340e9039e0f30d8525cf69838d2acfe",
+ "source_sha256": "224049e2235d05b1b3a673d79acea4601a9b15428d45b1e2b97c7fbeab743633",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.aetheric_frame": {
@@ -19,7 +19,7 @@
    "label": "AethericFrame",
    "kind": "class",
    "file": "src/melder/aether/aetheric_frame/aetheric_frame.py",
-   "lineno": 28,
+   "lineno": 29,
    "bases": [
     "Cleanable"
    ],
@@ -39,7 +39,6 @@
     "get_lookup_sig_by_spell_id",
     "has_lookup",
     "has_lookup_spell_id",
-    "has_spell",
     "register_conduit_spells",
     "register_devops_identity",
     "register_root_conduit",
@@ -48,8 +47,8 @@
     "release_lookup_by_spell_id",
     "repoint_lookup",
     "shared_spellbook_configuration",
+    "spell_id_registry",
     "spell_system_states",
-    "spells_in_index",
     "unregister_conduit_spells",
     "unregister_devops_identity",
     "unregister_root_conduit",
@@ -57,11 +56,11 @@
     "update_lookup"
    ],
    "shape": {
-    "method_count": 35,
+    "method_count": 31,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "a94576d0f431a026367a0c73742d4e776d9e4629b24c4366c58025c959877efe",
+   "span_sha256": "47ec279e716b5e9fb4a7f31ef384cfbca497046574e1239524c02449e69002dd",
    "role": "Per-frame runtime container.",
    "responsibilities": [
     "stores frame-local conduits and registries",
@@ -72,27 +71,28 @@
     "bridges normal-root registration into Cloud's shared name collision authority",
     "logs a conduit that raises during frame teardown through the Aether logger and cleans the rest",
     "reports the frame-wide shared rich Spellbook configuration (shared_spellbook_configuration) only while its posture shares one; None otherwise or before a Book binds one",
-    "answers cleanup-safe membership probes for Aether's cross-frame sweep (False, None or an empty set once cleaned) and keeps its lock after cleanup (0.2.8231)",
+    "holds its uniqueness scope's SpellIdRegistry - the Aether's under process-wide unique spell ids, its own under per-frame ones (_owns_spell_id_registry) - exposes it as spell_id_registry and cleans it only when it owns it (#361, 0.2.8327); keeps its lock after cleanup (0.2.8231)",
     "reads each conjured Book's live id set in one call, so a bind into that Book cannot tear the read (0.2.8231)",
     "fronts its LookupContainer for the Books' binding-signature claims (claim_lookup, update_lookup, the releases, get_lookup), including repoint_lookup, the compare-and-set a notch moves its index's address with (2026-10-25)",
-    "keeps a root's spell-registry entry - its SpellIndex set and the live link to its Book's _spell_ids - from conjure (register_conduit_spells) to the root's teardown (unregister_conduit_spells, which pops both whatever they hold); register_spell_index and unregister_spell_index change one index and never touch the link (#343, 0.2.8318)"
+    "keeps a root's spell-registry entry - its SpellIndex set - from conjure (register_conduit_spells) to the root's teardown (unregister_conduit_spells, whatever the set holds); register_spell_index and unregister_spell_index change one index (#343, 0.2.8318); since 0.2.8327 it keeps no link to the Book's spell ids"
    ],
    "owns_state": [
     "_conduits",
     "_spell_registry",
-    "_selected_spell_registry",
     "_spell_system_states",
     "_dev_ops_manager",
     "_devops_information_registry",
     "_configuration",
-    "_lookup_container"
+    "_lookup_container",
+    "_spell_id_registry",
+    "_owns_spell_id_registry"
    ],
    "phases": [
     "init",
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "a94576d0f431a026367a0c73742d4e776d9e4629b24c4366c58025c959877efe"
+   "semantics_authored_against": "47ec279e716b5e9fb4a7f31ef384cfbca497046574e1239524c02449e69002dd"
   }
  },
  "edges_out": [
@@ -160,6 +160,12 @@
   },
   {
    "from": "melder.aether.aetheric_frame.aetheric_frame.AethericFrame",
+   "to_label": "SpellIdRegistry",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.aetheric_frame.aetheric_frame.AethericFrame",
    "to_label": "RuntimeError",
    "relation": "creates",
    "confidence": "candidate"
@@ -182,6 +188,7 @@
   "AethericFrameConfiguration": "melder.aether.aetheric_frame.aetheric_frame_configuration.AethericFrameConfiguration",
   "ConduitCloud": "melder.aether.aetheric_frame.conduit_cloud.ConduitCloud",
   "LookupContainer": "melder.aether.aetheric_frame.lookup_container.LookupContainer",
+  "SpellIdRegistry": "melder.aether.aetheric_frame.spell_id_registry.SpellIdRegistry",
   "DevopsIdentity": "melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity",
   "DevopsInformationRegistry": "melder.aether.aetheric_frame.dev_ops.devops_information_registry.DevopsInformationRegistry",
   "SpellSystemStates": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates",
@@ -300,6 +307,19 @@
    "phase": [
     "init",
     "runtime"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.aether.aetheric_frame.aetheric_frame.AethericFrame",
+   "to": "melder.aether.aetheric_frame.spell_id_registry.SpellIdRegistry",
+   "relation": "uses",
+   "why": "Under process-wide unique spell ids the frame borrows the Aether's registry; under per-frame ones it builds its own at birth and cleans it at teardown. Its Spellbooks claim their spell_ids there.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "init",
+    "runtime",
+    "cleanup"
    ],
    "strength": "borrowed"
   }
