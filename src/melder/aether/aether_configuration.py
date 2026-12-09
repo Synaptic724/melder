@@ -328,9 +328,9 @@ class AetherConfiguration(Cleanable):
             - Reflects the sealed value once frozen, so a post-freeze read is
               stable.
             - True (the default) means one spell_id may exist ONCE per process:
-              every `AethericFrame` registers into a single Aether-owned id set
-              instead of its own. False restores per-frame scoping, where two
-              frames may each hold the same id - the multi-tenant shape, where
+              every Spellbook claims its spell_ids in the one Aether-owned
+              `SpellIdRegistry` all frames share (0.2.8327, GitHub #361). False
+              restores per-frame scoping, where each frame owns a registry and
               one class can be bound independently in several isolated worlds.
 
         Threading:

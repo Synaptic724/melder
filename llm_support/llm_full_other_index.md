@@ -10,8 +10,8 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_other.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | 53fdf2d5e38ca438527e223f77175c166dbba3d91b0edeccbb2d8b6dbc7f552b |
-| bundle_sha256 | af3ac2677086f7245488c50e84c2ca9db2dbc0fbd6b5d9c36473083bcd8f57c4 |
+| source_fingerprint | b644dd5cfb7b773abdd5cbb9e95a7530389d5f0db7c2e72ac4e78b9ac264884c |
+| bundle_sha256 | 62ce737057d52a8f434e972b07f8f7f4654176cde2a9ec298bb8936e4d00b7b8 |
 | bundle_line_count | 84118 |
 | bundle_line_ending | lf |
 | files | 426 |
@@ -441,7 +441,7 @@ Line numbers are 1-based and inclusive.
 | 81537-82067 | 81542-82064 | 35933 | utf-8 | 4e790525877d88c703497865d7a5084cdc23623110c8c210e8d2cefa21896102 | release_docs/0.2.8275.md |
 | 82068-82345 | 82073-82342 | 19844 | utf-8 | d4d2094cfda18c5e30c0069e012bfcb79f0ee7627c2517afdfc95d36a9dbcaf7 | release_docs/0.2.8300.md |
 | 82346-82559 | 82351-82556 | 16872 | utf-8 | 6893a75eed5a1276c7e846e3345d96f35377df628bcee1c25ac7c29b7f8de541 | release_docs/0.2.8310.md |
-| 82560-83033 | 82565-83030 | 33553 | utf-8 | dc59e35b87e70bb48cf86a287f0fd6be6e34c0a7499e46cd00bf00cdb7d94dc3 | release_docs/next_version_release.md |
+| 82560-83033 | 82565-83030 | 33644 | utf-8 | facc76f244a5d0b5a4f8bd27a56cb0680401d03c5998645a86766e359c9ee63a | release_docs/next_version_release.md |
 | 83034-83104 | 83039-83101 | 2570 | utf-8 | fa1313e7bdf5593ff76e92896118e61d7d4d35b22d93df32e741ee187e16c558 | requirements.txt |
 | 83105-83131 | 83110-83128 | 1035 | utf-8 | f2d8050c4a7c4e4ee7cd5067e7d71636969e0387f7a8dd6b7e9c3fbbc1d5cc52 | roadmap.md |
 | 83132-83632 | 83137-83629 | 26171 | utf-8 | c88d2075a3fdea71e193bb3a1082ce0fba894e11d2259b283940453c0cc7ed23 | roadmap/melder-roadmap-expanded.md |

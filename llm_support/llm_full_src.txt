@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: b97d678061b612b81465036ee01c2ac5d9c405b947347afcfa4e3993a048d6ef
+SOURCE FINGERPRINT: ac9f7f52c1791d8c39baa988ab9fc8f6613d1952cced6689e7cf38950d0f5b35
 FILE COUNT: 591
 
 ================================================================================
@@ -6647,7 +6647,7 @@ END FILE: src/melder/aether/aether.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aether_configuration.py
-CONTENT SHA256: 73b72badef325ffc33c4440c17faaa4326363837ee6cc69666f406d9085d7dc0
+CONTENT SHA256: 6b3807af63c1272b356186c4f6997d4fdcde25f84ca6e80f0a01b7fe00aeca42
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -6980,9 +6980,9 @@ class AetherConfiguration(Cleanable):
             - Reflects the sealed value once frozen, so a post-freeze read is
               stable.
             - True (the default) means one spell_id may exist ONCE per process:
-              every `AethericFrame` registers into a single Aether-owned id set
-              instead of its own. False restores per-frame scoping, where two
-              frames may each hold the same id - the multi-tenant shape, where
+              every Spellbook claims its spell_ids in the one Aether-owned
+              `SpellIdRegistry` all frames share (0.2.8327, GitHub #361). False
+              restores per-frame scoping, where each frame owns a registry and
               one class can be bound independently in several isolated worlds.
 
         Threading:

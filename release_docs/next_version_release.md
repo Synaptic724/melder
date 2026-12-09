@@ -458,9 +458,9 @@ entries (637 at 0.2.8325): the new internal class `_ThreadMint` cannot be bound.
 indexes and the source graph describe the change (GitHub issue #360).
 
 The docstrings of `Spellbook.bind`, `bind_inactive`, `registered_spell_id`, `check_if_bound` and `ensure_bound`
-describe the claim at bind and its release, and the agent guide's collision rules say a Book holds what it binds until
-it gives it up. The internal-bind guard manifest holds 639 entries (638 at 0.2.8326): the new internal class
-`SpellIdRegistry` cannot be bound. The source and test maps, their indexes and the source graph describe the change
-(GitHub issue #361).
+describe the claim at bind and its release, `AetherConfiguration.process_wide_unique_spell_ids` names the registry the
+regime selects, and the agent guide's collision rules say a Book holds what it binds until it gives it up. The
+internal-bind guard manifest holds 639 entries (638 at 0.2.8326): the new internal class `SpellIdRegistry` cannot be
+bound. The source and test maps, their indexes and the source graph describe the change (GitHub issue #361).
 
 Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8327.

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aether_configuration.py",
- "source_sha256": "73b72badef325ffc33c4440c17faaa4326363837ee6cc69666f406d9085d7dc0",
+ "source_sha256": "6b3807af63c1272b356186c4f6997d4fdcde25f84ca6e80f0a01b7fe00aeca42",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aether_configuration": {
@@ -62,7 +62,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "aadeb220d2969b4125167113fd9de60191665609b62a0954bc1abef3ccf12e3a",
+   "span_sha256": "1bd95dac3cabbc1c0283353056e425b789808bf813e865bf826b3f28e35d8641",
    "role": "Mutable-to-frozen root configuration surface for process-wide Aether policy.",
    "responsibilities": [
     "stores the root logger activation and resolver policy for AetherUtilitySystem",

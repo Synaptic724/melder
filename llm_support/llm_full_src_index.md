@@ -10,8 +10,8 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_src.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | b97d678061b612b81465036ee01c2ac5d9c405b947347afcfa4e3993a048d6ef |
-| bundle_sha256 | 4f80c44211545479d6758d561c5f4bdbb712a4fb9e232b0ced15cf11fe631759 |
+| source_fingerprint | ac9f7f52c1791d8c39baa988ab9fc8f6613d1952cced6689e7cf38950d0f5b35 |
+| bundle_sha256 | e48ea47a0ef13cdf13579d17e96729a50d957545fc5b688763fc0cfecacfb01c |
 | bundle_line_count | 299785 |
 | bundle_line_ending | lf |
 | files | 591 |
@@ -38,7 +38,7 @@ Line numbers are 1-based and inclusive.
 | 2390-3440 | 2395-3437 | 40250 | utf-8 | a15d1b8574394c844b8f375e74842ac4927bf456160788719ee505f2d124a9ad | src/melder/_build_assets/_system_documents/_builder.py |
 | 3441-3692 | 3446-3689 | 8984 | utf-8 | 36765f4c54af3b9299760af1cebfce517279ad325ad928ba8199678a1869703d | src/melder/_build_assets/_system_documents/system_documents.py |
 | 3693-6647 | 3698-6644 | 124490 | utf-8 | f0cdb0cd3e547b8380e90649ea213abf29bc33db3bab1374b4958da7695a1d46 | src/melder/aether/aether.py |
-| 6648-7592 | 6653-7589 | 34857 | utf-8 | 73b72badef325ffc33c4440c17faaa4326363837ee6cc69666f406d9085d7dc0 | src/melder/aether/aether_configuration.py |
+| 6648-7592 | 6653-7589 | 34854 | utf-8 | 6b3807af63c1272b356186c4f6997d4fdcde25f84ca6e80f0a01b7fe00aeca42 | src/melder/aether/aether_configuration.py |
 | 7593-7886 | 7598-7883 | 9475 | utf-8 | 2b2e1c4745ccd21b83abf26c41f927878c62a1df9b0b5c4aff7c097398e13649 | src/melder/aether/aether_configuration_builder.py |
 | 7887-8389 | 7892-8386 | 17807 | utf-8 | 732891f503bcbee5efcd9f6cd6c35d03d18dddea06f6655b6f405a60465d2b5f | src/melder/aether/aether_utility_system.py |
 | 8390-9657 | 8395-9654 | 52677 | utf-8 | 224049e2235d05b1b3a673d79acea4601a9b15428d45b1e2b97c7fbeab743633 | src/melder/aether/aetheric_frame/aetheric_frame.py |

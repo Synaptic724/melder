@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 53fdf2d5e38ca438527e223f77175c166dbba3d91b0edeccbb2d8b6dbc7f552b
+SOURCE FINGERPRINT: b644dd5cfb7b773abdd5cbb9e95a7530389d5f0db7c2e72ac4e78b9ac264884c
 FILE COUNT: 426
 
 ================================================================================
@@ -82559,7 +82559,7 @@ END FILE: release_docs/0.2.8310.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: dc59e35b87e70bb48cf86a287f0fd6be6e34c0a7499e46cd00bf00cdb7d94dc3
+CONTENT SHA256: facc76f244a5d0b5a4f8bd27a56cb0680401d03c5998645a86766e359c9ee63a
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder 0.2.8327
@@ -83022,10 +83022,10 @@ entries (637 at 0.2.8325): the new internal class `_ThreadMint` cannot be bound.
 indexes and the source graph describe the change (GitHub issue #360).
 
 The docstrings of `Spellbook.bind`, `bind_inactive`, `registered_spell_id`, `check_if_bound` and `ensure_bound`
-describe the claim at bind and its release, and the agent guide's collision rules say a Book holds what it binds until
-it gives it up. The internal-bind guard manifest holds 639 entries (638 at 0.2.8326): the new internal class
-`SpellIdRegistry` cannot be bound. The source and test maps, their indexes and the source graph describe the change
-(GitHub issue #361).
+describe the claim at bind and its release, `AetherConfiguration.process_wide_unique_spell_ids` names the registry the
+regime selects, and the agent guide's collision rules say a Book holds what it binds until it gives it up. The
+internal-bind guard manifest holds 639 entries (638 at 0.2.8326): the new internal class `SpellIdRegistry` cannot be
+bound. The source and test maps, their indexes and the source graph describe the change (GitHub issue #361).
 
 Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8327.
 ================================================================================

@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_graph.md'
 LINE_COUNT = 28813
-CONTENT_SHA256 = 'a1a3a7146bfb51ecc54faa238c3a7c3024aa94cca0e8608ef35f95efec40d828'
+CONTENT_SHA256 = 'ab5fa27c1826bb26a50ff6275d5507e4e2e0b3e017d5c97ab69cbeaf28a8b338'
 
 TEXT = """# src_graph
 
@@ -510,7 +510,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `90bbd20959826a0c785264ec198a6fb1a8c013c7ad16c83ca07b62dcd0322656`
+- source_sha256: `8c6e71a9f0d53c7ccaaa61eefc53ec00be2bcf799b146ba20d519b5f54c9e417`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `39081a670d3b17d8d8bc70140bc6942d919db9c9cecc26c9b621e24eea58ee20`
+- source_sha256: `a7266b7e5e0762900db137bd855585dec0b2fefac2ebe7a56696bbe717b364de`
 - nodes: 1
 
 ### Nodes
@@ -547,7 +547,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `23eabff095502404d37f9e735249b93377c194a69047c1d3b930272ab6c98435`
+- source_sha256: `d347cecb855a4e5ed1c5004a9d4657e2102d2be60d75b34830fa525cc664266f`
 - nodes: 1
 
 ### Nodes
@@ -564,7 +564,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `0ff41b6de6028887f744938ab577b2329406efd460ef58d940311ff4f7cbe1a5`
+- source_sha256: `d2ff07de3f93a6f4fd13ded917fd352d5407bd1a85e4cb79be4b38b281a15c55`
 - nodes: 1
 
 ### Nodes
@@ -581,7 +581,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `f047836ed08d57a7f8d9a2a64315dea84d19b9cc2d28709107c9d9d796316ba7`
+- source_sha256: `e60a401e8ef9882da2971476d2d64c1d129e89df8745d809aa9136f2e3ae29b8`
 - nodes: 1
 
 ### Nodes
@@ -719,7 +719,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aether_configuration.py
 
-- source_sha256: `73b72badef325ffc33c4440c17faaa4326363837ee6cc69666f406d9085d7dc0`
+- source_sha256: `6b3807af63c1272b356186c4f6997d4fdcde25f84ca6e80f0a01b7fe00aeca42`
 - nodes: 2
 
 ### Nodes
