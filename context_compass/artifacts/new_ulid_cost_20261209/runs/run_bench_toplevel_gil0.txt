@@ -1,0 +1,11 @@
+melder 0.2.8325 | python 3.14.7 | gil_enabled=False | cpus=32 | variants from bytecode-capable
+current new_ulid  threads= 1  latency/call best   1130 ns  median   1186 ns  | aggregate   1132 ns/call
+current new_ulid  threads=16  latency/call best   3667 ns  median   3808 ns  | aggregate    235 ns/call
+x2 three reads    threads= 1  latency/call best    593 ns  median    600 ns  | aggregate    596 ns/call
+x2 three reads    threads=16  latency/call best    749 ns  median    785 ns  | aggregate     53 ns/call
+x3 cache tuple    threads= 1  latency/call best    562 ns  median    585 ns  | aggregate    565 ns/call
+x3 cache tuple    threads=16  latency/call best    723 ns  median    743 ns  | aggregate     54 ns/call
+x4 slotted box    threads= 1  latency/call best    473 ns  median    529 ns  | aggregate    476 ns/call
+x4 slotted box    threads=16  latency/call best    608 ns  median    652 ns  | aggregate     43 ns/call
+x4 miss every ms  threads= 1  latency/call best   1092 ns  median   1170 ns  | aggregate   1095 ns/call
+x4 miss every ms  threads=16  latency/call best   1472 ns  median   1490 ns  | aggregate     97 ns/call
