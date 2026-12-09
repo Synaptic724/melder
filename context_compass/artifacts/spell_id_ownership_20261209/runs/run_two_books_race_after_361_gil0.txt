@@ -1,0 +1,5 @@
+3.14.7 gil_enabled= False rounds per case 200
+same frame, plain bind, different binding names: {('collision', 'registered'): 200} | both Books own the spell_id in 0 of 200 rounds
+same frame, ensure_bound, different binding names: {('found', 'registered'): 200} | both Books own the spell_id in 0 of 200 rounds
+two frames, process-wide ids, plain bind: {('collision', 'registered'): 200} | both Books own the spell_id in 0 of 200 rounds
+same frame, plain bind, same binding name (control): {('collision', 'registered'): 200} | both Books own the spell_id in 0 of 200 rounds
