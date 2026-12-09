@@ -136,10 +136,11 @@ def test_aether_conduit_cloud_register_unregister_missing_frame_raises() -> None
     assert not hasattr(aether, "_unregister_conduit_cloud")
 
 
-def test_aether_get_all_spell_ids_missing_frame_raises() -> None:
+def test_aether_check_for_spell_missing_frame_raises() -> None:
     """
     Purpose:
-        Validate _get_all_spell_ids rejects missing frames.
+        Validate _check_for_spell rejects missing frames (its whole-set twin `_get_all_spell_ids` left with the
+        conjure preflight, 0.2.8327, GitHub #361).
     Contract:
         - ValueError is raised when the frame is missing.
     Returns:
@@ -149,7 +150,7 @@ def test_aether_get_all_spell_ids_missing_frame_raises() -> None:
     """
     aether = Aether()
     with pytest.raises(ValueError, match="does not exist"):
-        aether._get_all_spell_ids("missing-frame")
+        aether._check_for_spell("spell-id", "missing-frame")
 
 
 def test_aether_add_spells_to_aether_rejects_invalid_type() -> None:

@@ -3,10 +3,11 @@ Component: the duplicate spell-ID guard raises `SpellIdCollisionError`, and `Spe
 the same question without binding (0.2.8324, GitHub #356).
 
 Both raise sites - `Spellbook.bind` and `Spellbook.bind_inactive` - refuse an object whose spell_id is already
-registered: in the Book (an active or a parked version), or in the frame's registry, which spans the process by
-default and the frame under per-frame spell ids. They now raise the typed error with the unchanged message and the
-colliding spell_id. `registered_spell_id(target)` reads the same check and registers nothing, so, case by case, it is
-not None exactly when bind refuses. Real Spellbooks and frames throughout; nothing is mocked.
+registered by a Book of its uniqueness scope (an active or a parked version, this Book's or another's, conjured or
+not since 0.2.8327, GitHub #361), which spans the process by default and the frame under per-frame spell ids. They
+now raise the typed error with the unchanged message and the colliding spell_id. `registered_spell_id(target)` reads
+the same check and registers nothing, so, case by case, it is not None exactly when bind refuses. Real Spellbooks and
+frames throughout; nothing is mocked.
 """
 from typing import Iterator, Optional
 
@@ -162,18 +163,23 @@ def test_the_lookup_answers_none_once_cleanup_spell_released_the_registration() 
     assert book.bind(spell=_Alpha, existence=Existence.many, permissions="create") == spell_id
 
 
-def test_the_lookup_follows_the_frame_registry_another_book_fills_at_conjure() -> None:
-    """Another Book of the frame: unregistered until it conjures (lookup None, bind succeeds), then both refuse."""
+def test_the_lookup_sees_another_books_spell_from_its_bind() -> None:
+    """
+    Another Book of the frame: registered from its bind, conjured or not (0.2.8327, GitHub #361; until then only
+    once it conjured) - the lookup names the id and the bind refuses, before and after the owner's conjure.
+    """
     owner = _book()
     other = _book()
     owner.bind(spell=_Beta, existence=Existence.many, permissions="create")
-    assert other.registered_spell_id(_Beta) is None
-    owner.conjure(dynamic=True, name="owner")
     spell_id = other.registered_spell_id(_Beta)
     assert spell_id == Bind.spell_id_inspector(_Beta)
     with pytest.raises(SpellIdCollisionError) as caught:
         other.bind(spell=_Beta, existence=Existence.many, permissions="create")
     assert caught.value.spell_id == spell_id
+    owner.conjure(dynamic=True, name="owner")
+    assert other.registered_spell_id(_Beta) == spell_id
+    with pytest.raises(SpellIdCollisionError):
+        other.bind(spell=_Beta, existence=Existence.many, permissions="create")
 
 
 @pytest.mark.parametrize("process_wide", [True, False], ids=["process_wide", "per_frame"])

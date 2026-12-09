@@ -1157,7 +1157,9 @@ class ChangeControlManager(Cleanable):
         Returns:
             bool: True if the staged record was updated.
         Raises:
-            RuntimeError: If this manager has been cleaned.
+            RuntimeError: If this manager has been cleaned, or another request
+                holds one of the widened scope keys (`extend_embargoes` refuses
+                it and claims nothing; 0.2.8327, GitHub #361).
             ValueError: If request_id is empty.
         Threading:
             Uses the internal lock to read enable state; orchestrator uses

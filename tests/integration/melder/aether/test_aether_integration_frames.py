@@ -181,18 +181,19 @@ def test_aether_conduit_cloud_isolated_by_frame() -> None:
         conduit_a.permanent_cleanup()
 
 
-def test_aetheric_frame_selected_spell_registry_tracks_bound_spells() -> None:
+def test_aetheric_frame_spell_id_registry_tracks_bound_spells() -> None:
     """
     Purpose:
-        Validate AethericFrame version registry tracks bound spell versions.
+        Validate the frame's spell-id registry and index registry track bound spell versions.
     Contract:
-        - has_spell returns True for bound spell ids.
-        - spells_in_index includes bound spell ids.
-        - find_index_for_spell resolves the SpellIndex lineage.
+        - The spell-id registry names the binding Book the owner of each bound id from its bind, before conjure
+          (0.2.8327, GitHub #361; the frame's `has_spell` and `spells_in_index`, which saw them only after conjure,
+          are retired).
+        - find_index_for_spell resolves the SpellIndex lineage once the Book is conjured.
     Returns:
         None.
     Raises:
-        AssertionError: If version registry does not reflect bound spells.
+        AssertionError: If the registries do not reflect bound spells.
     """
     aether = Aether()
     frame_name = "frame-versions"
@@ -212,14 +213,12 @@ def test_aetheric_frame_selected_spell_registry_tracks_bound_spells() -> None:
         existence=Existence.unique,
         permissions="create",
     )
+    registry = frame.spell_id_registry
+    assert registry.owner_of(service_id) is spellbook
+    assert registry.owner_of(config_id) is spellbook
     conduit = spellbook.conjure(name="root")
     try:
-        # Version cache is maintained per-conduit during conjure; no manual refresh.
-        assert frame.has_spell(service_id) is True
-        assert frame.has_spell(config_id) is True
-        all_versions = frame.spells_in_index()
-        assert service_id in all_versions
-        assert config_id in all_versions
+        assert registry.owner_of(service_id) is spellbook
         spell_index = frame.find_index_for_spell(service_id)
         assert spell_index is not None
         assert spell_index.selected_spell_id == service_id
@@ -345,14 +344,14 @@ def test_aether_managers_are_scoped_by_frame() -> None:
 def test_aether_spell_ids_drop_after_conduit_cleanup() -> None:
     """
     Purpose:
-        Validate Aether version registry reflects conduit cleanup.
+        Validate the Aether's spell-id check reflects the root's teardown.
     Contract:
-        - Bound spell ids appear in Aether version queries.
-        - Cleanup removes those spell ids from the frame registry.
+        - Bound spell ids are registered from their bind (`_check_for_spell`), conjured or not.
+        - The root's teardown cleans its Book, which releases every id it owned.
     Returns:
         None.
     Raises:
-        AssertionError: If Aether version registry is stale after cleanup.
+        AssertionError: If the spell-id check is stale after cleanup.
     """
     aether = Aether()
     frame_name = "frame-spell-versions"
@@ -370,19 +369,19 @@ def test_aether_spell_ids_drop_after_conduit_cleanup() -> None:
         existence=Existence.unique,
         permissions="create",
     )
+    assert aether._check_for_spell(service_id, frame_name) is True
     conduit = spellbook.conjure(name="root")
-
-    versions = aether._get_all_spell_ids(frame_name)
-    assert service_id in versions
-    assert config_id in versions
+    assert aether._check_for_spell(service_id, frame_name) is True
+    assert aether._check_for_spell(config_id, frame_name) is True
 
     conduit.permanent_cleanup()
 
     assert frame_name in aether._aetheric_frames
-    assert aether._get_all_spell_ids(frame_name) == set()
+    assert aether._check_for_spell(service_id, frame_name) is False
+    assert aether._check_for_spell(config_id, frame_name) is False
 
     aether._ensure_frame(frame_name).cleanup()
 
     assert frame_name not in aether._aetheric_frames
     with pytest.raises(ValueError, match="does not exist"):
-        aether._get_all_spell_ids(frame_name)
+        aether._check_for_spell(service_id, frame_name)

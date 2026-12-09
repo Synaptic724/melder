@@ -14,6 +14,7 @@ from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity imp
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import SpellStateChangeReason
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
+from melder.aether.aetheric_frame.spell_id_registry import SpellIdRegistry
 from melder.aether.spellbook.bind.spell_index import SpellIndex
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
@@ -739,12 +740,15 @@ class FakeSpellbook:
         states_system: FakeSpellStatesSystem,
         *,
         aether: Optional[FakeAether] = None,
+        spell_id_registry: Optional[SpellIdRegistry] = None,
     ) -> None:
         """
         Initialize spellbook storage and state system reference.
 
         Args:
             states_system: Spell state system backing the book.
+            aether: The fake Aether the book reads, when the test needs one.
+            spell_id_registry: The registry the environment's Books share; a new one when None.
         """
         self._lock = threading.RLock()
         self._spells: Dict[SpellIndex, Any] = {}
@@ -755,6 +759,12 @@ class FakeSpellbook:
         self._contracted_spells: Dict[str, Dict[SpellIndex, Any]] = {}
         self._spell_system_states = states_system
         self._spell_id_pool: Dict[str, SpellIndex] = {}
+        # Owned ids and the spell-id registry they are claimed in, as the real Book keeps them (GitHub #361). The
+        # Books of one environment share one registry, as the Books of one frame do.
+        self._spell_ids: Set[str] = set()
+        self._spell_id_registry: SpellIdRegistry = (
+            spell_id_registry if spell_id_registry is not None else SpellIdRegistry()
+        )
         self._risk_register_calls: List[Dict[str, Any]] = []
         self._risk_unregister_calls: List[Dict[str, Any]] = []
         self._nexus_publish_enabled: bool = True
@@ -788,6 +798,20 @@ class FakeSpellbook:
         """
         self._risk_unregister_calls.append({"conduit_id": conduit_id, "spell": spell_obj})
 
+    def _own_spell_id(self, spell_id: str) -> None:
+        """
+        Claim `spell_id` for this Book and record it as owned, as a real bind does (GitHub #361).
+
+        Args:
+            spell_id: The id the environment places in this Book.
+
+        Raises:
+            AssertionError: If another Book of the environment already holds the id.
+        """
+        holder = self._spell_id_registry.claim(spell_id, self)
+        assert holder is None or holder is self, f"spell_id {spell_id} is already another Book's"
+        self._spell_ids.add(spell_id)
+
     def _unregister_owned_spell_id(self, spell_id: str, spell_obj: Any) -> None:
         """
         Remove owned spell_id mappings for the given spell.
@@ -807,6 +831,10 @@ class FakeSpellbook:
         if existing_pool is not None and existing_pool is not spell_obj:
             raise RuntimeError(f"spell_id_pool mapped to a different spell (spell_id={spell_id}).")
         self._spell_id_pool.pop(spell_id, None)
+        # As the real Book (GitHub #361): the id leaves the owned-id set and the spell-id registry; a transfer moved
+        # the registry entry to its target first, so the release finds another holder and leaves it.
+        self._spell_ids.discard(spell_id)
+        self._spell_id_registry.release(spell_id, self)
 
     def _publish_spell_record_to_nexus(self, spell_obj: Any) -> None:
         """
@@ -1204,9 +1232,10 @@ def build_environment(
     FakeConduit._aether = aether
 
     states_system = FakeSpellStatesSystem()
-    source_book = FakeSpellbook(states_system, aether=aether)
-    target_book = FakeSpellbook(states_system, aether=aether)
-    peer_book = FakeSpellbook(states_system, aether=aether)
+    spell_id_registry = SpellIdRegistry()
+    source_book = FakeSpellbook(states_system, aether=aether, spell_id_registry=spell_id_registry)
+    target_book = FakeSpellbook(states_system, aether=aether, spell_id_registry=spell_id_registry)
+    peer_book = FakeSpellbook(states_system, aether=aether, spell_id_registry=spell_id_registry)
 
     source_creations_obj = FakeCreations(source_creations)
     target_creations_obj = FakeCreations(target_creations)
@@ -1254,6 +1283,7 @@ def build_environment(
     source_book._spells[spell_index] = spell_obj
     source_book._lookup_spells[spell_obj._key] = spell_index
     source_book._spells_by_id[spell_index.selected_spell_id] = spell_obj
+    source_book._own_spell_id(spell_index.selected_spell_id)
 
     frame._spell_registry[SOURCE_ID] = {spell_index}
     frame._spell_registry[TARGET_ID] = set()
@@ -1275,6 +1305,7 @@ def build_environment(
             source_book._spells[dep_index] = dep_spell
             source_book._lookup_spells[dep_spell._key] = dep_index
             source_book._spells_by_id[dep_index.selected_spell_id] = dep_spell
+            source_book._own_spell_id(dep_index.selected_spell_id)
             dependency_spells[dep_id] = dep_spell
 
     if dependencies and target_has_deps:
@@ -1319,6 +1350,7 @@ def build_environment(
     return SimpleNamespace(
         aether=aether,
         frame=frame,
+        spell_id_registry=spell_id_registry,
         change_control_manager=change_control_manager,
         incident_manager=incident_manager,
         states_system=states_system,

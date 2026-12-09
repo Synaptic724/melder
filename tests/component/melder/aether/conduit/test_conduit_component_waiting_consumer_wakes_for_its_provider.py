@@ -708,6 +708,9 @@ def test_class_consumer_refused_for_a_framed_index_is_released_by_a_notch_away_a
     assert _refusal(lambda: beside.conjure(dynamic=True, name="root")) == report, (
         f"the conjure of ByClass beside English filed at the {shape} address is not refused as HIDDEN_PROVIDER"
     )
+    # The refused Book still owns what it bound; it gives the objects up with its cleanup, so the next Book can bind
+    # them (one object is one spell, claimed at bind - GitHub #361).
+    beside.cleanup()
     frame = f"notch-back-{shape}"
     book = _book(frame)
     english_id = _bind(book, English, shape)

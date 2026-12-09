@@ -537,7 +537,13 @@ def _chain(frame: str, *, by_class: bool = False) -> Tuple[Spellbook, Conduit, S
         p_cls, q_cls = PChain, QChain
     book.bind(spell=p_cls, existence=Existence.many, permissions="create")
     book.bind(spell=q_cls, existence=Existence.many, permissions="create")
-    root = book.conjure(dynamic=True, name="root")
+    try:
+        root = book.conjure(dynamic=True, name="root")
+    except SpellbookValidationError:
+        # A refused conjure leaves the Book holding what it bound; its cleanup gives the objects up, so a later
+        # Book can bind them (one object is one spell, claimed at bind - GitHub #361).
+        book.cleanup()
+        raise
     return book, root, book.find_spell_by_spell_id(dep_id).spell_index, p_cls, q_cls
 
 

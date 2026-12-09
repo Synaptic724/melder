@@ -25,8 +25,9 @@ index retired, active or parked, or an index a fold or a move emptied - runs `Sp
   `Spell.cleanup()` removed such a frame's spell, `cleanup_spell` refused an automatic frame's only at the
   invalidation, and the bind flags did not apply.
 
-The registry reads (`_spell_registry`, `_selected_spell_registry`, `_spell_index_creation_gates`) are the state under
-test: a leaked frame entry or gate has no other observable effect.
+The registry reads (`_spell_registry`, `_spell_index_creation_gates`) are the state under test: a leaked frame entry
+or gate has no other observable effect. (The frame's links to each Book's spell ids, `_selected_spell_registry`, left
+with the spell-id registry at 0.2.8327, GitHub #361.)
 """
 
 import re
@@ -322,10 +323,11 @@ def test_an_emptied_books_later_spell_is_refused_to_a_book_of_another_frame() ->
         root_a.cleanup()
 
 
-def test_an_emptied_books_later_spell_refuses_a_second_books_conjure() -> None:
+def test_an_emptied_book_is_refused_a_spell_an_unconjured_book_holds() -> None:
     """
-    Book D binds `_Second` before its conjure, the emptied Book A binds it too, and D's conjure is refused: its
-    integrity check finds the id among the frame's. Through 0.2.8317 the check read the dropped link and D conjured.
+    Book D binds `_Second` before its conjure, and the emptied Book A's bind of it is refused at once: D claimed the
+    id at its bind (0.2.8327, GitHub #361), and D conjures with it. Through 0.2.8317 A's check read the dropped link;
+    through 0.2.8326 A's bind went through and D's conjure was refused by its integrity check.
     """
     book_a = _make_book()
     root_a = book_a.conjure(dynamic=True, name="emptied")
@@ -333,10 +335,11 @@ def test_an_emptied_books_later_spell_refuses_a_second_books_conjure() -> None:
     try:
         first_id = book_a.bind(spell=_First, existence=Existence.many)
         root_a.cleanup_spell(spell=book_a.find_spell_by_spell_id(first_id))
-        book_d.bind(spell=_Second, existence=Existence.many)
-        book_a.bind(spell=_Second, existence=Existence.many)
-        with pytest.raises(RuntimeError, match="Conjure refused"):
-            book_d.conjure(dynamic=True, name="second")
+        second_id = book_d.bind(spell=_Second, existence=Existence.many)
+        with pytest.raises(RuntimeError, match="Spell ID collision detected"):
+            book_a.bind(spell=_Second, existence=Existence.many)
+        root_d = book_d.conjure(dynamic=True, name="second")
+        assert root_d.get_spell_by_spell_id(second_id, "default") is not None
     finally:
         book_d.cleanup()
         root_a.cleanup()
@@ -345,9 +348,8 @@ def test_an_emptied_books_later_spell_refuses_a_second_books_conjure() -> None:
 @pytest.mark.parametrize("emptied", [False, True], ids=["never_bound", "emptied_by_cleanup_spell"])
 def test_a_torn_down_root_leaves_no_frame_entry(emptied: bool) -> None:
     """
-    A root's teardown takes the root's whole entry out of the frame's spell registry, its link to the Book's ids
-    included, whatever the Book still lists. Through 0.2.8317 it removed only the indexes the Book listed and skipped
-    the call when the Book listed none.
+    A root's teardown takes the root's whole entry out of the frame's spell registry, whatever the Book still lists.
+    Through 0.2.8317 it removed only the indexes the Book listed and skipped the call when the Book listed none.
     """
     book = _make_book()
     root = book.conjure(dynamic=True, name="torn-down")
@@ -358,7 +360,6 @@ def test_a_torn_down_root_leaves_no_frame_entry(emptied: bool) -> None:
         root.cleanup_spell(spell=book.find_spell_by_spell_id(solo_id))
     root.cleanup()
     assert root_id not in frame._spell_registry
-    assert root_id not in frame._selected_spell_registry
 
 
 # --- C2: an index that ends takes its creation gate ------------------------------------------------------------

@@ -1,20 +1,17 @@
 """
-Component test: `Spellbook._spell_id_integrity_checker` refuses a conjure whose
-owned spell_ids are already registered in the aetheric frame.
+Component test: a second Spellbook binding an object another Book of its uniqueness scope holds is refused at its
+bind (0.2.8327, GitHub #361; until then at its conjure, by `Spellbook._spell_id_integrity_checker`).
 
-WHY THIS EXISTS. `spell_id` is a SHA256 over the bind-time fingerprint and does
-NOT include the frame, so two Spellbooks binding the same target with the same
-bind parameters mint the SAME id. Uniqueness is a per-frame law, enforced at
-bind through `Aether._check_for_spell`. But a Spellbook's owned-id set only
-reaches the frame when its Conduit is constructed, so two books that both bind
-BEFORE either conjures are invisible to each other and both bind-time checks
-pass. That hole was reachable from the public API with four ordinary calls.
+WHY THIS EXISTS. `spell_id` is the SHA256 of the object's code and does NOT include the frame or the bind call, so
+two Spellbooks binding the same object mint the SAME id, and one object is one spell. Through 0.2.8326 a Book's
+owned ids reached the frame only when its Conduit was constructed, so two Books that both bound BEFORE either
+conjured were invisible to each other: both binds passed, and a preflight at the second conjure refused it. Every
+Book now claims its spell_ids in the spell-id registry as it binds, so the second bind is refused at once, before
+either conjures, and the conjure preflight is gone.
 
-SCOPE, post owner-ruling 2026-08-02: uniqueness is PROCESS-WIDE. Two frames
-binding the same class are BOTH refused - the fingerprint has no frame in it, so
-a second frame was never an escape, it was only a blind spot. Per-frame
-behaviour survives solely as an opt-out
-(`process_wide_unique_spell_ids = False`), covered in
+SCOPE, post owner-ruling 2026-08-02: uniqueness is PROCESS-WIDE. Two frames binding the same class are refused
+just the same - the code has no frame in it, so a second frame was never an escape. Per-frame behaviour survives
+solely as an opt-out (`process_wide_unique_spell_ids = False`), covered in
 tests/component/melder/aether/test_aether_component_process_wide_spell_id_regime.py.
 """
 
@@ -24,7 +21,9 @@ import pytest
 
 from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.bind.bind import Bind
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.custom_exceptions.spell_id_collision_error import SpellIdCollisionError
 
 
 class IntegrityTenantCache:
@@ -74,101 +73,67 @@ def _book(frame_name: str) -> Spellbook:
     return spellbook
 
 
-def test_component_conjure_refuses_duplicate_spell_id_in_same_frame() -> None:
+def test_component_second_book_is_refused_at_its_bind_in_the_same_frame() -> None:
     """
     Purpose:
-        Prove the pre-conjure integrity sweep catches the cross-Spellbook
-        collision that every bind-time check misses.
+        Prove the cross-Spellbook collision is refused where it happens - at the second Book's bind - in the window
+        no bind-time check used to see: neither Book conjured.
     Contract:
-        - Both books bind BEFORE either conjures, which is the ordinary usage
-          order and the exact window the bind-time check cannot see.
-        - The FIRST conjure succeeds and publishes its ids into the frame.
-        - The SECOND conjure is refused BEFORE its Conduit is constructed.
+        - Both books bind BEFORE either conjures, which is the ordinary usage order.
+        - The second bind raises SpellIdCollisionError naming the spell_id and registers nothing.
+        - Both Books conjure afterwards: the first with the object, the second without it.
     Returns:
         None.
     Raises:
-        AssertionError: If the second conjure is permitted.
+        AssertionError: If the second bind is permitted, or a conjure is refused.
     """
     book_a = _book("integrity-tenant")
     book_b = _book("integrity-tenant")
 
-    book_a.bind(spell=IntegrityTenantCache, existence="unique")
-    book_b.bind(spell=IntegrityTenantCache, existence="unique")
+    spell_id = book_a.bind(spell=IntegrityTenantCache, existence="unique")
+    with pytest.raises(SpellIdCollisionError) as excinfo:
+        book_b.bind(spell=IntegrityTenantCache, existence="unique")
 
-    conduit_a = book_a.conjure(name="integrity-conduit-a")
-    assert conduit_a is not None, "the first conjure must succeed"
-
-    with pytest.raises(RuntimeError) as excinfo:
-        book_b.conjure(name="integrity-conduit-b")
-
-    message = str(excinfo.value)
-    assert "Conjure refused" in message, (
-        f"refused for the wrong reason; got: {message}"
-    )
-    assert "integrity-tenant" in message, (
-        "the refusal should name the frame the collision occurred in"
-    )
-    assert book_b._conduit is None, (
-        "book_b must have NO conduit: the sweep runs before SpellbookCreationSystem, "
-        "so a refusal must not leave a half-built conduit behind"
-    )
+    assert excinfo.value.spell_id == spell_id
+    assert book_b.find_spell_by_spell_id(spell_id) is None
+    assert book_a.conjure(name="integrity-conduit-a") is not None
+    assert book_b.conjure(name="integrity-conduit-b") is not None
 
 
-def test_component_conjure_refuses_same_class_in_different_frames() -> None:
+def test_component_second_book_is_refused_at_its_bind_in_another_frame() -> None:
     """
     Purpose:
-        THE REGIME ITSELF. A spell_id is unique per PROCESS, so the same class
-        bound with the same parameters is refused in a SECOND frame just as it is
-        in the same frame.
+        THE REGIME ITSELF. A spell_id is unique per PROCESS, so the same class bound in a SECOND frame is refused
+        just as it is in the same frame, before either Book conjures.
 
     Contract:
-        - Identical fingerprints, therefore identical spell_ids. The frame is not
-          in the fingerprint and never was.
-        - The first conjure succeeds; the second is refused before its Conduit is
-          built.
-        - The refusal must NOT advise moving frames - under this regime that is
-          not an escape, and saying so sends the caller in a circle.
+        - Identical code, therefore identical spell_ids. The frame is not in the spell_id and never was.
+        - The refusal must NOT advise moving frames - under this regime that is not an escape, and saying so sends
+          the caller in a circle.
 
     History:
-        This was written as a NEGATIVE CONTROL asserting per-frame multi-tenancy
-        survived the integrity sweep. Owner ruling 2026-08-02 then made
-        uniqueness process-wide and deliberately retired that multi-tenancy, so
-        the control was asserting the retired law - the same defect as the six
-        frame-per-scope fixtures deleted under
-        EPIC-2026-08-02-process-wide-spell-id-uniqueness. Inverted, not deleted:
-        the cross-frame case is exactly what the regime exists to refuse.
-        Per-frame behaviour with the flag OFF is covered by
+        This was written as a NEGATIVE CONTROL asserting per-frame multi-tenancy survived the integrity sweep. Owner
+        ruling 2026-08-02 then made uniqueness process-wide, and the control was inverted: the cross-frame case is
+        exactly what the regime exists to refuse. Until 0.2.8327 the refusal came at the second Book's conjure; it
+        comes at its bind now (GitHub #361). Per-frame behaviour with the flag OFF is covered by
         `test_component_regime_off_restores_per_frame_isolation`.
 
     Returns:
         None.
     Raises:
-        AssertionError: If the second frame is allowed to conjure, or the refusal
-            recommends a frame move.
+        AssertionError: If the second frame's bind is allowed, or the refusal recommends a frame move.
     """
     book_a = _book("integrity-frame-a")
     book_b = _book("integrity-frame-b")
 
     book_a.bind(spell=IntegrityTenantCache, existence="unique")
-    book_b.bind(spell=IntegrityTenantCache, existence="unique")
-
-    conduit_a = book_a.conjure(name="integrity-a")
-    assert conduit_a is not None, "the first conjure must succeed"
-
-    with pytest.raises(RuntimeError) as excinfo:
-        book_b.conjure(name="integrity-b")
+    with pytest.raises(SpellIdCollisionError) as excinfo:
+        book_b.bind(spell=IntegrityTenantCache, existence="unique")
 
     message = str(excinfo.value)
-    assert "Conjure refused" in message, (
-        f"refused for the wrong reason; got: {message}"
-    )
-    assert "conjure into a different aetheric frame" not in message.lower(), (
-        "the refusal advises the one fix that cannot work here: the fingerprint "
-        "has no frame in it, so another frame mints the same id and the caller "
-        "is sent in a circle"
-    )
-    assert book_b._conduit is None, (
-        "a refusal must not leave a half-built conduit behind"
+    assert "different aetheric frame" not in message.lower(), (
+        "the refusal advises the one fix that cannot work here: the spell_id has no frame in it, so another frame "
+        "mints the same id and the caller is sent in a circle"
     )
 
 
@@ -208,10 +173,8 @@ def test_component_a_parked_spell_still_reserves_its_spell_id() -> None:
     # A SECOND book now binds the SAME staged class, so it mints the identical
     # spell_id (a spell_id is the class's code, whatever the bind call says,
     # since 0.2.8257) - which is parked, not active.
-    # REFUSED AT BIND, not at conjure: the parked id is already published to the
-    # frame by the owner's conjure above, so the bind-time check sees it. The
-    # conjure preflight only catches the pre-conjure window where neither book
-    # is visible to the other yet.
+    # REFUSED AT BIND: the owner claimed the parked id in the spell-id registry
+    # when it staged it (GitHub #361), conjured or not.
     intruder = _book("integrity-parked")
 
     with pytest.raises(RuntimeError) as excinfo:
@@ -224,34 +187,31 @@ def test_component_a_parked_spell_still_reserves_its_spell_id() -> None:
     )
 
 
-def test_component_refusal_names_the_spell_not_just_a_sha() -> None:
+def test_component_refusal_names_the_spell_id_and_the_remedies() -> None:
     """
     Purpose:
-        Prove the refusal is diagnosable. A bare SHA256 tells a caller nothing
-        about WHICH binding collided.
+        Prove the refusal is diagnosable. The caller of a refused bind holds the object it passed; the error names
+        the spell_id it collided on and says what to do.
     Contract:
-        - `_describe_colliding_spells` resolves each colliding id back to the
-          owned Spell and reports its name and binding signature.
-        - It runs on the FAILURE PATH ONLY, so a healthy conjure pays nothing.
+        - `SpellIdCollisionError.spell_id` is the id the object's code gives (`Bind.spell_id_inspector`).
+        - The message states the one-object-one-spell rule and the remedies (use the registered spell, or
+          `cleanup_spell` it and bind again).
     Returns:
         None.
     Raises:
-        AssertionError: If the message carries no human-readable identifier.
+        AssertionError: If the error carries no spell_id or no remedy.
     """
     book_a = _book("integrity-message")
     book_b = _book("integrity-message")
     book_a.bind(spell=IntegrityTenantCache, existence="unique")
-    book_b.bind(spell=IntegrityTenantCache, existence="unique")
 
-    book_a.conjure(name="integrity-message-a")
-    with pytest.raises(RuntimeError) as excinfo:
-        book_b.conjure(name="integrity-message-b")
+    with pytest.raises(SpellIdCollisionError) as excinfo:
+        book_b.bind(spell=IntegrityTenantCache, existence="unique")
 
+    assert excinfo.value.spell_id == Bind.spell_id_inspector(IntegrityTenantCache)
     message = str(excinfo.value)
-    assert IntegrityTenantCache.__name__.lower() in message.lower(), (
-        f"the refusal identifies no spell by name, only ids. Got:\n{message}"
-    )
-    assert "id=" in message, "the short id prefix should still be present"
+    assert "one object is one spell" in message
+    assert "cleanup_spell" in message
 
 
 def test_component_conjure_allows_distinct_classes_in_one_frame() -> None:
@@ -262,7 +222,7 @@ def test_component_conjure_allows_distinct_classes_in_one_frame() -> None:
     Contract:
         - Distinct classes produce distinct fingerprints and distinct ids.
         - This is the shape existing cluster/contract fixtures rely on; if it
-          fails, the sweep is too strict and the 3224-green sweep was luck.
+          fails, the registry refuses too much.
     Returns:
         None.
     Raises:

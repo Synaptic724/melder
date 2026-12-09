@@ -63,6 +63,7 @@ if TYPE_CHECKING:
     from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import (
         SpellSystemStates,
     )
+    from melder.aether.aetheric_frame.spell_id_registry import SpellIdRegistry
     from melder.aether.conduit.conduit import Conduit
     from melder.aether.conduit.creations.creations import Creations
     from melder.aether.spellbook.existence.managed_spell_mode import ManagedSpellMode
@@ -221,6 +222,7 @@ class Spellbook(Cleanable):
         "_spell_id_pool",
         "_spell_system_states",
         "_spell_ids",
+        "_spell_id_registry",
         "_spell_indexes_by_id",
         "_spellbook_validation_required",
         "_spells",
@@ -317,6 +319,10 @@ class Spellbook(Cleanable):
         if not isinstance(self._aetheric_frame_name, str):
             raise TypeError(f"aetheric_frame must be a string, got {type(self._aetheric_frame_name).__name__}")
         self._aetheric_frame = Spellbook._aether._ensure_frame(self._aetheric_frame_name)
+        # Borrowed: the frame's spell-id registry, the one this Book claims every spell_id it binds in and releases
+        # every one it gives up from (0.2.8327, GitHub #361). The Aether's under process-wide unique spell ids, the
+        # frame's own under per-frame ones; never cleaned here.
+        self._spell_id_registry: SpellIdRegistry = self._aetheric_frame.spell_id_registry
         self._crystallizer: Crystallizer = self._aetheric_frame._crystallizer
         # Borrowed world-root reference (owner ruling 2026-07-12): bound at
         # init exactly like `_crystallizer` above. `Aether.mutation_research`
@@ -362,8 +368,10 @@ class Spellbook(Cleanable):
         self._spells_by_id: dict[str, Spell] = {}           # ACTIVE: spell_id -> active spell (meld-by-id)
         self._spell_id_pool: dict[str, Spell] = {}          # ACTIVE: spell_id -> active spell (warm pool)
 
-        # EXISTENCE — all owned ids (active ∪ inactive); KEPT on inactivate, dropped only on full unregister
-        self._spell_ids: set[str] = set()                   # ALL owned ids (Nexus snapshot reads this; the frame will reference it)
+        # EXISTENCE — all owned ids (active ∪ inactive); KEPT on inactivate, dropped only on full unregister.
+        # Mirrored by `_spell_id_registry`: an id is here exactly while the registry names this Book its owner
+        # (GitHub #361). The Nexus snapshot and bind_inactive's ownership check read it.
+        self._spell_ids: set[str] = set()                   # ALL owned ids
         self._inactive_spells: dict[str, Spell] = {}  # INACTIVE owned: spell_id -> parked spell (off resolution; repopulates the 7 active maps on notch-back)
         # DISPOSAL IN FLIGHT: ids `cleanup_spell` is disposing right now, read and written only under `_lock`, so a
         # second disposal of the same spell refuses instead of repeating the first (lock_residuals, 0.2.8232).
@@ -444,6 +452,9 @@ class Spellbook(Cleanable):
               version caches, spell_id maps, the index-id map
               (`_spell_indexes_by_id`, with `_spells`), and the in-flight
               disposal marks.
+            - Releases every spell_id this Book still owns from the spell-id
+              registry before dropping the owned-id set, then drops its
+              borrowed reference to the registry (0.2.8327, GitHub #361).
             - Cleans local rich configuration only when it is not the
               frame-owned shared configuration object.
             - Cleans validation subsystems.
@@ -564,11 +575,16 @@ class Spellbook(Cleanable):
         del self._mutation_research
         self._aetheric_frame_configuration = None
 
+        # Every spell_id this Book still owns leaves the spell-id registry with it, so another Book can bind the
+        # object (0.2.8327, GitHub #361). A release from a registry its frame or Aether already cleaned is a no-op.
         try:
+            for spell_id in self._spell_ids:
+                self._spell_id_registry.release(spell_id, self)
             self._spell_ids.clear()
         except Exception as e:
             self._logger.error(f"Error cleaning _spell_ids: {e}", "_cleanup_components", exc_info=True)
         del self._spell_ids
+        del self._spell_id_registry
 
         try:
             self._contracted_spell_ids.clear()
@@ -936,6 +952,12 @@ class Spellbook(Cleanable):
 
         O(1)-amortized delta-sync against those live keyviews (no nested rebuild
         over index members); the sole consumer is the Nexus snapshot.
+
+        Contract:
+            - Keeps the spell-id registry equal to the set (0.2.8327, GitHub #361):
+              a stale id is dropped and released; a missing id is claimed first and
+              added only when this Book holds it - one another Book holds is logged
+              at ERROR and left out, because it is that Book's.
         """
         with self._lock:
             if self._spell_ids is None or self._spells_by_id is None or self._inactive_spells is None:
@@ -944,8 +966,19 @@ class Spellbook(Cleanable):
             # O(1)-amortized: owned id set == active id-pool keys + inactive parking-lot keys.
             # Delta-sync against those live keyviews instead of a nested rebuild over index members.
             target = self._spells_by_id.keys() | self._inactive_spells.keys()
-            self._spell_ids |= target - self._spell_ids   # add what is missing
-            self._spell_ids -= self._spell_ids - target   # drop what is stale
+            for spell_id in self._spell_ids - target:   # drop what is stale
+                self._spell_ids.discard(spell_id)
+                self._spell_id_registry.release(spell_id, self)
+            for spell_id in target - self._spell_ids:   # add what is missing, once this Book holds it
+                holder = self._spell_id_registry.claim(spell_id, self)
+                if holder is not None and holder is not self:
+                    self._logger.error(
+                        f"Owned spell_id {spell_id} is registered to another Spellbook; it is left out of this "
+                        "Spellbook's owned ids.",
+                        "_refresh_local_spell_ids",
+                    )
+                    continue
+                self._spell_ids.add(spell_id)
 
     def _refresh_contracted_spell_ids(self) -> None:
         """
@@ -1374,6 +1407,10 @@ class Spellbook(Cleanable):
             - Removes the spell_id from `_spells_by_id` when present.
             - Removes the spell_id from `_spell_id_pool` when present.
             - Raises if the spell_id maps to a different spell in either map.
+            - Drops the id from the owned-id set and releases it from the spell-id
+              registry, so another Book can bind the object (0.2.8327, GitHub #361).
+              A transfer moves the registry entry to its target first, so the
+              release finds another holder there and leaves it.
         Args:
             spell_id (str): Current version id for the spell.
             spell (Spell): Owned spell instance being removed.
@@ -1408,6 +1445,7 @@ class Spellbook(Cleanable):
                 )
             self._spell_id_pool.pop(spell_id, None)
             self._spell_ids.discard(spell_id)
+            self._spell_id_registry.release(spell_id, self)
         if self._nexus_publish_enabled:
             self._nexus._remove_spell_record(
                 self._id,
@@ -2258,20 +2296,21 @@ class Spellbook(Cleanable):
         Contract:
             - Derives the spell_id bind would give `target` (`Bind.spell_id_inspector`: the SHA256 of its code, the
               same whatever binding it is bound with) and returns it when the duplicate spell-ID guard would refuse
-              it - this Book owns a version under it, active or parked, or the frame's registry holds it: the
-              process's frames by default, this Book's frame under per-frame spell ids. Returns None otherwise.
+              it - a Spellbook owns a version under it, active or parked, in this Book's uniqueness scope: the
+              process by default, this Book's frame under per-frame spell ids. Returns None otherwise.
             - Reads the guard's own test (`_spell_id_registered`), so the answer is not None exactly when `bind` and
               `bind_inactive` would raise `SpellIdCollisionError` at the moment of the read. None does not promise a
               bind succeeds: bind still runs its other checks (the internal-registration guard, admission, the
               binding rules of an index).
-            - Another Book's spell counts once that Book is conjured: its conduit publishes it to the frame's
-              registry. After `cleanup_spell` retires a version, its spell_id answers None again.
+            - Another Book's spell counts from its bind, conjured or not: every Book claims its spell_ids in the
+              spell-id registry as it binds (0.2.8327, GitHub #361; until then only once that Book was conjured).
+              After `cleanup_spell` retires a version, or its Book is cleaned up, its spell_id answers None again.
             - Pure: registers, builds and mutates nothing; the spell_id digest is built and cleaned per call.
 
         Threading:
-            Does not acquire `self._lock`, like `find_spell_by_spell_id`: one set membership test and the frame
-            registry's lock-free read. A bind or a cleanup on another thread can change the answer right after it is
-            read, so the guard's refusal stays the authority.
+            Does not acquire `self._lock`, like `find_spell_by_spell_id`: one lock-free read of the spell-id
+            registry. A bind or a cleanup on another thread can change the answer right after it is read, so the
+            guard's refusal stays the authority.
 
         Lifecycle / Cleanup:
             Guarded by `check_cleaned()`.
@@ -2303,10 +2342,11 @@ class Spellbook(Cleanable):
 
         Contract:
             - `registered_spell_id(target) is not None`, so it reads the duplicate spell-ID guard's own test and
-              follows the spell-id regime: this Book's active and parked versions, and the frame's registry, which
-              spans every frame of the process under process-wide spell ids (`process_wide_unique_spell_ids`).
-            - Another Book's spell counts once that Book is conjured; a version retired by `cleanup_spell` stops
-              counting.
+              follows the spell-id regime: a version any Spellbook of this Book's uniqueness scope owns, active or
+              parked - every frame of the process under process-wide spell ids (`process_wide_unique_spell_ids`),
+              this Book's frame under per-frame ones.
+            - Another Book's spell counts from its bind, conjured or not (0.2.8327, GitHub #361); a version retired
+              by `cleanup_spell`, or held by a Book that is cleaned up, stops counting.
             - Pure: registers, builds and mutates nothing.
 
         Threading:
@@ -2335,17 +2375,18 @@ class Spellbook(Cleanable):
         Whether `spell_id` is taken where a bind would collide with it.
 
         Contract:
-            - The one test of the duplicate spell-ID guard: `bind` and `bind_inactive` raise `SpellIdCollisionError`
-              exactly when it is True, and `registered_spell_id` answers from it, so the question and the refusal
-              never disagree at the moment they read (GitHub #356).
-            - True when this Book owns a version under it, active or parked (`_spell_ids` holds every owned id), or
-              `Aether._check_for_spell` finds it in the frame's registry - every frame of the process under the
-              default regime, this Book's frame under per-frame spell ids.
+            - The test the duplicate spell-ID guard's claim makes: `bind` and `bind_inactive` raise
+              `SpellIdCollisionError` exactly when the id has an owner in the spell-id registry as they claim it, and
+              `registered_spell_id`, `check_if_bound` and `ensure_bound`'s first check answer from this read, so the
+              question and the refusal never disagree at the moment they read (GitHub #356).
+            - True when a Spellbook of this Book's uniqueness scope owns a version under it, active or parked, this
+              Book included - every frame of the process under the default regime, this Book's frame under per-frame
+              spell ids (`SpellIdRegistry.owner_of`). Until 0.2.8327 it read this Book's owned-id set and
+              `Aether._check_for_spell`, which saw another Book's ids only once that Book was conjured (GitHub #361).
             - Pure read: registers nothing.
 
         Threading:
-            Takes no lock of its own: a set membership test and `_check_for_spell`'s lock-free read. Inside `bind`
-            and `bind_inactive` it runs where their guard always ran.
+            Takes no lock: one dict read of the spell-id registry.
 
         Args:
             spell_id: A spell_id.
@@ -2353,9 +2394,7 @@ class Spellbook(Cleanable):
         Returns:
             bool: True when an object with this spell_id would be refused as already registered.
         """
-        return spell_id in self._spell_ids or bool(
-            Spellbook._aether._check_for_spell(spell_id, self._aetheric_frame_name)
-        )
+        return self._spell_id_registry.owner_of(spell_id) is not None
 
     def get_spell_permissions(self, spell_index: SpellIndex) -> Optional[str]:
         """
@@ -2976,6 +3015,12 @@ class Spellbook(Cleanable):
 
         Register this Spellbook's local spell indices in Aether for one conduit.
 
+        Contract:
+            - Registers the indexes only: this Book's spell_ids were claimed in the
+              spell-id registry as it bound them, before conjure too. Until 0.2.8327
+              this call also handed the frame a link to the owned-id set, so the ids
+              reached the frame only here (GitHub #361).
+
         Args:
             conduit_id:
                 Conduit id that should own these local spell indices in the
@@ -2990,7 +3035,6 @@ class Spellbook(Cleanable):
             conduit_id,
             spell_set,
             self._aetheric_frame_name,
-            spell_ids=self._spell_ids,
         )
 
     def _unregister_conduit_spells_from_aether(self, conduit_id: str) -> None:
@@ -3065,7 +3109,12 @@ class Spellbook(Cleanable):
         """
         Internal
 
-        Return whether the supplied spell id exists in Aether.
+        Return whether the supplied spell id is registered in the uniqueness scope of a frame.
+
+        Contract:
+            - `Aether._check_for_spell`: one lookup in the frame's spell-id registry,
+              so a spell_id any Spellbook of that scope bound counts, conjured or not
+              (0.2.8327, GitHub #361).
 
         Args:
             spell_id:
@@ -3076,152 +3125,11 @@ class Spellbook(Cleanable):
 
         Returns:
             bool:
-                "True" when Aether resolves the spell id, else "False".
+                "True" when a Spellbook of that scope owns the spell id, else "False".
         """
         if aetheric_frame_name == "default":
             aetheric_frame_name = self._aetheric_frame_name
-        return bool(self._aether._check_for_spell(spell_id, aetheric_frame_name))
-
-    def _spell_id_integrity_checker(self) -> None:
-        """
-        Internal
-
-        Refuse conjure when any spell_id this Spellbook owns is already
-        registered in the aetheric frame.
-
-        Purpose:
-            Close the pre-conjure blind spot in the frame existence aggregate.
-            `bind` already checks one id at a time against the frame, but a
-            Spellbook's owned-id set is only handed to the frame when its
-            Conduit is constructed (`Conduit._configure_conduit_state` ->
-            `_add_spells_to_aether` -> `_register_conduit_spells_in_aether`).
-            Two Spellbooks that bind before either conjures therefore both pass
-            every bind-time check, because neither is visible to the other yet.
-            This sweeps the whole owned set against the frame in one pass, at
-            the last moment before the Conduit is built.
-
-        Contract:
-            - Compares by SET INTERSECTION, not per-id lookup: one frame read
-              instead of one per owned spell.
-            - Reads `_spell_ids`, which is the EXISTENCE set (active AND parked
-              owned ids), so a spell staged by `bind_inactive` still reserves
-              its id. A dormant candidate's spell_id is allocated.
-            - No-op for a Spellbook that owns nothing.
-            - PREFLIGHT, NOT A GUARANTEE. It runs under the Spellbook lock while
-              the frame write happens later under the FRAME lock, so two
-              concurrent conjures can both pass it. Its job is to fail fast with
-              a good message before phases 1-11 and Conduit construction are
-              paid for. The authoritative check-and-set belongs in
-              `AethericFrame.register_conduit_spells`, under the lock that
-              guards the registry itself.
-            - SELF-MATCH WARNING. This is safe today ONLY because a Spellbook
-              has no entry in the frame registry until its Conduit is
-              constructed, so its own ids cannot be in the aggregate yet. If the
-              owned-id set is ever registered earlier - for example at Spellbook
-              construction, to close the bind-time hole - this method will match
-              its own ids on every conjure and MUST then exclude its own entry.
-              The frame stores the live `_spell_ids` reference, so identity
-              (`other_ids is self._spell_ids`) is the cheapest way to do that.
-
-        Returns:
-            None.
-
-        Raises:
-            RuntimeError: If any owned spell_id is already registered in the
-                frame by another Spellbook.
-
-        Threading:
-            - Acquires the Spellbook lock to snapshot the owned set before
-              reading the frame. The lock is reentrant and the conjure preflight
-              already holds it.
-        """
-        with self._lock:
-            owned_spell_ids = set(self._spell_ids)
-
-        if not owned_spell_ids:
-            return
-
-        frame_spell_ids = self._aether._get_all_spell_ids(self._aetheric_frame_name)
-        collisions = owned_spell_ids & frame_spell_ids
-        if not collisions:
-            return
-
-        described = self._describe_colliding_spells(collisions)
-        self._logger.error(
-            f"Conjure refused: {len(collisions)} owned spell(s) already registered "
-            f"in frame '{self._aetheric_frame_name}': {described}",
-            "_spell_id_integrity_checker",
-            exc_info=True,
-        )
-        raise RuntimeError(
-            f"[SPELLBOOK] Conjure refused: {len(collisions)} spell(s) owned by this \n"
-            f"Spellbook are already registered in aetheric frame "
-            f"'{self._aetheric_frame_name}' by \n"
-            "another Spellbook:\n"
-            f"{described}\n"
-            "A spell_id is the SHA256 of the registered object's code (its methods, \n"
-            "constructor, class-level values and base classes, or an existing object's \n"
-            "class and data) and includes neither the frame nor the bind call, so two \n"
-            "Spellbooks binding the same object mint the same id. That includes spells \n"
-            "staged inactive by bind_inactive - a parked spell still holds its id. \n"
-            "SCOPE: a spell_id is unique per PROCESS while "
-            "`process_wide_unique_spell_ids` \n"
-            "is on (the default), and per FRAME only when it is off. \n"
-            "Fix: bind the object in one Spellbook and share it with the others (a link "
-            "or a contract); one object is one spell. \n"
-            "Moving to another aetheric frame is NOT a fix under the process-wide \n"
-            "regime - the id follows the code, and the code has no frame \n"
-            "in it."
-        )
-
-    def _describe_colliding_spells(self, spell_ids: set[str]) -> str:
-        """
-        Internal
-
-        Render colliding spell ids as human-readable lines for a refusal message.
-
-        Purpose:
-            A bare SHA256 tells a caller nothing about WHICH binding collided.
-            This resolves each id back to the owned `Spell` and reports its name
-            and binding signature alongside a short id prefix.
-
-        Contract:
-            - FAILURE PATH ONLY. Called solely when a collision has already been
-              detected, so the per-id map lookups never run on a healthy conjure.
-            - Looks in the active map first, then the parked map, because a
-              collision can be caused by a spell staged with `bind_inactive`.
-            - Degrades rather than raises: an id that resolves to no owned spell
-              is reported as `<unresolved>` instead of masking the original
-              refusal with a lookup error.
-            - Caps output at 10 entries so a large collision set stays readable.
-
-        Args:
-            spell_ids (Set[str]): The colliding spell ids.
-
-        Returns:
-            str: One `  - name  [signature]  id=prefix...` line per spell.
-        """
-        lines: list[str] = []
-        for spell_id in sorted(spell_ids)[:10]:
-            spell = self._spells_by_id.get(spell_id)
-            if spell is None:
-                spell = self._inactive_spells.get(spell_id)
-
-            if spell is None:
-                lines.append(f"  - <unresolved>  id={spell_id[:16]}...")
-                continue
-
-            name = getattr(spell, "spell_name", None) or "<unnamed>"
-            binding_key = getattr(spell, "_key", None)
-            state = "parked" if spell_id in self._inactive_spells else "active"
-            lines.append(
-                f"  - {name}  [{binding_key}]  {state}  id={spell_id[:16]}..."
-            )
-
-        remaining = len(spell_ids) - len(lines)
-        if remaining > 0:
-            lines.append(f"  - ... and {remaining} more")
-        return "\n".join(lines)
+        return self._aether._check_for_spell(spell_id, aetheric_frame_name)
 
     def _get_spell_by_id_via_aether(
             self,
@@ -5835,6 +5743,9 @@ class Spellbook(Cleanable):
                 with self._lock:
                     self._inactive_spells.pop(spell_id, None)
                     self._spell_ids.discard(spell_id)
+                    # The spell_id leaves the spell-id registry with the owned-id set, so another Book can bind the
+                    # object (0.2.8327, GitHub #361).
+                    self._spell_id_registry.release(spell_id, self)
                     # True removal (parked lane): custody leaves the record
                     # entirely so restore never rebuilds a shed spell.
                     if self._crystallizer.activated:
@@ -7099,8 +7010,9 @@ class Spellbook(Cleanable):
         Purpose:
             Stage a spell off the resolution surface so a later `notch` can
             promote it. The spell is created (the `Bind` component mints its own
-            fresh index), parked into `_inactive_spells` with existence kept in
-            `_spell_ids` and `_active = False`, then folded onto the caller
+            fresh index), its spell_id claimed in the spell-id registry like any
+            bind's (0.2.8327, GitHub #361), parked into `_inactive_spells` with
+            existence kept in `_spell_ids` and `_active = False`, then folded onto the caller
             provided `spell_index` via `_apply_add_to_index` (which repoints the
             spell's index to the target and destroys the throwaway fresh index).
             The parked spell is inert and unmeldable until `notch_spell` promotes
@@ -7183,11 +7095,13 @@ class Spellbook(Cleanable):
 
         Raises:
             SpellIdCollisionError:
-                If the object is already registered: its spell_id is taken by a
-                version of this Book, active or parked, or in the frame's registry
-                under the spell-id regime. A `RuntimeError` whose `spell_id` names
-                it, its message unchanged (0.2.8324, GitHub #356);
-                `registered_spell_id` asks first, without binding.
+                If the object is already registered: a Spellbook of this Book's
+                uniqueness scope owns a version under its spell_id, active or
+                parked, conjured or not - this Book included (0.2.8327, GitHub
+                #361; until then another Book's versions counted only once it
+                was conjured). A `RuntimeError` whose `spell_id` names it, its
+                message unchanged (0.2.8324, GitHub #356); `registered_spell_id`
+                asks first, without binding.
             RuntimeError:
                 If the Spellbook is not in a dynamic posture, `spell_index` is not
                 owned here ("... is not owned by this spellbook ...", raised before
@@ -7222,6 +7136,7 @@ class Spellbook(Cleanable):
         ):
             new_spell: Optional[Spell] = None
             registration_started = False
+            claimed = False
             try:
                 permissions_enum = EnumHelpers.convert_enum_and_check(permissions, Permissions)
                 existence_enum = EnumHelpers.convert_enum_and_check(existence, Existence)
@@ -7261,14 +7176,11 @@ class Spellbook(Cleanable):
                     },
                 )
 
-                # The duplicate spell-ID guard (GitHub #356): one test, shared with `registered_spell_id`.
-                if self._spell_id_registered(new_spell.spell_id):
-                    self._logger.error(
-                        f"Spell with ID {new_spell.spell_id} already exists in the registry.",
-                        "bind",
-                        exc_info=True,
-                    )
-                    raise SpellIdCollisionError.already_registered(spell_id=new_spell.spell_id)
+                # The duplicate spell-ID guard (GitHub #356) is the spell-id registry's claim (0.2.8327, GitHub #361):
+                # one atomic step records this Book as the id's owner or names the Book that holds it, so of two Books
+                # binding one object at once exactly one registers it, before conjure or after.
+                self._claim_spell_id_or_refuse(new_spell.spell_id, "bind_inactive")
+                claimed = True
 
                 # The index this version joins must be live, this Book's, and admit the version - bound the way the
                 # index's first version was (2026-10-25, STORY-2026-10-17-notch_moves_signature_by_incoming_key_only).
@@ -7382,6 +7294,8 @@ class Spellbook(Cleanable):
             except Exception as e:
                 if new_spell is not None and not registration_started:
                     Bind._cleanup_unpublished_spell(new_spell, new_spell.spell_index)
+                if claimed:
+                    self._release_claim_not_yet_owned(new_spell.spell_id)
                 self._logger.error(f"Error while binding spell: {e}", "bind", exc_info=True)
                 raise
 
@@ -7515,6 +7429,15 @@ class Spellbook(Cleanable):
               revalidation, and the error gains a note naming what was undone,
               so binding again meets the same refusal or, with its cause fixed,
               binds (#330, 2026-11-23).
+            - The bind registers the spell_id in its uniqueness scope in one
+              step: the duplicate spell-ID guard claims it in the spell-id
+              registry, so the Book owns the object from this bind, conjured or
+              not, and another Book binding the same object is refused at its
+              bind - of two Books binding it at once exactly one succeeds. The
+              id is released when the Book gives it up (`cleanup_spell`, the
+              unwind of a refused window, the Book's teardown). Until 0.2.8327
+              a Book's ids counted for other Books only once it was conjured
+              (0.2.8327, GitHub #361).
 
         Args:
             spell (Any):
@@ -7581,11 +7504,13 @@ class Spellbook(Cleanable):
             ValueError:
                 If a managed option is malformed or set on another existence.
             SpellIdCollisionError:
-                If the object is already registered: its spell_id is taken by a
-                version of this Book, active or parked, or in the frame's registry
-                under the spell-id regime. A `RuntimeError` whose `spell_id` names
-                it, its message unchanged (0.2.8324, GitHub #356);
-                `registered_spell_id` asks first, without binding.
+                If the object is already registered: a Spellbook of this Book's
+                uniqueness scope owns a version under its spell_id, active or
+                parked, conjured or not - this Book included (0.2.8327, GitHub
+                #361; until then another Book's versions counted only once it
+                was conjured). A `RuntimeError` whose `spell_id` names it, its
+                message unchanged (0.2.8324, GitHub #356); `registered_spell_id`
+                asks first, without binding.
             HookExecutionError:
                 A registration callback failed; the original error is chained.
                 Activation failure retires its unpublished Spell/index. Post
@@ -7635,6 +7560,7 @@ class Spellbook(Cleanable):
         ):
             new_spell: Optional[Spell] = None
             registration_started = False
+            claimed = False
             try:
                 permissions_enum = EnumHelpers.convert_enum_and_check(permissions, Permissions)
                 existence_enum = EnumHelpers.convert_enum_and_check(existence, Existence)
@@ -7674,14 +7600,11 @@ class Spellbook(Cleanable):
                     },
                 )
 
-                # The duplicate spell-ID guard (GitHub #356): one test, shared with `registered_spell_id`.
-                if self._spell_id_registered(new_spell.spell_id):
-                    self._logger.error(
-                        f"Spell with ID {new_spell.spell_id} already exists in the registry.",
-                        "bind",
-                        exc_info=True,
-                    )
-                    raise SpellIdCollisionError.already_registered(spell_id=new_spell.spell_id)
+                # The duplicate spell-ID guard (GitHub #356) is the spell-id registry's claim (0.2.8327, GitHub #361):
+                # one atomic step records this Book as the id's owner or names the Book that holds it, so of two Books
+                # binding one object at once exactly one registers it, before conjure or after.
+                self._claim_spell_id_or_refuse(new_spell.spell_id, "bind")
+                claimed = True
 
                 self._add_hooks_to_spell(new_spell, **kwargs)
                 # Register into local spell maps
@@ -7841,8 +7764,79 @@ class Spellbook(Cleanable):
             except Exception as e:
                 if new_spell is not None and not registration_started:
                     Bind._cleanup_unpublished_spell(new_spell, new_spell.spell_index)
+                if claimed:
+                    self._release_claim_not_yet_owned(new_spell.spell_id)
                 self._logger.error(f"Error while binding spell: {e}", "bind", exc_info=True)
                 raise
+
+    def _claim_spell_id_or_refuse(self, spell_id: str, verb: str) -> None:
+        """
+        Internal
+
+        The duplicate spell-ID guard of `bind` and `bind_inactive`: claim `spell_id` for this Book, or refuse the bind.
+
+        Contract:
+            - One `SpellIdRegistry.claim`: records this Book as the id's owner, or names the Book that holds it -
+              another Book of this Book's uniqueness scope, conjured or not, or this Book itself (a version it owns,
+              active or parked). Of several Books claiming one id at once exactly one registers it (0.2.8327, GitHub
+              #361); until then the guard read this Book's owned ids and the frame's links to conjured Books' ids,
+              so two Books binding one object before either conjured both registered it (#359).
+            - A claim made here is this Book's from now on: the bind adds the id to `_spell_ids`, or its failure
+              handler gives the claim back (`_release_claim_not_yet_owned`).
+
+        Args:
+            spell_id: The spell_id of the Spell the bind built.
+            verb: The binding verb, for the log ("bind" or "bind_inactive").
+
+        Returns:
+            None.
+
+        Raises:
+            SpellIdCollisionError: The id is already registered; the bind registered nothing and this call claimed
+                nothing. Its message and `spell_id` are unchanged (0.2.8324, GitHub #356).
+
+        Threading:
+            The claim takes no lock: one atomic dict call in the registry. Called inside the bind window.
+        """
+        holder = self._spell_id_registry.claim(spell_id, self)
+        if holder is None:
+            return
+        self._logger.error(
+            f"Spell with ID {spell_id} already exists in the registry"
+            f"{' of this Spellbook' if holder is self else ' of another Spellbook'}.",
+            verb,
+            exc_info=True,
+        )
+        raise SpellIdCollisionError.already_registered(spell_id=spell_id)
+
+    def _release_claim_not_yet_owned(self, spell_id: str) -> None:
+        """
+        Internal
+
+        Give back a spell-id claim a failed `bind` or `bind_inactive` made, when the id never became this Book's.
+
+        Contract:
+            - Releases the claim only when `spell_id` is not in `_spell_ids`: a bind that raises before its id joined
+              the owned-id set leaves nothing registered, so a retry is not refused as a collision, while a bind that
+              raises after it keeps the claim beside the id it keeps (a window body that raises unwinds nothing). The
+              registry stays equal to the owned-id set either way.
+            - A no-op on a Book cleaned meanwhile: its teardown released what it owned, and a bind racing its own
+              Book's teardown is the caller's to avoid, as for removals.
+
+        Args:
+            spell_id: The spell_id the failed bind claimed.
+
+        Returns:
+            None.
+
+        Threading:
+            Under the Book lock, the lock `_spell_ids` is written under; the release takes the registry's leaf lock
+            under it (Book -> registry, the one order).
+        """
+        with self._lock:
+            if self._cleaned or spell_id in self._spell_ids:
+                return
+            self._spell_id_registry.release(spell_id, self)
 
     def ensure_bound(
             self,
@@ -7884,11 +7878,14 @@ class Spellbook(Cleanable):
               `spell` (`Bind.spell_id_for`). A hit returns at once; a miss opens a bind window on this Book, runs
               the test again inside it, and binds there unless that second test hits.
             - Registered: returns `(spell_id, False)`. Nothing is built or registered, no registration callback runs
-              and nothing is logged. "Registered" is exactly where `bind` would refuse `spell`: a version of this
-              Book, active or parked, or the frame's registry, which spans every frame of the process under
-              process-wide spell ids and only this Book's frame under per-frame ones
+              and nothing is logged. "Registered" is exactly where `bind` would refuse `spell`: a version any
+              Spellbook of this Book's uniqueness scope owns, active or parked, conjured or not - every frame of the
+              process under process-wide spell ids, only this Book's frame under per-frame ones
               (`process_wide_unique_spell_ids`). A hit in another Book returns that spell's id too;
               `find_spell_by_spell_id(spell_id)` is None when this Book does not own it.
+            - Another Book binding `spell` at the same moment: the spell-id registry's claim decides between the two
+              binds, and this call returns `(spell_id, False)` when the other Book won - this call's bind registered
+              nothing (0.2.8327, GitHub #361).
             - A hit counts whatever binding `spell` was registered with: the binding arguments here are used only
               when this call binds, and a hit does not compare or check them.
             - Not registered: calls `bind` with every argument unchanged, inside the window, and returns
@@ -7906,8 +7903,10 @@ class Spellbook(Cleanable):
             wait). The second test and the bind therefore see no other bind of this Book in between: threads racing
             to ensure one object bind it once, and every other call returns its spell_id with False. A hit is
             answered before any window opens, which is as sound as inside one: a registration leaves only through
-            `cleanup_spell`, which takes no transaction and so can retire a hit right after this call returns either
-            way. Binds of other Books are not ordered against this one.
+            `cleanup_spell` or its Book's teardown, which take no transaction of this Book and so can retire a hit
+            right after this call returns either way. Binds of other Books are not ordered against this one, but
+            their claims and this call's are decided in one atomic step, so racing Books bind the object once
+            between them and no call raises for it (0.2.8327, GitHub #361).
 
         Lifecycle / Cleanup:
             Guarded by `check_cleaned()`.
@@ -7950,26 +7949,34 @@ class Spellbook(Cleanable):
             # check, and every bind of this Book now waits for this window, so this answer stands until the bind.
             if self._spell_id_registered(spell_id):
                 return spell_id, False
-            bound_spell_id = self.bind(
-                spell=spell,
-                existence=existence,
-                permissions=permissions,
-                spellframe=spellframe,
-                binding_name=binding_name,
-                disposal_method_names=disposal_method_names,
-                profile=profile,
-                resolvable=resolvable,
-                managed_spell_mode=managed_spell_mode,
-                managed_spell_limit=managed_spell_limit,
-                managed_spell_timeout_seconds=managed_spell_timeout_seconds,
-                managed_spell_reset_methods=managed_spell_reset_methods,
-                managed_spell_baseline_idle=managed_spell_baseline_idle,
-                managed_spell_stretch_percent=managed_spell_stretch_percent,
-                managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
-                managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
-                managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
-                **kwargs,
-            )
+            try:
+                bound_spell_id = self.bind(
+                    spell=spell,
+                    existence=existence,
+                    permissions=permissions,
+                    spellframe=spellframe,
+                    binding_name=binding_name,
+                    disposal_method_names=disposal_method_names,
+                    profile=profile,
+                    resolvable=resolvable,
+                    managed_spell_mode=managed_spell_mode,
+                    managed_spell_limit=managed_spell_limit,
+                    managed_spell_timeout_seconds=managed_spell_timeout_seconds,
+                    managed_spell_reset_methods=managed_spell_reset_methods,
+                    managed_spell_baseline_idle=managed_spell_baseline_idle,
+                    managed_spell_stretch_percent=managed_spell_stretch_percent,
+                    managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+                    managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+                    managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
+                    **kwargs,
+                )
+            except SpellIdCollisionError as collision:
+                # Another Book claimed the id between the check above and this bind's claim - binds of different
+                # Books are not ordered against each other, but the claim decides between them, and the loser's bind
+                # registered nothing. The object is registered: found, not an error (0.2.8327, GitHub #361).
+                if collision.spell_id != spell_id:
+                    raise
+                return spell_id, False
             return bound_spell_id, True
 
     def scan(self, module: ModuleType) -> list[str]:
@@ -9489,7 +9496,6 @@ class Spellbook(Cleanable):
                         "Existing-conduit conjure with an active Crystallizer requires "
                         "configuration to be finalized BEFORE the first bind."
                     )
-                self._spell_id_integrity_checker()
                 # A frame-shared configuration is already locked, but this NEW
                 # Book still needs its own origin-bearing configuration record.
                 if self.is_configuration_locked():
@@ -9666,14 +9672,8 @@ class Spellbook(Cleanable):
                     f"(spellbook_id={self._id}, conduit_id={conduit_id}, "
                     f"conduit_name={conduit_name})"
                 )
-            # Frame-wide spell_id integrity, checked BEFORE any conduit work.
-            # Registration into the frame happens inside Conduit.__init__
-            # (`_configure_conduit_state` -> `_add_spells_to_aether`), so a
-            # collision detected there would surface after phases 1-11 have run
-            # and a Conduit object exists, leaving a half-built conduit to
-            # unwind. This refuses at the cheapest possible moment instead.
-            self._spell_id_integrity_checker()
-
+            # No frame-wide spell_id check runs here: every bind already claimed its spell_ids in the spell-id
+            # registry, refusing an object another Book holds (0.2.8327, GitHub #361; until then a preflight here).
             # Public frame setup and shared configuration can lock this Book before
             # its effective conjure mode exists. As in existing-conduit conjure,
             # re-freeze with origin now so recorded scopes have their owning Book.
