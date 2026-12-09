@@ -1,0 +1,2 @@
+automatic: after A's conjure the frame registry holds the spell_id: True; B's conjure: refused: [SPELLBOOK] Conjure refused: 1 spell(s) owned by this ; roots holding the spell_id: 1
+dynamic: after A's conjure the frame registry holds the spell_id: True; B's conjure: refused: [SPELLBOOK] Conjure refused: 1 spell(s) owned by this ; roots holding the spell_id: 1

@@ -1,0 +1,3 @@
+3.14.7 gil_enabled= False
+naive probe-then-bind: rounds with a collision 50 of 50
+ensure_bound: rounds with a collision 0 of 50
