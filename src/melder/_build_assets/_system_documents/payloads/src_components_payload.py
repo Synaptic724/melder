@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 15086
-CONTENT_SHA256 = 'e77c126493b30625abd3ed93a14559f8d90815b9da1abd8c557920c2438aa1b9'
+LINE_COUNT = 15099
+CONTENT_SHA256 = '6ca35c9f97fc52b8d6ebfa0e2842ef11a83fd60b739962cadcdf042e1ed1a72c'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -24,7 +24,7 @@ TEXT = """# Src Components (C3/C2/C1)
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-09T22:36:00Z
+- Updated: 2026-12-09T23:07:29Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -2326,17 +2326,21 @@ Invariants/Guarantees:
   walk reads `dict.copy()` snapshots of the root map and of every ward's child map (0.2.79).
   EVIDENCE: `src/melder/aether/aether.py:Aether._resolve_lookup_frame`, `Aether.get_conduit_by_name`,
   `Aether.get_conduit_by_id` and `Aether._find_live_conduit`.
-- Sealed spell-id regime (0.2.8209): the first frame born seals `_process_wide_unique_spell_ids` from the
-  installed configuration (frozen defaults when none is installed) and it is never re-read while frames exist.
-  `configure` and `activate` therefore refuse, under the lock frame birth holds, a configuration whose
-  `process_wide_unique_spell_ids` differs, and install nothing - so `configuration` never reports a regime that
-  is not in force. With no frame any regime installs and the next first frame seals it.
-  EVIDENCE: `src/melder/aether/aether.py:Aether._refuse_regime_change_while_frames_exist`, `Aether.configure`
-  and `Aether.activate`.
+- Sealed spell-id regime (0.2.8209): the first frame born through `_ensure_frame` seals
+  `_process_wide_unique_spell_ids` from the installed configuration (frozen defaults when none is installed) and it
+  is never re-read while frames exist. `configure` and `activate` therefore refuse, under the lock frame birth
+  holds, a configuration whose `process_wide_unique_spell_ids` differs, and install nothing - so `configuration`
+  never reports a regime that is not in force. With no frame any regime installs and the next first frame seals
+  it. A first frame `_create_frame` creates - Nexus's path - is not sealed, and the guarantee then fails: Failure
+  Modes below (C13 of #209).
+  EVIDENCE: `src/melder/aether/aether.py:Aether._refuse_regime_change_while_frames_exist`, `Aether.configure`,
+  `Aether.activate`, `Aether._ensure_frame_locked`, `Aether._create_frame` and
+  `Aether._collapse_configuration_on_first_frame`.
 - Regime in force (0.2.8213): `process_wide_unique_spell_ids` answers without a lock - the sealed value once any
   frame exists, before that the installed configuration's value (the one the next first frame seals), else
-  True. Frame birth writes the seal before it inserts the frame, both under the Aether lock, so a reader that
-  sees a frame sees the seal. The Crystallizer records it in the Aether twin and keys spell custody by it;
+  True. Frame birth through `_ensure_frame` writes the seal before it inserts the frame, both under the Aether lock,
+  so a reader that sees such a frame sees the seal (a first frame `_create_frame` creates seals nothing: the entry
+  above). The Crystallizer records it in the Aether twin and keys spell custody by it;
   restore stage 1 reads it to tell whether a recorded regime can still be installed.
   EVIDENCE: `src/melder/aether/aether.py:Aether.process_wide_unique_spell_ids`.
 - Frame lookups never create a frame (0.2.8208): `find_frame`, `get_frame` and `list_frame_names` read the
@@ -2355,6 +2359,14 @@ Failure Modes:
   lookup names the searched frame and points at the wider lookup (0.2.79).
 - RuntimeError from `configure(...)` / `activate()` while frames exist when the configuration's spell-id regime
   differs from the sealed one; the message names both values and the remedy (0.2.8209).
+- Known, not fixed (C13 of #209, probed 2026-12-09 with the GIL off): a first frame `_create_frame` creates -
+  `NexusFrameManager._create_configuration`'s path - is not sealed, and the Spellbook that conjures its root finds a
+  frame and skips the seal too, so `_process_wide_unique_spell_ids` keeps its constructor default, True. With
+  `process_wide_unique_spell_ids=False` installed before it, the configuration still reports False, unfrozen, while
+  every frame borrows the Aether's spell-id registry: one class bound in two frames is refused at the second bind
+  (`SpellIdCollisionError`), and `configure` / `activate` with per-frame ids are refused as a change of the sealed
+  regime. With nothing installed, no configuration is installed or frozen (src_architecture, Failure Modes and
+  Unknowns).
 - TypeError for invalid input types (e.g., non-string frame names, including every conduit lookup's frame).
 - ValueError from `get_frame` when no live frame has the name ("Aetheric frame '<name>' does not exist.", then
   how to create the frame or test for it with `find_frame`); TypeError naming the call when `find_frame` or
@@ -14419,9 +14431,10 @@ Transaction Admission Plane: `extend_embargoes` refuses a key another request ho
 the frame's probes and links, the Aether's frame view and the integrity-check failure modes are marked where they no
 longer hold; the code map adds the registry's module and remeasures seven files and the rebuilt bind-guard
 manifest (639 entries; Subcomponent: Registration Refusal); numeric citations into the changed
-files were remapped line by line. Still unknown: the first-frame seal on Nexus's frame path (src_architecture,
-Unknowns; GitHub #209). Where to start: Component: AethericFrame Services, then Component: Spellbook Core (Binding
-and Conjure).
+files were remapped line by line. Still unknown then: the first-frame seal on Nexus's frame path (src_architecture,
+Unknowns; GitHub #209) - corrected the same day: probed, it is a known failure mode, C13 of #209 (Component: Aether
+Singleton, its sealed-regime invariant and failure modes; src_architecture, Failure Modes). Where to start:
+Component: AethericFrame Services, then Component: Spellbook Core (Binding and Conjure).
 
 2026-12-09 `new_ulid()` mints from per-thread state (0.2.8326; GitHub #360; patch new_ulid_thread_minting_2026_12_09).
 Logging and Initialization Helpers: each minting thread's `_ThreadMint` - a batch of 256 random suffixes from one

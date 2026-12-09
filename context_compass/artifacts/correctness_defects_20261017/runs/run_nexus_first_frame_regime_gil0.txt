@@ -1,0 +1,15 @@
+A: per-frame ids configured; the first frame born from a Spellbook (_ensure_frame)
+  Aether.process_wide_unique_spell_ids: False
+  installed configuration: process_wide_unique_spell_ids=False, frozen=True
+  first frame 'first' uses the Aether's shared registry: False
+  Tenant bound in frames f2 and f3: the second frame's bind registers
+B: per-frame ids configured; the first frame born from Nexus (_create_frame)
+  Aether.process_wide_unique_spell_ids: True
+  installed configuration: process_wide_unique_spell_ids=False, frozen=False
+  first frame 'ops' uses the Aether's shared registry: True
+  Tenant bound in frames f2 and f3: the second frame's bind is refused (SpellIdCollisionError)
+  configure() with per-frame ids again: refused - Aether's spell-id regime is sealed while frames exist: process_wide_unique_spell_ids is True
+C: nothing configured; the first frame born from Nexus (_create_frame)
+  Aether.process_wide_unique_spell_ids: True
+  installed configuration: none
+  first frame 'ops' uses the Aether's shared registry: True

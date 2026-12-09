@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7099
-CONTENT_SHA256 = 'a673e3a8390052575838df3b0182b5b547157edc88fb54990b83b33e1773fb1b'
+LINE_COUNT = 7119
+CONTENT_SHA256 = '82991c78e70044cf768535efde958169318c6fb5a400b3e1fd1b7d404624fcd6'
 
 TEXT = """# Src Architecture (C4)
 
@@ -79,7 +79,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-09T22:32:47Z
+- Updated: 2026-12-09T23:07:29Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -247,17 +247,14 @@ Each item must include:
   (`test_new_ulid_in_a_forked_child_never_reuses_its_parents_batch`, which runs where `os.fork` exists) and
   `src/melder/utilities/helpers/ulid_factory.py:new_ulid` timed at 1 and 16 threads with the GIL off. Current
   status: uninvestigated (CI runs the fork test on Linux and macOS).
-- The first-frame seal on Nexus's frame path (2026-12-09, read from the code while landing 0.2.8327; GitHub #209).
-  What is unknown: what a process sees when the strict frame-creation path, `Aether._create_frame` - the one
-  `NexusFrameManager` uses - creates its first frame. That path never runs `_collapse_configuration_on_first_frame`,
-  which only `_ensure_frame_locked` calls, so the default Aether configuration is not installed and frozen then, and a
-  later `_ensure_frame` finds a frame and skips it too. The regime itself holds: a new frame reads
-  `_process_wide_unique_spell_ids` to pick its spell-id registry, and `configure` and `activate` refuse a regime
-  change while any frame exists (`_refuse_regime_change_while_frames_exist`). Why it matters: the regime decides which
-  `SpellIdRegistry` a frame uses, and code that reads the installed configuration once a frame exists may find none.
-  Where to investigate: `src/melder/aether/aether.py:Aether._create_frame`, `Aether._ensure_frame_locked`,
-  `Aether._collapse_configuration_on_first_frame` and `src/melder/nexus/nexus_frame_manager.py:NexusFrameManager`,
-  with a probe in which Nexus creates the first frame. Current status: uninvestigated (not probed).
+- What reads the Aether configuration once Nexus has created the first frame of an unconfigured Aether (2026-12-09;
+  C13 of GitHub #209). Known since the probe of that day: that path seals nothing (Failure Modes, Known, not fixed,
+  C13), so with nothing installed no configuration is installed or frozen while frames exist, and a later
+  `configure` with the default regime installs one unfrozen. Why it matters: code that reads `Aether.configuration`
+  once a frame exists may find None. Where to investigate: the readers of `Aether.configuration` and
+  `Aether._configuration`, with a probe in which Nexus creates the first frame of an unconfigured Aether. Current
+  status: uninvestigated. (Corrected 2026-12-09: this entry said the regime itself holds on that path; the probe
+  showed a regime installed before the first frame is not applied there.)
 
 ## System Context (C4)
 Melder is a Dependency Graph Runtime embedded into user systems. User code
@@ -1246,7 +1243,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   decisions of 2026-12-09; patch spell_id_registry_2026_12_09): a `SpellIdRegistry` maps each spell_id to the
   Spellbook that owns it within one uniqueness scope - one the Aether owns and every frame borrows under process-wide
   unique spell ids (the default), one each frame owns under per-frame ones, picked when the frame is born from the
-  regime the first frame sealed (`AethericFrame.spell_id_registry`). A Book claims an id at the duplicate spell-ID
+  regime flag (`AethericFrame.spell_id_registry`), which only a first frame born through `_ensure_frame` seals
+  (Failure Modes, C13 of #209). A Book claims an id at the duplicate spell-ID
   guard of `bind` and `bind_inactive`, before conjure as after (`Spellbook._claim_spell_id_or_refuse`): one
   `dict.setdefault` with an entry tuple of its own, so of several Books claiming one free id at once exactly one call
   stores its entry, and every other learns which Book holds it and refuses its bind with `SpellIdCollisionError`, its
@@ -2954,7 +2952,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   the PREDICTED effective mode before the frame posture is settled, and checked again on the settled mode in the
   transaction window, because another Book can settle the shared frame in between. The four root
   configurations expose `get_configuration_dictionary()`, a lock-guarded snapshot of the properties they hold
-  (values by reference; it never freezes or validates).
+  (values by reference; it never freezes or validates). Known, not fixed: the first claim fails when Nexus creates
+  the first frame (`Aether._create_frame`), which seals nothing (Failure Modes, C13 of #209).
   EVIDENCE: `src/melder/aether/aether.py:Aether._refuse_regime_change_while_frames_exist`,
   `src/melder/nexus/nexus.py:Nexus.configure`, `Nexus.activate`,
   `src/melder/crystallizer/crystal_loader_system/restore_engine.py:RestoreEngine._replay_nexus`,
@@ -3293,6 +3292,24 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `ensure_bound`, 181 across frames under process-wide ids and 144 at one shared address, and both conjures stood in
   100 of 100. On 0.2.8327: 0 rounds in each case, the second bind refused or answered as found.
   EVIDENCE: `src/melder/aether/aetheric_frame/spell_id_registry.py:SpellIdRegistry.claim`.
+- Known, not fixed (C13 of the correctness-defects epic, #209; found while landing 0.2.8327 and probed the same day
+  with the GIL off): a first frame that Nexus creates is not sealed, so a spell-id regime installed before it is
+  reported but not applied. `Aether._create_frame` - the strict path `NexusFrameManager._create_configuration`
+  takes for `NexusFrameManager.create`, `create_dynamic_frame` and `create_frame_for_rift` - inserts the frame
+  without `_collapse_configuration_on_first_frame`, which only `_ensure_frame_locked` runs, and the Spellbook that
+  conjures the frame's root then finds a frame and skips the seal too, so `_process_wide_unique_spell_ids` keeps
+  its constructor default, True. Measured with `process_wide_unique_spell_ids=False` installed through
+  `Aether.configure` before Nexus created the first frame: `Aether.process_wide_unique_spell_ids` answers True; the
+  installed configuration still says False and is not frozen; every frame borrows the Aether's spell-id registry,
+  so one class bound in two frames is refused at the second bind with `SpellIdCollisionError`; and `configure` with
+  per-frame ids is then refused as a change of the sealed regime. With nothing installed the regime is the default
+  anyway, but no configuration is installed or frozen (Unknowns). A first frame born through a Spellbook is sealed
+  as documented. The gap predates 0.2.8327, which changed what the flag decides - the spell-id registry a frame
+  uses - and not how it is set; before it the flag decided whether bind's duplicate check swept the other frames.
+  EVIDENCE: `src/melder/aether/aether.py:Aether._create_frame`, `Aether._ensure_frame_locked`,
+  `Aether._collapse_configuration_on_first_frame`,
+  `src/melder/nexus/nexus_frame_manager.py:NexusFrameManager._create_configuration` and
+  `src/melder/aether/aetheric_frame/aetheric_frame.py:AethericFrame.__init__`.
 - Breaking (0.2.8321): `Pack` and `Package` are gone from Melder (GitHub #353, the owner's decision of 2026-12-06):
   `from melder import Pack, Package` raises ImportError and `import melder.utilities.helpers.package`
   ModuleNotFoundError. No Melder runtime path used them. Remedy: bind arguments with `functools.partial` or a plain
@@ -6415,8 +6432,11 @@ carry it; the 0.2.8325, 0.2.8324, 0.2.8318, 0.2.8259, 0.2.8257, 0.2.8232 and 0.2
 0.2.8254 and 0.2.8231 failure modes are marked where they no longer hold; the code map adds the registry's module and
 remeasures the changed files and the rebuilt bind-guard manifest (639 entries, `SpellIdRegistry` joined); numeric
 citations into spellbook.py, aether.py, aetheric_frame.py, transfer_of_ownership.py, change_control_manager.py and
-transaction_mediator.py past the moved lines were remapped line by line. Still unknown: see Unknowns. Where to start:
-src_components, Component: AethericFrame Services, then Component: Spellbook Core (Binding and Conjure).
+transaction_mediator.py past the moved lines were remapped line by line. Corrected the same day: probed, the
+first-frame seal on Nexus's frame path is a known failure mode, not an unknown (Failure Modes, Known, not fixed, C13
+of #209); the 0.2.8209 guards, the registry invariant and the Unknowns entry say so. Still unknown: see Unknowns.
+Where to start: src_components, Component: AethericFrame Services, then Component: Spellbook Core (Binding and
+Conjure).
 
 2026-12-09 `new_ulid()` mints from per-thread state (0.2.8326; GitHub #360, written by the MelderOps lead on the
 owner's request, the owner's decisions of 2026-12-09; patch new_ulid_thread_minting_2026_12_09): each minting thread
