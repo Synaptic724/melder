@@ -10,9 +10,9 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_tests.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | dbba3c90e66c1cd26f249d4a8cd23af08782f7e0ee371a13d16879dcba02341a |
-| bundle_sha256 | 690ee5a6c1076c4644ec6fea3c9fb05928207a5a09cf429876882bdee436fadd |
-| bundle_line_count | 402254 |
+| source_fingerprint | 977c497e9141b13dd1be04d6cd72d7390f5002c5336da8b698b020b3d786e316 |
+| bundle_sha256 | 01482182093c3673ab22946c83cb3f8c7cfe61840f44a927703913cc9eba697a |
+| bundle_line_count | 402444 |
 | bundle_line_ending | lf |
 | files | 1232 |
 
@@ -1232,23 +1232,23 @@ Line numbers are 1-based and inclusive.
 | 395596-395651 | 395601-395648 | 1093 | utf-8 | 1e60e413278694eb509afd4ea9a10ab7a7c2609285e653e069ba353ff212b53e | tests/unit/melder/utilities/helpers/test_id_builder.py |
 | 395652-395702 | 395657-395699 | 1323 | utf-8 | ebfdc982e2621233e0e4eb600c99ef809fe94d8f8b29635bfe022534f14d16c9 | tests/unit/melder/utilities/helpers/test_init_helpers.py |
 | 395703-395931 | 395708-395928 | 8490 | utf-8 | 260c51e3610bb2f885c4dfacf7f1c9b74c8b58bd6d55f7361c1aff6ca48e45d6 | tests/unit/melder/utilities/helpers/test_signature_reflection.py |
-| 395932-396076 | 395937-396073 | 5747 | utf-8 | 7be100f6664b9209e5bd7e80da4884b3c6d18a0a318d23427ed249bc6c2be8f2 | tests/unit/melder/utilities/helpers/test_ulid_factory.py |
-| 396077-396129 | 396082-396126 | 1526 | utf-8-bom | d06baca86cd616a4ab9cb3917db67b362b5165f4b468def75be84416deb98db1 | tests/unit/melder/utilities/interfaces/test_interface_inheritance.py |
-| 396130-396345 | 396135-396342 | 7127 | utf-8 | 52e3a55478a3682fe7189d7f2f32b6b4bc26aca361fbff78244a58dd80a24836 | tests/unit/melder/utilities/logger/test_safe_logger.py |
-| 396346-396528 | 396351-396525 | 5860 | utf-8 | 212aa41b01e0ebbd73ec93584da3774375fbcc79bcf32d1ccd378fe85d45c21f | tests/unit/melder/utilities/logger/test_safe_logger_lifecycle_and_exc_info_regression.py |
-| 396529-396599 | 396534-396596 | 1711 | utf-8 | 44e53efe1b20a17ec219682c1e2f886d1d49b2c178d59f53f80664fb964e5157 | tests/unit/melder/utilities/synchronization/test_cancellation_event_signal.py |
-| 396600-396903 | 396605-396900 | 9220 | utf-8 | 857fc03a4fdb8f1c5d086204e32d5079622ba36f698014be6f3d8becf6ed74db | tests/unit/melder/utilities/synchronization/test_counter_switch.py |
-| 396904-396980 | 396909-396977 | 2675 | utf-8 | baabc9dd0bcd4552cbf65f196fd34bdbedd317a82c8cf82b28f6674c163bab68 | tests/unit/melder/utilities/synchronization/test_counter_switch_cleanup_waiter_release_regression.py |
-| 396981-397503 | 396986-397500 | 15645 | utf-8 | 1c53bb13fe20fb9e0c76af5b223615f604804d919ab183a2104b0bf9691319fd | tests/unit/melder/utilities/synchronization/test_creation_gate.py |
-| 397504-398176 | 397509-398173 | 20986 | utf-8 | 9bfcb06f34d84d312e2515b92667dde639a21f49bd42c59281dd9f99eef3d225 | tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py |
-| 398177-398283 | 398182-398280 | 2455 | utf-8 | 299b5c7efb6c47fab55a501237c8e2529d16006accfa20c8093fdc978a419594 | tests/unit/melder/utilities/synchronization/test_fast_switch.py |
-| 398284-398921 | 398289-398918 | 18322 | utf-8 | bafd4b8d744ebe04e22d3d0bc22ffa26fe203c99e2058be5656f1b889bdcc5e4 | tests/unit/melder/utilities/synchronization/test_load_gate.py |
-| 398922-399040 | 398927-399037 | 3283 | utf-8 | 65abb73fdaff11bd07964ae126ec35fd68b1dd1dccfe940329270243211b0dc9 | tests/unit/melder/utilities/synchronization/test_phase_latch.py |
-| 399041-399677 | 399046-399674 | 20779 | utf-8 | 34ad3f2d4b1496e5560f7f83445b1a961e451bbd4a444ec5ef88c5f1c4747024 | tests/unit/melder/utilities/synchronization/test_phase_scheduler.py |
-| 399678-399894 | 399683-399891 | 5685 | utf-8 | 41e3a3cc3632768507b16bf71c51a9fc0d62fbf581986da077b64623f099fd08 | tests/unit/melder/utilities/synchronization/test_safeguard.py |
-| 399895-400189 | 399900-400186 | 6215 | utf-8 | a4114f9b9ab0efa3e44f29be130f38de8a1d7ccbf30c09d578ab2c35b6146745 | tests/unit/melder/utilities/synchronization/test_sync_weak_ref.py |
-| 400190-400372 | 400195-400369 | 4233 | utf-8 | 4f47375d3210afb6adf4ee7a511763325de7333648ac91a5b289e4f045d98193 | tests/unit/melder/utilities/synchronization/test_ticket_flag.py |
-| 400373-400638 | 400378-400635 | 7797 | utf-8 | 7303ba0f3ee5874bde2739f476dd9c6a518b4590132859b4b961c428be2212cf | tests/unit/melder/utilities/synchronization/test_unit_of_work.py |
-| 400639-401388 | 400644-401385 | 27512 | utf-8 | 3b931efaa3b7c355201876f677db80c9263d1fd3a50a0e264b88722b4ed805d9 | tests/unit/melder/utilities/test_caching_system.py |
-| 401389-401881 | 401394-401878 | 19810 | utf-8 | 5a59fa24b5d3112f5c100cdbb8d299ee32e368aaf697cf8cd8906a4b85bf00af | tests/unit/melder/utilities/test_caching_system_refused_save.py |
-| 401882-402254 | 401887-402251 | 12134 | utf-8 | 9d69a5229354658b789e4d678559fa6ef1ddecf8dcfe7e1c06b6adb02df2c109 | tests/unit/melder/utilities/test_protocol_crafter.py |
+| 395932-396266 | 395937-396263 | 13175 | utf-8 | 1203b9090e62446974d036d4694f07780da843e886c0746fdd6d07dd2bf9f880 | tests/unit/melder/utilities/helpers/test_ulid_factory.py |
+| 396267-396319 | 396272-396316 | 1526 | utf-8-bom | d06baca86cd616a4ab9cb3917db67b362b5165f4b468def75be84416deb98db1 | tests/unit/melder/utilities/interfaces/test_interface_inheritance.py |
+| 396320-396535 | 396325-396532 | 7127 | utf-8 | 52e3a55478a3682fe7189d7f2f32b6b4bc26aca361fbff78244a58dd80a24836 | tests/unit/melder/utilities/logger/test_safe_logger.py |
+| 396536-396718 | 396541-396715 | 5860 | utf-8 | 212aa41b01e0ebbd73ec93584da3774375fbcc79bcf32d1ccd378fe85d45c21f | tests/unit/melder/utilities/logger/test_safe_logger_lifecycle_and_exc_info_regression.py |
+| 396719-396789 | 396724-396786 | 1711 | utf-8 | 44e53efe1b20a17ec219682c1e2f886d1d49b2c178d59f53f80664fb964e5157 | tests/unit/melder/utilities/synchronization/test_cancellation_event_signal.py |
+| 396790-397093 | 396795-397090 | 9220 | utf-8 | 857fc03a4fdb8f1c5d086204e32d5079622ba36f698014be6f3d8becf6ed74db | tests/unit/melder/utilities/synchronization/test_counter_switch.py |
+| 397094-397170 | 397099-397167 | 2675 | utf-8 | baabc9dd0bcd4552cbf65f196fd34bdbedd317a82c8cf82b28f6674c163bab68 | tests/unit/melder/utilities/synchronization/test_counter_switch_cleanup_waiter_release_regression.py |
+| 397171-397693 | 397176-397690 | 15645 | utf-8 | 1c53bb13fe20fb9e0c76af5b223615f604804d919ab183a2104b0bf9691319fd | tests/unit/melder/utilities/synchronization/test_creation_gate.py |
+| 397694-398366 | 397699-398363 | 20986 | utf-8 | 9bfcb06f34d84d312e2515b92667dde639a21f49bd42c59281dd9f99eef3d225 | tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py |
+| 398367-398473 | 398372-398470 | 2455 | utf-8 | 299b5c7efb6c47fab55a501237c8e2529d16006accfa20c8093fdc978a419594 | tests/unit/melder/utilities/synchronization/test_fast_switch.py |
+| 398474-399111 | 398479-399108 | 18322 | utf-8 | bafd4b8d744ebe04e22d3d0bc22ffa26fe203c99e2058be5656f1b889bdcc5e4 | tests/unit/melder/utilities/synchronization/test_load_gate.py |
+| 399112-399230 | 399117-399227 | 3283 | utf-8 | 65abb73fdaff11bd07964ae126ec35fd68b1dd1dccfe940329270243211b0dc9 | tests/unit/melder/utilities/synchronization/test_phase_latch.py |
+| 399231-399867 | 399236-399864 | 20779 | utf-8 | 34ad3f2d4b1496e5560f7f83445b1a961e451bbd4a444ec5ef88c5f1c4747024 | tests/unit/melder/utilities/synchronization/test_phase_scheduler.py |
+| 399868-400084 | 399873-400081 | 5685 | utf-8 | 41e3a3cc3632768507b16bf71c51a9fc0d62fbf581986da077b64623f099fd08 | tests/unit/melder/utilities/synchronization/test_safeguard.py |
+| 400085-400379 | 400090-400376 | 6215 | utf-8 | a4114f9b9ab0efa3e44f29be130f38de8a1d7ccbf30c09d578ab2c35b6146745 | tests/unit/melder/utilities/synchronization/test_sync_weak_ref.py |
+| 400380-400562 | 400385-400559 | 4233 | utf-8 | 4f47375d3210afb6adf4ee7a511763325de7333648ac91a5b289e4f045d98193 | tests/unit/melder/utilities/synchronization/test_ticket_flag.py |
+| 400563-400828 | 400568-400825 | 7797 | utf-8 | 7303ba0f3ee5874bde2739f476dd9c6a518b4590132859b4b961c428be2212cf | tests/unit/melder/utilities/synchronization/test_unit_of_work.py |
+| 400829-401578 | 400834-401575 | 27512 | utf-8 | 3b931efaa3b7c355201876f677db80c9263d1fd3a50a0e264b88722b4ed805d9 | tests/unit/melder/utilities/test_caching_system.py |
+| 401579-402071 | 401584-402068 | 19810 | utf-8 | 5a59fa24b5d3112f5c100cdbb8d299ee32e368aaf697cf8cd8906a4b85bf00af | tests/unit/melder/utilities/test_caching_system_refused_save.py |
+| 402072-402444 | 402077-402441 | 12134 | utf-8 | 9d69a5229354658b789e4d678559fa6ef1ddecf8dcfe7e1c06b6adb02df2c109 | tests/unit/melder/utilities/test_protocol_crafter.py |

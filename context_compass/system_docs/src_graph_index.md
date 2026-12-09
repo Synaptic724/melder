@@ -11,10 +11,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_graph.md` |
 | index_version | 1.0.0 |
-| generated_at | 2026-12-06T15:02:13Z |
-| line_count | 28739 |
+| generated_at | 2026-12-09T13:16:17Z |
+| line_count | 28753 |
 | line_ending | lf |
-| content_sha256 | `1fe5e1f5b0c82d009d617a453e0a1204e80b0b9c9328d82f9d7ecceb2a745aeb` |
+| content_sha256 | `f0eb4c10c166b38d2075cd7083fd467c09b398338e7326087e98424be150596c` |
 | sections | 598 |
 
 Recompute `line_count` and `content_sha256` before slicing. On any
@@ -606,19 +606,19 @@ mismatch the document was hand-edited: STOP, do not slice, reassemble.
 | 27784-27835 | `src/melder/utilities/helpers/id_builder.py` | 2 | 5 |
 | 27837-27890 | `src/melder/utilities/helpers/init_helpers.py` | 2 | 5 |
 | 27892-27920 | `src/melder/utilities/helpers/signature_reflection.py` | 2 | 0 |
-| 27922-27957 | `src/melder/utilities/helpers/ulid_factory.py` | 2 | 0 |
-| 27959-27989 | `src/melder/utilities/interfaces/ichannellogger.py` | 2 | 0 |
-| 27991-28021 | `src/melder/utilities/interfaces/icleanable.py` | 2 | 0 |
-| 28023-28075 | `src/melder/utilities/logger/safe_logger.py` | 2 | 3 |
-| 28077-28152 | `src/melder/utilities/synchronization/cancellation_event_signal.py` | 3 | 6 |
-| 28154-28206 | `src/melder/utilities/synchronization/counter_switch.py` | 2 | 2 |
-| 28208-28260 | `src/melder/utilities/synchronization/creation_gate.py` | 2 | 2 |
-| 28262-28316 | `src/melder/utilities/synchronization/creation_gate_controller.py` | 2 | 3 |
-| 28318-28359 | `src/melder/utilities/synchronization/fast_switch.py` | 2 | 2 |
-| 28361-28410 | `src/melder/utilities/synchronization/load_gate.py` | 2 | 1 |
-| 28412-28455 | `src/melder/utilities/synchronization/phase_latch.py` | 2 | 0 |
-| 28457-28531 | `src/melder/utilities/synchronization/phase_scheduler.py` | 2 | 8 |
-| 28533-28582 | `src/melder/utilities/synchronization/safeguard.py` | 2 | 2 |
-| 28584-28637 | `src/melder/utilities/synchronization/sync_weak_ref.py` | 2 | 3 |
-| 28639-28680 | `src/melder/utilities/synchronization/ticket_flag.py` | 2 | 2 |
-| 28682-28738 | `src/melder/utilities/synchronization/unit_of_work.py` | 2 | 4 |
+| 27922-27971 | `src/melder/utilities/helpers/ulid_factory.py` | 3 | 0 |
+| 27973-28003 | `src/melder/utilities/interfaces/ichannellogger.py` | 2 | 0 |
+| 28005-28035 | `src/melder/utilities/interfaces/icleanable.py` | 2 | 0 |
+| 28037-28089 | `src/melder/utilities/logger/safe_logger.py` | 2 | 3 |
+| 28091-28166 | `src/melder/utilities/synchronization/cancellation_event_signal.py` | 3 | 6 |
+| 28168-28220 | `src/melder/utilities/synchronization/counter_switch.py` | 2 | 2 |
+| 28222-28274 | `src/melder/utilities/synchronization/creation_gate.py` | 2 | 2 |
+| 28276-28330 | `src/melder/utilities/synchronization/creation_gate_controller.py` | 2 | 3 |
+| 28332-28373 | `src/melder/utilities/synchronization/fast_switch.py` | 2 | 2 |
+| 28375-28424 | `src/melder/utilities/synchronization/load_gate.py` | 2 | 1 |
+| 28426-28469 | `src/melder/utilities/synchronization/phase_latch.py` | 2 | 0 |
+| 28471-28545 | `src/melder/utilities/synchronization/phase_scheduler.py` | 2 | 8 |
+| 28547-28596 | `src/melder/utilities/synchronization/safeguard.py` | 2 | 2 |
+| 28598-28651 | `src/melder/utilities/synchronization/sync_weak_ref.py` | 2 | 3 |
+| 28653-28694 | `src/melder/utilities/synchronization/ticket_flag.py` | 2 | 2 |
+| 28696-28752 | `src/melder/utilities/synchronization/unit_of_work.py` | 2 | 4 |

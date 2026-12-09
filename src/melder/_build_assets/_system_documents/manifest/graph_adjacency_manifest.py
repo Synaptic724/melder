@@ -13,8 +13,8 @@ Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
-BUILT_FOR_VERSION = "0.2.8325"
-NODE_COUNT = 1243
+BUILT_FOR_VERSION = "0.2.8326"
+NODE_COUNT = 1244
 EDGE_COUNT = 1450
 WHY_COUNT = 987
 RELATIONS = ('binds_into', 'borrows', 'creates', 'delegates_to', 'holds', 'implements', 'owns', 'owns_lifecycle_of', 'specializes', 'used_by', 'uses', 'validates')
@@ -1232,7 +1232,8 @@ NODES = {
     'melder.utilities.helpers.signature_reflection': ('src/melder/utilities/helpers/signature_reflection.py', 'signature_reflection', 'module', 1, False),
     'melder.utilities.helpers.signature_reflection.SignatureReflection': ('src/melder/utilities/helpers/signature_reflection.py', 'SignatureReflection', 'class', 9, False),
     'melder.utilities.helpers.ulid_factory': ('src/melder/utilities/helpers/ulid_factory.py', 'ulid_factory', 'module', 1, False),
-    'melder.utilities.helpers.ulid_factory.ULID_Factory': ('src/melder/utilities/helpers/ulid_factory.py', 'ULID_Factory', 'class', 111, True),
+    'melder.utilities.helpers.ulid_factory.ULID_Factory': ('src/melder/utilities/helpers/ulid_factory.py', 'ULID_Factory', 'class', 286, True),
+    'melder.utilities.helpers.ulid_factory._ThreadMint': ('src/melder/utilities/helpers/ulid_factory.py', '_ThreadMint', 'class', 81, False),
     'melder.utilities.interfaces.ichannellogger': ('src/melder/utilities/interfaces/ichannellogger.py', 'ichannellogger', 'module', 1, False),
     'melder.utilities.interfaces.ichannellogger.IChannelLogger': ('src/melder/utilities/interfaces/ichannellogger.py', 'IChannelLogger', 'interface', 6, False),
     'melder.utilities.interfaces.icleanable': ('src/melder/utilities/interfaces/icleanable.py', 'icleanable', 'module', 1, False),

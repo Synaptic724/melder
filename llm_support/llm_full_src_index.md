@@ -10,9 +10,9 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_src.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | a91b2ae068a251ba869a0ee6cddbcfbdab5f871be52dd1e7fd87285f8bb92d33 |
-| bundle_sha256 | 1427b8d8fce888ab322e2c8e1b3b5406873177680bd554f8421092a97f54d7f5 |
-| bundle_line_count | 299501 |
+| source_fingerprint | c804d9956f4da7c12557a51ec4614f43e74565c1ea2cb7ba7faf3833d33c18d7 |
+| bundle_sha256 | 9e205d1ca16745af9872afea87bfa4dd6e2a111cf3444e5e30259fed9623f8c9 |
+| bundle_line_count | 299679 |
 | bundle_line_ending | lf |
 | files | 590 |
 
@@ -29,7 +29,7 @@ Line numbers are 1-based and inclusive.
 | 271-562 | 276-559 | 11048 | utf-8 | 5301471971760a469231255519784404d96332515edeb9d143427c634a55bf57 | src/melder/__init__.py |
 | 563-601 | 568-598 | 1375 | utf-8 | 5212e43b2fe8e53fbb6c5979ba5c75a1e0fd9df302e557f90ff73d47e0e17bf2 | src/melder/__license__.py |
 | 602-614 | 607-611 | 241 | utf-8 | 805e6faacff6b558d223cb1773145cecce81a000d6f401baade5583d35e3fae5 | src/melder/__melder_cache__/__melder_cache__.py |
-| 615-634 | 620-631 | 316 | utf-8 | 6ca3877118e2e8a3bd6eac48c395b456bb9a71b1c0cb2a2a7c617b51e51e16fd | src/melder/__version__.py |
+| 615-634 | 620-631 | 316 | utf-8 | 88b769e72127bdf504b5a6cf4737f5a9582fb4706db1b28b46629c19e56fd94f | src/melder/__version__.py |
 | 635-1346 | 640-1343 | 26236 | utf-8 | 1e610b6944779ebc963db6ea6b0f39a1cd8d6a717d6b54f63eb4e9191f89b6a1 | src/melder/_build_assets/_agent_documentation/_builder.py |
 | 1347-1483 | 1352-1480 | 4868 | utf-8 | 3c7f0f4319cf0c64444353f1e47ad9e3763f344713db264dcc72bfd55addb78b | src/melder/_build_assets/_agent_documentation/agent_documentation.py |
 | 1484-1878 | 1489-1875 | 13741 | utf-8 | 387d9da9ebf8811cd771d16f4171ca571ae53dbc7f105855ee3ec40303a171e2 | src/melder/_build_assets/_bind_guard/_builder.py |
@@ -594,19 +594,19 @@ Line numbers are 1-based and inclusive.
 | 290518-290698 | 290523-290695 | 6559 | utf-8 | c27f19a43415a7a6f349ba61f4396af316cc122bea5e98185635c4cb42bf6016 | src/melder/utilities/helpers/id_builder.py |
 | 290699-290851 | 290704-290848 | 5602 | utf-8 | e6085478bb6a0f5fe063fe79292b11a4f0cd3265c2ca7b955649340282542e26 | src/melder/utilities/helpers/init_helpers.py |
 | 290852-291104 | 290857-291101 | 11177 | utf-8 | 321758767eb79f64dce74f4add62a9ba76b84b387cb4c443d03761d5b7aa3720 | src/melder/utilities/helpers/signature_reflection.py |
-| 291105-291437 | 291110-291434 | 14008 | utf-8 | 17712afb183e3839750217b865104f7905452110beda6c231ac42ed036873957 | src/melder/utilities/helpers/ulid_factory.py |
-| 291438-292251 | 291443-292248 | 24573 | utf-8 | f54a961e84fc17f0ab9868f211d9f74e4b93a63fad93e33dc86b665720b6e056 | src/melder/utilities/interfaces/ichannellogger.py |
-| 292252-292389 | 292257-292386 | 3924 | utf-8 | 362ed952751cc4b2b79fe2984e975384188a4d4a99464d4111897b2b78671e6b | src/melder/utilities/interfaces/icleanable.py |
-| 292390-293096 | 292395-293093 | 24793 | utf-8 | 671e48619710556b22bf71e3c911e37ec3c2871a9ebcaacd495c5952d35c8c5a | src/melder/utilities/logger/safe_logger.py |
-| 293097-293493 | 293102-293490 | 14462 | utf-8 | 174cf2e85e38822e9d4a1b63ac91f709c14b2fa52716d79fddc838f604181500 | src/melder/utilities/synchronization/cancellation_event_signal.py |
-| 293494-293843 | 293499-293840 | 13464 | utf-8 | e8b29d3f5b602cf297e60a24a81e32a3cf092b572433f91b66e21df4bef43df4 | src/melder/utilities/synchronization/counter_switch.py |
-| 293844-294454 | 293849-294451 | 21810 | utf-8 | 13ff35d36ae3df3aa0a296a4c052f3ac868d50cc4338c3acf6e59290a3512b12 | src/melder/utilities/synchronization/creation_gate.py |
-| 294455-295573 | 294460-295570 | 34966 | utf-8 | d6e2756e39af1f63bf7206c54bbca536f2413742e434f0fbae38461234287208 | src/melder/utilities/synchronization/creation_gate_controller.py |
-| 295574-295872 | 295579-295869 | 9472 | utf-8 | b216e8086ba6691a8160d645ddb8351034152bcb15e79965a23e37dc6159d688 | src/melder/utilities/synchronization/fast_switch.py |
-| 295873-296397 | 295878-296394 | 21818 | utf-8 | ea90bdbf2b6c2d1062dfa240f621442f1bfffdc945195c17963f81076e5222e4 | src/melder/utilities/synchronization/load_gate.py |
-| 296398-296658 | 296403-296655 | 10978 | utf-8 | 4d7350ff29d5e9c411a9ea3a1f83e888081e8eb3fc2175bbf3d9d0db876c4e17 | src/melder/utilities/synchronization/phase_latch.py |
-| 296659-297654 | 296664-297651 | 40241 | utf-8 | 182089be2e46ca3b6f6b819a3313c370878107eb152e96c1a1424802ca88482b | src/melder/utilities/synchronization/phase_scheduler.py |
-| 297655-297913 | 297660-297910 | 10911 | utf-8 | a8ea86038548446bee8f8a25042f8aeb54e0253e6bdbe4cf9e2c1ca688f70c55 | src/melder/utilities/synchronization/safeguard.py |
-| 297914-298580 | 297919-298577 | 21221 | utf-8 | 424e10c83ad6303e6c29cbc9cd3a29d19c13e8b39ce2beaf5d39dc1424189b16 | src/melder/utilities/synchronization/sync_weak_ref.py |
-| 298581-298971 | 298586-298968 | 11261 | utf-8 | 1c3ca044d13e67f3506d66a53d8a3d9deaac4a5109cee9ae71d18af027e02c8e | src/melder/utilities/synchronization/ticket_flag.py |
-| 298972-299501 | 298977-299498 | 20938 | utf-8 | 3d2fc8225780fbdacab480052b81e7bac3f6aa243c5500b5264853c8ed69c6dc | src/melder/utilities/synchronization/unit_of_work.py |
+| 291105-291615 | 291110-291612 | 23609 | utf-8 | ed903212aabedc70f6d2312f738ba3497d212b61bf4d712e2b85821a5e2323ce | src/melder/utilities/helpers/ulid_factory.py |
+| 291616-292429 | 291621-292426 | 24573 | utf-8 | f54a961e84fc17f0ab9868f211d9f74e4b93a63fad93e33dc86b665720b6e056 | src/melder/utilities/interfaces/ichannellogger.py |
+| 292430-292567 | 292435-292564 | 3924 | utf-8 | 362ed952751cc4b2b79fe2984e975384188a4d4a99464d4111897b2b78671e6b | src/melder/utilities/interfaces/icleanable.py |
+| 292568-293274 | 292573-293271 | 24793 | utf-8 | 671e48619710556b22bf71e3c911e37ec3c2871a9ebcaacd495c5952d35c8c5a | src/melder/utilities/logger/safe_logger.py |
+| 293275-293671 | 293280-293668 | 14462 | utf-8 | 174cf2e85e38822e9d4a1b63ac91f709c14b2fa52716d79fddc838f604181500 | src/melder/utilities/synchronization/cancellation_event_signal.py |
+| 293672-294021 | 293677-294018 | 13464 | utf-8 | e8b29d3f5b602cf297e60a24a81e32a3cf092b572433f91b66e21df4bef43df4 | src/melder/utilities/synchronization/counter_switch.py |
+| 294022-294632 | 294027-294629 | 21810 | utf-8 | 13ff35d36ae3df3aa0a296a4c052f3ac868d50cc4338c3acf6e59290a3512b12 | src/melder/utilities/synchronization/creation_gate.py |
+| 294633-295751 | 294638-295748 | 34966 | utf-8 | d6e2756e39af1f63bf7206c54bbca536f2413742e434f0fbae38461234287208 | src/melder/utilities/synchronization/creation_gate_controller.py |
+| 295752-296050 | 295757-296047 | 9472 | utf-8 | b216e8086ba6691a8160d645ddb8351034152bcb15e79965a23e37dc6159d688 | src/melder/utilities/synchronization/fast_switch.py |
+| 296051-296575 | 296056-296572 | 21818 | utf-8 | ea90bdbf2b6c2d1062dfa240f621442f1bfffdc945195c17963f81076e5222e4 | src/melder/utilities/synchronization/load_gate.py |
+| 296576-296836 | 296581-296833 | 10978 | utf-8 | 4d7350ff29d5e9c411a9ea3a1f83e888081e8eb3fc2175bbf3d9d0db876c4e17 | src/melder/utilities/synchronization/phase_latch.py |
+| 296837-297832 | 296842-297829 | 40241 | utf-8 | 182089be2e46ca3b6f6b819a3313c370878107eb152e96c1a1424802ca88482b | src/melder/utilities/synchronization/phase_scheduler.py |
+| 297833-298091 | 297838-298088 | 10911 | utf-8 | a8ea86038548446bee8f8a25042f8aeb54e0253e6bdbe4cf9e2c1ca688f70c55 | src/melder/utilities/synchronization/safeguard.py |
+| 298092-298758 | 298097-298755 | 21221 | utf-8 | 424e10c83ad6303e6c29cbc9cd3a29d19c13e8b39ce2beaf5d39dc1424189b16 | src/melder/utilities/synchronization/sync_weak_ref.py |
+| 298759-299149 | 298764-299146 | 11261 | utf-8 | 1c3ca044d13e67f3506d66a53d8a3d9deaac4a5109cee9ae71d18af027e02c8e | src/melder/utilities/synchronization/ticket_flag.py |
+| 299150-299679 | 299155-299676 | 20938 | utf-8 | 3d2fc8225780fbdacab480052b81e7bac3f6aa243c5500b5264853c8ed69c6dc | src/melder/utilities/synchronization/unit_of_work.py |

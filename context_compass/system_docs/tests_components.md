@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-06T15:01:03Z
+- Updated: 2026-12-09T13:16:17Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -453,8 +453,9 @@ Protects:
   and decay on a fake clock with its rebind (see `### Subcomponent: Managed Spell Pools Unit Cluster` and
   `### Subcomponent: Spellbook Runtime And Binding Unit Cluster`); the crystal's record 5.1.0 keys (see
   `### Subcomponent: Crystallizer Unit Cluster`)
-- `new_ulid()`'s pair encoding, byte for byte the per-character one (0.2.8320, GitHub #355; see
-  `### Subcomponent: Utilities Unit Cluster`)
+- `new_ulid()`'s pair encoding, byte for byte the per-character one (0.2.8320, GitHub #355), and its per-thread
+  minting - one `os.urandom` draw per 256 ids, a batch per thread, a fresh batch after a reset or a fork (0.2.8326,
+  GitHub #360; see `### Subcomponent: Utilities Unit Cluster`)
 
 Inputs:
 - local runtime classes and helper fixtures; `MagicMock` collaborators where the
@@ -2023,14 +2024,22 @@ Protects:
   contract lookup) give no hidden candidate; a second missing input is still listed; a stale plan still raises
   RuntimeError; a parameter whose default is a SpellMap is named by that SpellMap as written, with no class-lookup
   search (0.2.8303, #329)
-- `new_ulid()`'s pair encoding (0.2.8320, GitHub #355; `test_ulid_factory.py`, 6 tests): with the clock and the
-  random bytes patched, the result equals the per-character reference encoding for 5,000 seeded samples and the
-  timestamp's extremes, a clock before 1970 and one past 48 bits of milliseconds included (both wrap to the low 48
-  bits); the all-zero value is 26 zeros and the largest is '7' and 25 'Z'; the decoders read back the timestamp
-  and the random bits; unpatched output is 26 encode-alphabet characters, starts 0-7 and sorts by time; eight
-  threads minting 2,000 ids each get 16,000 valid, distinct ids; `ULID_Factory.new_ulid` is the module function.
-  The eight `Pack`/`Package` modules of tests/unit/melder/utilities/helpers/ left with their module (0.2.8321,
-  GitHub #353); none of them was catalogued here
+- `new_ulid()`'s encoding and per-thread minting (0.2.8320, GitHub #355; 0.2.8326, GitHub #360;
+  `test_ulid_factory.py`, 13 tests): with the clock and `os.urandom` pinned and the thread's minting state dropped
+  first (the `pin` fixture), the id equals the per-character reference encoding of the clock's low 48 bits above the
+  low 5 bits of 16 random bytes, for 2,000 seeded samples and the timestamp's extremes, a clock before 1970 and one
+  past 48 bits of milliseconds included (both wrap to the low 48 bits); the all-zero value is 26 zeros and the
+  largest is '7' and 25 'Z'; the decoders read back the timestamp and the random bits; a batch drawn from every byte
+  value gives each of the 32 characters exactly 128 times; 1,000 ids on one thread ask `os.urandom` four times, for
+  4,096 bytes each; four threads alive at once each draw their own batch; `_forget_thread_mint` (the fork hook)
+  makes the next mint draw a fresh batch; a forked child never hands out its parent's next suffix (where `os.fork`
+  exists; skipped on Windows); ids follow the clock into a new millisecond and back; a failed draw propagates its
+  OSError and the next call draws again; unpatched output is 26 encode-alphabet characters, starts 0-7 and sorts by
+  time; sixteen threads minting 4,000 ids each get 64,000 valid, distinct ids; `ULID_Factory.new_ulid` is the module
+  function. The fixture drops the state again after each pinned test, so no later test on that thread mints from a
+  pinned batch. Through 0.2.8325 the file held 6 tests of the pair encoding alone (10 random bytes read as one
+  number, eight threads of 2,000 ids). The eight `Pack`/`Package` modules of tests/unit/melder/utilities/helpers/
+  left with their module (0.2.8321, GitHub #353); none of them was catalogued here
 - the duplicate spell-ID guard's typed error (0.2.8324, GitHub #356; `test_spell_id_collision_error.py`, 5 tests): a
   `RuntimeError` subclass carrying the colliding `spell_id`; `already_registered` writes the guard's text through
   0.2.8323 byte for byte; construction is keyword-only; the package root exports it and `__all__` lists it
@@ -2050,7 +2059,8 @@ Key Files (C1):
 - `tests/unit/melder/utilities/custom_exceptions/test_spell_id_collision_error.py` (0.2.8324)
 - `tests/unit/melder/utilities/test_caching_system_refused_save.py` (refused saves, 2026-10-24)
 - `tests/unit/melder/utilities/custom_exceptions/test_unresolved_input_error.py` (hidden candidates, 2026-11-07)
-- `tests/unit/melder/utilities/helpers/test_ulid_factory.py` (the pair encoding, 2026-12-06)
+- `tests/unit/melder/utilities/helpers/test_ulid_factory.py` (the pair encoding, 2026-12-06; per-thread minting,
+  2026-12-09)
 
 ### Subcomponent: Repository Tooling Unit Cluster
 Parent Component: Unit Test Suite
@@ -5681,11 +5691,13 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     root's teardown (0.2.8319, #354; 6 tests, 8 cases; written failing first).
 - path: `tests/unit/melder/utilities/helpers/test_ulid_factory.py`
   start_line: 1
-  end_line: 137
-  loc: 137
-  verified_at: 2026-12-06T11:17:47Z
-  note: `new_ulid()`'s pair encoding against the per-character one for fixed clocks and random bytes, the spec's
-    extremes, the decoders, live output and eight minting threads (0.2.8320, #355; 6 tests).
+  end_line: 327
+  loc: 327
+  verified_at: 2026-12-09T13:16:31Z
+  note: `new_ulid()` against the per-character encoding for a pinned clock and random source, the spec's extremes,
+    the decoders, the random characters' evenness, one draw per 256 ids, a batch per thread, the reset seam, the
+    fork guard (POSIX), the clock across milliseconds, a failed draw, live output and sixteen minting threads
+    (0.2.8320, #355; 0.2.8326, #360; 13 tests, written failing first).
 - path: `tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_elastic_retention.py`
   start_line: 1
   end_line: 432
@@ -6108,6 +6120,10 @@ graph TD
   - `src/melder/aether/spellbook/bind/bind.py`
   - `src/melder/aether/conduit/creations/managed_spell_quantity.py`
   - `src/melder/crystallizer/crystals/spell_crystal.py`
+- `new_ulid()`'s per-thread minting (0.2.8326, #360): `test_ulid_factory.py` rewritten and read whole, and the source
+  it pins read in the change; run by this pass with the GIL off (12 passed, the fork test skipped on Windows):
+  - `tests/unit/melder/utilities/helpers/test_ulid_factory.py`
+  - `src/melder/utilities/helpers/ulid_factory.py`
 
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
@@ -6120,6 +6136,14 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-09 `new_ulid()` mints from per-thread state (0.2.8326; GitHub #360; patch new_ulid_thread_minting_2026_12_09):
+`test_ulid_factory.py` grows from 6 tests to 13 (327 lines) in the Utilities Unit Cluster - the reference tests now
+pin 16 random bytes through a `pin` fixture that drops the thread's minting state, and the new ones cover the random
+characters' evenness, one draw per 256 ids, a batch per thread, the reset seam, the fork guard (POSIX only), the clock
+across milliseconds and a failed draw. Its coverage bullets, key-file line and core-map entry are rewritten; no
+module joins or leaves, so the tier counts stand. Still unknown: the fork test has run only where `os.fork` exists,
+not on the Windows machine this pass used. Where to start: `### Subcomponent: Utilities Unit Cluster`.
+
 2026-12-06 bind or find in one step (0.2.8325; GitHub #358; patch ensure_bound_2026_12_06): three new modules join
 their clusters' coverage lists, their file lists and the core map - `test_bind_spell_id_for.py` (70 lines; 2 tests, 4
 cases) in the Spellbook Runtime And Binding Unit Cluster, `test_spellbook_component_ensure_bound.py` (380 lines; 13

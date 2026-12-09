@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-06T15:01:03Z
+- Updated: 2026-12-09T13:16:17Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -7708,6 +7708,24 @@ thread and 640 -> 330 ns a call across 8 threads. Decoding and validation (`ULID
 deleted (0.2.8321, GitHub #353; Component: Public API and Runtime Guardrails).
 EVIDENCE: `src/melder/utilities/helpers/ulid_factory.py:new_ulid`, `ULID_Factory` and `src/melder/__init__.py:142-150`.
 
+Per-thread minting (2026-12-09, 0.2.8326; GitHub #360; patch new_ulid_thread_minting_2026_12_09): `new_ulid()` mints
+from a `_ThreadMint` its thread keeps in the module-level `_THREAD_MINTS`, a plain `threading.local()`. The object
+holds a batch of 256 random 16-character suffixes cut from one `os.urandom(4096)` draw through a 256-entry table (each
+byte's low 5 bits pick a character, and every character has exactly 8 of the 256 byte values), the
+`(milliseconds, characters)` stamp of the last millisecond it encoded, and its own copy of `_CROCKFORD32_PAIRS`. A
+call takes the next suffix (`_ThreadMint.draw` refills a spent batch), reads the clock with the same small-int
+divisions, and joins the suffix to the stamp's characters, encoding a new millisecond with `_ThreadMint.encode_stamp`
+from the thread's copy. Through 0.2.8325 every call loaded the shared table - immortal pair strings in a mortal tuple
+whose reference count every minting thread updated - and called `os.urandom(10)`: 30 -> 897 ns and 141 -> 941 ns a
+call from one thread to sixteen. `_forget_thread_mint` drops the calling thread's object: it is the `after_in_child`
+fork hook, registered at import where `os.register_at_fork` exists, and the tests' seam. The local is plain because
+reads of a subclass that builds the object in `__init__` contended (90 -> 2,965 ns); a thread's first mint creates
+the object after the empty slot's `AttributeError`. Measured against 0.2.8325 in one process with the GIL off:
+1,038 -> 316 ns a call on one thread and 3,430 -> 509 ns on each of 16 threads, about 760 and 1,630 ns in a new
+millisecond; a thread's first mint 26-41 us. The module-level state and the fork hook are a deliberate exception to
+the no-module-state rule, accepted by the owner on 2026-12-09.
+EVIDENCE: `src/melder/utilities/helpers/ulid_factory.py:new_ulid`, `_ThreadMint` and `_forget_thread_mint`.
+
 Responsibilities:
 - Host one process-wide channel-logger resolver and one default stdlib logger
   fallback in `AetherUtilitySystem`.
@@ -7733,19 +7751,28 @@ Owned State:
 - `AetherUtilitySystem` owns the registered resolver and default fallback
   logger.
 - `SafeLogger` holds the wrapped logger reference and level data.
+- The module-level `_THREAD_MINTS` (a `threading.local()`) holds each minting thread's `_ThreadMint` - its suffix
+  batch, millisecond stamp and pair-table copy - which no other thread reads (0.2.8326, GitHub #360).
 
 Lifecycle/Cleanup:
 - `AetherUtilitySystem` cleanup clears provider registrations and resets
   singleton state for tests.
 - `SafeLogger` cleanup releases the wrapped logger reference.
+- A `_ThreadMint` holds no resource and has no `cleanup()`: it is released with its thread's slot when the thread
+  ends; `_forget_thread_mint` drops it, and runs in a process created by `fork` (0.2.8326).
 
 Concurrency/Threading:
 - SafeLogger uses no explicit locking; underlying logger handles threading.
+- `new_ulid` takes no lock: each thread mints from its own `_ThreadMint`, steps its batch with one C-level `next` a
+  call, and shares only immutable tables with other threads (0.2.8326).
 
 Invariants/Guarantees:
 - SafeLogger never raises during init for None logger.
 - Provider-backed logger lookup falls back to the registered stdlib logger
   before finally falling back to a silent SafeLogger.
+- `new_ulid` never hands out one random suffix twice: batches are per thread, each suffix is taken once, and a forked
+  child drops the batch it inherited. Ids from different milliseconds sort by mint time; ids from one millisecond are
+  not ordered.
 
 Failure Modes:
 - `TypeError` when the injected logger or provider does not satisfy the expected
@@ -8194,7 +8221,9 @@ Data Structures:
 - `INTERNAL_MANIFEST`: `FrozenSet[Tuple[str, str]]` of `(module, qualname)` pairs,
   imported from the hand-written loader `melder._build_assets._bind_guard.bind_guard`,
   which also re-exports `MANIFEST_VERSION`, `BUILT_FOR_VERSION` and
-  `MANIFEST_ENTRY_COUNT` (631 at 0.2.8281, `HiddenProviderStrategy` and `HiddenProviderReport` joined; 629 at
+  `MANIFEST_ENTRY_COUNT` (638 at 0.2.8326, `_ThreadMint` joined, GitHub #360; 637 at 0.2.8324,
+  `SpellIdCollisionError` joined, GitHub #356; 631 at 0.2.8281, `HiddenProviderStrategy` and
+  `HiddenProviderReport` joined; 629 at
   0.2.8267, `HolderDisposalEntry` left; 630 at 0.2.8257; 619 at 0.2.8215). The committed manifest built for 0.2.8318
   lists 637, `('melder.utilities.helpers.package', 'Package')` among them (read 2026-12-06): that module is
   deleted at 0.2.8321 (GitHub #353), and the builder records every class defined under `src/melder` (`ast` over
@@ -11813,11 +11842,11 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/utilities/helpers/ulid_factory.py`
   start_line: 1
-  end_line: 325
-  loc: 325
-  verified_at: 2026-12-06T12:28:20Z
-  note: `new_ulid()`, the 26-character ULID every runtime identity is minted with, and `ULID_Factory`, its static
-    decoders and validator (Logging and Initialization Helpers).
+  end_line: 503
+  loc: 503
+  verified_at: 2026-12-09T13:16:31Z
+  note: `new_ulid()`, the 26-character ULID every runtime identity is minted with, from each thread's `_ThreadMint`
+    since 0.2.8326, and `ULID_Factory`, its static decoders and validator (Logging and Initialization Helpers).
 - path: `src/melder/aether/spellbook/spell_compiler/spell_examiner/spell_examiner.py`
   start_line: 1
   end_line: 242
@@ -12076,9 +12105,9 @@ Modules of `src/melder/nexus/acl/`:
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py`
   start_line: 1
-  end_line: 658
-  loc: 658
-  verified_at: 2026-12-06T11:40:12Z
+  end_line: 660
+  loc: 660
+  verified_at: 2026-12-09T13:29:49Z
 - path: `src/melder/_build_assets/_build_asset_runner.py`
   start_line: 1
   end_line: 399
@@ -14270,6 +14299,15 @@ Companion documents:
   component and code-description patches are inputs to this document while a lane is open.
 
 ## Context / Handoff Summary
+2026-12-09 `new_ulid()` mints from per-thread state (0.2.8326; GitHub #360; patch new_ulid_thread_minting_2026_12_09).
+Logging and Initialization Helpers: each minting thread's `_ThreadMint` - a batch of 256 random suffixes from one
+`os.urandom(4096)` draw, the stamp of its current millisecond and its own pair-table copy - in the module-level
+`_THREAD_MINTS`; `_forget_thread_mint` drops it and is the fork hook. The entry's dated paragraph, owned state,
+lifecycle, concurrency and guarantees carry it; the code map remeasures ulid_factory.py and the rebuilt bind-guard
+manifest, which lists 638 entries (`_ThreadMint` joined; Subcomponent: Registration Refusal). Where to start:
+Component:
+Logging and Initialization Helpers.
+
 2026-12-06 bind or find in one step (0.2.8325; GitHub #358; patch ensure_bound_2026_12_06). Spellbook Core:
 `ensure_bound` answers a hit through the guard's test at once and otherwise tests again and binds inside one bind
 window; `check_if_bound`; the read-through `process_wide_unique_spell_ids`. Binding Pipeline: `Bind.spell_id_for`.

@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: c23f9f0999dd57c04a06802460ebafa36bf103d3fe5c9ee2bdcc90ae12c3f797
+SOURCE FINGERPRINT: 5182196aa31e4a88878962ef1ec8a4f5123060dd57bf583649de6c346546f44b
 FILE COUNT: 426
 
 ================================================================================
@@ -82559,10 +82559,10 @@ END FILE: release_docs/0.2.8310.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: c99dae2a53bcc86fefd2b059b5b47386a8033a2d808f042d93862125198613f6
+CONTENT SHA256: 619eca0ab5493feb48a8f14a00186be4cd0d135f3f256e92289e37da09490698
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8325
+# Melder 0.2.8326
 
 **Unreleased**
 
@@ -82806,13 +82806,28 @@ md.Aether().get_conduit_by_id(lesser_id)   # ValueError: Conduit with id '...' n
 Unchanged: a lesser returned to its pool, its siblings and its parent, and `Conduit.cleanup_lesser_conduits()`, which
 still tears down every child.
 
-## `new_ulid()` costs about half as much
+## `new_ulid()` costs much less, most of all on many threads
 
-`md.new_ulid()` and `ULID_Factory.new_ulid()` build the same 26-character strings - the same characters for the same
-clock reading and random bytes - by looking up two characters at a time from a table built at import, instead of one
-character at a time (GitHub issue #355). Measured per call on free-threaded CPython 3.14 with the GIL off, against
-0.2.8318: 3,179 -> 1,162 ns on one thread, 2,609 -> 1,126 ns on two, 1,292 -> 600 ns on four and 658 -> 332 ns on eight.
-The table costs about 0.2 ms at import.
+`md.new_ulid()` and `ULID_Factory.new_ulid()` mint the same 26-character ids as before: the first ten characters are
+the millisecond, so ids sort by time across milliseconds and are not ordered within one, and the last sixteen are 80
+random bits from `os.urandom`. Two changes make a call cheaper.
+
+- It looks up two characters at a time from a table built at import, instead of one character at a time (GitHub
+  issue #355). Measured per call on free-threaded CPython 3.14 with the GIL off, against 0.2.8318: 3,179 -> 1,162 ns
+  on one thread, 2,609 -> 1,126 ns on two, 1,292 -> 600 ns on four and 658 -> 332 ns on eight. The table costs about
+  0.2 ms at import.
+- Each thread mints from state of its own (GitHub issue #360): a batch of 256 random suffixes drawn with one
+  `os.urandom(4096)` call, the ten characters of its current millisecond, and its own copy of the table. Threads
+  minting at once no longer slow each other down through the shared table and `os.urandom`. Each thread's cost per
+  call, measured with the GIL off against 0.2.8325 in the same process: 1,038 -> 316 ns on one thread and 3,430 ->
+  509 ns on each of sixteen, for a call in the same millisecond as the thread's previous one; a call in a new
+  millisecond costs about 760 ns on one thread and 1,630 ns on each of sixteen.
+
+What else changes with #360: a thread's first call costs 26-41 microseconds once, while it draws its batch and copies
+the table, and each minting thread keeps about 30 KB until it ends. A process created with `os.fork()` drops the batch
+it inherited, so it never hands out its parent's random characters. Each random character now comes from one random
+byte (its low five bits) instead of all sixteen coming from ten bytes read as one number; they are still 80 uniformly
+random bits, so nothing that reads an id changes.
 
 ## `Pack` and `Package` leave Melder
 
@@ -82986,7 +83001,12 @@ docstring no longer says the resolved disposal order is part of the spell_id: it
 binding hash) since 0.2.8258. The source and test maps, their indexes and the source graph describe the change
 (GitHub issue #358).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8325.
+The module docstring of `melder.utilities.helpers.ulid_factory` and the docstrings of `new_ulid` and `ULID_Factory`
+describe the per-thread minting, what a thread keeps and the fork hook. The internal-bind guard manifest holds 638
+entries (637 at 0.2.8325): the new internal class `_ThreadMint` cannot be bound. The source and test maps, their
+indexes and the source graph describe the change (GitHub issue #360).
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8326.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

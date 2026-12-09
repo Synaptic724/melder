@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 28739
-CONTENT_SHA256 = '1fe5e1f5b0c82d009d617a453e0a1204e80b0b9c9328d82f9d7ecceb2a745aeb'
+LINE_COUNT = 28753
+CONTENT_SHA256 = 'f0eb4c10c166b38d2075cd7083fd467c09b398338e7326087e98424be150596c'
 
 TEXT = """# src_graph
 
@@ -247,7 +247,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `6ca3877118e2e8a3bd6eac48c395b456bb9a71b1c0cb2a2a7c617b51e51e16fd`
+- source_sha256: `88b769e72127bdf504b5a6cf4737f5a9582fb4706db1b28b46629c19e56fd94f`
 - nodes: 1
 
 ### Nodes
@@ -336,7 +336,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `82cd5cfc0995d2f7f8e5876d26d0ac5615eba82aed6ff1199d08f14c7213b21b`
+- source_sha256: `9a8da31e77227caf506f8f537c9645a4abe4586484c9e02675c716ee64d3e808`
 - nodes: 1
 
 ### Nodes
@@ -415,7 +415,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `f0385e78d204cb8056d050430a82c4281e8320157369c7b43d7faf00bdddc514`
+- source_sha256: `299483d29f5501597272aebccd71575ea9ea5dfdc9d2ed08d4220c256a1cd84d`
 - nodes: 1
 
 ### Nodes
@@ -493,7 +493,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `39e37796ae98eb32fec44bcf6bedfd643013b9dc82f90f4c33367dc7bdd9d088`
+- source_sha256: `b8b53bbcd8f4b14608d2099c30640a611d75af2155a8db331b397035b44e9122`
 - nodes: 1
 
 ### Nodes
@@ -510,7 +510,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `6736c7689756b4a83ad9a7c02cd28b36ff0ceaeb9837cd2fc772e062523d7d09`
+- source_sha256: `d42fe34946de4bd432684cd2f4864a4be5aa367fa4508ee6c74f7d99378fe624`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `a698e931928fcd8082d1a2f319447b7c0c2dc21acedfbd9fb00202903a3dce68`
+- source_sha256: `fa258c88d6d1452b6e3040faf1f6e1bfbc29197198664c1ec9ca4c2dbea738d4`
 - nodes: 1
 
 ### Nodes
@@ -547,7 +547,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `d74e40f21faae1f33e2bcaa33d5aa0c36722806c2be410e2c32ab54d73947d39`
+- source_sha256: `379d0e0dbdb96383ba193705986bcf7526a205cf6571fc48594a44ffca707fe6`
 - nodes: 1
 
 ### Nodes
@@ -564,7 +564,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `ae121304ef1fda296945b105f24f95a5e996257ae190925190ae5fb6f18ededa`
+- source_sha256: `f5dcc5fc6d3e8daa931c77ac7bd3deb29da145c75fd8e365f7655c5c3db64e9a`
 - nodes: 1
 
 ### Nodes
@@ -581,7 +581,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `4ba6e4eaf137005a70a76bb932f4ba7e1af3f2765bbf3d83035d31ebc40db651`
+- source_sha256: `aecc31699ccfa79edc127b60e2aef6626e79e5a7cf0cbbe8a02c8635c72615e5`
 - nodes: 1
 
 ### Nodes
@@ -27942,8 +27942,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/helpers/ulid_factory.py
 
-- source_sha256: `17712afb183e3839750217b865104f7905452110beda6c231ac42ed036873957`
-- nodes: 2
+- source_sha256: `ed903212aabedc70f6d2312f738ba3497d212b61bf4d712e2b85821a5e2323ce`
+- nodes: 3
 
 ### Nodes
 
@@ -27955,14 +27955,28 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - produce lexicographically sortable time-ordered ids
   - remove a third-party runtime dependency
-  - mint each id from the millisecond clock and os.urandom(10) as 13 lookups in _CROCKFORD32_PAIRS, an import-time tuple of the 1,024 interned Crockford character pairs, read straight from the 16 bytes with small-int arithmetic only - the string the per-character encoding gave, byte for byte, first character 0-7 (0.2.8320, #355)
-- owns_state: `_CROCKFORD32`, `_CROCKFORD32_PAIRS`
+  - mint each id from its thread's _ThreadMint, reached through _THREAD_MINTS (a plain threading.local): the next of 256 random 16-character suffixes drawn by one os.urandom(4096) call (each byte's low 5 bits pick a character), joined to the 10 characters of the thread's current millisecond, which are encoded again from the thread's own copy of _CROCKFORD32_PAIRS when the millisecond changes - byte for byte the per-character encoding, first character 0-7 (0.2.8326, #360; the pair encoding 0.2.8320, #355)
+  - drop a thread's minting state in a process created by fork (_forget_thread_mint, registered with os.register_at_fork at import where the platform has it)
+- owns_state: `_CROCKFORD32`, `_CROCKFORD32_PAIRS`, `_THREAD_MINTS`
 - phases: `runtime`
+
+#### `_ThreadMint` (class)
+
+- id: `melder.utilities.helpers.ulid_factory._ThreadMint`
+- defined at: `src/melder/utilities/helpers/ulid_factory.py:81`
+- role: One thread's minting state for new_ulid: its random suffixes not yet handed out, the characters of its current millisecond and its own copy of the pair table, touched by no other thread.
+- responsibilities:
+  - refill a batch of 256 random 16-character suffixes from one os.urandom draw translated through SUFFIX_TABLE, every character having exactly 8 of the 256 byte values (draw)
+  - encode a millisecond's 10 characters and keep them with it as one (milliseconds, characters) stamp (encode_stamp)
+  - keep a private copy of the pair table, so a thread's encoding touches no shared mutable object
+- owns_state: `suffixes`, `stamp`, `pairs`
+- phases: `runtime`
+- public methods: `draw`, `encode_stamp`
 
 #### `ULID_Factory` (class)
 
 - id: `melder.utilities.helpers.ulid_factory.ULID_Factory`
-- defined at: `src/melder/utilities/helpers/ulid_factory.py:111`
+- defined at: `src/melder/utilities/helpers/ulid_factory.py:286`
 - public methods: `datetime`, `is_ulid`, `randomness`, `timestamp`, `timestamp_ms`, `to_int`
 - **UNSEMANTIC** - mechanical scaffold only, not yet authored
 

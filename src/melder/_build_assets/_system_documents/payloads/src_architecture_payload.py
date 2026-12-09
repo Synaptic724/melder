@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 6927
-CONTENT_SHA256 = 'ea4dfaa47c02a1ab5b8a9faa9f8ff5bf800bba478896ec9a49bb296d717e593c'
+LINE_COUNT = 6962
+CONTENT_SHA256 = '025e5c51fe6ddae14046aa352f1a5388e15f110114fd7186b7fff473d2c58b89'
 
 TEXT = """# Src Architecture (C4)
 
@@ -79,7 +79,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-06T15:01:03Z
+- Updated: 2026-12-09T13:16:17Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -239,6 +239,14 @@ Each item must include:
   `cleanup_spell` against an in-flight notch is the design question. Current status: uninvestigated (a non-goal of
   patch small_fixes_2026_11_08, recorded there as a risk); GitHub #273, filed 2026-11-08 and not started, would bring
   `cleanup_spell` into the frame mediator's scope, which is the owner's decision.
+- `new_ulid()`'s per-thread minting off Windows (2026-12-09, 0.2.8326; GitHub #360). What is unknown: whether Linux
+  and macOS show the contention the change removes - the shared pair table's reference count and `os.urandom` slowing
+  down on many threads - and the gain it measured on Windows (32 CPUs); and the fork hook's test has not run here,
+  since Windows has no `os.fork`. Why it matters: the measured speed-up, and the fork guard's proof, are from one
+  platform. Where to investigate: `tests/unit/melder/utilities/helpers/test_ulid_factory.py`
+  (`test_new_ulid_in_a_forked_child_never_reuses_its_parents_batch`, which runs where `os.fork` exists) and
+  `src/melder/utilities/helpers/ulid_factory.py:new_ulid` timed at 1 and 16 threads with the GIL off. Current
+  status: uninvestigated (CI runs the fork test on Linux and macOS).
 
 ## System Context (C4)
 Melder is a Dependency Graph Runtime embedded into user systems. User code
@@ -642,7 +650,8 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:4459-5528 (the three seams, r
   tagging any user-extensible base silently made user subclasses unbindable.
 - `INTERNAL_MANIFEST` is a `frozenset` of `(module, qualname)` pairs imported from the
   hand-written loader `melder._build_assets._bind_guard.bind_guard`, which re-exports it
-  alongside `MANIFEST_VERSION`, `BUILT_FOR_VERSION` and `MANIFEST_ENTRY_COUNT` (636 at
+  alongside `MANIFEST_VERSION`, `BUILT_FOR_VERSION` and `MANIFEST_ENTRY_COUNT` (638 at
+  0.2.8326: `_ThreadMint` joined, GitHub #360; 637 at 0.2.8324: `SpellIdCollisionError` joined, GitHub #356; 636 at
   0.2.8322: `Package` left with its module, GitHub #353; 637 in the manifest built for 0.2.8318; 631 at
   0.2.8281: `HiddenProviderStrategy` and `HiddenProviderReport` joined; 629 at 0.2.8267: `HolderDisposalEntry` left;
   630 at 0.2.8257: `SpellCodeDigest` and `BindingManifest` joined; 628 at 0.2.8246: the managed-spell classes joined
@@ -666,7 +675,7 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:4459-5528 (the three seams, r
   `raising=True`, so if the enforcement seam is ever renamed or moved again, the tests
   fail immediately instead of silently creating an attribute nothing reads. That matters
   because `test_bind.py` neutralizes the guard for its whole file via an autouse
-  fixture; a silently-dead patch would let the real manifest (636 entries at 0.2.8322) begin refusing
+  fixture; a silently-dead patch would let the real manifest (638 entries at 0.2.8326) begin refusing
   binds mid-suite with no signal pointing back at the fixture. Preserve `raising=True`
   if these sites are ever touched.
 - The guard is entirely absent from the package root: `melder/__init__.py` neither
@@ -1302,15 +1311,30 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/crystallizer/crystals/spell_crystal.py:SpellCrystal.managed_bind_options`,
   `src/melder/crystallizer/persistence/record_version.py:RecordVersion.CURRENT` and
   `tests/component/melder/aether/conduit/test_conduit_component_managed_elastic_retention.py`.
-- `new_ulid()` encodes by character pairs (2026-12-06, 0.2.8320; GitHub #355, asked for from a MelderOps profile):
-  the 130-bit field - the low 48 bits of the clock in milliseconds and 80 random bits - is encoded with 13 lookups
-  of a module-level, interned table of the 1,024 Crockford character pairs, read with small-int shifts and masks,
-  and joined once; the string is byte for byte the per-character encoding's for the same clock reading and random
-  bytes. Small ints are immortal on 3.14t, so a call updates no shared reference count; an int constant above 256 is
-  immortal only when its module is loaded from bytecode, so the encoding loads none. Measured on 3.14t with the GIL
-  off against 0.2.8318: 3,179 -> 1,162 ns a call on one thread, 658 -> 332 ns at eight threads. No lock and no
-  shared mutable state; the table costs about 0.2 ms at import.
-  EVIDENCE: `src/melder/utilities/helpers/ulid_factory.py:new_ulid` and
+- `new_ulid()` mints from per-thread state (2026-12-09, 0.2.8326; GitHub #360, written by the MelderOps lead on the
+  owner's request, the owner's decisions of 2026-12-09): each minting thread keeps a `_ThreadMint`, reached through
+  one read of a module-level `threading.local()` - a batch of 256 random 16-character suffixes cut from one
+  `os.urandom(4096)` draw (each byte's low 5 bits pick one Crockford character, and every character has exactly 8 of
+  the 256 byte values, so a suffix is 80 uniformly random bits), the 10 characters of the last millisecond it
+  encoded, and its own copy of the pair table. A call takes the next suffix and joins it to its millisecond's
+  characters; a call in a new millisecond encodes them again from the thread's copy. Ids from different milliseconds
+  sort by mint time and ids from one millisecond are not ordered, as before. No two calls hand out one suffix: only
+  its own thread steps a batch, one C-level `next` a call, and a process created by `fork` drops the batch its
+  forking thread inherited (`_forget_thread_mint`, the `after_in_child` hook registered at import where
+  `os.register_at_fork` exists). Through 0.2.8325 every call loaded the shared pair table - immortal strings in a
+  mortal tuple whose reference count every minting thread updated - and called `os.urandom(10)`, so 16 threads at
+  once made each call 3.4 times slower. Measured on 3.14t with the GIL off against 0.2.8325 in one process: 1,038 ->
+  316 ns a call on one thread and 3,430 -> 509 ns on each of 16 threads in the millisecond of the thread's previous
+  call, about 760 and 1,630 ns in a new millisecond; a thread's first call 26-41 us, once; about 30 KB a minting
+  thread, released when it ends. The module-level per-thread state and the import-time fork hook are a deliberate
+  exception to the codebase's no-module-state rule, accepted by the owner on 2026-12-09.
+  The pair encoding underneath is #355's (2026-12-06, 0.2.8320, asked for from a MelderOps profile): lookups of a
+  module-level, interned table of the 1,024 Crockford character pairs, read with small-int shifts and masks, so the
+  timestamp characters are byte for byte the per-character encoding's - as is the whole id, read as the timestamp
+  above the 80-bit value of its 16 random characters. Small ints are immortal on 3.14t; an int constant above 256 is
+  immortal only when its module is loaded from bytecode, so the encoding loads none. Measured then against 0.2.8318:
+  3,179 -> 1,162 ns a call on one thread, 658 -> 332 ns at eight threads; the table costs about 0.2 ms at import.
+  EVIDENCE: `src/melder/utilities/helpers/ulid_factory.py:new_ulid`, `_ThreadMint`, `_forget_thread_mint` and
   `tests/unit/melder/utilities/helpers/test_ulid_factory.py`.
 - A lesser torn down for good leaves its parent's lesser registry (2026-12-06, 0.2.8319; GitHub #354, on the
   owner's choice of 2026-12-06): `ConduitWard.cleanup()` - which `permanent_cleanup()` runs through
@@ -4668,12 +4692,13 @@ Package root:
     committed manifest via an accelerator cache.
 - path: `src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py`
   start_line: 1
-  end_line: 658
-  loc: 658
-  verified_at: 2026-12-06T11:40:12Z
+  end_line: 660
+  loc: 660
+  verified_at: 2026-12-09T13:29:49Z
   note: GENERATED DURABLE BUILD ASSET holding `ENTRIES`; committed, do not
     edit by hand.
-    636 entries at 0.2.8322 (`Package` left with its module, GitHub #353; 637 in the manifest built for 0.2.8318;
+    638 entries at 0.2.8326 (`_ThreadMint` joined, GitHub #360; 637 at 0.2.8324, `SpellIdCollisionError` joined,
+    GitHub #356; 636 at 0.2.8322, `Package` left with its module, GitHub #353; 637 in the manifest built for 0.2.8318;
     631 at 0.2.8281, when `HiddenProviderStrategy` and `HiddenProviderReport` joined; 629 at 0.2.8267), measured on
     this landing's rebuild output.
 - path: `src/melder/_build_assets/_bind_guard/_builder.py`
@@ -6256,6 +6281,16 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/utilities/ai_native_support_tools/protocol_crafter.py`
 
 ## Context / Handoff Summary
+2026-12-09 `new_ulid()` mints from per-thread state (0.2.8326; GitHub #360, written by the MelderOps lead on the
+owner's request, the owner's decisions of 2026-12-09; patch new_ulid_thread_minting_2026_12_09): each minting thread
+keeps a batch of random suffixes, its current millisecond's characters and its own copy of the pair table, reached
+through a module-level `threading.local()`, and a forked child drops the batch it inherited. The operational
+invariant of 0.2.8320 on `new_ulid` is rewritten to carry it, with #355's pair encoding kept beneath it; the
+guardrail's manifest count moves to 638 (`_ThreadMint` joined; it had stayed at 636 since 0.2.8322, though #356's
+`SpellIdCollisionError` made it 637 at 0.2.8324), and the manifest's code-map entry is remeasured. Still
+unknown: whether Linux and macOS show the same contention (measured on Windows, 32 CPUs). Where to start:
+src_components, Component: Logging and Initialization Helpers.
+
 2026-12-06 an object is bound or found in one step (0.2.8325; GitHub #358, written by the MelderOps lead on the
 owner's request, the owner's decisions of 2026-12-06; patch ensure_bound_2026_12_06): `ensure_bound` on the Spellbook
 and the Conduit binds a target unless it is registered where bind would refuse it and returns `(spell_id, bound)`;

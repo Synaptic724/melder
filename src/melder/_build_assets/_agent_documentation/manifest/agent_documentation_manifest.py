@@ -19,11 +19,11 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8325"
-SOURCE_SHA256 = "10dc4f4a6ede11a0e3844904fcf36a4c93a67541b1f47bc65e5fe62a5d5eda92"
+BUILT_FOR_VERSION = "0.2.8326"
+SOURCE_SHA256 = "df3cea397288801738066be11de5d835f415b03befcbf6f31949e14fa724dcbe"
 MARKED_COUNT = 477
 EXEMPT_COUNT = 142
-PENDING_COUNT = 18
+PENDING_COUNT = 19
 
 AGENT_METADATA = {
     ('melder.aether.aether', 'Aether'): ('public', 'access: public. The global singleton root. `Aether()` returns the process-wide instance and boots the hidden substrate (utility system, Crystallizer, Nexus, LoadGate). Creates ZERO frames - the first Spellbook births the frame it names. Use create_configuration()/configure()/activate() for root logger policy, attach_logger(...) to install one directly.'),
@@ -667,6 +667,7 @@ PENDING = (
     ('melder.utilities.helpers.class_surface_ast_describer', 'ClassSurfaceDescription'),
     ('melder.utilities.helpers.class_surface_ast_describer', 'InheritedAgentPurposeDescription'),
     ('melder.utilities.helpers.signature_reflection', 'SignatureReflection'),
+    ('melder.utilities.helpers.ulid_factory', '_ThreadMint'),
     ('melder.utilities.interfaces.ichannellogger', 'IChannelLogger'),
     ('melder.utilities.interfaces.icleanable', 'ICleanable'),
 )
