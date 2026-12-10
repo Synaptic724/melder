@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7119
-CONTENT_SHA256 = '82991c78e70044cf768535efde958169318c6fb5a400b3e1fd1b7d404624fcd6'
+LINE_COUNT = 7185
+CONTENT_SHA256 = '9da887e4a525bca21a8f9261033ce39d3e888a4d8f0a9ffdbb12a9b90e5c74a0'
 
 TEXT = """# Src Architecture (C4)
 
@@ -79,7 +79,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-09T23:07:29Z
+- Updated: 2026-12-10T01:39:36Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -830,15 +830,15 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:4367-5436 (the three seams, r
      collision check, before the hooks and any registration, it checks that the target index is live and this
      Book's (RuntimeError) and that it admits the version (`SpellIndex.check_admits`, ValueError; 0.2.8273), so a
      refusal leaves nothing registered.
-2. The window's commit (its outermost end) runs Phases 1-4 on a late bind's staged spells (the change-control
-   structural validator), and refuses a staged spell the binding thread already compiled broken. A refusal is
-   undone in the change-control abort slot, on the committing thread and before the window's claims are released
-   (`Spellbook._unwind_refused_bind_window`, 0.2.8316, #330): every spell the window bound - active and parked -
-   leaves every registry, an existing object leaves its store slot undisposed, a managed pool the bind composed is
-   discarded, the spells compiled against the window's spells are flagged for revalidation, and the error propagates
-   with its type and text and a note naming what was undone. A window body that raises unwinds nothing.
-3. The window's end, committed or not, clears the late-bind marks still registered, drops the flag pin and has the
-   RiskManager recompute the flag (`Spellbook._end_bind_window`).
+2. The window's commit (its outermost end) compiles nothing (0.2.8328, #362): right after it, in the same call, the
+   Spellbook runs Phases 1-4 on the spells the window late-bound that are still its active versions
+   (`Spellbook._compile_committed_late_binds`), skipping one the binding thread already compiled in its window. A
+   spell that fails stays bound and broken - nothing is undone - and the call raises SpellbookValidationError whose
+   first line names it as bound but broken, then the report; one the binding thread compiled broken in its window is
+   reported the same way. From 0.2.8316 to 0.2.8327 (#330) the commit ran the phases and a refusal undid the window.
+   A window body that raises aborts the window and compiles nothing.
+3. The window's end, committed or not and after that compile, clears the late-bind marks still registered, drops the
+   flag pin and has the RiskManager recompute the flag (`Spellbook._end_bind_window`).
 
 ### Sequence: Conjure Conduit
 1. `Spellbook.conjure(...)`:
@@ -971,9 +971,9 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:4367-5436 (the three seams, r
    for each dependency the catch-up of step 9 visits (the error then names the melded spell first), and, when a
    compile follows the structural branch, for each dependency of the plan it is about to expand
    (`Meld._refuse_planned_late_binds`). The binding thread passes everywhere, so its window can meld what it binds.
-   With no late bind open in the frame each check is one empty-map read. Known limit: a consumer the binding thread
-   itself compiled over a window spell serves its plan to other threads' warm melds until the window ends; after a
-   refusal the unwind's edge closure flags it.
+   With no late bind open in the frame each check is one empty-map read. Known limit (C6 of #209): a consumer the
+   binding thread itself compiled over a window spell serves its plan to other threads' melds until the window ends;
+   since 0.2.8328 nothing undoes the spell it was built over (#362).
 
 ### Sequence: Create Lesser Conduit
 1. Parent Conduit fires pre-create hook.
@@ -1239,6 +1239,39 @@ each entry in `src_components.md`; this list is the set that crosses components.
 - Validation strategies registered in `SpellValidationSystem`.
 
 ## Operational Invariants
+- A late bind compiles right after its commit, and one that fails stays bound and broken (2026-12-09, 0.2.8328;
+  GitHub #362 under epic #209, where it closes C6; the owner's decisions of 2026-12-09; patch
+  late_bind_compile_after_commit_2026_12_09): a bind after conjure registers its spell and its window commits; the
+  commit compiles nothing (ChangeControlManager's structural validator serves notches only). Right after the outermost
+  end of a window that committed, in the call that bound the spells - `bind`, `bind_inactive`, `ensure_bound`, `scan`
+  or the exit of a `with book.transaction("bind")` block - `Spellbook.end_transaction` runs `_finish_bind_window`:
+  `_compile_committed_late_binds` takes, under the Book lock, the staged spells the window late-bound that are still
+  the Book's active versions, runs Phases 1-4 with no Book lock held on those with no Phase-4 result - one the binding
+  thread melded inside its window is not compiled again - and raises SpellbookValidationError for each broken one,
+  fresh or compiled broken in the window, its first line "'<Name>' (spell_id <id>) is bound but broken: its
+  structural check failed after its bind committed and nothing was undone, so its melds raise this error. Fix the
+  cause the report below names, or dispose it with cleanup_spell and bind it again." before the report, chained from
+  the phase runner's error. Then, in a `finally`, `_end_bind_window` clears the marks and the pin, so another thread's
+  meld of a late-bound spell is refused until the compile has run (Sequence: Meld-Time Validation Gate, step 10) and
+  meets the verdict after it. Nothing is undone: a broken spell stays in every registry with its lineage invalid and
+  its melds raise the report; a retry of the same object meets `SpellIdCollisionError` (`ensure_bound` answers it
+  found); fixing the cause makes its next meld check it again and build (measured: a HIDDEN_PROVIDER spell whose class
+  was then bound bare), and `cleanup_spell` disposes it. A consumer whose plan needs a broken spell is refused at its
+  meld (SpellbookValidationError, "Spellbook validation failed. The dependency graph has errors."). A broken spell
+  keeps the Book's validation flag up, so every meld of the Book takes the gate until it recovers or is disposed, as
+  before 0.2.8316. Retired with the undo: `Spellbook._unwind_refused_bind_window` and its eight helpers, the three
+  window collections only it read (`_pending_inactive_spells`, `_pending_composed_pool_ids`,
+  `_pending_registered_slot_keys`), `ChangeControlManager._default_abort_hook` (no default abort hook is installed, as
+  before 0.2.8316) and `_refused_bind_requests`, and `Creations.forget_slot`. C6 of #209 - another thread building,
+  inside the window, a consumer the binding thread compiled over a window spell - no longer builds from a spell that
+  may vanish, since nothing undoes it. Locks: none added; the compile takes the Book lock for its snapshot only, after
+  the window's claims are released, so an admitted operation of the Book or a `cleanup_spell` may land between the
+  commit and the compile, and a spell it took away is not compiled. Nothing persisted, cached or recorded changes.
+  EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.end_transaction`, `Spellbook._finish_bind_window`,
+  `Spellbook._compile_committed_late_binds`, `Spellbook._late_bind_broken_line`, `Spellbook._end_bind_window`,
+  `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py:ChangeControlManager._default_structural_validator`,
+  `ChangeControlManager._dispatch_commit_validator` and
+  `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_stays_bound.py`.
 - One registry decides which Book owns a spell_id (2026-12-09, 0.2.8327; GitHub #361 under epic #359, the owner's
   decisions of 2026-12-09; patch spell_id_registry_2026_12_09): a `SpellIdRegistry` maps each spell_id to the
   Spellbook that owns it within one uniqueness scope - one the Aether owns and every frame borrows under process-wide
@@ -1255,7 +1288,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   across frames, and both conjures stood in 100 of 100). The registry names a Book for an id exactly while the id is
   in that Book's `_spell_ids`: a bind that fails before its id joins the set gives the claim back
   (`_release_claim_not_yet_owned`), and every point that drops an id releases it - `_unregister_owned_spell_id` (the
-  retirement of an active version, the late-bind unwind), the parked branch of `_dispose_spell`,
+  retirement of an active version; until 0.2.8328 the late-bind unwind too), the parked branch of `_dispose_spell`,
   `_refresh_local_spell_ids` and the Book's teardown (`_cleanup_components`). An ownership transfer moves each member's
   entry to the target Book before the source gives the id up (`SpellIdRegistry.move`), so the id is registered the
   whole time, and the target's owned-id set now receives the active member's id, which it never did; the rollbacks
@@ -1617,8 +1650,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   address it means, as shown, or bind English bare." - and `RequiredHolesStrategy` skips those sockets, so no
   UNRESOLVED_INPUT warning says nothing provides them. The error is an ordinary user-fixable one (not internal,
   gating, restating or superseded) and marks the spell broken: conjure raises SpellbookValidationError; a late bind
-  into a dynamic world raises it and the refused bind is undone (0.2.8316, #330; until then the spell stayed
-  registered and refused); every meld of a registered spell refused so, one compiled before its class arrived
+  into a dynamic world raises it and stays bound and broken (0.2.8328, #362; from 0.2.8316 to 0.2.8327 the refused
+  bind was undone); every meld of a registered spell refused so, one compiled before its class arrived
   hidden, raises the same report at the meld gate, with or without an override. Every report renders a candidate
   through `HiddenProviderReport` as
   "<Name> at (spellframe=..., binding_name=...) - use <lookup>", in address order; a candidate the Book owns or
@@ -2865,12 +2898,15 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `__dict__` - an inherited, instance-level, metaclass or `__getattr__` answer does not count - and each object
   binds once per scan (by identity; the first name in module order), while distinct targets sharing a binding
   key and rescans still raise. A scan is not atomic against a bind that raises: a window body that raises
-  unregisters nothing, so a failed scan keeps the targets it bound before the failure. After conjure, a window
-  whose commit refuses a spell it bound is undone whole, the scan's targets with it (0.2.8316, #330).
+  unregisters nothing, so a failed scan keeps the targets it bound before the failure. After conjure, every target
+  stays bound when the compile after the window's commit fails one, and the error names the broken ones (0.2.8328,
+  #362; from 0.2.8316 to 0.2.8327 such a window was undone whole).
   EVIDENCE: `src/melder/aether/spellbook/bind/scan.py:scan_bind`, `ScanBindMetadata.to_bind_kwargs`,
   `Scan._own_scan_bind_metadata`, `Scan.scan_module` and `src/melder/aether/spellbook/spellbook.py:Spellbook.scan`.
 - A refused late bind leaves nothing registered (0.2.8316, #330; the owner's decisions of 2026-11-22 and
-  2026-11-23). A bind after conjure registers its spell everywhere before its window commits Phases 1-4, so the
+  2026-11-23; SUPERSEDED at 0.2.8328 by the first entry above: the compile runs after the commit and nothing undoes a
+  late bind - the unwind and its abort hook are retired; the marks and the pin below stand). A bind after conjure
+  registers its spell everywhere before its window commits Phases 1-4, so the
   commit's refusal is undone in the change-control abort slot - `ChangeControlManager._dispatch_commit_validator`
   records a bind request its structural validator refused, and `_default_abort_hook` has the Spellbook unwind it -
   on the committing thread, before the claims are released, so no other admitted operation sees a half-undone Book.
@@ -3266,6 +3302,18 @@ each entry in `src_components.md`; this list is the set that crosses components.
   And ACL Managers; the document-view key map in Component: Packaged Hardcopy Documents And Public Helper Exports.
 
 ## Failure Modes and Error Paths
+- Breaking (0.2.8328): a late bind whose Phases 1-4 fail is no longer undone (#362). `bind`, `bind_inactive`,
+  `ensure_bound`, `scan` and the exit of a bind block raise SpellbookValidationError whose first line is "'<Name>'
+  (spell_id <id>) is bound but broken: its structural check failed after its bind committed and nothing was undone, so
+  its melds raise this error. Fix the cause the report below names, or dispose it with cleanup_spell and bind it
+  again." - for several, "'<A>' (spell_id <a>), '<B>' (spell_id <b>) are bound but broken: their structural checks
+  failed ..." - then the report; the error carries no note. The spell stays registered and broken: its melds raise the
+  report, a retry of the same object raises SpellIdCollisionError and `ensure_bound` answers it found, and every other
+  spell of the window stays bound. From 0.2.8316 to 0.2.8327 the window was undone - every spell it bound left every
+  registry - and the error carried a note naming them. Remedy: fix the cause the report names (the spell's next meld
+  checks it again), or `cleanup_spell` it and bind the corrected class.
+  EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._compile_committed_late_binds` and
+  `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_stays_bound.py`.
 - Breaking (0.2.8327): a Book that binds an object another Book of its uniqueness scope already holds - in the same
   frame, or in any frame under process-wide unique spell ids - is refused at that bind, before conjure too:
   `bind` and `bind_inactive` raise `SpellIdCollisionError` (a RuntimeError carrying `spell_id`) "Spell ID collision
@@ -3635,8 +3683,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   binding), and English is bound only under a spellframe: English at (spellframe='Greeter', binding_name='english') -
   use SpellMap(spellframe=Greeter, binding_name='english'). Ask for it where it is bound - the SpellMap shown, as the
   parameter's default, or a Greeter annotation while that spell is the only one bound under Greeter - or bind English
-  bare. [HIDDEN_PROVIDER]"; a late bind into a dynamic world raises the same report and is undone (0.2.8316; until
-  then the spell stayed registered and refused); a consumer compiled before such a class was bound under a frame is
+  bare. [HIDDEN_PROVIDER]"; a late bind into a dynamic world raises the same report and stays bound and broken
+  (0.2.8328; from 0.2.8316 to 0.2.8327 it was undone); a consumer compiled before such a class was bound under a frame
+  is
   refused at its next meld, with or without an override. Through 0.2.8280 such a consumer conjured with an
   UNRESOLVED_INPUT socket - melded by override, or raising UnresolvedInputError "... nothing registered provides it
   ..." - and `SpellMap(Class)` failed conjure with PhaseExecutionError "... SpellMap default could not be resolved
@@ -4300,11 +4349,12 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `_normalize_spell_metadata`.
 - A scan that fails part-way keeps the targets it bound before the failure - before conjure and after it, in
   its own bind window or an outer one - and the error propagates. The `Spellbook.scan` docstring promised a
-  rollback with the window until 0.2.8228 (a documentation correction; the behaviour did not change). A refusal at
-  the commit of a window after conjure is different since 0.2.8316: the whole window is undone, the scan's targets
-  with it.
+  rollback with the window until 0.2.8228 (a documentation correction; the behaviour did not change). After conjure
+  the compile that follows the window's commit keeps every target bound and raises naming the broken ones (0.2.8328;
+  from 0.2.8316 to 0.2.8327 such a window was undone whole).
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.scan`.
-- A late bind refused at its window's commit (0.2.8316, #330): the SpellbookValidationError keeps its type and text
+- A late bind refused at its window's commit (0.2.8316, #330; SUPERSEDED at 0.2.8328 by the first Breaking entry
+  above: nothing is undone and the error carries no note): the SpellbookValidationError keeps its type and text
   and gains a note "The refused bind window was undone: '<Name>' (spell_id <id>), ... left every registry. Bind
   again once the refusal's cause is fixed." (a parked `bind_inactive` mate is named "'<Name>' (spell_id <id>,
   parked)"), and one note per unwind step that failed ("The unwind could not <step> for <spell>: <error>."), each
@@ -4316,9 +4366,11 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `Spellbook._run_unwind_step` and
   `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py:ChangeControlManager._default_structural_validator`.
 - A meld that lands inside another thread's late-bind window raises MeldExecutionError (0.2.8316, #330): for the
-  spell itself "'<Name>' (spell_id <id>) is being late-bound by another thread: its bind has not committed yet, so
-  nothing is built from it until the bind resolves. Meld again once that bind finishes; if the bind is refused, it is
-  undone and '<Name>' is not bound."; for a consumer whose plan reaches it "Cannot meld '<Consumer>' now: its plan
+  spell itself "'<Name>' (spell_id <id>) is being late-bound by another thread: its bind has not finished its
+  structural check yet, so nothing is built from it until the bind resolves. Meld again once that bind finishes; if
+  the check fails, '<Name>' stays bound and broken, and its melds raise SpellbookValidationError." (until 0.2.8328 it
+  ended "...; if the bind is refused, it is undone and '<Name>' is not bound."); for a consumer whose plan reaches
+  it "Cannot meld '<Consumer>' now: its plan
   resolves '<Name>' (spell_id <id>), which is being late-bound by another thread ..." - the error's spell is the
   consumer. The caller retries; there is no wait. The binding thread's own melds build.
   EVIDENCE: `src/melder/aether/conduit/meld/meld.py:Meld._refuse_open_late_bind` and `Meld._refuse_planned_late_binds`.
@@ -4880,9 +4932,9 @@ Spellbook and binding:
 
 - path: `src/melder/aether/spellbook/spellbook.py`
   start_line: 1
-  end_line: 9933
-  loc: 9933
-  verified_at: 2026-12-09T22:33:48Z
+  end_line: 9629
+  loc: 9629
+  verified_at: 2026-12-10T01:39:36Z
   note: Spellbook core and conjure pipeline.
 - path: `src/melder/aether/spellbook/spellbook_creation_system.py`
   start_line: 1
@@ -5690,7 +5742,7 @@ Resolution and creations:
   start_line: 1
   end_line: 2758
   loc: 2758
-  verified_at: 2026-11-28T19:42:52Z
+  verified_at: 2026-12-10T01:39:36Z
   note: meld orchestration.
 - path: `src/melder/aether/conduit/meld/creation_context/creation_context.py`
   start_line: 1
@@ -5712,9 +5764,9 @@ Resolution and creations:
   note: SpellContract descriptor.
 - path: `src/melder/aether/conduit/creations/creations.py`
   start_line: 1
-  end_line: 2017
-  loc: 2017
-  verified_at: 2026-11-23T10:55:43Z
+  end_line: 1962
+  loc: 1962
+  verified_at: 2026-12-10T01:39:36Z
   note: instance registry.
 - path: `src/melder/aether/conduit/creations/conduit_creations.py`
   start_line: 1
@@ -5759,7 +5811,7 @@ Control plane:
   start_line: 1
   end_line: 2218
   loc: 2218
-  verified_at: 2026-11-23T10:55:43Z
+  verified_at: 2026-12-10T01:39:36Z
   note: lineage registry.
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py`
   start_line: 1
@@ -5771,7 +5823,7 @@ Control plane:
   start_line: 1
   end_line: 138
   loc: 138
-  verified_at: 2026-11-23T10:55:43Z
+  verified_at: 2026-12-10T01:39:36Z
   note: lineage flags.
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_state_change_reason.py`
   start_line: 1
@@ -5781,15 +5833,15 @@ Control plane:
   note: change reasons.
 - path: `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py`
   start_line: 1
-  end_line: 1834
-  loc: 1834
-  verified_at: 2026-12-09T22:33:48Z
+  end_line: 1761
+  loc: 1761
+  verified_at: 2026-12-10T01:39:36Z
   note: change control.
 - path: `src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py`
   start_line: 1
-  end_line: 785
-  loc: 785
-  verified_at: 2026-11-23T10:55:43Z
+  end_line: 786
+  loc: 786
+  verified_at: 2026-12-10T01:39:36Z
   note: risk gating.
 
 Utilities:
@@ -6419,6 +6471,20 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/utilities/ai_native_support_tools/protocol_crafter.py`
 
 ## Context / Handoff Summary
+2026-12-09 a late bind compiles right after its commit, and one that fails stays bound and broken (0.2.8328; GitHub
+#362 under epic #209, where it closes C6; the owner's decisions of 2026-12-09; patch
+late_bind_compile_after_commit_2026_12_09): a bind window registers and commits, and its outermost end, in the call
+that bound the spells, runs their Phases 1-4 (`Spellbook._compile_committed_late_binds`) before the late-bind marks
+and the pin come off; a failed compile undoes nothing - the spell stays bound and broken and the call raises
+SpellbookValidationError whose first line says so - and the undo of 0.2.8316 (#330) is retired with its abort hook,
+its bookkeeping and `Creations.forget_slot`; ChangeControlManager's structural validator serves notches only. A new
+first operational invariant and a Breaking failure mode carry it; the Bind Spell sequence's steps 2-3, step 10 of the
+meld-time gate, the registry invariant's release points, the HIDDEN_PROVIDER and scan-declaration invariants, the
+0.2.8281 Breaking entry, the scan failure mode and the meld refusal's quoted text are updated; the 0.2.8316 invariant
+and its failure mode are marked superseded; the code map remeasures the seven changed files. Still unknown: see
+Unknowns. Where to start: src_components, Component: Spellbook Core (Binding and Conjure), then Component: DevOps
+Control Plane.
+
 2026-12-09 one registry decides which Book owns a spell_id (0.2.8327; GitHub #361 under epic #359, the owner's
 decisions of 2026-12-09; patch spell_id_registry_2026_12_09): a `SpellIdRegistry` - the Aether's under process-wide
 unique spell ids, each frame's under per-frame ones - maps each spell_id to its owning Spellbook; a bind claims the id

@@ -31,7 +31,7 @@ class SpellState(StrEnum):
       `SpellSystemStates.register_index(..., late_bind_thread_id=...)` sets it, with
       the binding thread's id published beside it, before the Book maps publish
       the spell; `SpellSystemStates.clear_late_bind_marks` clears it when the window
-      ends, and `unregister_index` drops it with a lineage a refused window unwinds.
+      ends, and `unregister_index` drops it with a lineage disposed meanwhile.
       It changes no validity: the meld gate refuses another thread's meld that
       reaches the spell while it is set, and the binding thread's melds pass.
 

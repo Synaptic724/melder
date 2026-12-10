@@ -216,6 +216,27 @@ def _dynamic_root(frame: str) -> Conduit:
     return book.conjure(dynamic=True, name="host")
 
 
+def _late_bind_refusal(action: Callable[[], Any]) -> str:
+    """
+    Run a late bind that must fail its Phases 1-4 and return its report without the first line.
+
+    Since #362 (0.2.8328) a late bind whose structural check fails stays bound and broken, and its
+    SpellbookValidationError opens with a line saying so before the report. This checks that line and returns the
+    report after it, so it compares with the report a meld of the spell raises.
+
+    Args:
+        action: The late bind to run.
+
+    Returns:
+        str: The report after the first line; otherwise what `_refusal` returned, so a failed assertion shows it.
+    """
+    message = _refusal(action)
+    first, _, report = message.partition("\n")
+    if "is bound but broken" not in first:
+        return message
+    return report
+
+
 def _refusal(action: Callable[[], Any]) -> str:
     """
     Run a bind, meld or conjure that must be refused and return what it raised.
@@ -381,9 +402,9 @@ def test_class_consumer_of_a_spectrum_filed_under_a_category_is_refused_naming_i
     override supplied):
         - `spectrum: Spectrum` - the class object, its name as a string, or a string unbound at runtime - is refused at
           the consumer's late bind with HIDDEN_PROVIDER, naming Spectrum's address and the SpellMap that reaches it;
-          Toolbox, a member of a category spelled like the type, is no candidate. The refused bind is undone (#330):
-          nothing is melded at the consumer's address, and a retry is refused with the same report. Until 0.2.8316 the
-          consumer stayed registered and every meld of it raised the report, an override as well (D2).
+          Toolbox, a member of a category spelled like the type, is no candidate. The refused consumer stays bound
+          and broken (#362, 0.2.8328): every meld of it raises the report, and a retry is refused as a spell-id
+          collision. From 0.2.8316 to 0.2.8327 (#330) the refused bind was undone; before, as now, it stayed.
         - Spectrum is reached through its address: `meld(spellframe="spectrum", binding_name="Spectrum")` builds it,
           and a frame-addressed `SpellMap` (`CenterWithSpellMap`) injects that same unique.
     """
@@ -403,14 +424,13 @@ def test_class_consumer_of_a_spectrum_filed_under_a_category_is_refused_naming_i
         name = consumer.__name__
         expected = _report(name, f"{name} (frame 'command_center')", _hidden_provider_line(
             name, "spectrum", "Spectrum", _filed_at("Spectrum", "spectrum", "Spectrum")))
-        refused = _refusal(lambda: root.bind(spell=consumer, existence="many", spellframe="command_center",
-                                             binding_name="center", disposal_method_names=["cleanup"]))
+        refused = _late_bind_refusal(lambda: root.bind(spell=consumer, existence="many", spellframe="command_center",
+                                                       binding_name="center", disposal_method_names=["cleanup"]))
         assert refused == expected, f"{name}'s late bind is not refused as HIDDEN_PROVIDER naming Spectrum's address"
-        with pytest.raises(KeyError, match="No spell found for frame='command_center', binding='center'"):
-            root.meld(spellframe="command_center", binding_name="center")
+        assert _refusal(lambda: root.meld(spellframe="command_center", binding_name="center")) == expected
         retried = _refusal(lambda: root.bind(spell=consumer, existence="many", spellframe="command_center",
                                              binding_name="center", disposal_method_names=["cleanup"]))
-        assert retried == expected, f"{name}'s retry is not refused again: the refused bind was not undone"
+        assert retried.startswith("SpellIdCollisionError: Spell ID collision detected"), retried
         host = root.meld(spellframe="spectrum", binding_name="Spectrum")
         assert isinstance(host, Spectrum)
         root.bind(spell=CenterWithSpellMap, existence="many", spellframe="command_center",
@@ -561,12 +581,13 @@ def test_two_framed_versions_of_the_annotated_class_refuse_the_class_consumer_na
     From 2026-10-04 to 2026-11-07 the pair was a real ambiguity, refused through the readable validation report
     (AMBIGUOUS_PROVIDER) at the late bind in a dynamic world; from 2026-11-07 the consumer's socket was an unresolved
     input an override supplied. Since patch hidden_provider_2026_11_07 the late bind is refused again, with
-    HIDDEN_PROVIDER naming both addresses - ordered by spellframe - and the SpellMap of the one it needs; since #330
-    (0.2.8316) the refused bind is undone, so nothing is melded at the consumer's address and a retry is refused again
-    (until then every meld of it raised the report, an override as well), and each version is still reached through
-    its own address. Two providers that both answer a class lookup would both be bound bare, at one address, which
-    bind refuses (one active spell per signature per frame; TASK-2026-11-07-spellframe_ambiguity_validation_check part
-    (b) checks the other paths); the AMBIGUOUS report itself stays pinned for a Protocol frame with two implementations
+    HIDDEN_PROVIDER naming both addresses - ordered by spellframe - and the SpellMap of the one it needs; the refused
+    consumer stays bound and broken (#362, 0.2.8328): every meld of it raises the report and a retry is refused as a
+    spell-id collision (from 0.2.8316 to 0.2.8327, #330, the refused bind was undone), and each version is still
+    reached through its own address. Two providers that both answer a class lookup would both be bound bare, at one
+    address, which bind refuses (one active spell per signature per frame;
+    TASK-2026-11-07-spellframe_ambiguity_validation_check part (b) checks the other paths); the AMBIGUOUS report itself
+    stays pinned for a Protocol frame with two implementations
     (test_spellbook_integration_resolution_contract.py::test_type_hint_di_ambiguous_frame_raises).
     """
     root = _dynamic_root("annotation-category-type-ambiguity")
@@ -582,18 +603,18 @@ def test_two_framed_versions_of_the_annotated_class_refuse_the_class_consumer_na
             "SpellMap(spellframe='mirror', binding_name='secondary'); Spectrum at (spellframe='spectrum', "
             "binding_name='primary') - use SpellMap(spellframe='spectrum', binding_name='primary'). Ask for it where "
             "it is bound - the SpellMap of the one it needs, as the parameter's default - or bind Spectrum bare."))
-        refused = _refusal(lambda: root.bind(spell=CenterWithClass, existence="many", spellframe="command_center",
-                                             binding_name="center", disposal_method_names=["cleanup"]))
+        refused = _late_bind_refusal(lambda: root.bind(spell=CenterWithClass, existence="many",
+                                                       spellframe="command_center", binding_name="center",
+                                                       disposal_method_names=["cleanup"]))
         assert refused == expected, "the late bind is not refused naming both framed Spectrum versions"
-        with pytest.raises(KeyError, match="No spell found for frame='command_center', binding='center'"):
-            root.meld(spellframe="command_center", binding_name="center")
+        assert _refusal(lambda: root.meld(spellframe="command_center", binding_name="center")) == expected
         primary = root.meld(spellframe="spectrum", binding_name="primary")
         secondary = root.meld(spellframe="mirror", binding_name="secondary")
         assert type(primary) is Spectrum
         assert type(secondary) is mirror
         retried = _refusal(lambda: root.bind(spell=CenterWithClass, existence="many", spellframe="command_center",
                                              binding_name="center", disposal_method_names=["cleanup"]))
-        assert retried == expected, "the retry is not refused again: the refused bind was not undone"
+        assert retried.startswith("SpellIdCollisionError: Spell ID collision detected"), retried
     finally:
         root.cleanup()
 
@@ -811,10 +832,10 @@ def test_many_category_members_never_become_providers_and_their_class_consumers_
     Spectrum.configure supplies the host); since patch hidden_provider_2026_11_07 each is a HIDDEN_PROVIDER error
     naming the member's address. ManagerA, bound while nothing provides its inputs, is refused at its meld for both of
     them once the existing objects arrive in the category, with both inputs supplied by override as well (D2), and its
-    late-bound twin is refused at its bind and undone (#330). CommandCenter is refused at its late bind for both of
-    its inputs - the registered ManagerA is a hidden candidate too - and undone: nothing is melded at its address, and
-    a retry is refused again. Until 0.2.8316 the refused late binds stayed registered. Every other member is still
-    reached through its address.
+    late-bound twin is refused at its bind and stays bound and broken (#362, 0.2.8328). CommandCenter is refused at
+    its late bind for both of its inputs - the registered ManagerA is a hidden candidate too - and stays bound and
+    broken: every meld at its address raises the report, and a retry is refused as a spell-id collision. From 0.2.8316
+    to 0.2.8327 (#330) the refused late binds were undone. Every other member is still reached through its address.
     """
     root = _dynamic_root("annotation-category-melderops-shape")
     try:
@@ -843,11 +864,11 @@ def test_many_category_members_never_become_providers_and_their_class_consumers_
             _hidden_provider_line("LateManagerA", "iris", "IrisConfig",
                                   _filed_at("IrisConfig", "spectrum", "IrisConfig")),
         )
-        assert _refusal(lambda: root.bind(spell=LateManagerA, existence="unique_per_conduit", spellframe="spectrum",
-                                          binding_name="LateManagerA", disposal_method_names=["cleanup"])) == (
+        assert _late_bind_refusal(lambda: root.bind(spell=LateManagerA, existence="unique_per_conduit",
+                                                    spellframe="spectrum", binding_name="LateManagerA",
+                                                    disposal_method_names=["cleanup"])) == (
             late_manager_report), "LateManagerA's late bind is not refused for both of its category-filed inputs"
-        with pytest.raises(KeyError, match="No spell found for frame='spectrum', binding='latemanagera'"):
-            root.meld(spellframe="spectrum", binding_name="LateManagerA")
+        assert _refusal(lambda: root.meld(spellframe="spectrum", binding_name="LateManagerA")) == late_manager_report
         root.bind(spell=ManagerB, existence="unique_per_conduit", spellframe="spectrum",
                   binding_name="ManagerB", disposal_method_names=["cleanup"])
         root.bind(spell=make_report, existence="unique", spellframe="spectrum", binding_name="make_report")
@@ -858,14 +879,14 @@ def test_many_category_members_never_become_providers_and_their_class_consumers_
             _hidden_provider_line("CommandCenter", "manager", "ManagerA",
                                   _filed_at("ManagerA", "spectrum", "ManagerA")),
         )
-        assert _refusal(lambda: root.bind(spell=CommandCenter, existence="many", spellframe="command_center",
-                                          binding_name="center", disposal_method_names=["cleanup"])) == (
+        assert _late_bind_refusal(lambda: root.bind(spell=CommandCenter, existence="many",
+                                                    spellframe="command_center", binding_name="center",
+                                                    disposal_method_names=["cleanup"])) == (
             center_report), "CommandCenter's late bind is not refused for the host and the manager"
-        with pytest.raises(KeyError, match="No spell found for frame='command_center', binding='center'"):
-            root.meld(spellframe="command_center", binding_name="center")
-        assert _refusal(lambda: root.bind(spell=CommandCenter, existence="many", spellframe="command_center",
-                                          binding_name="center", disposal_method_names=["cleanup"])) == (
-            center_report), "CommandCenter's retry is not refused again: the refused bind was not undone"
+        assert _refusal(lambda: root.meld(spellframe="command_center", binding_name="center")) == center_report
+        retried = _refusal(lambda: root.bind(spell=CommandCenter, existence="many", spellframe="command_center",
+                                             binding_name="center", disposal_method_names=["cleanup"]))
+        assert retried.startswith("SpellIdCollisionError: Spell ID collision detected"), retried
         host = root.meld(spellframe="spectrum", binding_name="Spectrum")
         assert isinstance(host, Spectrum)
         assert _refusal(lambda: root.meld(spellframe="spectrum", binding_name="ManagerA",

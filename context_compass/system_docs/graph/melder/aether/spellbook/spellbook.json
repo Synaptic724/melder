@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spellbook.py",
- "source_sha256": "6ccd40969e22842ee7f2c333afd59809636371cadbb31c834d615b6b5e7d61af",
+ "source_sha256": "b15f89351627dc33329a6f408300135db80ef81ae01dd43f079347fbc977d849",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spellbook": {
@@ -19,7 +19,7 @@
    "label": "Spellbook",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spellbook.py",
-   "lineno": 79,
+   "lineno": 81,
    "bases": [
     "Cleanable"
    ],
@@ -59,11 +59,11 @@
     "transaction"
    ],
    "shape": {
-    "method_count": 170,
+    "method_count": 164,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "1855dae96dbc9bfec9a80bdbad35049d8f3dbd933ea2d5af57e19583c686dc8c",
+   "span_sha256": "59612d25216034053b922d4e3c8625d837711c379b76f9fd5ea0d0dac9d15eaf",
    "role": "Public binding, validation, and conjure surface.",
    "responsibilities": [
     "binds and scans spells into local and contracted lookup surfaces",
@@ -104,9 +104,9 @@
     "announces a contract grant's type key: once the Book has conjured, _add_contracted_spell marks the copy's frame key and, for a copy bound under a spellframe or a binding name (CompilerPhase3._hidden_type_key; never a Protocol's own definition), its type key in one _mark_collection_dependents_dirty call after the Book lock, so a consumer waiting under the class name is re-gated (0.2.8281)",
     "checks a notch's incoming version before anything moves: under the Book lock, after its no-op return and before the address claim moves, _apply_notch refuses a version that is not the one _inactive_spells holds under its spell_id, whose index (read through Spell._spell_index_unless_cleaned) is not the index notched, or that a cleanup_spell is disposing (its spell_id in _disposing_spell_ids: still parked while _dispose_spell releases its contracts with no Book lock held) (_refuse_unparked_incoming: RuntimeError naming the version still active, or that the index has none, and the remedy where one exists), so a cleanup_spell of the target racing the notch - it takes no transaction - leaves the index's active version, claim and routes in place, and a version parked in another index is no longer promoted under this one (0.2.8285)",
     "marks a bind after conjure before publishing it: pins its validation flag up (_pending_late_bind_spell_ids, read by _set_spellbook_validation_required), registers the lineage with the binding thread's id, then publishes the Book maps (#330, 0.2.8316)",
-    "undoes a bind window whose commit the structural validator refused (_unwind_refused_bind_window, called by ChangeControlManager's default abort hook with the window's claims held): each late bind and parked mate leaves every registry, a filed existing-object slot is forgotten undisposed, a composed managed pool is discarded, the consumers refused because of the window are re-gated, and the refusal gains a note; every step is best-effort and logged (#330, 0.2.8316)",
+    "compiles a late bind right after its window commits, in the call that bound it (_finish_bind_window -> _compile_committed_late_binds): Phases 1-4 of the late-bound spells still active, every broken one raised as bound but broken and never undone, then the marks and the pin come off (_end_bind_window) (#362, 0.2.8328; the undo of #330, 0.2.8316, is retired)",
     "ends every bind window in end_transaction's finally (_end_bind_window): clears the late-bind marks still registered, the window's bookkeeping and the flag pin, and has the RiskManager recompute the flag (#330, 0.2.8316)",
-    "keeps its own indexes by id in _spell_indexes_by_id, exactly the keys of _spells, written beside every _spells write under its lock (bind, the notch's park and promotion, index destruction - every lineage end, an active last version's retirement included since 0.2.8318 -, the unwind, teardown; the ownership transfer writes it for both Books) (#346, 0.2.8317)",
+    "keeps its own indexes by id in _spell_indexes_by_id, exactly the keys of _spells, written beside every _spells write under its lock (bind, the notch's park and promotion, index destruction - every lineage end, an active last version's retirement included since 0.2.8318 -, the unwind until 0.2.8328, teardown; the ownership transfer writes it for both Books) (#346, 0.2.8317)",
     "answers a meld by index id with the spell_id of the version the index has active (_selected_spell_id_for_index_id: one lock-free read of _spell_indexes_by_id, then of _contracted_indexes), and an id it cannot answer with a KeyError naming the index's parked versions when it holds only those (_unknown_spell_index_id_error) (#346, 0.2.8317)",
     "retires a spell through one route whose ways in are cleanup_spell, the Book's (through the root conduit's once conjured), and Conduit.cleanup_spell, the agents' - a direct Spell.cleanup() enters cleanup_spell; every retiring step is private: _dispose_spell decides, releases the contracts and invalidates an active version only once conjured, and _cleanup_and_remove_spell (the public cleanup_and_remove_spell until then) retires an active last version, its index ending before the spell is cleaned (#343, 0.2.8318)",
     "ends every lineage in one routine, _destroy_spell_index: the Book maps, the frame claim, the index's frame registration through the single-index verb (the frame keeps its link to the Book's spell ids), the lineage state, the index's creation gate (unregistered and cleaned once conjured, _release_unwound_gate), the index crystal and the index (#343, 0.2.8318)",
@@ -137,7 +137,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "1855dae96dbc9bfec9a80bdbad35049d8f3dbd933ea2d5af57e19583c686dc8c"
+   "semantics_authored_against": "59612d25216034053b922d4e3c8625d837711c379b76f9fd5ea0d0dac9d15eaf"
   }
  },
  "edges_out": [
@@ -223,6 +223,12 @@
   },
   {
    "from": "melder.aether.spellbook.spellbook.Spellbook",
+   "to_label": "SpellbookValidationError",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.spellbook.spellbook.Spellbook",
    "to_label": "ValueError",
    "relation": "creates",
    "confidence": "candidate"
@@ -236,12 +242,6 @@
   {
    "from": "melder.aether.spellbook.spellbook.Spellbook",
    "to_label": "SpellbookCreationSystem",
-   "relation": "creates",
-   "confidence": "candidate"
-  },
-  {
-   "from": "melder.aether.spellbook.spellbook.Spellbook",
-   "to_label": "SpellbookValidationError",
    "relation": "creates",
    "confidence": "candidate"
   }
@@ -268,6 +268,7 @@
   "Union": "typing.Union",
   "Aether": "melder.aether.aether.Aether",
   "AethericFrameConfiguration": "melder.aether.aetheric_frame.aetheric_frame_configuration.AethericFrameConfiguration",
+  "TransactionSession": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_session.TransactionSession",
   "ChangeTransactionType": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request.ChangeTransactionType",
   "DevopsIdentity": "melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity",
   "SpellStateChangeReason": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason.SpellStateChangeReason",
@@ -298,7 +299,6 @@
   "SpellSystemStates": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates",
   "SpellIdRegistry": "melder.aether.aetheric_frame.spell_id_registry.SpellIdRegistry",
   "Conduit": "melder.aether.conduit.conduit.Conduit",
-  "Creations": "melder.aether.conduit.creations.creations.Creations",
   "ManagedSpellMode": "melder.aether.spellbook.existence.managed_spell_mode.ManagedSpellMode",
   "SpellLocalTopology": "melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellLocalTopology",
   "Crystallizer": "melder.crystallizer.crystallizer.Crystallizer",

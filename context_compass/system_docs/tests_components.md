@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-09T22:37:53Z
+- Updated: 2026-12-10T01:39:36Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -1296,10 +1296,8 @@ Protects:
   with its key and restore files each row under it, the target's shelf dropped undisposed first; a row with no
   key restores under the bare spell_id, and a key without ':' is its own shelf; the shelves outlive `clear_all`
   and the pool reset and go with cleanup; eight threads filing keys at once leave each key on its shelf once
-- a slot given back undisposed (0.2.8316, #330; `test_creations_forget_slot.py`, 7 tests, a bare store):
-  `forget_slot` takes the slot out of the store's reads, the count, purge and cleanup without running the object's
-  disposal methods; a sibling slot of the spell stays; a key filed again is held and purged afresh; an unknown or
-  already-forgotten key, or a cleaned store, answers False; a key without ':' is its own shelf
+- a slot given back undisposed (0.2.8316-0.2.8327, #330): `test_creations_forget_slot.py` is removed with
+  `Creations.forget_slot` at 0.2.8328 (#362)
 - `Nexus.remove_rift`'s order (`test_nexus_orchestration_and_lifecycle.py`, 18 tests, catalogued 2026-11-08 for its
   `test_nexus_remove_rift_decrements_ref_counts_before_frame_cleanup`, changed for 0.2.8291; the other 17 were not
   read by that pass): over a fake Rift whose `_mark_cleaned_for_removal` records the mark and hands back two frames
@@ -1384,7 +1382,6 @@ Key Files (C1):
 - `tests/unit/melder/aether/test_command_system_spell_id_lookups.py` (room lookups by spell_id, 2026-10-17)
 - `tests/unit/melder/aether/test_lookup_container_repoint.py` (the address compare-and-set, 2026-10-25)
 - `tests/unit/melder/aether/conduit/creations/test_creations_store_slots.py` (slots by binding, 2026-10-25)
-- `tests/unit/melder/aether/conduit/creations/test_creations_forget_slot.py` (a slot given back, 2026-11-23)
 - `tests/unit/melder/aether/test_frame_link_contract_profiles.py` (#271's races, catalogued 2026-11-08)
 - `tests/unit/melder/aether/test_frame_link_runtime_contracts.py` (#271's races, catalogued 2026-11-08)
 - `tests/unit/melder/aether/test_nexus_orchestration_and_lifecycle.py` (`remove_rift`'s order, catalogued 2026-11-08)
@@ -1443,13 +1440,12 @@ Protects:
   does not replace the map; `unregister_index` drops the mark; a thread id that is not an int (a bool included)
   is refused before anything registers; a cleaned registry refuses the read and the clear; sixteen concurrent
   late binds each publish their own thread
-- the refused-bind unwind in change control (0.2.8316, #330; `test_change_control_manager_refused_bind_unwind.py`,
-  10 tests, a Spellbook double): through admit and commit, a bind its structural validator refuses - a validation
-  error or any other exception - reaches the Book's unwind once, with its claims still held, and propagates
-  unchanged; a commit-validator refusal, a refused notch and an in-window abort unwind nothing; two refusals unwind
-  once each and leave no record; with no Book the refusal carries a note; the structural validator refuses a
-  staged bind spell already compiled broken after running the uncompiled ones, lets a compiled valid one commit
-  and leaves notch members to their own window
+- a bind's commit compiles nothing (0.2.8328, #362; `test_change_control_manager_bind_commit_compiles_nothing.py`,
+  6 tests, a Spellbook double; written failing first - 3 failed on 0.2.8327, 3 guards passed): the structural
+  validator runs no phases for a bind and refuses no spell compiled broken, a notch still compiles a never-compiled
+  member, a bind refused by a caller-installed structural validator propagates unchanged with no note (with a Book
+  or none), and an aborted bind request ends cleanly. It replaces `test_change_control_manager_refused_bind_unwind.py`
+  (0.2.8316-0.2.8327), removed with the undo
 - the Book-flag refresh (0.2.8316, #330; `test_risk_manager_refresh_spellbook_flag.py`, 4 tests, 5 cases, a real
   registry): it writes once the flag the risk sets call for, True or False, and changes no risk set; an empty id
   or an unregistered conduit writes nothing; a cleaned manager refuses
@@ -1462,8 +1458,8 @@ Key Files (C1):
 - `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_non_resolvable.py` (2026-10-16)
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependent_walk.py` (2026-10-16)
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_late_bind_marks.py` (2026-11-23)
-- `tests/unit/melder/aether/dev_ops/change_control_manager/test_change_control_manager_refused_bind_unwind.py`
-  (2026-11-23)
+- `tests/unit/melder/aether/dev_ops/change_control_manager/test_change_control_manager_bind_commit_compiles_nothing.py`
+  (2026-12-10)
 - `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_refresh_spellbook_flag.py` (2026-11-23)
 
 ### Subcomponent: Managed Spell Pools Unit Cluster
@@ -2495,16 +2491,17 @@ Protects:
   naming both indexes and stays parked, selected by its own index; after each refusal the index still selects
   its active version, which holds the frame's address claim and serves a meld by address; a control notch to a
   version staged on the index still moves it
-- a refused late bind is undone (0.2.8316, #330; `test_spellbook_component_failed_late_bind_is_undone.py`, 11
-  tests, each in a fresh Aether with its own dynamic frame; the refusal is HIDDEN_PROVIDER, `ServiceBuilder` bound
-  after conjure only under a spellframe; written failing first - 10 failed and the in-window abort passed on
-  0.2.8315): a lone refused late bind leaves nothing under its spell_id and its retry is refused again, not as a
-  collision, both with the undone note; fixed, it binds and melds; a refused window undoes its good mate, which
-  binds again; an existing object leaves its store slot undisposed and binds again as the same object; a managed
-  spell leaves no pool; a parked `bind_inactive` mate goes and can be staged again; a Book the unwind empties
-  keeps the frame's view of its later spell ids; an in-window abort keeps its spells; a consumer refused because
-  of a window spell is re-gated and one the binding thread compiled against it is flagged; and the commit refuses
-  a spell the binding thread compiled broken inside its window
+- a late bind whose compile fails stays bound and broken (0.2.8328, #362;
+  `test_spellbook_component_failed_late_bind_stays_bound.py`, 11 tests, each in a fresh Aether with its own dynamic
+  frame; the refusals are HIDDEN_PROVIDER - `ServiceBuilder` bound after conjure only under a spellframe - and
+  SELF_DEPENDENCY; written failing first - 8 failed on 0.2.8327, 3 guards passed): the failed bind keeps the spell
+  registered, its error's first line says it is bound but broken before the report, and its meld raises; a retry
+  collides and `ensure_bound` answers it found; `cleanup_spell` and a corrected bind succeed, and so does fixing the
+  cause with no rebind; a bind block keeps its good spell and names only the broken one; a spell compiled broken in
+  its window is reported and stays; another thread's meld is refused while the compile runs and meets the verdict
+  after it; a passing late bind melds; an in-window abort compiles nothing; a consumer of the broken spell is
+  refused with SpellbookValidationError. It replaces `test_spellbook_component_failed_late_bind_is_undone.py`
+  (0.2.8316-0.2.8327), removed with the undo
 - one route retires a spell (0.2.8318, #343, items C1-C3 of #209; `test_spellbook_component_spell_cleanup_route.py`,
   21 tests, 35 cases, each in a fresh Aether): after a Book's last spell is retired - through each of the three ways
   in (`Conduit.cleanup_spell`, `Spellbook.cleanup_spell`, a direct `Spell.cleanup()`) for the same frame's check -
@@ -2570,7 +2567,7 @@ Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_staged_version_keeps_active_signature.py` (2026-10-19)
 - `tests/component/melder/spellbook/test_spellbook_component_index_keeps_its_first_binding.py` (2026-10-25)
 - `tests/component/melder/spellbook/test_spellbook_component_notch_seam_checks_incoming_first.py` (2026-11-08)
-- `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_is_undone.py` (2026-11-23)
+- `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_stays_bound.py` (2026-12-10)
 - `tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py` (2026-11-30)
 - `tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py` (0.2.8324)
 - `tests/component/melder/spellbook/test_spellbook_component_ensure_bound.py` (0.2.8325)
@@ -5650,21 +5647,13 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: the late-bind marks of SpellSystemStates: the flag and the published map, their clear and the unregistration
     that drops them, the thread-id type check, cleanup and sixteen concurrent marks (0.2.8316, #330; 10 tests,
     12 cases; written failing first).
-- path: `tests/unit/melder/aether/conduit/creations/test_creations_forget_slot.py`
+- path: `tests/unit/melder/aether/dev_ops/change_control_manager/test_change_control_manager_bind_commit_compiles_nothing.py`
   start_line: 1
-  end_line: 130
-  loc: 130
-  verified_at: 2026-11-23T10:55:43Z
-  note: `Creations.forget_slot` gives a slot back without disposing its object: siblings stay, the key files afresh,
-    an unknown key or a cleaned store answers False (0.2.8316, #330; 7 tests; written failing first).
-- path: `tests/unit/melder/aether/dev_ops/change_control_manager/test_change_control_manager_refused_bind_unwind.py`
-  start_line: 1
-  end_line: 285
-  loc: 285
-  verified_at: 2026-11-23T10:55:43Z
-  note: the refusal record and the default abort hook: only a structurally refused bind unwinds, once, with its
-    claims held; the already-broken refusal of a staged bind spell (0.2.8316, #330; 10 tests; written failing
-    first, five guards pass before and after).
+  end_line: 197
+  loc: 197
+  verified_at: 2026-12-10T01:39:36Z
+  note: a bind's commit compiles nothing and undoes nothing; a notch's still compiles a never-compiled member
+    (0.2.8328, #362; 6 tests; written failing first, three guards pass before and after).
 - path: `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_refresh_spellbook_flag.py`
   start_line: 1
   end_line: 154
@@ -5672,15 +5661,14 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-11-23T10:55:43Z
   note: `RiskManager.refresh_spellbook_flag` writes the flag the risk sets call for, changes no risk set and writes
     nothing for an unregistered conduit (0.2.8316, #330; 4 tests, 5 cases; written failing first).
-- path: `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_is_undone.py`
+- path: `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_stays_bound.py`
   start_line: 1
-  end_line: 809
-  loc: 809
-  verified_at: 2026-11-23T10:55:43Z
-  note: a late bind refused at its commit is undone - lone, with a good mate, an existing object, a managed spell,
-    a parked mate, a Book it empties - an in-window abort keeps its spells, refused and compiled consumers are
-    re-gated, and the commit refuses a spell compiled broken in its window (0.2.8316, #330; 11 tests; written
-    failing first).
+  end_line: 658
+  loc: 658
+  verified_at: 2026-12-10T01:39:36Z
+  note: a late bind whose compile fails stays bound and broken - lone, in a bind block, compiled broken in its
+    window, a second failure kind - its error says so, a retry collides, cleanup and rebind or fixing the cause
+    recover it, the marks hold until the compile ran (0.2.8328, #362; 11 tests; written failing first).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_meld_refuses_open_late_bind.py`
   start_line: 1
   end_line: 398
@@ -6160,12 +6148,11 @@ graph TD
 - `tests/_nexus_viewer_matrix_support.py`
 - `src/melder/nexus/rift/rift_gate/rift_gate.py`
 - `src/melder/nexus/rift/frame_viewer/frame_viewer.py`
-- The undone refused late bind (0.2.8316, #330):
+- The late bind compiled after its commit (0.2.8328, #362; the undone refused late bind of 0.2.8316, #330, before):
   - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_late_bind_marks.py`
-  - `tests/unit/melder/aether/conduit/creations/test_creations_forget_slot.py`
-  - `tests/unit/melder/aether/dev_ops/change_control_manager/test_change_control_manager_refused_bind_unwind.py`
+  - `tests/unit/melder/aether/dev_ops/change_control_manager/test_change_control_manager_bind_commit_compiles_nothing.py`
   - `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_refresh_spellbook_flag.py`
-  - `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_is_undone.py`
+  - `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_stays_bound.py`
   - `tests/component/melder/aether/conduit/test_conduit_component_meld_refuses_open_late_bind.py`
   - `src/melder/aether/spellbook/spellbook.py`
   - `src/melder/aether/conduit/meld/meld.py`
@@ -6207,6 +6194,14 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-10 the late bind compiles after its commit (0.2.8328, #362):
+`test_spellbook_component_failed_late_bind_stays_bound.py` and
+`test_change_control_manager_bind_commit_compiles_nothing.py` replace the three files that pinned the undo
+(`test_spellbook_component_failed_late_bind_is_undone.py`, `test_change_control_manager_refused_bind_unwind.py`,
+`test_creations_forget_slot.py`), and 58 tests in seven files that pinned the undo or the bind commit's compile now
+pin a failed late bind that stays bound and broken. Where to start: the late-bind entries of the Spellbook and
+change-control clusters.
+
 2026-12-09 one registry decides which Book owns a spell_id (0.2.8327; GitHub #361; patch spell_id_registry_2026_12_09):
 two new files - `test_spellbook_component_spell_id_registry.py` (312 lines; 11 tests, 15 cases) in the Spellbook
 Runtime And Binding Component Cluster and `test_spell_id_registry.py` (98 lines; 5 tests) in the Aether/Nexus/Rift

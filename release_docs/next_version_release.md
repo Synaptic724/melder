@@ -1,4 +1,4 @@
-# Melder 0.2.8327
+# Melder 0.2.8328
 
 **Unreleased**
 
@@ -87,44 +87,43 @@ goes on the workstation (`workstation.bind_object(name, obj)`, then `workstation
 says that each lane's tip is the newest version recorded there, not the active one: after a notch back,
 `research_residency(spell_id)` names the active version.
 
-## A late bind its commit refuses is undone
+## A late bind that fails its check says it is bound and broken
 
-A bind after `conjure` - a late bind - is compiled when its bind window commits. When that commit refused it, for
-example with HIDDEN_PROVIDER, the spell stayed registered: the caller was told the bind failed, and binding it again
-raised "Spell ID collision detected" (GitHub issue #330). Now the refused window is undone before the error
-propagates. Every spell the window bound leaves the Book and every registry - an existing object leaves its store slot
-and is not disposed, and a managed pool the bind created is discarded - the spells compiled against them are flagged
-for revalidation, and the error keeps its type and text and gains a note naming what was undone. Binding again meets
-the same refusal until its cause is fixed, then binds.
+A bind after `conjure` - a late bind - registers its spell, and its structural check runs right after its bind window
+commits, in the same call (GitHub issues #330 and #362). When the check fails, for example with HIDDEN_PROVIDER, the
+spell stays bound and broken, as before, and the error now says so: its first line names the spell as bound but broken
+and says nothing was undone, before the report of what is wrong. Fix the cause the report names - the spell's next meld
+checks it again - or dispose it with `cleanup_spell` and bind the corrected class; binding the same object again is
+refused as a duplicate, and `ensure_bound` answers it found.
 
 ```python
 world = book.conjure(dynamic=True, name="world")
 try:
     book.bind(spell=Host, existence="many")   # Host asks for a class bound only under a spellframe
 except SpellbookValidationError as error:
-    print(error.__notes__)
-# ["The refused bind window was undone: 'Host' (spell_id ...) left every registry. Bind again once the refusal's
-#   cause is fixed."]
-world.meld(Host)                              # KeyError: "[MELD] No spell found for frame='host', ..."
+    print(str(error).splitlines()[0])
+# 'Host' (spell_id ...) is bound but broken: its structural check failed after its bind committed and nothing was
+# undone, so its melds raise this error. Fix the cause the report below names, or dispose it with cleanup_spell and
+# bind it again.
+world.meld(Host)                              # SpellbookValidationError: the same report
 ```
 
-A bind window is one transaction: in `with book.transaction("bind"):`, one refused spell undoes every spell the window
-bound, a version staged with `bind_inactive` included. The commit also refuses a staged spell the binding thread
-already compiled broken inside its window, which used to commit broken.
+In `with book.transaction("bind"):` every spell the window bound stays bound, and the error at the block's exit names
+the broken ones. A spell the binding thread already compiled broken inside its window - by melding it there - is
+reported the same way; it used to pass silently. A broken spell keeps its Book's meld validation on, so every meld of
+that Book takes the validation path until the spell is fixed or disposed.
 
-**Breaking change:** while a late bind's window is open, a meld on another thread that reaches one of its spells -
+**Breaking change:** a late bind's `SpellbookValidationError` message now starts with the line above; the report
+follows unchanged on the next lines. Code that compares the whole message should compare from the second line.
+
+**Breaking change:** until a late bind's check has run, a meld on another thread that reaches one of its spells -
 melding it, or melding a consumer whose plan would resolve it - raises `MeldExecutionError` "'<Name>' (spell_id <id>)
-is being late-bound by another thread: its bind has not committed yet, so nothing is built from it until the bind
-resolves. Meld again once that bind finishes; ...". Retry the meld once the bind finishes; there is no wait. The thread
-that holds the window melds what it binds as before.
+is being late-bound by another thread: its bind has not finished its structural check yet, so nothing is built from
+it until the bind resolves. Meld again once that bind finishes; ...". Retry the meld once the bind finishes; there is
+no wait. The thread that holds the window melds what it binds as before.
 
-**Breaking change:** a consumer refused at its late bind is no longer registered, so a meld of it raises
-`KeyError` ("No spell found ...") instead of repeating the refusal. Fix the cause - ask for the class where it is bound,
-or bind the class bare - and bind the consumer again. A consumer bound before its class arrived under a spellframe is
-still registered and refused at its meld, with or without an override.
-
-Unchanged: binds before `conjure`, which compile at `conjure`; a late bind that commits; a window whose body raises,
-which keeps what it bound; and every meld while no late bind is open in the frame, which pays one map read.
+Unchanged: binds before `conjure`, which compile at `conjure`; a late bind whose check passes; a window whose body
+raises, which keeps what it bound; and every meld while no late bind is open in the frame, which pays one map read.
 
 ## A meld can name a spell index by its id
 
@@ -412,11 +411,11 @@ entries (635 at 0.2.8310): neither class can be bound. The docstrings of `RiftCo
 capability and codegen rooms describe the changes; the source and test maps, their indexes and the source graph
 describe them.
 
-The docstrings of `Spellbook.bind`, `Spellbook.transaction` and `Spellbook.scan` describe the undone late bind, and
-`SpellState` gains the member `late_bind_in_progress`, declared after the existing members (their legacy numbers are
-unchanged). `docs/expert/transactions.md` gains a section on the undone late bind and on retrying a meld that lands
-inside another thread's late bind. The source and test maps, their indexes and the source graph describe the change
-(GitHub issue #330).
+The docstrings of `Spellbook.bind`, `Spellbook.transaction`, `Spellbook.ensure_bound` and `Spellbook.scan` describe
+the late bind's check after its commit, and `SpellState` gains the member `late_bind_in_progress`, declared after the
+existing members (their legacy numbers are unchanged). `docs/expert/transactions.md` gains a section on a late bind
+that fails its check and on retrying a meld that lands inside another thread's late bind. The source and test maps,
+their indexes and the source graph describe the change (GitHub issues #330 and #362).
 
 The docstrings of `Conduit.meld`, `Conduit.managed_spell_meld` and `SpellSpace.meld` describe `spell_index_id=` and its
 measured cost, with a note that moving `spell_id` and `spell_index_id` into a door of their own would win the cost
@@ -463,4 +462,4 @@ regime selects, and the agent guide's collision rules say a Book holds what it b
 internal-bind guard manifest holds 639 entries (638 at 0.2.8326): the new internal class `SpellIdRegistry` cannot be
 bound. The source and test maps, their indexes and the source graph describe the change (GitHub issue #361).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8327.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8328.

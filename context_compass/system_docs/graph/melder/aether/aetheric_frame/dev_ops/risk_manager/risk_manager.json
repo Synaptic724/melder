@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py",
- "source_sha256": "402ff96199b59a23568dc6b129d95b3ea8253b9d2eea58653b5935edd38d9b69",
+ "source_sha256": "4c2605bcba60f1bda84c3db4496aed1f687f9b83a7025b855708151210861626",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager": {
@@ -73,7 +73,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2b49d009b95ece12103c3c1875ed4cce7a8fd34f4280af199cbb9250d103ac3a",
+   "span_sha256": "e2a3e7a903db1a0cb8360bbf2c58a924c174bd3cb28930f92e3bb7ee98779c62",
    "role": "Conduit-local risk aggregator for validation gating.",
    "responsibilities": [
     "tracks structural and resolution risk per conduit",
@@ -92,7 +92,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "2b49d009b95ece12103c3c1875ed4cce7a8fd34f4280af199cbb9250d103ac3a"
+   "semantics_authored_against": "e2a3e7a903db1a0cb8360bbf2c58a924c174bd3cb28930f92e3bb7ee98779c62"
   }
  },
  "edges_out": [

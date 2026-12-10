@@ -405,8 +405,9 @@ class RiskManager(Cleanable):
             The public form of `_refresh_spellbook_flag`, for a Spellbook whose own
             state changed what the flag must be without a risk event: the end of a
             late-bind window, which held the flag up while it was open (#330,
-            2026-11-23), asks for a refresh so the flag drops when nothing else
-            keeps it up.
+            2026-11-23), asks for a refresh - after the compile that follows the
+            window's commit (#362) - so the flag drops when nothing else keeps it
+            up.
 
         Contract:
             - Reads the conduit's risk sets and writes the Book flag exactly as

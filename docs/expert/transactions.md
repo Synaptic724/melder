@@ -13,20 +13,25 @@ admission or posture gate should be diagnosed at the boundary named by the error
 The rewiring lesson demonstrates both a static world and a dynamic world whose
 posture explicitly disables linking.
 
-## A refused late bind is undone
+## A late bind that fails its check stays bound and broken
 
-A bind after `conjure` is checked when its bind window commits: at the end of the
-`bind` call, or at the exit of an explicit `with book.transaction("bind"):`. When
-that check refuses a spell, the whole window is undone before the error reaches
-you. Every spell the window bound leaves the Book, an existing object bound in it
-is let go without being disposed, and the error carries a note naming what was
-undone. Fix the cause and bind again; the retry is not refused as a duplicate. A
-window whose own body raises is not undone: what it bound before the error stays.
+A bind after `conjure` registers its spell and commits its bind window; the
+structural check runs right after, in the same call: at the end of the `bind`
+call, or at the exit of an explicit `with book.transaction("bind"):`. When that
+check fails a spell, nothing is undone. The spell stays bound and broken, and the
+call raises `SpellbookValidationError` whose first line says so - "'Name' (spell_id
+...) is bound but broken" - before the report of what is wrong. Every other spell
+of the window stays bound. The broken spell's melds raise that report, and binding
+the same object again is refused as a duplicate (`ensure_bound` answers it found).
+Fix the cause the report names - its next meld checks it again - or dispose it
+with `cleanup_spell` and bind the corrected class. A window whose own body raises
+compiles nothing: what it bound before the error stays bound.
 
-While a late bind's window is open, a meld on another thread that would build one
-of its spells, or a consumer that resolves one, raises `MeldExecutionError` saying
-the spell "is being late-bound by another thread". Nothing waits: meld again once
-the bind finishes. The thread that holds the window melds what it binds as usual.
+Until the check has run, a meld on another thread that would build one of the
+window's spells, or a consumer that resolves one, raises `MeldExecutionError`
+saying the spell "is being late-bound by another thread". Nothing waits: meld
+again once the bind finishes. The thread that holds the window melds what it binds
+as usual.
 
 ## A gate is more than a mutex
 

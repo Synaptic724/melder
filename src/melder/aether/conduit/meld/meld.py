@@ -1588,7 +1588,7 @@ class Meld(Cleanable, ABC):
             - Reads `SpellSystemStates.late_bind_thread_ids` once. An empty map, no entry for `spell.spell_id`, or
               the calling thread's own id returns; any other thread's id raises.
             - The map is keyed by spell id, which a cleaned Spell keeps, so the check never reads the Spell's index
-              (an unwind may have cleaned it).
+              (a `cleanup_spell` may have cleaned it).
             - `consumer` names the spell being melded when `spell` is a dependency its compile reaches; the error
               then names both, the consumer as the meld's root.
 
@@ -1614,9 +1614,9 @@ class Meld(Cleanable, ABC):
                 spell_name=spell.spell_name,
                 message=(
                     f"'{spell.spell_name}' (spell_id {spell.spell_id}) is being late-bound by another thread: its "
-                    f"bind has not committed yet, so nothing is built from it until the bind resolves. Meld again "
-                    f"once that bind finishes; if the bind is refused, it is undone and '{spell.spell_name}' is not "
-                    f"bound."
+                    f"bind has not finished its structural check yet, so nothing is built from it until the bind "
+                    f"resolves. Meld again once that bind finishes; if the check fails, '{spell.spell_name}' stays "
+                    f"bound and broken, and its melds raise SpellbookValidationError."
                 ),
             )
         raise MeldExecutionError(

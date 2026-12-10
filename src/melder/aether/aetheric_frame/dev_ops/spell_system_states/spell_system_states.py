@@ -751,15 +751,15 @@ class SpellSystemStates(Cleanable):
 
         Purpose:
             `Spellbook._end_bind_window` calls this when the outermost bind window
-            ends, committed or not, so the window's spells meld like any other again
-            (#330, 2026-11-23).
+            ends, committed or not - after the compile that follows a commit (#362) -
+            so the window's spells meld like any other again (#330, 2026-11-23).
 
         Contract:
             - For each spell id, removes `SpellState.late_bind_in_progress` from the
               state registered under it (flag-only: no validity changes and nothing
               is published) and takes the id out of `late_bind_thread_ids`.
             - An id with no registered state, or not marked, is skipped: a lineage
-              the unwind removed already left both.
+              disposed meanwhile (`cleanup_spell`) already left both.
             - The published map is replaced once, after the loop.
 
         Args:
@@ -1306,7 +1306,7 @@ class SpellSystemStates(Cleanable):
         - Remove the spell index from `_dirty_indexes`.
         - Take the SpellIndex out of the published set of flagged spell indexes,
           and its current spell id out of the published late-bind map (#330): a
-          lineage a refused late-bind window unwinds leaves no mark behind.
+          lineage disposed while its bind window is open leaves no mark behind.
         - Remove the local topology entry for the current spell id.
         - Remove collection/contract indices for the owning spellbook, and
           forget the SpellIndex's binding key.

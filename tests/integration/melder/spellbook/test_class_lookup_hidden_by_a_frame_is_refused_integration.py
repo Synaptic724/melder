@@ -26,11 +26,13 @@ dependency was refused, once the refusal lifts.
 Every world is a fresh Aether (autouse fixture) with creation caching off; preconditions raise RuntimeError
 (`_given`), so a strict xfail never absorbs a world that was not set up as the test says.
 
-Since 0.2.8316 (#330, the owner's decisions of 2026-11-22 and 2026-11-23) a late bind refused at its commit is
-undone: the late-bound consumer leaves nothing registered and a retry is refused again. Until then it stayed
-registered and refused, and the re-gate tests used that refused late bind to get a registered refused consumer; they
-now get one through the order path of 6c - the consumer compiles while nothing of English is bound, then English
-arrives under the placement and the consumer's next meld is refused (`_refused_by_arrival`).
+Since 0.2.8328 (#362, the owner's decision of 2026-12-09) a late bind runs its Phases 1-4 right after its window
+commits, and one that fails stays bound and broken: its bind raises the report after a first line saying so
+(`_late_bind_refusal` checks that line and returns the report), a meld of it raises the report, and a retry is refused
+as a spell-id collision. From 0.2.8316 to 0.2.8327 (#330) such a bind was undone; before 0.2.8316 it stayed registered
+and refused, as now. The re-gate tests get their registered refused consumer through the order path of 6c - the
+consumer compiles while nothing of English is bound, then English arrives under the placement and the consumer's next
+meld is refused (`_refused_by_arrival`).
 """
 from collections.abc import Iterator
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Protocol, Tuple
@@ -272,6 +274,24 @@ def _refusal(action: Callable[[], Any]) -> str:
     return "no refusal"
 
 
+def _late_bind_refusal(action: Callable[[], Any]) -> str:
+    """
+    Run a late bind that must fail its Phases 1-4 and return its report without the first line.
+
+    Since #362 (0.2.8328) a late bind whose structural check fails stays bound and broken, and its
+    SpellbookValidationError opens with a line saying so before the report. This checks that line and returns the
+    report after it, so a cell compares with the report a meld of the spell raises.
+
+    Returns:
+        str: The report after the first line; otherwise what `_refusal` returned, so a failed assertion shows it.
+    """
+    message = _refusal(action)
+    first, _, report = message.partition("\n")
+    if "is bound but broken" not in first:
+        return message
+    return report
+
+
 def _unsupplied(root: Conduit, consumer: type) -> str:
     """
     Meld a single-socket consumer that must miss its greeter; return its UnresolvedInputError's sentence.
@@ -385,7 +405,7 @@ def _refused_by_arrival(frame: str, placement: str = "protocol_named") -> Tuple[
 
     SingleClass compiles as an unresolved input while nothing of English is bound; English then arrives under the
     placement, after conjure, and SingleClass's next meld is refused with the placement's report (re-gate path 6c). A
-    late bind of SingleClass beside a framed English is refused and undone instead (#330), so it leaves no consumer.
+    late bind of SingleClass beside a framed English is refused at its bind and stays bound and broken (#362).
 
     Args:
         frame: The frame name; each world uses its own.
@@ -431,23 +451,26 @@ def test_class_lookup_of_a_class_bound_only_under_a_frame_or_a_name_refuses_conj
 
 
 @pytest.mark.parametrize(("placement", "consumer"), SINGLE_CELLS)
-def test_late_bound_class_consumer_is_refused_at_bind_and_undone_so_its_retry_is_refused_again(placement: str,
-                                                                                               consumer: str) -> None:
+def test_late_bound_class_consumer_is_refused_at_bind_and_stays_bound_and_broken(placement: str,
+                                                                                  consumer: str) -> None:
     """
-    A dynamic world conjured with the placement; the consumer bound after conjure. Its bind raises the report (the
-    late bind runs phases 1-4 at its commit) and, since #330, the refused bind is undone: nothing is registered under
-    the consumer's spell_id, and a retry raises the same report instead of a spell-id collision. Until 0.2.8316 the
-    consumer stayed registered and every meld of it raised the report; D2 - an override no longer rescues a class bound
-    only under a frame or a name - is pinned on a registered refused consumer by the order cases of 6c.
+    A dynamic world conjured with the placement; the consumer bound after conjure. Its bind raises the report after a
+    first line saying it is bound but broken (since #362 the late bind runs phases 1-4 right after its commit, and a
+    failed check undoes nothing): the consumer stays registered under its spell_id, every meld of it raises the report,
+    and a retry is refused as a spell-id collision. From 0.2.8316 to 0.2.8327 (#330) the refused bind was undone and a
+    retry raised the report again; D2 - an override no longer rescues a class bound only under a frame or a name - is
+    pinned on a registered refused consumer by the order cases of 6c.
     """
     book = _book(f"late-{placement}-{consumer}")
     _bind_placement(book, placement)
     root = book.conjure(name="root", dynamic=True)
     consumer_cls = CONSUMER_CLASSES[consumer]
     expected = _cell_report(placement, consumer)
-    assert _refusal(lambda: root.bind(spell=consumer_cls, existence="many", permissions="create")) == expected
-    assert book.find_spell_by_spell_id(Bind.spell_id_inspector(consumer_cls)) is None, "the refused bind stayed"
-    assert _refusal(lambda: root.bind(spell=consumer_cls, existence="many", permissions="create")) == expected
+    assert _late_bind_refusal(lambda: root.bind(spell=consumer_cls, existence="many", permissions="create")) == expected
+    assert book.find_spell_by_spell_id(Bind.spell_id_inspector(consumer_cls)) is not None, "the refused bind was undone"
+    assert _refusal(lambda: root.meld(consumer_cls)) == expected
+    retry = _refusal(lambda: root.bind(spell=consumer_cls, existence="many", permissions="create"))
+    assert retry.startswith("SpellIdCollisionError: Spell ID collision detected"), retry
 
 
 @pytest.mark.parametrize("placement", list(PLACEMENTS))
@@ -601,7 +624,7 @@ def test_consumer_compiled_before_its_class_was_bound_is_refused_once_the_class_
     expected = _cell_report(placement, "class")
     assert _refusal(lambda: root.meld(SingleClass)) == expected, "the waiting consumer was not refused: a key split"
     assert _refusal(lambda: root.meld(SingleClass, override={"greeter": English()})) == expected
-    late = _refusal(lambda: root.bind(spell=LateSingleClass, existence="many", permissions="create"))
+    late = _late_bind_refusal(lambda: root.bind(spell=LateSingleClass, existence="many", permissions="create"))
     assert late == _report("LateSingleClass", _hidden_message("LateSingleClass", placement))
 
 
@@ -655,7 +678,7 @@ def _transferred_into_a_waiting_root(frame: str) -> Conduit:
     target = target_book.conjure(name="target", dynamic=True)
     _given(_unsupplied(target, SingleClass), _nothing_provides("SingleClass"), "SingleClass before the transfer")
     owner.transfer_spell_ownership(spell=english_id, target_conduit=target)
-    _given(_refusal(lambda: target.bind(spell=LateSingleClass, existence="many", permissions="create")),
+    _given(_late_bind_refusal(lambda: target.bind(spell=LateSingleClass, existence="many", permissions="create")),
            _report("LateSingleClass", _hidden_message("LateSingleClass", "protocol_named")),
            "the fresh twin bound after the transfer")
     return target

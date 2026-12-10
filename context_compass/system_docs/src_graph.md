@@ -317,7 +317,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `7a7376b88ce40a24d116585e89d5d499230f820288e7642419858ef931a01cde`
+- source_sha256: `f755fb1b3231540a45f1c5a46d296c90877fc1d5298d7da6abc505f68ebfd13d`
 - nodes: 1
 
 ### Nodes
@@ -396,7 +396,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `450bbc22ed946d60ab99f7287c4f0a9b65e0f91b7252675802ec7709fdccbcba`
+- source_sha256: `85a294b7e6cfe6568c5eac644e55e5aa04e6ba8c71a4148e08979bbcc4220436`
 - nodes: 1
 
 ### Nodes
@@ -491,7 +491,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `8c6e71a9f0d53c7ccaaa61eefc53ec00be2bcf799b146ba20d519b5f54c9e417`
+- source_sha256: `f128296f77b62447e31719e29d12dd2cfc675cb8688ed45c79cf1450580697c5`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `a7266b7e5e0762900db137bd855585dec0b2fefac2ebe7a56696bbe717b364de`
+- source_sha256: `e7d5699b351a8f052643871cb928e8d8e442c60974ced0adee70f3fc8657eefa`
 - nodes: 1
 
 ### Nodes
@@ -528,7 +528,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `d347cecb855a4e5ed1c5004a9d4657e2102d2be60d75b34830fa525cc664266f`
+- source_sha256: `79faccb2fc088f98706bf9b7bcb0fe114451fab088048c098e513d6bd5da3342`
 - nodes: 1
 
 ### Nodes
@@ -545,7 +545,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `d2ff07de3f93a6f4fd13ded917fd352d5407bd1a85e4cb79be4b38b281a15c55`
+- source_sha256: `8a71f166459cf741ecede6effbcee2ebc4883e3fbe050d647082f30553db665a`
 - nodes: 1
 
 ### Nodes
@@ -562,7 +562,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `e60a401e8ef9882da2971476d2d64c1d129e89df8745d809aa9136f2e3ae29b8`
+- source_sha256: `d4f838e1dc41052bb8884414fdc466803b5cf5f377df6cb4b93655a49bb323b3`
 - nodes: 1
 
 ### Nodes
@@ -1055,7 +1055,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py
 
-- source_sha256: `ba7e059c839e88a5988342a0eee1d686b0e20c8244c01cf4c0ac4dd9502abe0d`
+- source_sha256: `2f695c66fe30a1ee11c737ca1f0a8b569c60e6f95bf4bb109cbb98865cd69975`
 - nodes: 2
 
 ### Nodes
@@ -1069,7 +1069,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ChangeControlManager` (class)
 
 - id: `melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager`
-- defined at: `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py:64`
+- defined at: `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py:62`
 - extends: `Cleanable`
 - role: Frame-level change-control registry and admission surface.
 - responsibilities:
@@ -1078,8 +1078,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - coordinates revalidation hooks for dirty roots
   - validates bind/notch structural commits for member, exact-name and legacy string forms while retaining the enum-notch compiled-member shortcut
   - announces, from its default dirty marker, the type key of each staged spell bound under a spellframe or a binding name beside the frame keys of a bind, notch or link commit, in the same single mark_collection_dependents_dirty call, so a consumer waiting under the class name is re-gated (_hidden_type_keys_for_staged, 0.2.8281, the owner's D1 = B)
-  - records a bind request its structural validator refused and, from its default abort hook - which the orchestrator runs on the committing thread before releasing the claims - has that request's Spellbook unwind the window; refuses a staged bind spell already compiled broken (#330, 0.2.8316)
-- owns_state: `_pending_changes`, `_component_of_by_conduit`, `_dirty_roots_by_conduit`, `_transaction_manager`, `_conflict_manager`, `_embargo_manager`, `_orchestrator`, `_refused_bind_requests`
+  - compiles nothing at a bind's commit: its structural validator serves notch requests only, a late bind being compiled right after its commit by the Spellbook that bound it; remembers no refused bind and installs no default abort hook (#362, 0.2.8328; the undo of #330, 0.2.8316, is retired)
+- owns_state: `_pending_changes`, `_component_of_by_conduit`, `_dirty_roots_by_conduit`, `_transaction_manager`, `_conflict_manager`, `_embargo_manager`, `_orchestrator`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `abort_request`, `admit_request`, `cleanup`, `clear_pending_change`, `commit_request`, `conflict_manager`, `describe`, `devops_information_registry`, `disable_change_control`, `embargo_manager`, `enable_change_control`, `get_pending_change` (+22 more)
 
@@ -1102,7 +1102,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager` -> `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates`: ChangeControlManager operates over SpellSystemStates but does not own its lifecycle.
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager` -> `melder.aether.spellbook.spell_compiler.phases.compiler_phase_3.CompilerPhase3`: _hidden_type_keys_for_staged reads CompilerPhase3._hidden_type_key for each staged spell it resolves.
 
-### Edge candidates (9, unconfirmed)
+### Edge candidates (8, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
@@ -1113,7 +1113,6 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager` creates `ChangeControlOrchestrator`
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager` creates `TransactionMediator`
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager` creates `ValueError`
-- `melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager` creates `SpellbookValidationError`
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager` creates `ChangeControlAdmissionResult`
 
 <!-- END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py -->
@@ -2998,7 +2997,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py
 
-- source_sha256: `402ff96199b59a23568dc6b129d95b3ea8253b9d2eea58653b5935edd38d9b69`
+- source_sha256: `4c2605bcba60f1bda84c3db4496aed1f687f9b83a7025b855708151210861626`
 - nodes: 3
 
 ### Nodes
@@ -3109,7 +3108,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_state.py
 
-- source_sha256: `29c106cf6faf9e3cfea03b65133e9c3db164ace0769ae493346d28cdc68250e7`
+- source_sha256: `6388b0c099bca19c845c310d52b2a5d5b07d901964f52ef5109105ac54db953a`
 - nodes: 2
 
 ### Nodes
@@ -3218,7 +3217,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
 
-- source_sha256: `4813647114763e25e08d6645aa8d2ad515de8a0fd84a6c18bf25b9112041091b`
+- source_sha256: `fa01f53b8722208e4f8952026837526ce2225f57895f478f632585742553c93d`
 - nodes: 2
 
 ### Nodes
@@ -5270,7 +5269,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/creations/creations.py
 
-- source_sha256: `d137c7966e63abe68a8b805acbcf16f0069866a38df437da999913aea3dc7114`
+- source_sha256: `a0a83dd811f367975ad4a5d5b68cc24842212f19c76709cb7b936687bb49134f`
 - nodes: 3
 
 ### Nodes
@@ -5319,10 +5318,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - keeps one ManagedSpellQuantity per managed version a root store owns in _managed_quantities, a map of its own, so lookups, live probes and purge never meet a pool: ensure_managed_quantity composes it at an owner stamp (idempotent) and, when a definition bound again under the same spell_id meets the pool its earlier definition left, hands it the new Spell after releasing the store lock (ManagedSpellQuantity._rebind_spell takes the new settings, 0.2.8254), get_managed_quantity is a lock-free read, discard_managed_quantity gives up an identity-checked pool without cleaning it (0.2.8243-0.2.8246)
   - cleans its pools first at cleanup, newest first, before the disposable registry - a pool is composed at conjure, before the uniques its objects hold - their failures joining the store's group; extract/restore carry a pool as a managed row, a restore cleaning the pool it replaced after the lock; purge returns 0 for a managed spell (0.2.8243)
   - registers every pool it takes and unregisters every pool it gives up with ReleaseManagedSpell, outside the store lock, so the registry holds exactly the pools live stores hold (0.2.8244)
-  - gives one slot back without disposing its object (forget_slot): the live entry, its disposal record, its shelf entry and its shape leave under the store lock, and the slot guard stays (#330, 0.2.8316)
 - owns_state: `_creations`, `_disposable_creations`, `_slot_guards`, `_owner_conduit_id`, `_id`, `_lock`, `_managed_quantities`, `_slot_shapes`, `_shelves`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `add_creation`, `add_many_creations`, `cleanup`, `clear_all`, `count_spell_creations`, `discard_managed_quantity`, `ensure_managed_quantity`, `extract_spell_creations`, `forget_slot`, `get_creation`, `get_managed_quantity`, `id` (+8 more)
+- public methods: `add_creation`, `add_many_creations`, `cleanup`, `clear_all`, `count_spell_creations`, `discard_managed_quantity`, `ensure_managed_quantity`, `extract_spell_creations`, `get_creation`, `get_managed_quantity`, `id`, `owner_conduit_id` (+7 more)
 
 ### Edges out
 
@@ -5875,7 +5873,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/meld.py
 
-- source_sha256: `ef9e601f6eefaceba1fa44259a4a5e2393075f4878b4e91e11fb901a3be59237`
+- source_sha256: `2b784d6d38e35af1696528fbd789f17dd8e1478faf286a90ce47a1a1611d8d32`
 - nodes: 2
 
 ### Nodes
@@ -16022,7 +16020,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `6ccd40969e22842ee7f2c333afd59809636371cadbb31c834d615b6b5e7d61af`
+- source_sha256: `b15f89351627dc33329a6f408300135db80ef81ae01dd43f079347fbc977d849`
 - nodes: 2
 
 ### Nodes
@@ -16036,7 +16034,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `Spellbook` (class)
 
 - id: `melder.aether.spellbook.spellbook.Spellbook`
-- defined at: `src/melder/aether/spellbook/spellbook.py:79`
+- defined at: `src/melder/aether/spellbook/spellbook.py:81`
 - extends: `Cleanable`
 - role: Public binding, validation, and conjure surface.
 - responsibilities:
@@ -16078,9 +16076,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - announces a contract grant's type key: once the Book has conjured, _add_contracted_spell marks the copy's frame key and, for a copy bound under a spellframe or a binding name (CompilerPhase3._hidden_type_key; never a Protocol's own definition), its type key in one _mark_collection_dependents_dirty call after the Book lock, so a consumer waiting under the class name is re-gated (0.2.8281)
   - checks a notch's incoming version before anything moves: under the Book lock, after its no-op return and before the address claim moves, _apply_notch refuses a version that is not the one _inactive_spells holds under its spell_id, whose index (read through Spell._spell_index_unless_cleaned) is not the index notched, or that a cleanup_spell is disposing (its spell_id in _disposing_spell_ids: still parked while _dispose_spell releases its contracts with no Book lock held) (_refuse_unparked_incoming: RuntimeError naming the version still active, or that the index has none, and the remedy where one exists), so a cleanup_spell of the target racing the notch - it takes no transaction - leaves the index's active version, claim and routes in place, and a version parked in another index is no longer promoted under this one (0.2.8285)
   - marks a bind after conjure before publishing it: pins its validation flag up (_pending_late_bind_spell_ids, read by _set_spellbook_validation_required), registers the lineage with the binding thread's id, then publishes the Book maps (#330, 0.2.8316)
-  - undoes a bind window whose commit the structural validator refused (_unwind_refused_bind_window, called by ChangeControlManager's default abort hook with the window's claims held): each late bind and parked mate leaves every registry, a filed existing-object slot is forgotten undisposed, a composed managed pool is discarded, the consumers refused because of the window are re-gated, and the refusal gains a note; every step is best-effort and logged (#330, 0.2.8316)
+  - compiles a late bind right after its window commits, in the call that bound it (_finish_bind_window -> _compile_committed_late_binds): Phases 1-4 of the late-bound spells still active, every broken one raised as bound but broken and never undone, then the marks and the pin come off (_end_bind_window) (#362, 0.2.8328; the undo of #330, 0.2.8316, is retired)
   - ends every bind window in end_transaction's finally (_end_bind_window): clears the late-bind marks still registered, the window's bookkeeping and the flag pin, and has the RiskManager recompute the flag (#330, 0.2.8316)
-  - keeps its own indexes by id in _spell_indexes_by_id, exactly the keys of _spells, written beside every _spells write under its lock (bind, the notch's park and promotion, index destruction - every lineage end, an active last version's retirement included since 0.2.8318 -, the unwind, teardown; the ownership transfer writes it for both Books) (#346, 0.2.8317)
+  - keeps its own indexes by id in _spell_indexes_by_id, exactly the keys of _spells, written beside every _spells write under its lock (bind, the notch's park and promotion, index destruction - every lineage end, an active last version's retirement included since 0.2.8318 -, the unwind until 0.2.8328, teardown; the ownership transfer writes it for both Books) (#346, 0.2.8317)
   - answers a meld by index id with the spell_id of the version the index has active (_selected_spell_id_for_index_id: one lock-free read of _spell_indexes_by_id, then of _contracted_indexes), and an id it cannot answer with a KeyError naming the index's parked versions when it holds only those (_unknown_spell_index_id_error) (#346, 0.2.8317)
   - retires a spell through one route whose ways in are cleanup_spell, the Book's (through the root conduit's once conjured), and Conduit.cleanup_spell, the agents' - a direct Spell.cleanup() enters cleanup_spell; every retiring step is private: _dispose_spell decides, releases the contracts and invalidates an active version only once conjured, and _cleanup_and_remove_spell (the public cleanup_and_remove_spell until then) retires an active last version, its index ending before the spell is cleaned (#343, 0.2.8318)
   - ends every lineage in one routine, _destroy_spell_index: the Book maps, the frame claim, the index's frame registration through the single-index verb (the frame keeps its link to the Book's spell ids), the lineage state, the index's creation gate (unregistered and cleaned once conjured, _release_unwound_gate), the index crystal and the index (#343, 0.2.8318)
@@ -16152,10 +16150,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.spellbook.spellbook.Spellbook` creates `Spellbook`
 - `melder.aether.spellbook.spellbook.Spellbook` creates `TypeError`
 - `melder.aether.spellbook.spellbook.Spellbook` creates `CachingSystem`
+- `melder.aether.spellbook.spellbook.Spellbook` creates `SpellbookValidationError`
 - `melder.aether.spellbook.spellbook.Spellbook` creates `ValueError`
 - `melder.aether.spellbook.spellbook.Spellbook` creates `SpellbookConfiguration`
 - `melder.aether.spellbook.spellbook.Spellbook` creates `SpellbookCreationSystem`
-- `melder.aether.spellbook.spellbook.Spellbook` creates `SpellbookValidationError`
 
 <!-- END FILE: src/melder/aether/spellbook/spellbook.py -->
 

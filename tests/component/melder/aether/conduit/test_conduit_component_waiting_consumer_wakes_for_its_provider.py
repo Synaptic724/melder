@@ -404,6 +404,27 @@ def _hidden_provider_report(consumer: str, bound_at: str) -> str:
     )
 
 
+def _late_bind_refusal(action: Callable[[], Any]) -> str:
+    """
+    Run a late bind that must fail its Phases 1-4 and return its report without the first line.
+
+    Since #362 (0.2.8328) a late bind whose structural check fails stays bound and broken, and its
+    SpellbookValidationError opens with a line saying so before the report. This checks that line and returns the
+    report after it, so it compares with the report a meld of the spell raises.
+
+    Args:
+        action: The late bind to run.
+
+    Returns:
+        str: The report after the first line; otherwise what `_refusal` returned, so a failed assertion shows it.
+    """
+    message = _refusal(action)
+    first, _, report = message.partition("\n")
+    if "is bound but broken" not in first:
+        return message
+    return report
+
+
 def _refusal(action: Callable[[], Any]) -> str:
     """
     Run a bind, meld or conjure that must be refused and return what it raised.
@@ -512,7 +533,7 @@ def test_waiting_class_consumer_is_refused_once_its_class_is_bound_under_a_frame
            f"{frame_consumer.__name__} before English is bound")
     _bind(root, provider, shape, existence)
     _late_twin_resolves(root, frame_consumer, _frame_holds(frame_consumer, "English"))
-    late = _refusal(lambda: _bind(root, LateByClass))
+    late = _late_bind_refusal(lambda: _bind(root, LateByClass))
     assert late == _hidden_provider_report("LateByClass", HIDDEN_AT[shape]), (
         f"LateByClass, bound after English was filed at the {shape} address, is not refused as HIDDEN_PROVIDER"
     )
@@ -581,7 +602,7 @@ def test_waiting_name_consumer_is_refused_once_its_class_is_bound_under_a_frame(
            f"{frame_consumer.__name__} before English is bound")
     _bind(root, English, shape)
     _late_twin_resolves(root, frame_consumer, _frame_holds(frame_consumer, "English"))
-    late = _refusal(lambda: _bind(root, LateByName))
+    late = _late_bind_refusal(lambda: _bind(root, LateByName))
     assert late == _hidden_provider_report("LateByName", HIDDEN_AT[shape]), (
         f"LateByName, bound after English was filed at the {shape} address, is not refused as HIDDEN_PROVIDER"
     )
@@ -690,14 +711,13 @@ def test_class_consumer_refused_for_a_framed_index_is_released_by_a_notch_away_a
 
     Contract (patch hidden_provider_2026_11_07): `ByClass` bound beside the framed English before conjure refuses the
         conjure - HIDDEN_PROVIDER, naming the address; bound after conjure while English is active it is refused at
-        its bind, and the refused bind is undone (#330, 0.2.8316 - until then it stayed registered and refused at
-        every meld). Bound while French is active, its class lookup reaches nothing: it binds as an unresolved input -
-        nothing registered provides English, and an override supplies it. The notch back announces English's name
-        (D1 = B, path 6c): `ByClass` is refused at its next meld, as its late twin is at its bind. The next notch to
-        French announces the index's frame, which the refused `ByClass` watches through its hidden candidate's address
-        (re-gate path 6b): it melds as an unresolved input again; the notch back refuses it again. `Edited.English`,
-        the same name, keeps it refused. The frame's own consumer (`Greeter`, `list["langs"]`) follows the index
-        throughout: English, French, English, French, English, Edited.English.
+        its bind and stays bound and broken (#362, 0.2.8328; from 0.2.8316 to 0.2.8327, #330, the refused bind was
+        undone): every meld of it is refused with English active. The notch to French announces the index's frame,
+        which the refused `ByClass` watches through its hidden candidate's address (re-gate path 6b): it melds as an
+        unresolved input - nothing registered provides English, and an override supplies it. The notch back announces
+        English's name (D1 = B, path 6c): `ByClass` is refused at its next meld, as its late twin is at its bind.
+        `Edited.English`, the same name, keeps it refused. The frame's own consumer (`Greeter`, `list["langs"]`) follows
+        the index throughout: English, French, English, French, English, Edited.English.
     """
     frame_consumer = FRAME_CONSUMERS[shape]
     report = _hidden_provider_report("ByClass", HIDDEN_AT[shape])
@@ -721,34 +741,22 @@ def test_class_consumer_refused_for_a_framed_index_is_released_by_a_notch_away_a
                                    permissions="create", **SHAPES[shape])
     _given(_melded(root, frame_consumer), _frame_holds(frame_consumer, "English"),
            f"{frame_consumer.__name__} with English active")
-    assert _refusal(lambda: _bind(root, ByClass)) == report, "ByClass is not refused at its bind"
-    with pytest.raises(KeyError, match="No spell found"):
-        root.meld(ByClass)
+    assert _late_bind_refusal(lambda: _bind(root, ByClass)) == report, "ByClass is not refused at its bind"
+    assert _refusal(lambda: root.meld(ByClass)) == report, "ByClass is not refused at its meld with English active"
     root.notch_spell(spell_index=index, spell_id=french_id)
     _given(_melded(root, frame_consumer), _frame_holds(frame_consumer, "French"),
            f"{frame_consumer.__name__} with French active")
-    _bind(root, ByClass)
-    unsupplied = _unsupplied(root, ByClass)
-    assert unsupplied == _nothing_provides("ByClass"), (
-        "ByClass, bound while French is active, does not meld as an unresolved input"
-    )
-    supplied = type(root.meld(ByClass, override={"greeter": English()}).greeter).__qualname__
-    assert supplied == "English", f"the unresolved ByClass melds {supplied} with English supplied"
-    root.notch_spell(spell_index=index, spell_id=english_id)
-    _late_twin_resolves(root, frame_consumer, _frame_holds(frame_consumer, "English"))
-    assert _refusal(lambda: root.meld(ByClass)) == report, "ByClass is not refused after the notch back"
-    root.notch_spell(spell_index=index, spell_id=french_id)
-    _given(_melded(root, frame_consumer), _frame_holds(frame_consumer, "French"),
-           f"{frame_consumer.__name__} with French active again")
     released = _unsupplied(root, ByClass)
     assert released == _nothing_provides("ByClass"), (
         "the notch of the hidden provider's index to French did not release ByClass into an unresolved input"
     )
+    supplied = type(root.meld(ByClass, override={"greeter": English()}).greeter).__qualname__
+    assert supplied == "English", f"the released ByClass melds {supplied} with English supplied"
     root.notch_spell(spell_index=index, spell_id=english_id)
-    _given(_melded(root, frame_consumer), _frame_holds(frame_consumer, "English"),
-           f"{frame_consumer.__name__} with English active again")
+    _late_twin_resolves(root, frame_consumer, _frame_holds(frame_consumer, "English"))
     assert _refusal(lambda: root.meld(ByClass)) == report, "ByClass is not refused again after the notch back"
-    assert _refusal(lambda: _bind(root, LateByClass)) == _hidden_provider_report("LateByClass", HIDDEN_AT[shape]), (
+    late_report = _hidden_provider_report("LateByClass", HIDDEN_AT[shape])
+    assert _late_bind_refusal(lambda: _bind(root, LateByClass)) == late_report, (
         "LateByClass, bound after the notch back, is not refused at its bind"
     )
     edited_id = root.bind_inactive(spell=Edited.English, spell_index=index, existence=Existence.many,
@@ -820,7 +828,7 @@ def test_waiting_class_consumer_is_refused_once_its_class_is_notched_in_under_a_
     _given(_gathered(root, ListByLabel), ["French"], "ListByLabel with English parked")
     root.notch_spell(spell_index=index, spell_id=english_id)
     _late_twin_resolves(root, ListByLabel, ["English"])
-    late = _refusal(lambda: _bind(root, LateByClass))
+    late = _late_bind_refusal(lambda: _bind(root, LateByClass))
     assert late == _hidden_provider_report("LateByClass", HIDDEN_AT["category"]), (
         "LateByClass, bound after English was notched in under 'langs', is not refused as HIDDEN_PROVIDER"
     )
@@ -957,7 +965,7 @@ def test_waiting_borrower_is_refused_once_its_class_is_granted_from_under_a_fram
     _given(borrower.add_spell_to_contract(spell_id=english_id, conduit=owner, permissions="create"), True,
            "the grant of English")
     _late_twin_resolves(borrower, frame_consumer, _frame_holds(frame_consumer, "English"))
-    late = _refusal(lambda: _bind(borrower, LateByClass))
+    late = _late_bind_refusal(lambda: _bind(borrower, LateByClass))
     assert late == _hidden_provider_report("LateByClass", HIDDEN_AT[shape]), (
         f"the borrower's LateByClass, bound after the grant ({shape}), is not refused as HIDDEN_PROVIDER naming the "
         "borrowed English's address"

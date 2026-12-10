@@ -20,6 +20,9 @@ from melder.aether.aetheric_frame.aetheric_frame_configuration import (
 )
 
 # Melder Imports
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_session import (
+    TransactionSession,
+)
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request import (
     ChangeTransactionType,
 )
@@ -65,7 +68,6 @@ if TYPE_CHECKING:
     )
     from melder.aether.aetheric_frame.spell_id_registry import SpellIdRegistry
     from melder.aether.conduit.conduit import Conduit
-    from melder.aether.conduit.creations.creations import Creations
     from melder.aether.spellbook.existence.managed_spell_mode import ManagedSpellMode
     from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import SpellLocalTopology
     from melder.crystallizer.crystallizer import Crystallizer
@@ -214,9 +216,6 @@ class Spellbook(Cleanable):
         "_pending_binding_frame_keys",
         "_pending_structural_spells",
         "_pending_late_bind_spell_ids",
-        "_pending_inactive_spells",
-        "_pending_composed_pool_ids",
-        "_pending_registered_slot_keys",
         "_phase_scheduler",
         "_phase_run_lock",
         "_spell_id_pool",
@@ -286,19 +285,13 @@ class Spellbook(Cleanable):
         self._caching_system: Optional[CachingSystem] = None
         self._pending_binding_frame_keys: set[str] = set()
         self._pending_structural_spells: list[Spell] = []
-        # Late-bind window bookkeeping (#330, 2026-11-23): what a bind window opened after conjure registered, kept
-        # so a window whose commit is refused is undone exactly (`_unwind_refused_bind_window`) and cleared with the
-        # two collections above when the window ends (`_end_bind_window`). While `_pending_late_bind_spell_ids` is
-        # not empty it also pins `_spellbook_validation_required` up (`_set_spellbook_validation_required`).
-        # - `_pending_late_bind_spell_ids`: the active late binds, marked in SpellSystemStates, in bind order.
-        # - `_pending_inactive_spells`: each `bind_inactive` version staged after conjure, with the id of the
-        #   throwaway index its owner stamp registered a creation gate under (folded away right after the stamp).
-        # - `_pending_composed_pool_ids`: spell ids whose managed pool a stamp in this window composed.
-        # - `_pending_registered_slot_keys`: store keys this window filed for existing objects.
+        # Late-bind window bookkeeping (#330, 2026-11-23): the active late binds a bind window opened after conjure
+        # registered, marked in SpellSystemStates, in bind order. The compile after the window's commit reads it
+        # (`_compile_committed_late_binds`, #362, 2026-12-09) and it is cleared with the two collections above when
+        # the window ends (`_end_bind_window`). While it is not empty it pins `_spellbook_validation_required` up
+        # (`_set_spellbook_validation_required`). Until 0.2.8328 three more collections recorded what a refused
+        # window's undo had to take back; the undo is retired, and they with it.
         self._pending_late_bind_spell_ids: list[str] = []
-        self._pending_inactive_spells: list[tuple[Spell, Optional[str]]] = []
-        self._pending_composed_pool_ids: set[str] = set()
-        self._pending_registered_slot_keys: set[str] = set()
         # Spellbook-owned persistent phase scheduler (lazy): one worker pool
         # reused across every conjure phase group and lazy revalidation run.
         # Created on first phase run; cleaned (sentinels + joins) exactly
@@ -872,9 +865,6 @@ class Spellbook(Cleanable):
         del self._pending_binding_frame_keys
         del self._pending_structural_spells
         del self._pending_late_bind_spell_ids
-        del self._pending_inactive_spells
-        del self._pending_composed_pool_ids
-        del self._pending_registered_slot_keys
         del self._spell_system_states
         del self._configuration_locked
         del self._binds_before_configuration_count
@@ -5939,7 +5929,9 @@ class Spellbook(Cleanable):
             change-control pipeline.
         Contract:
             - Ends the active request tracked by this Spellbook.
-            - Bind transactions close the binding transaction window.
+            - Bind transactions close the binding transaction window. At the outermost end of a window that
+              committed, after conjure, the spells it late-bound run Phases 1-4 here, right after the commit
+              (`_compile_committed_late_binds`, #362, 2026-12-09); a spell that fails stays bound and broken.
             - Raises if no change transaction is active.
         Args:
             transaction_type:
@@ -5951,6 +5943,8 @@ class Spellbook(Cleanable):
             RuntimeError: If transaction_type does not match the active request.
             ValueError: If transaction_type is invalid.
             TypeError: If transaction_type has an invalid type.
+            SpellbookValidationError: At the outermost end of a bind window after conjure, when a spell it bound
+                fails its Phases 1-4; the spell stays bound and broken, and the first line says so.
         Threading:
             Uses the Spellbook lock for the local state; orchestrator handles admission state.
         """
@@ -5967,25 +5961,28 @@ class Spellbook(Cleanable):
                     "[SPELLBOOK] Active change transaction does not match the requested type."
                 )
             if expected_type == "bind" and bind_session is not None:
+                committed = False
                 try:
-                    mediator.end_transaction_for_identity(
+                    ended = mediator.end_transaction_for_identity(
                         identity=self._transaction_identity,
                         transaction_type=ChangeTransactionType.BIND,
                     )
+                    committed = ended.status == TransactionSession.STATUS_COMMITTED
                 finally:
                     # Spellbook owns its own local bind state (see begin_transaction).
                     # Nested bind windows (scan / bind_inactive joins) share the outer
                     # session, so clearing after EVERY end wiped the staged structural
-                    # set down to the most recent bind and starved the commit-time
-                    # validator. Clear only when the mediator reports the bind
-                    # envelope fully finalized (the outermost end) - committed, or
-                    # refused and raising (#330: the window end then still clears its
-                    # late-bind marks and pin).
+                    # set down to the most recent bind and starved the compile that
+                    # follows the commit. Act only when the mediator reports the bind
+                    # envelope fully finalized (the outermost end) - committed,
+                    # aborted, or failed and raising. A window that committed has its
+                    # late binds compiled first (#362, 2026-12-09), while their marks
+                    # and pin still hold; the window end then clears them on every path.
                     if mediator.get_session_for_identity(
                         identity=self._transaction_identity,
                         transaction_type=ChangeTransactionType.BIND,
                     ) is None:
-                        self._end_bind_window()
+                        self._finish_bind_window(committed)
                 return
         request = mediator.get_active_request()
         if request is None:
@@ -6031,11 +6028,12 @@ class Spellbook(Cleanable):
             - Begins a change-control transaction on entry.
             - Ends the transaction on exit, even if an exception is raised.
             - Bind transactions open/close the binding transaction window.
-            - After conjure, a bind window's exit commits it: Phases 1-4 run on
-              the spells it bound, and a refusal undoes the whole window before
-              SpellbookValidationError propagates from the exit, with a note
-              naming the spells removed (#330, 2026-11-23). A body that raises
-              aborts the window and unwinds nothing: its spells stay bound.
+            - After conjure, a bind window's exit commits it, then runs Phases
+              1-4 on the spells it bound (#362, 2026-12-09): every spell stays
+              bound, and SpellbookValidationError propagates from the exit
+              naming the ones that failed, which stay bound and broken. A body
+              that raises aborts the window and compiles nothing: its spells
+              stay bound.
         Args:
             transaction_type:
                 A member, its exact name, or its historical lowercase value.
@@ -6068,8 +6066,8 @@ class Spellbook(Cleanable):
             ValueError: If transaction_type is invalid.
             TypeError: If transaction_type has an invalid type.
             SpellbookValidationError: From the exit of a bind window after
-                conjure whose commit refuses a spell it bound; the window is
-                undone first.
+                conjure when a spell it bound fails its Phases 1-4; every spell
+                of the window stays bound, the failed ones broken.
 
         Returns:
             Generator[Spellbook, None, None]: A context manager yielding this spellbook
@@ -6102,7 +6100,7 @@ class Spellbook(Cleanable):
         Purpose:
             Reset the Spellbook-local pending collections that accumulate bind
             side effects while the mediator/change-control layer owns the actual
-            transaction start and end lifecycle, the late-bind bookkeeping
+            transaction start and end lifecycle, the late binds the window marks
             (#330) included.
         """
         with self._lock:
@@ -6115,9 +6113,6 @@ class Spellbook(Cleanable):
             else:
                 self._pending_structural_spells.clear()
             self._pending_late_bind_spell_ids.clear()
-            self._pending_inactive_spells.clear()
-            self._pending_composed_pool_ids.clear()
-            self._pending_registered_slot_keys.clear()
 
     def _build_bind_transaction_metadata(
             self,
@@ -6162,7 +6157,7 @@ class Spellbook(Cleanable):
         Purpose:
             Drop the Spellbook-local pending collections once the mediator and
             change-control layers have finished the bind transaction lifecycle,
-            the late-bind bookkeeping (#330) included: clearing
+            the window's late binds (#330) included: clearing
             `_pending_late_bind_spell_ids` drops the window's pin on the Book's
             validation flag (`_set_spellbook_validation_required`). The marks in
             SpellSystemStates are `_end_bind_window`'s to clear, before this runs.
@@ -6173,9 +6168,6 @@ class Spellbook(Cleanable):
             if self._pending_structural_spells is not None:
                 self._pending_structural_spells.clear()
             self._pending_late_bind_spell_ids.clear()
-            self._pending_inactive_spells.clear()
-            self._pending_composed_pool_ids.clear()
-            self._pending_registered_slot_keys.clear()
 
     def _end_bind_window(self) -> None:
         """
@@ -6185,24 +6177,24 @@ class Spellbook(Cleanable):
         refresh the Book's validation flag.
 
         Purpose:
-            The one exit of a bind window (#330, 2026-11-23). `end_transaction` runs it in a `finally` once the
-            mediator holds no bind session for this Book any more - after a commit, after a refused commit (whose
-            unwind already ran in the orchestrator's abort slot) and after an in-window abort - so a late-bind mark
-            never outlives its window.
+            The one exit of a bind window (#330, 2026-11-23). `_finish_bind_window` runs it in a `finally` once the
+            mediator holds no bind session for this Book any more - after a commit and the compile of its late binds
+            (#362, 2026-12-09), after a failed commit and after an in-window abort - so a late-bind mark never
+            outlives its window, and never comes off before the compile has run.
 
         Contract:
             - Clears `SpellState.late_bind_in_progress` from every lineage the window marked that is still registered
               (`SpellSystemStates.clear_late_bind_marks`): a committed late bind's spells meld like any other from
-              here on, and so do an aborted window's, which stay bound (today's contract). An unwound lineage left
-              with its mark already.
+              here on - a broken one raising its validation error - and so do an aborted window's, which stay bound.
+              A lineage disposed meanwhile (`cleanup_spell`) left with its mark already.
             - Then clears the pending collections (`_clear_bind_transaction_state`), which drops the window's pin on
               the flag (`_set_spellbook_validation_required`).
             - Then, when the Book is conjured, asks the RiskManager to recompute the flag for the Book's conduit
               (`RiskManager.refresh_spellbook_flag`), so a flag the pin alone held up drops.
-            - Best-effort, documented: it runs in a `finally`, possibly while a refusal propagates, so a failure of
+            - Best-effort, documented: it runs in a `finally`, possibly while an error propagates, so a failure of
               the mark clearing or the refresh is logged at ERROR and does not replace the error in flight. The
               pending collections are cleared regardless.
-            - Safe after the unwind: what it clears is already gone.
+            - Safe when what it clears is already gone (a lineage disposed meanwhile).
 
         Returns:
             None.
@@ -6238,405 +6230,132 @@ class Spellbook(Cleanable):
                 exc_info=True,
             )
 
-    def _unwind_refused_bind_window(self, refusal: BaseException) -> None:
+    def _finish_bind_window(self, committed: bool) -> None:
         """
         Internal
 
-        Undo a bind window whose commit was refused, while the window's claims are still held.
+        Finish the outermost bind window: compile its late binds when it committed, then end it.
 
         Purpose:
-            A late bind - a bind after conjure - registers its spell in the Book maps, the frame registries,
-            SpellSystemStates, the RiskManager and the Nexus record before its commit runs Phases 1-4, so a commit
-            that refuses the window used to leave all of it behind: the caller was told the bind failed, and binding
-            it again collided on its spell id (#330). This undoes exactly what the window registered, inside the
-            mediator's scope (the owner's decision of 2026-11-22), and flags what came to rely on it.
+            The step `end_transaction` runs once the mediator holds no bind session for this Book any more (#362, the
+            owner's decision of 2026-12-09). A late bind's Phases 1-4 run here, right after its window committed,
+            instead of inside the commit, so a compile that fails leaves the spell bound and broken rather than
+            undoing the window.
 
         Contract:
-            - Called only by `ChangeControlManager`'s default abort hook, on the committing thread, from the
-              orchestrator's commit-failure path before it releases the claims, and only for a bind request whose
-              structural validator refused. An in-window abort never reaches it.
-            - Undoes from the window's bookkeeping, newest first:
-              - each active late bind (`_unwind_late_bound_spell`): its lineage (whose impact closure gates the spells
-                compiled against it, and whose mark goes with it), its risk, its crystals when recording, its Book
-                and spell_id maps and Nexus record, its frame index and address claim, a store slot the window filed
-                for its existing object, a managed pool its stamp composed, its creation gate, and the Spell and its
-                index;
-              - each parked `bind_inactive` mate, through the root conduit's `cleanup_spell` (contracts first, then
-                the parked disposal), then a pool its stamp composed and the gate its throwaway index registered.
-            - Then re-gates the consumers that a meld refused because of the window's spells
-              (`mark_collection_dependents_dirty` with their frame keys and hidden type keys, collected while they
-              were live).
-            - Leaves what is forward-only or not the window's: the bind callbacks' effects, the research journal,
-              crystal tap rows, the DevOps fact stamps, and objects melds built during the window.
-            - Adds a note to `refusal` naming the spells removed, and one note per step that failed; the
-              orchestrator re-raises `refusal` with its type and text unchanged.
-            - Leaves the bookkeeping, the marks of anything not unwound and the pin to `_end_bind_window`, which
-              runs when the window's end returns or raises.
-            - Never raises: every step is best-effort cleanup (`_run_unwind_step`), so one failed step is logged at
-              ERROR, named in a note, and the next step runs.
+            - When `committed`, runs `_compile_committed_late_binds()` first; it may raise.
+            - Then, in a `finally`, `_end_bind_window()`: the late-bind marks, the pending collections and the pin
+              come off after the compile on every path; a window that aborted or failed its commit runs it alone.
 
         Args:
-            refusal: The exception the commit's structural validator raised.
+            committed: Whether the window's root session committed (`TransactionSession.STATUS_COMMITTED`).
 
         Returns:
             None.
 
+        Raises:
+            SpellbookValidationError: From `_compile_committed_late_binds`, when a late-bound spell is broken.
+            Exception: A phase execution failure, as the phase runner raises it.
+
         Threading:
-            The window's scope claims (the Book, its conduit and ward) are held, so no other admitted operation
-            touches the Book; another thread's meld of a window spell is refused by its mark until the lineage is
-            unregistered, and finds no spell after. Takes the Book lock only for the snapshot and the map pops, and
-            each other component's lock inside the call made to it - the locks the spell-cleanup route takes
-            (`cleanup_spell`, `_cleanup_and_remove_spell`) - one at a time; the Book lock is never held across a call
-            into another component.
+            Runs on the window's thread after the window's claims are released.
+        """
+        try:
+            if committed:
+                self._compile_committed_late_binds()
+        finally:
+            self._end_bind_window()
+
+    def _compile_committed_late_binds(self) -> None:
+        """
+        Internal
+
+        Run Phases 1-4 on the spells a committed bind window late-bound, and report the broken ones.
+
+        Purpose:
+            A late bind registers and commits first; its structural check runs here, in the call that bound it (the
+            owner's decision of 2026-12-09, #362). Until 0.2.8328 the window's commit ran it and a refusal undid the
+            window (#330, 0.2.8316). Nothing is undone now: a broken spell is bound and broken, and the agent fixes
+            the cause or disposes it with `cleanup_spell` and binds it again.
+
+        Contract:
+            - Takes, under the Book lock, the staged spells (`_pending_structural_spells`) whose spell_id the window
+              late-bound (`_pending_late_bind_spell_ids`) and that are still this Book's active versions
+              (`_spells_by_id`); a spell disposed or transferred since the commit is left out. A window before
+              conjure late-binds nothing, and this returns at once.
+            - Runs Phases 1-4 (`_run_post_conjure_structural_phases`) on those with no Phase-4 result; one the
+              binding thread compiled inside its window - by melding it there - is not compiled again.
+            - Raises SpellbookValidationError for every one of them that is broken - just compiled, or compiled
+              broken inside the window - its first line from `_late_bind_broken_line`, then the validation report,
+              chained from the phase runner's own error when there is one. Every spell stays registered.
+            - Another thread's meld of these spells is refused by their late-bind marks until the window ends
+              (`_end_bind_window` runs after this), so no other thread builds from a spell before its check.
+
+        Returns:
+            None.
+
+        Raises:
+            SpellbookValidationError: When a late-bound spell of the window is broken.
+            Exception: A phase execution failure other than a verdict, as the phase runner raises it.
+
+        Threading:
+            Runs on the window's thread after the window's claims are released, holding the Book lock only for the
+            snapshot; the phase runner is called with no Book lock held, as the commit's validator called it. An
+            admitted operation of the Book or a `cleanup_spell` may land between the commit and this; a spell it took
+            away is not compiled.
         """
         with self._lock:
             late_bind_ids = set(self._pending_late_bind_spell_ids)
-            active = [spell for spell in self._pending_structural_spells if spell.spell_id in late_bind_ids]
-            parked = list(self._pending_inactive_spells)
-            composed_pool_ids = set(self._pending_composed_pool_ids)
-            filed_slot_keys = set(self._pending_registered_slot_keys)
-        if not active and not parked:
+            late_bound = [
+                spell
+                for spell in self._pending_structural_spells
+                if spell.spell_id in late_bind_ids and self._spells_by_id.get(spell.spell_id) is spell
+            ]
+        if not late_bound:
             return
-        conduit = self._get_required_conduit_surface()
-        failures: list[str] = []
-        announce_keys = self._collect_unwind_announce_keys(active, failures)
-        removed = [f"'{spell.spell_name}' (spell_id {spell.spell_id})" for spell in active]
-        removed.extend(f"'{spell.spell_name}' (spell_id {spell.spell_id}, parked)" for spell, _ in parked)
-        for spell in reversed(active):
-            self._unwind_late_bound_spell(spell, conduit, composed_pool_ids, filed_slot_keys, failures)
-        for parked_spell, gate_index_id in reversed(parked):
-            self._unwind_parked_window_mate(parked_spell, gate_index_id, conduit, composed_pool_ids, failures)
-        if announce_keys:
-            self._run_unwind_step(
-                failures,
-                "the window",
-                "re-gate the consumers refused because of its spells",
-                lambda: self._spell_system_states.mark_collection_dependents_dirty(
-                    spellbook_id=self._id,
-                    frame_keys=announce_keys,
-                ),
-            )
-        refusal.add_note(
-            "The refused bind window was undone: " + ", ".join(removed) + " left every registry. Bind again once the "
-            "refusal's cause is fixed."
-        )
-        for failure in failures:
-            refusal.add_note(failure)
-
-    def _collect_unwind_announce_keys(self, spells: Sequence[Spell], failures: list[str]) -> set[str]:
-        """
-        Internal
-
-        Collect the keys a refused window's spells are announced under, while they are still live.
-
-        Purpose:
-            A meld on another thread can refuse a consumer because of a window spell - HIDDEN_PROVIDER for a class
-            now bound under a spellframe, AMBIGUOUS_PROVIDER for a second implementation - and pin it `invalid`.
-            Such a consumer holds no edge to the spell, so `unregister_index`'s closure misses it; it watches the
-            spell's frame key or, for a hidden provider, its type key. The commit's dirty marker announces exactly
-            these keys after a successful commit; the unwind announces them too (#330).
-
-        Contract:
-            - For each spell: its frame key (`spell.key[0]`, the key the staging announces) and, when it has one,
-              its hidden type key (`CompilerPhase3._hidden_type_key`, as `ChangeControlManager` reads it).
-            - A spell whose keys cannot be read is logged at ERROR and named in `failures`; the others still count.
-
-        Args:
-            spells: The window's active late binds.
-            failures: The unwind's failure notes, appended to.
-
-        Returns:
-            set[str]: The keys to announce.
-        """
-        keys: set[str] = set()
-        for spell in spells:
+        compile_error: Optional[SpellbookValidationError] = None
+        uncompiled = [spell for spell in late_bound if spell.validation_result_phase4 is None]
+        if uncompiled:
             try:
-                keys.add(spell.key[0])
-                type_key = CompilerPhase3._hidden_type_key(spell)
-                if type_key is not None:
-                    keys.add(type_key)
-            except Exception as error:
-                self._logger.error(
-                    f"Unwind of a refused bind window: could not read the announce keys of '{spell.spell_name}' "
-                    f"(spell_id {spell.spell_id}): {error}",
-                    "_unwind_refused_bind_window",
-                    exc_info=True,
-                )
-                failures.append(
-                    f"The unwind could not read the keys of '{spell.spell_name}' (spell_id {spell.spell_id}) to "
-                    f"re-gate its waiting consumers: {type(error).__name__}: {error}."
-                )
-        return keys
-
-    def _unwind_late_bound_spell(
-            self,
-            spell: Spell,
-            conduit: Conduit,
-            composed_pool_ids: set[str],
-            filed_slot_keys: set[str],
-            failures: list[str],
-    ) -> None:
-        """
-        Internal
-
-        Undo one active late bind of a refused window: every surface its bind registered, newest step first.
-
-        Contract:
-            - The steps, each through `_run_unwind_step`: unregister its lineage (`unregister_index`: its impact
-              closure gates what compiled against it, and its late-bind mark goes with it); unregister its risk;
-              remove its crystals when the Crystallizer records; take it off the Book maps; drop its spell_id maps
-              and Nexus record (`_unregister_owned_spell_id`); remove its index from the frame
-              (`Aether._remove_single_spell_index`, which keeps the frame's link to this Book's spell-id set, unlike
-              the conduit-wide removal); release its address claim; take back a store slot the window filed for its
-              existing object, without disposing the object (`Creations.forget_slot`); discard and clean a managed
-              pool its stamp composed; clean the Spell and its index; and unregister and clean the creation gate its
-              stamp registered.
-            - The same inverses as the route's retirement of an active last version (`_cleanup_and_remove_spell`
-              ending its index in `_destroy_spell_index`), plus the two it lacks (the slot, the pool); the gate
-              and the frame-link-safe index removal, which only the unwind had until 0.2.8318, the route has too.
-
-        Args:
-            spell: The late-bound Spell.
-            conduit: The Book's root conduit, whose store and gate controller the stamp used.
-            composed_pool_ids: Spell ids whose managed pool this window composed.
-            filed_slot_keys: Store keys this window filed for existing objects.
-            failures: The unwind's failure notes, appended to.
-
-        Returns:
-            None.
-        """
-        spell_id = spell.spell_id
-        spell_index = spell.spell_index
-        index_id = spell_index.id
-        store_key = spell.store_key
-        conduit_id = conduit._id
-        creations = conduit._creations
-        gate_controller = conduit._creation_gate_controller
-        subject = f"'{spell.spell_name}' (spell_id {spell_id})"
-        self._run_unwind_step(
-            failures, subject, "unregister its lineage",
-            lambda: self._spell_system_states.unregister_index(spell_index),
-        )
-        self._run_unwind_step(
-            failures, subject, "unregister its risk",
-            lambda: self._unregister_spell_with_risk_manager(conduit_id, spell),
-        )
-        if self._crystallizer.activated:
-            self._run_unwind_step(
-                failures, subject, "remove its crystals",
-                lambda: self._remove_unwound_crystals(spell_id, index_id),
-            )
-        self._run_unwind_step(
-            failures, subject, "take it off the Book maps",
-            lambda: self._pop_unwound_book_maps(spell, spell_index),
-        )
-        self._run_unwind_step(
-            failures, subject, "drop its spell_id maps and Nexus record",
-            lambda: self._unregister_owned_spell_id(spell_id, spell),
-        )
-        self._run_unwind_step(
-            failures, subject, "remove its index from the frame",
-            lambda: Spellbook._aether._remove_single_spell_index(conduit_id, spell_index, self._aetheric_frame_name),
-        )
-        self._run_unwind_step(
-            failures, subject, "release its address claim",
-            lambda: self._aetheric_frame.release_lookup_by_spell_id(spell_id),
-        )
-        if store_key in filed_slot_keys:
-            self._run_unwind_step(
-                failures, subject, "take back its existing object's store slot",
-                lambda: creations.forget_slot(store_key),
-            )
-        if spell_id in composed_pool_ids:
-            self._run_unwind_step(
-                failures, subject, "discard its managed pool",
-                lambda: self._discard_unwound_pool(creations, spell_id),
-            )
-        self._run_unwind_step(
-            failures, subject, "clean the spell and its index",
-            lambda: self._clean_unwound_spell(spell, spell_index),
-        )
-        self._run_unwind_step(
-            failures, subject, "release its creation gate",
-            lambda: self._release_unwound_gate(gate_controller, index_id),
-        )
-
-    def _unwind_parked_window_mate(
-            self,
-            spell: Spell,
-            gate_index_id: Optional[str],
-            conduit: Conduit,
-            composed_pool_ids: set[str],
-            failures: list[str],
-    ) -> None:
-        """
-        Internal
-
-        Undo one `bind_inactive` version a refused window staged after conjure.
-
-        Contract:
-            - Disposes it through the root conduit's `cleanup_spell`, the path a caller's disposal of a parked version
-              takes: the version leaves every contract an index link gave it to first, then the parked disposal
-              takes it out of the Book and its target index and cleans it. `cleanup_spell` takes no transaction, so it
-              runs inside the window's held claims.
-            - Then discards and cleans a managed pool its stamp composed, and unregisters and cleans the creation
-              gate its stamp registered under its throwaway index (`gate_index_id`; None in an automatic world).
-            - Each step through `_run_unwind_step`.
-
-        Args:
-            spell: The parked Spell.
-            gate_index_id: The throwaway index id its stamp registered a gate under, or None.
-            conduit: The Book's root conduit.
-            composed_pool_ids: Spell ids whose managed pool this window composed.
-            failures: The unwind's failure notes, appended to.
-
-        Returns:
-            None.
-        """
-        spell_id = spell.spell_id
-        subject = f"'{spell.spell_name}' (spell_id {spell_id}, parked)"
-        self._run_unwind_step(
-            failures, subject, "dispose the parked version",
-            lambda: conduit.cleanup_spell(spell=spell),
-        )
-        if spell_id in composed_pool_ids:
-            self._run_unwind_step(
-                failures, subject, "discard its managed pool",
-                lambda: self._discard_unwound_pool(conduit._creations, spell_id),
-            )
-        if gate_index_id is not None:
-            self._run_unwind_step(
-                failures, subject, "release its creation gate",
-                lambda: self._release_unwound_gate(conduit._creation_gate_controller, gate_index_id),
-            )
-
-    def _run_unwind_step(
-            self,
-            failures: list[str],
-            subject: str,
-            step: str,
-            action: Callable[[], object],
-    ) -> None:
-        """
-        Internal
-
-        Run one step of the unwind of a refused bind window, best-effort.
-
-        Contract:
-            - Calls `action`. Documented best-effort cleanup behaviour: an exception is caught, logged at ERROR with
-              the subject, the step and the traceback, and recorded in `failures` as a note for the refusal, so one
-              step that cannot be undone never stops the steps after it or replaces the refusal in flight.
-
-        Args:
-            failures: The unwind's failure notes, appended to.
-            subject: What the step undoes, as the note names it.
-            step: The step, as a verb phrase ("unregister its lineage").
-            action: The step itself.
-
-        Returns:
-            None.
-        """
-        try:
-            action()
-        except Exception as error:
-            self._logger.error(
-                f"Unwind of a refused bind window: could not {step} for {subject}: {error}",
-                "_unwind_refused_bind_window",
-                exc_info=True,
-            )
-            failures.append(f"The unwind could not {step} for {subject}: {type(error).__name__}: {error}.")
-
-    def _remove_unwound_crystals(self, spell_id: str, index_id: str) -> None:
-        """
-        Internal
-
-        Take an unwound late bind's custody and index twin out of the Crystallizer's record.
-
-        Contract:
-            - The removal the spell-cleanup route emits for a true removal (`_cleanup_and_remove_spell`, then
-              `_destroy_spell_index`): the spell's custody, then its index's membership twin. Called only while
-              the Crystallizer records.
-
-        Args:
-            spell_id: The unwound spell's id.
-            index_id: Its index's id.
-
-        Returns:
-            None.
-        """
-        self._crystallizer.emit_spell_removed(spell_id, frame_name=self._aetheric_frame_name)
-        self._crystallizer.emit_spell_index_removed(index_id)
-
-    def _pop_unwound_book_maps(self, spell: Spell, spell_index: SpellIndex) -> None:
-        """
-        Internal
-
-        Take an unwound late bind off the Book's active maps.
-
-        Contract:
-            - Pops `_spells[spell_index]` and `_spell_indexes_by_id[spell_index.id]`, and `_lookup_spells[spell._key]`
-              only while it routes to this index - the pops `_destroy_spell_index` makes for the spell-cleanup
-              route, under the Book lock, as every writer of those maps does.
-
-        Args:
-            spell: The unwound Spell.
-            spell_index: Its index.
-
-        Returns:
-            None.
-        """
-        with self._lock:
-            self._spells.pop(spell_index, None)
-            self._spell_indexes_by_id.pop(spell_index.id, None)
-            if self._lookup_spells.get(spell._key) is spell_index:
-                self._lookup_spells.pop(spell._key, None)
+                self._run_post_conjure_structural_phases(uncompiled)
+            except SpellbookValidationError as error:
+                compile_error = error
+        broken = [spell for spell in late_bound if spell.validation_result_phase4 is not None and spell.is_broken]
+        if broken:
+            raise SpellbookValidationError(broken, preface=self._late_bind_broken_line(broken)) from compile_error
+        if compile_error is not None:
+            raise compile_error
 
     @staticmethod
-    def _discard_unwound_pool(creations: Creations, spell_id: str) -> None:
+    def _late_bind_broken_line(broken: Sequence[Spell]) -> str:
         """
         Internal
 
-        Give up and clean the managed pool an unwound bind's stamp composed.
+        The first line of the SpellbookValidationError a late bind raises when a spell it bound is broken.
 
         Contract:
-            - Discards the pool the store holds under `spell_id` (`Creations.discard_managed_quantity`, an identity
-              check under the store lock, then the unregister from `ReleaseManagedSpell`) and cleans it - as an
-              ownership transfer's rollback does with a pool its stamp composed. A store that no longer holds the
-              pool leaves nothing to do.
+            - One line: names each broken spell as "'<Name>' (spell_id <id>)", says it is bound but broken and that
+              nothing was undone, and names the ways out - fix the cause the report shows, or dispose the spell with
+              `cleanup_spell` and bind it again.
 
         Args:
-            creations: The root store the stamp composed the pool in.
-            spell_id: The managed spell's id.
+            broken: The broken late-bound spells, at least one.
 
         Returns:
-            None.
+            str: The line, without a line break.
         """
-        pool = creations.get_managed_quantity(spell_id)
-        if pool is not None and creations.discard_managed_quantity(spell_id, pool):
-            pool.cleanup()
-
-    @staticmethod
-    def _clean_unwound_spell(spell: Spell, spell_index: SpellIndex) -> None:
-        """
-        Internal
-
-        Clean an unwound late bind's Spell, then its index.
-
-        Contract:
-            - Marks the Spell as cleaned by its Book (`_spellbook_cleanup`), so its cleanup does not route back
-              into the spell-cleanup route (`cleanup_spell`), then cleans it and its index - the last steps of
-              the route's retirement, in the order the unwind keeps (the Spell, then its index).
-
-        Args:
-            spell: The unwound Spell, already off every map.
-            spell_index: Its index.
-
-        Returns:
-            None.
-        """
-        spell._spellbook_cleanup = True
-        spell.cleanup()
-        spell_index.cleanup()
+        names = ", ".join(f"'{spell.spell_name}' (spell_id {spell.spell_id})" for spell in broken)
+        if len(broken) == 1:
+            return (
+                f"{names} is bound but broken: its structural check failed after its bind committed and nothing was "
+                "undone, so its melds raise this error. Fix the cause the report below names, or dispose it with "
+                "cleanup_spell and bind it again."
+            )
+        return (
+            f"{names} are bound but broken: their structural checks failed after their bind committed and nothing "
+            "was undone, so their melds raise this error. Fix the causes the report below names, or dispose them "
+            "with cleanup_spell and bind them again."
+        )
 
     @staticmethod
     def _release_unwound_gate(gate_controller: CreationGateController, index_id: str) -> None:
@@ -6649,12 +6368,11 @@ class Spellbook(Cleanable):
             - The frame's controller owns a spell-index gate until it is unregistered; this takes it out
               (`unregister_spell_index_gate`) and cleans it, since no one else owns it after. Nothing to do when no
               gate is registered under the id (an automatic world registers none, and a second call finds none).
-            - Two callers, each when no meld can hold the gate. The #330 unwind, for the gate an unwound bind's
-              owner stamp registered: every other thread's meld of the spell was refused by its mark before it
-              reached the gate, and the binding thread is running the unwind. `_destroy_spell_index`, for the gate
-              of every index whose lineage ends (spell_cleanup_route_2026_11_30, 0.2.8318): the index moves
-              re-point a moved version to its new index's gate first, a parked version never reaches a meld door,
-              and a meld racing the retirement of its own version is lifecycle misuse, loud by the gate's contract.
+            - One caller, when no meld can hold the gate: `_destroy_spell_index`, for the gate of every index whose
+              lineage ends (spell_cleanup_route_2026_11_30, 0.2.8318): the index moves re-point a moved version to
+              its new index's gate first, a parked version never reaches a meld door, and a meld racing the
+              retirement of its own version is lifecycle misuse, loud by the gate's contract. Its name keeps the
+              word from its first caller, the undo of a refused late-bind window (#330), retired at 0.2.8328 (#362).
 
         Args:
             gate_controller: The frame's CreationGateController the owner stamps used.
@@ -7235,14 +6953,6 @@ class Spellbook(Cleanable):
                 if self._conjured and self._conduit is not None:
                     conduit = self._get_required_conduit_surface()
                     caching_enabled = self._resolve_system_caching_enabled()
-                    # Window bookkeeping for the unwind of a refused window (#330, 2026-11-23): the stamp below
-                    # registers a creation gate under the version's own throwaway index, which the fold further
-                    # down replaces with the target index, and may compose the version's managed pool.
-                    composes_pool = (
-                        new_spell.existence is Existence.managed_spell_quantity
-                        and conduit._creations.get_managed_quantity(new_spell.spell_id) is None
-                    )
-                    throwaway_index_id = new_spell.spell_index.id
                     new_spell._add_owned_conduit(
                         conduit._id,
                         conduit._name,
@@ -7251,10 +6961,6 @@ class Spellbook(Cleanable):
                         creation_gate_controller=conduit._creation_gate_controller,
                         caching_enabled=caching_enabled,
                     )
-                    with self._lock:
-                        self._pending_inactive_spells.append((new_spell, throwaway_index_id))
-                        if composes_pool:
-                            self._pending_composed_pool_ids.add(new_spell.spell_id)
                 if self._spell_ids is not None:
                     self._spell_ids.add(new_spell.spell_id)
                 # Fold the parked spell from its own fresh index onto the caller's
@@ -7417,25 +7123,25 @@ class Spellbook(Cleanable):
               completion, and post receives the completed registration. Post runs
               before leaving the bind envelope, not after an outer batch commits.
               Changing callbacks during this operation affects subsequent binds.
-            - A bind after conjure (a late bind) is compiled when its bind window
-              commits: the window's outermost end runs Phases 1-4 on the spells
-              it bound. Until then the spell is marked as being late-bound: a
-              meld that reaches it on another thread raises MeldExecutionError
-              and is retried once the bind finishes, and this thread's melds
-              build it. A commit that refuses the window undoes it before the
-              error propagates: every spell the window bound leaves the Book and
-              every registry (an existing object leaves its store slot and is
-              not disposed), the spells compiled against them are flagged for
-              revalidation, and the error gains a note naming what was undone,
-              so binding again meets the same refusal or, with its cause fixed,
-              binds (#330, 2026-11-23).
+            - A bind after conjure (a late bind) registers and commits first;
+              then, right after the commit, at the outermost end of its bind
+              window, Phases 1-4 run on the spells the window bound (#362, the
+              owner's decision of 2026-12-09). Until they have run the spell is
+              marked as being late-bound: a meld that reaches it on another
+              thread raises MeldExecutionError and is retried once the bind
+              finishes, and this thread's melds build it. A spell that fails
+              them stays bound and broken - nothing is undone - and the bind
+              raises SpellbookValidationError whose first line says so; its
+              melds raise the validation error until the cause is fixed, or it
+              is disposed with `cleanup_spell` and bound again. Until 0.2.8328
+              the window's commit ran them and a refusal undid the window (#330).
             - The bind registers the spell_id in its uniqueness scope in one
               step: the duplicate spell-ID guard claims it in the spell-id
               registry, so the Book owns the object from this bind, conjured or
               not, and another Book binding the same object is refused at its
               bind - of two Books binding it at once exactly one succeeds. The
               id is released when the Book gives it up (`cleanup_spell`, the
-              unwind of a refused window, the Book's teardown). Until 0.2.8327
+              Book's teardown). Until 0.2.8327
               a Book's ids counted for other Books only once it was conjured
               (0.2.8327, GitHub #361).
 
@@ -7516,10 +7222,11 @@ class Spellbook(Cleanable):
                 Activation failure retires its unpublished Spell/index. Post
                 failure does not undo the already completed registration.
             SpellbookValidationError:
-                After conjure, when this bind's own window commits and its
-                Phases 1-4 refuse a spell it bound; the window is undone first
-                (see Contract). Inside an outer bind window the commit, and this
-                error, come at that window's exit.
+                After conjure, when a spell this bind's window bound fails its
+                Phases 1-4 after the window commits; the spell stays bound and
+                broken, and the first line says so (see Contract). Inside an
+                outer bind window the compile, and this error, come at that
+                window's exit.
         """
         self.check_cleaned()
         if spell is None:
@@ -7617,10 +7324,9 @@ class Spellbook(Cleanable):
                 # register the lineage marked `late_bind_in_progress` with this thread's id, and only then publish the
                 # Book maps below. A meld on another thread can find the spell only through those maps, so by then it
                 # takes the validation lane and the lane sees the mark: the meld is refused until the window ends,
-                # while this thread's own melds pass. A commit that refuses the window unwinds it from this
-                # bookkeeping (`_unwind_refused_bind_window`); the window end clears the marks and the pin
-                # (`_end_bind_window`). Before conjure nothing can meld, so the lineage is registered unmarked at the
-                # same point.
+                # while this thread's own melds pass. The window's end compiles it right after the commit
+                # (`_compile_committed_late_binds`, #362), then clears the marks and the pin (`_end_bind_window`), pass
+                # or fail. Before conjure nothing can meld, so the lineage is registered unmarked at the same point.
                 late_bind_thread_id: Optional[int] = None
                 if self._conjured and self._conduit is not None:
                     with self._lock:
@@ -7670,12 +7376,6 @@ class Spellbook(Cleanable):
                 if self._conjured and self._conduit is not None:
                     conduit = self._get_required_conduit_surface()
                     caching_enabled = self._resolve_system_caching_enabled()
-                    # Whether this stamp composes the managed pool, rather than re-pointing one an earlier
-                    # definition of the same spell_id left: the unwind discards only a pool this window composed.
-                    composes_pool = (
-                        new_spell.existence is Existence.managed_spell_quantity
-                        and conduit._creations.get_managed_quantity(new_spell.spell_id) is None
-                    )
                     new_spell._add_owned_conduit(
                         conduit._id,
                         conduit._name,
@@ -7684,9 +7384,6 @@ class Spellbook(Cleanable):
                         creation_gate_controller=conduit._creation_gate_controller,
                         caching_enabled=caching_enabled,
                     )
-                    if composes_pool:
-                        with self._lock:
-                            self._pending_composed_pool_ids.add(new_spell.spell_id)
                     # Compilation is always full/eager (AOT/JIT knob removed);
                     # post-conjure spells get compiled via the gated revalidation
                     # paths, not via a deferred-resolution flag. One exception
@@ -7701,9 +7398,6 @@ class Spellbook(Cleanable):
                                 new_spell,
                                 new_spell.user_created_object,
                             )
-                            # Only a slot this window filed is taken back if its commit is refused.
-                            with self._lock:
-                                self._pending_registered_slot_keys.add(new_spell.store_key)
                         except Exception as reg_err:
                             self._logger.error(
                                 f"Failed to register existing-object spell into Creations "
@@ -7818,7 +7512,7 @@ class Spellbook(Cleanable):
         Contract:
             - Releases the claim only when `spell_id` is not in `_spell_ids`: a bind that raises before its id joined
               the owned-id set leaves nothing registered, so a retry is not refused as a collision, while a bind that
-              raises after it keeps the claim beside the id it keeps (a window body that raises unwinds nothing). The
+              raises after it keeps the claim beside the id it keeps (nothing undoes a registration that landed). The
               registry stays equal to the owned-id set either way.
             - A no-op on a Book cleaned meanwhile: its teardown released what it owned, and a bind racing its own
               Book's teardown is the caller's to avoid, as for removals.
@@ -7892,8 +7586,8 @@ class Spellbook(Cleanable):
               `(spell_id, True)` with the spell_id `bind` returned. Everything `bind` does and promises applies:
               its registration callbacks, its checks and its errors.
             - On a thread already inside a bind window of this Book the window joins that one. After conjure the
-              window's commit - at this call's exit, or at the outer window's - compiles a spell this call bound and
-              undoes it if refused, as for `bind`.
+              window's end - at this call's exit, or at the outer window's - compiles a spell this call bound right
+              after the commit; a spell that fails stays bound and broken, as for `bind`.
             - `bind`, `bind_inactive` and `registered_spell_id` are unchanged: their collisions still raise.
 
         Threading:
@@ -7930,8 +7624,8 @@ class Spellbook(Cleanable):
             RuntimeError: This Spellbook has been cleaned; the frame posture refuses binding, whether or not `spell`
                 is registered; change-control admission is denied or times out.
             ValueError, TypeError, HookExecutionError: As `bind` raises them, when this call binds.
-            SpellbookValidationError: After conjure, when the window's commit refuses the spell this call bound; it
-                is undone first, as for `bind`.
+            SpellbookValidationError: After conjure, when the spell this call bound fails its Phases 1-4 after the
+                window commits; it stays bound and broken, as for `bind`, and a later call answers it found.
         """
         self.check_cleaned()
         if self._bind_family_disabled_for_current_posture():
@@ -8003,9 +7697,10 @@ class Spellbook(Cleanable):
               a bind that raises: when one target's bind raises inside the
               window, the targets bound before it stay registered and the error
               propagates. (Corrected 2026-10-10; this claimed a rollback.) After
-              conjure, a window whose commit the structural phases refuse is
-              undone whole, the scan's targets with it, and the refusal
-              propagates with a note naming them (#330, 2026-11-23).
+              conjure, the window's end runs the structural phases on its
+              targets right after the commit: every target stays bound, and
+              SpellbookValidationError propagates naming the ones that failed,
+              which stay bound and broken (#362, 2026-12-09).
             - Pre-conjure books always take the "already active" branch, so a
               pre-conjure scan never opens a transaction of its own.
             - Post-conjure, "already active" means a live BIND session on this
@@ -8283,7 +7978,8 @@ class Spellbook(Cleanable):
               thread's own meld could publish the spell's verdict, lower the flag
               and let another thread's warm meld serve the uncommitted spell.
             - The window end drops the pin and asks the RiskManager for a fresh
-              value (`_end_bind_window`).
+              value (`_end_bind_window`), after the compile that follows the
+              window's commit (`_compile_committed_late_binds`, #362).
 
         Args:
             required: The value the RiskManager computed from its risk sets.

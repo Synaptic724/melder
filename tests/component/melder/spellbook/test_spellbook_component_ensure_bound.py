@@ -138,7 +138,7 @@ def _book(frame: str = "default") -> Spellbook:
 def _uncached_dynamic_book(frame: str) -> Spellbook:
     """
     A Book on its own frame, settled dynamic with creation caching off, not yet conjured: the world in which a late
-    bind's window is compiled at its commit and undone when the commit refuses it.
+    bind is compiled right after its window commits and stays bound and broken when its compile fails (#362).
 
     Args:
         frame: The frame the Book lives on; each test uses its own.
@@ -310,16 +310,19 @@ def test_ensure_bound_refuses_where_the_frame_posture_refuses_binding_even_for_a
     assert book.check_if_bound(_Posture) is True
 
 
-def test_a_late_bind_refused_at_its_commit_is_undone_and_raises_from_ensure_bound() -> None:
-    """After conjure the window's commit refuses the spell: ensure_bound raises, nothing stays bound, a retry raises."""
+def test_a_late_bind_whose_compile_fails_raises_from_ensure_bound_and_the_next_call_finds_it() -> None:
+    """
+    After conjure the compile right after the window's commit fails: ensure_bound raises, the spell stays bound and
+    broken, and the next call answers it found (#362, 0.2.8328; from 0.2.8325 to 0.2.8327 the refused bind was undone
+    and the next call raised again).
+    """
     book = _uncached_dynamic_book("ensure_bound_refused_late")
     book.conjure(dynamic=True, name="refused_late")
     book.bind(spell=_Provider, existence=Existence.many, spellframe="spectrum", binding_name="Provider")
     with pytest.raises(SpellbookValidationError):
         _ensure(book, _RefusedLate)
-    assert book.check_if_bound(_RefusedLate) is False
-    with pytest.raises(SpellbookValidationError):
-        _ensure(book, _RefusedLate)
+    assert book.check_if_bound(_RefusedLate) is True
+    assert _ensure(book, _RefusedLate) == (Bind.spell_id_inspector(_RefusedLate), False)
 
 
 def test_ensure_bound_joins_a_bind_window_already_open_on_the_thread() -> None:

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_state.py",
- "source_sha256": "29c106cf6faf9e3cfea03b65133e9c3db164ace0769ae493346d28cdc68250e7",
+ "source_sha256": "6388b0c099bca19c845c310d52b2a5d5b07d901964f52ef5109105ac54db953a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state": {
@@ -30,7 +30,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "b5d0601ef32be5b280c03e51769831214197b24d7ead358093ae0cb1029e4929",
+   "span_sha256": "af37df212e7d449789ecf4c83d3fa5be064b8341ed4a011ce0c8f2753b4c2d1f",
    "role": "Fine-grained state-flag enum for one spell lineage.",
    "responsibilities": [
     "labels topology, contract, mutation, ops and capability state flags for a lineage",
@@ -58,7 +58,7 @@
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "b5d0601ef32be5b280c03e51769831214197b24d7ead358093ae0cb1029e4929"
+   "semantics_authored_against": "af37df212e7d449789ecf4c83d3fa5be064b8341ed4a011ce0c8f2753b4c2d1f"
   }
  },
  "edges_out": [],
