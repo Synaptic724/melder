@@ -1,0 +1,25 @@
+spell_id probe, 2026-12-06: run_probe.py over user_targets.py, CPython 3.14.7t with the GIL off,
+melder at a9e4cd565 (before) and at the swept working tree (after). First 12 hex digits of each spell_id.
+SubclassOfChangedProtocolCrafter: a7068cc1c02c -> 51e5afb59bde moved
+SubclassOfChangedSpellMap: 550ea5f7d3da -> 88f231abd09f moved
+SubclassOfUnchangedCleanable: 3a1b41fb126a -> 3a1b41fb126a same
+HoldsMelderClassAsValue: ed95577aca90 -> ed95577aca90 same
+PlainApplicationClass: dac871e15842 -> dac871e15842 same
+
+exported_probe.py (a trivial user subclass of each exported class defined in a changed module), same two runs:
+Aether: moved
+AetherConfiguration: moved
+AetherConfigurationBuilder: moved
+AethericFrameConfiguration: moved
+Conduit: moved
+Crystallizer: moved
+CrystallizerConfigurationBuilder: moved
+MutationResearch: moved
+ProtocolCrafter: moved
+Spell: moved
+SpellBinder: moved
+SpellContract: moved
+SpellIndex: moved
+SpellMap: moved
+Spellbook: moved
+ULID_Factory: moved

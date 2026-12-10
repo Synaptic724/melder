@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/contract/details.py",
- "source_sha256": "81e511ec6e1b6a42889b65c4e05f6d91cae549b10edcdbc39274bfe3cc0965a0",
+ "source_sha256": "8db19882730985952d6d0d5ddc19434cf9a9c722f29c426b39f594b81f2646eb",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.contract.details": {
@@ -41,7 +41,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "d9e931fdd62237dd7ecd1e353075330cf74d4944fc21ce8a16f81e1115d9129d",
+   "span_sha256": "2b0df185cbaf4cb82a7aa61a8d41f57ae3e28205084d4f48ac9a73ff1b7f3a52",
    "role": "Spell-level permission entry stored inside a contract.",
    "responsibilities": [
     "stores lineage identity, version-at-contract time, permission, and direction metadata",

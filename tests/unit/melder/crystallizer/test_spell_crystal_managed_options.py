@@ -1,5 +1,6 @@
 """
-Unit: the spell crystal records a managed spell's options (STORY-2026-10-15-managed_bind_options, S2; record 4.2.0).
+Unit: the spell crystal records a managed spell's options (STORY-2026-10-15-managed_bind_options, S2; record 4.2.0;
+the elastic retention settings, record 5.1.0, GitHub #351).
 
 The crystal reads the four options only for `Existence.managed_spell_quantity`, so every other crystal and its
 `describe()` payload are unchanged; the mode is recorded by name. `SpellCrystal.managed_bind_options(payload)`
@@ -21,7 +22,10 @@ from tests.mocks.crystallizer.spell_crystal_harness import DummySpell
 
 MANAGED_KEYS = (
     "managed_spell_mode", "managed_spell_limit", "managed_spell_timeout_seconds", "managed_spell_reset_methods",
+    "managed_spell_baseline_idle", "managed_spell_stretch_percent", "managed_spell_settle_time_seconds",
+    "managed_spell_decay_percent_per_interval", "managed_spell_decay_interval_seconds",
 )
+RETENTION_KEYS = MANAGED_KEYS[4:]
 
 
 @pytest.fixture(autouse=True)
@@ -54,6 +58,21 @@ def _managed_dummy() -> DummySpell:
     spell.managed_spell_limit = 2
     spell.managed_spell_timeout_seconds = 0.5
     spell.managed_spell_reset_methods = ("reset", "clear")
+    # The elastic retention settings (record 5.1.0): a queue binding leaves them unset.
+    for name in RETENTION_KEYS:
+        setattr(spell, name, None)
+    return spell
+
+
+def _elastic_dummy_with_retention() -> DummySpell:
+    """An elastic managed DummySpell that sets three of the five retention settings."""
+    spell = _managed_dummy()
+    spell.managed_spell_mode = ManagedSpellMode.elastic
+    spell.managed_spell_limit = 64
+    spell.managed_spell_timeout_seconds = None
+    spell.managed_spell_baseline_idle = 4
+    spell.managed_spell_settle_time_seconds = 30.0
+    spell.managed_spell_decay_interval_seconds = 5.0
     return spell
 
 
@@ -94,6 +113,11 @@ def test_managed_spell_options_is_a_detached_copy() -> None:
             "managed_spell_limit": 2,
             "managed_spell_timeout_seconds": 0.5,
             "managed_spell_reset_methods": ["reset", "clear"],
+            "managed_spell_baseline_idle": None,
+            "managed_spell_stretch_percent": None,
+            "managed_spell_settle_time_seconds": None,
+            "managed_spell_decay_percent_per_interval": None,
+            "managed_spell_decay_interval_seconds": None,
         }
         options["managed_spell_reset_methods"].append("extra")
         assert crystal.managed_spell_options["managed_spell_reset_methods"] == ["reset", "clear"]
@@ -122,6 +146,11 @@ def test_managed_bind_options_replays_a_recorded_payload() -> None:
         "managed_spell_limit": 2,
         "managed_spell_timeout_seconds": 0.5,
         "managed_spell_reset_methods": ["reset"],
+        "managed_spell_baseline_idle": None,
+        "managed_spell_stretch_percent": None,
+        "managed_spell_settle_time_seconds": None,
+        "managed_spell_decay_percent_per_interval": None,
+        "managed_spell_decay_interval_seconds": None,
     }
 
 
@@ -141,18 +170,61 @@ def test_managed_bind_options_is_empty_without_a_recorded_mode() -> None:
     assert SpellCrystal.managed_bind_options({}) == {}
 
 
-def test_record_version_is_5_0_and_refuses_the_4_x_records_that_carried_the_options() -> None:
+def test_record_version_is_5_1_and_refuses_the_4_x_records_that_carried_the_options() -> None:
     """
     4.2.0 added the managed options and 4.3.0 the binding hash (minors). 5.0.0 refuses every 4.x record (the owner's
     call, 2026-10-25: a record made before every version of an index shared its binding cannot promise it), so the
-    options are read from 5.x records only. 5.0.1 (a patch, #327) notes the custody change of 2026-11-16 and leaves
-    5.0.0 records readable.
+    options are read from 5.x records only. 5.0.1 (a patch, #327) notes the custody change of 2026-11-16, and 5.1.0
+    (a minor, #351) adds the elastic retention settings; 5.0.0 and 5.0.1 records stay readable.
     """
-    assert RecordVersion.CURRENT == "5.0.1"
+    assert RecordVersion.CURRENT == "5.1.0"
     for older in ("4.1.0", "4.2.0", "4.3.0"):
         with pytest.raises(ValueError, match=r"older than the oldest this melder reads \(5\.0\.0\)"):
             RecordVersion.check_readable({RecordVersion.KEY: older}, "older record")
     RecordVersion.check_readable({RecordVersion.KEY: "5.0.0"}, "record from before the custody note")
-    RecordVersion.check_readable({RecordVersion.KEY: "5.0.1"}, "current record")
-    with pytest.raises(ValueError, match="newer than this code's 5.0.1"):
+    RecordVersion.check_readable({RecordVersion.KEY: "5.0.1"}, "record from before the retention settings")
+    RecordVersion.check_readable({RecordVersion.KEY: "5.1.0"}, "current record")
+    with pytest.raises(ValueError, match="newer than this code's 5.1.0"):
         RecordVersion.check_readable({RecordVersion.KEY: "6.0.0"}, "future record")
+
+
+def test_an_elastic_crystal_records_only_the_retention_settings_its_binding_set() -> None:
+    """
+    Record 5.1.0: a set retention setting joins the payload under its bind name; an unset one stays out, so a managed
+    payload that sets none is the one 5.0 wrote.
+    """
+    crystal = _crystallizer().create_spell_crystal(_elastic_dummy_with_retention())
+    try:
+        payload = crystal.describe()
+        assert payload["managed_spell_baseline_idle"] == 4
+        assert payload["managed_spell_settle_time_seconds"] == 30.0
+        assert payload["managed_spell_decay_interval_seconds"] == 5.0
+        assert "managed_spell_stretch_percent" not in payload
+        assert "managed_spell_decay_percent_per_interval" not in payload
+        assert crystal.managed_spell_options["managed_spell_baseline_idle"] == 4
+        assert crystal.managed_spell_options["managed_spell_stretch_percent"] is None
+    finally:
+        crystal.cleanup()
+
+
+def test_a_managed_payload_without_retention_settings_is_unchanged() -> None:
+    """A queue binding records none of the five keys, as before record 5.1.0."""
+    crystal = _crystallizer().create_spell_crystal(_managed_dummy())
+    try:
+        payload = crystal.describe()
+        assert not any(key in payload for key in RETENTION_KEYS)
+    finally:
+        crystal.cleanup()
+
+
+def test_managed_bind_options_replays_recorded_retention_settings() -> None:
+    """The replay passes each recorded setting under its bind name and None for one the payload does not hold."""
+    options = SpellCrystal.managed_bind_options({
+        "managed_spell_mode": "elastic", "managed_spell_limit": 64, "managed_spell_timeout_seconds": None,
+        "managed_spell_reset_methods": [], "managed_spell_baseline_idle": 4, "managed_spell_settle_time_seconds": 30.0,
+    })
+    assert options["managed_spell_baseline_idle"] == 4
+    assert options["managed_spell_settle_time_seconds"] == 30.0
+    assert options["managed_spell_stretch_percent"] is None
+    assert options["managed_spell_decay_percent_per_interval"] is None
+    assert options["managed_spell_decay_interval_seconds"] is None

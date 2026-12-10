@@ -169,7 +169,7 @@ def test_disposal_evicts_the_membership_snapshot():
     Purpose:
         Verify true removal takes the index twin with the spell.
     Contract:
-        cleanup_and_remove_spell evicts custody AND the membership
+        cleanup_spell evicts custody AND the membership
         snapshot; the checkpoint captures the index tombstone.
     Returns:
         None.
@@ -178,7 +178,7 @@ def test_disposal_evicts_the_membership_snapshot():
     """
     crystallizer, book, _conduit, spell_id = _recorded_world()
     crystallizer.create_checkpoint()
-    book.cleanup_and_remove_spell(spell_id)
+    book.cleanup_spell(spell=book.find_spell_by_spell_id(spell_id))
     summary = crystallizer.describe_profile()
     assert summary["spell_index_count"] == 0
     assert summary["spell_crystal_count"] == 0

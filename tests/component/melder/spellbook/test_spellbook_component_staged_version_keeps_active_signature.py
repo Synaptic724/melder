@@ -9,7 +9,8 @@ and released the frame's claim on that key by key, whoever held them. A parked v
 active version it was staged beside, so the active version lost its claim and its route while it still served:
 a meld by address raised KeyError, `find_spell_index` raised, and another Book could bind the signature. The seam
 now drops the route only when it routes the key to the destroyed index and releases only the claim the departing
-version holds (by spell_id), as `cleanup_and_remove_spell` already did.
+version holds (by spell_id), as the retirement of an active version already did (`cleanup_and_remove_spell`, the
+private `_cleanup_and_remove_spell` since 0.2.8318, which ends its lineage through the same seam).
 
 Since 2026-10-25 (STORY-2026-10-17-notch_moves_signature_by_incoming_key_only) every version of an index is bound the
 way its first version was, so a version is staged only under its index's key: staging under another key - another

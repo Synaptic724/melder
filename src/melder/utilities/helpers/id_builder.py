@@ -1,3 +1,4 @@
+from typing import Optional
 from melder.utilities.helpers.ulid_factory import new_ulid
 
 
@@ -88,7 +89,7 @@ class IDBuilder:
     # ---------------------------------------------------------------------
 
     @staticmethod
-    def compose(base_obj: object, new_obj: object | None = None) -> str:
+    def compose(base_obj: object, new_obj: Optional[object] = None) -> str:
         """
         Compose a lineage ID from one or two objects.
 

@@ -1,5 +1,5 @@
 import threading
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Optional
 
 from melder.utilities.general_base.cleanable import Cleanable
 
@@ -63,7 +63,7 @@ class CompilerPhase11(Cleanable):
               that skip plan phases.
         """
         super().__init__()
-        self._codegen_creation_system: "CodegenCreationSystem | None" = None
+        self._codegen_creation_system: "Optional[CodegenCreationSystem]" = None
 
     def cleanup(self) -> None:
         """

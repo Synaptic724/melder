@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-11-08T20:11:28Z
+- Updated: 2026-12-06T15:01:03Z
 
 ## Scope and Intent
 This document describes the tests architecture (C4) for `tests/` and how it
@@ -296,7 +296,8 @@ The test tree broadly mirrors the production tree:
   `github_workflows` (the CI scripts, loaded by path through their own conftest),
   `llm_support` (the whole-repository text-bundle builder) and
   `architecture_and_design` (the architecture-docs tool; since 2026-11-08 also the two lifetime design pages,
-  checked against `melder`'s live `Existence` enum, which that one test imports without booting a world)
+  checked against `melder`'s live `Existence` enum, which that one test imports without booting a world;
+  since 0.2.8323 src/melder's three typing rules, read with `ast` and `tokenize`)
 - `tests/experimentation/` holds 33 `test_*.py` experiment and probe modules beside
   the synthetic-module benches; a local `pytest` collects them, CI does not
 - `tests/experiments/cprofile_testing/` holds opt-in crystallizer and
@@ -563,11 +564,12 @@ The most important recent integration addition is the dedicated
   one module. Since the Rift gate (0.2.8301) the module's removal tests also patch the removal's gate close and its
   teardown (`_announce_the_removal_closing_the_gate`, `_count_the_threads_inside_at_teardown`) to assert that the
   removal waited for the agent and that the teardown found no thread inside.
-  EVIDENCE (remapped 2026-11-09 at 0.2.8301; they read 1-17, 78-206, 277-393 and 663-852):
+  EVIDENCE (remapped 2026-11-09 at 0.2.8301; they read 1-17, 78-206, 277-393 and 663-852; the last remapped again
+  2026-11-22, GitHub #339, from 732-968):
   - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:1-21
   - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:83-211
   - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:282-462
-  - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:732-968
+  - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:735-971
 - That a call WAITS is proven by one bounded observation window, the only timed check of the Rift gate modules
   (GitHub #274, step 3, 0.2.8301): the gate-drain component module holds an agent inside a Rift call at a named
   point (`_Hold`), starts the removal or the cleanup, and gives it `_Handshake.OBSERVATION_SECONDS` (0.5 s) to
@@ -672,19 +674,22 @@ Direct evidence used in this pass:
 - direct filesystem inventory over `tests/`
 
 Current Python test inventory from direct filesystem count:
-- `unit/`: 558 `.py` files, 555 of them `test_*.py` (557 and 554 on 2026-11-08, 465 on 2026-09-26, 334 on
-  2026-06-13)
-- `component/`: 182 `.py` files, 180 of them `test_*.py` (181 and 179 on 2026-11-08 at 0.2.8292, 178 and 177
-  earlier that day, 143, 81)
-- `integration/`: 196 `.py` files, 189 of them `test_*.py` (149, 88)
+- `unit/`: 570 `.py` files, 567 of them `test_*.py` (569 and 566 at 0.2.8324, 568 and 565 at 0.2.8323, 558 and 555
+  at 0.2.8301, 557 and 554 on 2026-11-08, 465 on 2026-09-26, 334 on 2026-06-13)
+- `component/`: 191 `.py` files, 189 of them `test_*.py` (189 and 187 at 0.2.8324, 188 and 186 at 0.2.8323, 182 and
+  180 at 0.2.8301, 181 and 179 on 2026-11-08 at 0.2.8292, 178 and 177 earlier that day, 143, 81)
+- `integration/`: 199 `.py` files, 192 of them `test_*.py` (196 and 189 on 2026-11-08, 149, 88)
 - `mocks/`: 44 `.py` files (44, 42)
 - `experimentation/`: 204 `.py` files, 33 of them `test_*.py` (196 on 2026-09-26)
 Recounted 2026-11-08 with `find tests/<tier> -name '*.py'` (pycache excluded), every module on disk counted,
 the day's three untracked test modules among them, then again at 0.2.8289 with the untracked Rift race module,
 at 0.2.8292 with the untracked Rift agents-and-teardown module, and on 2026-11-09 at 0.2.8301 with the two untracked
-Rift gate modules (one unit, one component; mocks 44 and experimentation 204 unchanged); the three tiers' 924
-`test_*.py` modules (922 before those two, 921 before the agents-and-teardown module, 920 before the race module,
-880 on 2026-11-01) are the count `tests_components` states.
+Rift gate modules (one unit, one component; mocks 44 and experimentation 204 unchanged), and on 2026-12-06 at
+0.2.8323 with the source-rules module, at 0.2.8324 with the two spell-ID collision modules and at 0.2.8325 with the
+three `ensure_bound` modules (mocks 44 and experimentation 204 unchanged); the three tiers' 948 `test_*.py` modules
+(945 at 0.2.8324, 943 at 0.2.8323, 924 at 0.2.8301, 922
+before those two, 921 before the agents-and-teardown module, 920 before
+the race module, 880 on 2026-11-01) are the count `tests_components` states.
 
 ## Core Responsibilities
 - Unit tests validate class- and method-level runtime contracts.
@@ -873,9 +878,9 @@ Rift gate modules (one unit, one component; mocks 44 and experimentation 204 unc
   verified_at: 2026-11-02T12:02:57Z
 - path: `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_state_strenum_657.py`
   start_line: 1
-  end_line: 75
-  loc: 75
-  verified_at: 2026-11-02T12:02:57Z
+  end_line: 85
+  loc: 85
+  verified_at: 2026-11-23T10:55:43Z
 - path: `tests/unit/melder/aether/dev_ops/change_control_manager/test_devops_transaction_type_strenum_657.py`
   start_line: 1
   end_line: 214
@@ -1136,9 +1141,9 @@ constituent files.
   verified_at: 2026-09-26T21:51:55Z
 - path: `tests/unit/melder/aether/test_nexus.py`
   start_line: 1
-  end_line: 6381
-  loc: 6381
-  verified_at: 2026-11-09T11:20:47Z
+  end_line: 6420
+  loc: 6420
+  verified_at: 2026-11-22T16:11:43Z
 - path: `tests/unit/melder/aether/test_rift_runtime_contracts.py`
   start_line: 1
   end_line: 458
@@ -1386,6 +1391,7 @@ graph TD
 - `tests/unit/melder/utilities/test_caching_system_refused_save.py`
 - `tests/integration/melder/conduit/test_conduit_integration_windows_held_cache_bundle.py`
 - `tests/unit/architecture_and_design/test_lifetime_pages_name_every_existence_member.py`
+- `tests/unit/architecture_and_design/test_source_follows_the_code_rules.py`
 - `src/melder/aether/aetheric_frame/aetheric_frame_configuration.py` (`resolve_conjure_cache_root_path`)
 - the next 19 files read whole (2026-11-08), and an AST scan of the suite's fixtures for an Aether reset after
   `yield` with no `Aether()` after it
@@ -1429,6 +1435,20 @@ graph TD
 - `src/melder/nexus/rift/rift_gate/rift_gate.py`
 
 ## Context / Handoff Summary
+2026-12-06 bind or find in one step (0.2.8325; GitHub #358; patch ensure_bound_2026_12_06): the inventory follows the
+three new modules - unit 570 `.py`, 567 of them `test_*.py`; component 191, 189; integration 199, 192 - the three
+tiers' 948 test modules.
+
+2026-12-06 a spell-ID collision has a type (0.2.8324; GitHub #356; patch spell_id_collision_error_2026_12_06): the
+inventory follows the two new modules - unit 569 `.py`, 566 of them `test_*.py`; component 189, 187; integration 199,
+192 - the three tiers' 945 test modules.
+
+2026-12-06 Melder's annotations spell unions with Optional and Union (0.2.8323; GitHub #357; patch
+union_annotation_sweep_2026_12_06): the `architecture_and_design` tree also checks src/melder's three typing rules
+(`test_source_follows_the_code_rules.py`, read with `ast` and `tokenize`, nothing imported), and the inventory is
+recounted from disk - unit 568 `.py`, 565 of them `test_*.py`; component 188, 186; integration 199, 192 - the three
+tiers' 943 test modules (924 at 0.2.8301, the last count this document recorded).
+
 2026-11-09 the Rift gate (no notch from this pass; documentation only; GitHub #274 step 3, 0.2.8301): one invariant
 joins the operational invariants - that a call WAITS is proven by one bounded observation window, the only timed
 check of the Rift gate modules: the gate-drain component module holds an agent inside a Rift call at a named point,

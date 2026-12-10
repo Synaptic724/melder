@@ -175,8 +175,8 @@ class Crystallizer(Cleanable):
     def __init__(
             self,
             *,
-            aether: Aether | None = None,
-            configuration: CrystallizerConfiguration | None = None,
+            aether: Optional[Aether] = None,
+            configuration: Optional[CrystallizerConfiguration] = None,
     ) -> None:
         """
         Initialize the singleton crystallizer root.
@@ -234,8 +234,8 @@ class Crystallizer(Cleanable):
         try:
             super().__init__()
             self._id: str = IDBuilder.create_id()
-            self._aether: Aether | None = aether
-            self._configuration: CrystallizerConfiguration | None = None
+            self._aether: Optional[Aether] = aether
+            self._configuration: Optional[CrystallizerConfiguration] = None
             self._configured: bool = False
             self._activated: bool = False
             self._persistence_system: PersistenceSystem = PersistenceSystem()
@@ -481,7 +481,7 @@ class Crystallizer(Cleanable):
         return self.activated
 
     @property
-    def configuration(self) -> CrystallizerConfiguration | None:
+    def configuration(self) -> Optional[CrystallizerConfiguration]:
         """
         Return the installed configuration, if any.
 
@@ -604,7 +604,7 @@ class Crystallizer(Cleanable):
 
     def activate(
             self,
-            configuration: CrystallizerConfiguration | None = None,
+            configuration: Optional[CrystallizerConfiguration] = None,
     ) -> None:
         """
         Activate the crystallizer root using one activated configuration.
@@ -693,7 +693,7 @@ class Crystallizer(Cleanable):
         ):
             self._aether.configuration.emit_configured_twin_when_recording()
 
-    def _emit_policy_twin(self, profile_name: str | None = None) -> None:
+    def _emit_policy_twin(self, profile_name: Optional[str] = None) -> None:
         """
         Internal emission seam
 
@@ -875,7 +875,7 @@ class Crystallizer(Cleanable):
             spell_id, frame_name=frame_name
         )
 
-    def describe_mutation_research_record(self) -> dict[str, object] | None:
+    def describe_mutation_research_record(self) -> Optional[dict[str, object]]:
         """
         Return the recorded MutationResearch twin payload (active profile).
 
@@ -910,8 +910,8 @@ class Crystallizer(Cleanable):
 
     def analyze_impact(
             self,
-            module_name: str | None = None,
-            spell_id: str | None = None,
+            module_name: Optional[str] = None,
+            spell_id: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Answer blast-radius questions over the recorded custody surface.
@@ -1011,7 +1011,7 @@ class Crystallizer(Cleanable):
             graft_record: dict[str, object],
             host_spellbook: Any,
             skip_resident: bool = False,
-            merge_into_index: Any | None = None,
+            merge_into_index: Optional[Any] = None,
             adopt_recorded_selection: bool = False,
     ) -> dict[str, object]:
         """
@@ -1130,8 +1130,10 @@ class Crystallizer(Cleanable):
         Evict one removed spell's custody from the record.
 
         Purpose:
-            Called by the spellbook's true-removal seam
-            (cleanup_and_remove_spell). Custody leaves both record locations
+            Called by the spellbook's true-removal seams (the spell-cleanup
+            route's `_cleanup_and_remove_spell` for an active version and
+            `_dispose_spell` for a parked one; the public
+            `cleanup_and_remove_spell` until 0.2.8318). Custody leaves both record locations
             so restore never rebuilds a shed spell. The module world is NOT
             touched here: the spell's own cleanup path owns its teardown.
 
@@ -1673,7 +1675,7 @@ class Crystallizer(Cleanable):
     def create_spell_crystal(
             self,
             spell: Spell,
-            spellbook_id: str | None = None,
+            spellbook_id: Optional[str] = None,
     ) -> SpellCrystal:
         """
         Build one `SpellCrystal` using the installed crystallizer policy.
@@ -1812,7 +1814,7 @@ class Crystallizer(Cleanable):
         self._require_activated()
         self._persistence_system.set_active_profile(profile_name)
 
-    def describe_profile(self, profile_name: str | None = None) -> dict[str, object]:
+    def describe_profile(self, profile_name: Optional[str] = None) -> dict[str, object]:
         """
         Return a detached structural summary of one persistence profile.
 
@@ -1941,8 +1943,8 @@ class Crystallizer(Cleanable):
 
     def create_checkpoint(
             self,
-            profile_name: str | None = None,
-            description: str | None = None,
+            profile_name: Optional[str] = None,
+            description: Optional[str] = None,
     ) -> str:
         """
         Snapshot one persistence profile and return the checkpoint's ULID id.
@@ -2107,7 +2109,7 @@ class Crystallizer(Cleanable):
         self._require_activated()
         return self._persistence_system.checkpoint_replay_data(checkpoint_id)
 
-    def flush_checkpoint(self, checkpoint_id: str | None = None) -> list[str]:
+    def flush_checkpoint(self, checkpoint_id: Optional[str] = None) -> list[str]:
         """
         Flush sealed checkpoint(s) into the local crystallizer cache.
 
@@ -2211,7 +2213,7 @@ class Crystallizer(Cleanable):
 
     def verify_checkpoint_chain(
             self,
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Report one profile's checkpoint-chain fold-safety (read-only).
@@ -2293,9 +2295,9 @@ class Crystallizer(Cleanable):
     def save_formation(
             self,
             formation_name: str,
-            conduit_id: str | None = None,
-            frame_name: str | None = None,
-            profile_name: str | None = None,
+            conduit_id: Optional[str] = None,
+            frame_name: Optional[str] = None,
+            profile_name: Optional[str] = None,
             description: str = "",
     ) -> str:
         """
@@ -2349,8 +2351,8 @@ class Crystallizer(Cleanable):
     def restore_formation(
             self,
             formation_name: str,
-            profile_name: str | None = None,
-            target_frame_name: str | None = None,
+            profile_name: Optional[str] = None,
+            target_frame_name: Optional[str] = None,
             skip_existing: bool = False,
     ) -> dict[str, object]:
         """
@@ -2424,7 +2426,7 @@ class Crystallizer(Cleanable):
 
     def list_formations(
             self,
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
     ) -> list[str]:
         """
         Return the targeted profile's stored formation names.
@@ -2456,7 +2458,7 @@ class Crystallizer(Cleanable):
     def analyze_formation(
             self,
             formation_name: str,
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Pre-flight one stored formation's bootload viability.
@@ -2664,7 +2666,7 @@ class Crystallizer(Cleanable):
 
     def reload_formations_from_external(
             self,
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Download and store EVERY remote formation of one profile.
@@ -2712,8 +2714,8 @@ class Crystallizer(Cleanable):
 
     def apply_external_retention(
             self,
-            profile_name: str | None = None,
-            max_checkpoints: int | None = None,
+            profile_name: Optional[str] = None,
+            max_checkpoints: Optional[int] = None,
     ) -> list[str]:
         """
         Trim the remote checkpoint history to one retention cap.
@@ -2807,7 +2809,7 @@ class Crystallizer(Cleanable):
     def delete_formation(
             self,
             formation_name: str,
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
             include_remote: bool = False,
     ) -> dict[str, object]:
         """
@@ -2856,7 +2858,7 @@ class Crystallizer(Cleanable):
     def store_index_graft_external(
             self,
             graft_record: dict[str, object],
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
     ) -> str:
         """
         Ship one captured spell-index graft through the generic mesh.
@@ -2939,7 +2941,7 @@ class Crystallizer(Cleanable):
 
     def list_index_grafts_external(
             self,
-            profile_name: str | None = None,
+            profile_name: Optional[str] = None,
     ) -> list[str]:
         """
         List one profile's stored graft ids through the generic lane.

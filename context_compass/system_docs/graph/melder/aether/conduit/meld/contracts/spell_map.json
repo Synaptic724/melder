@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/meld/contracts/spell_map.py",
- "source_sha256": "a5383a395a66ed52134372d15eb207f8692b7e5b2d49cbcae41b57d660dcea64",
+ "source_sha256": "0b9cfab44174cd3d58d5e77815805e4389a72b7d92be45885ab90bbdace9dc9e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.meld.contracts.spell_map": {
@@ -43,7 +43,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "ee4726e7dee82c34a9efb72fce4d7c53e53d502327d6a1f59314f5f2b2f74e65",
+   "span_sha256": "7f64c878561dffa078ab4691373e71d6a93a5be9b93ec127a808ae0bbda66f1c",
    "role": "Declarative local DI descriptor.",
    "responsibilities": [
     "describes normal spellbook-local DI identity and optional override payload",
@@ -63,7 +63,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "ee4726e7dee82c34a9efb72fce4d7c53e53d502327d6a1f59314f5f2b2f74e65"
+   "semantics_authored_against": "7f64c878561dffa078ab4691373e71d6a93a5be9b93ec127a808ae0bbda66f1c"
   }
  },
  "edges_out": [

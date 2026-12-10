@@ -92,6 +92,57 @@ def test_embargo_manager_open_and_extend_validate_required_arguments() -> None:
         manager.extend_embargoes(owner_request_id="", scope_keys=["scope-a"], reason_tag="bind")
 
 
+def test_extend_embargoes_refuses_a_key_another_request_holds_and_records_nothing() -> None:
+    """
+    Purpose:
+        A late claim never shares an exclusive key (0.2.8327, GitHub #361): when another request holds any of the
+        new keys, the whole extension is refused before anything is recorded.
+    Contract:
+        - RuntimeError names the held key.
+        - The free key in the same refused call stays unclaimed.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the extension records a key or does not raise.
+    """
+    manager = ChangeControlEmbargoManager()
+    manager.open_embargo(scope_keys=["binding:frame:held"], reason_tag="bind", owner_request_id="tx-1")
+
+    with pytest.raises(RuntimeError, match="binding:frame:held"):
+        manager.extend_embargoes(
+            owner_request_id="tx-2",
+            scope_keys=["binding:frame:free", "binding:frame:held"],
+            reason_tag="bind",
+        )
+    assert manager.find_embargoes(["binding:frame:free"]) == ()
+
+
+def test_extend_embargoes_accepts_the_requests_own_keys_and_free_keys() -> None:
+    """
+    Purpose:
+        A request widening into keys it already holds, or into keys nobody holds, is recorded as before.
+    Contract:
+        - Its own held key is skipped; the free key is recorded; after the first holder releases, a key it held
+          can be claimed late by another request.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If an accepted extension raises or records nothing.
+    """
+    manager = ChangeControlEmbargoManager()
+    manager.open_embargo(scope_keys=["binding:frame:own"], reason_tag="bind", owner_request_id="tx-1")
+
+    manager.extend_embargoes(
+        owner_request_id="tx-1",
+        scope_keys=["binding:frame:own", "binding:frame:free"],
+        reason_tag="bind",
+    )
+    assert manager.find_embargoes(["binding:frame:free"]) == ("binding:frame:free",)
+    manager.release_owner("tx-1")
+    manager.extend_embargoes(owner_request_id="tx-2", scope_keys=["binding:frame:own"], reason_tag="bind")
+    assert manager.find_embargoes(["binding:frame:own"]) == ("binding:frame:own",)
+
+
 def test_embargo_manager_close_embargo_preserves_other_owner_records() -> None:
     """
     Purpose:

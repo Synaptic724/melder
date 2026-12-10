@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import (
     Any,
     ClassVar,
+    Optional,
     Union,
     get_args,
     get_origin,
@@ -275,10 +276,10 @@ class ProtocolCrafter(Cleanable):
 
     def craft_protocol_module_code_from_source_file(
             self,
-            source_file_path: str | Path,
+            source_file_path: Union[str, Path],
             class_name: str,
             *,
-            protocol_name: str | None = None,
+            protocol_name: Optional[str] = None,
     ) -> str:
         """
         Build one complete protocol-module string from a source file and class.
@@ -326,11 +327,11 @@ class ProtocolCrafter(Cleanable):
 
     def write_protocol_module_from_source_file(
             self,
-            source_file_path: str | Path,
+            source_file_path: Union[str, Path],
             class_name: str,
-            output_directory: str | Path,
+            output_directory: Union[str, Path],
             *,
-            protocol_name: str | None = None,
+            protocol_name: Optional[str] = None,
     ) -> Path:
         """
         Write one generated protocol module into a chosen directory.
@@ -382,7 +383,7 @@ class ProtocolCrafter(Cleanable):
 
     def craft_joined_protocol_module_code(
             self,
-            targets: Sequence[tuple[str | Path, str]],
+            targets: Sequence[tuple[Union[str, Path], str]],
             protocol_name: str,
     ) -> str:
         """
@@ -431,9 +432,9 @@ class ProtocolCrafter(Cleanable):
 
     def write_joined_protocol_module(
             self,
-            targets: Sequence[tuple[str | Path, str]],
+            targets: Sequence[tuple[Union[str, Path], str]],
             protocol_name: str,
-            output_directory: str | Path,
+            output_directory: Union[str, Path],
     ) -> Path:
         """
         Write one joined protocol module into a chosen directory.
@@ -480,7 +481,7 @@ class ProtocolCrafter(Cleanable):
 
     def add_protocol_to_interface_file(
             self,
-            interface_file_path: str | Path,
+            interface_file_path: Union[str, Path],
             protocol_code: str,
     ) -> str:
         """
@@ -528,7 +529,7 @@ class ProtocolCrafter(Cleanable):
 
     def remove_protocol_from_interface_file(
             self,
-            interface_file_path: str | Path,
+            interface_file_path: Union[str, Path],
             protocol_name: str,
     ) -> str:
         """
@@ -557,7 +558,7 @@ class ProtocolCrafter(Cleanable):
             path.write_text(updated_text, encoding="utf-8")
             return updated_text
 
-    def _normalize_target(self, target: object) -> tuple[type, object | None]:
+    def _normalize_target(self, target: object) -> tuple[type, Optional[object]]:
         """
         Normalize one protocol-crafting target into class and optional instance state.
 
@@ -582,7 +583,7 @@ class ProtocolCrafter(Cleanable):
     def _collect_attributes(
             self,
             target_class: type,
-            target_instance: object | None,
+            target_instance: Optional[object],
             *,
             include_inheritance: bool,
     ) -> dict[str, str]:
@@ -950,7 +951,7 @@ class ProtocolCrafter(Cleanable):
     def _unwrap_method_candidate(
             self,
             value: object,
-    ) -> Callable[..., Any] | None:
+    ) -> Optional[Callable[..., Any]]:
         """
         Return the underlying function for one method-like class member.
 
@@ -973,7 +974,7 @@ class ProtocolCrafter(Cleanable):
 
     def _build_docstring_lines(
             self,
-            docstring_text: str | None,
+            docstring_text: Optional[str],
             *,
             fallback: str,
             indent: str,
@@ -1045,7 +1046,7 @@ class ProtocolCrafter(Cleanable):
 
     def _load_joined_source_models(
             self,
-            targets: Sequence[tuple[str | Path, str]],
+            targets: Sequence[tuple[Union[str, Path], str]],
     ) -> list[tuple[Path, str, ast.ClassDef]]:
         """
         Resolve multiple `(file, class)` targets into parsed class nodes.
@@ -1104,7 +1105,7 @@ class ProtocolCrafter(Cleanable):
             class_node: ast.ClassDef,
             class_name: str,
             protocol_name: str,
-    ) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
+    ) -> list[Union[ast.FunctionDef, ast.AsyncFunctionDef]]:
         """
         Build public protocol methods from one source class.
 
@@ -1120,7 +1121,7 @@ class ProtocolCrafter(Cleanable):
             List[Union[ast.FunctionDef, ast.AsyncFunctionDef]]:
                 Protocol method nodes.
         """
-        method_nodes: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
+        method_nodes: list[Union[ast.FunctionDef, ast.AsyncFunctionDef]] = []
         for function_node in self._collect_public_source_methods(class_node):
             method_nodes.append(
                 self._build_protocol_method_from_source(
@@ -1193,7 +1194,7 @@ class ProtocolCrafter(Cleanable):
     def _collect_public_source_methods(
             self,
             class_node: ast.ClassDef,
-    ) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
+    ) -> list[Union[ast.FunctionDef, ast.AsyncFunctionDef]]:
         """
         Collect public source methods suitable for protocol generation.
 
@@ -1205,7 +1206,7 @@ class ProtocolCrafter(Cleanable):
             List[Union[ast.FunctionDef, ast.AsyncFunctionDef]]:
                 Public method definitions in source order.
         """
-        method_nodes: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
+        method_nodes: list[Union[ast.FunctionDef, ast.AsyncFunctionDef]] = []
         for statement in class_node.body:
             if not isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
@@ -1272,7 +1273,7 @@ class ProtocolCrafter(Cleanable):
             self,
             source_models: Sequence[tuple[Path, str, ast.ClassDef]],
             protocol_name: str,
-    ) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
+    ) -> list[Union[ast.FunctionDef, ast.AsyncFunctionDef]]:
         """
         Build the shared method surface across multiple classes.
 
@@ -1290,12 +1291,12 @@ class ProtocolCrafter(Cleanable):
             return []
         placeholder_name = "__SELF_PROTOCOL__"
         method_maps: list[
-            dict[str, tuple[str, str, str | None, ast.FunctionDef | ast.AsyncFunctionDef]]
+            dict[str, tuple[str, str, Optional[str], Union[ast.FunctionDef, ast.AsyncFunctionDef]]]
         ] = []
         for _, class_name, class_node in source_models:
             method_map: dict[
                 str,
-                tuple[str, str, str | None, ast.FunctionDef | ast.AsyncFunctionDef]
+                tuple[str, str, Optional[str], Union[ast.FunctionDef, ast.AsyncFunctionDef]]
             ] = {}
             for function_node in self._collect_public_source_methods(class_node):
                 method_map[function_node.name] = (
@@ -1312,7 +1313,7 @@ class ProtocolCrafter(Cleanable):
         common_names = set(method_maps[0].keys())
         for method_map in method_maps[1:]:
             common_names &= set(method_map.keys())
-        method_nodes: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
+        method_nodes: list[Union[ast.FunctionDef, ast.AsyncFunctionDef]] = []
         for method_name in sorted(common_names):
             first_key, first_class_name, first_docstring, first_function_node = method_maps[0][method_name]
             if all(
@@ -1342,7 +1343,7 @@ class ProtocolCrafter(Cleanable):
             class_name: str,
             protocol_name: str,
             *,
-            override_docstring: str | None = None,
+            override_docstring: Optional[str] = None,
     ) -> FunctionNode:
         """
         Build one protocol method node from one source function node.
@@ -1484,7 +1485,7 @@ class ProtocolCrafter(Cleanable):
     def _render_source_parameter_text(
             self,
             parameter: ast.arg,
-            default_node: ast.expr | None,
+            default_node: Optional[ast.expr],
             class_name: str,
             self_protocol_name: str,
             *,
@@ -1616,7 +1617,7 @@ class ProtocolCrafter(Cleanable):
     def _find_source_init_method(
             self,
             class_node: ast.ClassDef,
-    ) -> ast.FunctionDef | None:
+    ) -> Optional[ast.FunctionDef]:
         """
         Return the source `__init__` method when present.
 
@@ -1700,7 +1701,7 @@ class ProtocolCrafter(Cleanable):
         return self._infer_source_attribute_annotation_text(value_node)
 
     @staticmethod
-    def _get_public_self_attribute_target(target: ast.expr) -> ast.Attribute | None:
+    def _get_public_self_attribute_target(target: ast.expr) -> Optional[ast.Attribute]:
         """
         Return one public `self.<name>` assignment target when present.
 
@@ -1725,7 +1726,7 @@ class ProtocolCrafter(Cleanable):
 
     def _render_source_annotation_text(
             self,
-            annotation_node: ast.expr | None,
+            annotation_node: Optional[ast.expr],
             class_name: str,
             self_protocol_name: str,
     ) -> str:
@@ -1958,7 +1959,7 @@ class ProtocolCrafter(Cleanable):
 
     def _build_source_method_key(
             self,
-            function_node: ast.FunctionDef | ast.AsyncFunctionDef,
+            function_node: Union[ast.FunctionDef, ast.AsyncFunctionDef],
             class_name: str,
             self_protocol_name: str,
     ) -> str:
@@ -1992,7 +1993,7 @@ class ProtocolCrafter(Cleanable):
             protocol_name: str,
             class_docstring: str,
             attribute_nodes: Sequence[ast.AnnAssign],
-            method_nodes: Sequence[ast.FunctionDef | ast.AsyncFunctionDef],
+            method_nodes: Sequence[Union[ast.FunctionDef, ast.AsyncFunctionDef]],
     ) -> ast.Module:
         """
         Assemble one full protocol module AST.
@@ -2186,7 +2187,7 @@ class ProtocolCrafter(Cleanable):
 
     def _render_protocol_method_lines(
             self,
-            method_node: ast.FunctionDef | ast.AsyncFunctionDef,
+            method_node: Union[ast.FunctionDef, ast.AsyncFunctionDef],
             *,
             indent: str,
     ) -> list[str]:
@@ -2231,7 +2232,7 @@ class ProtocolCrafter(Cleanable):
 
     def _render_ast_function_signature_text(
             self,
-            function_node: ast.FunctionDef | ast.AsyncFunctionDef,
+            function_node: Union[ast.FunctionDef, ast.AsyncFunctionDef],
     ) -> str:
         """
         Render one generated function signature from its AST node.
@@ -2286,7 +2287,7 @@ class ProtocolCrafter(Cleanable):
     def _render_ast_parameter_text(
             self,
             parameter: ast.arg,
-            default_node: ast.expr | None,
+            default_node: Optional[ast.expr],
             *,
             prefix: str = "",
     ) -> str:
@@ -2411,7 +2412,7 @@ class ProtocolCrafter(Cleanable):
     def _write_protocol_module_text(
             self,
             module_text: str,
-            output_directory: str | Path,
+            output_directory: Union[str, Path],
             protocol_name: str,
     ) -> Path:
         """
@@ -2451,7 +2452,7 @@ class ProtocolCrafter(Cleanable):
 
     def _extract_supported_decorator_names(
             self,
-            function_node: ast.FunctionDef | ast.AsyncFunctionDef,
+            function_node: Union[ast.FunctionDef, ast.AsyncFunctionDef],
     ) -> list[str]:
         """
         Return supported decorator names for protocol method generation.
@@ -2478,7 +2479,7 @@ class ProtocolCrafter(Cleanable):
 
     def _build_supported_decorator_lines(
             self,
-            function_node: ast.FunctionDef | ast.AsyncFunctionDef,
+            function_node: Union[ast.FunctionDef, ast.AsyncFunctionDef],
     ) -> list[str]:
         """
         Render supported decorators into source lines for one protocol method.
@@ -2497,7 +2498,7 @@ class ProtocolCrafter(Cleanable):
 
     def _should_skip_source_method(
             self,
-            function_node: ast.FunctionDef | ast.AsyncFunctionDef,
+            function_node: Union[ast.FunctionDef, ast.AsyncFunctionDef],
     ) -> bool:
         """
         Return whether one source method should be skipped for protocol output.

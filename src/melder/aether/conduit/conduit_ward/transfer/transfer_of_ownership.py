@@ -1004,13 +1004,22 @@ class TransferOfOwnership(Cleanable):
         self.check_cleaned()
         spell_id = spell_obj.spell_index.selected_spell_id
         with SafeGuard(tgt_book._lock, src_book._lock):
+            # The spell_id's registry entry and owned id go back to the source (0.2.8327, GitHub #361); the entry
+            # moves only while the target holds it, so a rollback of a flip that failed before its move changes none.
+            if tgt_book._spell_id_registry.owner_of(spell_id) is tgt_book:
+                tgt_book._spell_id_registry.move(spell_id, tgt_book, src_book)
+                tgt_book._spell_ids.discard(spell_id)
+                src_book._spell_ids.add(spell_id)
+            # `_spell_indexes_by_id` mirrors each Book's `_spells` keys (a meld by spell_index_id reads it).
             tgt_book._spells.pop(spell_obj.spell_index, None)
+            tgt_book._spell_indexes_by_id.pop(spell_obj.spell_index.id, None)
             tgt_book._lookup_spells.pop(spell_obj._key, None)
             if tgt_book._spells_by_id is not None:
                 tgt_book._spells_by_id.pop(spell_id, None)
             if tgt_book._spell_id_pool is not None:
                 tgt_book._spell_id_pool.pop(spell_id, None)
             src_book._spells[spell_obj.spell_index] = spell_obj
+            src_book._spell_indexes_by_id[spell_obj.spell_index.id] = spell_obj.spell_index
             src_book._lookup_spells[spell_obj._key] = spell_obj.spell_index
             if src_book._spells_by_id is not None:
                 existing = src_book._spells_by_id.get(spell_id)
@@ -1440,7 +1449,10 @@ class TransferOfOwnership(Cleanable):
         move:
 
         - frame-level Aether registry membership for the `SpellIndex`
-        - spellbook-local ownership maps and SpellIndex/risk registrations
+        - spellbook-local ownership maps and SpellIndex/risk registrations,
+          the active member's spell-id registry entry and owned id among them
+          (moved to the target before the source gives the id up, 0.2.8327,
+          GitHub #361)
 
         If any sub-step fails, the caller treats the whole ownership flip as
         failed and runs the accumulated rollback stack to rebuild one coherent
@@ -1497,8 +1509,17 @@ class TransferOfOwnership(Cleanable):
             with SafeGuard(src_book._lock, tgt_book._lock):
                 src_had = spell_obj.spell_index in src_book._spells
                 tgt_had = spell_obj.spell_index in tgt_book._spells
+                # `_spell_indexes_by_id` mirrors each Book's `_spells` keys (a meld by spell_index_id reads it).
                 if src_had:
+                    # The spell_id's registry entry moves to the target first (0.2.8327, GitHub #361): it stays
+                    # registered the whole time, so no third Book can claim it between the two owners, and the
+                    # source's `_unregister_owned_spell_id` below finds another holder and releases nothing. A move
+                    # the source does not hold raises here, before anything else changed. The id joins the target's
+                    # owned-id set with it (until 0.2.8327 the target's set never received the active member's id).
+                    src_book._spell_id_registry.move(spell_id, src_book, tgt_book)
+                    tgt_book._spell_ids.add(spell_id)
                     src_book._spells.pop(spell_obj.spell_index, None)
+                    src_book._spell_indexes_by_id.pop(spell_obj.spell_index.id, None)
                     src_book._lookup_spells.pop(spell_obj._key, None)
                     src_book._unregister_owned_spell_id(spell_id, spell_obj)
                     src_states.unregister_index(spell_obj.spell_index)
@@ -1507,6 +1528,7 @@ class TransferOfOwnership(Cleanable):
                     )
                 if not tgt_had:
                     tgt_book._spells[spell_obj.spell_index] = spell_obj
+                    tgt_book._spell_indexes_by_id[spell_obj.spell_index.id] = spell_obj.spell_index
                     tgt_book._lookup_spells[spell_obj._key] = spell_obj.spell_index
                 if tgt_book._spells_by_id is not None:
                     existing = tgt_book._spells_by_id.get(spell_id)
@@ -1643,10 +1665,13 @@ class TransferOfOwnership(Cleanable):
         carries every other member that is parked in the source spellbook's
         `_inactive_spells` so the whole index ends up owned by the target. Each parked
         member is moved `src._inactive_spells -> tgt._inactive_spells` (plus the
-        `_spell_ids` existence set) and has its `_spellbook` / `_spell_system_states`
-        / `_owner_conduit_id` repointed to the target. The active map, `_spell_id_pool`,
-        and risk manager are intentionally untouched -- inactive members stay off
-        resolution. A single rollback handler reverses the whole batch on failure.
+        `_spell_ids` existence set and its spell-id registry entry, which moves
+        without ever being unregistered - 0.2.8327, GitHub #361) and has its
+        `_spellbook` / `_spell_system_states` / `_owner_conduit_id` repointed to
+        the target. The active map, `_spell_id_pool`, and risk manager are
+        intentionally untouched -- inactive members stay off resolution. A single
+        rollback handler, registered before the moves, reverses the members moved
+        on failure.
 
         Then, outside the Book locks, every moved member that carries an owner
         stamp (its `_owner_creations` is set) is stamped onto the target through
@@ -1671,6 +1696,11 @@ class TransferOfOwnership(Cleanable):
         selected_id = spell_index.selected_spell_id
         target_conduit_id = self.target_conduit._id
         moved: List[Any] = []
+        # Registered before the loop, over the list the loop fills: a member whose registry move raises stops the
+        # loop, and the rollback still carries back exactly the members moved before it (an empty list is a no-op).
+        self._register_rollback(
+            partial(self._rollback_inactive_members, moved, src_book, tgt_book)
+        )
         with SafeGuard(src_book._lock, tgt_book._lock):
             for member_id in spell_index.spells_in_index():
                 if member_id == selected_id:
@@ -1678,6 +1708,9 @@ class TransferOfOwnership(Cleanable):
                 inactive_spell = src_book._inactive_spells.get(member_id)
                 if inactive_spell is None:
                     continue
+                # The member's spell_id moves in the registry with it, never left unregistered between the two
+                # owners (0.2.8327, GitHub #361); a move the source does not hold raises before this member moves.
+                src_book._spell_id_registry.move(member_id, src_book, tgt_book)
                 src_book._inactive_spells.pop(member_id, None)
                 src_book._spell_ids.discard(member_id)
                 tgt_book._inactive_spells[member_id] = inactive_spell
@@ -1686,10 +1719,6 @@ class TransferOfOwnership(Cleanable):
                 inactive_spell._spell_system_states = tgt_states
                 inactive_spell._owner_conduit_id = target_conduit_id
                 moved.append((inactive_spell, member_id))
-        if moved:
-            self._register_rollback(
-                partial(self._rollback_inactive_members, moved, src_book, tgt_book)
-            )
         # Outside the Book locks, under the conduit locks `execute` holds - where
         # the flip stamps the active member. A member never stamped (since 0.2.8248
         # only one whose stamp raised at conjure; before it, a version staged with
@@ -1719,6 +1748,9 @@ class TransferOfOwnership(Cleanable):
             source_conduit_id = self.source_conduit._id
             with SafeGuard(src_book._lock, tgt_book._lock):
                 for inactive_spell, member_id in moved:
+                    # The registry entry goes back with the member while the target holds it (GitHub #361).
+                    if tgt_book._spell_id_registry.owner_of(member_id) is tgt_book:
+                        tgt_book._spell_id_registry.move(member_id, tgt_book, src_book)
                     tgt_book._inactive_spells.pop(member_id, None)
                     tgt_book._spell_ids.discard(member_id)
                     src_book._inactive_spells[member_id] = inactive_spell

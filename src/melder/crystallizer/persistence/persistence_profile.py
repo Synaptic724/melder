@@ -414,8 +414,9 @@ class PersistenceProfile(Cleanable):
         Evict one spell's custody from the record entirely.
 
         Purpose:
-            The record-side mirror of true spell removal
-            (cleanup_and_remove_spell): custody LEAVES both locations so a
+            The record-side mirror of true spell removal (the spell-cleanup
+            route, `Spellbook.cleanup_spell`; through 0.2.8317 also the public
+            `cleanup_and_remove_spell`): custody LEAVES both locations so a
             restore never over-builds a world that shed spells.
 
         Contract:

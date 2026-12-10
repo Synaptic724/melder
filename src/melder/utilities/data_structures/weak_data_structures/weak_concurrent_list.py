@@ -1,6 +1,6 @@
 import threading
 from types import TracebackType
-from typing import Any, Callable, Optional, List, TypeVar, Generic, cast, ClassVar
+from typing import Any, Callable, Optional, List, TypeVar, Generic, cast, ClassVar, Union
 from collections.abc import Iterable, Iterator
 from functools import reduce as _reduce
 
@@ -378,7 +378,7 @@ class WeakConcurrentList(Generic[_T], Cleanable):
     # Core sequence interface
     # -------------------------------------------------------------------------
 
-    def __getitem__(self, index: int | slice) -> _T | List[_T]:
+    def __getitem__(self, index: Union[int, slice]) -> Union[_T, List[_T]]:
         """
         Get an item or a slice from the list.
 
@@ -408,7 +408,7 @@ class WeakConcurrentList(Generic[_T], Cleanable):
                 nodes = self._list[index]
                 return self._materialize_slice(nodes)
 
-    def __setitem__(self, index: int | slice, value: _T | Iterable[_T]) -> None:
+    def __setitem__(self, index: Union[int, slice], value: Union[_T, Iterable[_T]]) -> None:
         """
         Set an item or slice in the list, wrapping new values in `WeakRefNode`.
 
@@ -437,7 +437,7 @@ class WeakConcurrentList(Generic[_T], Cleanable):
                     nodes = [self._make_node(value)]
                 self._list[index] = nodes
 
-    def __delitem__(self, index: int | slice) -> None:
+    def __delitem__(self, index: Union[int, slice]) -> None:
         """
         Delete an item or slice from the list.
 

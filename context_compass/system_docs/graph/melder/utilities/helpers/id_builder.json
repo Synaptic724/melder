@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/helpers/id_builder.py",
- "source_sha256": "6331c8c40c19233ede718c1c34f730163a55df3b1c0fdc5cb9e3af00e229f31b",
+ "source_sha256": "c27f19a43415a7a6f349ba61f4396af316cc122bea5e98185635c4cb42bf6016",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.helpers.id_builder": {
@@ -26,7 +26,7 @@
    "label": "IDBuilder",
    "kind": "class",
    "file": "src/melder/utilities/helpers/id_builder.py",
-   "lineno": 5,
+   "lineno": 6,
    "bases": [],
    "markers": [],
    "public_methods": [
@@ -40,7 +40,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "499005f39bd74f60d9b0ea35e60afc441c06ec0dcb7568c941af3c0904dab560",
+   "span_sha256": "4db15e53c1e8c914715b98bf6a02d240e6a238dd468216fd6560f5b80049ffc4",
    "role": "Stateless ULID and lineage-id helper.",
    "responsibilities": [
     "creates fresh ULID strings for runtime-owned identities",
@@ -50,7 +50,7 @@
     "init",
     "runtime"
    ],
-   "semantics_authored_against": "499005f39bd74f60d9b0ea35e60afc441c06ec0dcb7568c941af3c0904dab560"
+   "semantics_authored_against": "4db15e53c1e8c914715b98bf6a02d240e6a238dd468216fd6560f5b80049ffc4"
   }
  },
  "edges_out": [],
@@ -64,6 +64,7 @@
  ],
  "published_aliases": [],
  "imports": {
+  "Optional": "typing.Optional",
   "new_ulid": "melder.utilities.helpers.ulid_factory.new_ulid"
  },
  "collapse_candidate": null,

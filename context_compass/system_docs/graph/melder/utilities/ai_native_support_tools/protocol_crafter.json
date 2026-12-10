@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/ai_native_support_tools/protocol_crafter.py",
- "source_sha256": "6f7f348d6359501bf8512a6b135435cbb02da838dde72b0939767c546fc8f988",
+ "source_sha256": "c1a70a8bb0ba52febe895d358cfb42f51f5d8090407c82fa5d632067745b1b9e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.ai_native_support_tools.protocol_crafter": {
@@ -26,7 +26,7 @@
    "label": "ProtocolCrafter",
    "kind": "class",
    "file": "src/melder/utilities/ai_native_support_tools/protocol_crafter.py",
-   "lineno": 22,
+   "lineno": 23,
    "bases": [
     "Cleanable"
    ],
@@ -47,7 +47,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "4e25fb554a623021c5ca3943c3d32794f6746e4c106668d956e0d5bcc8b36b04",
+   "span_sha256": "102cc63a47f481560946789329c15cd09aca59b644e57cd8525e5a74b05bd12f",
    "role": "AI-native support utility for protocol generation and interface-file maintenance.",
    "responsibilities": [
     "generates runtime-checkable protocol code from reflected classes or concrete objects",
@@ -63,7 +63,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "4e25fb554a623021c5ca3943c3d32794f6746e4c106668d956e0d5bcc8b36b04"
+   "semantics_authored_against": "102cc63a47f481560946789329c15cd09aca59b644e57cd8525e5a74b05bd12f"
   }
  },
  "edges_out": [
@@ -156,6 +156,7 @@
   "Path": "pathlib.Path",
   "Any": "typing.Any",
   "ClassVar": "typing.ClassVar",
+  "Optional": "typing.Optional",
   "Union": "typing.Union",
   "get_args": "typing.get_args",
   "get_origin": "typing.get_origin",

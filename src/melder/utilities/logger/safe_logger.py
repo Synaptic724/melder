@@ -104,7 +104,7 @@ class SafeLogger(Cleanable):
         "critical": logging.CRITICAL,
     }
 
-    def __init__(self, logger: logging.Logger | IChannelLogger | None, level_name: str = "INFO"):
+    def __init__(self, logger: Optional[Union[logging.Logger, IChannelLogger]], level_name: str = "INFO"):
         """
         Initialize the logger adapter around one concrete logger or null target.
 
@@ -508,9 +508,9 @@ class SafeLogger(Cleanable):
             method_name: str,
             *,
             mask: bool = False,
-            owner: object | None = None,
-            owner_id: str | None = None,
-            owner_display: str | None = None,
+            owner: Optional[object] = None,
+            owner_id: Optional[str] = None,
+            owner_display: Optional[str] = None,
             groups: Optional[Iterable[str]] = None,
             system_groups: Optional[Iterable[str]] = None,
             properties: Optional[Dict[str, Any]] = None,
@@ -662,9 +662,9 @@ class SafeLogger(Cleanable):
             method_name: str,
             *,
             mask: bool = False,
-            owner: object | None = None,
-            owner_id: str | None = None,
-            owner_display: str | None = None,
+            owner: Optional[object] = None,
+            owner_id: Optional[str] = None,
+            owner_display: Optional[str] = None,
             groups: Optional[Iterable[str]] = None,
             system_groups: Optional[Iterable[str]] = None,
             properties: Optional[Dict[str, Any]] = None,

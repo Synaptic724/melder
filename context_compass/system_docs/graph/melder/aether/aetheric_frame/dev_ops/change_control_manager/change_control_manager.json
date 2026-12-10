@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py",
- "source_sha256": "5a85dbf90b035232040a9b80e26a4ed467ba912b798db0b73c6b19d667c2ee5b",
+ "source_sha256": "2f695c66fe30a1ee11c737ca1f0a8b569c60e6f95bf4bb109cbb98865cd69975",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager": {
@@ -65,14 +65,15 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "ae8edf5812ee108836e055b88579c7e5a6cc6d90a15fa336580daf6dee21a0c6",
+   "span_sha256": "9613d3bf148f0ae600140743420fae458be9044f451dd014119f0f5584e27ff7",
    "role": "Frame-level change-control registry and admission surface.",
    "responsibilities": [
     "tracks pending changes and dirty roots by conduit",
     "owns change-control transaction, conflict, embargo, and orchestrator managers",
     "coordinates revalidation hooks for dirty roots",
     "validates bind/notch structural commits for member, exact-name and legacy string forms while retaining the enum-notch compiled-member shortcut",
-    "announces, from its default dirty marker, the type key of each staged spell bound under a spellframe or a binding name beside the frame keys of a bind, notch or link commit, in the same single mark_collection_dependents_dirty call, so a consumer waiting under the class name is re-gated (_hidden_type_keys_for_staged, 0.2.8281, the owner's D1 = B)"
+    "announces, from its default dirty marker, the type key of each staged spell bound under a spellframe or a binding name beside the frame keys of a bind, notch or link commit, in the same single mark_collection_dependents_dirty call, so a consumer waiting under the class name is re-gated (_hidden_type_keys_for_staged, 0.2.8281, the owner's D1 = B)",
+    "compiles nothing at a bind's commit: its structural validator serves notch requests only, a late bind being compiled right after its commit by the Spellbook that bound it; remembers no refused bind and installs no default abort hook (#362, 0.2.8328; the undo of #330, 0.2.8316, is retired)"
    ],
    "owns_state": [
     "_pending_changes",
@@ -88,7 +89,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "ae8edf5812ee108836e055b88579c7e5a6cc6d90a15fa336580daf6dee21a0c6"
+   "semantics_authored_against": "9613d3bf148f0ae600140743420fae458be9044f451dd014119f0f5584e27ff7"
   }
  },
  "edges_out": [

@@ -1,0 +1,136 @@
+3.14.7 gil_enabled= False
+PART 1 - forced interleaving: both binds past their duplicate checks, held after staging their keys
+== one frame, different binding names
+  both binds are inside their windows; one frame mediator for both Books: True
+  mediator A+B: 2 live sessions; claim table:
+    binding:shared:via_a  <- req2:x
+    binding:shared:via_b  <- req1:x
+    scope:conduit:<rootA>  <- req2:x
+    scope:conduit:<rootB>  <- req1:x
+    scope:conduit_ward:<rootA>  <- req2:x
+    scope:conduit_ward:<rootB>  <- req1:x
+    scope:spellbook:<bookB>  <- req1:ix
+    scope:spellbook:<bookA>  <- req2:ix
+    scope:transaction:conduit:<rootA>:add_spell_or_index_to_contract  <- req2:x
+    scope:transaction:conduit:<rootA>:add_to_index  <- req2:x
+    scope:transaction:conduit:<rootA>:bind  <- req2:x
+    scope:transaction:conduit:<rootA>:cluster_link  <- req2:x
+    scope:transaction:conduit:<rootA>:link  <- req2:x
+    scope:transaction:conduit:<rootA>:mutation  <- req2:x
+    scope:transaction:conduit:<rootA>:notch  <- req2:x
+    scope:transaction:conduit:<rootA>:remove_from_index  <- req2:x
+    scope:transaction:conduit:<rootA>:remove_spell_or_index_from_contract  <- req2:x
+    scope:transaction:conduit:<rootA>:scan  <- req2:x
+    scope:transaction:conduit:<rootA>:transfer_ownership  <- req2:x
+    scope:transaction:conduit:<rootA>:unlink  <- req2:x
+    scope:transaction:conduit:<rootB>:add_spell_or_index_to_contract  <- req1:x
+    scope:transaction:conduit:<rootB>:add_to_index  <- req1:x
+    scope:transaction:conduit:<rootB>:bind  <- req1:x
+    scope:transaction:conduit:<rootB>:cluster_link  <- req1:x
+    scope:transaction:conduit:<rootB>:link  <- req1:x
+    scope:transaction:conduit:<rootB>:mutation  <- req1:x
+    scope:transaction:conduit:<rootB>:notch  <- req1:x
+    scope:transaction:conduit:<rootB>:remove_from_index  <- req1:x
+    scope:transaction:conduit:<rootB>:remove_spell_or_index_from_contract  <- req1:x
+    scope:transaction:conduit:<rootB>:scan  <- req1:x
+    scope:transaction:conduit:<rootB>:transfer_ownership  <- req1:x
+    scope:transaction:conduit:<rootB>:unlink  <- req1:x
+    scope:transaction:spellbook:<bookB>:bind  <- req1:x
+    scope:transaction:spellbook:<bookB>:conjure  <- req1:x
+    scope:transaction:spellbook:<bookB>:scan  <- req1:x
+    scope:transaction:spellbook:<bookA>:bind  <- req2:x
+    scope:transaction:spellbook:<bookA>:conjure  <- req2:x
+    scope:transaction:spellbook:<bookA>:scan  <- req2:x
+  outcomes: A=registered, B=registered; both Books own the spell_id: True
+  frame address claims held by the spell_id: [('shared', 'via_a'), ('shared', 'via_b')]; reverse entry: ('shared', 'via_a')
+== one frame, the same binding name
+  both binds are inside their windows; one frame mediator for both Books: True
+  mediator A+B: 2 live sessions; claim table:
+    binding:shared:same  <- req1:x, req2:x
+    scope:conduit:<rootB>  <- req2:x
+    scope:conduit:<rootA>  <- req1:x
+    scope:conduit_ward:<rootB>  <- req2:x
+    scope:conduit_ward:<rootA>  <- req1:x
+    scope:spellbook:<bookA>  <- req1:ix
+    scope:spellbook:<bookB>  <- req2:ix
+    scope:transaction:conduit:<rootB>:add_spell_or_index_to_contract  <- req2:x
+    scope:transaction:conduit:<rootB>:add_to_index  <- req2:x
+    scope:transaction:conduit:<rootB>:bind  <- req2:x
+    scope:transaction:conduit:<rootB>:cluster_link  <- req2:x
+    scope:transaction:conduit:<rootB>:link  <- req2:x
+    scope:transaction:conduit:<rootB>:mutation  <- req2:x
+    scope:transaction:conduit:<rootB>:notch  <- req2:x
+    scope:transaction:conduit:<rootB>:remove_from_index  <- req2:x
+    scope:transaction:conduit:<rootB>:remove_spell_or_index_from_contract  <- req2:x
+    scope:transaction:conduit:<rootB>:scan  <- req2:x
+    scope:transaction:conduit:<rootB>:transfer_ownership  <- req2:x
+    scope:transaction:conduit:<rootB>:unlink  <- req2:x
+    scope:transaction:conduit:<rootA>:add_spell_or_index_to_contract  <- req1:x
+    scope:transaction:conduit:<rootA>:add_to_index  <- req1:x
+    scope:transaction:conduit:<rootA>:bind  <- req1:x
+    scope:transaction:conduit:<rootA>:cluster_link  <- req1:x
+    scope:transaction:conduit:<rootA>:link  <- req1:x
+    scope:transaction:conduit:<rootA>:mutation  <- req1:x
+    scope:transaction:conduit:<rootA>:notch  <- req1:x
+    scope:transaction:conduit:<rootA>:remove_from_index  <- req1:x
+    scope:transaction:conduit:<rootA>:remove_spell_or_index_from_contract  <- req1:x
+    scope:transaction:conduit:<rootA>:scan  <- req1:x
+    scope:transaction:conduit:<rootA>:transfer_ownership  <- req1:x
+    scope:transaction:conduit:<rootA>:unlink  <- req1:x
+    scope:transaction:spellbook:<bookA>:bind  <- req1:x
+    scope:transaction:spellbook:<bookA>:conjure  <- req1:x
+    scope:transaction:spellbook:<bookA>:scan  <- req1:x
+    scope:transaction:spellbook:<bookB>:bind  <- req2:x
+    scope:transaction:spellbook:<bookB>:conjure  <- req2:x
+    scope:transaction:spellbook:<bookB>:scan  <- req2:x
+  outcomes: A=registered, B=registered; both Books own the spell_id: True
+  frame address claims held by the spell_id: [('shared', 'same')]; reverse entry: ('shared', 'same')
+== two frames, process-wide ids
+  both binds are inside their windows; one frame mediator for both Books: False
+  mediator A: 1 live sessions; claim table:
+    binding:shared:via_a  <- req1:x
+    scope:conduit:<rootA>  <- req1:x
+    scope:conduit_ward:<rootA>  <- req1:x
+    scope:spellbook:<bookA>  <- req1:ix
+    scope:transaction:conduit:<rootA>:add_spell_or_index_to_contract  <- req1:x
+    scope:transaction:conduit:<rootA>:add_to_index  <- req1:x
+    scope:transaction:conduit:<rootA>:bind  <- req1:x
+    scope:transaction:conduit:<rootA>:cluster_link  <- req1:x
+    scope:transaction:conduit:<rootA>:link  <- req1:x
+    scope:transaction:conduit:<rootA>:mutation  <- req1:x
+    scope:transaction:conduit:<rootA>:notch  <- req1:x
+    scope:transaction:conduit:<rootA>:remove_from_index  <- req1:x
+    scope:transaction:conduit:<rootA>:remove_spell_or_index_from_contract  <- req1:x
+    scope:transaction:conduit:<rootA>:scan  <- req1:x
+    scope:transaction:conduit:<rootA>:transfer_ownership  <- req1:x
+    scope:transaction:conduit:<rootA>:unlink  <- req1:x
+    scope:transaction:spellbook:<bookA>:bind  <- req1:x
+    scope:transaction:spellbook:<bookA>:conjure  <- req1:x
+    scope:transaction:spellbook:<bookA>:scan  <- req1:x
+  mediator B: 1 live sessions; claim table:
+    binding:shared:via_b  <- req1:x
+    scope:conduit:<rootB>  <- req1:x
+    scope:conduit_ward:<rootB>  <- req1:x
+    scope:spellbook:<bookB>  <- req1:ix
+    scope:transaction:conduit:<rootB>:add_spell_or_index_to_contract  <- req1:x
+    scope:transaction:conduit:<rootB>:add_to_index  <- req1:x
+    scope:transaction:conduit:<rootB>:bind  <- req1:x
+    scope:transaction:conduit:<rootB>:cluster_link  <- req1:x
+    scope:transaction:conduit:<rootB>:link  <- req1:x
+    scope:transaction:conduit:<rootB>:mutation  <- req1:x
+    scope:transaction:conduit:<rootB>:notch  <- req1:x
+    scope:transaction:conduit:<rootB>:remove_from_index  <- req1:x
+    scope:transaction:conduit:<rootB>:remove_spell_or_index_from_contract  <- req1:x
+    scope:transaction:conduit:<rootB>:scan  <- req1:x
+    scope:transaction:conduit:<rootB>:transfer_ownership  <- req1:x
+    scope:transaction:conduit:<rootB>:unlink  <- req1:x
+    scope:transaction:spellbook:<bookB>:bind  <- req1:x
+    scope:transaction:spellbook:<bookB>:conjure  <- req1:x
+    scope:transaction:spellbook:<bookB>:scan  <- req1:x
+  outcomes: A=registered, B=registered; both Books own the spell_id: True
+  frame A address claims held by the spell_id: [('shared', 'via_a')]; reverse entry: ('shared', 'via_a')
+  frame B address claims held by the spell_id: [('shared', 'via_b')]; reverse entry: ('shared', 'via_b')
+PART 2 - natural race: one class bound in two Books before conjure, then both conjure at once
+  a bind after an automatic conjure: [SPELLBOOK] Bind is disabled after conjure for the current frame posture.
+  automatic: {('conjured', 'conjured'): 100} | spell_id registered under both roots in 100 of 100 rounds
+  dynamic: {('conjured', 'conjured'): 100} | spell_id registered under both roots in 100 of 100 rounds

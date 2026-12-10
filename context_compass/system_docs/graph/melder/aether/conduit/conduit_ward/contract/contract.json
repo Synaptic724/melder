@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/contract/contract.py",
- "source_sha256": "0c7ae73c87e689138009f08c80fc445ec2329589502487270d90da4c0e6aaf2e",
+ "source_sha256": "e55b418dd3a410a4988462bc1270932ca132977ac5d6c13da1aa75f3a385dd94",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.contract.contract": {
@@ -39,7 +39,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "a3393913c5c7a8e3ba77f8e75d44f72c65236d0bbdc2736ffce28ebe9cb7eab9",
+   "span_sha256": "d2160b3a4f376e6be1fcc1c546e8d393e63970100b29b78ebc7b05bd8b940969",
    "role": "Bidirectional contract between two conduit wards.",
    "responsibilities": [
     "stores symmetric spell detail maps for both wards",

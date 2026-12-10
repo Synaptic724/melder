@@ -473,16 +473,19 @@ def test_revalidate_does_nothing_if_clean(manager):
 
 def test_default_structural_validator_resolves_spellbook_from_conduit_ids(manager, mock_sss):
     """
-    Verify the default structural validator resolves staged bind targets.
+    Verify the default structural validator resolves staged notch targets.
 
     Contract:
     - `spellbook:` initiator ids are skipped during conduit resolution.
     - Conduit ids are used to resolve the owning Spellbook.
-    - Only unresolved Phase-4 spells are passed to the post-conjure structural run.
+    - Only never-compiled spells (no Phase-4 result, no Phase-5 root blueprint) are passed to the post-conjure
+      structural run.
+    - A notch is the request this validator serves: since #362 (0.2.8328) a bind compiles nothing at its commit.
     """
     spell_index = MagicMock(spec=SpellIndex)
     spell = MagicMock()
     spell.validation_result_phase4 = None
+    spell._compiler_artifact._root_blueprint_phase5 = None
 
     spellbook = MagicMock()
     spellbook._id = "spellbook-1"
@@ -503,7 +506,7 @@ def test_default_structural_validator_resolves_spellbook_from_conduit_ids(manage
 
     staged = ChangeControlStagedMutation.from_request(
         request_id="req-structural-default",
-        request_type=ChangeTransactionType.BIND,
+        request_type=ChangeTransactionType.NOTCH,
         initiator_conduit_id="spellbook:spellbook-1",
         spellbook_id="spellbook-1",
         conduit_ids=("conduit-1",),

@@ -25,6 +25,14 @@ dependency was refused, once the refusal lifts.
 
 Every world is a fresh Aether (autouse fixture) with creation caching off; preconditions raise RuntimeError
 (`_given`), so a strict xfail never absorbs a world that was not set up as the test says.
+
+Since 0.2.8328 (#362, the owner's decision of 2026-12-09) a late bind runs its Phases 1-4 right after its window
+commits, and one that fails stays bound and broken: its bind raises the report after a first line saying so
+(`_late_bind_refusal` checks that line and returns the report), a meld of it raises the report, and a retry is refused
+as a spell-id collision. From 0.2.8316 to 0.2.8327 (#330) such a bind was undone; before 0.2.8316 it stayed registered
+and refused, as now. The re-gate tests get their registered refused consumer through the order path of 6c - the
+consumer compiles while nothing of English is bound, then English arrives under the placement and the consumer's next
+meld is refused (`_refused_by_arrival`).
 """
 from collections.abc import Iterator
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Protocol, Tuple
@@ -32,6 +40,7 @@ from typing import Any, Callable, Dict, List, NamedTuple, Optional, Protocol, Tu
 import pytest
 
 from melder import Aether, Conduit, Spellbook, SpellMap
+from melder.aether.spellbook.bind.bind import Bind
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.system.system_diagnostic import SystemDiagnosticSeverity
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
@@ -265,6 +274,24 @@ def _refusal(action: Callable[[], Any]) -> str:
     return "no refusal"
 
 
+def _late_bind_refusal(action: Callable[[], Any]) -> str:
+    """
+    Run a late bind that must fail its Phases 1-4 and return its report without the first line.
+
+    Since #362 (0.2.8328) a late bind whose structural check fails stays bound and broken, and its
+    SpellbookValidationError opens with a line saying so before the report. This checks that line and returns the
+    report after it, so a cell compares with the report a meld of the spell raises.
+
+    Returns:
+        str: The report after the first line; otherwise what `_refusal` returned, so a failed assertion shows it.
+    """
+    message = _refusal(action)
+    first, _, report = message.partition("\n")
+    if "is bound but broken" not in first:
+        return message
+    return report
+
+
 def _unsupplied(root: Conduit, consumer: type) -> str:
     """
     Meld a single-socket consumer that must miss its greeter; return its UnresolvedInputError's sentence.
@@ -372,6 +399,34 @@ def _cell_report(placement: str, consumer: str) -> str:
     return _report(name, _hidden_message(name, placement))
 
 
+def _refused_by_arrival(frame: str, placement: str = "protocol_named") -> Tuple[Conduit, List[str]]:
+    """
+    A dynamic world holding a registered SingleClass refused with HIDDEN_PROVIDER, reached through the order path.
+
+    SingleClass compiles as an unresolved input while nothing of English is bound; English then arrives under the
+    placement, after conjure, and SingleClass's next meld is refused with the placement's report (re-gate path 6c). A
+    late bind of SingleClass beside a framed English is refused at its bind and stays bound and broken (#362).
+
+    Args:
+        frame: The frame name; each world uses its own.
+        placement: Where English arrives.
+
+    Returns:
+        Tuple[Conduit, List[str]]: The root and English's spell_ids in bind order.
+
+    Raises:
+        RuntimeError: Through `_given`, when the world is not the one described.
+    """
+    book = _book(frame)
+    book.bind(spell=SingleClass, existence="many", permissions="create")
+    root = book.conjure(name="root", dynamic=True)
+    _given(_unsupplied(root, SingleClass), _nothing_provides("SingleClass"), "SingleClass before English is bound")
+    english_ids = _bind_placement(root, placement)
+    _given(_refusal(lambda: root.meld(SingleClass)), _cell_report(placement, "class"),
+           "SingleClass's meld once English arrived")
+    return root, english_ids
+
+
 def _collection_warning(root: Conduit) -> Tuple[Any, str, Any]:
     """The one `collection_socket_no_providers` diagnostic `validate_resolution` holds: (severity, message, details)."""
     state = root.validate_resolution()
@@ -396,21 +451,26 @@ def test_class_lookup_of_a_class_bound_only_under_a_frame_or_a_name_refuses_conj
 
 
 @pytest.mark.parametrize(("placement", "consumer"), SINGLE_CELLS)
-def test_late_bound_class_consumer_is_refused_at_bind_and_at_every_meld_with_or_without_override(placement: str,
-                                                                                                 consumer: str) -> None:
+def test_late_bound_class_consumer_is_refused_at_bind_and_stays_bound_and_broken(placement: str,
+                                                                                  consumer: str) -> None:
     """
-    A dynamic world conjured with the placement; the consumer bound after conjure. Its bind raises the report (the
-    late bind runs phases 1-4) and it stays registered; every meld then raises the same report, an override as well
-    (D2: an override no longer rescues a class bound only under a frame or a name).
+    A dynamic world conjured with the placement; the consumer bound after conjure. Its bind raises the report after a
+    first line saying it is bound but broken (since #362 the late bind runs phases 1-4 right after its commit, and a
+    failed check undoes nothing): the consumer stays registered under its spell_id, every meld of it raises the report,
+    and a retry is refused as a spell-id collision. From 0.2.8316 to 0.2.8327 (#330) the refused bind was undone and a
+    retry raised the report again; D2 - an override no longer rescues a class bound only under a frame or a name - is
+    pinned on a registered refused consumer by the order cases of 6c.
     """
     book = _book(f"late-{placement}-{consumer}")
     _bind_placement(book, placement)
     root = book.conjure(name="root", dynamic=True)
     consumer_cls = CONSUMER_CLASSES[consumer]
     expected = _cell_report(placement, consumer)
-    assert _refusal(lambda: root.bind(spell=consumer_cls, existence="many", permissions="create")) == expected
+    assert _late_bind_refusal(lambda: root.bind(spell=consumer_cls, existence="many", permissions="create")) == expected
+    assert book.find_spell_by_spell_id(Bind.spell_id_inspector(consumer_cls)) is not None, "the refused bind was undone"
     assert _refusal(lambda: root.meld(consumer_cls)) == expected
-    assert _refusal(lambda: root.meld(consumer_cls, override={"greeter": English()})) == expected
+    retry = _refusal(lambda: root.bind(spell=consumer_cls, existence="many", permissions="create"))
+    assert retry.startswith("SpellIdCollisionError: Spell ID collision detected"), retry
 
 
 @pytest.mark.parametrize("placement", list(PLACEMENTS))
@@ -516,37 +576,29 @@ def test_class_bound_nowhere_keeps_the_unresolved_input_and_the_earlier_failures
 
 def test_refused_consumer_melds_a_version_of_its_class_bound_bare_after_the_refusal() -> None:
     """
-    Re-gate path 6a: SingleClass is refused at its late bind (English under Greeter); ENGLISH_V2 is then bound bare.
-    The bare bind announces "english", the refused consumer's own key, so its next meld reruns phases 1-4, finds the
-    bare version - no hidden candidate is recorded beside a class found bare - and builds with it.
+    Re-gate path 6a: SingleClass is refused once English arrives under Greeter (`_refused_by_arrival`); ENGLISH_V2 is
+    then bound bare. The bare bind announces "english", the refused consumer's own key, so its next meld reruns phases
+    1-4, finds the bare version - no hidden candidate is recorded beside a class found bare - and builds with it.
     """
-    book = _book("regate-6a")
-    _bind_placement(book, "protocol_named")
-    root = book.conjure(name="root", dynamic=True)
-    _given(_refusal(lambda: root.bind(spell=SingleClass, existence="many", permissions="create")),
-           _cell_report("protocol_named", "class"), "SingleClass's late bind")
+    root, _ = _refused_by_arrival("regate-6a")
     root.bind(spell=ENGLISH_V2, existence="many", permissions="create")
     assert type(root.meld(SingleClass).greeter) is ENGLISH_V2, "the version bound bare did not lift the refusal"
 
 
 def test_refused_consumer_is_released_by_a_notch_of_its_hidden_provider_to_another_class() -> None:
     """
-    Re-gate path 6b: SingleClass is refused at its late bind; English's index under Greeter is notched to ENGLISH_V2,
-    then to French. The refused consumer watches its hidden candidates' address, which a notch announces: a version of
-    the same name keeps it refused (English to a class lookup); another class releases it into an unresolved input -
-    nothing registered provides English, and an override supplies it.
+    Re-gate path 6b: SingleClass is refused once English arrives under Greeter (`_refused_by_arrival`); English's
+    index is notched to ENGLISH_V2, then to French. The refused consumer watches its hidden candidates' address, which
+    a notch announces: a version of the same name keeps it refused (English to a class lookup); another class releases
+    it into an unresolved input - nothing registered provides English, and an override supplies it.
     """
-    book = _book("regate-6b")
-    english_id, = _bind_placement(book, "protocol_named")
-    root = book.conjure(name="root", dynamic=True)
+    root, (english_id,) = _refused_by_arrival("regate-6b")
     index = root.get_spell_by_spell_id(english_id, "regate-6b").spell_index
     v2_id = root.bind_inactive(spell=ENGLISH_V2, spell_index=index, existence=Existence.many, permissions="create",
                                spellframe=Greeter, binding_name="english")
     french_id = root.bind_inactive(spell=French, spell_index=index, existence=Existence.many, permissions="create",
                                    spellframe=Greeter, binding_name="english")
     report = _cell_report("protocol_named", "class")
-    _given(_refusal(lambda: root.bind(spell=SingleClass, existence="many", permissions="create")), report,
-           "SingleClass's late bind")
     root.notch_spell(spell_index=index, spell_id=v2_id)
     assert _refusal(lambda: root.meld(SingleClass)) == report, "a same-named version released SingleClass"
     root.notch_spell(spell_index=index, spell_id=french_id)
@@ -572,7 +624,7 @@ def test_consumer_compiled_before_its_class_was_bound_is_refused_once_the_class_
     expected = _cell_report(placement, "class")
     assert _refusal(lambda: root.meld(SingleClass)) == expected, "the waiting consumer was not refused: a key split"
     assert _refusal(lambda: root.meld(SingleClass, override={"greeter": English()})) == expected
-    late = _refusal(lambda: root.bind(spell=LateSingleClass, existence="many", permissions="create"))
+    late = _late_bind_refusal(lambda: root.bind(spell=LateSingleClass, existence="many", permissions="create"))
     assert late == _report("LateSingleClass", _hidden_message("LateSingleClass", placement))
 
 
@@ -626,7 +678,7 @@ def _transferred_into_a_waiting_root(frame: str) -> Conduit:
     target = target_book.conjure(name="target", dynamic=True)
     _given(_unsupplied(target, SingleClass), _nothing_provides("SingleClass"), "SingleClass before the transfer")
     owner.transfer_spell_ownership(spell=english_id, target_conduit=target)
-    _given(_refusal(lambda: target.bind(spell=LateSingleClass, existence="many", permissions="create")),
+    _given(_late_bind_refusal(lambda: target.bind(spell=LateSingleClass, existence="many", permissions="create")),
            _report("LateSingleClass", _hidden_message("LateSingleClass", "protocol_named")),
            "the fresh twin bound after the transfer")
     return target
@@ -679,21 +731,17 @@ DEPENDENT_GAP = (
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason=DEPENDENT_GAP)
 def test_dependent_melded_during_a_refusal_melds_as_its_fresh_twin_once_the_refusal_lifts() -> None:
     """
-    Finding d, the intended outcome (LIVE = FRESH): SingleClass is refused at its late bind (English under Greeter);
-    Upper, which depends on it, is bound and melded during the refusal - its meld fails, SingleClass being broken.
-    English's index is then notched to French, which releases SingleClass into an unresolved input (re-gate path 6b).
-    A fresh twin of Upper bound then melds into SingleClass's UnresolvedInputError; Upper should give that answer. It
-    keeps "No validation error was recorded for this spell" instead - as a dependent does after an AMBIGUOUS_PROVIDER
-    refusal lifts, before this patch too (probes/dependent_after_refusal_probe.py).
+    Finding d, the intended outcome (LIVE = FRESH): SingleClass is refused once English arrives under Greeter
+    (`_refused_by_arrival`); Upper, which depends on it, is bound and melded during the refusal - its meld fails,
+    SingleClass being broken. English's index is then notched to French, which releases SingleClass into an unresolved
+    input (re-gate path 6b). A fresh twin of Upper bound then melds into SingleClass's UnresolvedInputError; Upper
+    should give that answer. It keeps "No validation error was recorded for this spell" instead - as a dependent does
+    after an AMBIGUOUS_PROVIDER refusal lifts, before this patch too (probes/dependent_after_refusal_probe.py).
     """
-    book = _book("dependent-after-refusal")
-    english_id, = _bind_placement(book, "protocol_named")
-    root = book.conjure(name="root", dynamic=True)
+    root, (english_id,) = _refused_by_arrival("dependent-after-refusal")
     index = root.get_spell_by_spell_id(english_id, "dependent-after-refusal").spell_index
     french_id = root.bind_inactive(spell=French, spell_index=index, existence=Existence.many, permissions="create",
                                    spellframe=Greeter, binding_name="english")
-    _given(_refusal(lambda: root.bind(spell=SingleClass, existence="many", permissions="create")),
-           _cell_report("protocol_named", "class"), "SingleClass's late bind")
     root.bind(spell=Upper, existence="many", permissions="create")
     during = _refusal(lambda: root.meld(Upper))
     _given("[broken_spell_in_dag]" in during, True, f"Upper melded during the refusal ({during!r})")
@@ -718,17 +766,13 @@ def test_refused_consumer_keeps_its_refusal_after_cleanup_spell_disposes_its_onl
     that is cleaned up is gone, and what its consumers meet afterwards is not a defect but the meld user's - an
     agent's - to handle. Not tied to #210.
 
-    SingleClass is refused at its late bind (English under Greeter); English is then disposed with `cleanup_spell`,
-    which announces nothing. SingleClass keeps its HIDDEN_PROVIDER refusal - the report it was refused with, still
-    naming the disposed English - at every meld, with an override as well, while a fresh twin bound after the cleanup
-    binds and melds as an unresolved input (the agent's way out: dispose the consumer and bind it again).
+    SingleClass is refused once English arrives under Greeter (`_refused_by_arrival`); English is then disposed with
+    `cleanup_spell`, which announces nothing. SingleClass keeps its HIDDEN_PROVIDER refusal - the report it was refused
+    with, still naming the disposed English - at every meld, with an override as well, while a fresh twin bound after
+    the cleanup binds and melds as an unresolved input (the agent's way out: dispose the consumer and bind it again).
     """
-    book = _book("cleanup-own-book")
-    english_id, = _bind_placement(book, "protocol_named")
-    root = book.conjure(name="root", dynamic=True)
+    root, (english_id,) = _refused_by_arrival("cleanup-own-book")
     report = _cell_report("protocol_named", "class")
-    _given(_refusal(lambda: root.bind(spell=SingleClass, existence="many", permissions="create")), report,
-           "SingleClass's late bind")
     root.cleanup_spell(spell=root.get_spell_by_spell_id(english_id, "cleanup-own-book"))
     assert _refusal(lambda: root.meld(SingleClass)) == report, "SingleClass lost its refusal at the cleanup"
     assert _refusal(lambda: root.meld(SingleClass, override={"greeter": English()})) == report
