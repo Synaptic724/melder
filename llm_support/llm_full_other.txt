@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 282bfd9aaed093d69d5d55b67ae1fd4f6a8c8fcc717fef7cf082edbba7f61857
-FILE COUNT: 445
+SOURCE FINGERPRINT: b6d02c3bab75c92ef1a4d59859ba56ab045f03a4201916220b83ba02a3356998
+FILE COUNT: 446
 
 ================================================================================
 BEGIN FILE: .gitattributes
@@ -84761,13 +84761,18 @@ Agent documentation metadata and the whole-repository LLM bundles are rebuilt fo
 END FILE: release_docs/0.2.8310.md
 ================================================================================
 ================================================================================
-BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 9ad28e328994a0c6ba5535a50feddccc0a0b3f8affb03dcc523295266e88ef0d
+BEGIN FILE: release_docs/0.2.8330.md
+CONTENT SHA256: 478bfd632f9bd481bfb978b260a288ff4c6de8593c2251bc5be1d59d6643610c
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8329
+# Melder 0.2.8330
 
-**Unreleased**
+Melder 0.2.8330 gives codegen rooms their runs' output, failure lines and a command line, lets a meld name a spell
+index, sends every spell retirement through `cleanup_spell`, makes one Spellbook own each spell ID from its bind, and
+makes `new_ulid()` several times cheaper. Breaking changes: room code's `print` is captured; a failed late bind's error
+opens with a bound-but-broken line, and other threads' melds of its spells are refused until its check has run; spells
+are retired only in a dynamic frame that binds, and `cleanup_and_remove_spell` is private; `Pack` and `Package` are
+gone; a Book's bind of an object another Book holds is refused.
 
 ## Codegen validation accepts every way Python binds a name
 
@@ -84956,9 +84961,9 @@ book.bind(spell=ReportService, existence="many")   # bound again, another way
 
 Fixed: once a Book's last spell was removed, its frame no longer saw the spell ids the Book bound afterwards, so the
 same object could be bound again in another Book of the frame - or of another frame, while spell ids are unique per
-process - and a second Book holding it could conjure: one object, two spells. Both are refused again ("Spell ID
-collision detected", "Conjure refused"). A torn-down root also left an empty entry in its frame's spell registry
-when its Book held no index; the root's teardown now takes the whole entry.
+process - and a second Book holding it could conjure: one object, two spells. That bind is refused again, at the
+bind itself ("Spell ID collision detected"; see the spell-ID section below). A torn-down root also left an empty entry
+in its frame's spell registry when its Book held no index; the root's teardown now takes the whole entry.
 
 Fixed: an index that ended left its creation gate registered with the frame until the frame was torn down - one gate
 per `bind_inactive` after `conjure`, per `cleanup_spell` of an index's last version and per index move that emptied
@@ -84989,8 +84994,7 @@ before and after `conjure`; before it, `cleanup_spell` of an active version now 
 invalidation.
 
 Unchanged: a Book's and a root's teardown; `purge`; the objects already built from a retired version, which stay with
-their holders until they are purged or their scope ends; the index moves and the notch; a late bind that its commit
-refuses, which is still undone by its own steps.
+their holders until they are purged or their scope ends; the index moves and the notch.
 
 ## A lesser conduit torn down for good is no longer found by id
 
@@ -85173,12 +85177,11 @@ section on learning and running a room's commands by name (GitHub issue #339).
 
 Two new kernel classes: `CodegenOutputCapture` (`melder.nexus.rift.codegen_system.namespace.codegen_output_capture`)
 is room code's `print` in a capturing room, and `CommandCatalog` (`melder.nexus.rift.command_system.command_catalog`)
-reads a room command's signature and docstring for the command line. The internal-bind guard manifest holds 637
-entries (635 at 0.2.8310): neither class can be bound. The docstrings of `RiftConfiguration`,
-`CodegenNameResolutionStrategy`, `CodegenNamespaceBuilder`, `CodegenBuiltinsStrategy`, `CodegenNamespace`,
-`CodegenSystem`, `CodegenCompiler`, `CodegenExecutor`, `CodegenExecutionResult`, `CommandSystem` and its static,
-capability and codegen rooms describe the changes; the source and test maps, their indexes and the source graph
-describe them.
+reads a room command's signature and docstring for the command line; neither class can be bound. The docstrings of
+`RiftConfiguration`, `CodegenNameResolutionStrategy`, `CodegenNamespaceBuilder`, `CodegenBuiltinsStrategy`,
+`CodegenNamespace`, `CodegenSystem`, `CodegenCompiler`, `CodegenExecutor`, `CodegenExecutionResult`, `CommandSystem`
+and its static, capability and codegen rooms describe the changes; the source and test maps, their indexes and the
+source graph describe them.
 
 The docstrings of `Spellbook.bind`, `Spellbook.transaction`, `Spellbook.ensure_bound` and `Spellbook.scan` describe
 the late bind's check after its commit, and `SpellState` gains the member `late_bind_in_progress`, declared after the
@@ -85198,8 +85201,7 @@ and test maps, their indexes and the source graph describe the change (GitHub is
 
 `ConduitWard.cleanup`, `cleanup_all_lesser_conduits` and `Aether.get_conduit_by_id` describe the lesser that leaves
 its parent's registry (GitHub issue #354), and `new_ulid` describes its pair encoding (GitHub issue #355).
-`docs/api.toml` no longer lists `Pack` and `Package`, and the internal-bind guard manifest holds 636 entries (637 at
-0.2.8318): `Package` left with its module (GitHub issue #353). The docstrings of `Spellbook.bind` and
+`docs/api.toml` no longer lists `Pack` and `Package` (GitHub issue #353). The docstrings of `Spellbook.bind` and
 `bind_inactive`, the conduit facades, `SpellBinder.as_managed_spell_quantity`, `scan_bind`, `Spell`,
 `BindingManifest`, `ManagedSpellMode`, `ManagedSpellQuantity`, `SpellCrystal` and `RecordVersion` describe the
 elastic options; `docs/intermediate/managed-spells.md` gains a section on tuning an elastic pool, and the README and
@@ -85208,15 +85210,15 @@ their indexes and the source graph describe all four changes.
 
 The API reference lists the managed bind options of `Spellbook.bind`, `bind_inactive` and `ensure_bound`, of their
 conduit facades and of `scan_bind` one parameter at a time: each docstring entry now names its settings on one line,
-which the documentation site's build requires (0.2.8329).
+which the documentation site's build requires (GitHub issue #363).
 
 The docstring of `ULID_Factory.is_ulid` describes its string check. The source and test maps, their indexes and the
 source graph describe the sweep, and the test map lists the new rule test (GitHub issue #357).
 
-`docs/api.toml` lists `SpellIdCollisionError` with the errors, and the internal-bind guard manifest holds 637 entries
-(636 at 0.2.8323): the new type cannot be bound. The docstrings of `Spellbook.bind`, `bind_inactive` and
-`registered_spell_id` and the agent guide (`agents/MELDER_AGENT_OPERATIONS.md`) describe the typed refusal and the
-question; the source and test maps, their indexes and the source graph describe the change (GitHub issue #356).
+`docs/api.toml` lists `SpellIdCollisionError` with the errors; the new type cannot be bound. The docstrings of
+`Spellbook.bind`, `bind_inactive` and `registered_spell_id` and the agent guide (`agents/MELDER_AGENT_OPERATIONS.md`)
+describe the typed refusal and the question; the source and test maps, their indexes and the source graph describe the
+change (GitHub issue #356).
 
 The docstrings of `Spellbook.ensure_bound`, `check_if_bound` and `process_wide_unique_spell_ids` and of the Conduit's
 two doors describe the new calls, and the agent guide lists them with the collision rules. `Spellbook.bind`'s
@@ -85225,17 +85227,27 @@ binding hash) since 0.2.8258. The source and test maps, their indexes and the so
 (GitHub issue #358).
 
 The module docstring of `melder.utilities.helpers.ulid_factory` and the docstrings of `new_ulid` and `ULID_Factory`
-describe the per-thread minting, what a thread keeps and the fork hook. The internal-bind guard manifest holds 638
-entries (637 at 0.2.8325): the new internal class `_ThreadMint` cannot be bound. The source and test maps, their
-indexes and the source graph describe the change (GitHub issue #360).
+describe the per-thread minting, what a thread keeps and the fork hook; the new internal class `_ThreadMint` cannot be
+bound. The source and test maps, their indexes and the source graph describe the change (GitHub issue #360).
 
 The docstrings of `Spellbook.bind`, `bind_inactive`, `registered_spell_id`, `check_if_bound` and `ensure_bound`
 describe the claim at bind and its release, `AetherConfiguration.process_wide_unique_spell_ids` names the registry the
-regime selects, and the agent guide's collision rules say a Book holds what it binds until it gives it up. The
-internal-bind guard manifest holds 639 entries (638 at 0.2.8326): the new internal class `SpellIdRegistry` cannot be
-bound. The source and test maps, their indexes and the source graph describe the change (GitHub issue #361).
+regime selects, and the agent guide's collision rules say a Book holds what it binds until it gives it up; the new
+internal class `SpellIdRegistry` cannot be bound. The source and test maps, their indexes and the source graph describe
+the change (GitHub issue #361).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8329.
+The internal-bind guard manifest holds 639 entries (635 at 0.2.8310): `CodegenOutputCapture`, `CommandCatalog`,
+`SpellIdCollisionError`, `_ThreadMint` and `SpellIdRegistry` joined it, and `Package` left with its module.
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8330.
+================================================================================
+END FILE: release_docs/0.2.8330.md
+================================================================================
+================================================================================
+BEGIN FILE: release_docs/next_version_release.md
+CONTENT SHA256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+SOURCE ENCODING: utf-8
+================================================================================
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================
