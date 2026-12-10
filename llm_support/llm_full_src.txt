@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: dc2f9d1ab082257b776b1e7afaec01a25ce61f02ab3d6b4e7f140e8b03629b93
+SOURCE FINGERPRINT: d5315fdaec74ddf103b181e7c4bd21811ce5463cb9fc914900b8ae065cc74a73
 FILE COUNT: 591
 
 ================================================================================
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 37bcbd6ebdbdcd0771b4beee95affb83c2d8b0631ba175d0839bbdda9595e02a
+CONTENT SHA256: 43444aaa00eb5198f3a28ce7824ef14d8e8d73e075c373aab1a3b8e17b463631
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8328"
+__version__ = "0.2.8329"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -45022,7 +45022,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 68aba9c06c3cca8906a8a0bdfff8f99a5c494ee22e7d602316580cffed7f872b
+CONTENT SHA256: 7b17d5d401899f79cbea91674a7ba6051cfcf0c1b130fcd16b71e939f9c79c1c
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -49001,12 +49001,12 @@ class Conduit(Cleanable):
             managed_spell_reset_methods (Optional[Sequence[str]]):
                 Zero-argument methods of the class run, in order, on every release. The managed
                 options must stay None on any other existence.
-            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default min(20, limit)),
+                stretch headroom percent (default 0) and pressure window in seconds (default 1800).
             managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
-                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default
-                min(20, limit)), stretch headroom percent (default 0), pressure window in seconds (default
-                1800), decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0;
-                default 600). None keeps the default; Bind refuses them on another mode or existence.
+                elastic only: decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0; default
+                600). For all five, None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional lifecycle hooks and related bind-time metadata.
 
@@ -49109,10 +49109,10 @@ class Conduit(Cleanable):
         Args:
             spell, existence, permissions, spellframe, binding_name, profile, resolvable:
                 As for `bind`, forwarded unchanged.
-            managed_spell_mode, managed_spell_limit, managed_spell_timeout_seconds, managed_spell_reset_methods,
-            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
-            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds:
+            managed_spell_mode, managed_spell_limit, managed_spell_timeout_seconds, managed_spell_reset_methods:
                 As for `bind`: the settings of an `Existence.managed_spell_quantity` binding, forwarded unchanged.
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds: As above.
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds: As above.
             **kwargs:
                 As for `bind`: lifecycle hooks and bind-time metadata (`disposal_method_names` among them), forwarded
                 unchanged.
@@ -49273,12 +49273,12 @@ class Conduit(Cleanable):
                 Zero-argument methods of the class run, in order, on every release. The managed
                 options must stay None on any other existence.
                 A parked managed version keeps its own options.
-            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default min(20, limit)),
+                stretch headroom percent (default 0) and pressure window in seconds (default 1800).
             managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
-                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default
-                min(20, limit)), stretch headroom percent (default 0), pressure window in seconds (default
-                1800), decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0;
-                default 600). None keeps the default; Bind refuses them on another mode or existence.
+                elastic only: decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0; default
+                600). For all five, None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional lifecycle hooks (pre/activation/post).
 
@@ -78150,7 +78150,7 @@ END FILE: src/melder/aether/spellbook/bind/binding_manifest.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/scan.py
-CONTENT SHA256: 795e22c592a4b22fe51a6976181f5c0131fd248f7484d0388c473c40698895eb
+CONTENT SHA256: 24eb31d45c599b5b26af6933e3e2239dd38df2936f0ba854e0c72cac2adb0519
 SOURCE ENCODING: utf-8
 ================================================================================
 from types import MappingProxyType, ModuleType
@@ -78761,10 +78761,10 @@ def scan_bind(
         managed_spell_reset_methods (Optional[Sequence[str]]):
             Zero-argument methods run on every release, as a list or tuple of names (checked
             here); the other managed rules are Bind's, at scan time.
-        managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+        managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds (Optional):
+            elastic only (0.2.8322, GitHub #351): three of the pool's retention settings, stored as given.
         managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
-            elastic only (0.2.8322, GitHub #351): the pool's retention settings, stored as given and
-            checked by Bind at scan time.
+            elastic only: the other two retention settings; Bind checks all five at scan time.
         **spell_metadata (Any):
             Application metadata for the registered Spell (`Spell.metadata`), as
             direct bind stores its extra keywords. Keys that the bind pipeline
@@ -140465,7 +140465,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: b15f89351627dc33329a6f408300135db80ef81ae01dd43f079347fbc977d849
+CONTENT SHA256: e4b50b7b3f9badcad056389055f21a425ae1e95d08dbddbafce08f23b3ec7a0b
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -147268,12 +147268,12 @@ class Spellbook(Cleanable):
                 The managed options must stay None on any other existence; they are settings
                 of the spell, not part of its spell_id (0.2.8254).
                 A parked managed version keeps its own options.
-            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default min(20, limit)),
+                stretch headroom percent (default 0) and pressure window in seconds (default 1800).
             managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
-                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default
-                min(20, limit)), stretch headroom percent (default 0), pressure window in seconds (default
-                1800), decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0;
-                default 600). None keeps the default; Bind refuses them on another mode or existence.
+                elastic only: decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0; default
+                600). For all five, None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional lifecycle hooks (pre/activation/post).
 
@@ -147651,12 +147651,12 @@ class Spellbook(Cleanable):
                 Names of zero-argument methods of the class run, in order, on every release.
                 The managed options must stay None on any other existence; they are settings
                 of the spell, not part of its spell_id (0.2.8254).
-            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default min(20, limit)),
+                stretch headroom percent (default 0) and pressure window in seconds (default 1800).
             managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
-                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default
-                min(20, limit)), stretch headroom percent (default 0), pressure window in seconds (default
-                1800), decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0;
-                default 600). None keeps the default; Bind refuses them on another mode or existence.
+                elastic only: decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0; default
+                600). For all five, None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional application-object lifecycle hooks, executed during Meld
                 and separate from add_bind_hooks registration callbacks:
@@ -148078,10 +148078,10 @@ class Spellbook(Cleanable):
         Args:
             spell, existence, permissions, spellframe, binding_name, disposal_method_names, profile, resolvable:
                 As for `bind`, which receives them unchanged when this call binds.
-            managed_spell_mode, managed_spell_limit, managed_spell_timeout_seconds, managed_spell_reset_methods,
-            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
-            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds:
+            managed_spell_mode, managed_spell_limit, managed_spell_timeout_seconds, managed_spell_reset_methods:
                 As for `bind`: the settings of an `Existence.managed_spell_quantity` binding.
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds: As above.
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds: As above.
             **kwargs:
                 As for `bind`: application-object lifecycle hooks (`pre_hooks`, `activation_hooks`, `post_hooks`)
                 and bind-time metadata.

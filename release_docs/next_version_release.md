@@ -1,4 +1,4 @@
-# Melder 0.2.8328
+# Melder 0.2.8329
 
 **Unreleased**
 
@@ -439,6 +439,10 @@ elastic options; `docs/intermediate/managed-spells.md` gains a section on tuning
 the agent guide (`agents/MELDER_AGENT_OPERATIONS.md`) list the options (GitHub issue #351). The source and test maps,
 their indexes and the source graph describe all four changes.
 
+The API reference lists the managed bind options of `Spellbook.bind`, `bind_inactive` and `ensure_bound`, of their
+conduit facades and of `scan_bind` one parameter at a time: each docstring entry now names its settings on one line,
+which the documentation site's build requires (0.2.8329).
+
 The docstring of `ULID_Factory.is_ulid` describes its string check. The source and test maps, their indexes and the
 source graph describe the sweep, and the test map lists the new rule test (GitHub issue #357).
 
@@ -464,4 +468,4 @@ regime selects, and the agent guide's collision rules say a Book holds what it b
 internal-bind guard manifest holds 639 entries (638 at 0.2.8326): the new internal class `SpellIdRegistry` cannot be
 bound. The source and test maps, their indexes and the source graph describe the change (GitHub issue #361).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8328.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8329.

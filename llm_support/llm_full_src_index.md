@@ -10,8 +10,8 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_src.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | dc2f9d1ab082257b776b1e7afaec01a25ce61f02ab3d6b4e7f140e8b03629b93 |
-| bundle_sha256 | c489131068ef88e082fcf46249dcffe482713f2df60de0803afe7b1b5c68be0d |
+| source_fingerprint | d5315fdaec74ddf103b181e7c4bd21811ce5463cb9fc914900b8ae065cc74a73 |
+| bundle_sha256 | 374f092a16fbbf270f36342f1544771752814e09fa79480d8d600894a23a016e |
 | bundle_line_count | 299354 |
 | bundle_line_ending | lf |
 | files | 591 |
@@ -29,7 +29,7 @@ Line numbers are 1-based and inclusive.
 | 271-562 | 276-559 | 11048 | utf-8 | 5301471971760a469231255519784404d96332515edeb9d143427c634a55bf57 | src/melder/__init__.py |
 | 563-601 | 568-598 | 1375 | utf-8 | 5212e43b2fe8e53fbb6c5979ba5c75a1e0fd9df302e557f90ff73d47e0e17bf2 | src/melder/__license__.py |
 | 602-614 | 607-611 | 241 | utf-8 | 805e6faacff6b558d223cb1773145cecce81a000d6f401baade5583d35e3fae5 | src/melder/__melder_cache__/__melder_cache__.py |
-| 615-634 | 620-631 | 316 | utf-8 | 37bcbd6ebdbdcd0771b4beee95affb83c2d8b0631ba175d0839bbdda9595e02a | src/melder/__version__.py |
+| 615-634 | 620-631 | 316 | utf-8 | 43444aaa00eb5198f3a28ce7824ef14d8e8d73e075c373aab1a3b8e17b463631 | src/melder/__version__.py |
 | 635-1346 | 640-1343 | 26236 | utf-8 | 1e610b6944779ebc963db6ea6b0f39a1cd8d6a717d6b54f63eb4e9191f89b6a1 | src/melder/_build_assets/_agent_documentation/_builder.py |
 | 1347-1483 | 1352-1480 | 4868 | utf-8 | 3c7f0f4319cf0c64444353f1e47ad9e3763f344713db264dcc72bfd55addb78b | src/melder/_build_assets/_agent_documentation/agent_documentation.py |
 | 1484-1878 | 1489-1875 | 13741 | utf-8 | 387d9da9ebf8811cd771d16f4171ca571ae53dbc7f105855ee3ec40303a171e2 | src/melder/_build_assets/_bind_guard/_builder.py |
@@ -119,7 +119,7 @@ Line numbers are 1-based and inclusive.
 | 44502-44721 | 44507-44718 | 8372 | utf-8 | 5660180045d832937ee64f23c1bd16f3bdfcc4b7a100edb4a0e965cfbd527f09 | src/melder/aether/aetheric_mediator/transaction_strategy.py |
 | 44722-44853 | 44727-44850 | 5675 | utf-8 | e67117c87ca4c410b5ebb4dee7b0ad0e7ea1793d55efde7f29d89731a51980e5 | src/melder/aether/aetheric_mediator/transaction_type.py |
 | 44854-45022 | 44859-45019 | 6506 | utf-8 | a090f5a6ac1d752c28c21f88f86b7432deaddeb4520c35d26d8c86611613ff8c | src/melder/aether/aetheric_mediator/unwind_conflict_error.py |
-| 45023-53402 | 45028-53399 | 377847 | utf-8 | 68aba9c06c3cca8906a8a0bdfff8f99a5c494ee22e7d602316580cffed7f872b | src/melder/aether/conduit/conduit.py |
+| 45023-53402 | 45028-53399 | 377951 | utf-8 | 7b17d5d401899f79cbea91674a7ba6051cfcf0c1b130fcd16b71e939f9c79c1c | src/melder/aether/conduit/conduit.py |
 | 53403-54926 | 53408-54923 | 64246 | utf-8 | 6d4b80a86d49a4437d9fd51329539048cf07026e23c7999aaaf7016b061acaa8 | src/melder/aether/conduit/conduit_cluster.py |
 | 54927-55099 | 54932-55096 | 5905 | utf-8 | 9dfb81058c4987c691ba787d7c9f301f2ae38e697185d4a19e1b8773d87277f7 | src/melder/aether/conduit/conduit_pool.py |
 | 55100-55226 | 55105-55223 | 4760 | utf-8 | 92b4e36eedfe80be070a6f237fa36413feb4adb755fbae721b106517eb2fc113 | src/melder/aether/conduit/conduit_state/conduit_state.py |
@@ -151,7 +151,7 @@ Line numbers are 1-based and inclusive.
 | 75480-75815 | 75485-75812 | 11539 | utf-8 | 6656492205886a8d9fda19095baf37f7175c7bcb2172dd5cf4b97c579766af7e | src/melder/aether/conduit/spell_space/spell_space_thread_state.py |
 | 75816-77619 | 75821-77616 | 88349 | utf-8 | 608777d73d4f746db3400b889fa438aae3162460132d9614d4d64c06a5fc5d12 | src/melder/aether/spellbook/bind/bind.py |
 | 77620-78150 | 77625-78147 | 22077 | utf-8 | 962fe868a6456eeeb89f04d3cee19b87b09a596c4e13c8195fb9aa9cdea607c1 | src/melder/aether/spellbook/bind/binding_manifest.py |
-| 78151-79063 | 78156-79060 | 43772 | utf-8 | 795e22c592a4b22fe51a6976181f5c0131fd248f7484d0388c473c40698895eb | src/melder/aether/spellbook/bind/scan.py |
+| 78151-79063 | 78156-79060 | 43842 | utf-8 | 24eb31d45c599b5b26af6933e3e2239dd38df2936f0ba854e0c72cac2adb0519 | src/melder/aether/spellbook/bind/scan.py |
 | 79064-80387 | 79069-80384 | 59134 | utf-8 | 5175774c60332bddf5eab6417553464f8e7091db6c099fdadc77499316ecd8b6 | src/melder/aether/spellbook/bind/spell_code_digest.py |
 | 80388-81245 | 80393-81242 | 35659 | utf-8 | 69c7b5500093c828c2b7bd129191d4cfb8d71c668c886462ee8b5876bed43426 | src/melder/aether/spellbook/bind/spell_index.py |
 | 81246-82732 | 81251-82729 | 59514 | utf-8 | 74e70a927f20c490499d2fa57b24799b7a1f1f42473bd1a4fbca0c5392ad8d72 | src/melder/aether/spellbook/configuration/spellbook_configuration.py |
@@ -351,7 +351,7 @@ Line numbers are 1-based and inclusive.
 | 138997-139365 | 139002-139362 | 14608 | utf-8 | 81850f5bb09bc343a93226a7b53c174ddac0c76d341fc1fb96e48d334005ff63 | src/melder/aether/spellbook/spell_compiler/validation/validation_system.py |
 | 139366-139508 | 139371-139505 | 6254 | utf-8 | 14be92d54e429bf1259e8e6cc818c70992ad81777a0bbc71a7b13ad712c7a884 | src/melder/aether/spellbook/spell_types/spell_types.py |
 | 139509-140465 | 139514-140462 | 36775 | utf-8 | b53eac36c5ba0e647c481335481c100e35085a4412a523cb04651495a594c5d2 | src/melder/aether/spellbook/spellbinder.py |
-| 140466-150102 | 140471-150099 | 465800 | utf-8 | b15f89351627dc33329a6f408300135db80ef81ae01dd43f079347fbc977d849 | src/melder/aether/spellbook/spellbook.py |
+| 140466-150102 | 140471-150099 | 465904 | utf-8 | e4b50b7b3f9badcad056389055f21a425ae1e95d08dbddbafce08f23b3ec7a0b | src/melder/aether/spellbook/spellbook.py |
 | 150103-153662 | 150108-153659 | 149476 | utf-8 | 0b8cfd7fc4318facb2d203c7277c7f028f49bbf2fe4a51ea3948f7d609731c40 | src/melder/aether/spellbook/spellbook_creation_system.py |
 | 153663-153721 | 153668-153718 | 2278 | utf-8 | 6a8c742257aaa782916d53013c93f105b2fa4f6697ffe94b4f6b7bb456364338 | src/melder/aether/spellbook/spellframe_kind/spellframe_kind.py |
 | 153722-154192 | 153727-154189 | 18020 | utf-8 | 267383b9d55645bcf766c1198d3db0855add0d4b6d5c793f0b81d907d146a7b0 | src/melder/crystallizer/asset_management/adapters/sqlite_mesh_adapter.py |

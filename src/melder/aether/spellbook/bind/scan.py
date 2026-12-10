@@ -606,10 +606,10 @@ def scan_bind(
         managed_spell_reset_methods (Optional[Sequence[str]]):
             Zero-argument methods run on every release, as a list or tuple of names (checked
             here); the other managed rules are Bind's, at scan time.
-        managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds,
+        managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds (Optional):
+            elastic only (0.2.8322, GitHub #351): three of the pool's retention settings, stored as given.
         managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
-            elastic only (0.2.8322, GitHub #351): the pool's retention settings, stored as given and
-            checked by Bind at scan time.
+            elastic only: the other two retention settings; Bind checks all five at scan time.
         **spell_metadata (Any):
             Application metadata for the registered Spell (`Spell.metadata`), as
             direct bind stores its extra keywords. Keys that the bind pipeline
