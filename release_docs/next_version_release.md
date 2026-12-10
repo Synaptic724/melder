@@ -120,7 +120,9 @@ follows unchanged on the next lines. Code that compares the whole message should
 melding it, or melding a consumer whose plan would resolve it - raises `MeldExecutionError` "'<Name>' (spell_id <id>)
 is being late-bound by another thread: its bind has not finished its structural check yet, so nothing is built from
 it until the bind resolves. Meld again once that bind finishes; ...". Retry the meld once the bind finishes; there is
-no wait. The thread that holds the window melds what it binds as before.
+no wait. The thread that holds the window melds what it binds as before. One exception: a consumer that thread has
+already melded inside its window is compiled, so another thread's meld of it in the window builds it - the window's
+spells included - without the refusal; nothing undoes a late bind, so the spells it was built from stay registered.
 
 Unchanged: binds before `conjure`, which compile at `conjure`; a late bind whose check passes; a window whose body
 raises, which keeps what it bound; and every meld while no late bind is open in the frame, which pays one map read.

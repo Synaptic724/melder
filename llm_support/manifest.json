@@ -2,14 +2,14 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 3723517,
-        "lines": 84122,
+        "bytes": 3975545,
+        "lines": 86322,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "4835d2375f581fd6afeee223819c946d243540f56bba41cd1074f64f15c91e8f"
+        "sha256": "9f10a3281994a859a785e5f67272e6745ff25b38a5da08663a40109a2fb0eb89"
       },
-      "content_bytes": 3487262,
-      "content_lines": 80708,
-      "file_count": 426,
+      "content_bytes": 3727092,
+      "content_lines": 82756,
+      "file_count": 445,
       "files": {
         ".gitattributes": {
           "content_bytes": 2948,
@@ -2244,9 +2244,9 @@
           "source_encoding": "utf-8"
         },
         "docs/expert/transactions.md": {
-          "content_bytes": 2799,
-          "content_lines": 49,
-          "content_sha256": "8ea68905d8853a7ae3bf516f6885a47125e96df8e56d8ade89421c7e5976c1fa",
+          "content_bytes": 3073,
+          "content_lines": 52,
+          "content_sha256": "8fc6cddfdcc3b114645e1081c990dacbcae859ef25b489864547dfb0343790de",
           "source_encoding": "utf-8"
         },
         "docs/expert/walkthroughs.md": {
@@ -2501,6 +2501,120 @@
           "content_sha256": "8c616af406d11267294c71aa8814e29115fa1956d3e9f8c1085b4cf42707429d",
           "source_encoding": "utf-8"
         },
+        "new_tickets/full_lifecycle_investigation/00_EPIC_full_runtime_evolution_workspace_and_bytecode_investigation.md": {
+          "content_bytes": 34399,
+          "content_lines": 157,
+          "content_sha256": "f1971542debaa43c7e23f7068a247f005a75c5dcb6d80353328ccb6ec065aaf9",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/full_lifecycle_investigation/01_EXPLORATION_STYLE_1_greenfield_in_memory_to_project_or_formation.md": {
+          "content_bytes": 11255,
+          "content_lines": 72,
+          "content_sha256": "079078796049af02b5e67e95a9d42ab97ec9252a1d3b9bc1655e8bdea4796faa",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/full_lifecycle_investigation/02_EXPLORATION_STYLE_2_existing_repo_scan_evolve_and_emit.md": {
+          "content_bytes": 10489,
+          "content_lines": 96,
+          "content_sha256": "7baeee2142f22248db370003e7708632ad6d6bf569f661b6ba5920de9de6b5a4",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/full_lifecycle_investigation/03_EXPLORATION_STYLE_3_pure_bytecode_build_run_and_hot_patch.md": {
+          "content_bytes": 9277,
+          "content_lines": 75,
+          "content_sha256": "5c2bb5c697fd29997198f7bdaa620b00069732cb487effe92a392b3141f62391",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/full_lifecycle_investigation/04_INVESTIGATION_scoped_sys_modules_and_importlib_isolation.md": {
+          "content_bytes": 12517,
+          "content_lines": 101,
+          "content_sha256": "2707cb8829ec307b1a1cfe6e607c28586e39643051a0c71e2166515635e6ea8c",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/full_lifecycle_investigation/05_INVESTIGATION_first_class_synthetic_module_spells_and_module_crystal.md": {
+          "content_bytes": 16076,
+          "content_lines": 116,
+          "content_sha256": "31cea047328e374fe3f091dc86c5fda695a1a7fcd93f708ad573dfa9ea61e1ea",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/full_lifecycle_investigation/06_INVESTIGATION_grouped_notch_promotion_transactions_and_mediator_forks.md": {
+          "content_bytes": 15105,
+          "content_lines": 124,
+          "content_sha256": "22692934b1254bbbf368518c878645166167c17e5edb2ba59023a89783733738",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/full_lifecycle_investigation/07_INVESTIGATION_same_module_concurrency_synthesizer_and_name_collisions.md": {
+          "content_bytes": 11498,
+          "content_lines": 95,
+          "content_sha256": "1ea07be5858116e09d42c71ae1440cf9015abaedb63ce8addb3c4af20453ca69",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/full_lifecycle_investigation/08_INVESTIGATION_nexus_rooms_command_parity_provenance_and_libraries.md": {
+          "content_bytes": 15786,
+          "content_lines": 95,
+          "content_sha256": "2e7a1865122da1d22a99abb1bf7b1bd1b168e932c3691b80fc6d993e52c33459",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/full_lifecycle_investigation/09_INVESTIGATION_rift_cleanup_vs_nexus_remove_rift_contract.md": {
+          "content_bytes": 6010,
+          "content_lines": 83,
+          "content_sha256": "20cc67bbd2f59d471fe0d1ba11a6a9163f176f0f3f270950c0770f92b75418a1",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/full_lifecycle_investigation/10_INVESTIGATION_workspace_subsystem_scanner_wiring_scaffolder_and_emitter.md": {
+          "content_bytes": 12923,
+          "content_lines": 128,
+          "content_sha256": "f2f933632447a2b4cabc101280b82bd54c49613c06e6271e6bccb3ab6ff4cb74",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/full_lifecycle_investigation/11_INVESTIGATION_bytecode_packaging_entrypoint_spec_and_debug_symbols.md": {
+          "content_bytes": 10034,
+          "content_lines": 92,
+          "content_sha256": "02be0ba353e70358103d094009376b7716ed0d95a1c4b95efd06a5d34c37c4f0",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/full_lifecycle_investigation/12_EMPIRICAL_PROBE_SUITE_python_314t_findings_and_repro_harness.md": {
+          "content_bytes": 15050,
+          "content_lines": 233,
+          "content_sha256": "441b3fba2fabffc4e9903cc32f4dee9d733ac18c81f085ff647edcdd70465dd1",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/investigation_findings_runtime_assumptions.md": {
+          "content_bytes": 13614,
+          "content_lines": 119,
+          "content_sha256": "b66f7567b89da9947595f52cfb612ec8f788753ea54093bc2e524f9088e3f169",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/investigation_first_class_module_spells_and_module_crystal.md": {
+          "content_bytes": 10740,
+          "content_lines": 94,
+          "content_sha256": "b1a838093e235501f35c26669ae8ad5479363c3d4c08511b79e6bd9fdea77a87",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/investigation_grouped_notch_promotion_transactions.md": {
+          "content_bytes": 8751,
+          "content_lines": 92,
+          "content_sha256": "93455f6164db9a4abbd7fc31bff7b865ac0dcfdad685b3c526a7f5dbc0dce98a",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/investigation_repo_scan_emit_and_same_module_concurrency.md": {
+          "content_bytes": 9749,
+          "content_lines": 86,
+          "content_sha256": "c18506d3d8c216be88969d3dc507166cf4978a3dd952c1458ecf474be59fa2d9",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/investigation_rift_cleanup_vs_nexus_remove_rift.md": {
+          "content_bytes": 7297,
+          "content_lines": 95,
+          "content_sha256": "5a6c921c63eed3c66f459884cbe21ffdcf6f05d36a6a6efb31481d6ca13e84cb",
+          "source_encoding": "utf-8"
+        },
+        "new_tickets/investigation_scoped_sys_modules.md": {
+          "content_bytes": 8712,
+          "content_lines": 90,
+          "content_sha256": "d6cb55d64433bbee29cd4a83d84748c8f5e584263fa735fbe031d7223c6dd848",
+          "source_encoding": "utf-8"
+        },
         "pyproject.toml": {
           "content_bytes": 7813,
           "content_lines": 248,
@@ -2538,9 +2652,9 @@
           "source_encoding": "utf-8"
         },
         "release_docs/next_version_release.md": {
-          "content_bytes": 33696,
-          "content_lines": 465,
-          "content_sha256": "4e5929bc92cd7b79714dbc9f643ed5933a0c1e3e2ec2a3f0be4944b7394b8604",
+          "content_bytes": 33970,
+          "content_lines": 467,
+          "content_sha256": "013cae45b4ab85dcd7b21b0bfd39fe9dc6a335b6d7052798c53926a8123cf4c1",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2569,12 +2683,12 @@
         }
       },
       "index": {
-        "bytes": 71184,
-        "lines": 448,
+        "bytes": 75187,
+        "lines": 467,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "ee1962561ddd0d906ba21c99327f9254b7e707935ebd78b79ba814430c78c5fb"
+        "sha256": "2d3663a32c87e4fd2494a4c046046647b47365753971662a86035ef58c43f4e0"
       },
-      "source_fingerprint": "4dcf1a47612708e90b703bf7849b6be3d841d38ff035ab5b74abc3ae313a7b99"
+      "source_fingerprint": "1a38351032e8994bac2339176b7dcd66f177548ac8f575c1d0e4f55e48d441ba"
     },
     "src": {
       "bundle": {

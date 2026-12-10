@@ -31,7 +31,10 @@ Until the check has run, a meld on another thread that would build one of the
 window's spells, or a consumer that resolves one, raises `MeldExecutionError`
 saying the spell "is being late-bound by another thread". Nothing waits: meld
 again once the bind finishes. The thread that holds the window melds what it binds
-as usual.
+as usual. One exception: a consumer that thread has already melded inside its
+window is compiled, so another thread's meld of it in the window builds it - the
+window's spells included - without the refusal. Nothing undoes a late bind, so the
+spells it was built from stay registered.
 
 ## A gate is more than a mutex
 
