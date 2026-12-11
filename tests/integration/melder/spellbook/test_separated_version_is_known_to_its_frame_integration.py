@@ -364,7 +364,8 @@ def test_a_separated_version_is_registered_under_its_root_until_the_root_is_torn
     Contract:
         - While the lender lives the frame finds French's index under the lender.
         - After the lender's teardown (another root keeps the frame alive) the frame finds neither French's index nor
-          a conduit for it, holds no entry for French's spell_id, and a new Book of the frame may bind French.
+          a conduit for it, the spell-id registry holds no owner for French's spell_id (the lender's Book released
+          it at its teardown - GitHub #361), and a new Book of the frame may bind French.
     """
     with _lender("root_teardown") as world:
         world.peer("keeper")
@@ -379,7 +380,7 @@ def test_a_separated_version_is_registered_under_its_root_until_the_root_is_torn
         assert not frame.cleaned
         assert frame.find_index_for_spell(french_id) is None
         assert frame.find_conduit_id_for_spell(french_id) is None
-        assert not frame.has_spell(french_id)
+        assert frame.spell_id_registry.owner_of(french_id) is None
         assert _bind_french(_book("root_teardown")) == french_id
 
 

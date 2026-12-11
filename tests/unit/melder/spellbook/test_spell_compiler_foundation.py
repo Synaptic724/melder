@@ -46,8 +46,8 @@ class _SpellbookStub:
         self._lookup_contracted_spells = {}
         self.cleanup_calls = []
 
-    def cleanup_and_remove_spell(self, spell):
-        """Mirror spellbook-owned spell teardown delegation for the foundation tests."""
+    def cleanup_spell(self, *, spell):
+        """Mirror the spell-cleanup route a direct Spell.cleanup() enters, for the foundation tests."""
         self.cleanup_calls.append(spell)
         spell._spellbook_cleanup = True
         spell.cleanup()

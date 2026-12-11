@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/mutation_research/mutation_research.py",
- "source_sha256": "a2437bdceffe5cb9fbeccb2be726b10bb1478c260fad77f68fa0ff6c982e9d4d",
+ "source_sha256": "c6835cfcebf865b8c5bfc9fdf2a8947c1299497eb343449a05fa3d4d87239b26",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.mutation_research.mutation_research": {
@@ -89,7 +89,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f345d13a19f6f17a1a1497d5e193033de349e39998ab05581c4d86e765cdbc4c",
+   "span_sha256": "793b1ba416c9d7fca26b4de8c1dacfcbb5c7c0b60815a04e3dd0255e96b3cf14",
    "role": "Aether-hosted singleton mutation-research root: the formal declaration record over the live spell world, plus the agent foresight surface (source_view / impact_view with residency join / module_graph_view / source_drift_view / preview_candidate - all read-only over crystallizer custody).",
    "responsibilities": [
     "owns the ResearchSet registry with one guaranteed default set",
@@ -135,7 +135,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "f345d13a19f6f17a1a1497d5e193033de349e39998ab05581c4d86e765cdbc4c"
+   "semantics_authored_against": "793b1ba416c9d7fca26b4de8c1dacfcbb5c7c0b60815a04e3dd0255e96b3cf14"
   }
  },
  "edges_out": [
@@ -242,6 +242,7 @@
   "Path": "pathlib.Path",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "ClassVar": "typing.ClassVar",
+  "Optional": "typing.Optional",
   "MutationResearchCrystal": "melder.crystallizer.crystals.mutation_research_crystal.MutationResearchCrystal",
   "RecordedUnitState": "melder.crystallizer.crystals.recorded_unit_state.RecordedUnitState",
   "DiffEngine": "melder.mutation_research.diff.diff_engine.DiffEngine",

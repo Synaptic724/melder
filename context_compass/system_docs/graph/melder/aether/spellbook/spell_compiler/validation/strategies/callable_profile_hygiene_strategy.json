@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/validation/strategies/callable_profile_hygiene_strategy.py",
- "source_sha256": "f5351a15eaaa775d369c653f5fd21bc675850090d54e91a7cc3bc50cc46ca2ee",
+ "source_sha256": "7434af5c1e35876c2c2319deb1bd9af2fbdb3611ac60b2d086f18d28e4461f88",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.validation.strategies.callable_profile_hygiene_strategy": {
@@ -26,7 +26,7 @@
    "label": "CallableProfileHygieneStrategy",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spell_compiler/validation/strategies/callable_profile_hygiene_strategy.py",
-   "lineno": 32,
+   "lineno": 30,
    "bases": [
     "SpellValidationStrategy"
    ],
@@ -70,7 +70,6 @@
  ],
  "published_aliases": [],
  "imports": {
-  "annotations": "__future__.annotations",
   "inspect": "inspect",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "CallableBindingProfile": "melder.aether.spellbook.spell_compiler.spell_examiner.profiles.binding_profile.CallableBindingProfile",

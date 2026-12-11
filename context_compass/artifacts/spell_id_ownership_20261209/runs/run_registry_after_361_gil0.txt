@@ -1,0 +1,15 @@
+3.14.7 gil_enabled= False rounds per race 100
+PART 1 - forced interleaving: both binds held at the registry's claim, then claiming at once
+  one frame, different binding names: A=collision, B=registered; both Books own the spell_id: False; registry owner: B; one registry for both frames: True
+  one frame, the same binding name: A=collision, B=registered; both Books own the spell_id: False; registry owner: B; one registry for both frames: True
+  two frames, process-wide ids: A=collision, B=registered; both Books own the spell_id: False; registry owner: B; one registry for both frames: True
+PART 2 - natural race: two Books bind one class at once before conjure, then conjure at once
+  automatic: binds {('collision', 'registered'): 100} | conjures {('conjured', 'conjured'): 100} | both Books own the spell_id in 0 of 100 rounds | the registry names the owning Book in 100 of 100
+  dynamic: binds {('collision', 'registered'): 100} | conjures {('conjured', 'conjured'): 100} | both Books own the spell_id in 0 of 100 rounds | the registry names the owning Book in 100 of 100
+PART 3 - sequential control: A binds, B binds the same class, then both conjure
+  automatic: B's bind of A's class: collision; B's conjure: conjured; registry owner: A; B owns the spell_id: False
+  dynamic: B's bind of A's class: collision; B's conjure: conjured; registry owner: A; B owns the spell_id: False
+PART 4 - per-frame spell ids
+  two frames: A=registered, B=registered; one registry per frame: True; a second Book in A's frame: collision
+PART 5 - a released spell_id
+  B before A's cleanup_spell: collision; after: registered (same spell_id: True)

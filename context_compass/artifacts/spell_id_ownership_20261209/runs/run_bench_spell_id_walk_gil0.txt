@@ -1,0 +1,10 @@
+3.14.7 gil_enabled= False
+one frame: conjured Books | miss us | hit (newest Book) us | conjure's whole-set read us
+     1 |     0.35 |     0.95 |     0.45
+    10 |     0.54 |    10.07 |     1.21
+   100 |     2.36 |   103.87 |     8.05
+   300 |    10.82 |   521.52 |    78.52
+many frames, one Book each, process-wide ids: frames | miss from the first frame us
+     1 |     0.59
+    10 |     3.41
+    50 |    15.35

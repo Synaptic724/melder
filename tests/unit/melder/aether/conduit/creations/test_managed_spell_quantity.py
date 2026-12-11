@@ -80,6 +80,12 @@ class _SpellStub:
         self.managed_spell_limit = limit
         self.managed_spell_timeout_seconds = timeout
         self.managed_spell_reset_methods = tuple(resets)
+        # The elastic retention settings (0.2.8322): None keeps the pool's defaults.
+        self.managed_spell_baseline_idle = None
+        self.managed_spell_stretch_percent = None
+        self.managed_spell_settle_time_seconds = None
+        self.managed_spell_decay_percent_per_interval = None
+        self.managed_spell_decay_interval_seconds = None
 
 
 class _Pooled:

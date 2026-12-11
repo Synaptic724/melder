@@ -158,6 +158,11 @@ class SpellCrystal(Cleanable):
         "_managed_spell_limit",
         "_managed_spell_timeout_seconds",
         "_managed_spell_reset_methods",
+        "_managed_spell_baseline_idle",
+        "_managed_spell_stretch_percent",
+        "_managed_spell_settle_time_seconds",
+        "_managed_spell_decay_percent_per_interval",
+        "_managed_spell_decay_interval_seconds",
         "_binding_hash",
     ]
 
@@ -196,6 +201,8 @@ class SpellCrystal(Cleanable):
             - Captures a managed spell's options (record 4.2.0) as plain values - the
               mode's name, the limit, the queue timeout and the reset names - only when
               the existence is `managed_spell_quantity`; other spells capture nothing new.
+              Record 5.1.0 adds an elastic binding's five retention settings, each None
+              (and absent from `describe()`) when the binding left it to the pool's default.
             - Captures the spell's frame (`spell.aetheric_frame`) and keys the
               record by the spell id, or by "<spell_id>@<frame>" when
               `per_frame_custody` is set (0.2.8214).
@@ -343,11 +350,23 @@ class SpellCrystal(Cleanable):
             self._managed_spell_limit: Optional[int] = spell.managed_spell_limit
             self._managed_spell_timeout_seconds: Optional[float] = spell.managed_spell_timeout_seconds
             self._managed_spell_reset_methods: List[str] = list(spell.managed_spell_reset_methods)
+            self._managed_spell_baseline_idle: Optional[int] = spell.managed_spell_baseline_idle
+            self._managed_spell_stretch_percent: Optional[int] = spell.managed_spell_stretch_percent
+            self._managed_spell_settle_time_seconds: Optional[float] = spell.managed_spell_settle_time_seconds
+            self._managed_spell_decay_percent_per_interval: Optional[int] = (
+                spell.managed_spell_decay_percent_per_interval
+            )
+            self._managed_spell_decay_interval_seconds: Optional[float] = spell.managed_spell_decay_interval_seconds
         else:
             self._managed_spell_mode_name = None
             self._managed_spell_limit = None
             self._managed_spell_timeout_seconds = None
             self._managed_spell_reset_methods = []
+            self._managed_spell_baseline_idle = None
+            self._managed_spell_stretch_percent = None
+            self._managed_spell_settle_time_seconds = None
+            self._managed_spell_decay_percent_per_interval = None
+            self._managed_spell_decay_interval_seconds = None
         # Capture-gap fields (restore_engine_2026_07_07 patch lane): the two
         # bind inputs the record previously dropped. Disposal names preserve
         # the spell's cleanup contract across a restore; the profile family
@@ -476,6 +495,11 @@ class SpellCrystal(Cleanable):
             del self._managed_spell_limit
             del self._managed_spell_timeout_seconds
             del self._managed_spell_reset_methods
+            del self._managed_spell_baseline_idle
+            del self._managed_spell_stretch_percent
+            del self._managed_spell_settle_time_seconds
+            del self._managed_spell_decay_percent_per_interval
+            del self._managed_spell_decay_interval_seconds
             del self._disposal_method_names
             del self._profile_family
             del self._rebindability
@@ -881,8 +905,9 @@ class SpellCrystal(Cleanable):
 
         Contract:
             - A detached dictionary under the bind option names: `managed_spell_mode` (the
-              mode's name), `managed_spell_limit`, `managed_spell_timeout_seconds` and
-              `managed_spell_reset_methods` (a new list).
+              mode's name), `managed_spell_limit`, `managed_spell_timeout_seconds`,
+              `managed_spell_reset_methods` (a new list) and the five elastic retention settings
+              (record 5.1.0; None where the binding left one unset).
             - None for a spell of any other existence.
 
         Returns:
@@ -900,6 +925,11 @@ class SpellCrystal(Cleanable):
                 "managed_spell_limit": self._managed_spell_limit,
                 "managed_spell_timeout_seconds": self._managed_spell_timeout_seconds,
                 "managed_spell_reset_methods": list(self._managed_spell_reset_methods),
+                "managed_spell_baseline_idle": self._managed_spell_baseline_idle,
+                "managed_spell_stretch_percent": self._managed_spell_stretch_percent,
+                "managed_spell_settle_time_seconds": self._managed_spell_settle_time_seconds,
+                "managed_spell_decay_percent_per_interval": self._managed_spell_decay_percent_per_interval,
+                "managed_spell_decay_interval_seconds": self._managed_spell_decay_interval_seconds,
             }
 
     @staticmethod
@@ -908,7 +938,7 @@ class SpellCrystal(Cleanable):
         Return the bind keywords that replay a recorded spell's managed options.
 
         Purpose:
-            The one reader of the four managed keys for the restore and graft lanes, so each
+            The one reader of the managed keys for the restore and graft lanes, so each
             replayed bind passes a managed version's own settings. The settings are not part of
             the spell id (0.2.8254), so the replayed bind's spell id is the one its class,
             address, existence and disposal names give.
@@ -916,9 +946,11 @@ class SpellCrystal(Cleanable):
         Contract:
             - Without a recorded `managed_spell_mode` (another existence, or a record older than
               4.2.0) returns {} - the replay passes nothing new.
-            - Otherwise returns the four bind keywords: the mode as its recorded name (bind
-              converts it), the limit and the timeout as recorded, and the reset names as a new
-              list, or None when none were recorded. Values are not validated here; bind does.
+            - Otherwise returns the bind keywords: the mode as its recorded name (bind
+              converts it), the limit and the timeout as recorded, the reset names as a new
+              list, or None when none were recorded, and the five elastic retention settings as
+              recorded - None when the payload holds none (a binding that set none, or a record
+              older than 5.1.0), which replays today's pool. Values are not validated here; bind does.
 
         Args:
             payload: One spell's custody payload (a `describe()` snapshot, as recorded).
@@ -938,6 +970,11 @@ class SpellCrystal(Cleanable):
                 [str(name) for name in reset_methods] if isinstance(reset_methods, (list, tuple))
                 and reset_methods else None
             ),
+            "managed_spell_baseline_idle": payload.get("managed_spell_baseline_idle"),
+            "managed_spell_stretch_percent": payload.get("managed_spell_stretch_percent"),
+            "managed_spell_settle_time_seconds": payload.get("managed_spell_settle_time_seconds"),
+            "managed_spell_decay_percent_per_interval": payload.get("managed_spell_decay_percent_per_interval"),
+            "managed_spell_decay_interval_seconds": payload.get("managed_spell_decay_interval_seconds"),
         }
 
     @property
@@ -1476,6 +1513,18 @@ class SpellCrystal(Cleanable):
                 payload["managed_spell_limit"] = self._managed_spell_limit
                 payload["managed_spell_timeout_seconds"] = self._managed_spell_timeout_seconds
                 payload["managed_spell_reset_methods"] = list(self._managed_spell_reset_methods)
+                # Record 5.1.0: an elastic retention setting joins the payload only when the binding set it, so a
+                # managed payload that sets none is the one 5.0 wrote.
+                if self._managed_spell_baseline_idle is not None:
+                    payload["managed_spell_baseline_idle"] = self._managed_spell_baseline_idle
+                if self._managed_spell_stretch_percent is not None:
+                    payload["managed_spell_stretch_percent"] = self._managed_spell_stretch_percent
+                if self._managed_spell_settle_time_seconds is not None:
+                    payload["managed_spell_settle_time_seconds"] = self._managed_spell_settle_time_seconds
+                if self._managed_spell_decay_percent_per_interval is not None:
+                    payload["managed_spell_decay_percent_per_interval"] = self._managed_spell_decay_percent_per_interval
+                if self._managed_spell_decay_interval_seconds is not None:
+                    payload["managed_spell_decay_interval_seconds"] = self._managed_spell_decay_interval_seconds
             return payload
 
 

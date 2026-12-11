@@ -1,0 +1,66 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/utilities/custom_exceptions/spell_id_collision_error.py",
+ "source_sha256": "d34c7e665eb6646b59214dc5e8824d5beb98bb43dec348d419f271700e1c43d4",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.utilities.custom_exceptions.spell_id_collision_error": {
+   "id": "melder.utilities.custom_exceptions.spell_id_collision_error",
+   "label": "spell_id_collision_error",
+   "kind": "module",
+   "file": "src/melder/utilities/custom_exceptions/spell_id_collision_error.py",
+   "lineno": 1,
+   "include": true,
+   "role": "Module holding SpellIdCollisionError, the duplicate spell-ID guard's typed refusal.",
+   "responsibilities": [
+    "exports the error; it imports nothing from the runtime, so the Spellbook depends on it and not the reverse"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": ""
+  },
+  "melder.utilities.custom_exceptions.spell_id_collision_error.SpellIdCollisionError": {
+   "id": "melder.utilities.custom_exceptions.spell_id_collision_error.SpellIdCollisionError",
+   "label": "SpellIdCollisionError",
+   "kind": "class",
+   "file": "src/melder/utilities/custom_exceptions/spell_id_collision_error.py",
+   "lineno": 1,
+   "bases": [],
+   "markers": [
+    "RuntimeError"
+   ],
+   "public_methods": [
+    "already_registered"
+   ],
+   "shape": {
+    "method_count": 1,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "bfd93bdaa1af1523ea8787152e345c3408944e1d780dfc69495a1051468f8234",
+   "include": true,
+   "role": "RuntimeError raised by Spellbook.bind and bind_inactive when the object's spell_id is already registered - by a version of the Book, active or parked, or in the frame's registry under the spell-id regime.",
+   "responsibilities": [
+    "built by already_registered(spell_id=...), which owns the message: the guard's text through 0.2.8323, byte for byte",
+    "carries the colliding spell_id; a RuntimeError, so existing handlers and message matchers keep working; exported at the package root (#356, 0.2.8324)"
+   ],
+   "owns_state": [
+    "spell_id"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "bfd93bdaa1af1523ea8787152e345c3408944e1d780dfc69495a1051468f8234"
+  }
+ },
+ "edges_out": [],
+ "edge_candidates": [],
+ "published_aliases": [],
+ "imports": {},
+ "collapse_candidate": {
+  "module": "melder.utilities.custom_exceptions.spell_id_collision_error",
+  "class": "melder.utilities.custom_exceptions.spell_id_collision_error.SpellIdCollisionError",
+  "label": "SpellIdCollisionError"
+ }
+}

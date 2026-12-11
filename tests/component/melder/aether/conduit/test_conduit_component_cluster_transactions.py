@@ -17,7 +17,7 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_req
 )
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spellbook import Spellbook
-from tests.mocks.spellbook.core_classes import BasicService
+from tests.mocks.spellbook.core_classes import BasicConfig, BasicService
 
 
 @pytest.fixture(autouse=True)
@@ -561,11 +561,26 @@ def test_elect_leader_raises_when_leader_conduit_cannot_be_resolved() -> None:
 # ---------------------------------------------------------------------------
 # Fan-out under the seal (the core "subsumes cluster_link" invariant)
 # ---------------------------------------------------------------------------
-def _stub_with_cluster_spell(conduit_id: str, mediator: _RecordingMediator) -> _MembershipConduitStub:
-    """Build a membership stub whose spellbook has one unique_per_conduit_cluster spell bound."""
+def _stub_with_cluster_spell(
+        conduit_id: str,
+        mediator: _RecordingMediator,
+        spell: type = BasicService,
+) -> _MembershipConduitStub:
+    """
+    Build a membership stub whose spellbook has one unique_per_conduit_cluster spell bound.
+
+    Args:
+        conduit_id: The stub conduit's id.
+        mediator: The recording mediator the stub submits to.
+        spell: The class to bind. Each member binds its own class: one object is one spell, so a second Book
+            binding the same class is refused at its bind (GitHub #361).
+
+    Returns:
+        _MembershipConduitStub: The stub, its Book holding the bound spell.
+    """
     spellbook = _make_spellbook()
     spellbook.bind(
-        spell=BasicService,
+        spell=spell,
         existence=Existence.unique_per_conduit_cluster,
         permissions="create",
     )
@@ -587,7 +602,7 @@ def test_handle_join_fans_out_shares_in_both_directions_without_nested_transacti
     """
     mediator = _RecordingMediator()
     member = _stub_with_cluster_spell("m-a", mediator)
-    joiner = _stub_with_cluster_spell("j-1", mediator)
+    joiner = _stub_with_cluster_spell("j-1", mediator, BasicConfig)
     cluster = _cluster_with((member, joiner))
     cluster.members.add("m-a")
 
@@ -615,7 +630,7 @@ def test_handle_leave_tears_down_shares_in_both_directions_without_nested_transa
     """
     mediator = _RecordingMediator()
     member = _stub_with_cluster_spell("m-a", mediator)
-    leaver = _stub_with_cluster_spell("l-1", mediator)
+    leaver = _stub_with_cluster_spell("l-1", mediator, BasicConfig)
     cluster = _cluster_with((member, leaver))
     cluster.members.update({"m-a", "l-1"})
     cluster.refresh_shareable_roots(member)

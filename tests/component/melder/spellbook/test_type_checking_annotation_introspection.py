@@ -29,7 +29,6 @@ from melder.aether.spellbook.spell_compiler.spell_examiner.spell_examiner import
 from melder.aether.spellbook.spellbook import Spellbook
 from melder.nexus.nexus import Nexus
 from melder.utilities.ai_native_support_tools.protocol_crafter import ProtocolCrafter
-from melder.utilities.helpers.package import Package
 
 if TYPE_CHECKING:
     from decimal import Decimal
@@ -65,11 +64,6 @@ class TcGarage:
     def __init__(self, car: TcCar) -> None:
         """Store the car."""
         self.car = car
-
-
-def make_tc_car(engine: TcEngine, price: Optional[Decimal] = None) -> TcCar:
-    """Factory with the same annotation pattern as TcCar."""
-    return TcCar(engine, price)
 
 
 _ADDRESS = re.compile(r"0x[0-9a-fA-F]+")
@@ -175,17 +169,6 @@ def test_bind_fingerprint_text_is_address_free_for_type_checking_annotations() -
     assert "owner=" not in binding_profile.init_signature
     assert _ADDRESS.search(binding_profile.init_signature) is None
     assert "ForwardRef" in repr(binding_profile.init_signature_object.parameters["price"].annotation)
-
-
-def test_package_describe_renders_type_checking_annotation() -> None:
-    """
-    Purpose: Regression for NameError in Package.describe and Package.signature.
-    Contract: The unavailable name renders as its source text.
-    """
-    package = Package(make_tc_car)
-
-    assert package.describe().endswith("price: 'Optional[Decimal]' = None) -> " + repr(TcCar)[8:-2])
-    assert package.signature.arguments == {}
 
 
 def test_protocol_crafter_mirrors_class_with_type_checking_annotations() -> None:

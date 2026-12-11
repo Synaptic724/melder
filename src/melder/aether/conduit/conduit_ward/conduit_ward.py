@@ -12,6 +12,7 @@ from typing import (
     Type,
     Optional,
     ClassVar,
+    Union,
 )
 # Melder Imports
 from melder.utilities.synchronization.safeguard import SafeGuard
@@ -225,8 +226,8 @@ class ConduitWard(Cleanable):
         self._contracts: Dict[str, Contract] = {} # [ContractID] -> Contract
 
         # Lineage Links
-        self._parent_conduit: Conduit | None = None
-        self._root_conduit: Conduit | None = (
+        self._parent_conduit: Optional[Conduit] = None
+        self._root_conduit: Optional[Conduit] = (
             conduit if conduit_type == ConduitState.normal else None
         )
         self._lesser_conduits: Dict[str, Conduit] = {} # [Lesser ConduitID] -> Lesser Conduit
@@ -259,8 +260,21 @@ class ConduitWard(Cleanable):
           - Permanently clean all lesser conduits and clear lineage references. Every child is
             torn down even when one raises; a child's disposal failures (the ExceptionGroup its
             teardown raises after finishing) are collected, other child errors are logged.
+          - A lesser's ward then takes its conduit out of its parent's lesser registry, as a pool
+            return does (`_detach_for_pool`), so a lesser torn down for good is no longer answered by
+            the id walk (`_get_lesser_conduit`, behind `Aether.get_conduit_by_id`). Through 0.2.8318
+            only the parent pointer was deleted and the live parent kept the cleaned lesser
+            (0.2.8319, GitHub #354). A root ward has no parent and skips this step.
           - Null internal state and mark cleaned. Logger metadata is nulled last.
           - Raises the collected disposal failures last, after this ward is fully cleaned.
+
+        Threading:
+            Runs under this ward's lock. The parent's registry entry is popped under this (the
+            child's) lock, the lock `_detach_for_pool` pops it under; every walk of a registry takes
+            a snapshot first, so a parent walking its children (its own teardown,
+            `cleanup_all_lesser_conduits`) never meets a dict changing size mid-iteration. A parent
+            deletes its ward only after its ward has cleaned every child, so the parent's ward is
+            live whenever an attached child is cleaned.
 
         Returns:
             None
@@ -280,6 +294,13 @@ class ConduitWard(Cleanable):
             # Clean up lesser conduits; their disposal failures are raised once
             # this ward has finished its own teardown.
             child_failures = self._clean_up_lesser_conduits_links()
+
+            # Leave the parent's lesser registry, as a pool return does, so the id walk never
+            # answers a conduit torn down for good (#354). pop(..., None): a conduit already
+            # detached (pool return, upgrade, a parent that cleared its registry) is a no-op.
+            parent_conduit = self._parent_conduit
+            if parent_conduit is not None:
+                parent_conduit._conduit_ward._lesser_conduits.pop(self._id, None)
 
             # Clear lineage/contract state
             self._lesser_conduits.clear()
@@ -374,6 +395,13 @@ class ConduitWard(Cleanable):
         This is typically used when the parent conduit is undergoing a state change,
         like an upgrade to a normal state, or as part of a controlled shutdown.
 
+        Contract:
+            - Every attached child is torn down for good (`permanent_cleanup()`); an error from one
+              is logged and its siblings still run. The registry is empty afterwards.
+            - Walks a snapshot of the registry (`list(...)`): each child's own ward cleanup takes
+              the child out of this registry while the walk runs (0.2.8319, GitHub #354), so
+              iterating the live dict would raise "dictionary changed size during iteration".
+
         Raises:
             RuntimeError: If the Conduit is cleaned.
 
@@ -382,7 +410,7 @@ class ConduitWard(Cleanable):
         """
         self.check_cleaned()
         with self._lock:
-            for conduit in self._lesser_conduits.values():
+            for conduit in list(self._lesser_conduits.values()):
                 try:
                     conduit.permanent_cleanup()
                 except Exception as e:
@@ -708,7 +736,7 @@ class ConduitWard(Cleanable):
         with self._lock:
             return Policies.default
 
-    def _set_new_policy(self, policy: str | Policies) -> None:
+    def _set_new_policy(self, policy: Union[str, Policies]) -> None:
         """
         Internal
 
@@ -1298,7 +1326,8 @@ class ConduitWard(Cleanable):
               whose ward is None (a leaf); neither is searched further.
             - Read-only: takes no lock, grants no lease and changes no state. The returned conduit is borrowed.
             - A child attached or detached while the walk runs may or may not be seen; the walk never raises
-              for it. A pooled idle shell is detached from its parent, so it never matches.
+              for it. A pooled idle shell is detached from its parent, so it never matches, and so is a lesser
+              torn down for good, whose ward cleanup leaves its parent's registry (0.2.8319, GitHub #354).
 
         Threading:
             Safe to call from any thread without holding a ward lock.
@@ -1658,7 +1687,7 @@ class ConduitWard(Cleanable):
             contract_type: ContractTypes,
             *,
             reason: DetailReason = DetailReason.other,
-            root_spell_id: str | None = None,
+            root_spell_id: Optional[str] = None,
     ) -> Detail:
         """
         Internal
@@ -1851,9 +1880,9 @@ class ConduitWard(Cleanable):
             permissions: str = "create",
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
-            root_spell_id: str | None = None,
+            root_spell_id: Optional[str] = None,
             link_dependencies: bool = False,
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Internal
 
@@ -2838,7 +2867,7 @@ class ConduitWard(Cleanable):
             conduit: Optional[Conduit] = None,
             conduit_id: Optional[str] = None,
             aetheric_frame: str = "default",
-    ) -> dict[str, list[str] | dict[str, str]]:
+    ) -> dict[str, Union[list[str], dict[str, str]]]:
         """
         Internal
 
@@ -3209,9 +3238,10 @@ class ConduitWard(Cleanable):
             walk(dep)
 
 
-    def _add_spells_to_contract(self, *, spell_ids: Optional[list[str]] = None, conduit: Optional[Conduit] = None, conduit_id: Optional[str] = None,
-                                permissions: str = "create", aetheric_frame: str = "default",
-                                reason: DetailReason = DetailReason.manual, link_dependencies: bool = False) -> dict[str, list[str] | dict[str, str]]:
+    def _add_spells_to_contract(self, *, spell_ids: Optional[list[str]] = None, conduit: Optional[Conduit] = None,
+                                conduit_id: Optional[str] = None, permissions: str = "create",
+                                aetheric_frame: str = "default", reason: DetailReason = DetailReason.manual,
+                                link_dependencies: bool = False) -> dict[str, Union[list[str], dict[str, str]]]:
         """
         Internal
 
@@ -3270,8 +3300,10 @@ class ConduitWard(Cleanable):
             "failed": failed_spell_ids,
         }
 
-    def _remove_spell_from_contract(self, *, spell: Optional[Spell] = None, spell_id: Optional[str] = None, conduit: Optional[Conduit] = None,
-                                    conduit_id: Optional[str] = None, root_spell_id: str | None = None, aetheric_frame: str = "default") -> bool | None:
+    def _remove_spell_from_contract(self, *, spell: Optional[Spell] = None, spell_id: Optional[str] = None,
+                                    conduit: Optional[Conduit] = None, conduit_id: Optional[str] = None,
+                                    root_spell_id: Optional[str] = None,
+                                    aetheric_frame: str = "default") -> Optional[bool]:
         """
         Internal
 
@@ -3415,8 +3447,8 @@ class ConduitWard(Cleanable):
 
 
     def _remove_spells_from_contract(self, *, spell_ids: Optional[list[str]] = None, conduit: Optional[Conduit] = None,
-                                     conduit_id: Optional[str] = None, root_spell_id: str | None = None,
-                                     aetheric_frame: str = "default") -> dict[str, list[str] | dict[str, str]]:
+                                     conduit_id: Optional[str] = None, root_spell_id: Optional[str] = None,
+                                     aetheric_frame: str = "default") -> dict[str, Union[list[str], dict[str, str]]]:
         """
         Internal
 
@@ -3471,7 +3503,9 @@ class ConduitWard(Cleanable):
             "failed": failed_spell_ids,
         }
 
-    def _remove_all_spells_from_contract(self, *, conduit: Optional[Conduit] = None, conduit_id: Optional[str] = None, root_spell_id: str | None = None, aetheric_frame: str = "default") -> bool | None:
+    def _remove_all_spells_from_contract(self, *, conduit: Optional[Conduit] = None, conduit_id: Optional[str] = None,
+                                         root_spell_id: Optional[str] = None,
+                                         aetheric_frame: str = "default") -> Optional[bool]:
         """
         Internal
 
@@ -3729,7 +3763,7 @@ class ConduitWard(Cleanable):
 
 
 
-    def _get_spells_in_contract_by_conduit(self, conduit_id: str) -> dict[str, list[tuple[str, Spell]]] | None:
+    def _get_spells_in_contract_by_conduit(self, conduit_id: str) -> Optional[dict[str, list[tuple[str, Spell]]]]:
         """
         Internal
 
@@ -3787,7 +3821,8 @@ class ConduitWard(Cleanable):
         return spells_result
 
 
-    def _get_spells_in_contract_by_conduit_name(self, conduit_name: str) -> dict[str, list[tuple[str, Spell]]] | None:
+    def _get_spells_in_contract_by_conduit_name(self,
+                                                conduit_name: str) -> Optional[dict[str, list[tuple[str, Spell]]]]:
         """
         Internal
 
@@ -3825,7 +3860,7 @@ class ConduitWard(Cleanable):
 
         return None
 
-    def _get_contracted_conduits(self) -> list[Tuple[str, Conduit]] | None:
+    def _get_contracted_conduits(self) -> Optional[list[Tuple[str, Conduit]]]:
         """
         Internal
 
@@ -3852,7 +3887,7 @@ class ConduitWard(Cleanable):
     def _transfer_spell_ownership(
             self,
             *,
-            spell: Spell | str | SpellIndex,
+            spell: Union[Spell, str, SpellIndex],
             target_conduit: Conduit,
             move_creations: bool = True,
             include_dependencies: bool = False,

@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8310"
-SOURCE_SHA256 = "6896b5b2ed8146f6cea4f50b01c59071e447ff7dd3c7cd6779cfe086a3499ca8"
-MARKED_COUNT = 474
+BUILT_FOR_VERSION = "0.2.8330"
+SOURCE_SHA256 = "3f1c45a42b1571c1721d0898416bdb2429caec963c70d9e1fd24b263b1c90855"
+MARKED_COUNT = 478
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
 
@@ -90,6 +90,7 @@ AGENT_METADATA = {
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states', 'SpellSystemStates'): ('internal', 'access: internal. Per-frame registry for all SpellSystemState instances. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity', 'SpellValidity'): ('internal', 'access: internal. Coarse validity gate used for both structural and resolution state. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.lookup_container', 'LookupContainer'): ('internal', 'access: internal. Frame-wide, thread-safe registry of ACTIVE binding-signature lookups. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
+    ('melder.aether.aetheric_frame.spell_id_registry', 'SpellIdRegistry'): ('internal', 'access: internal. Which Spellbook owns each spell_id in one uniqueness scope: claimed at bind, released when the Book gives the id up. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_mediator.admission_orchestrator', 'AdmissionOrchestrator'): ('internal', 'access: internal. Serialized admission decision point. One atomic claim acquisition per request; refusals carry blocking evidence.'),
     ('melder.aether.aetheric_mediator.admission_result', 'AdmissionReason'): ('internal', 'access: internal. Machine-readable admission refusal codes. Branch on these rather than parsing evidence strings.'),
     ('melder.aether.aetheric_mediator.admission_result', 'AdmissionResult'): ('internal', 'access: internal. Immutable admission verdict carrying refusal reasons, contended scope keys, and rendered blocking evidence.'),
@@ -372,7 +373,7 @@ AGENT_METADATA = {
     ('melder.nexus.configuration.nexus_configuration', 'NexusConfiguration'): ('public', 'access: public. Process-wide AR policy: creation/access gates, frame topology mode, target-frame restrictions, Rift budgets, and the projection refresh barrier. Mutable until frozen. Per-Rift settings belong on RiftConfiguration.'),
     ('melder.nexus.configuration.nexus_frame_mode', 'NexusFrameMode'): ('public', 'access: public. Frame topology: single (one shared), indexed (named, shared by name), one_per_workspace (private per Rift). Note one_per_workspace REJECTS raw manager creation - use the Rift-scoped path.'),
     ('melder.nexus.configuration.rift_access_mode', 'RiftAccessMode'): ('internal', 'access: internal. System-level policy for direct Rift retrieval. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
-    ('melder.nexus.configuration.rift_configuration', 'RiftConfiguration'): ('public', "access: public. Per-Rift settings, chiefly space_type which fixes the room posture for the Rift's life. Mutable until frozen. Build via Nexus.create_rift_configuration()."),
+    ('melder.nexus.configuration.rift_configuration', 'RiftConfiguration'): ('public', "access: public. Per-Rift settings, chiefly space_type which fixes the room posture for the Rift's life, and for a codegen room whether room code's print output comes back in execute_codegen's payload (codegen_output_capture, codegen_output_limit). Mutable until frozen. Build via Nexus.create_rift_configuration()."),
     ('melder.nexus.configuration.rift_creation_mode', 'RiftCreationMode'): ('internal', 'access: internal. System-level policy for Rift creation/programming. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.configuration.rift_space_type', 'RiftSpaceType'): ('public', 'access: public. Room posture, chosen ONCE at Rift creation: static (live-only, no mutation), capability (broad manual, no codegen), codegen (slim manual surface plus the codegen engine). Those three are the whole set - there is no `dynamic` member.'),
     ('melder.nexus.configuration.rift_validation_mode', 'RiftValidationMode'): ('internal', 'access: internal. Validation posture for Rift codegen/runtime execution. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
@@ -398,6 +399,7 @@ AGENT_METADATA = {
     ('melder.nexus.rift.codegen_system.namespace.codegen_namespace', 'CodegenNamespace'): ('internal', 'access: internal. Live namespace payload for one codegen request. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.rift.codegen_system.namespace.codegen_namespace_builder', 'CodegenNamespaceBuilder'): ('internal', 'access: internal. Builder for live codegen namespaces. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.rift.codegen_system.namespace.codegen_namespace_configuration', 'CodegenNamespaceConfiguration'): ('internal', 'access: internal. Namespace exposure policy for one codegen request. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
+    ('melder.nexus.rift.codegen_system.namespace.codegen_output_capture', 'CodegenOutputCapture'): ('internal', "access: internal. Room-owned print that keeps room code's output for the execution payload. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
     ('melder.nexus.rift.codegen_system.namespace.strategies.codegen_builtins_strategy', 'CodegenBuiltinsStrategy'): ('internal', 'access: internal. Namespace exposure strategy for Python builtins. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.rift.codegen_system.namespace.strategies.codegen_command_strategy', 'CodegenCommandStrategy'): ('internal', 'access: internal. Namespace exposure strategy for the room-facing command surface. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.rift.codegen_system.namespace.strategies.codegen_control_strategy', 'CodegenControlStrategy'): ('internal', 'access: internal. Namespace exposure strategy for the room-owned codegen object. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
@@ -418,6 +420,7 @@ AGENT_METADATA = {
     ('melder.nexus.rift.codegen_system.validation.strategies.codegen_reflection_policy_strategy', 'CodegenReflectionPolicyStrategy'): ('internal', 'access: internal. Reflection-policy validation strategy. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.rift.command_system.capability_command_system', 'CapabilityCommandSystem'): ('internal', 'access: internal. Capability-room command surface. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.rift.command_system.codegen_command_system', 'CodegenCommandSystem'): ('internal', 'access: internal. Codegen-room command surface. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
+    ('melder.nexus.rift.command_system.command_catalog', 'CommandCatalog'): ('internal', "access: internal. Reads room commands' signatures and docstrings into help, refusals and tool schemas. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
     ('melder.nexus.rift.command_system.command_system', 'CommandSystem'): ('internal', 'access: internal. Room-local shared command infrastructure plus common read/target helpers. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.rift.command_system.static_command_system', 'StaticCommandSystem'): ('internal', 'access: internal. Static-room command surface. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.rift.frame_link.frame_link', 'FrameLink'): ('internal', 'access: internal. FrameLink runtime object. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
@@ -470,6 +473,7 @@ AGENT_METADATA = {
     ('melder.utilities.custom_exceptions.phase_execution_error', 'PhaseExecutionError'): ('public', 'access: public. Raised when units of work in a conjure phase raise; read the full errors list (the message truncates to three). phase_name locates the break.'),
     ('melder.utilities.custom_exceptions.phase_scheduler_error', 'PhaseSchedulerError'): ('public', "access: public. Base type for PhaseScheduler failures; catch it to mean 'the conjure phase pipeline aborted' without enumerating PhaseExecutionError vs PhaseTimeoutError."),
     ('melder.utilities.custom_exceptions.phase_timeout_error', 'PhaseTimeoutError'): ('public', 'access: public. Raised when a conjure phase exceeds its barrier timeout; phase_name + timeout_ms locate it. Usually a blocked constructor/lock/hook, not slow work.'),
+    ('melder.utilities.custom_exceptions.spell_id_collision_error', 'SpellIdCollisionError'): ('public', 'access: public. Raised by bind/bind_inactive when the object is already registered (its spell_id is taken); error.spell_id names it. Use the registered spell, or cleanup_spell it and bind again; ask first with Spellbook.registered_spell_id(obj).'),
     ('melder.utilities.custom_exceptions.spell_space_scope_error', 'SpellSpaceScopeError'): ('public', 'access: public. Raised when a unique_per_spell_space spell is resolved with no active SpellSpace, or a SpellSpace is used cross-conduit or after close; enter conduit.enter_spellspace() first.'),
     ('melder.utilities.custom_exceptions.spellbook_validation_error', 'SpellbookValidationError'): ('public', "access: public. The build-time 'your graph is broken' error from conjure/meld; the message lists each broken spell's errors by name with a fix, plus whole-graph errors. Fix the binding, not the validator."),
     ('melder.utilities.custom_exceptions.unresolved_input_error', 'UnresolvedInputError'): ('public', "access: public. Raised at meld when an object whose typed parameter has no registered provider, or whose SpellMap default's address has nothing bound, is built without that value; supply it by override (root key, `>param` path key or `**param`), or bind a provider for expected_type (for a SpellMap, a spell at its address)."),
@@ -663,8 +667,8 @@ PENDING = (
     ('melder.utilities.helpers.class_surface_ast_describer', 'ClassMemberDescription'),
     ('melder.utilities.helpers.class_surface_ast_describer', 'ClassSurfaceDescription'),
     ('melder.utilities.helpers.class_surface_ast_describer', 'InheritedAgentPurposeDescription'),
-    ('melder.utilities.helpers.package', 'Package'),
     ('melder.utilities.helpers.signature_reflection', 'SignatureReflection'),
+    ('melder.utilities.helpers.ulid_factory', '_ThreadMint'),
     ('melder.utilities.interfaces.ichannellogger', 'IChannelLogger'),
     ('melder.utilities.interfaces.icleanable', 'ICleanable'),
 )
@@ -723,6 +727,7 @@ CLASS_BASES = {
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state', 'SpellSystemState'): ('Cleanable',),
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states', 'SpellSystemStates'): ('Cleanable',),
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity', 'SpellValidity'): ('StrEnum',),
+    ('melder.aether.aetheric_frame.spell_id_registry', 'SpellIdRegistry'): ('Cleanable',),
     ('melder.aether.aetheric_mediator.admission_orchestrator', 'AdmissionOrchestrator'): ('Cleanable',),
     ('melder.aether.aetheric_mediator.admission_result', 'AdmissionReason'): ('StrEnum',),
     ('melder.aether.aetheric_mediator.admission_result', 'AdmissionResult'): ('Cleanable',),
@@ -1098,6 +1103,7 @@ CLASS_BASES = {
     ('melder.nexus.rift.codegen_system.namespace.codegen_namespace', 'CodegenNamespace'): ('Cleanable',),
     ('melder.nexus.rift.codegen_system.namespace.codegen_namespace_builder', 'CodegenNamespaceBuilder'): ('Cleanable',),
     ('melder.nexus.rift.codegen_system.namespace.codegen_namespace_configuration', 'CodegenNamespaceConfiguration'): ('Cleanable',),
+    ('melder.nexus.rift.codegen_system.namespace.codegen_output_capture', 'CodegenOutputCapture'): ('Cleanable',),
     ('melder.nexus.rift.codegen_system.namespace.strategies.codegen_builtins_strategy', 'CodegenBuiltinsStrategy'): ('Cleanable',),
     ('melder.nexus.rift.codegen_system.namespace.strategies.codegen_command_strategy', 'CodegenCommandStrategy'): ('Cleanable',),
     ('melder.nexus.rift.codegen_system.namespace.strategies.codegen_control_strategy', 'CodegenControlStrategy'): ('Cleanable',),
@@ -1164,6 +1170,7 @@ CLASS_BASES = {
     ('melder.utilities.custom_exceptions.phase_execution_error', 'PhaseExecutionError'): ('PhaseSchedulerError',),
     ('melder.utilities.custom_exceptions.phase_scheduler_error', 'PhaseSchedulerError'): ('RuntimeError',),
     ('melder.utilities.custom_exceptions.phase_timeout_error', 'PhaseTimeoutError'): ('PhaseSchedulerError',),
+    ('melder.utilities.custom_exceptions.spell_id_collision_error', 'SpellIdCollisionError'): ('RuntimeError',),
     ('melder.utilities.custom_exceptions.spell_space_scope_error', 'SpellSpaceScopeError'): ('RuntimeError',),
     ('melder.utilities.custom_exceptions.spellbook_validation_error', 'SpellbookValidationError'): ('RuntimeError',),
     ('melder.utilities.custom_exceptions.unresolved_input_error', 'UnresolvedInputError'): ('MeldExecutionError',),
@@ -1176,7 +1183,6 @@ CLASS_BASES = {
     ('melder.utilities.helpers.class_surface_ast_describer', 'ClassMemberDescription'): ('TypedDict',),
     ('melder.utilities.helpers.class_surface_ast_describer', 'ClassSurfaceDescription'): ('TypedDict',),
     ('melder.utilities.helpers.class_surface_ast_describer', 'InheritedAgentPurposeDescription'): ('TypedDict',),
-    ('melder.utilities.helpers.package', 'Package'): ('Cleanable',),
     ('melder.utilities.interfaces.ichannellogger', 'IChannelLogger'): ('Protocol',),
     ('melder.utilities.interfaces.icleanable', 'ICleanable'): ('Protocol',),
     ('melder.utilities.logger.safe_logger', 'SafeLogger'): ('Cleanable',),

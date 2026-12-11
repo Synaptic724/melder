@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/embargo_manager/embargo_manager.py",
- "source_sha256": "dd9a0691f96f868c9edc5e5cc392823031985889c5b788329f7315b2d0b91a31",
+ "source_sha256": "c5ed99c6ec91aebe97c4303a0a4650987350a3238e791697229a66d7c685ca65",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager": {
@@ -134,11 +134,12 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "72d641b597f0db6b3e02d1fab951a826c521ad5ffec571b7c653c04f82a70af7",
+   "span_sha256": "97e17c1eb155f6e2c0ab9a36fd9007fac6ba81a9c0960bb993cf372b2b3d3e5b",
    "role": "Scope-key embargo registry for transaction-driven gating.",
    "responsibilities": [
     "tracks temporary embargoes opened by admitted requests",
-    "answers whether requested scope is currently embargoed"
+    "answers whether requested scope is currently embargoed",
+    "records a request's late scope keys exclusively only when no other request holds any of them, refusing the whole extension with nothing recorded otherwise, so no key is held exclusively twice (extend_embargoes; #361, 0.2.8327)"
    ],
    "owns_state": [
     "_embargoes_by_scope",
@@ -193,6 +194,12 @@
   {
    "from": "melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager.ChangeControlEmbargoManager",
    "to_label": "ChangeControlEmbargoRecord",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager.ChangeControlEmbargoManager",
+   "to_label": "RuntimeError",
    "relation": "creates",
    "confidence": "candidate"
   }

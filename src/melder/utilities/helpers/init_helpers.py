@@ -83,7 +83,7 @@ class InitHelpers:
     __slots__ = ()
 
     @staticmethod
-    def resolve_safe_logger(logger: IChannelLogger | logging.Logger | None) -> SafeLogger:
+    def resolve_safe_logger(logger: Optional[Union[IChannelLogger, logging.Logger]]) -> SafeLogger:
         """
         Resolve a plain logger-like object into a `SafeLogger`.
 

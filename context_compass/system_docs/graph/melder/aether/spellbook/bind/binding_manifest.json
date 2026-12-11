@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/bind/binding_manifest.py",
- "source_sha256": "31e27f12430622ce8f9a23ed6f359c77387c850761b648e91e99779c6db855b6",
+ "source_sha256": "962fe868a6456eeeb89f04d3cee19b87b09a596c4e13c8195fb9aa9cdea607c1",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.bind.binding_manifest": {
@@ -38,9 +38,14 @@
     "existence",
     "fields",
     "frame_key",
+    "managed_spell_baseline_idle",
+    "managed_spell_decay_interval_seconds",
+    "managed_spell_decay_percent_per_interval",
     "managed_spell_limit",
     "managed_spell_mode",
     "managed_spell_reset_methods",
+    "managed_spell_settle_time_seconds",
+    "managed_spell_stretch_percent",
     "managed_spell_timeout_seconds",
     "resolvable",
     "spellframe",
@@ -48,25 +53,25 @@
     "spellframe_text"
    ],
    "shape": {
-    "method_count": 18,
+    "method_count": 23,
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "47a1d0c6190884e259ba5892547579fa4ba2b33bea29a5f4210c534a8d5f6990",
+   "span_sha256": "dc0af3652a35240a18277b244c02304af9d876212b11015bbc24abdd894f44b0",
    "role": "Value record of a spell's binding - the bind call - whose SHA256 is the binding hash.",
    "responsibilities": [
-    "build(...) records the address (frame and binding keys), the spellframe as text and its kind, the binding name as written, existence, the ordered disposal names, resolvable and the managed settings, equal settings written alike (enum names, tuples, a float timeout)",
-    "binding_hash: the SHA256 of 'v1-binding' and one <field>=<repr> line per field in order; it keys the creation caches beside the spell_id and rides the SpellCrystal (record 4.3.0)",
+    "build(...) records the address (frame and binding keys), the spellframe as text and its kind, the binding name as written, existence, the ordered disposal names, resolvable, the four managed settings and, since 0.2.8322 (#351), the elastic pool's five retention settings (None when unset), equal settings written alike (enum names, tuples, the queue timeout and the two retention windows as floats)",
+    "binding_hash: the SHA256 of 'v1-binding' and one <field>=<repr> line per field in order - each of the twelve first fields always, a retention setting only when set (_HASHED_WHEN_SET, 0.2.8322), so a binding that sets none keeps the hash it had before the five existed; it keys the creation caches beside the spell_id and rides the SpellCrystal (record 4.3.0)",
     "leaves out permissions, hooks, application metadata, the aetheric frame and the object's code (the spell_id)",
     "is an immutable value record: hashed once at construction, read-only properties, owning nothing and needing no cleanup",
-    "describe() gives the hash and the fields as plain data"
+    "describe() gives the hash and the seventeen fields as plain data, unset retention settings as None"
    ],
    "owns_state": [],
    "phases": [
     "init",
     "runtime"
    ],
-   "semantics_authored_against": "47a1d0c6190884e259ba5892547579fa4ba2b33bea29a5f4210c534a8d5f6990"
+   "semantics_authored_against": "dc0af3652a35240a18277b244c02304af9d876212b11015bbc24abdd894f44b0"
   }
  },
  "edges_out": [],

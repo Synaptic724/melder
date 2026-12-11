@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/meld/spellspace_meld.py",
- "source_sha256": "0740734b769872e1c28d50bb6b049124718464086f64619dc73668197c0257da",
+ "source_sha256": "842c11f12b80f1447521e593606ec751d190bc4362ede54bc6755d73fb746967",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.meld.spellspace_meld": {
@@ -43,7 +43,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "5d1dd1293c127d4076fc6095c6efc0f8dafe530c6b1eb427742ba1829c9f9c67",
+   "span_sha256": "275a09cd82959af3951f2ad4dde5c2c95ad24a1a82b71af493500a3da632c2b8",
    "role": "Spellspace-facing meld front door.",
    "responsibilities": [
     "routes unique_per_spell_space storage through spellspace-local Creations, which also hold the disposal-bearing many objects melded through this door (the innermost scope)",
@@ -66,7 +66,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "5d1dd1293c127d4076fc6095c6efc0f8dafe530c6b1eb427742ba1829c9f9c67"
+   "semantics_authored_against": "275a09cd82959af3951f2ad4dde5c2c95ad24a1a82b71af493500a3da632c2b8"
   }
  },
  "edges_out": [

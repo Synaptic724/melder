@@ -100,7 +100,11 @@ class RecordVersion:
     # even under a user source root, so it records as a site package (or unknown) with no fingerprint and no
     # retained text. A 5.0.0 record may still list such modules as user source with fingerprints. No key or
     # shape changed; 5.0.0 and 5.0.1 records read alike.
-    CURRENT: ClassVar[str] = "5.0.1"
+    # Minor 5.1 (2026-12-06, #351) adds an elastic managed spell's retention settings to its spell crystal
+    # (`managed_spell_baseline_idle`, `managed_spell_stretch_percent`, `managed_spell_settle_time_seconds`,
+    # `managed_spell_decay_percent_per_interval`, `managed_spell_decay_interval_seconds`), each written only when
+    # the binding set it; 5.0 readers ignore them, and a 5.0 record replays them unset - today's pool.
+    CURRENT: ClassVar[str] = "5.1.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     KEY: ClassVar[str] = "record_version"
 

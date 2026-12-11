@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from contextlib import AbstractContextManager, nullcontext
 import inspect
-from threading import RLock
+from threading import RLock, get_ident
 from typing import (
     TYPE_CHECKING,
     Optional,
@@ -426,12 +426,12 @@ class Meld(Cleanable, ABC):
     @abstractmethod
     def meld(
             self,
-            spell: str | object | None = None,
+            spell: Optional[Union[str, object]] = None,
             *,
-            spell_name: str | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
-            spell_override: Optional[dict | list | tuple] = None,
+            spell_name: Optional[str] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
+            spell_override: Optional[Union[dict, list, tuple]] = None,
     ) -> Optional[Any]:
         """
         Entry point for resolving and activating a spell (component) within this Conduit.
@@ -511,11 +511,11 @@ class Meld(Cleanable, ABC):
     @abstractmethod
     def meld_existing_spell(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Any:
         """
         Return an already-live object for one resolved spell or fail.
@@ -682,11 +682,11 @@ class Meld(Cleanable, ABC):
 
     def has_live_creation(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> bool:
         """
         Report whether a resolved spell already has a live creation.
@@ -749,11 +749,11 @@ class Meld(Cleanable, ABC):
     @abstractmethod
     def describe_live_creation_status(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Dict[str, object]:
         """
         Return structured live-creation status for one resolved spell.
@@ -996,6 +996,13 @@ class Meld(Cleanable, ABC):
         downstream walk mark a consumer `gated` when the provider it resolves
         changes, and that state brings the consumer here.
 
+        A spell another thread is late-binding is refused here before anything
+        else, and so is a meld whose compile would reach one (#330,
+        2026-11-23): the catch-up walk refuses a marked dependency it visits,
+        and once the structural branch has run, a compile that follows walks
+        the spell's planned dependencies first (`_refuse_planned_late_binds`).
+        The late bind's own thread passes, so its window can meld what it binds.
+
         Threading:
             The catch-up runs first and holds no lock while it walks; it takes
             one stale dependency's rebuild window, then that dependency's lock,
@@ -1015,9 +1022,12 @@ class Meld(Cleanable, ABC):
                 dependency comes out of its refresh broken or still not valid
                 (the error then lists that dependency).
             MeldExecutionError: If change-control reports the root as dirty for
-                the active resolution conduit.
+                the active resolution conduit, or the spell - or a dependency its
+                compile would resolve - is being late-bound by another thread.
         """
-        if self._may_compile(spell):
+        self._refuse_open_late_bind(spell)
+        may_compile = self._may_compile(spell)
+        if may_compile:
             self._refresh_stale_dependencies(spell)
 
         # Structural gating
@@ -1041,6 +1051,11 @@ class Meld(Cleanable, ABC):
                     self._force_resolution_revalidation(
                         spell, change_reason=SpellStateChangeReason.structure_changed,
                     )
+
+        # A compile follows: its plan expands the topology the structural branch may just have rewritten, so a
+        # dependency another thread is late-binding is refused before Phases 5-11 build over it (#330).
+        if may_compile:
+            self._refuse_planned_late_binds(spell)
 
         # Resolution gating (per-conduit)
         if not spell.resolution_required:
@@ -1096,8 +1111,11 @@ class Meld(Cleanable, ABC):
             SpellbookValidationError: If a full target pass leaves the spell
                 unresolved for the conduit, or a stale dependency comes out of
                 its refresh broken or not valid (the error lists it).
+            MeldExecutionError: If the spell, or a dependency its catch-up walk
+                visits, is being late-bound by another thread (#330).
             Exception: Re-raises deferred resolution failures.
         """
+        self._refuse_open_late_bind(spell)
         if spell.resolution_required:
             # The catch-up (D2) runs before this spell's window and lock; it takes
             # each stale dependency's own window and lock, one at a time.
@@ -1490,6 +1508,9 @@ class Meld(Cleanable, ABC):
         Raises:
             SpellbookValidationError: When a dependency comes out of its refresh
                 broken or still not valid (the error lists that dependency).
+            MeldExecutionError: When a dependency the walk visits is being
+                late-bound by another thread (#330): refused before it is
+                refreshed, so nothing compiles it before its bind resolves.
             RuntimeError: When a dependency must be expanded or refreshed but its
                 Book is unavailable.
         """
@@ -1503,9 +1524,110 @@ class Meld(Cleanable, ABC):
                 if dependency.spell_id in visited:
                     continue
                 visited.add(dependency.spell_id)
+                self._refuse_open_late_bind(dependency, consumer=spell)
                 if self._is_stale(dependency):
                     self._refresh_dependency_structure(dependency)
                 pending.append(dependency)
+
+    def _refuse_planned_late_binds(self, spell: Spell) -> None:
+        """
+        Refuse a compile whose plan would expand a dependency another thread is late-binding (#330, 2026-11-23).
+
+        Purpose:
+            The catch-up walk runs before the structural branch, over the topology the spell's last Phase 3
+            recorded. When that branch reruns Phase 3, the new topology can resolve a spell a late bind on another
+            thread has published but not committed - a class it waited for, a new member of a `list[...]` it
+            gathers - and Phases 5-11 would then build over it. This walks the plan the compile is about to expand,
+            and refuses before it does.
+
+        Contract:
+            - Returns at once when no late bind is open in the frame (`late_bind_thread_ids` empty), so a compile
+              in a frame with no open late bind pays one empty-map read.
+            - Otherwise walks the planned dependencies as `_refresh_stale_dependencies` walks them
+              (`_iter_planned_dependencies`, depth first, each spell once; the spell itself is never revisited) and
+              raises at the first one `_refuse_open_late_bind` refuses. Refreshes and mutates nothing.
+
+        Args:
+            spell: The spell about to compile.
+
+        Raises:
+            MeldExecutionError: When a planned dependency is being late-bound by another thread.
+            RuntimeError: When the spell has a recorded topology but no Book to resolve it through.
+
+        Threading:
+            Holds no lock while walking; a topology read takes the registry lock for the read only.
+        """
+        spell_system_states = spell._spell_system_states
+        if not spell_system_states.late_bind_thread_ids:
+            return
+        spellbook = spell._spellbook
+        visited = {spell.spell_id}
+        pending = [spell]
+        while pending:
+            current = pending.pop()
+            for dependency in self._iter_planned_dependencies(current, spellbook, spell_system_states):
+                if dependency.spell_id in visited:
+                    continue
+                visited.add(dependency.spell_id)
+                self._refuse_open_late_bind(dependency, consumer=spell)
+                pending.append(dependency)
+
+    @staticmethod
+    def _refuse_open_late_bind(spell: Spell, consumer: Optional[Spell] = None) -> None:
+        """
+        Refuse a meld that reaches a spell another thread is late-binding (#330, 2026-11-23).
+
+        Purpose:
+            A late bind - a bind after conjure - publishes its spell before its window commits the spell's Phases
+            1-4. While that window is open, a meld on another thread that compiled the spell, or built from it,
+            would run on a definition the commit may still refuse and undo. The owner's rule: such a meld is
+            refused at once and its caller retries; the binding thread's own melds pass, so the window can use what
+            it binds.
+
+        Contract:
+            - Reads `SpellSystemStates.late_bind_thread_ids` once. An empty map, no entry for `spell.spell_id`, or
+              the calling thread's own id returns; any other thread's id raises.
+            - The map is keyed by spell id, which a cleaned Spell keeps, so the check never reads the Spell's index
+              (a `cleanup_spell` may have cleaned it).
+            - `consumer` names the spell being melded when `spell` is a dependency its compile reaches; the error
+              then names both, the consumer as the meld's root.
+
+        Args:
+            spell: The spell melded, or a dependency the meld's compile reaches.
+            consumer: The melded spell when `spell` is its dependency; None when `spell` is the melded spell.
+
+        Raises:
+            MeldExecutionError: When another thread holds `spell` in an open late-bind window.
+
+        Threading:
+            Lock-free: one reference read of the published map and one dict read.
+        """
+        late_bind_thread_ids = spell._spell_system_states.late_bind_thread_ids
+        if not late_bind_thread_ids:
+            return
+        binding_thread_id = late_bind_thread_ids.get(spell.spell_id)
+        if binding_thread_id is None or binding_thread_id == get_ident():
+            return
+        if consumer is None:
+            raise MeldExecutionError(
+                spell_id=spell.spell_id,
+                spell_name=spell.spell_name,
+                message=(
+                    f"'{spell.spell_name}' (spell_id {spell.spell_id}) is being late-bound by another thread: its "
+                    f"bind has not finished its structural check yet, so nothing is built from it until the bind "
+                    f"resolves. Meld again once that bind finishes; if the check fails, '{spell.spell_name}' stays "
+                    f"bound and broken, and its melds raise SpellbookValidationError."
+                ),
+            )
+        raise MeldExecutionError(
+            spell_id=consumer.spell_id,
+            spell_name=consumer.spell_name,
+            message=(
+                f"Cannot meld '{consumer.spell_name}' now: its plan resolves '{spell.spell_name}' (spell_id "
+                f"{spell.spell_id}), which is being late-bound by another thread: that bind has not committed yet, "
+                f"so nothing is built from it until the bind resolves. Meld again once that bind finishes."
+            ),
+        )
 
     def _iter_planned_dependencies(
             self,
@@ -2019,7 +2141,7 @@ class Meld(Cleanable, ABC):
 
     def _normalize_spell_override(
             self,
-            spell_override: Optional[dict | list | tuple]
+            spell_override: Optional[Union[dict, list, tuple]]
     ) -> Optional[dict[str, Any]]:
         """
         Normalize the spell_override input into a consistent dictionary format.
@@ -2090,13 +2212,75 @@ class Meld(Cleanable, ABC):
 
     # Resolution helpers
     # ----------------------------------------------------------------------
+    @staticmethod
+    def _check_spell_index_id_call(
+            verb: str,
+            spell_index_id: object,
+            spell: Optional[object],
+            spell_id: Optional[str],
+            spellframe: Optional[object],
+            binding_name: Optional[str],
+    ) -> None:
+        """
+        Internal
+
+        Refuse a meld call that names its target by `spell_index_id` the wrong way.
+
+        Purpose:
+            The one argument check of the three doors that take `spell_index_id=` - `Conduit.meld`,
+            `SpellSpace.meld` and `Conduit.managed_spell_meld` (TASK-2026-11-28-meld_by_spell_index_id, GitHub
+            #346) - run before anything is read.
+
+        Contract:
+            - An index id names its target on its own: any of `spell`, `spell_id`, `spellframe` and
+              `binding_name` given beside it is refused with ValueError naming them.
+            - A non-str id is refused with TypeError naming its type.
+            - Pure check: reads nothing else and mutates nothing.
+
+        Args:
+            verb: The door's name, for the messages ("meld", "managed_spell_meld").
+            spell_index_id: The index id the caller passed (not None).
+            spell: The `spell` the caller passed.
+            spell_id: The `spell_id` the caller passed.
+            spellframe: The `spellframe` the caller passed.
+            binding_name: The `binding_name` the caller passed.
+
+        Returns:
+            None.
+
+        Raises:
+            ValueError: If another selector is given with `spell_index_id`.
+            TypeError: If `spell_index_id` is not a string.
+        """
+        if spell is None and spell_id is None and spellframe is None and binding_name is None:
+            # The well-formed call returns here without building anything; only a refusal composes its message.
+            if type(spell_index_id) is str:
+                return
+            raise TypeError(f"{verb} `spell_index_id` must be a string; got {type(spell_index_id).__name__}.")
+        others = [
+            name
+            for name, value in (
+                ("spell", spell),
+                ("spell_id", spell_id),
+                ("spellframe", spellframe),
+                ("binding_name", binding_name),
+            )
+            if value is not None
+        ]
+        given = ", ".join(f"`{name}`" for name in others)
+        raise ValueError(
+            f"{verb} accepts `spell_index_id` alone, but {given} {'was' if len(others) == 1 else 'were'} also given. "
+            "An index id names the index whose active version is melded, so pass it without another selector, or "
+            "leave it out and name the target the other way."
+        )
+
     def _resolve_spell(
             self,
             *,
-            spell: Any | None,
-            spell_name: str | None,
-            spellframe: Any | None,
-            binding_name: str | None,
+            spell: Optional[Any],
+            spell_name: Optional[str],
+            spellframe: Optional[Any],
+            binding_name: Optional[str],
     ) -> Spell:
         """
         Internal
@@ -2209,7 +2393,80 @@ class Meld(Cleanable, ABC):
             if spell_id in spell_map:
                 return spell_map[spell_id]
 
-        raise KeyError(f"[MELD] No spell found with spell_id: {spell_id}")
+        raise self._missing_spell_id_error(spell_id)
+
+    def _missing_spell_id_error(self, spell_id: str) -> KeyError:
+        """
+        Internal
+
+        Build the KeyError a meld door raises for a spell_id no active version carries.
+
+        Purpose:
+            A spell_id names one version (owner ruling, 2026-10-17), and a meld builds only an active one, so a
+            meld of a version a notch parked misses. The miss says so when it is that case, and names the
+            version's SpellIndex and the meld that reaches the version the index has active
+            (TASK-2026-11-28-meld_by_spell_index_id, GitHub #346).
+
+        Contract:
+            - The text opens "[MELD] No spell found with spell_id: <id>", as it always has.
+            - When the id is a version this door's Book can see parked - its own (`_inactive_spells`) or a borrowed
+              copy (`_inactive_contracted_spells`) - one sentence follows: "'<Name>' (spell_id <id>) is a parked
+              version of SpellIndex <index id>, and a meld builds only an active version." and the remedy - meld
+              `spell_index_id='<index id>'` when the index has an active version this Book can meld (its own, or
+              borrowed through an index link), notch the version active (its own; the only remedy when its index
+              has no active version), or wait for the lender's notch back (a granted version).
+            - Returns the error; the caller raises it. Mutates nothing.
+
+        Args:
+            spell_id: The spell_id the active reads missed.
+
+        Returns:
+            KeyError: The error to raise.
+
+        Threading:
+            Runs only after the active reads missed, and takes no Book lock: one `dict.get` on the Book's parked
+            map, a one-call snapshot of its parked borrowed maps, and the parked version's index read under that
+            version's own lock (`Spell._spell_index_unless_cleaned`), so no lock edge is added on a path that may
+            hold a conduit's or an index's ticket.
+        """
+        missing = f"[MELD] No spell found with spell_id: {spell_id}"
+        spellbook = self._spellbook
+        parked = spellbook._inactive_spells.get(spell_id)
+        borrowed = False
+        if parked is None:
+            for parked_copies in list(spellbook._inactive_contracted_spells.values()):
+                parked = parked_copies.get(spell_id)
+                if parked is not None:
+                    borrowed = True
+                    break
+        if parked is None:
+            return KeyError(missing)
+        spell_index = parked._spell_index_unless_cleaned()
+        if spell_index is None:
+            return KeyError(missing)
+        index_id = spell_index.id
+        if not borrowed:
+            if index_id in spellbook._spell_indexes_by_id:
+                remedy = (
+                    f"Meld spell_index_id='{index_id}' for the version that index has active, or notch this one "
+                    "active first."
+                )
+            else:
+                remedy = "That index has no active version: notch this one active first."
+        elif index_id in spellbook._contracted_indexes:
+            remedy = (
+                f"Meld spell_index_id='{index_id}' for the version that index has active; only the index's lender "
+                "can notch this one active."
+            )
+        else:
+            remedy = (
+                "Its lender granted this version, not its index, so it is melded here again once the lender notches "
+                "back to it."
+            )
+        return KeyError(
+            f"{missing}. '{parked.spell_name}' (spell_id {spell_id}) is a parked version of SpellIndex {index_id}, "
+            f"and a meld builds only an active version. {remedy}"
+        )
 
     def _resolve_visible_version_by_id(self, spell_id: str) -> Spell:
         """

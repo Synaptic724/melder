@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/bind/scan.py",
- "source_sha256": "8ce5415830b35dbb0166274209d346d7e8d91f85bbec59491d1bc005768cdce4",
+ "source_sha256": "795e22c592a4b22fe51a6976181f5c0131fd248f7484d0388c473c40698895eb",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.bind.scan": {
@@ -30,7 +30,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "38e1459d6afdb47944ae3fd7fae2bda8bed9bbfbdf18570a11529085c943b3f6",
+   "span_sha256": "a4aed7c4e32021f6c35afd254e718e10812eb3b71e70400744d063d3728a9861",
    "include": true,
    "role": "The frozen payload a scan_bind decoration leaves behind - bind-time policy captured now, registration replayed later.",
    "responsibilities": [
@@ -39,19 +39,19 @@
     "store hook collections as tuples at rest and materialize fresh lists on use",
     "hold application metadata as a read-only shallow copy and hand every bind a fresh dict of it, so a Spell's cleanup never empties the declaration a later scan replays",
     "stay immutable once created - a slotted class that refuses attribute writes, not a dataclass, because it holds callables, Protocol classes and application objects; safe to share across threads",
-    "carries the four managed options as declared (the reset group as a tuple) and replays them unchanged; Bind validates them when the module is scanned, and their names are reserved metadata keys (0.2.8242)"
+    "carries the nine managed options as declared - the four of 0.2.8242 (the reset group as a tuple) and the elastic pool's five retention settings of 0.2.8322 (#351) - and replays them unchanged; Bind validates them when the module is scanned, and their names are reserved metadata keys (33 reserved names since 0.2.8322)"
    ],
    "phases": [
     "bind"
    ],
-   "semantics_authored_against": "38e1459d6afdb47944ae3fd7fae2bda8bed9bbfbdf18570a11529085c943b3f6"
+   "semantics_authored_against": "a4aed7c4e32021f6c35afd254e718e10812eb3b71e70400744d063d3728a9861"
   },
   "melder.aether.spellbook.bind.scan.Scan": {
    "id": "melder.aether.spellbook.bind.scan.Scan",
    "label": "Scan",
    "kind": "class",
    "file": "src/melder/aether/spellbook/bind/scan.py",
-   "lineno": 639,
+   "lineno": 684,
    "bases": [
     "Cleanable"
    ],
@@ -65,13 +65,13 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "7d5511005ebcc7aaab8766b4e984ba6580538b4cc618107a359dc30be9cc9cfc",
+   "span_sha256": "44dcdd70c19769bcb9204bb5e2d8b5ae0e47f666aad26e99e3562505ec442b26",
    "role": "Module-only scanner for scan_bind metadata.",
    "responsibilities": [
     "reads scan_bind metadata from one module, and only from each object's own __dict__ (no inherited, instance, metaclass or __getattr__ answers)",
     "binds each declared object at most once per scan, by identity, and rejects re-exports by __module__",
     "delegates actual registration to Spellbook.bind during scan time",
-    "replays each declaration's four managed options into Spellbook.bind with its other target options (0.2.8242)"
+    "replays each declaration's nine managed options - the four of 0.2.8242 and the five elastic retention settings of 0.2.8322 - into Spellbook.bind with its other target options"
    ],
    "owns_state": [
     "_spellbook"
@@ -79,7 +79,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "7d5511005ebcc7aaab8766b4e984ba6580538b4cc618107a359dc30be9cc9cfc"
+   "semantics_authored_against": "44dcdd70c19769bcb9204bb5e2d8b5ae0e47f666aad26e99e3562505ec442b26"
   }
  },
  "edges_out": [

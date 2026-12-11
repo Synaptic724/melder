@@ -119,7 +119,7 @@ class SpellContract(Cleanable):
 
     def __init__(
         self,
-        spell: Any | None = None,
+        spell: Optional[Any] = None,
         *,
         spellframe: Optional[Any] = None,
         binding_name: Optional[str] = None,

@@ -10,6 +10,7 @@ from typing import (
     Callable,
     ClassVar,
     Optional,
+    Tuple,
     Union,
 )
 
@@ -19,6 +20,9 @@ from melder.aether.aetheric_frame.aetheric_frame_configuration import (
 )
 
 # Melder Imports
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_session import (
+    TransactionSession,
+)
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request import (
     ChangeTransactionType,
 )
@@ -47,6 +51,7 @@ from melder.aether.spellbook.spell_compiler.phases.compiler_phase_3 import Compi
 from melder.aether.spellbook.spellbook_creation_system import SpellbookCreationSystem
 from melder.nexus.nexus import Nexus
 from melder.utilities.caching_system.caching_system import CachingSystem
+from melder.utilities.custom_exceptions.spell_id_collision_error import SpellIdCollisionError
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.general_helpers import EnumHelpers, SpellInputUtils
@@ -61,12 +66,14 @@ if TYPE_CHECKING:
     from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import (
         SpellSystemStates,
     )
+    from melder.aether.aetheric_frame.spell_id_registry import SpellIdRegistry
     from melder.aether.conduit.conduit import Conduit
     from melder.aether.spellbook.existence.managed_spell_mode import ManagedSpellMode
     from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import SpellLocalTopology
     from melder.crystallizer.crystallizer import Crystallizer
     from melder.mutation_research.mutation_research import MutationResearch
     from melder.utilities.logger.safe_logger import SafeLogger
+    from melder.utilities.synchronization.creation_gate_controller import CreationGateController
     from melder.utilities.synchronization.unit_of_work import UnitOfWork
 
 #region Spellbook
@@ -208,11 +215,14 @@ class Spellbook(Cleanable):
         "_lookup_spells",
         "_pending_binding_frame_keys",
         "_pending_structural_spells",
+        "_pending_late_bind_spell_ids",
         "_phase_scheduler",
         "_phase_run_lock",
         "_spell_id_pool",
         "_spell_system_states",
         "_spell_ids",
+        "_spell_id_registry",
+        "_spell_indexes_by_id",
         "_spellbook_validation_required",
         "_spells",
         "_spells_by_id",
@@ -222,8 +232,8 @@ class Spellbook(Cleanable):
         "_mutation_research",
     ]
 
-    def __init__(self, aetheric_frame: str = "default", configuration: SpellbookConfiguration | None = None,
-                 logger: Any | None = None):
+    def __init__(self, aetheric_frame: str = "default", configuration: Optional[SpellbookConfiguration] = None,
+                 logger: Optional[Any] = None):
         """
         Public API
 
@@ -272,14 +282,21 @@ class Spellbook(Cleanable):
         self._conjured = False
         self._cache_emit_required: bool = False
         self._caching_enabled: bool = False
-        self._caching_system: CachingSystem | None = None
+        self._caching_system: Optional[CachingSystem] = None
         self._pending_binding_frame_keys: set[str] = set()
         self._pending_structural_spells: list[Spell] = []
+        # Late-bind window bookkeeping (#330, 2026-11-23): the active late binds a bind window opened after conjure
+        # registered, marked in SpellSystemStates, in bind order. The compile after the window's commit reads it
+        # (`_compile_committed_late_binds`, #362, 2026-12-09) and it is cleared with the two collections above when
+        # the window ends (`_end_bind_window`). While it is not empty it pins `_spellbook_validation_required` up
+        # (`_set_spellbook_validation_required`). Until 0.2.8328 three more collections recorded what a refused
+        # window's undo had to take back; the undo is retired, and they with it.
+        self._pending_late_bind_spell_ids: list[str] = []
         # Spellbook-owned persistent phase scheduler (lazy): one worker pool
         # reused across every conjure phase group and lazy revalidation run.
         # Created on first phase run; cleaned (sentinels + joins) exactly
         # once in Spellbook cleanup.
-        self._phase_scheduler: PhaseScheduler | None = None
+        self._phase_scheduler: Optional[PhaseScheduler] = None
         # Serializes phase RUNS on the shared persistent scheduler: the
         # per-run phase registry is scheduler state, so concurrent meld-time
         # revalidations (which do not hold the Spellbook lock) must not
@@ -289,12 +306,16 @@ class Spellbook(Cleanable):
         # a phase unit (worker thread) - that would deadlock against the
         # owning control thread.
         self._phase_run_lock: threading.RLock = threading.RLock()
-        self._conduit: Conduit | None = None
+        self._conduit: Optional[Conduit] = None
         self._nexus_publish_enabled: bool = False
         self._aetheric_frame_name: str = aetheric_frame
         if not isinstance(self._aetheric_frame_name, str):
             raise TypeError(f"aetheric_frame must be a string, got {type(self._aetheric_frame_name).__name__}")
         self._aetheric_frame = Spellbook._aether._ensure_frame(self._aetheric_frame_name)
+        # Borrowed: the frame's spell-id registry, the one this Book claims every spell_id it binds in and releases
+        # every one it gives up from (0.2.8327, GitHub #361). The Aether's under process-wide unique spell ids, the
+        # frame's own under per-frame ones; never cleaned here.
+        self._spell_id_registry: SpellIdRegistry = self._aetheric_frame.spell_id_registry
         self._crystallizer: Crystallizer = self._aetheric_frame._crystallizer
         # Borrowed world-root reference (owner ruling 2026-07-12): bound at
         # init exactly like `_crystallizer` above. `Aether.mutation_research`
@@ -319,9 +340,9 @@ class Spellbook(Cleanable):
         # SpellbookConfiguration state
         self._configuration_locked: bool = False
         self._binds_before_configuration_count: int = 0
-        self._conjure_dynamic_hint: bool | None = None
-        self._configuration: SpellbookConfiguration | None = configuration
-        self._aetheric_frame_configuration: AethericFrameConfiguration | None = None
+        self._conjure_dynamic_hint: Optional[bool] = None
+        self._configuration: Optional[SpellbookConfiguration] = configuration
+        self._aetheric_frame_configuration: Optional[AethericFrameConfiguration] = None
         # Temporary logger for configuration init; will be replaced in _initialize_logging.
         self._logger: SafeLogger = InitHelpers.resolve_safe_logger(None)
         self._initialize_aetheric_frame_configuration()
@@ -333,12 +354,17 @@ class Spellbook(Cleanable):
 
         # ACTIVE resolution surface — a spell is PULLED from all of these on inactivate
         self._spells: dict[SpellIndex, Spell] = {}          # ACTIVE: index -> active spell (cold meld resolves here)
+        # ACTIVE: index id -> SpellIndex, exactly the keys of `_spells`, written beside every `_spells` write; a meld by
+        # spell_index_id reads it (`_selected_spell_id_for_index_id`; TASK-2026-11-28-meld_by_spell_index_id, #346).
+        self._spell_indexes_by_id: dict[str, SpellIndex] = {}
         self._lookup_spells: dict[tuple, SpellIndex] = {}   # ACTIVE: spell._key (frame_key,bind_key) -> index (binding lookup)
         self._spells_by_id: dict[str, Spell] = {}           # ACTIVE: spell_id -> active spell (meld-by-id)
         self._spell_id_pool: dict[str, Spell] = {}          # ACTIVE: spell_id -> active spell (warm pool)
 
-        # EXISTENCE — all owned ids (active ∪ inactive); KEPT on inactivate, dropped only on full unregister
-        self._spell_ids: set[str] = set()                   # ALL owned ids (Nexus snapshot reads this; the frame will reference it)
+        # EXISTENCE — all owned ids (active ∪ inactive); KEPT on inactivate, dropped only on full unregister.
+        # Mirrored by `_spell_id_registry`: an id is here exactly while the registry names this Book its owner
+        # (GitHub #361). The Nexus snapshot and bind_inactive's ownership check read it.
+        self._spell_ids: set[str] = set()                   # ALL owned ids
         self._inactive_spells: dict[str, Spell] = {}  # INACTIVE owned: spell_id -> parked spell (off resolution; repopulates the 7 active maps on notch-back)
         # DISPOSAL IN FLIGHT: ids `cleanup_spell` is disposing right now, read and written only under `_lock`, so a
         # second disposal of the same spell refuses instead of repeating the first (lock_residuals, 0.2.8232).
@@ -416,7 +442,12 @@ class Spellbook(Cleanable):
               versions and the indexes only they hold included
               (`_cleanup_spells`).
             - Clears and nulls owned and contracted registries, lookup maps,
-              version caches, spell_id maps, and the in-flight disposal marks.
+              version caches, spell_id maps, the index-id map
+              (`_spell_indexes_by_id`, with `_spells`), and the in-flight
+              disposal marks.
+            - Releases every spell_id this Book still owns from the spell-id
+              registry before dropping the owned-id set, then drops its
+              borrowed reference to the registry (0.2.8327, GitHub #361).
             - Cleans local rich configuration only when it is not the
               frame-owned shared configuration object.
             - Cleans validation subsystems.
@@ -452,10 +483,12 @@ class Spellbook(Cleanable):
 
         try:
             self._spells.clear()
+            self._spell_indexes_by_id.clear()
             self._inactive_spells.clear()
         except Exception as e:
             self._logger.error(f"Error clearing _spells: {e}", "_cleanup_components", exc_info=True)
         del self._spells
+        del self._spell_indexes_by_id
         del self._inactive_spells
 
         try:
@@ -535,11 +568,16 @@ class Spellbook(Cleanable):
         del self._mutation_research
         self._aetheric_frame_configuration = None
 
+        # Every spell_id this Book still owns leaves the spell-id registry with it, so another Book can bind the
+        # object (0.2.8327, GitHub #361). A release from a registry its frame or Aether already cleaned is a no-op.
         try:
+            for spell_id in self._spell_ids:
+                self._spell_id_registry.release(spell_id, self)
             self._spell_ids.clear()
         except Exception as e:
             self._logger.error(f"Error cleaning _spell_ids: {e}", "_cleanup_components", exc_info=True)
         del self._spell_ids
+        del self._spell_id_registry
 
         try:
             self._contracted_spell_ids.clear()
@@ -647,34 +685,46 @@ class Spellbook(Cleanable):
                     exc_info=True,
                 )
 
-    def cleanup_and_remove_spell(self, spell: Spell | str) -> None:
+    def _cleanup_and_remove_spell(self, spell: Union[Spell, str]) -> None:
         """
-        Public API
+        Internal
 
-        Remove one locally owned spell from this Spellbook and clean it.
+        Retire an ACTIVE version that is the last of its lineage: the step of
+        the spell-cleanup route that ends a lineage whose last version is
+        active.
 
         Purpose:
-            Provide a single authoritative local-spell removal path that
-            unregisters system state, removes Spellbook/Aether/Nexus/risk
-            references, and only then performs local spell teardown.
+            Take the version off every Spellbook, frame, Nexus and risk surface,
+            end its index through `_destroy_spell_index` - the one routine every
+            lineage end runs - and only then tear the version down.
 
         Contract:
-            - Accepts either a live `Spell` or its current `spell_id`.
-            - Supports only locally owned spells in this Spellbook.
+            - Private since 0.2.8318 (the public `cleanup_and_remove_spell`
+              until then): spells are retired through `cleanup_spell` - the
+              Book's way in, through the root conduit's `cleanup_spell` once
+              conjured - which releases the version's contracts, tells
+              index-link borrowers and invalidates the version before it calls
+              this from `_dispose_spell`; a direct `Spell.cleanup()` enters the
+              same route (spell_cleanup_route_2026_11_30).
+            - Accepts either a live `Spell` or its current `spell_id`, of a
+              version this Book owns as active.
             - Refuses the active member of an index that also holds parked
               versions (`SpellIndex.is_sole_member` False) before anything is
-              unregistered, as `cleanup_spell` refuses it, and changes nothing.
-              The sole member of an index is removed with its index. Book
-              teardown and the parked disposal never reach this method.
-            - Unregisters the spell index from `SpellSystemStates` before local
-              spell cleanup.
-            - Removes Spellbook id maps and lookup maps before local spell
-              cleanup so no cleaned spell stays reachable from the pools.
-            - Best-effort unregisters the spell from RiskManager when a
-              conjured conduit currently owns it.
-            - Removes local spell indexes from Aether for the current conduit
-              when conjured.
-            - Cleans the local `Spell` and `SpellIndex` as the final step.
+              unregistered, and changes nothing. `_dispose_spell` refuses it
+              first, so the route never meets this refusal; it guards the step's
+              own invariant. Book teardown and the parked disposal never reach
+              this method.
+            - The order: the spell's crystal leaves the record, the RiskManager
+              entry goes (best effort, when conjured), the owned id maps and the
+              Nexus record go (`_unregister_owned_spell_id`), the index ends in
+              `_destroy_spell_index` (the Book maps, the frame's address claim,
+              the index's frame registration - the frame's link to this Book's
+              spell ids stays -, the lineage state, the index's creation gate,
+              the index crystal, the index), and the spell's local teardown runs
+              last. Until 0.2.8318 this method removed the index from the frame
+              with the root-wide verb, which dropped the frame's link to the
+              Book's spell ids with the Book's last index, and left the index's
+              gate registered.
 
         Args:
             spell:
@@ -701,25 +751,25 @@ class Spellbook(Cleanable):
             Resolves the spell, refuses an active member whose index holds
             parked versions (the index's membership is read under the index
             lock inside the Spellbook lock - Spellbook -> index, the order
-            `_dispose_spell` takes, so no new edge), unregisters its index and
-            drops it from `_spells` and `_lookup_spells` under the Spellbook
-            lock; releases the lock for
-            the risk-manager and Aether/frame calls; takes it again to drop the
-            id maps (the Nexus record is removed after); releases the frame
-            lookup; and cleans the spell and its index last, holding no Spellbook
-            or frame lock itself. A direct `Spell.cleanup()` reaches here outside
-            its spell lock (0.2.8233), so Book teardown and conjure's ownership
-            stamping, which take spell locks under the Spellbook lock, never wait
-            on a removal that waits on them. A call that passes `check_cleaned()`
-            and then waits for the lock while the Book is torn down re-checks
-            under it: teardown cleaned every active spell, so a Spell it cleaned
-            returns and anything else raises the cleaned-Book error. A teardown
-            that starts after the first locked section is not ordered against the
+            `_dispose_spell` takes, so no new edge) and emits the spell's
+            removal under the Spellbook lock; releases it for the risk-manager
+            call; takes it again to drop the id maps (the Nexus record is
+            removed after); `_destroy_spell_index` takes it once more for the
+            Book maps and then the frame and gate-controller calls alone; and
+            the spell is cleaned last, holding no Spellbook or frame lock. A
+            direct `Spell.cleanup()` reaches the route outside its spell lock
+            (0.2.8233), so Book teardown and conjure's ownership stamping, which
+            take spell locks under the Spellbook lock, never wait on a removal
+            that waits on them. A call that passes `check_cleaned()` and then
+            waits for the lock while the Book is torn down re-checks under it:
+            teardown cleaned every active spell, so a Spell it cleaned returns
+            and anything else raises the cleaned-Book error. A teardown that
+            starts after the first locked section is not ordered against the
             rest of the removal (callers quiesce removals before tearing a Book
             down). (direct_spell_cleanup_lock_order, 0.2.8233)
         """
         self.check_cleaned()
-        target_spell: Spell | None
+        target_spell: Optional[Spell]
         target_spell_id: str
         with self._lock:
             if self._cleaned:
@@ -746,8 +796,9 @@ class Spellbook(Cleanable):
             target_spell_index = target_spell.spell_index
             # The active member of an index that still holds parked versions is refused, as cleanup_spell refuses
             # it: removing it here would clean the index under those versions, where no later call reaches them.
-            # Book teardown and the parked disposal never route here - they set _spellbook_cleanup first - so this
-            # refuses only a caller's removal (direct_cleanup_refusal, 0.2.8256).
+            # Book teardown and the parked disposal never route here - they set _spellbook_cleanup first - and since
+            # 0.2.8318 the route's `_dispose_spell` refuses it before calling here, so this guards the step's own
+            # invariant (direct_cleanup_refusal, 0.2.8256; spell_cleanup_route_2026_11_30).
             if not target_spell_index.is_sole_member(target_spell_id):
                 refusal = (
                     f"Spellbook cannot remove spell {target_spell_id}: it is the active member of a multi-member "
@@ -755,72 +806,44 @@ class Spellbook(Cleanable):
                     f"the index to one of them, dispose them with cleanup_spell, or move them out with "
                     f"remove_from_spell_index first."
                 )
-                self._logger.error(refusal, "cleanup_and_remove_spell", exc_info=True)
+                self._logger.error(refusal, "_cleanup_and_remove_spell", exc_info=True)
                 raise RuntimeError(refusal)
             target_lookup_key = target_spell.key
             owner_conduit_id = target_spell._owner_conduit_id
 
-            self._spell_system_states.unregister_index(target_spell_index)
             # True removal: custody leaves the record entirely (both
-            # locations) so restore never rebuilds a shed spell.
+            # locations) so restore never rebuilds a shed spell. The index's
+            # membership twin leaves the record with the index, in
+            # `_destroy_spell_index` below.
             if self._crystallizer.activated:
                 self._crystallizer.emit_spell_removed(
                     target_spell_id, frame_name=self._aetheric_frame_name
                 )
-                # The index is torn down at this verb's tail; its
-                # membership twin leaves the record with it.
-                self._crystallizer.emit_spell_index_removed(
-                    target_spell_index.id
-                )
-
-            self._spells.pop(target_spell_index, None)
-            existing_lookup = self._lookup_spells.get(target_lookup_key)
-            if existing_lookup is target_spell_index:
-                self._lookup_spells.pop(target_lookup_key, None)
 
         if self._conjured and owner_conduit_id:
             self._unregister_spell_with_risk_manager(owner_conduit_id, target_spell)
-            self._aether._remove_spells_from_aether(
-                owner_conduit_id,
-                {target_spell_index},
-                self._aetheric_frame_name,
-            )
 
         self._unregister_owned_spell_id(target_spell_id, target_spell)
 
-        # Release the FRAMEWIDE binding-signature claim. Popping
-        # `self._lookup_spells` above only clears this Spellbook's LOCAL map; the
-        # frame's LookupContainer still maps this signature to the id being
-        # destroyed, so a later bind of a different spell under the same
-        # signature would be refused by `claim` naming a spell that no longer
-        # exists. `lookup_container.py:18-20` requires the release: "a spellbook
-        # cleaning up must release its keys".
-        # BY SPELL_ID, NOT BY KEY, and the difference matters: `release_lookup`
-        # pops whoever holds the key, while `release_lookup_by_spell_id` is a
-        # no-op when this spell holds no signature. That keeps the call correct
-        # if this verb is ever widened to parked spells, which claim no
-        # signature and whose sibling holds the key.
-        try:
-            self._aetheric_frame.release_lookup_by_spell_id(target_spell_id)
-        except Exception as e:
-            self._logger.error(
-                f"Error releasing framewide lookup for '{target_spell_id}': {e}",
-                "cleanup_and_remove_spell",
-                exc_info=True,
-            )
+        # The lineage ends in `_destroy_spell_index`, the routine every lineage end runs
+        # (spell_cleanup_route_2026_11_30, 0.2.8318): the Book maps; the FRAMEWIDE binding-signature claim, released
+        # BY SPELL_ID - popping `_lookup_spells` clears only this Book's local map, the frame's LookupContainer would
+        # otherwise keep the signature mapped to the destroyed id and refuse a later bind under it
+        # (`lookup_container.py:18-20`: "a spellbook cleaning up must release its keys"), and
+        # `release_lookup_by_spell_id`, unlike `release_lookup` by key, releases only a claim this spell holds; the
+        # index's frame registration through the single-index verb, so the frame keeps its link to this Book's
+        # spell ids (until 0.2.8318 the root-wide verb dropped it with the Book's last index - C1 of #209); the
+        # lineage state; the index's creation gate (left registered until 0.2.8318 - C2); the index crystal; and
+        # the index. The spell's local teardown runs after, last.
+        self._destroy_spell_index(
+            target_spell_index,
+            spell_id=target_spell_id,
+            binding_key=target_lookup_key,
+            owner_conduit_id=owner_conduit_id,
+        )
 
         target_spell._spellbook_cleanup = True
         target_spell.cleanup()
-
-        try:
-            target_spell_index.cleanup()
-        except Exception as e:
-            self._logger.error(
-                f"Error cleaning spell index '{target_spell_id}': {e}",
-                "cleanup_and_remove_spell",
-                exc_info=True,
-            )
-            raise
 
 
     # -------------------------
@@ -841,6 +864,7 @@ class Spellbook(Cleanable):
         del self._transaction_identity
         del self._pending_binding_frame_keys
         del self._pending_structural_spells
+        del self._pending_late_bind_spell_ids
         del self._spell_system_states
         del self._configuration_locked
         del self._binds_before_configuration_count
@@ -879,9 +903,9 @@ class Spellbook(Cleanable):
 
     def __exit__(
             self,
-            exc_type: type[BaseException] | None,
-            exc_value: BaseException | None,
-            traceback: TracebackType | None,
+            exc_type: Optional[type[BaseException]],
+            exc_value: Optional[BaseException],
+            traceback: Optional[TracebackType],
     ) -> None:
         """
         Exit the Spellbook lock context.
@@ -918,6 +942,12 @@ class Spellbook(Cleanable):
 
         O(1)-amortized delta-sync against those live keyviews (no nested rebuild
         over index members); the sole consumer is the Nexus snapshot.
+
+        Contract:
+            - Keeps the spell-id registry equal to the set (0.2.8327, GitHub #361):
+              a stale id is dropped and released; a missing id is claimed first and
+              added only when this Book holds it - one another Book holds is logged
+              at ERROR and left out, because it is that Book's.
         """
         with self._lock:
             if self._spell_ids is None or self._spells_by_id is None or self._inactive_spells is None:
@@ -926,8 +956,19 @@ class Spellbook(Cleanable):
             # O(1)-amortized: owned id set == active id-pool keys + inactive parking-lot keys.
             # Delta-sync against those live keyviews instead of a nested rebuild over index members.
             target = self._spells_by_id.keys() | self._inactive_spells.keys()
-            self._spell_ids |= target - self._spell_ids   # add what is missing
-            self._spell_ids -= self._spell_ids - target   # drop what is stale
+            for spell_id in self._spell_ids - target:   # drop what is stale
+                self._spell_ids.discard(spell_id)
+                self._spell_id_registry.release(spell_id, self)
+            for spell_id in target - self._spell_ids:   # add what is missing, once this Book holds it
+                holder = self._spell_id_registry.claim(spell_id, self)
+                if holder is not None and holder is not self:
+                    self._logger.error(
+                        f"Owned spell_id {spell_id} is registered to another Spellbook; it is left out of this "
+                        "Spellbook's owned ids.",
+                        "_refresh_local_spell_ids",
+                    )
+                    continue
+                self._spell_ids.add(spell_id)
 
     def _refresh_contracted_spell_ids(self) -> None:
         """
@@ -1023,7 +1064,7 @@ class Spellbook(Cleanable):
 
     def _get_or_create_caching_system(
             self,
-            conduit_name: str | None = None,
+            conduit_name: Optional[str] = None,
     ) -> CachingSystem:
         """
         Internal
@@ -1356,6 +1397,10 @@ class Spellbook(Cleanable):
             - Removes the spell_id from `_spells_by_id` when present.
             - Removes the spell_id from `_spell_id_pool` when present.
             - Raises if the spell_id maps to a different spell in either map.
+            - Drops the id from the owned-id set and releases it from the spell-id
+              registry, so another Book can bind the object (0.2.8327, GitHub #361).
+              A transfer moves the registry entry to its target first, so the
+              release finds another holder there and leaves it.
         Args:
             spell_id (str): Current version id for the spell.
             spell (Spell): Owned spell instance being removed.
@@ -1390,6 +1435,7 @@ class Spellbook(Cleanable):
                 )
             self._spell_id_pool.pop(spell_id, None)
             self._spell_ids.discard(spell_id)
+            self._spell_id_registry.release(spell_id, self)
         if self._nexus_publish_enabled:
             self._nexus._remove_spell_record(
                 self._id,
@@ -1602,8 +1648,9 @@ class Spellbook(Cleanable):
             - The spell must be the active owned spell for its id (present in
               `_spells_by_id`); otherwise raises.
             - Pulls the spell from the four active owned maps (`_spells`,
-              `_lookup_spells`, `_spells_by_id`, `_spell_id_pool`) and parks it
-              in `_inactive_spells`.
+              `_lookup_spells`, `_spells_by_id`, `_spell_id_pool`), its index
+              from the index-id map beside `_spells` (`_spell_indexes_by_id`),
+              and parks it in `_inactive_spells`.
             - Leaves `_spell_ids` untouched: existence is kept across the
               inactive window; only a full unregister drops the id.
             - Does not touch the SpellIndex or the framewide lookup; the caller
@@ -1642,6 +1689,7 @@ class Spellbook(Cleanable):
                 )
                 raise RuntimeError(f"Owned spell_id mapped to a different spell (spell_id={spell_id}).")
             self._spells.pop(spell_index, None)
+            self._spell_indexes_by_id.pop(spell_index.id, None)
             self._lookup_spells.pop(binding_key, None)
             self._spells_by_id.pop(spell_id, None)
             self._spell_id_pool.pop(spell_id, None)
@@ -1666,7 +1714,8 @@ class Spellbook(Cleanable):
               `_inactive_spells`); otherwise raises.
             - Removes the spell from `_inactive_spells` and repopulates the four
               active owned maps (`_spells`, `_lookup_spells`, `_spells_by_id`,
-              `_spell_id_pool`).
+              `_spell_id_pool`) and the index-id map beside `_spells`
+              (`_spell_indexes_by_id`).
             - `_spell_ids` already carries the id (existence was kept on park).
             - Does not touch the SpellIndex or the framewide lookup.
 
@@ -1704,6 +1753,7 @@ class Spellbook(Cleanable):
                 raise RuntimeError(f"Parked owned spell_id mapped to a different spell (spell_id={spell_id}).")
             self._inactive_spells.pop(spell_id, None)
             self._spells[spell_index] = spell
+            self._spell_indexes_by_id[spell_index.id] = spell_index
             self._lookup_spells[binding_key] = spell_index
             self._spells_by_id[spell_id] = spell
             self._spell_id_pool[spell_id] = spell
@@ -1961,7 +2011,7 @@ class Spellbook(Cleanable):
 
     #region Logging
 
-    def _initialize_logging(self, logger: Any | None) -> None:
+    def _initialize_logging(self, logger: Optional[Any]) -> None:
         """
         Internal
 
@@ -2222,7 +2272,121 @@ class Spellbook(Cleanable):
         # (get_spell_by_index_id), not by spell_id. Until 0.2.8253 this branch returned that spell.
         return self._inactive_spells.get(spell_id)
 
-    def get_spell_permissions(self, spell_index: SpellIndex) -> str | None:
+    def registered_spell_id(self, target: Any) -> Optional[str]:
+        """
+        Public API
+
+        Return the spell_id under which `target` is already registered where `bind` would refuse it, or None.
+
+        Purpose:
+            Ask, before binding, whether `bind(target)` or `bind_inactive(target)` would be refused with
+            `SpellIdCollisionError`, without registering anything. A caller can branch on the answer and still catch
+            the error for a registration that lands between the question and its bind (GitHub #356).
+
+        Contract:
+            - Derives the spell_id bind would give `target` (`Bind.spell_id_inspector`: the SHA256 of its code, the
+              same whatever binding it is bound with) and returns it when the duplicate spell-ID guard would refuse
+              it - a Spellbook owns a version under it, active or parked, in this Book's uniqueness scope: the
+              process by default, this Book's frame under per-frame spell ids. Returns None otherwise.
+            - Reads the guard's own test (`_spell_id_registered`), so the answer is not None exactly when `bind` and
+              `bind_inactive` would raise `SpellIdCollisionError` at the moment of the read. None does not promise a
+              bind succeeds: bind still runs its other checks (the internal-registration guard, admission, the
+              binding rules of an index).
+            - Another Book's spell counts from its bind, conjured or not: every Book claims its spell_ids in the
+              spell-id registry as it binds (0.2.8327, GitHub #361; until then only once that Book was conjured).
+              After `cleanup_spell` retires a version, or its Book is cleaned up, its spell_id answers None again.
+            - Pure: registers, builds and mutates nothing; the spell_id digest is built and cleaned per call.
+
+        Threading:
+            Does not acquire `self._lock`, like `find_spell_by_spell_id`: one lock-free read of the spell-id
+            registry. A bind or a cleanup on another thread can change the answer right after it is read, so the
+            guard's refusal stays the authority.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Args:
+            target:
+                The class, function or object to ask about.
+
+        Returns:
+            Optional[str]: The spell_id `target` is registered under, or None.
+
+        Raises:
+            RuntimeError: This Spellbook has been cleaned.
+        """
+        self.check_cleaned()
+        spell_id = Bind.spell_id_inspector(target)
+        return spell_id if self._spell_id_registered(spell_id) else None
+
+    def check_if_bound(self, target: Any) -> bool:
+        """
+        Public API
+
+        Return whether `target` is already registered where `bind` would refuse it.
+
+        Purpose:
+            The registration question as a bool (0.2.8325, GitHub #358): True exactly when
+            `registered_spell_id(target)` returns a spell_id - when `bind(target)` would raise
+            `SpellIdCollisionError` and `ensure_bound(target)` would return `(spell_id, False)`.
+
+        Contract:
+            - `registered_spell_id(target) is not None`, so it reads the duplicate spell-ID guard's own test and
+              follows the spell-id regime: a version any Spellbook of this Book's uniqueness scope owns, active or
+              parked - every frame of the process under process-wide spell ids (`process_wide_unique_spell_ids`),
+              this Book's frame under per-frame ones.
+            - Another Book's spell counts from its bind, conjured or not (0.2.8327, GitHub #361); a version retired
+              by `cleanup_spell`, or held by a Book that is cleaned up, stops counting.
+            - Pure: registers, builds and mutates nothing.
+
+        Threading:
+            As `registered_spell_id`: no Book lock, so a bind or a cleanup on another thread can change the answer
+            right after it is read. To bind an object unless it is registered, in one step, use `ensure_bound`.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Args:
+            target:
+                The class, function or object to ask about.
+
+        Returns:
+            bool: True when `target` is registered where `bind` would refuse it.
+
+        Raises:
+            RuntimeError: This Spellbook has been cleaned.
+        """
+        return self.registered_spell_id(target) is not None
+
+    def _spell_id_registered(self, spell_id: str) -> bool:
+        """
+        Internal
+
+        Whether `spell_id` is taken where a bind would collide with it.
+
+        Contract:
+            - The test the duplicate spell-ID guard's claim makes: `bind` and `bind_inactive` raise
+              `SpellIdCollisionError` exactly when the id has an owner in the spell-id registry as they claim it, and
+              `registered_spell_id`, `check_if_bound` and `ensure_bound`'s first check answer from this read, so the
+              question and the refusal never disagree at the moment they read (GitHub #356).
+            - True when a Spellbook of this Book's uniqueness scope owns a version under it, active or parked, this
+              Book included - every frame of the process under the default regime, this Book's frame under per-frame
+              spell ids (`SpellIdRegistry.owner_of`). Until 0.2.8327 it read this Book's owned-id set and
+              `Aether._check_for_spell`, which saw another Book's ids only once that Book was conjured (GitHub #361).
+            - Pure read: registers nothing.
+
+        Threading:
+            Takes no lock: one dict read of the spell-id registry.
+
+        Args:
+            spell_id: A spell_id.
+
+        Returns:
+            bool: True when an object with this spell_id would be refused as already registered.
+        """
+        return self._spell_id_registry.owner_of(spell_id) is not None
+
+    def get_spell_permissions(self, spell_index: SpellIndex) -> Optional[str]:
         """
         Public API
 
@@ -2270,7 +2434,7 @@ class Spellbook(Cleanable):
         )
         raise RuntimeError(f"Spell with index {spell_index} not found in the spellbook.")
 
-    def _find_spell(self, spell_index: SpellIndex) -> Spell | None:
+    def _find_spell(self, spell_index: SpellIndex) -> Optional[Spell]:
         """
         Internal
 
@@ -2288,7 +2452,7 @@ class Spellbook(Cleanable):
             spell = self._spells.get(spell_index, None)
         return spell
 
-    def _find_contracted_spell(self, spell_index: SpellIndex) -> Spell | None:
+    def _find_contracted_spell(self, spell_index: SpellIndex) -> Optional[Spell]:
         """
         Internal
 
@@ -2313,7 +2477,7 @@ class Spellbook(Cleanable):
     def _find_spell_index_by_index_id(
             self,
             spell_index_id: str,
-    ) -> SpellIndex | None:
+    ) -> Optional[SpellIndex]:
         """
         Internal
 
@@ -2336,7 +2500,7 @@ class Spellbook(Cleanable):
     def _find_contracted_spell_index_by_index_id(
             self,
             spell_index_id: str,
-    ) -> SpellIndex | None:
+    ) -> Optional[SpellIndex]:
         """
         Internal
 
@@ -2360,7 +2524,7 @@ class Spellbook(Cleanable):
     def get_spell_by_index_id(
             self,
             spell_index_id: str,
-    ) -> Spell | None:
+    ) -> Optional[Spell]:
         """
         Public API
 
@@ -2396,6 +2560,104 @@ class Spellbook(Cleanable):
             return self._find_contracted_spell(contracted_spell_index)
         return None
 
+    def _selected_spell_id_for_index_id(self, spell_index_id: str) -> str:
+        """
+        Internal
+
+        Answer a SpellIndex id with the spell_id of the version that index has active.
+
+        Purpose:
+            The Spellbook's half of a meld by index id - `Conduit.meld`, `SpellSpace.meld` and
+            `Conduit.managed_spell_meld` with `spell_index_id=` (TASK-2026-11-28-meld_by_spell_index_id, GitHub
+            #346). A Spellbook owns its indexes, so it answers the index id; the door then melds the returned
+            spell_id in its id lane, so a meld by index id builds the version the index has active and follows a
+            notch.
+
+        Contract:
+            - Reads `_spell_indexes_by_id` - the indexes this Book owns and has an active version of, exactly the
+              keys of `_spells` - then `_contracted_indexes`, the indexes it borrows through an index link
+              (`add_index_to_contract`), and returns the index's `selected_spell_id`.
+            - A version grant (`add_spell_to_contract`) shares one version, not its index, so a granted version's
+              index is not answered here; meld that version by its spell_id.
+            - An id neither map holds raises KeyError (`_unknown_spell_index_id_error`): an unknown or foreign
+              index, or one holding only this Book's parked versions, which the text names.
+            - Pure lookup: builds, registers and mutates nothing.
+
+        Args:
+            spell_index_id: The SpellIndex id (its ULID).
+
+        Returns:
+            str: The spell_id of the version the index has active.
+
+        Raises:
+            KeyError: If no index this Book owns with an active version, or borrows, has the id.
+            RuntimeError: If this Spellbook has been cleaned.
+
+        Threading:
+            Lock-free: one `dict.get` on each map, as the meld doors read `_spells_by_id`. Every writer of
+            `_spell_indexes_by_id` holds the Book lock and writes it beside `_spells`, and the borrowed map is
+            written under the Book lock too. `Conduit.meld` on a dynamic conduit reads it under the conduit's
+            creation-gate ticket, which a notch drains before its park and promotion; elsewhere - an automatic
+            conduit, a SpellSpace, `managed_spell_meld` - a read racing that park and promotion can miss the index
+            for that moment, as a name meld racing it misses its address.
+
+        Lifecycle / Cleanup:
+            A cleaned Spellbook raises its cleaned RuntimeError.
+        """
+        if self._cleaned:
+            self.check_cleaned()
+        spell_index = self._spell_indexes_by_id.get(spell_index_id)
+        if spell_index is None:
+            spell_index = self._contracted_indexes.get(spell_index_id)
+            if spell_index is None:
+                raise self._unknown_spell_index_id_error(spell_index_id)
+        return spell_index.selected_spell_id
+
+    def _unknown_spell_index_id_error(self, spell_index_id: str) -> KeyError:
+        """
+        Internal
+
+        Build the KeyError for an index id this Spellbook cannot meld, naming what it holds of that index.
+
+        Contract:
+            - When this Book's parked versions belong to an index of that id - an index `remove_from_spell_index`
+              minted, which holds no active version until a notch - the text names them and the way to make one
+              active: "[MELD] SpellIndex <id> has no active version to meld: it holds only parked versions of this
+              Spellbook (...)".
+            - Otherwise "[MELD] No SpellIndex found with spell_index_id: <id>." followed by what an index id may
+              name and the remedy.
+            - Returns the error; the caller raises it. Mutates nothing.
+
+        Args:
+            spell_index_id: The index id `_selected_spell_id_for_index_id` could not answer.
+
+        Returns:
+            KeyError: The error to raise.
+
+        Threading:
+            Runs on the error path only. Walks a one-call snapshot of `_inactive_spells` (`list(...)`, exact under
+            concurrent writers) and reads each parked version's index under that version's own lock
+            (`Spell._spell_index_unless_cleaned`), holding no other lock.
+        """
+        parked: list[str] = []
+        for spell in list(self._inactive_spells.values()):
+            spell_index = spell._spell_index_unless_cleaned()
+            if spell_index is not None and spell_index.id == spell_index_id:
+                parked.append(f"'{spell.spell_name}' (spell_id {spell.spell_id})")
+        if parked:
+            return KeyError(
+                f"[MELD] SpellIndex {spell_index_id} has no active version to meld: it holds only parked versions of "
+                f"this Spellbook ({', '.join(parked)}), and a meld builds only an active version. Notch one of them "
+                "active first - while another spell holds the index's address, move the version into that spell's "
+                "index with add_to_spell_index and notch it there - then meld by that index's spell_index_id."
+            )
+        return KeyError(
+            f"[MELD] No SpellIndex found with spell_index_id: {spell_index_id}. A meld by spell_index_id names an "
+            "index this conduit's Spellbook owns, or borrows through an index link (add_index_to_contract), that has "
+            "an active version: pass the id of such an index (spell.spell_index.id of one of its versions), or meld "
+            "a version by its spell_id."
+        )
+
     def _find_spell_count(self) -> int:
         """
         Internal
@@ -2423,7 +2685,7 @@ class Spellbook(Cleanable):
         return count
 
 
-    def find_spell_index(self, spellframe: str, spell_name: str, binding_name: str) -> SpellIndex | None:
+    def find_spell_index(self, spellframe: str, spell_name: str, binding_name: str) -> Optional[SpellIndex]:
         """
         Public API
 
@@ -2479,7 +2741,7 @@ class Spellbook(Cleanable):
             self,
             spellframe: Any,
             spell_name: str,
-            binding_name: str | None,
+            binding_name: Optional[str],
     ) -> tuple[str, str]:
         """
         Internal
@@ -2557,7 +2819,7 @@ class Spellbook(Cleanable):
                 self._logger.error(message, context, exc_info=True)
                 raise RuntimeError(message)
 
-    def find_spell_key(self, spellframe: str, spell_name: str, binding_name: str) -> tuple | None:
+    def find_spell_key(self, spellframe: str, spell_name: str, binding_name: str) -> Optional[tuple]:
         """
         Public API
 
@@ -2613,7 +2875,7 @@ class Spellbook(Cleanable):
             self,
             spell: Any,
             aetheric_frame: str = "default",
-    ) -> str | None:
+    ) -> Optional[str]:
         """
         Public API
 
@@ -2743,6 +3005,12 @@ class Spellbook(Cleanable):
 
         Register this Spellbook's local spell indices in Aether for one conduit.
 
+        Contract:
+            - Registers the indexes only: this Book's spell_ids were claimed in the
+              spell-id registry as it bound them, before conjure too. Until 0.2.8327
+              this call also handed the frame a link to the owned-id set, so the ids
+              reached the frame only here (GitHub #361).
+
         Args:
             conduit_id:
                 Conduit id that should own these local spell indices in the
@@ -2757,50 +3025,37 @@ class Spellbook(Cleanable):
             conduit_id,
             spell_set,
             self._aetheric_frame_name,
-            spell_ids=self._spell_ids,
         )
 
     def _unregister_conduit_spells_from_aether(self, conduit_id: str) -> None:
         """
         Internal
 
-        Remove this Spellbook's local spell indices from Aether for one conduit.
+        Drop the root conduit's whole entry from this Book's frame at the root's teardown.
 
         Contract:
-            - Removes every index this Book has registered: the indexes of its
-              active spells and, since 0.2.8259 (minted_index_registry), an index
-              that holds only parked versions (the one `remove_from_spell_index`
-              mints), so the frame keeps no entry for the torn-down root.
+            - Drops the root's SpellIndex set and its link to this Book's spell
+              ids together (`AethericFrame.unregister_conduit_spells`), whatever
+              the set still holds, so the frame keeps no entry for the torn-down
+              root. The root's teardown is the only caller.
+            - Until 0.2.8318 it removed only the indexes this Book listed - its
+              active spells' and, since 0.2.8259 (minted_index_registry), those
+              only parked versions hold - and skipped the call when it listed
+              none, so a root whose Book held no index kept an empty set and the
+              link past its teardown (spell_cleanup_route_2026_11_30).
 
         Args:
             conduit_id:
-                Conduit id whose local spell indices should be removed from the
-                shared Aether registry.
+                Id of the root conduit being torn down.
 
         Returns:
             None.
 
         Threading:
-            Collects the indexes under the Book lock, reading each parked
-            version's index through its cleanup-safe read (Book -> spell, the
-            order Book teardown takes), and removes them with the frame lock
-            alone after the Book lock is released.
+            Reads no Book state, so it takes no Book lock; the frame removal
+            takes the frame lock alone.
         """
-        with self._lock:
-            spell_set = set(self._spells.keys())
-            # A parked version's index joins the set: an index that holds only parked versions - the one
-            # remove_from_spell_index mints - is registered too (minted_index_registry, 0.2.8259). An index
-            # shared with an active version is already in it; a version cleaned meanwhile is skipped.
-            for parked_spell in self._inactive_spells.values():
-                parked_index = parked_spell._spell_index_unless_cleaned()
-                if parked_index is not None:
-                    spell_set.add(parked_index)
-        if spell_set:
-            self._aether._remove_spells_from_aether(
-                conduit_id,
-                spell_set,
-                self._aetheric_frame_name,
-            )
+        self._aether._remove_spells_from_aether(conduit_id, self._aetheric_frame_name)
 
     def _get_conduit_by_spell_id(
             self,
@@ -2844,7 +3099,12 @@ class Spellbook(Cleanable):
         """
         Internal
 
-        Return whether the supplied spell id exists in Aether.
+        Return whether the supplied spell id is registered in the uniqueness scope of a frame.
+
+        Contract:
+            - `Aether._check_for_spell`: one lookup in the frame's spell-id registry,
+              so a spell_id any Spellbook of that scope bound counts, conjured or not
+              (0.2.8327, GitHub #361).
 
         Args:
             spell_id:
@@ -2855,158 +3115,17 @@ class Spellbook(Cleanable):
 
         Returns:
             bool:
-                "True" when Aether resolves the spell id, else "False".
+                "True" when a Spellbook of that scope owns the spell id, else "False".
         """
         if aetheric_frame_name == "default":
             aetheric_frame_name = self._aetheric_frame_name
-        return bool(self._aether._check_for_spell(spell_id, aetheric_frame_name))
-
-    def _spell_id_integrity_checker(self) -> None:
-        """
-        Internal
-
-        Refuse conjure when any spell_id this Spellbook owns is already
-        registered in the aetheric frame.
-
-        Purpose:
-            Close the pre-conjure blind spot in the frame existence aggregate.
-            `bind` already checks one id at a time against the frame, but a
-            Spellbook's owned-id set is only handed to the frame when its
-            Conduit is constructed (`Conduit._configure_conduit_state` ->
-            `_add_spells_to_aether` -> `_register_conduit_spells_in_aether`).
-            Two Spellbooks that bind before either conjures therefore both pass
-            every bind-time check, because neither is visible to the other yet.
-            This sweeps the whole owned set against the frame in one pass, at
-            the last moment before the Conduit is built.
-
-        Contract:
-            - Compares by SET INTERSECTION, not per-id lookup: one frame read
-              instead of one per owned spell.
-            - Reads `_spell_ids`, which is the EXISTENCE set (active AND parked
-              owned ids), so a spell staged by `bind_inactive` still reserves
-              its id. A dormant candidate's spell_id is allocated.
-            - No-op for a Spellbook that owns nothing.
-            - PREFLIGHT, NOT A GUARANTEE. It runs under the Spellbook lock while
-              the frame write happens later under the FRAME lock, so two
-              concurrent conjures can both pass it. Its job is to fail fast with
-              a good message before phases 1-11 and Conduit construction are
-              paid for. The authoritative check-and-set belongs in
-              `AethericFrame.register_conduit_spells`, under the lock that
-              guards the registry itself.
-            - SELF-MATCH WARNING. This is safe today ONLY because a Spellbook
-              has no entry in the frame registry until its Conduit is
-              constructed, so its own ids cannot be in the aggregate yet. If the
-              owned-id set is ever registered earlier - for example at Spellbook
-              construction, to close the bind-time hole - this method will match
-              its own ids on every conjure and MUST then exclude its own entry.
-              The frame stores the live `_spell_ids` reference, so identity
-              (`other_ids is self._spell_ids`) is the cheapest way to do that.
-
-        Returns:
-            None.
-
-        Raises:
-            RuntimeError: If any owned spell_id is already registered in the
-                frame by another Spellbook.
-
-        Threading:
-            - Acquires the Spellbook lock to snapshot the owned set before
-              reading the frame. The lock is reentrant and the conjure preflight
-              already holds it.
-        """
-        with self._lock:
-            owned_spell_ids = set(self._spell_ids)
-
-        if not owned_spell_ids:
-            return
-
-        frame_spell_ids = self._aether._get_all_spell_ids(self._aetheric_frame_name)
-        collisions = owned_spell_ids & frame_spell_ids
-        if not collisions:
-            return
-
-        described = self._describe_colliding_spells(collisions)
-        self._logger.error(
-            f"Conjure refused: {len(collisions)} owned spell(s) already registered "
-            f"in frame '{self._aetheric_frame_name}': {described}",
-            "_spell_id_integrity_checker",
-            exc_info=True,
-        )
-        raise RuntimeError(
-            f"[SPELLBOOK] Conjure refused: {len(collisions)} spell(s) owned by this \n"
-            f"Spellbook are already registered in aetheric frame "
-            f"'{self._aetheric_frame_name}' by \n"
-            "another Spellbook:\n"
-            f"{described}\n"
-            "A spell_id is the SHA256 of the registered object's code (its methods, \n"
-            "constructor, class-level values and base classes, or an existing object's \n"
-            "class and data) and includes neither the frame nor the bind call, so two \n"
-            "Spellbooks binding the same object mint the same id. That includes spells \n"
-            "staged inactive by bind_inactive - a parked spell still holds its id. \n"
-            "SCOPE: a spell_id is unique per PROCESS while "
-            "`process_wide_unique_spell_ids` \n"
-            "is on (the default), and per FRAME only when it is off. \n"
-            "Fix: bind the object in one Spellbook and share it with the others (a link "
-            "or a contract); one object is one spell. \n"
-            "Moving to another aetheric frame is NOT a fix under the process-wide \n"
-            "regime - the id follows the code, and the code has no frame \n"
-            "in it."
-        )
-
-    def _describe_colliding_spells(self, spell_ids: set[str]) -> str:
-        """
-        Internal
-
-        Render colliding spell ids as human-readable lines for a refusal message.
-
-        Purpose:
-            A bare SHA256 tells a caller nothing about WHICH binding collided.
-            This resolves each id back to the owned `Spell` and reports its name
-            and binding signature alongside a short id prefix.
-
-        Contract:
-            - FAILURE PATH ONLY. Called solely when a collision has already been
-              detected, so the per-id map lookups never run on a healthy conjure.
-            - Looks in the active map first, then the parked map, because a
-              collision can be caused by a spell staged with `bind_inactive`.
-            - Degrades rather than raises: an id that resolves to no owned spell
-              is reported as `<unresolved>` instead of masking the original
-              refusal with a lookup error.
-            - Caps output at 10 entries so a large collision set stays readable.
-
-        Args:
-            spell_ids (Set[str]): The colliding spell ids.
-
-        Returns:
-            str: One `  - name  [signature]  id=prefix...` line per spell.
-        """
-        lines: list[str] = []
-        for spell_id in sorted(spell_ids)[:10]:
-            spell = self._spells_by_id.get(spell_id)
-            if spell is None:
-                spell = self._inactive_spells.get(spell_id)
-
-            if spell is None:
-                lines.append(f"  - <unresolved>  id={spell_id[:16]}...")
-                continue
-
-            name = getattr(spell, "spell_name", None) or "<unnamed>"
-            binding_key = getattr(spell, "_key", None)
-            state = "parked" if spell_id in self._inactive_spells else "active"
-            lines.append(
-                f"  - {name}  [{binding_key}]  {state}  id={spell_id[:16]}..."
-            )
-
-        remaining = len(spell_ids) - len(lines)
-        if remaining > 0:
-            lines.append(f"  - ... and {remaining} more")
-        return "\n".join(lines)
+        return self._aether._check_for_spell(spell_id, aetheric_frame_name)
 
     def _get_spell_by_id_via_aether(
             self,
             spell_id: str,
             aetheric_frame_name: str = "default",
-    ) -> Spell | None:
+    ) -> Optional[Spell]:
         """
         Internal
 
@@ -3152,7 +3271,7 @@ class Spellbook(Cleanable):
 
     #endregion General Methods
     #region Contract API
-    def _find_contracted_spell_by_id(self, spell_id: str, conduit_id: str) -> Spell | None:
+    def _find_contracted_spell_by_id(self, spell_id: str, conduit_id: str) -> Optional[Spell]:
         """
         Internal
 
@@ -3451,7 +3570,7 @@ class Spellbook(Cleanable):
         with self._lock:
             self._contracted_indexes.pop(index_id, None)
 
-    def _get_owned_spell(self, spell_id: str) -> Spell | None:
+    def _get_owned_spell(self, spell_id: str) -> Optional[Spell]:
         """
         Internal
 
@@ -3756,7 +3875,8 @@ class Spellbook(Cleanable):
     def _detach_link_contract(
             self,
             conduit_id: str,
-    ) -> tuple[dict[SpellIndex, Spell], dict[tuple, SpellIndex], set[str], dict[str, Spell], dict[str, Spell] | None] | None:
+    ) -> Optional[tuple[dict[SpellIndex, Spell], dict[tuple, SpellIndex], set[str], dict[str, Spell],
+                        Optional[dict[str, Spell]]]]:
         """
         Internal
 
@@ -3828,7 +3948,7 @@ class Spellbook(Cleanable):
                 dict[tuple, SpellIndex],
                 set[str],
                 dict[str, Spell],
-                dict[str, Spell] | None,
+                Optional[dict[str, Spell]],
             ],
     ) -> None:
         """
@@ -3889,7 +4009,7 @@ class Spellbook(Cleanable):
                 dict[tuple, SpellIndex],
                 set[str],
                 dict[str, Spell],
-                dict[str, Spell] | None,
+                Optional[dict[str, Spell]],
             ],
     ) -> None:
         """
@@ -3977,6 +4097,53 @@ class Spellbook(Cleanable):
         if frame_configuration.disable_all_transactions_after_conjure:
             return True
         return frame_configuration.system_state is not SystemState.dynamic
+
+    def _refuse_spell_cleanup_where_bind_is_refused(self) -> None:
+        """
+        Internal
+
+        Refuse retiring a spell one at a time where this frame refuses binding one.
+
+        Purpose:
+            Spell cleanup follows binding (the owner's decisions of 2026-11-30;
+            spell_cleanup_route_2026_11_30): where a spell cannot be added, it
+            cannot be taken out one at a time, and the frame's spells go only
+            with their Spellbook - its `cleanup()`, or the root conduit's
+            teardown once conjured.
+
+        Contract:
+            - Reads bind's own posture check
+              (`_bind_family_disabled_for_current_posture`): refused when the
+              frame sets `disable_bind` (before and after conjure) or, once this
+              Book has conjured, `disable_all_transactions_after_conjure`.
+            - The automatic posture is refused before this by each way in (the
+              root conduit's dynamic check, or `_is_dynamic_posture` before
+              conjure), with its own text.
+            - Called by both ways in - `Conduit.cleanup_spell` and, before
+              conjure, `cleanup_spell` - before anything is read or changed.
+
+        Raises:
+            RuntimeError: "cleanup_spell is disabled for the current frame
+                posture: ..." when the frame refuses binding.
+
+        Threading:
+            Reads the frame posture under its own lock with no Book lock held,
+            as `bind` reads it.
+
+        Returns:
+            None.
+        """
+        if self._bind_family_disabled_for_current_posture():
+            self._logger.error(
+                "cleanup_spell denied by current frame posture",
+                "cleanup_spell",
+            )
+            raise RuntimeError(
+                "cleanup_spell is disabled for the current frame posture: a spell is retired one at a time only "
+                "where one can be bound, and this frame refuses binding (disable_bind, or "
+                "disable_all_transactions_after_conjure once conjured). Its spells are cleaned only with their "
+                "Spellbook (its cleanup, or its root conduit's teardown once conjured)."
+            )
 
     def _is_dynamic_posture(self) -> bool:
         """
@@ -4887,7 +5054,16 @@ class Spellbook(Cleanable):
                On `bind_inactive`'s fold it passes: that verb checked it first.
             4. Remove the spell id from its source index member set, add it to the
                target index, and repoint `spell.spell_index`.
-            5. If the source index is now empty, destroy it.
+            5. Re-point the moved version's creation gate to the target index's
+               (`Spell._repoint_creation_gate`), so its meld doors admit on the
+               gate of the index it now belongs to and no live version holds the
+               source's gate when the source ends. Until 0.2.8318 the version
+               kept the gate of the index its owner stamp found - for a
+               post-conjure `bind_inactive`, the index this fold destroys
+               (spell_cleanup_route_2026_11_30; C3 of #209).
+            6. If the source index is now empty, destroy it
+               (`_destroy_spell_index`, which also unregisters and cleans its
+               gate).
 
         Args:
             spell: The owned, inactive spell to move.
@@ -4947,6 +5123,9 @@ class Spellbook(Cleanable):
             target_index.add_member(spell_id)
             spell.spell_index = target_index
             source_emptied = source_index.is_empty()
+        # The gate follows the index (spell_cleanup_route_2026_11_30): re-pointed after the Book-locked move and
+        # before an emptied source ends, so the source's gate is held by no live version when its destroy cleans it.
+        spell._repoint_creation_gate()
         if source_emptied:
             self._destroy_spell_index(
                 source_index,
@@ -4977,10 +5156,11 @@ class Spellbook(Cleanable):
             *,
             spell_id: str,
             binding_key: tuple[str, str],
-            owner_conduit_id: str | None,
+            owner_conduit_id: Optional[str],
     ) -> None:
         """
-        Internal -- idempotently destroy an emptied, LOCAL SpellIndex.
+        Internal -- idempotently end a LOCAL SpellIndex: the one routine every
+        lineage end runs.
 
         Tears down every system that can hold a reference to the index. Each step
         is a no-op when the index was never registered there (an inactive-only
@@ -4988,13 +5168,19 @@ class Spellbook(Cleanable):
         the index's history.
 
         NOTE: contracted/borrower fan-out for a SHARED index is intentionally NOT
-        handled here -- this covers the local (un-shared) case only.
+        handled here -- this covers the local (un-shared) case only. The route's
+        door, `Conduit.cleanup_spell`, tells index-link borrowers of the index a
+        disposal ends.
 
         Contract:
-            - Every caller hands it an index a PARKED member just left empty: the
-              index Bind mints for a `bind_inactive` (folded off by
-              `_apply_add_to_index`), a source index an index move emptied, or the
-              index a lone parked version is disposed out of (`_dispose_spell`).
+            - Every caller hands it an index whose lineage ends: the index of an
+              ACTIVE last version being retired (`_cleanup_and_remove_spell`,
+              which retires the version after this returns - since 0.2.8318), or
+              an index a PARKED member just left empty - the index Bind mints for
+              a `bind_inactive` (folded off by `_apply_add_to_index`), a source
+              index an index move emptied, or the index a lone parked version is
+              disposed out of (`_dispose_spell`)
+              (spell_cleanup_route_2026_11_30).
             - It touches no other spell's binding signature: the Book route for
               `binding_key` goes only when it routes the key to THIS index, and the
               frame claim is released only when the departing member `spell_id`
@@ -5003,18 +5189,33 @@ class Spellbook(Cleanable):
               frame - so releasing by key took that version's claim and route while
               it still served (staged_signature_claims_2026_10_19, 0.2.8263;
               STORY-2026-10-17-staged_version_releases_active_signature).
+            - The frame removal is the single-index verb, so the frame keeps its
+              link to this Book's spell ids however many indexes remain; only the
+              root's teardown drops it (C1 of #209).
+            - The index's creation gate is unregistered from the frame's
+              controller and cleaned (C2 of #209). No live version holds it: the
+              index moves re-point a moved version to its new index's gate before
+              they end the source (`Spell._repoint_creation_gate`), a parked
+              version is never admitted at a meld door, and a meld racing the
+              retirement of its own version is lifecycle misuse, loud by the
+              gate's contract.
 
         Steps:
-            1. Spellbook: drop the active-map entry, and the binding-key route only
-               when it routes the key to this index.
+            1. Spellbook: drop the active-map entry and its index-id entry
+               (`_spell_indexes_by_id`), and the binding-key route only when it
+               routes the key to this index.
             2. Frame: release the claim the departing member holds (by spell_id; a
                no-op when it holds none, as a parked version claims no signature)
-               + unregister from the spell registry.
+               + unregister the index from the spell registry.
             3. SpellSystemStates: `unregister_index` (states, closure, risk).
-            4. The index object: `cleanup()`.
+            4. The creation gate: when the Book is conjured, unregister and clean
+               the gate registered under the index's id (`_release_unwound_gate`;
+               a no-op when none is, as in an automatic world).
+            5. The index crystal, when the Crystallizer is activated.
+            6. The index object: `cleanup()`.
 
         Args:
-            spell_index: The emptied index to destroy.
+            spell_index: The index to end.
             spell_id: The departing member's spell_id - the last member the index
                 held, moved out or being disposed.
             binding_key: The `(frame_key, bind_key)` key of the departing member.
@@ -5023,10 +5224,12 @@ class Spellbook(Cleanable):
         Threading:
             The route check and pops run under the Book lock; the claim release is
             the frame lookup's leaf call, taken after the Book lock is released, as
-            before. No lock or lock-order edge is added.
+            before; the gate release takes no Book or frame lock. No lock or
+            lock-order edge is added.
         """
         with self._lock:
             self._spells.pop(spell_index, None)
+            self._spell_indexes_by_id.pop(spell_index.id, None)
             # The route goes only when it routes the key to THIS index: the departing
             # parked member shares its key with the active version it was staged
             # beside, and the route is that version's (0.2.8263).
@@ -5035,15 +5238,22 @@ class Spellbook(Cleanable):
         # BY SPELL_ID, NOT BY KEY: `release_lookup` pops whoever holds the key - the
         # active version keyed like the departing member, in this Book or another of
         # the frame - while `release_lookup_by_spell_id` releases only a claim the
-        # departing member holds, as `cleanup_and_remove_spell` releases (0.2.8263).
+        # departing member holds; an active last version's claim is released here too
+        # since 0.2.8318, when `_cleanup_and_remove_spell` ends its lineage here (0.2.8263).
         self._aetheric_frame.release_lookup_by_spell_id(spell_id)
         if owner_conduit_id is not None:
+            # The single-index verb: the frame keeps its link to this Book's spell ids (C1 of #209).
             Spellbook._aether._remove_single_spell_index(
                 owner_conduit_id,
                 spell_index,
                 self._aetheric_frame_name,
             )
         self._spell_system_states.unregister_index(spell_index)
+        # The index takes its creation gate with it (C2 of #209, 0.2.8318). Gates exist only once the Book is
+        # conjured - the owner stamp registers them through the root conduit's controller - so an unconjured
+        # Book has none to release.
+        if self._conduit is not None:
+            Spellbook._release_unwound_gate(self._conduit._creation_gate_controller, spell_index.id)
         # Membership twin leaves with the destroyed index (tolerant when
         # the index never recorded).
         if self._crystallizer.activated:
@@ -5107,7 +5317,13 @@ class Spellbook(Cleanable):
                index's - so `add_to_spell_index` can move it back, and its index can
                be notched active once no other spell holds its address (2026-10-25,
                STORY-2026-10-17-notch_moves_signature_by_incoming_key_only).
-            4. Register the fresh index in the frame's spell registry the way a
+            4. Re-point the separated version's creation gate to the fresh
+               index's (`Spell._repoint_creation_gate`, which registers that gate
+               when the version is stamped in a dynamic world), so its meld doors
+               admit on the gate of the index it now belongs to. Until 0.2.8318 it
+               kept the gate of the index its owner stamp found
+               (spell_cleanup_route_2026_11_30; C3 of #209).
+            5. Register the fresh index in the frame's spell registry the way a
                post-conjure `bind` registers the index it creates: the same guard
                (the Book is conjured) and the same call, under the Book's root
                conduit. The frame's lookups by spell_id (the Aether conduit lookup,
@@ -5181,6 +5397,9 @@ class Spellbook(Cleanable):
             )
             source_index.remove_member(spell_id)
             spell.spell_index = new_index
+        # The gate follows the index (spell_cleanup_route_2026_11_30): after the Book-locked move, the version is
+        # admitted on the fresh index's gate, registered here when the version is stamped in a dynamic world.
+        spell._repoint_creation_gate()
         # Register the fresh index with the frame the way a post-conjure bind registers the index it creates: the
         # same guard and the same call, under the Book's root conduit, so every lookup that walks the frame's
         # spell registry finds the spell. Frame lock alone, after the Book lock. `_destroy_spell_index`
@@ -5210,8 +5429,9 @@ class Spellbook(Cleanable):
         """
         Public API
 
-        Fully dispose an owned spell. On a conjured Book every contract that holds
-        the version drops it first, through the root conduit's `cleanup_spell`.
+        Fully dispose an owned spell: the Book's way into the spell-cleanup
+        route. On a conjured Book every contract that holds the version drops it
+        first, through the root conduit's `cleanup_spell` - the agents' way in.
         Then invalidate it so the spell and its SpellIndex are flagged dirty (and
         dependents are rechecked) while the index and dependency edges still exist,
         then take it off every resolution surface, destroying its index when the
@@ -5220,24 +5440,47 @@ class Spellbook(Cleanable):
         sole-member index.
 
         Contract:
+            - ONE ROUTE (spell_cleanup_route_2026_11_30, 0.2.8318): this call and
+              `Conduit.cleanup_spell` are the two ways in; a direct
+              `Spell.cleanup()` of a live spell comes here. Every step that
+              retires a version is private to the route
+              (`_dispose_spell`, `_cleanup_and_remove_spell`,
+              `_destroy_spell_index`); until 0.2.8318 a direct cleanup and the
+              public `cleanup_and_remove_spell` removed an active version
+              without its contract release or borrower notice.
+            - ONLY WHERE A SPELL CAN BE BOUND, AND ONLY IN A DYNAMIC FRAME (the
+              owner's decisions, 2026-11-30): an automatic frame retires no
+              spell one at a time, before or after conjure, and neither does a
+              dynamic frame that refuses binding - `disable_bind`, or
+              `disable_all_transactions_after_conjure` once conjured
+              (`_refuse_spell_cleanup_where_bind_is_refused`). Their spells are
+              cleaned only with the Book (its `cleanup()`, or the root
+              conduit's teardown once conjured). The refusal comes before
+              anything is read or changed: before conjure here, after conjure
+              at the root conduit's `cleanup_spell`.
             - Only a spell owned by THIS Spellbook may be disposed.
             - The ACTIVE member of a MULTI-member index cannot be disposed
               (it would leave the index's parked versions without an active
               one): notch the index to one of them, dispose them with
               `cleanup_spell`, or move them out with `remove_from_spell_index`
-              first. `cleanup_and_remove_spell`, and so a direct
-              `Spell.cleanup()`, refuses it the same way. The sole member of an
-              index may always be disposed -- the index is destroyed with it.
+              first. The sole member of an index may always be disposed -- the
+              index is destroyed with it.
             - Invalidation happens before any teardown (`spell.invalidate_spell()`): the creation
               context is cleared and its SpellIndex is marked structurally changed so
               dependents are rechecked, while the index and dependency edges still
-              exist. Teardown only runs afterwards.
-            - An ACTIVE spell is then disposed through `cleanup_and_remove_spell`,
-              the authoritative path that unregisters the index from
-              `SpellSystemStates` (fanning the dependent closure via
-              `compute_impact_closure`), removes every id/lookup map, and cleans the
-              spell and the index. An INACTIVE member is dropped from its index
-              directly; the shared index survives unless this empties it.
+              exist. Teardown only runs afterwards. Before conjure nothing is
+              stamped or compiled, so there is nothing to invalidate and the
+              version is retired directly; ending its lineage still re-checks
+              its dependents (`SpellSystemStates.unregister_index`).
+            - An ACTIVE spell is then retired through `_cleanup_and_remove_spell`,
+              which removes every id/lookup map and ends its index in
+              `_destroy_spell_index`: the index's frame registration (the frame
+              keeps its link to this Book's spell ids), `SpellSystemStates`
+              (fanning the dependent closure via `compute_impact_closure`), the
+              index's creation gate, the index; the spell is cleaned last. An
+              INACTIVE member is dropped from its index directly; the shared
+              index survives unless this empties it, and an emptied one ends in
+              `_destroy_spell_index` too.
             - Conduit Creations persist in this model and are left alone here.
             - NOTE: not yet sealed by a mediator transaction (no cleanup strategy
               exists); the map mutations run under the Spellbook lock.
@@ -5261,6 +5504,17 @@ class Spellbook(Cleanable):
             RuntimeError: If another cleanup_spell of the same spell is still
                 running ("cleanup_spell: spell <id> is already being disposed by
                 another call."; before 0.2.8232 both calls ran the disposal).
+            RuntimeError: If this Spellbook has been cleaned - including one torn
+                down while the call waited for its lock, unless that teardown
+                cleaned the given spell (then the call returns); until 0.2.8318
+                such a call raised AttributeError.
+            RuntimeError: In an automatic frame ("Dynamic environment is not
+                enabled. cleanup_spell requires dynamic mode: ..."), or in one
+                that refuses binding ("cleanup_spell is disabled for the current
+                frame posture: ..."), before conjure from here and after it from
+                the root conduit; nothing changes.
+            RuntimeError: From the root conduit's `cleanup_spell` once conjured
+                (a cleaned conduit; a failed contract release, nothing disposed).
 
         Threading:
             Ownership, activity and sole membership are read under the Book lock
@@ -5277,17 +5531,53 @@ class Spellbook(Cleanable):
             lock is not held across the disposal: that would take the Book and
             frame locks under it, against Book and frame teardown, which take the
             spell lock under theirs. (lock_residuals, 0.2.8232)
+            A call that passes `check_cleaned()` and then waits for the Book lock
+            while the Book is torn down re-checks under it: teardown cleaned
+            every spell it held, so a spell it cleaned returns and anything else
+            raises the cleaned-Book error - what a direct `Spell.cleanup()`
+            racing its Book's teardown needs, now that it comes here
+            (direct_spell_cleanup_lock_order, 0.2.8233; this call since
+            0.2.8318). A teardown that starts after the re-check is not ordered
+            against the disposal (callers quiesce removals before tearing a Book
+            down).
 
         Returns:
             None.
         """
         self.check_cleaned()
-        if self._conduit is not None:
+        with self._lock:
+            if self._cleaned:
+                # Torn down while this call waited for the lock: the teardown cleaned every spell this Book held,
+                # so a spell it cleaned has nothing left to dispose; anything else gets the error a call made after
+                # the teardown gets (direct_spell_cleanup_lock_order, 0.2.8233; spell_cleanup_route_2026_11_30).
+                if spell._cleaned:
+                    return
+                self.check_cleaned()
+            # Read under the lock the re-check above holds: Book teardown deletes `_conduit` after its own locked
+            # section, so a read after releasing the lock could meet a deleted field; this snapshot is the value
+            # the re-check vouched for (spell_cleanup_route_2026_11_30).
+            conduit = self._conduit
+        if conduit is not None:
             # Conjured: the root conduit's cleanup_spell runs this Book's disposal with the contract release
-            # first, so no borrower keeps the version (cleanup_releases_contracts_2026_10_19, 0.2.8261). Before
-            # conjure no conduit and no contract exist.
-            self._conduit.cleanup_spell(spell=spell)
+            # first, so no borrower keeps the version (cleanup_releases_contracts_2026_10_19, 0.2.8261), and it
+            # refuses an automatic frame. Before conjure no conduit and no contract exist.
+            conduit.cleanup_spell(spell=spell)
             return
+        if not self._is_dynamic_posture():
+            # An automatic frame retires no spell one at a time, before conjure either: its spells go with the
+            # Book (the owner's decision, 2026-11-30; spell_cleanup_route_2026_11_30). Read with no Book lock held,
+            # as bind reads the posture.
+            self._logger.error(
+                "cleanup_spell called in non-dynamic posture before conjure",
+                "cleanup_spell",
+            )
+            raise RuntimeError(
+                "Dynamic environment is not enabled. cleanup_spell requires dynamic mode: an automatic frame's "
+                "spells are cleaned only with their Spellbook (its cleanup, or its root conduit's teardown once "
+                "conjured)."
+            )
+        # A dynamic frame that refuses binding refuses this too: cleanup follows binding.
+        self._refuse_spell_cleanup_where_bind_is_refused()
         self._dispose_spell(spell)
 
     def _dispose_spell(
@@ -5338,7 +5628,12 @@ class Spellbook(Cleanable):
             As `cleanup_spell`. (cross_object_lock_gaps, 0.2.8231; the in-flight
             mark, lock_residuals, 0.2.8232) `release_contracts` runs with no Book
             lock held: the decision's section is released before it and the
-            disposal's sections are taken after it.
+            disposal's sections are taken after it. The decision's section opens
+            with the same re-check `cleanup_spell` makes: a Book torn down while
+            the call waited for the lock returns None for a spell the teardown
+            cleaned and raises the cleaned-Book error otherwise; until 0.2.8318
+            it read the deleted in-flight set and raised AttributeError
+            (spell_cleanup_route_2026_11_30).
         """
         self.check_cleaned()
         spell_id = spell.spell_id
@@ -5347,6 +5642,13 @@ class Spellbook(Cleanable):
         is_sole = False
         already_disposing = False
         with self._lock:
+            if self._cleaned:
+                # Torn down while this call waited for the lock: the teardown cleaned every spell this Book held,
+                # so a spell it cleaned has nothing left to dispose; anything else gets the error a call made after
+                # the teardown gets (spell_cleanup_route_2026_11_30, as direct_spell_cleanup_lock_order, 0.2.8233).
+                if spell._cleaned:
+                    return None
+                self.check_cleaned()
             # A disposal of this spell already in flight: refuse before reading or touching anything
             # (lock_residuals, 0.2.8232).
             already_disposing = spell_id in self._disposing_spell_ids
@@ -5412,11 +5714,16 @@ class Spellbook(Cleanable):
             # without invalidation (invalidating a parked spell is pointless, and pre-notch
             # it is not even valid).
             if is_active:
-                # Authoritative disposal: unregisters the index (its compute_impact_closure
-                # fans the dependent closure), removes every id/lookup map, and cleans the
-                # spell and the index. Self-guards re-entry via _spellbook_cleanup.
-                spell.invalidate_spell(change_reason=SpellStateChangeReason.cleaned_up_spell)
-                self.cleanup_and_remove_spell(spell)
+                # Authoritative disposal: removes every id/lookup map and ends the index in
+                # `_destroy_spell_index` (its unregister_index fans the dependent closure through
+                # compute_impact_closure; the index's gate goes with it), then cleans the spell.
+                # Self-guards re-entry via _spellbook_cleanup.
+                # Invalidated only once conjured: the route runs only in a dynamic frame (both doors refuse an
+                # automatic one), where conjure stamps every version dynamic; before conjure nothing is stamped or
+                # compiled, so there is nothing to invalidate (spell_cleanup_route_2026_11_30).
+                if self._conjured:
+                    spell.invalidate_spell(change_reason=SpellStateChangeReason.cleaned_up_spell)
+                self._cleanup_and_remove_spell(spell)
                 return index_id
             else:
                 # Inactive member: drop just this member; the shared index and its other
@@ -5426,6 +5733,9 @@ class Spellbook(Cleanable):
                 with self._lock:
                     self._inactive_spells.pop(spell_id, None)
                     self._spell_ids.discard(spell_id)
+                    # The spell_id leaves the spell-id registry with the owned-id set, so another Book can bind the
+                    # object (0.2.8327, GitHub #361).
+                    self._spell_id_registry.release(spell_id, self)
                     # True removal (parked lane): custody leaves the record
                     # entirely so restore never rebuilds a shed spell.
                     if self._crystallizer.activated:
@@ -5450,7 +5760,7 @@ class Spellbook(Cleanable):
                         )
                     )
                 # Local teardown only (already off the maps); set the guard so
-                # Spell.cleanup() does not re-enter cleanup_and_remove_spell.
+                # Spell.cleanup() does not re-enter the route (`cleanup_spell`).
                 spell._spellbook_cleanup = True
                 spell.cleanup()
                 return index_id if index_emptied else None
@@ -5464,13 +5774,13 @@ class Spellbook(Cleanable):
             self,
             transaction_type: Union[str, ChangeTransactionType],
             *,
-            conduit_id: str | None = None,
-            conduit_ids: Iterable[str] | None = None,
-            scope_keys: Iterable[str] | None = None,
-            scope_hashes: Iterable[str] | None = None,
-            binding_keys: Iterable[tuple[str, str]] | None = None,
-            contract_keys: Iterable[tuple[str, str, str]] | None = None,
-            metadata: dict[str, Any] | None = None,
+            conduit_id: Optional[str] = None,
+            conduit_ids: Optional[Iterable[str]] = None,
+            scope_keys: Optional[Iterable[str]] = None,
+            scope_hashes: Optional[Iterable[str]] = None,
+            binding_keys: Optional[Iterable[tuple[str, str]]] = None,
+            contract_keys: Optional[Iterable[tuple[str, str, str]]] = None,
+            metadata: Optional[dict[str, Any]] = None,
     ) -> None:
         """
         Public API
@@ -5619,7 +5929,9 @@ class Spellbook(Cleanable):
             change-control pipeline.
         Contract:
             - Ends the active request tracked by this Spellbook.
-            - Bind transactions close the binding transaction window.
+            - Bind transactions close the binding transaction window. At the outermost end of a window that
+              committed, after conjure, the spells it late-bound run Phases 1-4 here, right after the commit
+              (`_compile_committed_late_binds`, #362, 2026-12-09); a spell that fails stays bound and broken.
             - Raises if no change transaction is active.
         Args:
             transaction_type:
@@ -5631,6 +5943,8 @@ class Spellbook(Cleanable):
             RuntimeError: If transaction_type does not match the active request.
             ValueError: If transaction_type is invalid.
             TypeError: If transaction_type has an invalid type.
+            SpellbookValidationError: At the outermost end of a bind window after conjure, when a spell it bound
+                fails its Phases 1-4; the spell stays bound and broken, and the first line says so.
         Threading:
             Uses the Spellbook lock for the local state; orchestrator handles admission state.
         """
@@ -5647,21 +5961,28 @@ class Spellbook(Cleanable):
                     "[SPELLBOOK] Active change transaction does not match the requested type."
                 )
             if expected_type == "bind" and bind_session is not None:
-                mediator.end_transaction_for_identity(
-                    identity=self._transaction_identity,
-                    transaction_type=ChangeTransactionType.BIND,
-                )
-                # Spellbook owns its own local bind state (see begin_transaction).
-                # Nested bind windows (scan / bind_inactive joins) share the outer
-                # session, so clearing after EVERY end wiped the staged structural
-                # set down to the most recent bind and starved the commit-time
-                # validator. Clear only when the mediator reports the bind
-                # envelope fully finalized (the outermost end).
-                if mediator.get_session_for_identity(
-                    identity=self._transaction_identity,
-                    transaction_type=ChangeTransactionType.BIND,
-                ) is None:
-                    self._clear_bind_transaction_state()
+                committed = False
+                try:
+                    ended = mediator.end_transaction_for_identity(
+                        identity=self._transaction_identity,
+                        transaction_type=ChangeTransactionType.BIND,
+                    )
+                    committed = ended.status == TransactionSession.STATUS_COMMITTED
+                finally:
+                    # Spellbook owns its own local bind state (see begin_transaction).
+                    # Nested bind windows (scan / bind_inactive joins) share the outer
+                    # session, so clearing after EVERY end wiped the staged structural
+                    # set down to the most recent bind and starved the compile that
+                    # follows the commit. Act only when the mediator reports the bind
+                    # envelope fully finalized (the outermost end) - committed,
+                    # aborted, or failed and raising. A window that committed has its
+                    # late binds compiled first (#362, 2026-12-09), while their marks
+                    # and pin still hold; the window end then clears them on every path.
+                    if mediator.get_session_for_identity(
+                        identity=self._transaction_identity,
+                        transaction_type=ChangeTransactionType.BIND,
+                    ) is None:
+                        self._finish_bind_window(committed)
                 return
         request = mediator.get_active_request()
         if request is None:
@@ -5688,13 +6009,13 @@ class Spellbook(Cleanable):
             self,
             transaction_type: Union[str, ChangeTransactionType],
             *,
-            conduit_id: str | None = None,
-            conduit_ids: Iterable[str] | None = None,
-            scope_keys: Iterable[str] | None = None,
-            scope_hashes: Iterable[str] | None = None,
-            binding_keys: Iterable[tuple[str, str]] | None = None,
-            contract_keys: Iterable[tuple[str, str, str]] | None = None,
-            metadata: dict[str, Any] | None = None,
+            conduit_id: Optional[str] = None,
+            conduit_ids: Optional[Iterable[str]] = None,
+            scope_keys: Optional[Iterable[str]] = None,
+            scope_hashes: Optional[Iterable[str]] = None,
+            binding_keys: Optional[Iterable[tuple[str, str]]] = None,
+            contract_keys: Optional[Iterable[tuple[str, str, str]]] = None,
+            metadata: Optional[dict[str, Any]] = None,
     ) -> Generator[Spellbook]:
         """
         Public API
@@ -5707,6 +6028,12 @@ class Spellbook(Cleanable):
             - Begins a change-control transaction on entry.
             - Ends the transaction on exit, even if an exception is raised.
             - Bind transactions open/close the binding transaction window.
+            - After conjure, a bind window's exit commits it, then runs Phases
+              1-4 on the spells it bound (#362, 2026-12-09): every spell stays
+              bound, and SpellbookValidationError propagates from the exit
+              naming the ones that failed, which stay bound and broken. A body
+              that raises aborts the window and compiles nothing: its spells
+              stay bound.
         Args:
             transaction_type:
                 A member, its exact name, or its historical lowercase value.
@@ -5738,6 +6065,9 @@ class Spellbook(Cleanable):
             RuntimeError: If change-control admission is denied.
             ValueError: If transaction_type is invalid.
             TypeError: If transaction_type has an invalid type.
+            SpellbookValidationError: From the exit of a bind window after
+                conjure when a spell it bound fails its Phases 1-4; every spell
+                of the window stays bound, the failed ones broken.
 
         Returns:
             Generator[Spellbook, None, None]: A context manager yielding this spellbook
@@ -5770,7 +6100,8 @@ class Spellbook(Cleanable):
         Purpose:
             Reset the Spellbook-local pending collections that accumulate bind
             side effects while the mediator/change-control layer owns the actual
-            transaction start and end lifecycle.
+            transaction start and end lifecycle, the late binds the window marks
+            (#330) included.
         """
         with self._lock:
             if self._pending_binding_frame_keys is None:
@@ -5781,15 +6112,16 @@ class Spellbook(Cleanable):
                 self._pending_structural_spells = []
             else:
                 self._pending_structural_spells.clear()
+            self._pending_late_bind_spell_ids.clear()
 
     def _build_bind_transaction_metadata(
             self,
             *,
             origin_surface: str,
-            conduit_id: str | None,
-            scope_keys: Iterable[str] | None,
-            scope_hashes: Iterable[str] | None,
-            binding_keys: Iterable[tuple[str, str]] | None,
+            conduit_id: Optional[str],
+            scope_keys: Optional[Iterable[str]],
+            scope_hashes: Optional[Iterable[str]],
+            binding_keys: Optional[Iterable[tuple[str, str]]],
     ) -> dict[str, object]:
         """
         Internal
@@ -5815,7 +6147,7 @@ class Spellbook(Cleanable):
 
     def _clear_bind_transaction_state(
             self,
-            _staged: Any | None = None,
+            _staged: Optional[Any] = None,
     ) -> None:
         """
         Internal
@@ -5824,13 +6156,236 @@ class Spellbook(Cleanable):
 
         Purpose:
             Drop the Spellbook-local pending collections once the mediator and
-            change-control layers have finished the bind transaction lifecycle.
+            change-control layers have finished the bind transaction lifecycle,
+            the window's late binds (#330) included: clearing
+            `_pending_late_bind_spell_ids` drops the window's pin on the Book's
+            validation flag (`_set_spellbook_validation_required`). The marks in
+            SpellSystemStates are `_end_bind_window`'s to clear, before this runs.
         """
         with self._lock:
             if self._pending_binding_frame_keys is not None:
                 self._pending_binding_frame_keys.clear()
             if self._pending_structural_spells is not None:
                 self._pending_structural_spells.clear()
+            self._pending_late_bind_spell_ids.clear()
+
+    def _end_bind_window(self) -> None:
+        """
+        Internal
+
+        End the outermost bind window: clear the late-bind marks it left, its pending collections and its pin, and
+        refresh the Book's validation flag.
+
+        Purpose:
+            The one exit of a bind window (#330, 2026-11-23). `_finish_bind_window` runs it in a `finally` once the
+            mediator holds no bind session for this Book any more - after a commit and the compile of its late binds
+            (#362, 2026-12-09), after a failed commit and after an in-window abort - so a late-bind mark never
+            outlives its window, and never comes off before the compile has run.
+
+        Contract:
+            - Clears `SpellState.late_bind_in_progress` from every lineage the window marked that is still registered
+              (`SpellSystemStates.clear_late_bind_marks`): a committed late bind's spells meld like any other from
+              here on - a broken one raising its validation error - and so do an aborted window's, which stay bound.
+              A lineage disposed meanwhile (`cleanup_spell`) left with its mark already.
+            - Then clears the pending collections (`_clear_bind_transaction_state`), which drops the window's pin on
+              the flag (`_set_spellbook_validation_required`).
+            - Then, when the Book is conjured, asks the RiskManager to recompute the flag for the Book's conduit
+              (`RiskManager.refresh_spellbook_flag`), so a flag the pin alone held up drops.
+            - Best-effort, documented: it runs in a `finally`, possibly while an error propagates, so a failure of
+              the mark clearing or the refresh is logged at ERROR and does not replace the error in flight. The
+              pending collections are cleared regardless.
+            - Safe when what it clears is already gone (a lineage disposed meanwhile).
+
+        Returns:
+            None.
+
+        Threading:
+            Runs on the window's thread after the window's claims are released. Takes the Book lock only for the
+            snapshot (and inside `_clear_bind_transaction_state`), then the registry's lock inside
+            `clear_late_bind_marks` and the RiskManager's inside its refresh - one at a time, never nested here.
+        """
+        with self._lock:
+            marked = list(self._pending_late_bind_spell_ids)
+        if marked:
+            try:
+                self._spell_system_states.clear_late_bind_marks(marked)
+            except Exception as error:
+                self._logger.error(
+                    f"Could not clear the late-bind marks of {marked} at the end of their bind window: {error}",
+                    "_end_bind_window",
+                    exc_info=True,
+                )
+        self._clear_bind_transaction_state()
+        if not (self._conjured and self._conduit is not None):
+            return
+        risk_manager = self._get_risk_manager()
+        if risk_manager is None:
+            return
+        try:
+            risk_manager.refresh_spellbook_flag(self._conduit._id)
+        except Exception as error:
+            self._logger.error(
+                f"Could not refresh the validation flag at the end of a bind window: {error}",
+                "_end_bind_window",
+                exc_info=True,
+            )
+
+    def _finish_bind_window(self, committed: bool) -> None:
+        """
+        Internal
+
+        Finish the outermost bind window: compile its late binds when it committed, then end it.
+
+        Purpose:
+            The step `end_transaction` runs once the mediator holds no bind session for this Book any more (#362, the
+            owner's decision of 2026-12-09). A late bind's Phases 1-4 run here, right after its window committed,
+            instead of inside the commit, so a compile that fails leaves the spell bound and broken rather than
+            undoing the window.
+
+        Contract:
+            - When `committed`, runs `_compile_committed_late_binds()` first; it may raise.
+            - Then, in a `finally`, `_end_bind_window()`: the late-bind marks, the pending collections and the pin
+              come off after the compile on every path; a window that aborted or failed its commit runs it alone.
+
+        Args:
+            committed: Whether the window's root session committed (`TransactionSession.STATUS_COMMITTED`).
+
+        Returns:
+            None.
+
+        Raises:
+            SpellbookValidationError: From `_compile_committed_late_binds`, when a late-bound spell is broken.
+            Exception: A phase execution failure, as the phase runner raises it.
+
+        Threading:
+            Runs on the window's thread after the window's claims are released.
+        """
+        try:
+            if committed:
+                self._compile_committed_late_binds()
+        finally:
+            self._end_bind_window()
+
+    def _compile_committed_late_binds(self) -> None:
+        """
+        Internal
+
+        Run Phases 1-4 on the spells a committed bind window late-bound, and report the broken ones.
+
+        Purpose:
+            A late bind registers and commits first; its structural check runs here, in the call that bound it (the
+            owner's decision of 2026-12-09, #362). Until 0.2.8328 the window's commit ran it and a refusal undid the
+            window (#330, 0.2.8316). Nothing is undone now: a broken spell is bound and broken, and the agent fixes
+            the cause or disposes it with `cleanup_spell` and binds it again.
+
+        Contract:
+            - Takes, under the Book lock, the staged spells (`_pending_structural_spells`) whose spell_id the window
+              late-bound (`_pending_late_bind_spell_ids`) and that are still this Book's active versions
+              (`_spells_by_id`); a spell disposed or transferred since the commit is left out. A window before
+              conjure late-binds nothing, and this returns at once.
+            - Runs Phases 1-4 (`_run_post_conjure_structural_phases`) on those with no Phase-4 result; one the
+              binding thread compiled inside its window - by melding it there - is not compiled again.
+            - Raises SpellbookValidationError for every one of them that is broken - just compiled, or compiled
+              broken inside the window - its first line from `_late_bind_broken_line`, then the validation report,
+              chained from the phase runner's own error when there is one. Every spell stays registered.
+            - Another thread's meld of these spells is refused by their late-bind marks until the window ends
+              (`_end_bind_window` runs after this), so no other thread builds from a spell before its check.
+
+        Returns:
+            None.
+
+        Raises:
+            SpellbookValidationError: When a late-bound spell of the window is broken.
+            Exception: A phase execution failure other than a verdict, as the phase runner raises it.
+
+        Threading:
+            Runs on the window's thread after the window's claims are released, holding the Book lock only for the
+            snapshot; the phase runner is called with no Book lock held, as the commit's validator called it. An
+            admitted operation of the Book or a `cleanup_spell` may land between the commit and this; a spell it took
+            away is not compiled.
+        """
+        with self._lock:
+            late_bind_ids = set(self._pending_late_bind_spell_ids)
+            late_bound = [
+                spell
+                for spell in self._pending_structural_spells
+                if spell.spell_id in late_bind_ids and self._spells_by_id.get(spell.spell_id) is spell
+            ]
+        if not late_bound:
+            return
+        compile_error: Optional[SpellbookValidationError] = None
+        uncompiled = [spell for spell in late_bound if spell.validation_result_phase4 is None]
+        if uncompiled:
+            try:
+                self._run_post_conjure_structural_phases(uncompiled)
+            except SpellbookValidationError as error:
+                compile_error = error
+        broken = [spell for spell in late_bound if spell.validation_result_phase4 is not None and spell.is_broken]
+        if broken:
+            raise SpellbookValidationError(broken, preface=self._late_bind_broken_line(broken)) from compile_error
+        if compile_error is not None:
+            raise compile_error
+
+    @staticmethod
+    def _late_bind_broken_line(broken: Sequence[Spell]) -> str:
+        """
+        Internal
+
+        The first line of the SpellbookValidationError a late bind raises when a spell it bound is broken.
+
+        Contract:
+            - One line: names each broken spell as "'<Name>' (spell_id <id>)", says it is bound but broken and that
+              nothing was undone, and names the ways out - fix the cause the report shows, or dispose the spell with
+              `cleanup_spell` and bind it again.
+
+        Args:
+            broken: The broken late-bound spells, at least one.
+
+        Returns:
+            str: The line, without a line break.
+        """
+        names = ", ".join(f"'{spell.spell_name}' (spell_id {spell.spell_id})" for spell in broken)
+        if len(broken) == 1:
+            return (
+                f"{names} is bound but broken: its structural check failed after its bind committed and nothing was "
+                "undone, so its melds raise this error. Fix the cause the report below names, or dispose it with "
+                "cleanup_spell and bind it again."
+            )
+        return (
+            f"{names} are bound but broken: their structural checks failed after their bind committed and nothing "
+            "was undone, so their melds raise this error. Fix the causes the report below names, or dispose them "
+            "with cleanup_spell and bind them again."
+        )
+
+    @staticmethod
+    def _release_unwound_gate(gate_controller: CreationGateController, index_id: str) -> None:
+        """
+        Internal
+
+        Unregister and clean the creation gate registered under an index that ends.
+
+        Contract:
+            - The frame's controller owns a spell-index gate until it is unregistered; this takes it out
+              (`unregister_spell_index_gate`) and cleans it, since no one else owns it after. Nothing to do when no
+              gate is registered under the id (an automatic world registers none, and a second call finds none).
+            - One caller, when no meld can hold the gate: `_destroy_spell_index`, for the gate of every index whose
+              lineage ends (spell_cleanup_route_2026_11_30, 0.2.8318): the index moves re-point a moved version to
+              its new index's gate first, a parked version never reaches a meld door, and a meld racing the
+              retirement of its own version is lifecycle misuse, loud by the gate's contract. Its name keeps the
+              word from its first caller, the undo of a refused late-bind window (#330), retired at 0.2.8328 (#362).
+
+        Args:
+            gate_controller: The frame's CreationGateController the owner stamps used.
+            index_id: The index id the gate is registered under.
+
+        Returns:
+            None.
+        """
+        gate = gate_controller.get_spell_index_gate(index_id)
+        if gate is None:
+            return
+        gate_controller.unregister_spell_index_gate(index_id)
+        gate.cleanup()
 
     def _stage_spell_for_structural_phases(self, spell: Spell) -> None:
         """
@@ -6147,17 +6702,22 @@ class Spellbook(Cleanable):
             *,
             spell: Any,
             spell_index: SpellIndex,
-            existence: str | Existence,
-            permissions: str | Permissions = "create",
+            existence: Union[str, Existence],
+            permissions: Union[str, Permissions] = "create",
             spellframe: Any = None,
-            binding_name: str | None = None,
-            disposal_method_names: Sequence[str] | None = None,
+            binding_name: Optional[str] = None,
+            disposal_method_names: Optional[Sequence[str]] = None,
             profile: str = "general",
             resolvable: bool = True,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             **kwargs: Any,
     ) -> str:
         """
@@ -6168,8 +6728,9 @@ class Spellbook(Cleanable):
         Purpose:
             Stage a spell off the resolution surface so a later `notch` can
             promote it. The spell is created (the `Bind` component mints its own
-            fresh index), parked into `_inactive_spells` with existence kept in
-            `_spell_ids` and `_active = False`, then folded onto the caller
+            fresh index), its spell_id claimed in the spell-id registry like any
+            bind's (0.2.8327, GitHub #361), parked into `_inactive_spells` with
+            existence kept in `_spell_ids` and `_active = False`, then folded onto the caller
             provided `spell_index` via `_apply_add_to_index` (which repoints the
             spell's index to the target and destroys the throwaway fresh index).
             The parked spell is inert and unmeldable until `notch_spell` promotes
@@ -6234,9 +6795,15 @@ class Spellbook(Cleanable):
                 queue only, required there: how long a lease waits for a release before it raises.
             managed_spell_reset_methods (Optional[Sequence[str]]):
                 Names of zero-argument methods of the class run, in order, on every release.
-                The four managed options must stay None on any other existence; they are settings
+                The managed options must stay None on any other existence; they are settings
                 of the spell, not part of its spell_id (0.2.8254).
                 A parked managed version keeps its own options.
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default min(20, limit)),
+                stretch headroom percent (default 0) and pressure window in seconds (default 1800).
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
+                elastic only: decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0; default
+                600). For all five, None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional lifecycle hooks (pre/activation/post).
 
@@ -6245,11 +6812,18 @@ class Spellbook(Cleanable):
                 The SHA256 `spell_id` of the parked inactive spell.
 
         Raises:
+            SpellIdCollisionError:
+                If the object is already registered: a Spellbook of this Book's
+                uniqueness scope owns a version under its spell_id, active or
+                parked, conjured or not - this Book included (0.2.8327, GitHub
+                #361; until then another Book's versions counted only once it
+                was conjured). A `RuntimeError` whose `spell_id` names it, its
+                message unchanged (0.2.8324, GitHub #356); `registered_spell_id`
+                asks first, without binding.
             RuntimeError:
-                If the spell_id collides, the Spellbook is not in a dynamic
-                posture, `spell_index` is not owned here ("... is not owned by
-                this spellbook ...", raised before anything is registered), or
-                `spell_index` has been cleaned.
+                If the Spellbook is not in a dynamic posture, `spell_index` is not
+                owned here ("... is not owned by this spellbook ...", raised before
+                anything is registered), or `spell_index` has been cleaned.
             TypeError:
                 If resolvable is not a bool or the target violates Bind admission rules,
                 including a managed option of the wrong type or a managed non-class.
@@ -6280,6 +6854,7 @@ class Spellbook(Cleanable):
         ):
             new_spell: Optional[Spell] = None
             registration_started = False
+            claimed = False
             try:
                 permissions_enum = EnumHelpers.convert_enum_and_check(permissions, Permissions)
                 existence_enum = EnumHelpers.convert_enum_and_check(existence, Existence)
@@ -6295,6 +6870,11 @@ class Spellbook(Cleanable):
                     managed_spell_limit=managed_spell_limit,
                     managed_spell_timeout_seconds=managed_spell_timeout_seconds,
                     managed_spell_reset_methods=managed_spell_reset_methods,
+                    managed_spell_baseline_idle=managed_spell_baseline_idle,
+                    managed_spell_stretch_percent=managed_spell_stretch_percent,
+                    managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+                    managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+                    managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
                     _lifecycle_hooks=bind_hooks,
                     existence=existence_enum,
                     aetheric_frame=self._aetheric_frame_name,
@@ -6314,27 +6894,11 @@ class Spellbook(Cleanable):
                     },
                 )
 
-                if (
-                        new_spell.spell_id in self._spell_ids
-                        or Spellbook._aether._check_for_spell(new_spell.spell_id, self._aetheric_frame_name)
-                ):
-                    self._logger.error(
-                        f"Spell with ID {new_spell.spell_id} already exists in the registry.",
-                        "bind",
-                        exc_info=True,
-                    )
-                    raise RuntimeError(
-                        "Spell ID collision detected: this object is already registered as spell_id "
-                        f"{new_spell.spell_id}. A spell_id is the SHA256 of the object's code (its methods, \n"
-                        "constructor, class-level values and base classes, or an existing object's class and \n"
-                        "data), and one object is one spell: registering it again - under another binding \n"
-                        "name, existence or spellframe, or in another Spellbook where spell_ids are unique \n"
-                        "(the process by default, the frame under per-frame spell ids) - is refused. Use the \n"
-                        "spell already registered (another conduit shares it through a link or a contract), \n"
-                        "or cleanup_spell it and bind it again to change how it is bound. A changed method, \n"
-                        "constructor, class-level value or base class is a new spell_id: stage it with \n"
-                        "bind_inactive and notch to it."
-                    )
+                # The duplicate spell-ID guard (GitHub #356) is the spell-id registry's claim (0.2.8327, GitHub #361):
+                # one atomic step records this Book as the id's owner or names the Book that holds it, so of two Books
+                # binding one object at once exactly one registers it, before conjure or after.
+                self._claim_spell_id_or_refuse(new_spell.spell_id, "bind_inactive")
+                claimed = True
 
                 # The index this version joins must be live, this Book's, and admit the version - bound the way the
                 # index's first version was (2026-10-25, STORY-2026-10-17-notch_moves_signature_by_incoming_key_only).
@@ -6436,6 +7000,8 @@ class Spellbook(Cleanable):
             except Exception as e:
                 if new_spell is not None and not registration_started:
                     Bind._cleanup_unpublished_spell(new_spell, new_spell.spell_index)
+                if claimed:
+                    self._release_claim_not_yet_owned(new_spell.spell_id)
                 self._logger.error(f"Error while binding spell: {e}", "bind", exc_info=True)
                 raise
 
@@ -6480,7 +7046,7 @@ class Spellbook(Cleanable):
 
     def _record_research_promotion(
             self,
-            from_spell_id: str | None,
+            from_spell_id: Optional[str],
             to_spell_id: str,
     ) -> None:
         """
@@ -6512,17 +7078,22 @@ class Spellbook(Cleanable):
             self,
             *,
             spell: Any,
-            existence: str | Existence,
-            permissions: str | Permissions = "create",
+            existence: Union[str, Existence],
+            permissions: Union[str, Permissions] = "create",
             spellframe: Any = None,
-            binding_name: str | None = None,
-            disposal_method_names: Sequence[str] | None = None,
+            binding_name: Optional[str] = None,
+            disposal_method_names: Optional[Sequence[str]] = None,
             profile: str = "general",
             resolvable: bool = True,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             **kwargs: Any,
     ) -> str:
         """
@@ -6544,13 +7115,35 @@ class Spellbook(Cleanable):
               bind-family transaction window was opened explicitly or
               implicitly.
             - Disposal names are resolved once for this binding. Both input
-              groups contribute, and the resolved order is included in spell_id.
+              groups contribute, and the resolved order is part of the binding
+              manifest (`Spell.binding_hash`), never of the spell_id (0.2.8258).
               A bind never establishes disposal candidates for a later binding.
             - Captures this Book's registration callbacks once: pre receives the
               reference, activation receives the actual new Spell before profile
               completion, and post receives the completed registration. Post runs
               before leaving the bind envelope, not after an outer batch commits.
               Changing callbacks during this operation affects subsequent binds.
+            - A bind after conjure (a late bind) registers and commits first;
+              then, right after the commit, at the outermost end of its bind
+              window, Phases 1-4 run on the spells the window bound (#362, the
+              owner's decision of 2026-12-09). Until they have run the spell is
+              marked as being late-bound: a meld that reaches it on another
+              thread raises MeldExecutionError and is retried once the bind
+              finishes, and this thread's melds build it. A spell that fails
+              them stays bound and broken - nothing is undone - and the bind
+              raises SpellbookValidationError whose first line says so; its
+              melds raise the validation error until the cause is fixed, or it
+              is disposed with `cleanup_spell` and bound again. Until 0.2.8328
+              the window's commit ran them and a refusal undid the window (#330).
+            - The bind registers the spell_id in its uniqueness scope in one
+              step: the duplicate spell-ID guard claims it in the spell-id
+              registry, so the Book owns the object from this bind, conjured or
+              not, and another Book binding the same object is refused at its
+              bind - of two Books binding it at once exactly one succeeds. The
+              id is released when the Book gives it up (`cleanup_spell`, the
+              Book's teardown). Until 0.2.8327
+              a Book's ids counted for other Books only once it was conjured
+              (0.2.8327, GitHub #361).
 
         Args:
             spell (Any):
@@ -6586,8 +7179,14 @@ class Spellbook(Cleanable):
                 queue only, required there: how long a lease waits for a release before it raises.
             managed_spell_reset_methods (Optional[Sequence[str]]):
                 Names of zero-argument methods of the class run, in order, on every release.
-                The four managed options must stay None on any other existence; they are settings
+                The managed options must stay None on any other existence; they are settings
                 of the spell, not part of its spell_id (0.2.8254).
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default min(20, limit)),
+                stretch headroom percent (default 0) and pressure window in seconds (default 1800).
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
+                elastic only: decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0; default
+                600). For all five, None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional application-object lifecycle hooks, executed during Meld
                 and separate from add_bind_hooks registration callbacks:
@@ -6610,10 +7209,24 @@ class Spellbook(Cleanable):
                 wrong type, or when a managed binding targets a non-class.
             ValueError:
                 If a managed option is malformed or set on another existence.
+            SpellIdCollisionError:
+                If the object is already registered: a Spellbook of this Book's
+                uniqueness scope owns a version under its spell_id, active or
+                parked, conjured or not - this Book included (0.2.8327, GitHub
+                #361; until then another Book's versions counted only once it
+                was conjured). A `RuntimeError` whose `spell_id` names it, its
+                message unchanged (0.2.8324, GitHub #356); `registered_spell_id`
+                asks first, without binding.
             HookExecutionError:
                 A registration callback failed; the original error is chained.
                 Activation failure retires its unpublished Spell/index. Post
                 failure does not undo the already completed registration.
+            SpellbookValidationError:
+                After conjure, when a spell this bind's window bound fails its
+                Phases 1-4 after the window commits; the spell stays bound and
+                broken, and the first line says so (see Contract). Inside an
+                outer bind window the compile, and this error, come at that
+                window's exit.
         """
         self.check_cleaned()
         if spell is None:
@@ -6654,6 +7267,7 @@ class Spellbook(Cleanable):
         ):
             new_spell: Optional[Spell] = None
             registration_started = False
+            claimed = False
             try:
                 permissions_enum = EnumHelpers.convert_enum_and_check(permissions, Permissions)
                 existence_enum = EnumHelpers.convert_enum_and_check(existence, Existence)
@@ -6669,6 +7283,11 @@ class Spellbook(Cleanable):
                     managed_spell_limit=managed_spell_limit,
                     managed_spell_timeout_seconds=managed_spell_timeout_seconds,
                     managed_spell_reset_methods=managed_spell_reset_methods,
+                    managed_spell_baseline_idle=managed_spell_baseline_idle,
+                    managed_spell_stretch_percent=managed_spell_stretch_percent,
+                    managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+                    managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+                    managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
                     _lifecycle_hooks=bind_hooks,
                     existence=existence_enum,
                     aetheric_frame=self._aetheric_frame_name,
@@ -6688,27 +7307,11 @@ class Spellbook(Cleanable):
                     },
                 )
 
-                if (
-                        new_spell.spell_id in self._spell_ids
-                        or Spellbook._aether._check_for_spell(new_spell.spell_id, self._aetheric_frame_name)
-                ):
-                    self._logger.error(
-                        f"Spell with ID {new_spell.spell_id} already exists in the registry.",
-                        "bind",
-                        exc_info=True,
-                    )
-                    raise RuntimeError(
-                        "Spell ID collision detected: this object is already registered as spell_id "
-                        f"{new_spell.spell_id}. A spell_id is the SHA256 of the object's code (its methods, \n"
-                        "constructor, class-level values and base classes, or an existing object's class and \n"
-                        "data), and one object is one spell: registering it again - under another binding \n"
-                        "name, existence or spellframe, or in another Spellbook where spell_ids are unique \n"
-                        "(the process by default, the frame under per-frame spell ids) - is refused. Use the \n"
-                        "spell already registered (another conduit shares it through a link or a contract), \n"
-                        "or cleanup_spell it and bind it again to change how it is bound. A changed method, \n"
-                        "constructor, class-level value or base class is a new spell_id: stage it with \n"
-                        "bind_inactive and notch to it."
-                    )
+                # The duplicate spell-ID guard (GitHub #356) is the spell-id registry's claim (0.2.8327, GitHub #361):
+                # one atomic step records this Book as the id's owner or names the Book that holds it, so of two Books
+                # binding one object at once exactly one registers it, before conjure or after.
+                self._claim_spell_id_or_refuse(new_spell.spell_id, "bind")
+                claimed = True
 
                 self._add_hooks_to_spell(new_spell, **kwargs)
                 # Register into local spell maps
@@ -6717,8 +7320,29 @@ class Spellbook(Cleanable):
                 # local-only lookup-key check): claim before committing local maps.
                 self._aetheric_frame.claim_lookup(new_spell._key, new_spell.spell_id)
                 registration_started = True
+                # A bind after conjure is a late bind (#330, 2026-11-23): pin the Book's validation flag up, then
+                # register the lineage marked `late_bind_in_progress` with this thread's id, and only then publish the
+                # Book maps below. A meld on another thread can find the spell only through those maps, so by then it
+                # takes the validation lane and the lane sees the mark: the meld is refused until the window ends,
+                # while this thread's own melds pass. The window's end compiles it right after the commit
+                # (`_compile_committed_late_binds`, #362), then clears the marks and the pin (`_end_bind_window`), pass
+                # or fail. Before conjure nothing can meld, so the lineage is registered unmarked at the same point.
+                late_bind_thread_id: Optional[int] = None
+                if self._conjured and self._conduit is not None:
+                    with self._lock:
+                        self._pending_late_bind_spell_ids.append(new_spell.spell_id)
+                    self._spellbook_validation_required = True
+                    late_bind_thread_id = threading.get_ident()
+                self._spell_system_states.register_index(
+                    spell_index=new_spell.spell_index,
+                    owner_spellbook_id=self._id,
+                    resolvable=new_spell.resolvable,
+                    binding_key=new_spell._key,
+                    late_bind_thread_id=late_bind_thread_id,
+                )
                 # Publish into the four active maps (_lookup_spells, _spells, and through
-                # _register_owned_spell_id _spells_by_id and _spell_id_pool) under the Book lock, as every
+                # _register_owned_spell_id _spells_by_id and _spell_id_pool) and the index-id map beside _spells
+                # (_spell_indexes_by_id) under the Book lock, as every
                 # other writer of `_spells` does (removal, notch park and promote, index destruction,
                 # transfer and its rollback), so a walk that holds the lock never meets this insert
                 # mid-walk. Narrow on purpose: claim_lookup above and the bind callbacks stay outside it.
@@ -6726,6 +7350,7 @@ class Spellbook(Cleanable):
                 with self._lock:
                     self._lookup_spells[new_spell._key] = spell_index
                     self._spells[spell_index] = new_spell
+                    self._spell_indexes_by_id[spell_index.id] = spell_index
                     self._register_owned_spell_id(new_spell.spell_id, new_spell)
 
                 # Configuration-discipline evidence: count binds that ran
@@ -6781,12 +7406,6 @@ class Spellbook(Cleanable):
                                 exc_info=True,
                             )
 
-                self._spell_system_states.register_index(
-                    spell_index=new_spell.spell_index,
-                    owner_spellbook_id=self._id,
-                    resolvable=new_spell.resolvable,
-                    binding_key=new_spell._key,
-                )
                 if self._conjured and self._conduit is not None:
                     self._register_spell_with_risk_manager(
                         self._get_required_conduit_surface()._id,
@@ -6839,8 +7458,220 @@ class Spellbook(Cleanable):
             except Exception as e:
                 if new_spell is not None and not registration_started:
                     Bind._cleanup_unpublished_spell(new_spell, new_spell.spell_index)
+                if claimed:
+                    self._release_claim_not_yet_owned(new_spell.spell_id)
                 self._logger.error(f"Error while binding spell: {e}", "bind", exc_info=True)
                 raise
+
+    def _claim_spell_id_or_refuse(self, spell_id: str, verb: str) -> None:
+        """
+        Internal
+
+        The duplicate spell-ID guard of `bind` and `bind_inactive`: claim `spell_id` for this Book, or refuse the bind.
+
+        Contract:
+            - One `SpellIdRegistry.claim`: records this Book as the id's owner, or names the Book that holds it -
+              another Book of this Book's uniqueness scope, conjured or not, or this Book itself (a version it owns,
+              active or parked). Of several Books claiming one id at once exactly one registers it (0.2.8327, GitHub
+              #361); until then the guard read this Book's owned ids and the frame's links to conjured Books' ids,
+              so two Books binding one object before either conjured both registered it (#359).
+            - A claim made here is this Book's from now on: the bind adds the id to `_spell_ids`, or its failure
+              handler gives the claim back (`_release_claim_not_yet_owned`).
+
+        Args:
+            spell_id: The spell_id of the Spell the bind built.
+            verb: The binding verb, for the log ("bind" or "bind_inactive").
+
+        Returns:
+            None.
+
+        Raises:
+            SpellIdCollisionError: The id is already registered; the bind registered nothing and this call claimed
+                nothing. Its message and `spell_id` are unchanged (0.2.8324, GitHub #356).
+
+        Threading:
+            The claim takes no lock: one atomic dict call in the registry. Called inside the bind window.
+        """
+        holder = self._spell_id_registry.claim(spell_id, self)
+        if holder is None:
+            return
+        self._logger.error(
+            f"Spell with ID {spell_id} already exists in the registry"
+            f"{' of this Spellbook' if holder is self else ' of another Spellbook'}.",
+            verb,
+            exc_info=True,
+        )
+        raise SpellIdCollisionError.already_registered(spell_id=spell_id)
+
+    def _release_claim_not_yet_owned(self, spell_id: str) -> None:
+        """
+        Internal
+
+        Give back a spell-id claim a failed `bind` or `bind_inactive` made, when the id never became this Book's.
+
+        Contract:
+            - Releases the claim only when `spell_id` is not in `_spell_ids`: a bind that raises before its id joined
+              the owned-id set leaves nothing registered, so a retry is not refused as a collision, while a bind that
+              raises after it keeps the claim beside the id it keeps (nothing undoes a registration that landed). The
+              registry stays equal to the owned-id set either way.
+            - A no-op on a Book cleaned meanwhile: its teardown released what it owned, and a bind racing its own
+              Book's teardown is the caller's to avoid, as for removals.
+
+        Args:
+            spell_id: The spell_id the failed bind claimed.
+
+        Returns:
+            None.
+
+        Threading:
+            Under the Book lock, the lock `_spell_ids` is written under; the release takes the registry's leaf lock
+            under it (Book -> registry, the one order).
+        """
+        with self._lock:
+            if self._cleaned or spell_id in self._spell_ids:
+                return
+            self._spell_id_registry.release(spell_id, self)
+
+    def ensure_bound(
+            self,
+            *,
+            spell: Any,
+            existence: Union[str, Existence],
+            permissions: Union[str, Permissions] = "create",
+            spellframe: Any = None,
+            binding_name: Optional[str] = None,
+            disposal_method_names: Optional[Sequence[str]] = None,
+            profile: str = "general",
+            resolvable: bool = True,
+            managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
+            managed_spell_limit: Optional[int] = None,
+            managed_spell_timeout_seconds: Optional[float] = None,
+            managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
+            **kwargs: Any,
+    ) -> Tuple[str, bool]:
+        """
+        Public API
+
+        Bind `spell` unless it is already registered, deciding in one step, and say which happened.
+
+        Purpose:
+            A caller that may meet an object someone else already registered - a registry binding declarations for
+            several consumers - wants the plain outcome: the object is registered, here is its spell_id, and whether
+            this call registered it. A probe (`check_if_bound`) followed by `bind` leaves a window in which another
+            bind can land, so the caller would still have to catch `SpellIdCollisionError`. This call closes that
+            window for every bind of this Book (0.2.8325, GitHub #358).
+
+        Contract:
+            - Refuses first a frame posture that refuses binding, whether or not `spell` is registered.
+            - Runs the duplicate spell-ID guard's own test (`_spell_id_registered`) on the id `bind` would give
+              `spell` (`Bind.spell_id_for`). A hit returns at once; a miss opens a bind window on this Book, runs
+              the test again inside it, and binds there unless that second test hits.
+            - Registered: returns `(spell_id, False)`. Nothing is built or registered, no registration callback runs
+              and nothing is logged. "Registered" is exactly where `bind` would refuse `spell`: a version any
+              Spellbook of this Book's uniqueness scope owns, active or parked, conjured or not - every frame of the
+              process under process-wide spell ids, only this Book's frame under per-frame ones
+              (`process_wide_unique_spell_ids`). A hit in another Book returns that spell's id too;
+              `find_spell_by_spell_id(spell_id)` is None when this Book does not own it.
+            - Another Book binding `spell` at the same moment: the spell-id registry's claim decides between the two
+              binds, and this call returns `(spell_id, False)` when the other Book won - this call's bind registered
+              nothing (0.2.8327, GitHub #361).
+            - A hit counts whatever binding `spell` was registered with: the binding arguments here are used only
+              when this call binds, and a hit does not compare or check them.
+            - Not registered: calls `bind` with every argument unchanged, inside the window, and returns
+              `(spell_id, True)` with the spell_id `bind` returned. Everything `bind` does and promises applies:
+              its registration callbacks, its checks and its errors.
+            - On a thread already inside a bind window of this Book the window joins that one. After conjure the
+              window's end - at this call's exit, or at the outer window's - compiles a spell this call bound right
+              after the commit; a spell that fails stays bound and broken, as for `bind`.
+            - `bind`, `bind_inactive` and `registered_spell_id` are unchanged: their collisions still raise.
+
+        Threading:
+            Every bind-family transaction of this Book - `bind`, `bind_inactive`, `scan`, `ensure_bound`'s window -
+            claims the Book's bind transaction-owner scope exclusively, and after conjure its root conduit's scope
+            too, so a window opened on another thread waits until this one ends (up to the frame's transaction
+            wait). The second test and the bind therefore see no other bind of this Book in between: threads racing
+            to ensure one object bind it once, and every other call returns its spell_id with False. A hit is
+            answered before any window opens, which is as sound as inside one: a registration leaves only through
+            `cleanup_spell` or its Book's teardown, which take no transaction of this Book and so can retire a hit
+            right after this call returns either way. Binds of other Books are not ordered against this one, but
+            their claims and this call's are decided in one atomic step, so racing Books bind the object once
+            between them and no call raises for it (0.2.8327, GitHub #361).
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Args:
+            spell, existence, permissions, spellframe, binding_name, disposal_method_names, profile, resolvable:
+                As for `bind`, which receives them unchanged when this call binds.
+            managed_spell_mode, managed_spell_limit, managed_spell_timeout_seconds, managed_spell_reset_methods:
+                As for `bind`: the settings of an `Existence.managed_spell_quantity` binding.
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds: As above.
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds: As above.
+            **kwargs:
+                As for `bind`: application-object lifecycle hooks (`pre_hooks`, `activation_hooks`, `post_hooks`)
+                and bind-time metadata.
+
+        Returns:
+            Tuple[str, bool]: The spell_id `spell` is registered under, and True when this call registered it, False
+            when it was already registered.
+
+        Raises:
+            RuntimeError: This Spellbook has been cleaned; the frame posture refuses binding, whether or not `spell`
+                is registered; change-control admission is denied or times out.
+            ValueError, TypeError, HookExecutionError: As `bind` raises them, when this call binds.
+            SpellbookValidationError: After conjure, when the spell this call bound fails its Phases 1-4 after the
+                window commits; it stays bound and broken, as for `bind`, and a later call answers it found.
+        """
+        self.check_cleaned()
+        if self._bind_family_disabled_for_current_posture():
+            self._logger.error("ensure_bound denied by current frame posture", "ensure_bound")
+            raise RuntimeError(
+                "[SPELLBOOK] ensure_bound is disabled for the current frame posture: the frame refuses binding."
+            )
+        spell_id = self._bind.spell_id_for(spell)
+        # A hit needs no window: a registration leaves only through `cleanup_spell`, which no bind window orders,
+        # so the answer is as good before the window as inside it, and a hit skips the window's admission.
+        if self._spell_id_registered(spell_id):
+            return spell_id, False
+        with self.transaction("bind"):
+            # Checked again inside the window: another thread's bind of this Book may have landed since the first
+            # check, and every bind of this Book now waits for this window, so this answer stands until the bind.
+            if self._spell_id_registered(spell_id):
+                return spell_id, False
+            try:
+                bound_spell_id = self.bind(
+                    spell=spell,
+                    existence=existence,
+                    permissions=permissions,
+                    spellframe=spellframe,
+                    binding_name=binding_name,
+                    disposal_method_names=disposal_method_names,
+                    profile=profile,
+                    resolvable=resolvable,
+                    managed_spell_mode=managed_spell_mode,
+                    managed_spell_limit=managed_spell_limit,
+                    managed_spell_timeout_seconds=managed_spell_timeout_seconds,
+                    managed_spell_reset_methods=managed_spell_reset_methods,
+                    managed_spell_baseline_idle=managed_spell_baseline_idle,
+                    managed_spell_stretch_percent=managed_spell_stretch_percent,
+                    managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+                    managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+                    managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
+                    **kwargs,
+                )
+            except SpellIdCollisionError as collision:
+                # Another Book claimed the id between the check above and this bind's claim - binds of different
+                # Books are not ordered against each other, but the claim decides between them, and the loser's bind
+                # registered nothing. The object is registered: found, not an error (0.2.8327, GitHub #361).
+                if collision.spell_id != spell_id:
+                    raise
+                return spell_id, False
+            return bound_spell_id, True
 
     def scan(self, module: ModuleType) -> list[str]:
         """
@@ -6862,10 +7693,14 @@ class Spellbook(Cleanable):
               `RuntimeError` raised here, before any binding is attempted.
             - Transaction window is chosen, not always opened: inside an active
               bind-capable window scan opens nothing; otherwise it opens its own
-              `"bind"` transaction. Neither window makes the scan atomic: ending
-              a bind window unregisters nothing, so when one target's bind
-              raises, the targets bound before it stay registered and the error
-              propagates. (Corrected 2026-10-10; this claimed a rollback.)
+              `"bind"` transaction. Neither window makes the scan atomic against
+              a bind that raises: when one target's bind raises inside the
+              window, the targets bound before it stay registered and the error
+              propagates. (Corrected 2026-10-10; this claimed a rollback.) After
+              conjure, the window's end runs the structural phases on its
+              targets right after the commit: every target stays bound, and
+              SpellbookValidationError propagates naming the ones that failed,
+              which stay bound and broken (#362, 2026-12-09).
             - Pre-conjure books always take the "already active" branch, so a
               pre-conjure scan never opens a transaction of its own.
             - Post-conjure, "already active" means a live BIND session on this
@@ -6982,7 +7817,7 @@ class Spellbook(Cleanable):
               * Otherwise create a fresh SpellbookConfiguration for this frame (unlocked).
         """
         try:
-            aether_config: SpellbookConfiguration | None = self._get_configuration_from_aether()
+            aether_config: Optional[SpellbookConfiguration] = self._get_configuration_from_aether()
             if aether_config is not None:
                 if self._configuration is not None and aether_config is not self._configuration:
                     self._logger.error(
@@ -7022,7 +7857,7 @@ class Spellbook(Cleanable):
             )
             raise
 
-    def _get_configuration_from_aether(self) -> SpellbookConfiguration | None:
+    def _get_configuration_from_aether(self) -> Optional[SpellbookConfiguration]:
         """
         Internal
 
@@ -7052,7 +7887,7 @@ class Spellbook(Cleanable):
 
     def _is_frame_owned_shared_configuration(
             self,
-            configuration: SpellbookConfiguration | None = None,
+            configuration: Optional[SpellbookConfiguration] = None,
     ) -> bool:
         """
         Internal
@@ -7116,7 +7951,7 @@ class Spellbook(Cleanable):
             raise
 
 
-    def _get_risk_manager(self) -> Any | None:
+    def _get_risk_manager(self) -> Optional[Any]:
         """
         Internal
 
@@ -7133,8 +7968,30 @@ class Spellbook(Cleanable):
         Internal
 
         Update the meld validation gate for this Spellbook.
+
+        Contract:
+            - Writes `required`, except while a late-bind window of this Book is
+              open (`_pending_late_bind_spell_ids` not empty, #330, 2026-11-23):
+              the flag then stays True whatever the RiskManager computed, so every
+              meld of the Book takes the validation lane, where another thread's
+              meld of a window spell is refused. Without the pin, the binding
+              thread's own meld could publish the spell's verdict, lower the flag
+              and let another thread's warm meld serve the uncommitted spell.
+            - The window end drops the pin and asks the RiskManager for a fresh
+              value (`_end_bind_window`), after the compile that follows the
+              window's commit (`_compile_committed_late_binds`, #362).
+
+        Args:
+            required: The value the RiskManager computed from its risk sets.
+
+        Returns:
+            None.
+
+        Threading:
+            Called by the RiskManager outside its locks; reads the bookkeeping
+            list's truthiness without the Book lock (one atomic read).
         """
-        self._spellbook_validation_required = bool(required)
+        self._spellbook_validation_required = bool(required) or bool(self._pending_late_bind_spell_ids)
 
     def _register_conduit_with_risk_manager(self, conduit: Conduit) -> None:
         """
@@ -7618,22 +8475,22 @@ class Spellbook(Cleanable):
     def configure_aether_frame(
             self,
             *,
-            system_state: str | None,
-            disposal: bool | None,
-            disposal_method_names: list[str] | None,
-            system_caching_enabled: bool | None = None,
-            ai_native: bool | None = None,
-            rift_enabled: bool | None = None,
-            shared_framewide_spellbook_configuration: bool | None = None,
-            system_cache_root_path: str | Path | None = None,
-            disable_all_transactions_after_conjure: bool | None = None,
-            disable_mutations: bool | None = None,
-            disable_linking: bool | None = None,
-            disable_bind: bool | None = None,
-            disable_conduit_cluster: bool | None = None,
-            disable_transfer_of_ownership: bool | None = None,
-            disable_contract_mutation: bool | None = None,
-            max_transaction_wait_time_in_seconds: float | None = None,
+            system_state: Optional[str],
+            disposal: Optional[bool],
+            disposal_method_names: Optional[list[str]],
+            system_caching_enabled: Optional[bool] = None,
+            ai_native: Optional[bool] = None,
+            rift_enabled: Optional[bool] = None,
+            shared_framewide_spellbook_configuration: Optional[bool] = None,
+            system_cache_root_path: Optional[Union[str, Path]] = None,
+            disable_all_transactions_after_conjure: Optional[bool] = None,
+            disable_mutations: Optional[bool] = None,
+            disable_linking: Optional[bool] = None,
+            disable_bind: Optional[bool] = None,
+            disable_conduit_cluster: Optional[bool] = None,
+            disable_transfer_of_ownership: Optional[bool] = None,
+            disable_contract_mutation: Optional[bool] = None,
+            max_transaction_wait_time_in_seconds: Optional[float] = None,
     ) -> None:
         """
         Public API
@@ -7846,7 +8703,7 @@ class Spellbook(Cleanable):
         return Spellbook(self._aetheric_frame_name, self._configuration)
 
     @property
-    def conduit(self) -> Conduit | None:
+    def conduit(self) -> Optional[Conduit]:
         """
         Return this book's conjured root conduit, or None pre-conjure.
 
@@ -7913,6 +8770,42 @@ class Spellbook(Cleanable):
         """
         self.check_cleaned()
         return self._mutation_research
+
+    @property
+    def process_wide_unique_spell_ids(self) -> bool:
+        """
+        Public API
+
+        Return the spell-id regime this Spellbook lives under: True when a spell_id may be registered only once in the
+        whole process, False when only once per aetheric frame.
+
+        Purpose:
+            Say from the Book where a spell_id must be unique, and so where `bind` looks for a collision and where
+            `ensure_bound` and `check_if_bound` look for an object already registered (0.2.8325, GitHub #358): the
+            frame's registry and, under process-wide spell ids, every other frame of the process.
+
+        Contract:
+            - Reads `Aether.process_wide_unique_spell_ids` on every call: the Aether stays the one source of truth,
+              and the Book keeps no copy.
+            - A Book's frame exists from its construction on, so the answer is the regime the first frame of the
+              process sealed. The Aether refuses another regime while any frame exists, so the answer cannot change
+              while this Book is live.
+            - Read-only: installs, freezes and creates nothing.
+
+        Threading:
+            Lock-free, as the Aether's read is.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Returns:
+            bool: True for process-wide spell ids, False for per-frame spell ids.
+
+        Raises:
+            RuntimeError: If the spellbook has been cleaned.
+        """
+        self.check_cleaned()
+        return Spellbook._aether.process_wide_unique_spell_ids
 
     def _settle_or_inherit_conjure_mode(self, dynamic: bool) -> bool:
         """
@@ -8069,10 +8962,10 @@ class Spellbook(Cleanable):
 
     def conjure(
             self,
-            policy: str | None = "default",
+            policy: Optional[str] = "default",
             dynamic: bool = False,
-            name: str | None = None,
-            conduit_logger: Any | None = None,
+            name: Optional[str] = None,
+            conduit_logger: Optional[Any] = None,
             validation_warnings: bool = False,
     ) -> Conduit:
         """
@@ -8299,7 +9192,6 @@ class Spellbook(Cleanable):
                         "Existing-conduit conjure with an active Crystallizer requires "
                         "configuration to be finalized BEFORE the first bind."
                     )
-                self._spell_id_integrity_checker()
                 # A frame-shared configuration is already locked, but this NEW
                 # Book still needs its own origin-bearing configuration record.
                 if self.is_configuration_locked():
@@ -8414,10 +9306,10 @@ class Spellbook(Cleanable):
     def _conjure_within_transaction_window(
             self,
             *,
-            policy: str | None,
+            policy: Optional[str],
             dynamic: bool,
-            name: str | None,
-            conduit_logger: Any | None,
+            name: Optional[str],
+            conduit_logger: Optional[Any],
             validation_warnings: bool,
     ) -> Conduit:
         """
@@ -8476,14 +9368,8 @@ class Spellbook(Cleanable):
                     f"(spellbook_id={self._id}, conduit_id={conduit_id}, "
                     f"conduit_name={conduit_name})"
                 )
-            # Frame-wide spell_id integrity, checked BEFORE any conduit work.
-            # Registration into the frame happens inside Conduit.__init__
-            # (`_configure_conduit_state` -> `_add_spells_to_aether`), so a
-            # collision detected there would surface after phases 1-11 have run
-            # and a Conduit object exists, leaving a half-built conduit to
-            # unwind. This refuses at the cheapest possible moment instead.
-            self._spell_id_integrity_checker()
-
+            # No frame-wide spell_id check runs here: every bind already claimed its spell_ids in the spell-id
+            # registry, refusing an object another Book holds (0.2.8327, GitHub #361; until then a preflight here).
             # Public frame setup and shared configuration can lock this Book before
             # its effective conjure mode exists. As in existing-conduit conjure,
             # re-freeze with origin now so recorded scopes have their owning Book.

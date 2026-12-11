@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aether_configuration.py",
- "source_sha256": "c546c2849c3622fe951122805e0c0924491b8b00845fd7d5dc425678257a0e2b",
+ "source_sha256": "6b3807af63c1272b356186c4f6997d4fdcde25f84ca6e80f0a01b7fe00aeca42",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aether_configuration": {
@@ -62,7 +62,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f5c61bded31ee0d602dd120e485847d93c764f0bbd09b15e3b52b94fe9531d66",
+   "span_sha256": "1bd95dac3cabbc1c0283353056e425b789808bf813e865bf826b3f28e35d8641",
    "role": "Mutable-to-frozen root configuration surface for process-wide Aether policy.",
    "responsibilities": [
     "stores the root logger activation and resolver policy for AetherUtilitySystem",
@@ -137,6 +137,7 @@
   "threading": "threading",
   "Callable": "collections.abc.Callable",
   "Any": "typing.Any",
+  "Optional": "typing.Optional",
   "Crystallizer": "melder.crystallizer.crystallizer.Crystallizer",
   "AetherCrystal": "melder.crystallizer.crystals.aether_crystal.AetherCrystal",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",

@@ -19,7 +19,11 @@ class ManagedSpellMode(StrEnum):
       and the spell's pool in the owning root's store interprets them.
     - `elastic`: a miss always builds. `managed_spell_limit` is the most idle objects kept (default 256); idle
       objects beyond what demand needs are trimmed the way Melder's own SpellSpace and lesser-conduit pools trim
-      theirs. Never refuses.
+      theirs. Never refuses. Its retention is tunable per binding (0.2.8322, GitHub #351):
+      `managed_spell_baseline_idle` (the idle floor, default min(20, limit)), `managed_spell_stretch_percent`
+      (headroom when it stretches under pressure, default 0), `managed_spell_settle_time_seconds` (how long a
+      miss keeps it under pressure, default 1800), `managed_spell_decay_percent_per_interval` (default 10) and
+      `managed_spell_decay_interval_seconds` (default 600); Bind refuses all five on the other two modes.
     - `limited_quantity`: `managed_spell_limit` (required) is the most objects alive at once - idle plus out.
       A miss builds below the limit and refuses at it, before building anything.
     - `queue`: like `limited_quantity`, but a miss at the limit waits for a release, up to

@@ -53,6 +53,12 @@ def _managed_spell(owner_creations: Any, owner_conduit_id: str = "owner") -> _Sp
     spell.managed_spell_limit = 256
     spell.managed_spell_timeout_seconds = None
     spell.managed_spell_reset_methods = ()
+    # The elastic retention settings (0.2.8322): None keeps the pool's defaults.
+    spell.managed_spell_baseline_idle = None
+    spell.managed_spell_stretch_percent = None
+    spell.managed_spell_settle_time_seconds = None
+    spell.managed_spell_decay_percent_per_interval = None
+    spell.managed_spell_decay_interval_seconds = None
     return spell
 
 

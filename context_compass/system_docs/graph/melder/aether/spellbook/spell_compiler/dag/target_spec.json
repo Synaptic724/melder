@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/dag/target_spec.py",
- "source_sha256": "fd96b7fe0613421ae8c5ed025dd73428b381b92b7849f6f040324d1692e141bd",
+ "source_sha256": "afb92cc8931ee670af76b0137fc77e05b43782efae0ce282e9c992d4b86f3426",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.dag.target_spec": {
@@ -61,7 +61,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "61e32e9623b50d0a2c1fe1efe766c95223d41c62e4dcdf3ebb8cef3688490577",
+   "span_sha256": "518524d6d2650c0fdd5fb547c0b2455c755ff250260fab0eecc933095074c553",
    "role": "Parsed representation of one override target key.",
    "responsibilities": [
     "stores parsed override path or parameter targeting data",
@@ -75,7 +75,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "61e32e9623b50d0a2c1fe1efe766c95223d41c62e4dcdf3ebb8cef3688490577"
+   "semantics_authored_against": "518524d6d2650c0fdd5fb547c0b2455c755ff250260fab0eecc933095074c553"
   }
  },
  "edges_out": [],

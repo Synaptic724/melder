@@ -302,48 +302,40 @@ def test_property_accessors_fail_after_cleanup(frame):
         _ = frame.frame_configuration
 
 # ----------------------------------------------------------------------
-# 5. Version Query Tests (derived live from _spell_registry)
+# 5. Spell-id registry and version queries (0.2.8327, GitHub #361)
 # ----------------------------------------------------------------------
 
-def test_has_spell_true(frame):
+def test_spell_id_registry_is_the_aethers_shared_one_under_process_wide_ids(frame):
     """
-    Verify `has_spell` returns True for a cached version.
-
-    Contract:
-    - Reads the per-conduit version cache maintained on registration.
+    Under process-wide unique spell ids (the default) a frame borrows the Aether's registry and leaves it live at
+    its own teardown, because every frame of the process shares it.
     """
-    si = MagicMock(spec=SpellIndex)
-    si.spells_in_index.return_value = {"v1", "v2"}
-    frame.register_conduit_spells("c1", {si}, {"v1", "v2"})
-    assert frame.has_spell("v1") is True
+    shared = Aether()._spell_id_registry
+    assert frame.spell_id_registry is shared
+    frame.cleanup()
+    assert shared.claim("v1", object()) is None
 
-def test_has_spell_false(frame):
-    """Test has_spell returns False if missing."""
-    si = MagicMock(spec=SpellIndex)
-    si.spells_in_index.return_value = {"v1", "v2"}
-    frame.register_conduit_spells("c1", {si}, {"v1", "v2"})
-    assert frame.has_spell("v3") is False
 
-def test_has_spell_empty_arg(frame):
-    """Test has_spell returns False for empty/None input."""
-    assert frame.has_spell("") is False
-    assert frame.has_spell(None) is False
+def test_spell_id_registry_is_the_frames_own_under_per_frame_ids(mock_dependencies):
+    """
+    Under per-frame spell ids a frame owns a registry of its own and cleans it at its teardown, so a Book of the
+    torn-down frame can claim nothing in it.
+    """
+    aether = Aether()
+    aether._process_wide_unique_spell_ids = False
+    per_frame = AethericFrame(aether, "per_frame")
+    registry = per_frame.spell_id_registry
+    assert registry is not aether._spell_id_registry
+    per_frame.cleanup()
+    with pytest.raises(RuntimeError):
+        registry.claim("v1", object())
 
-def test_spells_in_index(frame):
-    """Test spells_in_index unions every conduit's cached versions."""
-    si1 = MagicMock(spec=SpellIndex)
-    si1.spells_in_index.return_value = {"v1", "v2"}
-    si2 = MagicMock(spec=SpellIndex)
-    si2.spells_in_index.return_value = {"v2", "v3"}
-    frame.register_conduit_spells("c1", {si1}, {"v1", "v2"})
-    frame.register_conduit_spells("c2", {si2}, {"v2", "v3"})
-    result = frame.spells_in_index()
-    assert result == {"v1", "v2", "v3"}
 
-def test_spells_in_index_empty(frame):
-    """Test spells_in_index returns empty set."""
-    frame._spell_registry = {}
-    assert frame.spells_in_index() == set()
+def test_spell_id_registry_raises_after_cleanup(frame):
+    """The registry property refuses a cleaned frame."""
+    frame.cleanup()
+    with pytest.raises(RuntimeError):
+        _ = frame.spell_id_registry
 
 def test_find_index_for_spell_found(frame):
     """
@@ -379,26 +371,42 @@ def test_register_conduit_spells_adds(frame):
     """register_conduit_spells writes the spell set and reindexes its versions."""
     si = MagicMock(spec=SpellIndex)
     si.spells_in_index.return_value = {"v1"}
-    frame.register_conduit_spells("c1", {si}, {"v1"})
+    frame.register_conduit_spells("c1", {si})
     assert frame._spell_registry["c1"] == {si}
-    assert frame._selected_spell_registry["c1"] == {"v1"}
 
 
 def test_register_conduit_spells_duplicate_raises(frame):
     """register_conduit_spells rejects a conduit that is already registered."""
     frame._spell_registry = {"c1": set()}
     with pytest.raises(ValueError, match="already contains"):
-        frame.register_conduit_spells("c1", {MagicMock(spec=SpellIndex)}, set())
+        frame.register_conduit_spells("c1", {MagicMock(spec=SpellIndex)})
 
 
 def test_unregister_conduit_spells_discards(frame):
-    """unregister_conduit_spells removes the given indexes; no-op when absent."""
+    """
+    unregister_conduit_spells drops the root's whole entry, whatever its index set still holds (the root-lifetime
+    verb since 0.2.8318); no-op when absent.
+    """
     si = MagicMock(spec=SpellIndex)
     frame._spell_registry = {"c1": {si}}
-    frame.unregister_conduit_spells("c1", {si})
+    frame.unregister_conduit_spells("c1")
     assert "c1" not in frame._spell_registry
     # Absent conduit is a no-op (no raise).
-    frame.unregister_conduit_spells("missing", {si})
+    frame.unregister_conduit_spells("missing")
+
+
+def test_unregister_spell_index_keeps_the_root_entry_when_the_set_empties(frame):
+    """
+    Taking a root's last index out leaves the root's entry, empty, until the root's teardown drops it (0.2.8318);
+    the index set takes the Book's later indexes.
+    """
+    si = MagicMock(spec=SpellIndex)
+    later = MagicMock(spec=SpellIndex)
+    frame._spell_registry = {"c1": {si}}
+    frame.unregister_spell_index("c1", si)
+    assert frame._spell_registry["c1"] == set()
+    frame.register_spell_index("c1", later)
+    assert frame._spell_registry["c1"] == {later}
 
 
 def test_register_spell_index_creates_set(frame):
@@ -416,25 +424,6 @@ def test_unregister_spell_index_discards(frame):
     assert frame._spell_registry["c1"] == set()
     frame.unregister_spell_index("missing", si)  # no raise
 
-
-def test_spells_in_index_unions_across_conduits(frame):
-    """
-    spells_in_index unions each conduit's cached versions.
-
-    Contract:
-    - register_conduit_spells reindexes each conduit's version cache.
-    - Duplicate versions across conduits collapse in the global union.
-    """
-    si1 = MagicMock(spec=SpellIndex)
-    si1.spells_in_index.return_value = {"v1"}
-
-    si2 = MagicMock(spec=SpellIndex)
-    si2.spells_in_index.return_value = {"v1", "v2"}
-
-    frame.register_conduit_spells("c1", {si1}, {"v1"})
-    frame.register_conduit_spells("c2", {si2}, {"v1", "v2"})
-
-    assert frame.spells_in_index() == {"v1", "v2"}
 
 def test_find_index_for_spell_first_match(frame):
     """
@@ -477,14 +466,11 @@ def test_cleanup_handles_none_registries_gracefully(frame):
     # ----------------------------------------------------------------------
 
 def test_cleaned_checks_on_methods(frame):
-    """Verify version-query methods raise RuntimeError if cleaned."""
+    """Verify the spell-id and version-query surfaces raise RuntimeError if cleaned."""
     frame.cleanup()
 
     with pytest.raises(RuntimeError):
-        frame.has_spell("v1")
-
-    with pytest.raises(RuntimeError):
-        frame.spells_in_index()
+        _ = frame.spell_id_registry
 
     with pytest.raises(RuntimeError):
         frame.find_index_for_spell("v1")

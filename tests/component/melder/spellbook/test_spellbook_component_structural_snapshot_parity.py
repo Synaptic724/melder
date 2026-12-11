@@ -234,7 +234,7 @@ def _event_notch(book: Spellbook, conduit: Conduit, ids: Dict[str, str]) -> Any:
 
 def _event_remove(book: Spellbook, conduit: Conduit, ids: Dict[str, str]) -> Any:
     """Remove the consumer and meld a remaining provider."""
-    book.cleanup_and_remove_spell(ids["Car"])
+    book.cleanup_spell(spell=book.find_spell_by_spell_id(ids["Car"]))
     return (book.find_spell_by_spell_id(ids["Car"]) is None, type(conduit.meld(spell=Engine)).__name__)
 
 

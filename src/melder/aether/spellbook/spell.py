@@ -5,6 +5,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Optional,
+    Union,
 )
 
 # Melder Imports
@@ -322,6 +323,11 @@ class Spell(Cleanable):
         "_managed_spell_limit",
         "_managed_spell_timeout_seconds",
         "_managed_spell_reset_methods",
+        "_managed_spell_baseline_idle",
+        "_managed_spell_stretch_percent",
+        "_managed_spell_settle_time_seconds",
+        "_managed_spell_decay_percent_per_interval",
+        "_managed_spell_decay_interval_seconds",
         "binding_manifest",
         "store_key",
     ]
@@ -329,8 +335,8 @@ class Spell(Cleanable):
             self,
             spell: Any,
             spell_index: SpellIndex,
-            spellframe: Any | None,
-            binding_name: str | None,
+            spellframe: Optional[Any],
+            binding_name: Optional[str],
             spell_name: str,
             existence: Existence,
             spell_type: SpellType,
@@ -338,8 +344,8 @@ class Spell(Cleanable):
             permissions: Permissions,
             aetheric_frame: str,
             spellbook: "Spellbook",
-            profile: Any | None = None,
-            existing_object: object | None = None,
+            profile: Optional[Any] = None,
+            existing_object: Optional[object] = None,
             disposal_method_names: Optional[list[str]] = None,
             *args: Any,
             resolvable: bool = True,
@@ -349,6 +355,11 @@ class Spell(Cleanable):
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: tuple[str, ...] = (),
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             **kwargs: Any,
     ) -> None:
         """
@@ -386,6 +397,12 @@ class Spell(Cleanable):
             managed_spell_timeout_seconds (Optional[float]): Queue wait in seconds; None otherwise.
             managed_spell_reset_methods (tuple[str, ...]): Reset method names, run in order on every
                 release; empty when none were named or the spell is not managed.
+            managed_spell_baseline_idle (Optional[int]): Elastic idle floor as Bind normalized it; None
+                keeps the pool's default (min(20, limit)) and is the only value on any other mode or existence.
+            managed_spell_stretch_percent (Optional[int]): Elastic stretch headroom percent, or None (0).
+            managed_spell_settle_time_seconds (Optional[float]): Elastic pressure window, or None (1800 s).
+            managed_spell_decay_percent_per_interval (Optional[int]): Elastic decay percent, or None (10).
+            managed_spell_decay_interval_seconds (Optional[float]): Elastic decay interval, or None (600 s).
             **kwargs: Optional keyword metadata map, collected into `metadata`.
 
         Contract:
@@ -456,13 +473,20 @@ class Spell(Cleanable):
         self._managed_spell_limit: Optional[int] = managed_spell_limit
         self._managed_spell_timeout_seconds: Optional[float] = managed_spell_timeout_seconds
         self._managed_spell_reset_methods: tuple[str, ...] = managed_spell_reset_methods
+        # The elastic pool's five retention settings (0.2.8322, GitHub #351): None where the binding left one unset,
+        # which keeps the pool's default; always None on limited_quantity, queue and any other existence.
+        self._managed_spell_baseline_idle: Optional[int] = managed_spell_baseline_idle
+        self._managed_spell_stretch_percent: Optional[int] = managed_spell_stretch_percent
+        self._managed_spell_settle_time_seconds: Optional[float] = managed_spell_settle_time_seconds
+        self._managed_spell_decay_percent_per_interval: Optional[int] = managed_spell_decay_percent_per_interval
+        self._managed_spell_decay_interval_seconds: Optional[float] = managed_spell_decay_interval_seconds
         self._id: str = new_ulid()  # Unique internal ID for tracking
 
         # Spell Data
         self.spell_index: SpellIndex = spell_index
         self.spell: Any = spell  # Object reference
         self.spell_id: str = spell_id  # SHA256 of the target's code (SpellCodeDigest)
-        self.spellframe: Any | None = spellframe
+        self.spellframe: Optional[Any] = spellframe
         # Frame kind recorded by Bind (none / category / contract) and the
         # Protocol this spell was structurally checked against. Identity data
         # like `spellframe`: Phase 3 reads the kind instead of inferring a
@@ -492,18 +516,18 @@ class Spell(Cleanable):
             SpellType.LAMBDA_METHOD_WITH_SPELLFRAME,
             SpellType.LAMBDA_METHOD_WITH_BINDING_NAME_WITH_SPELLFRAME,
         )
-        self.user_created_object: object | None = existing_object
-        self.binding_name: str | None = binding_name
+        self.user_created_object: Optional[object] = existing_object
+        self.binding_name: Optional[str] = binding_name
         self.spell_name: str = spell_name
         self.existence: Existence = existence
 
         # Reflective spell profile.
         # Treated as opaque here; downstream consumers normalize general or
         # detailed profiles as needed.
-        self.profile: Any | None = profile
+        self.profile: Optional[Any] = profile
 
         self.aetheric_frame: str = aetheric_frame
-        self.timeout: int | None = None  # Optional timeout for spell execution
+        self.timeout: Optional[int] = None  # Optional timeout for spell execution
         self.retries: int = 0  # Number of retries allowed for spell execution
 
         # Permissions
@@ -516,7 +540,7 @@ class Spell(Cleanable):
         # Spell Metadata
         self.tags = list(args) if args else []
         self.metadata = kwargs if kwargs else {}
-        self._mutation_override: dict[str, Any] | None = None
+        self._mutation_override: Optional[dict[str, Any]] = None
         self.disposal_method_names: list[str] = (
             disposal_method_names if disposal_method_names is not None else []
         )
@@ -553,9 +577,9 @@ class Spell(Cleanable):
             SpellCompilerArtifact(self.spell_id)
         )
         # Spell-owned meld execution context (created lazily by CreationContextFactory).
-        self._creation_context: "CreationContext | None" = None
+        self._creation_context: "Optional[CreationContext]" = None
         # Spell-owned context factory configured at conduit ownership stamp time.
-        self._creation_context_factory: CreationContextFactory | None = None
+        self._creation_context_factory: Optional[CreationContextFactory] = None
         # Spell-owned selector latch for one-leader CreationContext publication.
         self._creation_context_switch: CounterSwitch = CounterSwitch(state=0)
         # Cause of the last failed context build or rebuild window. Melds that
@@ -584,8 +608,8 @@ class Spell(Cleanable):
         self.requires_spellspace_request: bool = False
 
         # Created after Conduit made (ownership / scope integration)
-        self._owner_conduit_id: str | None = None
-        self._owner_conduit_name: str | None = None
+        self._owner_conduit_id: Optional[str] = None
+        self._owner_conduit_name: Optional[str] = None
         self._owner_creations: Any = None  # Scope level creations for singletons
 
         # Spell System State
@@ -614,6 +638,11 @@ class Spell(Cleanable):
             managed_spell_limit=managed_spell_limit,
             managed_spell_timeout_seconds=managed_spell_timeout_seconds,
             managed_spell_reset_methods=managed_spell_reset_methods,
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
         )
         # The key every Creations store files this version's objects under: what it is and how it is bound, so
         # a class bound again under another existence or other disposal names gets its own slot, record and shape,
@@ -637,12 +666,24 @@ class Spell(Cleanable):
             - Thread-safe: acquires `_lock`, re-checks `_cleaned`, and then
               performs teardown under the guarded section.
             - A direct call on a live spell - one its Spellbook is not driving
-              (`_spellbook_cleanup` unset) - removes the spell through
-              `Spellbook.cleanup_and_remove_spell`, which takes it off every
-              registry and then calls back here for the local teardown. That
-              removal runs outside `_lock`, under this spell's `_removal_lock`
-              (created by the first direct call), so a second direct call waits
-              for it and then returns.
+              (`_spellbook_cleanup` unset) - retires the spell through the
+              spell-cleanup route: `Spellbook.cleanup_spell(spell=self)`, through
+              the root conduit's `cleanup_spell` once the Book is conjured. The
+              version leaves every contract that holds it, index-link borrowers
+              of an index it ends are told, an active version is invalidated and
+              a parked one disposed, as for `cleanup_spell`; the route then
+              calls back here for the local teardown. Until 0.2.8318 a direct
+              call went to `Spellbook.cleanup_and_remove_spell`, which released
+              no contract and refused a parked version
+              (spell_cleanup_route_2026_11_30). The route runs outside `_lock`,
+              under this spell's `_removal_lock` (created by the first direct
+              call), so a second direct call waits for it and then returns.
+            - In an automatic frame, and in a dynamic one that refuses binding
+              (`disable_bind`, or `disable_all_transactions_after_conjure` once
+              conjured), the route refuses a direct call and the spell stays
+              live: such a frame's spells go only with their Spellbook (its
+              `cleanup()`, or the root conduit's teardown once conjured), which
+              drives this method itself (the owner's decisions, 2026-11-30).
             - Best-effort child cleanup: owned child cleanup failures are
               swallowed so teardown still reaches the final cleared state.
             - Clears hooks, metadata, dependency/build artifacts, execution-plan
@@ -681,28 +722,34 @@ class Spell(Cleanable):
             None.
 
         Raises:
-            RuntimeError: On a direct call, from
-                `Spellbook.cleanup_and_remove_spell`: the spell is not its Book's
-                current active version (a parked version, for one); it is the
-                active version of an index that also holds parked versions
-                (nothing changes: notch the index to one of them, dispose them
-                with `cleanup_spell`, or move them out with
-                `remove_from_spell_index` first); or the Book has been cleaned
-                and did not clean this spell.
+            RuntimeError: On a direct call, what `Spellbook.cleanup_spell`
+                raises: the frame is automatic ("Dynamic environment is not
+                enabled. cleanup_spell requires dynamic mode: ...") or refuses
+                binding ("cleanup_spell is disabled for the current frame
+                posture: ..."), and nothing changes; the spell is the active
+                version of an index that also
+                holds parked versions ("cleanup_spell: spell <id> is the active
+                member of a multi-member index, ..."; nothing changes: notch the
+                index to one of them, dispose them with `cleanup_spell`, or move
+                them out with `remove_from_spell_index` first); another
+                `cleanup_spell` of it is running ("... is already being disposed
+                by another call."); it is not owned by its Book; the Book or its
+                root conduit has been cleaned and did not clean this spell; or a
+                contract release failed (nothing disposed).
 
         """
         if self._cleaned:
             return
         direct_removal = self._direct_removal_route()
         if direct_removal is not None:
-            # A direct call on a live spell: the Book takes it off its registries and calls back here with
-            # `_spellbook_cleanup` set. Run that outside `_lock` - Book and frame teardown and conjure take `_lock`
-            # under the Book lock - and serialize it per spell on the removal lock
-            # (direct_spell_cleanup_lock_order, 0.2.8233).
+            # A direct call on a live spell enters the spell-cleanup route, which takes it off every registry and
+            # contract and calls back here with `_spellbook_cleanup` set (spell_cleanup_route_2026_11_30). Run that
+            # outside `_lock` - Book and frame teardown and conjure take `_lock` under the Book lock - and serialize
+            # it per spell on the removal lock (direct_spell_cleanup_lock_order, 0.2.8233).
             spellbook, removal_lock = direct_removal
             with removal_lock:
                 if not self._cleaned:
-                    spellbook.cleanup_and_remove_spell(self)
+                    spellbook.cleanup_spell(spell=self)
             return
         with self._lock:
             if self._cleaned:
@@ -759,6 +806,11 @@ class Spell(Cleanable):
             del self._managed_spell_limit
             del self._managed_spell_timeout_seconds
             del self._managed_spell_reset_methods
+            del self._managed_spell_baseline_idle
+            del self._managed_spell_stretch_percent
+            del self._managed_spell_settle_time_seconds
+            del self._managed_spell_decay_percent_per_interval
+            del self._managed_spell_decay_interval_seconds
             del self._mutation_override
             del self.dependencies
             del self.disposal_method_names
@@ -789,9 +841,11 @@ class Spell(Cleanable):
 
         Contract:
             - Returns None for a cleaned spell, and for a cleanup its Spellbook
-              drives (`_spellbook_cleanup` set: Book teardown,
-              `cleanup_and_remove_spell`, the parked disposal, Bind's retirement
-              of an unpublished spell); `cleanup()` then runs the local teardown.
+              drives (`_spellbook_cleanup` set: Book teardown, the spell-cleanup
+              route's retirement of an active version
+              (`Spellbook._cleanup_and_remove_spell`) and of a parked one, the
+              #330 unwind, Bind's retirement of an unpublished spell);
+              `cleanup()` then runs the local teardown.
             - Otherwise returns the owning Spellbook and this spell's removal
               lock, creating the lock into `_removal_lock` on first use, so every
               direct cleanup of this spell meets the same lock.
@@ -910,6 +964,101 @@ class Spell(Cleanable):
         return self._managed_spell_reset_methods
 
     @property
+    def managed_spell_baseline_idle(self) -> Optional[int]:
+        """
+        Return the idle objects its elastic pool always keeps, as bound (0.2.8322, GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, min(20, managed_spell_limit). Always None on limited_quantity,
+            queue and any other existence.
+
+        Returns:
+            Optional[int]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_baseline_idle
+
+    @property
+    def managed_spell_stretch_percent(self) -> Optional[int]:
+        """
+        Return the headroom, in percent of the idle count, its elastic pool adds when it stretches under pressure,
+        as bound (0.2.8322, GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, 0. Always None on limited_quantity, queue and any other existence.
+
+        Returns:
+            Optional[int]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_stretch_percent
+
+    @property
+    def managed_spell_settle_time_seconds(self) -> Optional[float]:
+        """
+        Return how long after its last miss its elastic pool counts as under pressure, as bound (0.2.8322, GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, 1800 s. Always None on limited_quantity, queue and any other
+            existence.
+
+        Returns:
+            Optional[float]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_settle_time_seconds
+
+    @property
+    def managed_spell_decay_percent_per_interval(self) -> Optional[int]:
+        """
+        Return the percent of the stretched target its elastic pool removes per decay step, as bound (0.2.8322,
+        GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, 10. Always None on limited_quantity, queue and any other existence.
+
+        Returns:
+            Optional[int]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_decay_percent_per_interval
+
+    @property
+    def managed_spell_decay_interval_seconds(self) -> Optional[float]:
+        """
+        Return the seconds between its elastic pool's decay steps once settled, as bound (0.2.8322, GitHub #351).
+
+        Contract:
+            Set once at bind for an elastic managed version and part of the binding manifest, not the
+            spell_id. None keeps the pool's default, 600 s. Always None on limited_quantity, queue and any other
+            existence.
+
+        Returns:
+            Optional[float]: The setting, or None.
+
+        Raises:
+            RuntimeError: If this Spell has been cleaned.
+        """
+        self.check_cleaned()
+        return self._managed_spell_decay_interval_seconds
+
+    @property
     def binding_hash(self) -> str:
         """
         Return the SHA256 of this version's binding manifest.
@@ -928,9 +1077,9 @@ class Spell(Cleanable):
     def _set_hooks(
             self,
             *,
-            pre_hooks: Sequence[Callable[..., Any]] | None = None,
-            activation_hooks: Sequence[Callable[..., Any]] | None = None,
-            post_hooks: Sequence[Callable[..., Any]] | None = None,
+            pre_hooks: Optional[Sequence[Callable[..., Any]]] = None,
+            activation_hooks: Optional[Sequence[Callable[..., Any]]] = None,
+            post_hooks: Optional[Sequence[Callable[..., Any]]] = None,
     ) -> None:
         """
         Internal
@@ -988,10 +1137,13 @@ class Spell(Cleanable):
             contract dependency walks), and the root's teardown, which
             unregisters each parked version's index from the frame
             (`Spellbook._unregister_conduit_spells_from_aether`,
-            minted_index_registry, 0.2.8259), and the notch seam's check of
+            minted_index_registry, 0.2.8259), the notch seam's check of
             its incoming version (`Spellbook._refuse_unparked_incoming`,
-            0.2.8285). Until 0.2.8253 its first reader was the parked branch
-            of `Spellbook.find_spell_by_id`.
+            0.2.8285), and the error paths of a meld that names a parked
+            version (`Meld._missing_spell_id_error`) or an index holding only
+            parked versions (`Spellbook._unknown_spell_index_id_error`, #346).
+            Until 0.2.8253 its first reader was the parked branch of
+            `Spellbook.find_spell_by_id`.
 
         Contract:
             - Returns the index the spell belongs to while the spell is live, and
@@ -1118,6 +1270,52 @@ class Spell(Cleanable):
         self._creation_gate = (
             self._creation_context_factory.resolve_spell_index_gate(self)
         )
+
+    def _repoint_creation_gate(self) -> None:
+        """
+        Internal
+
+        Re-resolve the borrowed spell-index CreationGate for the index this
+        version belongs to now.
+
+        Purpose:
+            The owner stamp (`_configure_creation_context_factory`) resolves
+            `_creation_gate` once, from the index of that moment, and both meld
+            door kinds admit on it while every context build resolves the
+            current index's gate. An index move changes `spell_index` without a
+            new stamp, so the Spellbook calls this after each move to keep the
+            version admitted on the gate of the index it now belongs to
+            (spell_cleanup_route_2026_11_30, 0.2.8318; C3 of #209). Until then
+            a staged, merged or split version kept its old index's gate, and an
+            ended index's gate could not be cleaned while it held it.
+
+        Contract:
+            - Called by `Spellbook._apply_add_to_index` (a merge, and the fold
+              of a post-conjure `bind_inactive`) and
+              `Spellbook._apply_remove_from_index` (a split), after their
+              Book-locked move and before an index the move emptied ends.
+            - Dynamic mode: `_creation_gate` becomes the gate registered under
+              the current index id, registered there when absent, exactly as
+              a context build resolves it. Automatic mode resolves None.
+            - No change for a version never stamped (no factory: its Book has
+              not conjured, so no gate exists yet; the stamp at conjure
+              resolves the current index's gate) or one cleaned meanwhile (the
+              route is not transactional, #273).
+            - The gate stays borrowed: the frame's CreationGateController owns
+              it.
+
+        Threading:
+            Under the spell's `_lock`, the lock the owner stamp writes
+            `_creation_gate` under; called with no Book lock held. The moved
+            version is parked, so no meld door is admitting on it.
+
+        Returns:
+            None.
+        """
+        with self._lock:
+            if self._cleaned or self._creation_context_factory is None:
+                return
+            self._creation_gate = self._creation_context_factory.resolve_spell_index_gate(self)
 
     def _get_or_build_creation_context(self) -> Any:
         """
@@ -1262,9 +1460,9 @@ class Spell(Cleanable):
 
     def __exit__(
             self,
-            exc_type: type[BaseException] | None,
-            exc_value: BaseException | None,
-            traceback: TracebackType | None,
+            exc_type: Optional[type[BaseException]],
+            exc_value: Optional[BaseException],
+            traceback: Optional[TracebackType],
     ) -> None:
         """
         Release the spell's internal lock after a context-manager's block.
@@ -1448,7 +1646,7 @@ class Spell(Cleanable):
         return self.user_created_object is not None
 
     @property
-    def owner_conduit_info(self) -> tuple[str | None, str | None]:
+    def owner_conduit_info(self) -> tuple[Optional[str], Optional[str]]:
         """
         Return the current conduit ownership tuple for this spell.
 
@@ -1476,7 +1674,7 @@ class Spell(Cleanable):
         return self._owner_conduit_id, self._owner_conduit_name
 
     @property
-    def requirements(self) -> SpellRequirements | None:
+    def requirements(self) -> Optional[SpellRequirements]:
         """
         Phase 1 artifact for this spell, if it has been computed.
 
@@ -1505,7 +1703,7 @@ class Spell(Cleanable):
         return self._compiler_artifact._requirements
 
     @property
-    def symbolic_graph(self) -> SpellSymbolicGraph | None:
+    def symbolic_graph(self) -> Optional[SpellSymbolicGraph]:
         """
         Phase 2 symbolic graph for this spell, if it has been computed.
 
@@ -1560,7 +1758,7 @@ class Spell(Cleanable):
         return self._compiler_artifact._resolution_frame
 
     @property
-    def validation_result_phase4(self) -> SpellValidationResult | None:
+    def validation_result_phase4(self) -> Optional[SpellValidationResult]:
         """
         Phase 4 validation result for this spell, if it has been computed.
 
@@ -1589,7 +1787,7 @@ class Spell(Cleanable):
         return self._compiler_artifact._validation_result_phase4
 
     @property
-    def validation_result_phase6(self) -> SpellSystemValidationState | None:
+    def validation_result_phase6(self) -> Optional[SpellSystemValidationState]:
         """
         Phase 6 validation result for this spell, if it has been computed.
 
@@ -1678,7 +1876,7 @@ class Spell(Cleanable):
     #region Configuration
     def invalidate_spell(
             self,
-            change_reason: SpellStateChangeReason | None = None,
+            change_reason: Optional[SpellStateChangeReason] = None,
     ) -> None:
         """
         Invalidate this spell for a full next-meld rebuild.
@@ -1747,7 +1945,7 @@ class Spell(Cleanable):
     def _add_owned_conduit(
             self,
             conduit_id: str,
-            conduit_name: str | None = None,
+            conduit_name: Optional[str] = None,
             creations: Any = None,
             *,
             dynamic_environment: bool,
@@ -1843,7 +2041,7 @@ class Spell(Cleanable):
     #endregion Configuration
     #region Spell Mutations
     @property
-    def system_state(self) -> SpellSystemState | None:
+    def system_state(self) -> Optional[SpellSystemState]:
         """
         Return the SpellSystemState instance associated with this spell's SpellIndex.
 
@@ -1945,7 +2143,7 @@ class Spell(Cleanable):
 
     def apply_mutation_override(
             self,
-            override: dict | list | tuple | None,
+            override: Optional[Union[dict, list, tuple]],
     ) -> None:
         """
         Apply or replace the persistent default override payload for this spell.
@@ -2016,8 +2214,8 @@ class Spell(Cleanable):
 
     @staticmethod
     def _normalize_mutation_override_payload(
-            override: dict | list | tuple | None,
-    ) -> dict[str, Any] | None:
+            override: Optional[Union[dict, list, tuple]],
+    ) -> Optional[dict[str, Any]]:
         """
         Normalize one stored mutation override payload into runtime shape.
 

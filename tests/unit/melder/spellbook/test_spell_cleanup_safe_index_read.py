@@ -31,14 +31,14 @@ class _RecordingStates:
 
 
 class _SpellbookStub:
-    """Minimal Spellbook stand-in: Spell construction reads its states, Spell.cleanup routes removal here."""
+    """Minimal Spellbook stand-in: Spell construction reads its states, Spell.cleanup enters the route here."""
 
     def __init__(self) -> None:
         """Hold the states stand-in the Spell reads at construction."""
         self._spell_system_states = _RecordingStates()
 
-    def cleanup_and_remove_spell(self, spell: Spell) -> None:
-        """Finish the spell's own teardown, then clean its index, as the Book's removal does."""
+    def cleanup_spell(self, *, spell: Spell) -> None:
+        """Finish the spell's own teardown, then clean its index, standing in for the Book's cleanup route."""
         spell_index = spell.spell_index
         spell._spellbook_cleanup = True
         spell.cleanup()

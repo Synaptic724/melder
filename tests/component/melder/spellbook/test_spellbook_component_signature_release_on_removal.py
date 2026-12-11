@@ -16,6 +16,13 @@ ACTIVE spells - and an active spell always holds its signature.
 
 No conjure here on purpose. `claim_lookup` runs at BIND, so the signature exists
 before any Conduit does, and the defect is reachable without one.
+
+Since 0.2.8318 (spell_cleanup_route_2026_11_30) the method is the private step
+`_cleanup_and_remove_spell` of the spell-cleanup route and the release runs in
+`_destroy_spell_index`, which ends every lineage; these tests remove the spell
+through the route's public door, `cleanup_spell`, in a dynamic frame - the only
+posture that retires a single spell (an automatic frame's spells go only with
+their Book).
 """
 
 from typing import Any, Protocol
@@ -61,12 +68,14 @@ def reset_aether_singleton_for_signature_release() -> None:
     Conduit._aether = aether
 
 
-def _book(frame_name: str) -> Spellbook:
+def _book(frame_name: str, dynamic: bool = False) -> Spellbook:
     """
     Purpose:
         Build a Spellbook on a named frame for component use.
     Args:
         frame_name: The aetheric frame to bind into.
+        dynamic: Put the frame in the dynamic posture, the only one that retires a single spell since
+            0.2.8318 (an automatic frame's spells go only with their Book).
     Returns:
         Spellbook: A configured Spellbook.
     """
@@ -74,6 +83,10 @@ def _book(frame_name: str) -> Spellbook:
     spellbook.get_configuration().set_property(
         "phase_scheduler_workers_per_spellbook", 1
     )
+    if dynamic:
+        spellbook.configure_aether_frame(
+            system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+        )
     return spellbook
 
 
@@ -92,7 +105,7 @@ def test_component_removing_a_spell_releases_its_framewide_signature() -> None:
     Raises:
         AssertionError: If the signature survives its spell.
     """
-    book = _book("signature-release")
+    book = _book("signature-release", dynamic=True)
     book.bind(
         spell=SignatureServiceA,
         spellframe=ISignatureFrame,
@@ -105,10 +118,10 @@ def test_component_removing_a_spell_releases_its_framewide_signature() -> None:
         "precondition failed: an active bind must claim a framewide signature"
     )
 
-    book.cleanup_and_remove_spell(spell_a_id)
+    book.cleanup_spell(spell=book.find_spell_by_spell_id(spell_a_id))
 
     assert frame.has_lookup_spell_id(spell_a_id) is False, (
-        "SIGNATURE LEAKED. cleanup_and_remove_spell destroyed the spell but the "
+        "SIGNATURE LEAKED. cleanup_spell destroyed the spell but the "
         "frame's LookupContainer still maps its signature to the dead spell_id. "
         "It pops the Spellbook's LOCAL _lookup_spells map only; the framewide "
         "release must go through the frame."
@@ -133,7 +146,7 @@ def test_component_signature_is_rebindable_after_its_spell_is_removed() -> None:
     Raises:
         AssertionError: If the rebind is refused.
     """
-    book = _book("signature-rebind")
+    book = _book("signature-rebind", dynamic=True)
     book.bind(
         spell=SignatureServiceA,
         spellframe=ISignatureFrame,
@@ -141,7 +154,7 @@ def test_component_signature_is_rebindable_after_its_spell_is_removed() -> None:
     )
     spell_a_id: str = next(iter(book._spells_by_id))
 
-    book.cleanup_and_remove_spell(spell_a_id)
+    book.cleanup_spell(spell=book.find_spell_by_spell_id(spell_a_id))
 
     # The whole point: this must not raise.
     book.bind(

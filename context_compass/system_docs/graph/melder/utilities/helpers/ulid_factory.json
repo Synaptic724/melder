@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/helpers/ulid_factory.py",
- "source_sha256": "cdbc96bc0889f0d315a83b88d0df62b416c7b9281abe5f73362f107b25deea52",
+ "source_sha256": "ed903212aabedc70f6d2312f738ba3497d212b61bf4d712e2b85821a5e2323ce",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.helpers.ulid_factory": {
@@ -14,22 +14,61 @@
    "role": "Minimal internal ULID generator replacing the external dependency.",
    "responsibilities": [
     "produce lexicographically sortable time-ordered ids",
-    "remove a third-party runtime dependency"
+    "remove a third-party runtime dependency",
+    "mint each id from its thread's _ThreadMint, reached through _THREAD_MINTS (a plain threading.local): the next of 256 random 16-character suffixes drawn by one os.urandom(4096) call (each byte's low 5 bits pick a character), joined to the 10 characters of the thread's current millisecond, which are encoded again from the thread's own copy of _CROCKFORD32_PAIRS when the millisecond changes - byte for byte the per-character encoding, first character 0-7 (0.2.8326, #360; the pair encoding 0.2.8320, #355)",
+    "drop a thread's minting state in a process created by fork (_forget_thread_mint, registered with os.register_at_fork at import where the platform has it)"
    ],
    "owns_state": [
-    "_CROCKFORD32"
+    "_CROCKFORD32",
+    "_CROCKFORD32_PAIRS",
+    "_THREAD_MINTS"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "9225cb9a958aacc0eca5e62847ec48b1e3d78f26b563d3db95c3902fd4fa2018"
+   "semantics_authored_against": ""
+  },
+  "melder.utilities.helpers.ulid_factory._ThreadMint": {
+   "id": "melder.utilities.helpers.ulid_factory._ThreadMint",
+   "label": "_ThreadMint",
+   "kind": "class",
+   "file": "src/melder/utilities/helpers/ulid_factory.py",
+   "lineno": 81,
+   "bases": [],
+   "markers": [],
+   "public_methods": [
+    "draw",
+    "encode_stamp"
+   ],
+   "shape": {
+    "method_count": 2,
+    "has_bases": false,
+    "trivial": false
+   },
+   "span_sha256": "769c02891a232d0cde5cbef0886bc6169f3e1a4fbdfce060501cb1405b9e2f55",
+   "include": true,
+   "role": "One thread's minting state for new_ulid: its random suffixes not yet handed out, the characters of its current millisecond and its own copy of the pair table, touched by no other thread.",
+   "responsibilities": [
+    "refill a batch of 256 random 16-character suffixes from one os.urandom draw translated through SUFFIX_TABLE, every character having exactly 8 of the 256 byte values (draw)",
+    "encode a millisecond's 10 characters and keep them with it as one (milliseconds, characters) stamp (encode_stamp)",
+    "keep a private copy of the pair table, so a thread's encoding touches no shared mutable object"
+   ],
+   "owns_state": [
+    "suffixes",
+    "stamp",
+    "pairs"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "769c02891a232d0cde5cbef0886bc6169f3e1a4fbdfce060501cb1405b9e2f55"
   },
   "melder.utilities.helpers.ulid_factory.ULID_Factory": {
    "id": "melder.utilities.helpers.ulid_factory.ULID_Factory",
    "label": "ULID_Factory",
    "kind": "class",
    "file": "src/melder/utilities/helpers/ulid_factory.py",
-   "lineno": 80,
+   "lineno": 286,
    "bases": [],
    "markers": [],
    "public_methods": [
@@ -45,7 +84,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "59f9c407a96ce49c8f0cde8779e34236469313e7db5b7113fdf801e606d49bb7"
+   "span_sha256": "11ae6d90c88ddd1d7822ddd01db2277e8f39ccd6f00f59d974ea197505bbc003"
   }
  },
  "edges_out": [],
@@ -68,11 +107,13 @@
   "datetime": "datetime.datetime",
   "timezone": "datetime.timezone",
   "os": "os",
-  "time": "time"
+  "sys": "sys",
+  "threading": "threading",
+  "time": "time",
+  "ClassVar": "typing.ClassVar",
+  "Iterator": "typing.Iterator",
+  "Optional": "typing.Optional",
+  "Tuple": "typing.Tuple"
  },
- "collapse_candidate": {
-  "module": "melder.utilities.helpers.ulid_factory",
-  "class": "melder.utilities.helpers.ulid_factory.ULID_Factory",
-  "label": "ULID_Factory"
- }
+ "collapse_candidate": null
 }
