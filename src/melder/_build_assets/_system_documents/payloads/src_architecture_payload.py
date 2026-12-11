@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 5563
-CONTENT_SHA256 = '8bfb69b83b41401922da7059741fe60c5c2c7385ff46ac851d2a58f75a88a1cf'
+CONTENT_SHA256 = '149d31d22bdb29b9dd8b473022d8378c37821e5392be6abef90753fd8be1647a'
 
 TEXT = """# Src Architecture (C4)
 
@@ -79,7 +79,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-11T11:36:15Z
+- Updated: 2026-12-11T12:26:29Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -2837,13 +2837,13 @@ each entry in `src_components.md`; this list is the set that crosses components.
     gone, because the `dynamic` argument reaching it is now the EFFECTIVE mode
     resolved from the posture, which makes a mismatch structurally impossible.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:9114-9157
-    (`Spellbook._settle_or_inherit_conjure_mode`; in-place settle :8871-8883,
-    effective-mode return :8884; remeasured 2026-12-06 at 0.2.8322)
-  - src/melder/aether/spellbook/spellbook.py:9371
+  - src/melder/aether/spellbook/spellbook.py:8810-8853
+    (`Spellbook._settle_or_inherit_conjure_mode`; in-place settle :8840-8852,
+    effective-mode return :8853; remeasured 2026-12-11 at 0.2.8330)
+  - src/melder/aether/spellbook/spellbook.py:9067
     (`conjure` resolves the effective mode as it enters the transaction window,
     passing `dynamic=self._settle_or_inherit_conjure_mode(dynamic)`)
-  - src/melder/aether/aetheric_frame/aetheric_frame.py:747-808
+  - src/melder/aether/aetheric_frame/aetheric_frame.py:767-828
     (`bind_frame_configuration` unfrozen branch: the fourteen-value copy plus
     `frame_configuration.cleanup()` on the donor, then freeze with
     `origin_frame_name`)
@@ -3876,9 +3876,9 @@ honesty, R-A covenant) hold.
   verified_at: 2026-11-02T12:02:57Z
 - path: `src/melder/aether/spellbook/spell_compiler/dag/socket_kind.py`
   start_line: 1
-  end_line: 108
-  loc: 108
-  verified_at: 2026-11-07T20:43:01Z
+  end_line: 110
+  loc: 110
+  verified_at: 2026-12-11T12:26:29Z
 - path: `src/melder/nexus/configuration/rift_access_mode.py`
   start_line: 1
   end_line: 52
@@ -3911,9 +3911,9 @@ honesty, R-A covenant) hold.
   verified_at: 2026-11-01T23:23:03Z
 - path: `src/melder/nexus/configuration/rift_configuration.py`
   start_line: 1
-  end_line: 573
-  loc: 573
-  verified_at: 2026-11-01T23:23:03Z
+  end_line: 742
+  loc: 742
+  verified_at: 2026-12-11T12:26:29Z
 - path: `src/melder/aether/aetheric_mediator/participation.py`
   start_line: 1
   end_line: 245
@@ -4165,9 +4165,9 @@ SpellCompiler and validation:
 
 - path: `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py`
   start_line: 1
-  end_line: 1775
-  loc: 1775
-  verified_at: 2026-11-07T20:43:01Z
+  end_line: 1815
+  loc: 1815
+  verified_at: 2026-12-11T12:26:29Z
   note: phase 3: resolves each constructor socket to provider spells (annotation matching by kind, the class-lookup
     predicate, SpellMap defaults) and records the local topology, UNRESOLVED_INPUT and AMBIGUOUS_INPUT sockets, and
     the hidden candidates of a class lookup that misses.
@@ -4607,27 +4607,27 @@ Aetheric mediator plane (WIRED - FRAME_CREATE LIVE, held by Aether):
   note: immutable room-memory record object.
 - path: `src/melder/nexus/rift/command_system/command_system.py`
   start_line: 1
-  end_line: 1887
-  loc: 1887
-  verified_at: 2026-11-09T11:20:47Z
+  end_line: 2115
+  loc: 2115
+  verified_at: 2026-12-11T12:26:29Z
   note: shared room-local command surface.
 - path: `src/melder/nexus/rift/command_system/static_command_system.py`
   start_line: 1
-  end_line: 789
-  loc: 789
-  verified_at: 2026-10-24T22:31:53Z
+  end_line: 810
+  loc: 810
+  verified_at: 2026-12-11T12:26:29Z
   note: static command posture.
 - path: `src/melder/nexus/rift/command_system/capability_command_system.py`
   start_line: 1
-  end_line: 1681
-  loc: 1681
-  verified_at: 2026-10-24T22:31:53Z
+  end_line: 1710
+  loc: 1710
+  verified_at: 2026-12-11T12:26:29Z
   note: capability command posture.
 - path: `src/melder/nexus/rift/command_system/codegen_command_system.py`
   start_line: 1
-  end_line: 2141
-  loc: 2141
-  verified_at: 2026-11-09T11:20:47Z
+  end_line: 2238
+  loc: 2238
+  verified_at: 2026-12-11T12:26:29Z
   note: codegen command posture.
 - path: `src/melder/nexus/acl/builder/frame_acl_builder.py`
   start_line: 1
@@ -4638,9 +4638,9 @@ Aetheric mediator plane (WIRED - FRAME_CREATE LIVE, held by Aether):
     codegen ACL chains.
 - path: `src/melder/nexus/rift/codegen_system/codegen_system.py`
   start_line: 1
-  end_line: 591
-  loc: 591
-  verified_at: 2026-10-25T12:02:52Z
+  end_line: 615
+  loc: 615
+  verified_at: 2026-12-11T12:26:29Z
   note: internal codegen engine root owned by codegen rooms.
 - path: `src/melder/nexus/rift/codegen_system/codegen_transaction_context.py`
   start_line: 1
@@ -4650,9 +4650,9 @@ Aetheric mediator plane (WIRED - FRAME_CREATE LIVE, held by Aether):
   note: per-call transaction context for validation/execution.
 - path: `src/melder/nexus/rift/codegen_system/namespace/codegen_namespace_builder.py`
   start_line: 1
-  end_line: 235
-  loc: 235
-  verified_at: 2026-10-25T12:02:52Z
+  end_line: 282
+  loc: 282
+  verified_at: 2026-12-11T12:26:29Z
   note: live namespace builder for codegen transactions.
 - path: `src/melder/nexus/rift/codegen_system/namespace/codegen_namespace_configuration.py`
   start_line: 1
@@ -4680,21 +4680,21 @@ Aetheric mediator plane (WIRED - FRAME_CREATE LIVE, held by Aether):
   note: public payload formatter for validation results.
 - path: `src/melder/nexus/rift/codegen_system/execution/codegen_compiler.py`
   start_line: 1
-  end_line: 102
-  loc: 102
-  verified_at: 2026-10-24T22:31:53Z
+  end_line: 170
+  loc: 170
+  verified_at: 2026-12-11T12:26:29Z
   note: compile step for accepted codegen requests.
 - path: `src/melder/nexus/rift/codegen_system/execution/codegen_executor.py`
   start_line: 1
-  end_line: 127
-  loc: 127
-  verified_at: 2026-10-24T22:31:53Z
+  end_line: 215
+  loc: 215
+  verified_at: 2026-12-11T12:26:29Z
   note: execution step for compiled codegen requests.
 - path: `src/melder/nexus/rift/codegen_system/execution/codegen_execution_result.py`
   start_line: 1
-  end_line: 355
-  loc: 355
-  verified_at: 2026-10-24T22:31:53Z
+  end_line: 437
+  loc: 437
+  verified_at: 2026-12-11T12:26:29Z
   note: executor-owned result object.
 - path: `src/melder/nexus/rift/codegen_system/observability/codegen_monitor.py`
   start_line: 1
@@ -4836,9 +4836,9 @@ Resolution and creations:
   note: compiled execution lanes and runtime dispatch.
 - path: `src/melder/aether/conduit/meld/contracts/spell_map.py`
   start_line: 1
-  end_line: 382
-  loc: 382
-  verified_at: 2026-11-07T15:20:59Z
+  end_line: 388
+  loc: 388
+  verified_at: 2026-12-11T12:26:29Z
   note: SpellMap descriptor.
 - path: `src/melder/aether/conduit/meld/contracts/spell_contract.py`
   start_line: 1
@@ -4976,9 +4976,9 @@ Utilities:
   note: id generation.
 - path: `src/melder/utilities/helpers/ulid_factory.py`
   start_line: 1
-  end_line: 325
-  loc: 325
-  verified_at: 2026-12-06T12:28:20Z
+  end_line: 503
+  loc: 503
+  verified_at: 2026-12-11T12:26:29Z
   note: `new_ulid` and `ULID_Factory`: 26-character Crockford ULIDs, encoded by character pairs (0.2.8320).
 - path: `src/melder/utilities/helpers/init_helpers.py`
   start_line: 1
@@ -5302,14 +5302,14 @@ sequenceDiagram
   participant C as Conduit
   participant M as Meld
   participant CC as CreationContext
-  participant P12 as Phase12 Compiled Executors
+  participant P11 as Phase-11 executor doors
   participant CR as Creations
   C->>M: meld(spell_id/input)
   M->>CC: get/build creation context
-  M->>CC: invoke _execute_*_compiled(...)
-  CC->>P12: dispatch compiled lane
-  P12->>CR: reuse/construct/register
-  P12-->>CC: instance
+  M->>CC: execute / execute_no_hooks(meld, overrides)
+  CC->>P11: no-overrides or overrides door
+  P11->>CR: reuse/construct/register
+  P11-->>CC: instance
   CC-->>M: instance
   M-->>C: instance
 ```
@@ -5558,7 +5558,7 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 This document states Melder's architecture as of 0.2.8330. Its change history was removed on 2026-12-11 (GitHub
 #368): the per-change handoff log, the fixed-defect and breaking-change accounts, superseded and corrected notes and
 the "until 0.2.xxxx" narratives. Git keeps them - commit a8a33d17a holds this document before that trim, and commit
-3bedd65bb before the trim of 2026-10-24 - and the release notes under `release_docs/` record each release's changes.
+9f240166f before the trim of 2026-10-24 - and the release notes under `release_docs/` record each release's changes.
 Each invariant and failure mode names the version and GitHub issue that introduced it.
 
 Still unknown: see Unknowns. Known, not fixed: see Failure Modes - C9 and C13 of #209, a parked grant in a contract
