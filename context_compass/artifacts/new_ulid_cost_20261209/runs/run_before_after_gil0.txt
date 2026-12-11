@@ -1,0 +1,5 @@
+melder 0.2.8325 | python 3.14.7 | gil_enabled=False | cpus=32 | old module cached: True
+0.2.8325 new_ulid  threads= 1  per call: best    1038 ns  median    1083 ns  (10 rounds)
+shipped new_ulid   threads= 1  per call: best     316 ns  median     418 ns  (10 rounds)
+0.2.8325 new_ulid  threads=16  per call: best    3430 ns  median    3621 ns  (10 rounds)
+shipped new_ulid   threads=16  per call: best     509 ns  median     565 ns  (10 rounds)

@@ -299,17 +299,23 @@ def test_component_spell_mutation_override_updates_real_system_state() -> None:
 def test_component_spell_cleanup_delegates_to_spellbook_removal_path() -> None:
     """
     Purpose:
-        Validate `Spell.cleanup()` routes through the Spellbook single-spell removal path.
+        Validate `Spell.cleanup()` routes through the Spellbook's spell-cleanup route
+        (`Spellbook.cleanup_spell`, since 0.2.8318).
     Contract:
         - A normal external `spell.cleanup()` call removes the spell from the
           owning Spellbook pools/maps.
         - The spell is cleaned as the final step of that flow.
+        - The frame is dynamic: an automatic frame retires no spell one at a time
+          (the owner's decision, 2026-11-30), so there the call is refused.
     Returns:
         None.
     Raises:
         AssertionError: If the spell remains reachable from the Spellbook.
     """
     spellbook = _make_spellbook()
+    spellbook.configure_aether_frame(
+        system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+    )
     spell_id = spellbook.bind(
         spell=BasicService,
         existence=Existence.unique,

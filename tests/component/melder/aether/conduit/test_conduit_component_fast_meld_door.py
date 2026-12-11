@@ -1458,15 +1458,18 @@ def test_component_fast_door_existing_object_removed_spell_fails_like_the_full_l
     Purpose:
         Verify a removed existing-object spell is never served from a stale entry.
     Contract:
-        - After `cleanup_and_remove_spell`, a meld with the old entry still in
+        - After the spell's removal, a meld with the old entry still in
           the registry raises the same exception type and message as the full
           lane with the entry removed; the bound object is not returned.
+        - The conduit is automatic: an automatic frame retires no spell one at a time since 0.2.8318 (every cleanup door
+          refuses it), so the removal here is the Book's private retirement step; the door's guard
+          stays its own contract.
     """
     spellbook, spell_id, conduit, existing = _bind_existing_and_conjure()
     try:
         assert conduit.meld(spell_id=spell_id) is existing
         assert spell_id in conduit._meld._fast_meld_doors
-        spellbook.cleanup_and_remove_spell(spell_id)
+        spellbook._cleanup_and_remove_spell(spell_id)
         with pytest.raises(Exception) as stale_entry:
             conduit.meld(spell_id=spell_id)
         conduit._meld._fast_meld_doors.pop(spell_id, None)

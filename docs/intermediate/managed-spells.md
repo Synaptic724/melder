@@ -89,6 +89,61 @@ Run [Managed spell elastic pool](../examples/intermediate/42-managed-spell-elast
 and [Managed spell queue](../examples/intermediate/44-managed-spell-queue.md) to see each
 mode at its limit.
 
+## Tune an elastic pool
+
+An elastic pool keeps what demand needed and lets it go when demand falls. Between a
+floor and `managed_spell_limit` it follows the idle objects it sees: while a meld has
+built an object recently - the pool is *under pressure* - a release that leaves more
+objects idle raises the pool's target to keep them; once no meld has built one for the
+settle time, the target falls back toward the floor a step at a time, and the next
+releases destroy the oldest idle objects above it. Five bind options tune this, for an
+`elastic` binding only:
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `managed_spell_baseline_idle` | idle objects the pool always keeps, from 0 to the limit | the smaller of 20 and the limit |
+| `managed_spell_stretch_percent` | headroom, in percent of the idle count, added when the target rises | 0 |
+| `managed_spell_settle_time_seconds` | seconds after the last build that the pool counts as under pressure | 1800 |
+| `managed_spell_decay_percent_per_interval` | percent of the raised target removed per decay step, from 0 to 100 | 10 |
+| `managed_spell_decay_interval_seconds` | seconds between decay steps once the pool has settled | 600 |
+
+```python
+book.bind(
+    spell=RenderBuffer,
+    existence=md.Existence.managed_spell_quantity,
+    managed_spell_limit=64,                       # never keep more than 64 idle
+    managed_spell_baseline_idle=4,                # always keep 4
+    managed_spell_settle_time_seconds=30,         # 30 seconds without a build ...
+    managed_spell_decay_percent_per_interval=50,
+    managed_spell_decay_interval_seconds=5,       # ... then halve the surplus every 5 seconds
+    disposal_method_names=["free"],
+)
+```
+
+`SpellBinder.as_managed_spell_quantity` takes them as `baseline_idle`,
+`stretch_percent`, `settle_time_seconds`, `decay_percent_per_interval` and
+`decay_interval_seconds`, and `scan_bind` under their bind names. Leave one out and the
+pool keeps its default: a binding that sets none behaves exactly as an elastic pool did
+before these options existed.
+
+- A baseline equal to the limit is a fixed pool: a release above it destroys the oldest
+  idle object, and the timing options have nothing to act on.
+- A settle time of 0 keeps no burst: every release above the baseline destroys the
+  oldest idle object.
+- A baseline of 0 lets a quiet pool give every object back.
+
+The pool reads the clock only when a release leaves more objects idle than the baseline.
+There is no timer thread, so a pool that sees no release keeps what it holds. The
+snapshot `describe()` returns shows the values a pool runs with (`baseline_idle`,
+`stretch_percent`, `settle_time_seconds`, `decay_percent_per_interval` and
+`decay_interval_seconds`).
+
+Bind refuses these options on `limited_quantity` and `queue`, which keep every idle
+object up to their limit and never stretch or decay, and on any other existence. It
+also refuses a bool or a value that is not a number, a baseline above the limit, a
+negative stretch, a decay percent outside 0-100, a negative or non-finite settle time,
+and a decay interval that is not a positive finite number.
+
 ## Lease objects
 
 - `conduit.meld("DatabaseConnection")` leases one object. The pool hands out the most
@@ -96,8 +151,9 @@ mode at its limit.
 - Constructor injection leases too. Annotate a parameter with the managed class: every
   injected parameter is its own lease, so two consumers hold two objects.
 - `conduit.managed_spell_meld(DatabaseConnection)` melds the spell and returns a
-  `md.ManagedSpellLease` whose `with` block gives the object back. It refuses a spell
-  that is not managed with `ValueError`, before melding anything.
+  `md.ManagedSpellLease` whose `with` block gives the object back. It takes `meld`'s
+  forms - the class, a quoted name, `spell_id=` or `spell_index_id=` - and refuses a
+  spell that is not managed with `ValueError`, before melding anything.
 
 ## Give objects back
 
@@ -191,8 +247,8 @@ spell space refuses to purge one (see [spell spaces and scopes](scopes.md)).
 
 ## Change settings or move a pool
 
-A managed spell's mode, limit, queue timeout and reset methods are settings, not part
-of its spell_id. In a [dynamic world](dynamic-linking.md), change them with
+A managed spell's mode, limit, queue timeout, reset methods and elastic tuning options
+are settings, not part of its spell_id. In a [dynamic world](dynamic-linking.md), change them with
 `cleanup_spell` and a new `bind`: the spell_id stays the same and so does the pool,
 and every object alive stays alive and counted under the new settings.
 

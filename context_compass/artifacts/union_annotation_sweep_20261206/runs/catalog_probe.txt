@@ -1,0 +1,4 @@
+catalog probe, 2026-12-06: catalog_probe.py on a capability room, before (a9e4cd565) and after.
+describe_command('meld') override type before: Optional[dict | list | tuple]
+describe_command('meld') override type after:  Optional[Union[dict, list, tuple]]
+tool_definitions() entry for meld: identical before and after.

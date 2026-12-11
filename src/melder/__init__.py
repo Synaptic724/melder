@@ -145,9 +145,9 @@ from melder.utilities.ai_native_support_tools.protocol_crafter import ProtocolCr
 # ---- id generation ----
 from melder.utilities.helpers.ulid_factory import ULID_Factory, new_ulid
 
-# ---- shared base + callable wrapper (CommandOps consumes both) ----
+# ---- shared cleanup base. The callable wrapper `Pack`/`Package` left Melder at 0.2.8321 (GitHub #353): use
+# functools.partial or a plain callable. ----
 from melder.utilities.general_base.cleanable import Cleanable
-from melder.utilities.helpers.package import Pack, Package
 
 # ---- user-catchable error vocabulary (raised through public verbs) ----
 from melder.utilities.custom_exceptions.dead_reference_error import DeadReferenceError
@@ -162,6 +162,7 @@ from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutio
 from melder.utilities.custom_exceptions.phase_execution_error import PhaseExecutionError
 from melder.utilities.custom_exceptions.phase_scheduler_error import PhaseSchedulerError
 from melder.utilities.custom_exceptions.phase_timeout_error import PhaseTimeoutError
+from melder.utilities.custom_exceptions.spell_id_collision_error import SpellIdCollisionError
 from melder.utilities.custom_exceptions.spell_space_scope_error import (
     SpellSpaceScopeError,
 )
@@ -239,8 +240,6 @@ __all__ = [
     "NexusConfiguration",
     "NexusConfigurationBuilder",
     "NexusFrameMode",
-    "Pack",
-    "Package",
     "Permissions",
     "PhaseExecutionError",
     "PhaseSchedulerError",
@@ -256,6 +255,7 @@ __all__ = [
     "Spell",
     "SpellBinder",
     "SpellContract",
+    "SpellIdCollisionError",
     "SpellIndex",
     "SpellMap",
     "SpellSpace",

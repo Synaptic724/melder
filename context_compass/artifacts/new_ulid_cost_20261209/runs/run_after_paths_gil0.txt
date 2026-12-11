@@ -1,0 +1,4 @@
+melder 0.2.8325 | python 3.14.7 | gil_enabled=False | cpus=32
+new millisecond  threads= 1  per call: best     757 ns  median     771 ns
+new millisecond  threads=16  per call: best    1627 ns  median    1738 ns
+fresh thread, one at a time (200 threads): first mint median   40850 ns (best  25900) | second mint median    800 ns

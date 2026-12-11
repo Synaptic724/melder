@@ -128,7 +128,7 @@ class SpellSystemAdjacencySnapshot(Cleanable):
         return self._root_spell_ids
 
     @property
-    def topologies(self) -> dict[str, Optional[SpellLocalTopology]] | None:
+    def topologies(self) -> Optional[dict[str, Optional[SpellLocalTopology]]]:
         """
         Snapshot of local constructor topologies keyed by spell_id.
 

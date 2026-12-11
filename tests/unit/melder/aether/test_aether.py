@@ -11,6 +11,7 @@ from melder.aether.aether_configuration_builder import AetherConfigurationBuilde
 from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
 from melder.aether.aetheric_frame.aetheric_frame_configuration import AethericFrameConfiguration
 from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
+from melder.aether.aetheric_frame.spell_id_registry import SpellIdRegistry
 from melder.aether.aether_utility_system import AetherUtilitySystem
 from melder.nexus.nexus import Nexus
 from melder.crystallizer.crystallizer import Crystallizer
@@ -143,9 +144,8 @@ def mock_frame_cls():
         mock_instance._conduit_ids_by_name = {}
         mock_instance._spell_registry = {}
         mock_instance._conduit_cloud = _FrameConduitCloudStub(mock_instance)
-        # Ensure methods return sensible defaults
-        mock_instance.has_spell.return_value = False
-        mock_instance.spells_in_index.return_value = set()
+        # A real spell-id registry, as a frame holds one (0.2.8327, GitHub #361): `_check_for_spell` reads it.
+        mock_instance.spell_id_registry = SpellIdRegistry()
         mock_instance._cleaned = False # Ensure frame is not considered cleaned by default
         
         mock_cls.return_value = mock_instance
@@ -1251,24 +1251,22 @@ def test_bind_aetheric_frame_configuration_conflict_keeps_original_and_logs_warn
     assert original._cleaned is True
     a._logger.warning.assert_called_once()
 
-def test_check_for_spell_delegates(aether_with_mocks):
-    """_check_for_spell delegates to frame.has_spell."""
+def test_check_for_spell_answers_from_the_frames_spell_id_registry(aether_with_mocks):
+    """_check_for_spell is True exactly while a Book owns the id in the frame's spell-id registry (GitHub #361)."""
     a = aether_with_mocks
-    frame_mock = a._default_frame
-    frame_mock.has_spell.return_value = True
-    frame_mock.find_index_for_spell.return_value = "found_index"
-    
-    result = a._check_for_spell("hash123")
-    
-    frame_mock.has_spell.assert_called_with("hash123")
-    assert result == "found_index"
+    registry = a._default_frame.spell_id_registry
+    owner = object()
+    registry.claim("hash123", owner)
 
-def test_check_for_spell_returns_none_if_missing(aether_with_mocks):
-    """_check_for_spell returns None if has_spell is False."""
+    assert a._check_for_spell("hash123") is True
+    registry.release("hash123", owner)
+    assert a._check_for_spell("hash123") is False
+
+def test_check_for_spell_returns_false_if_missing(aether_with_mocks):
+    """_check_for_spell returns False for an id no Book owns."""
     a = aether_with_mocks
-    a._default_frame.has_spell.return_value = False
-    
-    assert a._check_for_spell("missing") is None
+
+    assert a._check_for_spell("missing") is False
 
 def test_add_spells_to_aether(aether_with_mocks):
     """_add_spells_to_aether updates registry and refreshes versions."""
@@ -1280,7 +1278,7 @@ def test_add_spells_to_aether(aether_with_mocks):
     
     a._add_spells_to_aether("c1", spell_set)
     
-    frame_mock.register_conduit_spells.assert_called_once_with("c1", spell_set, None)
+    frame_mock.register_conduit_spells.assert_called_once_with("c1", spell_set)
 
 def test_add_spells_duplicate_conduit_raises(aether_with_mocks):
     """_add_spells_to_aether propagates the frame's duplicate-conduit ValueError."""
@@ -1298,36 +1296,36 @@ def test_add_spells_type_error(aether_with_mocks):
         a._add_spells_to_aether("c1", {"not_a_spell"})
 
 def test_remove_spells_from_aether(aether_with_mocks):
-    """_remove_spells_from_aether removes items and refreshes."""
+    """_remove_spells_from_aether drops the root's whole entry through the frame's root-lifetime verb (0.2.8318)."""
     a = aether_with_mocks
     si = MagicMock(spec=SpellIndex)
-    spell_set = {si}
-    a._default_frame._spell_registry = {"c1": spell_set}
-    
-    a._remove_spells_from_aether("c1", spell_set)
-    
-    a._default_frame.unregister_conduit_spells.assert_called_once_with("c1", spell_set)
+    a._default_frame._spell_registry = {"c1": {si}}
+
+    a._remove_spells_from_aether("c1")
+
+    a._default_frame.unregister_conduit_spells.assert_called_once_with("c1")
 
 def test_remove_spells_missing_conduit_ignored(aether_with_mocks):
     """_remove_spells_from_aether does nothing if conduit not found."""
     a = aether_with_mocks
-    a._remove_spells_from_aether("missing", set())
+    a._remove_spells_from_aether("missing")
     # Should not raise
 
 
 def test_remove_spells_from_aether_swallows_remove_errors_and_refreshes(aether_with_mocks):
-    """_remove_spells_from_aether should tolerate remove failures and still refresh versions."""
+    """
+    _remove_spells_from_aether hands the frame verb the root's id alone, whatever the frame's entry holds: since
+    0.2.8318 no index set is passed, so an entry whose members fail to remove is no concern of this forwarder.
+    """
     a = aether_with_mocks
     spell_index = MagicMock(spec=SpellIndex)
     registry_entry = MagicMock()
     registry_entry.remove.side_effect = RuntimeError("remove failed")
     a._default_frame._spell_registry = {"c1": registry_entry}
 
-    a._remove_spells_from_aether("c1", {spell_index})
+    a._remove_spells_from_aether("c1")
 
-    a._default_frame.unregister_conduit_spells.assert_called_once_with(
-        "c1", {spell_index}
-    )
+    a._default_frame.unregister_conduit_spells.assert_called_once_with("c1")
 
 def test_register_single_spell_index(aether_with_mocks):
     """_register_single_spell_index adds spell and refreshes registry."""
@@ -1360,14 +1358,6 @@ def test_remove_single_spell_index_missing(aether_with_mocks):
     
     # Should not raise
     a._remove_single_spell_index("c1", si)
-
-def test_get_all_spell_ids(aether_with_mocks):
-    """_get_all_spell_ids returns set from frame."""
-    a = aether_with_mocks
-    expected = {"hash1", "hash2"}
-    a._default_frame.spells_in_index.return_value = expected
-    
-    assert a._get_all_spell_ids() == expected
 
 def test_get_conduit_by_spell_id(aether_with_mocks):
     """_get_conduit_by_spell_id resolves via frame.find_conduit_id_for_spell."""
@@ -2075,7 +2065,7 @@ def test_remove_spells_from_aether_validates_frame_exists(aether_with_mocks):
     """_remove_spells_from_aether raises ValueError if frame missing."""
     a = aether_with_mocks
     with pytest.raises(ValueError, match="does not exist"):
-        a._remove_spells_from_aether("cid", set(), "missing_frame")
+        a._remove_spells_from_aether("cid", "missing_frame")
 
 def test_register_single_spell_index_validates_frame_exists(aether_with_mocks):
     """_register_single_spell_index raises ValueError if frame missing."""
@@ -2089,11 +2079,11 @@ def test_remove_single_spell_index_validates_frame_exists(aether_with_mocks):
     with pytest.raises(ValueError, match="does not exist"):
         a._remove_single_spell_index("cid", MagicMock(), "missing_frame")
 
-def test_get_all_spell_ids_validates_frame_exists(aether_with_mocks):
-    """_get_all_spell_ids raises ValueError if frame missing."""
+def test_check_for_spell_validates_frame_exists(aether_with_mocks):
+    """_check_for_spell raises ValueError if frame missing."""
     a = aether_with_mocks
     with pytest.raises(ValueError, match="does not exist"):
-        a._get_all_spell_ids("missing_frame")
+        a._check_for_spell("hash123", "missing_frame")
 
 def test_get_mutation_research_raises_after_cleanup(aether_with_mocks):
     """_get_mutation_research raises after cleanup."""

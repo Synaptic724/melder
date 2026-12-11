@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/configuration/crystallizer_configuration_builder.py",
- "source_sha256": "4d8cd2c36f3c0c7aca46aded19d500fdc93bbdc15c8117bc3b13d5c87260a259",
+ "source_sha256": "ad398a8915a19997b574b07c64be9bb44b1163e0f607bb7da2aa541751009d85",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.configuration.crystallizer_configuration_builder": {
@@ -44,7 +44,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "4f2458513cbb16639b352bcea9d05dc08762f86264e30a98715d7329a93b9b4e",
+   "span_sha256": "6b8b273591d27fce03aae8a55d09e6b0c18bb350316c74b9d8c7578c36576c54",
    "role": "Standalone builder for crystallizer root configuration assembly.",
    "responsibilities": [
     "owns one mutable CrystallizerConfiguration during assembly",
@@ -60,7 +60,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "4f2458513cbb16639b352bcea9d05dc08762f86264e30a98715d7329a93b9b4e"
+   "semantics_authored_against": "6b8b273591d27fce03aae8a55d09e6b0c18bb350316c74b9d8c7578c36576c54"
   }
  },
  "edges_out": [

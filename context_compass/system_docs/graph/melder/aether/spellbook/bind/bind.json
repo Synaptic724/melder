@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/bind/bind.py",
- "source_sha256": "d29b3d2692f62fd9e9a8887123ffa78853241e4d80d12ba1ace78250fdef0f89",
+ "source_sha256": "608777d73d4f746db3400b889fa438aae3162460132d9614d4d64c06a5fc5d12",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.bind.bind": {
@@ -32,14 +32,15 @@
     "clear_hooks",
     "execute_post_hooks",
     "get_hook_names",
+    "spell_id_for",
     "spell_id_inspector"
    ],
    "shape": {
-    "method_count": 24,
+    "method_count": 28,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "ba3b22982ffc629350757e3193fda9244130bf0f31c2de2174db2c1a5faebaa5",
+   "span_sha256": "e9a4170cfdfd239e28333f782bdabae6cd6363e45ba9e906dbaaeafdaa3135f1",
    "role": "Spell registration gateway for one Spellbook.",
    "responsibilities": [
     "examines binding targets into canonical binding profiles",
@@ -57,8 +58,9 @@
     "classifies the spellframe before the structural check (_classify_spellframe): None -> SpellframeKind.none, str -> category, a typing.Protocol -> contract with the Protocol recorded; any other class or object is refused with a TypeError naming the two valid forms (0.2.8222, Breaking)",
     "validates binding policy and spellframe semantics, running the direct-public-member Protocol check only for a contract frame",
     "hands the Spell its spellframe_kind and implemented_protocols; the spell_id does not read the kind, a binding-manifest field",
-    "validates and normalizes a managed binding's four options once (_normalize_managed_options: classes only, the mode defaulting to elastic, the limit, the queue-only timeout and callable reset names; every refusal before a Spell or index exists) and hands the normalized values to the Spell as its settings, binding-manifest fields (0.2.8242, 0.2.8258); the spell_id never reads them (0.2.8254, and since 0.2.8257 nothing from the bind call does)",
-    "mints every SpellIndex with SpellIndex.for_binding from the new spell's spellframe, name and binding name, so the index keeps that binding and admits only versions bound the same way (2026-10-25)"
+    "validates and normalizes a managed binding's nine options once (_normalize_managed_options: classes only, the mode defaulting to elastic, the limit, the queue-only timeout, callable reset names and - since 0.2.8322 (#351), through _normalize_elastic_retention after the limit - the elastic pool's five retention settings: elastic only, ints within their ranges (the baseline 0 to the limit, the stretch >= 0, the decay percent 0 to 100), the settle time finite and >= 0 and the decay interval finite and > 0, both stored as floats, a bool refused; every refusal before a Spell or index exists) and hands the normalized values to the Spell as its settings, binding-manifest fields (0.2.8242, 0.2.8258); the spell_id never reads them (0.2.8254, and since 0.2.8257 nothing from the bind call does)",
+    "mints every SpellIndex with SpellIndex.for_binding from the new spell's spellframe, name and binding name, so the index keeps that binding and admits only versions bound the same way (2026-10-25)",
+    "gives a target's spell_id from its own memoized SpellCodeDigest under its lock (spell_id_for) - the id spell_id_inspector and _bind_logic give - so Spellbook.ensure_bound's check leaves the code digests in the memo for the bind that may follow (#358, 0.2.8325)"
    ],
    "owns_state": [
     "_spellbook",
@@ -71,7 +73,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "79f6332ef89112713a6d4216198595d482b7bd09a4425ed0c6d46f647f1b64bf"
+   "semantics_authored_against": "e9a4170cfdfd239e28333f782bdabae6cd6363e45ba9e906dbaaeafdaa3135f1"
   }
  },
  "edges_out": [

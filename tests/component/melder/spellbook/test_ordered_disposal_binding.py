@@ -340,23 +340,28 @@ def test_rebinding_resolved_names_under_same_policy_is_idempotent(
         priority: bool,
         expected: list[str],
 ) -> None:
-    """Passing the final list back into a new bind preserves both order and structural identity."""
+    """
+    Passing the final list back into a new bind preserves both order and structural identity. The first Book is
+    cleaned up before the second binds: one object is one spell, so a second Book binding it while the first holds it
+    is refused at its bind, conjured or not (GitHub #361).
+    """
     with configured_book(["flush", "close"], priority, frame="original-order") as book:
         original_id = book.bind(
             spell=OrderedDisposalService, existence="many", disposal_method_names=["close", "stop"],
         )
         original = book.find_spell_by_spell_id(original_id)
         assert original is not None
-        with configured_book(["flush", "close"], priority, frame="replayed-order") as replayed:
-            replayed_id = replayed.bind(
-                spell=OrderedDisposalService, existence="many",
-                disposal_method_names=original.disposal_method_names,
-            )
-            restored = replayed.find_spell_by_spell_id(replayed_id)
-            assert restored is not None
-            assert restored.disposal_method_names == expected
-            assert original.disposal_method_names == expected
-            assert replayed_id == original_id
+        original_names = list(original.disposal_method_names)
+        assert original_names == expected
+    with configured_book(["flush", "close"], priority, frame="replayed-order") as replayed:
+        replayed_id = replayed.bind(
+            spell=OrderedDisposalService, existence="many",
+            disposal_method_names=original_names,
+        )
+        restored = replayed.find_spell_by_spell_id(replayed_id)
+        assert restored is not None
+        assert restored.disposal_method_names == expected
+        assert replayed_id == original_id
 
 
 def test_real_bind_fingerprint_is_stable_across_hash_seeds() -> None:

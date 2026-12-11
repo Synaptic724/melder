@@ -194,7 +194,8 @@ def test_cleanup_and_remove_spell_evicts_custody():
     Purpose:
         Verify the true-removal seam on the real runtime.
     Contract:
-        cleanup_and_remove_spell evicts the spell's custody from the
+        _cleanup_and_remove_spell (the public cleanup_and_remove_spell
+        until 0.2.8318) evicts the spell's custody from the
         record entirely (restore never rebuilds a shed spell).
     Returns:
         None.
@@ -209,7 +210,7 @@ def test_cleanup_and_remove_spell_evicts_custody():
         permissions="create",
     )
     assert crystallizer.get_spell_crystal(spell_id).id == spell_id
-    book.cleanup_and_remove_spell(spell_id)
+    book._cleanup_and_remove_spell(spell_id)
     with pytest.raises(KeyError):
         crystallizer.get_spell_crystal(spell_id)
     assert crystallizer.describe_profile()["spell_crystal_count"] == 0

@@ -208,10 +208,10 @@ class Conduit(Cleanable):
             creation_gate_controller: CreationGateController,
             dynamic: bool = False,
             name: Optional[str] = None,
-            logger: Any | None = None,
+            logger: Optional[Any] = None,
             conduit_id: Optional[str] = None,
             root_conduit_id: Optional[str] = None,
-            creation_gate: CreationGate | None = None,
+            creation_gate: Optional[CreationGate] = None,
             conduit_hooks: Optional[dict[str, list[Any]]] = None,
             meld_hooks: Optional[dict[str, list[Callable[..., Any]]]] = None,
     ):
@@ -3897,7 +3897,7 @@ class Conduit(Cleanable):
             self,
             *,
             spell: Any,
-            existence: str | Existence,
+            existence: Union[str, Existence],
             permissions: str = "create",
             spellframe: Any = None,
             binding_name: Optional[str] = None,
@@ -3907,6 +3907,11 @@ class Conduit(Cleanable):
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             **kwargs: Any,
     ) -> str:
         """
@@ -3967,8 +3972,14 @@ class Conduit(Cleanable):
             managed_spell_timeout_seconds (Optional[float]):
                 queue only, required there: how long a lease waits for a release.
             managed_spell_reset_methods (Optional[Sequence[str]]):
-                Zero-argument methods of the class run, in order, on every release. The four managed
+                Zero-argument methods of the class run, in order, on every release. The managed
                 options must stay None on any other existence.
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default min(20, limit)),
+                stretch headroom percent (default 0) and pressure window in seconds (default 1800).
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
+                elastic only: decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0; default
+                600). For all five, None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional lifecycle hooks and related bind-time metadata.
 
@@ -4014,8 +4025,146 @@ class Conduit(Cleanable):
             managed_spell_limit=managed_spell_limit,
             managed_spell_timeout_seconds=managed_spell_timeout_seconds,
             managed_spell_reset_methods=managed_spell_reset_methods,
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
             **kwargs,
         )
+
+    def ensure_bound(
+            self,
+            *,
+            spell: Any,
+            existence: Union[str, Existence],
+            permissions: str = "create",
+            spellframe: Any = None,
+            binding_name: Optional[str] = None,
+            profile: str = "general",
+            resolvable: bool = True,
+            managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
+            managed_spell_limit: Optional[int] = None,
+            managed_spell_timeout_seconds: Optional[float] = None,
+            managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
+            **kwargs: Any,
+    ) -> Tuple[str, bool]:
+        """
+        Public API
+
+        Bind a spell through this conduit's Spellbook unless it is already registered, and say which happened.
+
+        Purpose:
+            The conduit door to `Spellbook.ensure_bound` (0.2.8325, GitHub #358), as `bind` is the door to
+            `Spellbook.bind`: an agent working through a conduit binds an object, or learns it is already registered,
+            in one step and without catching `SpellIdCollisionError`.
+
+        Contract:
+            - Refuses, before anything is read, what `bind` refuses: a cleaned conduit, a conduit that is not normal
+              and a frame posture that refuses binding.
+            - Otherwise returns `Spellbook.ensure_bound`'s answer with every argument passed unchanged:
+              `(spell_id, True)` when the call bound `spell`, `(spell_id, False)` when it was already registered
+              where `bind` would refuse it (see `Spellbook.ensure_bound` and `check_if_bound`).
+            - Opens no window of its own: the Spellbook's call opens the bind window, as `bind` does.
+
+        Threading:
+            As `Spellbook.ensure_bound`: the test and the bind share one bind window, which every other bind of the
+            Spellbook waits for.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Args:
+            spell, existence, permissions, spellframe, binding_name, profile, resolvable:
+                As for `bind`, forwarded unchanged.
+            managed_spell_mode, managed_spell_limit, managed_spell_timeout_seconds, managed_spell_reset_methods:
+                As for `bind`: the settings of an `Existence.managed_spell_quantity` binding, forwarded unchanged.
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds: As above.
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds: As above.
+            **kwargs:
+                As for `bind`: lifecycle hooks and bind-time metadata (`disposal_method_names` among them), forwarded
+                unchanged.
+
+        Returns:
+            Tuple[str, bool]: The spell_id `spell` is registered under, and True when this call registered it, False
+            when it was already registered.
+
+        Raises:
+            RuntimeError: The conduit is cleaned or not normal, or the frame posture refuses binding; or as
+                `Spellbook.ensure_bound` raises it.
+            ValueError, TypeError, HookExecutionError, SpellbookValidationError: As `Spellbook.ensure_bound` raises
+                them.
+        """
+        self.check_cleaned()
+        if self._conduit_state is not ConduitState.normal:
+            self._logger.error("ensure_bound called when conduit is not normal", "ensure_bound")
+            raise RuntimeError("Only normal conduits can bind spells.")
+        if self._bind_family_blocked_for_current_posture():
+            self._logger.error("ensure_bound denied by current frame posture", "ensure_bound")
+            raise RuntimeError(
+                "[CONDUIT] Bind is disabled for the current frame posture."
+            )
+        return self._spellbook.ensure_bound(
+            spell=spell,
+            existence=existence,
+            permissions=permissions,
+            spellframe=spellframe,
+            binding_name=binding_name,
+            profile=profile,
+            resolvable=resolvable,
+            managed_spell_mode=managed_spell_mode,
+            managed_spell_limit=managed_spell_limit,
+            managed_spell_timeout_seconds=managed_spell_timeout_seconds,
+            managed_spell_reset_methods=managed_spell_reset_methods,
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
+            **kwargs,
+        )
+
+    def check_if_bound(self, target: Any) -> bool:
+        """
+        Public API
+
+        Return whether `target` is already registered where this conduit's Spellbook would refuse to bind it.
+
+        Purpose:
+            The conduit door to `Spellbook.check_if_bound` (0.2.8325, GitHub #358), so an agent holding any conduit
+            can ask the registration question without reaching for its Spellbook.
+
+        Contract:
+            - Returns `Spellbook.check_if_bound(target)`: the duplicate spell-ID guard's own test, following the
+              spell-id regime.
+            - Answers from any live conduit, a lesser included: a lesser shares its root's Spellbook, and the question
+              binds nothing.
+            - Pure: registers, builds and mutates nothing.
+
+        Threading:
+            As `Spellbook.check_if_bound`: no lock, so a bind or a cleanup on another thread can change the answer
+            right after it is read; `ensure_bound` binds unless registered in one step.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Args:
+            target:
+                The class, function or object to ask about.
+
+        Returns:
+            bool: True when `target` is registered where binding it would be refused.
+
+        Raises:
+            RuntimeError: The conduit, or its Spellbook, has been cleaned.
+        """
+        self.check_cleaned()
+        return self._spellbook.check_if_bound(target)
 
     def bind_inactive(
             self,
@@ -4032,6 +4181,11 @@ class Conduit(Cleanable):
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[Sequence[str]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
             **kwargs: Any,
     ) -> str:
         """
@@ -4089,9 +4243,15 @@ class Conduit(Cleanable):
             managed_spell_timeout_seconds (Optional[float]):
                 queue only, required there: how long a lease waits for a release.
             managed_spell_reset_methods (Optional[Sequence[str]]):
-                Zero-argument methods of the class run, in order, on every release. The four managed
+                Zero-argument methods of the class run, in order, on every release. The managed
                 options must stay None on any other existence.
                 A parked managed version keeps its own options.
+            managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds (Optional):
+                elastic only (0.2.8322, GitHub #351): the pool's idle floor (0 to the limit; default min(20, limit)),
+                stretch headroom percent (default 0) and pressure window in seconds (default 1800).
+            managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
+                elastic only: decay percent per step (0 to 100; default 10) and decay interval in seconds (> 0; default
+                600). For all five, None keeps the default; Bind refuses them on another mode or existence.
             **kwargs:
                 Optional lifecycle hooks (pre/activation/post).
 
@@ -4136,6 +4296,11 @@ class Conduit(Cleanable):
             managed_spell_limit=managed_spell_limit,
             managed_spell_timeout_seconds=managed_spell_timeout_seconds,
             managed_spell_reset_methods=managed_spell_reset_methods,
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
             **kwargs,
         )
         # The new inactive member joined `spell_index`; if that index is shared
@@ -4285,7 +4450,7 @@ class Conduit(Cleanable):
     def transfer_spell_ownership(
             self,
             *,
-            spell: Spell | str | SpellIndex,
+            spell: Union[Spell, str, SpellIndex],
             target_conduit: "Conduit",
             move_creations: bool = True,
             include_dependencies: bool = False,
@@ -4430,7 +4595,7 @@ class Conduit(Cleanable):
     def _build_transfer_transaction_metadata(
             self,
             *,
-            spell: Spell | str | SpellIndex,
+            spell: Union[Spell, str, SpellIndex],
             target_conduit: "Conduit",
             move_creations: bool,
             include_dependencies: bool,
@@ -4909,12 +5074,13 @@ class Conduit(Cleanable):
 
     def meld(
             self,
-            spell: str | object | None = None,
+            spell: Optional[Union[str, object]] = None,
             *,
-            spell_id: str | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
-            override: Optional[dict | list | tuple] = None,
+            spell_id: Optional[str] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
+            override: Optional[Union[dict, list, tuple]] = None,
+            spell_index_id: Optional[str] = None,
     ) -> Optional[Any]:
         """
         Public API
@@ -4927,6 +5093,8 @@ class Conduit(Cleanable):
         - `spell` as a **string** (treated as a human SpellName), or
         - `spell` as a **spell object** (class/function/Protocol), or
         - `spell_id` as the canonical machine identity, or
+        - `spell_index_id` as a SpellIndex's id, naming the version the
+          index has active, or
         - `spellframe` as a **frame/protocol** (or string frame key), or
         - an explicit spellframe/binding address.
 
@@ -4981,6 +5149,20 @@ class Conduit(Cleanable):
               other is refusal.
             - Resolution, reuse and lifetime are delegated to the Meld runtime and
               governed by the spell's `Existence`, not by this call.
+            - BY INDEX ID (2026-11-28, TASK-2026-11-28-meld_by_spell_index_id,
+              GitHub #346): `spell_index_id=` names a SpellIndex - one this
+              conduit's Spellbook owns with an active version, or borrows through
+              an index link - and the Spellbook answers it with the spell_id of
+              the version the index has active; the meld then runs as
+              `meld(spell_id=<that id>, override=...)`, so its results, errors,
+              lifetimes and hooks are the id form's and it follows a notch. In
+              dynamic mode the creation-gate ticket is held from before that read
+              until the meld returns, so a notch cannot move the index between
+              them. A call without `spell_index_id` runs the code it ran before,
+              but the keyword costs every call its default: about 6 to 11 ns a
+              warm automatic meld, measured (the SPEED NOTE at the entry test,
+              which also records the `specialized_meld` split that would win it
+              back).
 
         Args:
             spell:
@@ -4989,6 +5171,11 @@ class Conduit(Cleanable):
             spell_id:
                 Optional canonical SHA256 machine identity. Mutually exclusive
                 with `spell` and delegated directly to the internal ID lane.
+            spell_index_id:
+                Optional SpellIndex id (its ULID) naming the version the index
+                has active. Takes no other selector (`spell`, `spell_id`,
+                `spellframe`, `binding_name`); `override` applies as for an id
+                meld.
             spellframe:
                 Optional spellframe / protocol / string frame key used for
                 resolution. If provided, it becomes the primary frame key.
@@ -5012,12 +5199,17 @@ class Conduit(Cleanable):
             ValueError:
                 - If none of `spell`, `spell_id`, or `spellframe` are provided.
                 - If both `spell` and `spell_id` are provided.
+                - If `spell_index_id` is given with another selector.
             TypeError:
                 - If `spell_id` is not a string when provided.
+                - If `spell_index_id` is not a string when provided.
                 - If `binding_name` is not a string when provided.
             KeyError:
                 Propagated from Meld.meld when a spell_id cannot be
-                resolved.
+                resolved - its text names the version's SpellIndex when the id
+                is a parked version - and from the Spellbook when no index it
+                owns with an active version, or borrows, has the
+                `spell_index_id`.
             NotImplementedError:
                 Propagated from Meld.meld for spell types or
                 existence modes not yet implemented.
@@ -5026,6 +5218,21 @@ class Conduit(Cleanable):
         """
         if self._cleaned:
             self.check_cleaned()
+        # A meld by index id (#346) resolves the index to its active spell_id and melds that in an id lane.
+        # SPEED NOTE (2026-11-28; 3.14t, the GIL off; the owner accepted the cost): the keyword is not free for the
+        # calls that leave it out. CPython fills every keyword-only parameter a call omits from `__kwdefaults__` by a
+        # dict lookup, so adding `spell_index_id` made each warm automatic meld 6 to 11 ns slower - an A/B against
+        # 0.2.8316, five alternating rounds, medians: `meld(spell_id=)` 252.9 -> 262.9 ns, `meld(Cls)` 239.2 ->
+        # 249.9, `meld('Name')` 239.3 -> 248.5, a `many` by id 292.2 -> 298.4 - while dynamic melds stayed within
+        # the run-to-run spread. To win it back and more, the machine identities `spell_id` and `spell_index_id`
+        # could move out of `meld` into a `specialized_meld(*, spell_id=None, spell_index_id=None, override=None)`,
+        # leaving `meld` with `spell`, `spellframe`, `binding_name` and `override`: on bare functions of those shapes
+        # the split saved 10 to 16 ns a name or class call and 8 to 14 ns an id call, an estimated 12 to 22 ns in
+        # the doors (twice the one keyword's measured cost). It changes the id form's call shape - `meld(spell_id=)`
+        # is the machine path the docs and tests use - so it waits for the owner's word. `SpellSpace.meld` carries
+        # the same keyword and the same cost.
+        if spell_index_id is not None:
+            return self._meld_by_spell_index_id(spell_index_id, spell, spell_id, spellframe, binding_name, override)
 
         meld_component = self._meld
         # Warm automatic lanes (id lane 2026-09-26, name/class lane 2026-09-27): on an automatic
@@ -5135,6 +5342,76 @@ class Conduit(Cleanable):
             spell_override=override,
         )
 
+    def _meld_by_spell_index_id(
+            self,
+            spell_index_id: object,
+            spell: Optional[object],
+            spell_id: Optional[str],
+            spellframe: Optional[object],
+            binding_name: Optional[str],
+            override: Optional[Union[dict, list, tuple]],
+    ) -> Optional[Any]:
+        """
+        Internal
+
+        Meld the version a SpellIndex has active, named by the index's id: `meld(spell_index_id=...)`.
+
+        Purpose:
+            The cold half of the index form (TASK-2026-11-28-meld_by_spell_index_id, GitHub #346), kept out of
+            `meld` so its warm lanes carry only the keyword and its entry test (their measured cost is the SPEED
+            NOTE in `meld`). The conduit's Spellbook answers the index id
+            with the spell_id of the version the index has active (`Spellbook._selected_spell_id_for_index_id`),
+            and the meld continues as a meld of that spell_id.
+
+        Contract:
+            - Refuses a call that gives `spell`, `spell_id`, `spellframe` or `binding_name` beside the index id
+              (ValueError), or a non-str id (TypeError), before anything is read
+              (`Meld._check_spell_index_id_call`).
+            - Automatic conduit: reads the spell_id, then `meld(spell_id=..., override=...)` - the warm id lane,
+              and on a miss the door's id lane.
+            - Dynamic conduit: takes the creation-gate ticket before the read and holds it until the door's id
+              lane returns, as a name meld holds it across its resolution; the id lane is called directly, since
+              re-entering `meld` would take a second ticket.
+            - Results, errors, lifetimes and hooks are the id lane's.
+
+        Args:
+            spell_index_id: The SpellIndex id (its ULID).
+            spell: The `spell` the caller passed; refused unless None.
+            spell_id: The `spell_id` the caller passed; refused unless None.
+            spellframe: The `spellframe` the caller passed; refused unless None.
+            binding_name: The `binding_name` the caller passed; refused unless None.
+            override: Optional override payload, applied as for an id meld.
+
+        Returns:
+            Any: What a meld of the index's active spell_id returns.
+
+        Raises:
+            ValueError: If another selector is given with `spell_index_id`.
+            TypeError: If `spell_index_id` is not a string.
+            KeyError: If the Spellbook answers no index of that id; the id lane's KeyError otherwise.
+            RuntimeError: If the creation gate is closed (dynamic); anything the id lane raises.
+
+        Threading:
+            Dynamic: one creation-gate ticket from before the read until the id lane returns - a notch drains the
+            gate before it parks and promotes, so it cannot move the index between the read and the meld; the gate
+            parks this call through a freeze and raises once closed. Automatic: no gate, as every automatic meld.
+            The Spellbook's read takes no lock.
+        """
+        meld_component = self._meld
+        meld_component._check_spell_index_id_call("meld", spell_index_id, spell, spell_id, spellframe, binding_name)
+        if self.__dynamic_environment__:
+            creation_gate = self._creation_gate
+            creation_gate.admit_ticket()
+            try:
+                selected_spell_id = meld_component._spellbook._selected_spell_id_for_index_id(spell_index_id)
+                if override is None:
+                    return meld_component.meld(selected_spell_id)
+                return meld_component.meld(selected_spell_id, spell_override=override)
+            finally:
+                creation_gate.unregister_ticket()
+        selected_spell_id = meld_component._spellbook._selected_spell_id_for_index_id(spell_index_id)
+        return self.meld(spell_id=selected_spell_id, override=override)
+
     # Machine identity remains explicit at the public boundary via `spell_id=`;
     # this facade forwards it positionally into the internal ID fast lane.
 
@@ -5146,6 +5423,7 @@ class Conduit(Cleanable):
             spellframe: Optional[Union[str, object]] = None,
             binding_name: Optional[str] = None,
             override: Optional[Union[dict, list, tuple]] = None,
+            spell_index_id: Optional[str] = None,
     ) -> ManagedSpellLease[Any]:
         """
         Public API
@@ -5161,9 +5439,10 @@ class Conduit(Cleanable):
 
         Contract:
             - Takes `meld`'s inputs - a SpellName string, a class, `spell_id=`,
-              or a spellframe/binding address - and resolves the target as
-              `meld` does. A target of any other existence is refused before
-              anything is melded or leased.
+              `spell_index_id=`, or a spellframe/binding address - and resolves
+              the target as `meld` does: an index id names the version the index
+              has active, through this conduit's Spellbook (#346). A target of
+              any other existence is refused before anything is melded or leased.
             - The pool is the resolved version's pool in its owner root's store,
               read before the meld; a version with no owner store, or a store
               without that pool, is refused with the missing-pool error.
@@ -5190,6 +5469,9 @@ class Conduit(Cleanable):
                 Optional binding name used for resolution.
             override:
                 Optional override payload passed to the meld.
+            spell_index_id:
+                Optional SpellIndex id naming the version the index has active;
+                takes no other selector.
 
         Returns:
             ManagedSpellLease:
@@ -5197,12 +5479,14 @@ class Conduit(Cleanable):
 
         Raises:
             ValueError:
-                When both `spell` and `spell_id` are given, no identity is
-                given, or the target is not `Existence.managed_spell_quantity`.
+                When both `spell` and `spell_id` are given, `spell_index_id` is
+                given with another selector, no identity is given, or the target
+                is not `Existence.managed_spell_quantity`.
             TypeError:
-                When `spell_id` is not a string.
+                When `spell_id` or `spell_index_id` is not a string.
             KeyError:
-                When no spell resolves.
+                When no spell resolves, or no index of the Spellbook has the
+                `spell_index_id`.
             MeldExecutionError:
                 When the version has no pool to lease from; the pool's
                 ManagedSpellExhaustedError (limited_quantity at its limit, queue
@@ -5213,6 +5497,12 @@ class Conduit(Cleanable):
         """
         if self._cleaned:
             self.check_cleaned()
+        if spell_index_id is not None:
+            # By index id (#346): the Spellbook answers the index's active spell_id, which resolves as a spell_id.
+            self._meld._check_spell_index_id_call(
+                "managed_spell_meld", spell_index_id, spell, spell_id, spellframe, binding_name
+            )
+            spell_id = self._meld._spellbook._selected_spell_id_for_index_id(spell_index_id)
         if spell is not None and spell_id is not None:
             raise ValueError("managed_spell_meld accepts either `spell` or `spell_id`, not both.")
         if spell_id is not None and type(spell_id) is not str:
@@ -5346,11 +5636,11 @@ class Conduit(Cleanable):
 
     def meld_existing_spell(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Any:
         """
         Public API
@@ -5425,11 +5715,11 @@ class Conduit(Cleanable):
 
     def has_live_creation(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> bool:
         """
         Public API
@@ -5492,11 +5782,11 @@ class Conduit(Cleanable):
 
     def describe_live_creation_status(
             self,
-            spell_name: str | None = None,
+            spell_name: Optional[str] = None,
             *,
-            spell: str | object | None = None,
-            spellframe: str | object | None = None,
-            binding_name: str | None = None,
+            spell: Optional[Union[str, object]] = None,
+            spellframe: Optional[Union[str, object]] = None,
+            binding_name: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Public API
@@ -6340,12 +6630,15 @@ class Conduit(Cleanable):
         """
         Public API
 
-        Conduit facade for fully disposing an owned spell. The owning Spellbook
-        decides the disposal, every contract that holds the version drops it,
-        then the Spellbook disposes it: it removes the spell from every
-        resolution surface, destroys its index if it was the sole member, and
-        tears the spell object down; when the index was destroyed, its
-        index-link borrowers drop their subscription to it.
+        Conduit facade for fully disposing an owned spell: the agents' way into
+        the spell-cleanup route (spell_cleanup_route_2026_11_30, 0.2.8318). The
+        owning Spellbook decides the disposal, every contract that holds the
+        version drops it, then the Spellbook disposes it: it removes the spell
+        from every resolution surface, destroys its index if it was the sole
+        member - its frame registration, lineage state and creation gate with
+        it, while the frame keeps its link to the Book's spell ids - and tears
+        the spell object down; when the index was destroyed, its index-link
+        borrowers drop their subscription to it.
 
         Contract:
             - CONTRACTS FIRST, THEN THE DISPOSAL (the owner's order, 2026-10-19):
@@ -6358,7 +6651,9 @@ class Conduit(Cleanable):
               (cleanup_releases_contracts_2026_10_19, 0.2.8261)
             - The contracts live on the Book's root conduit, so a call through a
               lesser conduit of its lineage reaches them too; the Spellbook's own
-              `cleanup_spell` comes here once the Book has conjured.
+              `cleanup_spell` - the Book's way in - comes here once the Book has
+              conjured, and so does a direct `Spell.cleanup()` of a live spell,
+              through it (since 0.2.8318).
             - The Spellbook decides, under its own lock, whether the disposal
               destroys the spell's index, and reports the destroyed index's id;
               the destroy is emitted to index-link borrowers exactly then, after
@@ -6367,6 +6662,16 @@ class Conduit(Cleanable):
               sole member). Nothing about the spell or its index is read here
               before that decision.
             - A refused call (see Raises) changes no contract.
+            - DYNAMIC MODE ONLY, AND ONLY WHERE A SPELL CAN BE BOUND (the
+              owner's decisions, 2026-11-30): an automatic frame retires no
+              spell one at a time, and neither does a dynamic frame that refuses
+              a bind after conjure (`disable_bind`, or
+              `disable_all_transactions_after_conjure`); their spells are
+              cleaned only by the root conduit's teardown, so the call is
+              refused before anything is read or changed. Until 0.2.8318 an
+              automatic frame's active spell failed later, at its invalidation,
+              a direct `Spell.cleanup()` removed it, and the bind flags did not
+              apply (spell_cleanup_route_2026_11_30).
             - Not admitted through a transaction (no cleanup strategy exists), so
               a link or grant of the same version that lands between the release
               and the disposal is not ordered against it.
@@ -6376,6 +6681,10 @@ class Conduit(Cleanable):
 
         Raises:
             RuntimeError: If the Conduit is cleaned or has no owning Spellbook.
+            RuntimeError: In an automatic frame ("Dynamic environment is not
+                enabled. cleanup_spell requires dynamic mode: ..."), or in one
+                that refuses a bind after conjure ("cleanup_spell is disabled
+                for the current frame posture: ..."); nothing changes.
             RuntimeError: If the spell has already been disposed, is being disposed
                 by another call, is not owned by the owning Spellbook, or is the
                 active member of a multi-member index (raised by
@@ -6399,8 +6708,22 @@ class Conduit(Cleanable):
             None.
         """
         self.check_cleaned()
+        if not self.__dynamic_environment__:
+            # An automatic frame's spells go only with its root conduit's teardown, as late binding is disabled
+            # there too (the owner's decision, 2026-11-30; spell_cleanup_route_2026_11_30).
+            self._logger.error(
+                "cleanup_spell called in non-dynamic env",
+                "cleanup_spell",
+            )
+            raise RuntimeError(
+                "Dynamic environment is not enabled. cleanup_spell requires dynamic mode: an automatic frame's "
+                "spells are cleaned only by its root conduit's teardown."
+            )
         if self._spellbook is None:
             raise RuntimeError("[CONDUIT] No owning Spellbook for cleanup_spell.")
+        # Cleanup follows binding: a dynamic frame that refuses a bind after conjure refuses this too (the owner's
+        # decision, 2026-11-30).
+        self._spellbook._refuse_spell_cleanup_where_bind_is_refused()
         # The Book's root conduit holds the contracts; a lesser conduit's own ward holds none
         # (cleanup_releases_contracts_2026_10_19, 0.2.8261).
         ward = self._spellbook._conduit._conduit_ward
@@ -7027,7 +7350,7 @@ class Conduit(Cleanable):
             reason: DetailReason = DetailReason.manual,
             root_spell_id: Optional[str] = None,
             link_dependencies: bool = False,
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Public API
 
@@ -7409,7 +7732,7 @@ class Conduit(Cleanable):
             conduit_id: Optional[str] = None,
             root_spell_id: Optional[str] = None,
             aetheric_frame: str = "default",
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Public API
 
@@ -7608,7 +7931,7 @@ class Conduit(Cleanable):
             conduit_id: Optional[str] = None,
             permissions: str = "create",
             aetheric_frame: str = "default",
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Public API helper
 
@@ -7662,7 +7985,7 @@ class Conduit(Cleanable):
             conduit: Optional["Conduit"] = None,
             conduit_id: Optional[str] = None,
             aetheric_frame: str = "default",
-    ) -> bool | None:
+    ) -> Optional[bool]:
         """
         Public API
 
@@ -7765,7 +8088,7 @@ class Conduit(Cleanable):
             raise TypeError(f"Expected spell_id to be a string, got {type(spell_id).__name__}")
         return self._conduit_ward._get_spell_in_contracts(spell_id)
 
-    def get_spells_in_contract_by_conduit(self, conduit_id: str) -> dict[str, list[tuple[str, Spell]]] | None:
+    def get_spells_in_contract_by_conduit(self, conduit_id: str) -> Optional[dict[str, list[tuple[str, Spell]]]]:
         """
         Public API
 
@@ -7791,7 +8114,7 @@ class Conduit(Cleanable):
             raise TypeError(f"Expected conduit_id to be a id, got {type(conduit_id).__name__}")
         return self._conduit_ward._get_spells_in_contract_by_conduit(conduit_id)
 
-    def get_spells_in_contract_by_conduit_name(self, conduit_name: str) -> dict[str, list[tuple[str, Spell]]] | None:
+    def get_spells_in_contract_by_conduit_name(self, conduit_name: str) -> Optional[dict[str, list[tuple[str, Spell]]]]:
         """
         Public API
 
@@ -7816,7 +8139,7 @@ class Conduit(Cleanable):
         return self._conduit_ward._get_spells_in_contract_by_conduit_name(conduit_name)
 
 
-    def get_contracted_conduits(self) -> list[Tuple[str, "Conduit"]] | None:
+    def get_contracted_conduits(self) -> Optional[list[Tuple[str, "Conduit"]]]:
         """
         Public API
 
@@ -7950,7 +8273,7 @@ class Conduit(Cleanable):
     def _resolve_peer_conduit_for_contract_hooks(
             self,
             conduit: Optional["Conduit"],
-            conduit_id: str | None,
+            conduit_id: Optional[str],
             aetheric_frame: str,
     ) -> Optional["Conduit"]:
         """

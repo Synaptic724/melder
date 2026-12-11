@@ -1,0 +1,15 @@
+python 3.14.7 | gil_enabled=False | cpus=32
+immortal: time module=False, time.time_ns=False, os module=False, os.urandom=False, int.to_bytes=False, str.join=False, _CROCKFORD32_PAIRS=False, a pair string=True, new_ulid function=False, threading.local instance=False
+p_dict_by_ident              1 thread best     57 ns (median     58) | 16 threads best    1595 ns (median    1648)
+p_empty                      1 thread best     20 ns (median     21) | 16 threads best      37 ns (median      37)
+p_fstring_13                 1 thread best    181 ns (median    198) | 16 threads best    2351 ns (median    2421)
+p_get_ident                  1 thread best     36 ns (median     38) | 16 threads best      66 ns (median      69)
+p_global_pairs_index         1 thread best     30 ns (median     32) | 16 threads best     897 ns (median    1007)
+p_global_plain_tuple_index   1 thread best     35 ns (median     35) | 16 threads best    1647 ns (median    1790)
+p_join_13                    1 thread best    249 ns (median    253) | 16 threads best    2304 ns (median    2399)
+p_plain_local_read           1 thread best     76 ns (median     80) | 16 threads best      88 ns (median      92)
+p_subclass_local_read        1 thread best     90 ns (median     98) | 16 threads best    2965 ns (median    7282)
+p_time_attr_load             1 thread best     41 ns (median     43) | 16 threads best      46 ns (median      46)
+p_time_call                  1 thread best    100 ns (median    103) | 16 threads best     117 ns (median     129)
+p_to_bytes                   1 thread best    329 ns (median    331) | 16 threads best     392 ns (median     418)
+p_urandom_call               1 thread best    141 ns (median    144) | 16 threads best     941 ns (median     961)

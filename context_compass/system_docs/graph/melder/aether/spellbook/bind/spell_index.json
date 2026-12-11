@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/bind/spell_index.py",
- "source_sha256": "2a3d87a92fe5e04d708eeb005b398b0d6539c1513cef4c9091594d6d56447c17",
+ "source_sha256": "69c7b5500093c828c2b7bd129191d4cfb8d71c668c886462ee8b5876bed43426",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.bind.spell_index": {
@@ -45,7 +45,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "3a5d1ca16fba5805b95b3651d7104b263dca4f4544f93bd2ddc7344b02eb53ed",
+   "span_sha256": "ab80f661fb6b9f0bfa9d2233e156b8e641f9c3073d4995d7a72087e0fa59357f",
    "role": "Stable lineage identity (an immutable ULID) with a mutable selected-spell pointer, the lineage's member set and the binding its first version was bound with.",
    "responsibilities": [
     "provides hash- and equality-stable index identity (the ULID) for spell registries",
@@ -68,7 +68,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "3a5d1ca16fba5805b95b3651d7104b263dca4f4544f93bd2ddc7344b02eb53ed"
+   "semantics_authored_against": "ab80f661fb6b9f0bfa9d2233e156b8e641f9c3073d4995d7a72087e0fa59357f"
   }
  },
  "edges_out": [

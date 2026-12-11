@@ -8,6 +8,10 @@ leaving a version no later call could notch, move, dispose or clean (probe D2 an
 artifacts/correctness_defects_20261017/probes/probe_direct_cleanup_active_member.py). All three now refuse it, each
 message naming the remedies - notch the index to a parked version, dispose the parked versions, or move them out -
 and the sole member of an index is removed as before (the owner's choice, 2026-10-18).
+
+Since 0.2.8318 (spell_cleanup_route_2026_11_30) a direct `Spell.cleanup()` enters the spell-cleanup route
+(`Spellbook.cleanup_spell`) and refuses with `cleanup_spell`'s text, and `cleanup_and_remove_spell` is the route's
+private step `_cleanup_and_remove_spell`, which keeps its own refusal.
 """
 import contextlib
 import re
@@ -218,12 +222,13 @@ def test_cleanup_and_remove_spell_refuses_a_member_with_parked_siblings(by_spell
     Regression (probe D3): `cleanup_and_remove_spell(English)` cleaned the index under the parked French.
 
     Contract:
-        - Named by Spell or by spell_id, it raises the multi-member RuntimeError and changes nothing.
+        - Named by Spell or by spell_id, the private step `_cleanup_and_remove_spell` (the public
+          `cleanup_and_remove_spell` until 0.2.8318) raises the multi-member RuntimeError and changes nothing.
     """
     with _world("remove_refused_" + ("id" if by_spell_id else "spell")) as world:
         target = world.english.spell_id if by_spell_id else world.english
         with pytest.raises(RuntimeError, match=_refusal()):
-            world.book.cleanup_and_remove_spell(target)
+            world.book._cleanup_and_remove_spell(target)
 
         _assert_nothing_changed(world)
 
@@ -296,16 +301,19 @@ def test_after_the_refusal_moving_the_parked_version_out_lets_the_member_go() ->
         assert world.french.spell_index.spells_in_index() == {french_id}
 
 
-@pytest.mark.parametrize("door", ["spell_cleanup", "cleanup_and_remove_spell"])
+@pytest.mark.parametrize("door", ["spell_cleanup", "_cleanup_and_remove_spell"])
 def test_a_sole_active_member_is_still_removed_directly(door: str) -> None:
-    """Control: English alone on its index is removed by either door, its index cleaned and gone from the frame."""
+    """
+    Control: English alone on its index is removed by a direct cleanup (the spell-cleanup route) and by the private
+    step `_cleanup_and_remove_spell`, its index cleaned and gone from the frame.
+    """
     with _world("sole_member_" + door, stage_french=False) as world:
         english_id = world.english.spell_id
 
         if door == "spell_cleanup":
             world.english.cleanup()
         else:
-            world.book.cleanup_and_remove_spell(english_id)
+            world.book._cleanup_and_remove_spell(english_id)
 
         assert world.english.cleaned and world.index.cleaned
         assert world.find_index(english_id) is None

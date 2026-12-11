@@ -1,0 +1,7 @@
+melder 0.2.8325 | python 3.14.7 | gil_enabled=False | cpus=32
+new_ulid         threads= 1  per call: best     327 ns  median     340 ns
+new_ulid         threads=16  per call: best     571 ns  median     618 ns
+os.urandom(10)   threads= 1  per call: best      63 ns  median      67 ns
+os.urandom(10)   threads=16  per call: best     979 ns  median    1038 ns
+time.time_ns     threads= 1  per call: best      45 ns  median      46 ns
+time.time_ns     threads=16  per call: best      75 ns  median      76 ns

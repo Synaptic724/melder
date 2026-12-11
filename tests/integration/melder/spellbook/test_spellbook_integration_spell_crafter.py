@@ -947,7 +947,10 @@ def test_spell_cleanup_after_run_all_phases_clears_phase_artifacts() -> None:
         assert set(root_spell.dependencies) == {leaf_id}
         assert root_spell.dependency_graph is None  # retired tombstone (2026-09-26)
 
-        root_spell.cleanup()
+        # Since 0.2.8318 an automatic frame retires no spell one at a time: every cleanup door refuses it
+        # (the owner's decision, 2026-11-30), so this automatic frame's spell is cleaned the way such a frame
+        # cleans it: by its root conduit's teardown.
+        conduit.cleanup()
 
         assert root_spell._cleaned is True
         assert not hasattr(root_spell, "spell")

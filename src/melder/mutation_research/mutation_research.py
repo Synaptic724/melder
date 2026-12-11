@@ -4,7 +4,7 @@ import hashlib
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Optional
 
 if TYPE_CHECKING:
     from melder.aether.aether import Aether
@@ -123,7 +123,7 @@ class MutationResearch(Cleanable):
 
     DEFAULT_RESEARCH_SET_NAME: ClassVar[str] = "default"
 
-    _instance: ClassVar[MutationResearch | None] = None
+    _instance: ClassVar[Optional[MutationResearch]] = None
     _lock: ClassVar[threading.RLock] = threading.RLock()
     _initialized: ClassVar[bool] = False
     __slots__ = Cleanable.__slots__ + [
@@ -177,8 +177,8 @@ class MutationResearch(Cleanable):
     def __init__(
             self,
             *,
-            aether: Aether | None = None,
-            configuration: MutationResearchConfiguration | None = None,
+            aether: Optional[Aether] = None,
+            configuration: Optional[MutationResearchConfiguration] = None,
     ) -> None:
         """
         Initialize the singleton mutation-research root.
@@ -266,15 +266,15 @@ class MutationResearch(Cleanable):
             self._emission_lock: threading.RLock = threading.RLock()
             self._aether: Aether = aether
             self._crystallizer: Crystallizer = aether._crystallizer
-            self._configuration: MutationResearchConfiguration | None = None
+            self._configuration: Optional[MutationResearchConfiguration] = None
             self._configured: bool = False
             self._activated: bool = False
             self._research_sets_by_name: dict[str, ResearchSet] = {}
-            self._diff_engine: DiffEngine | None = None
-            self._group_diff_engine: GroupDiffEngine | None = None
-            self._synthesizer: StructuralSynthesizer | None = None
-            self._active_campaign: str | None = None
-            self._staged_ancestry: list[str] | None = None
+            self._diff_engine: Optional[DiffEngine] = None
+            self._group_diff_engine: Optional[GroupDiffEngine] = None
+            self._synthesizer: Optional[StructuralSynthesizer] = None
+            self._active_campaign: Optional[str] = None
+            self._staged_ancestry: Optional[list[str]] = None
             self._research_sets_by_name[
                 MutationResearch.DEFAULT_RESEARCH_SET_NAME
             ] = ResearchSet(
@@ -533,7 +533,7 @@ class MutationResearch(Cleanable):
         return self.activated
 
     @property
-    def configuration(self) -> MutationResearchConfiguration | None:
+    def configuration(self) -> Optional[MutationResearchConfiguration]:
         """
         Return the installed configuration, if any.
 
@@ -645,7 +645,7 @@ class MutationResearch(Cleanable):
 
     def activate(
             self,
-            configuration: MutationResearchConfiguration | None = None,
+            configuration: Optional[MutationResearchConfiguration] = None,
             *,
             hydrate_from_record: bool = True,
     ) -> None:
@@ -1035,7 +1035,7 @@ class MutationResearch(Cleanable):
     # ------------------------------------------------------------------
 
     @property
-    def active_campaign(self) -> str | None:
+    def active_campaign(self) -> Optional[str]:
         """
         Return the ambient campaign stamp, when one is set.
 
@@ -1127,7 +1127,7 @@ class MutationResearch(Cleanable):
     # ------------------------------------------------------------------
 
     @property
-    def staged_ancestry(self) -> list[str] | None:
+    def staged_ancestry(self) -> Optional[list[str]]:
         """
         Return the staged parent identities, when any.
 
@@ -1239,9 +1239,9 @@ class MutationResearch(Cleanable):
             spell_id: str,
             *,
             staged: bool = False,
-            author: str | None = None,
-            reason: str | None = None,
-            campaign: str | None = None,
+            author: Optional[str] = None,
+            reason: Optional[str] = None,
+            campaign: Optional[str] = None,
     ) -> bool:
         """
         Idempotently declare one world-entry into the default set.
@@ -1312,12 +1312,12 @@ class MutationResearch(Cleanable):
 
     def record_promotion(
             self,
-            from_spell_id: str | None,
+            from_spell_id: Optional[str],
             to_spell_id: str,
             *,
-            actor: str | None = None,
-            reason: str | None = None,
-            campaign: str | None = None,
+            actor: Optional[str] = None,
+            reason: Optional[str] = None,
+            campaign: Optional[str] = None,
     ) -> None:
         """
         Record one runtime selection change (notch) into the default set.
@@ -1420,10 +1420,10 @@ class MutationResearch(Cleanable):
             raise ValueError("spell_id must be a non-empty string.")
         research_set = self.research_set(set_name)
         lane_id = research_set.residence_of(spell_id)
-        lane_name: str | None = None
-        lane_state: str | None = None
-        lane_type: str | None = None
-        node_type: str | None = None
+        lane_name: Optional[str] = None
+        lane_state: Optional[str] = None
+        lane_type: Optional[str] = None
+        node_type: Optional[str] = None
         if lane_id is not None:
             lane = research_set.get_lane(lane_id)
             lane_name = lane.name
@@ -1490,7 +1490,7 @@ class MutationResearch(Cleanable):
     def _locate_live_membership(
             self,
             spell_id: str,
-    ) -> tuple[str | None, str | None, bool]:
+    ) -> tuple[Optional[str], Optional[str], bool]:
         """
         Scan live frames for one identity's index membership.
 
@@ -1519,8 +1519,8 @@ class MutationResearch(Cleanable):
                 identity is not a live index member anywhere.
         """
         aether = self._aether
-        parked_frame: str | None = None
-        parked_index: str | None = None
+        parked_frame: Optional[str] = None
+        parked_index: Optional[str] = None
         for frame_name, frame in list(aether._aetheric_frames.items()):
             try:
                 if frame.cleaned:
@@ -1542,7 +1542,7 @@ class MutationResearch(Cleanable):
                 parked_index = index.id
         return parked_frame, parked_index, False
 
-    def _probe_custody(self, spell_id: str) -> bool | None:
+    def _probe_custody(self, spell_id: str) -> Optional[bool]:
         """
         Probe crystallizer custody for one identity, without raising.
 
@@ -1600,7 +1600,7 @@ class MutationResearch(Cleanable):
             left_spell_id: str,
             right_spell_id: str,
             *,
-            strategy: str | None = None,
+            strategy: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Compute one derived diff between two version identities.
@@ -1770,7 +1770,7 @@ class MutationResearch(Cleanable):
             self,
             identity: str,
             set_name: str = "default",
-    ) -> GroupedResearchNode | None:
+    ) -> Optional[GroupedResearchNode]:
         """
         Return the resident composition for one identity, or None.
 
@@ -1918,7 +1918,7 @@ class MutationResearch(Cleanable):
             self,
             spell_id: str,
             *,
-            module_name: str | None = None,
+            module_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Return the code of one spell's module world (or one module of it).
@@ -2040,7 +2040,7 @@ class MutationResearch(Cleanable):
                 except Exception:
                     text = None
                 if text is not None:
-                    drifted: bool | None = None
+                    drifted: Optional[bool] = None
                     fingerprints = payload.get(
                         "physical_module_fingerprints"
                     )
@@ -2069,8 +2069,8 @@ class MutationResearch(Cleanable):
     def impact_view(
             self,
             *,
-            spell_id: str | None = None,
-            module_name: str | None = None,
+            spell_id: Optional[str] = None,
+            module_name: Optional[str] = None,
             set_name: str = "default",
     ) -> dict[str, object]:
         """
@@ -2190,7 +2190,7 @@ class MutationResearch(Cleanable):
                 }
                 continue
             lane = research_set.get_lane(lane_id)
-            campaign: str | None = None
+            campaign: Optional[str] = None
             if lane.has_node(spell_id):
                 campaign = lane.get_node(spell_id).campaign
             joined[spell_id] = {
@@ -2410,8 +2410,8 @@ class MutationResearch(Cleanable):
             spell_id: str,
             part_name: str,
             *,
-            kind: str | None = None,
-            module_name: str | None = None,
+            kind: Optional[str] = None,
+            module_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Return one named top-level part's text from a version's world.
@@ -2534,7 +2534,7 @@ class MutationResearch(Cleanable):
             self,
             spell_id: str,
             *,
-            module_name: str | None = None,
+            module_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
         Return every top-level part of a version's world, with code.
@@ -2624,8 +2624,8 @@ class MutationResearch(Cleanable):
             right_spell_id: str,
             part_name: str,
             *,
-            kind: str | None = None,
-            module_name: str | None = None,
+            kind: Optional[str] = None,
+            module_name: Optional[str] = None,
             set_name: str = "default",
     ) -> dict[str, object]:
         """
@@ -2742,9 +2742,9 @@ class MutationResearch(Cleanable):
             spell_id: str,
             part_name: str,
             *,
-            kind: str | None,
-            module_name: str | None,
-    ) -> dict[str, object] | None:
+            kind: Optional[str],
+            module_name: Optional[str],
+    ) -> Optional[dict[str, object]]:
         """
         Locate one part in one version's RECORDED material only.
 
@@ -2819,8 +2819,8 @@ class MutationResearch(Cleanable):
             self,
             code: str,
             *,
-            against_spell_id: str | None = None,
-            module_name: str | None = None,
+            against_spell_id: Optional[str] = None,
+            module_name: Optional[str] = None,
             set_name: str = "default",
     ) -> dict[str, object]:
         """
@@ -2896,7 +2896,7 @@ class MutationResearch(Cleanable):
         }
         if analysis["parse_error"] is not None:
             return result
-        target_module: str | None = module_name
+        target_module: Optional[str] = module_name
         if against_spell_id is not None:
             left_material = self._resolve_diff_material(against_spell_id)
             root_payload = self._get_spell_crystal_for_read(
@@ -2987,8 +2987,8 @@ class MutationResearch(Cleanable):
             base_spell_id: str,
             donor_spell_id: str,
             *,
-            take_functions: list[str] | None = None,
-            take_classes: list[str] | None = None,
+            take_functions: Optional[list[str]] = None,
+            take_classes: Optional[list[str]] = None,
             stage_ancestry: bool = False,
             set_name: str = "default",
     ) -> dict[str, object]:
@@ -3403,11 +3403,11 @@ class MutationResearch(Cleanable):
             self,
             member_spell_ids: list[str],
             *,
-            lane: str | None = None,
-            parent_group_ids: list[str] | None = None,
-            author: str | None = None,
-            campaign: str | None = None,
-            reason: str | None = None,
+            lane: Optional[str] = None,
+            parent_group_ids: Optional[list[str]] = None,
+            author: Optional[str] = None,
+            campaign: Optional[str] = None,
+            reason: Optional[str] = None,
             set_name: str = "default",
     ) -> GroupedResearchNode:
         """
@@ -3468,11 +3468,11 @@ class MutationResearch(Cleanable):
             self,
             previous_group_id: str,
             *,
-            add: list[str] | None = None,
-            remove: list[str] | None = None,
-            author: str | None = None,
-            campaign: str | None = None,
-            reason: str | None = None,
+            add: Optional[list[str]] = None,
+            remove: Optional[list[str]] = None,
+            author: Optional[str] = None,
+            campaign: Optional[str] = None,
+            reason: Optional[str] = None,
             set_name: str = "default",
     ) -> GroupedResearchNode:
         """
@@ -3556,7 +3556,7 @@ class MutationResearch(Cleanable):
             # a mixed/default lane displace a still-resident composition
             # out of the reverse lift. Registration order decides; ordinary
             # spell records never revoke an informational composition.
-            latest_group: GroupedResearchNode | None = None
+            latest_group: Optional[GroupedResearchNode] = None
             for candidate_id in lane.node_spell_ids():
                 candidate = lane.get_node(candidate_id)
                 if isinstance(candidate, GroupedResearchNode):
@@ -3758,7 +3758,7 @@ class MutationResearch(Cleanable):
             self,
             group_id: str,
             *,
-            campaign: str | None = None,
+            campaign: Optional[str] = None,
             set_name: str = "default",
     ) -> dict[str, object]:
         """
@@ -3908,7 +3908,7 @@ class MutationResearch(Cleanable):
             }
         internal = sorted(affected_spells & member_set)
         outbound = sorted(affected_spells - member_set)
-        closure: float | None = None
+        closure: Optional[float] = None
         if affected_spells:
             closure = len(internal) / len(affected_spells)
         research_set = self.research_set(set_name)

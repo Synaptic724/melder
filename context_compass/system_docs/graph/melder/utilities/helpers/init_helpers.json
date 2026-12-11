@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/helpers/init_helpers.py",
- "source_sha256": "89a0ab3da7f842baa7c5d3905583a85c1b8b52a5dc47ba595b6a92ee6584e742",
+ "source_sha256": "e6085478bb6a0f5fe063fe79292b11a4f0cd3265c2ca7b955649340282542e26",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.helpers.init_helpers": {
@@ -39,7 +39,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "c385d1f8b1a91da9e5c4c48c29616a00b70a51eb756bd6754efd57bb891b9a7c",
+   "span_sha256": "6a68f6cbbd23e5b906d1fe3600cfe6e9d74396297577196f445e0c05c416416b",
    "role": "Thin startup helper wrappers for logger resolution.",
    "responsibilities": [
     "routes safe and channel logger resolution through AetherUtilitySystem",
@@ -49,7 +49,7 @@
     "init",
     "runtime"
    ],
-   "semantics_authored_against": "c385d1f8b1a91da9e5c4c48c29616a00b70a51eb756bd6754efd57bb891b9a7c"
+   "semantics_authored_against": "6a68f6cbbd23e5b906d1fe3600cfe6e9d74396297577196f445e0c05c416416b"
   }
  },
  "edges_out": [],

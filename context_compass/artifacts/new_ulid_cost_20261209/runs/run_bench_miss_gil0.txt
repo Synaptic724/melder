@@ -1,0 +1,5 @@
+melder 0.2.8325 | python 3.14.7 | gil_enabled=False | cpus=32 | variants from bytecode-capable
+x4 miss, own table threads= 1  latency/call best    685 ns  median    700 ns  | aggregate    687 ns/call
+x4 miss, own table threads=16  latency/call best    951 ns  median   1007 ns  | aggregate     69 ns/call
+x5 miss, shared   threads= 1  latency/call best    688 ns  median    696 ns  | aggregate    690 ns/call
+x5 miss, shared   threads=16  latency/call best   2246 ns  median   2249 ns  | aggregate    148 ns/call

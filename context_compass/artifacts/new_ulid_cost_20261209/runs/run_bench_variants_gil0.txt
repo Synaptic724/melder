@@ -1,0 +1,15 @@
+melder 0.2.8325 | python 3.14.7 | gil_enabled=False | cpus=32 | variants from bytecode-capable
+current new_ulid  threads= 1  latency/call best   1166 ns  median   1194 ns  | aggregate   1167 ns/call
+current new_ulid  threads=16  latency/call best   3771 ns  median   3885 ns  | aggregate    242 ns/call
+v1 bytes buffer   threads= 1  latency/call best   1521 ns  median   1745 ns  | aggregate   1524 ns/call
+v1 bytes buffer   threads=16  latency/call best   5521 ns  median   6037 ns  | aggregate    353 ns/call
+v2 suffix buffer  threads= 1  latency/call best   1054 ns  median   1216 ns  | aggregate   1056 ns/call
+v2 suffix buffer  threads=16  latency/call best   5798 ns  median   7853 ns  | aggregate    371 ns/call
+v3 cached prefix  threads= 1  latency/call best    547 ns  median    668 ns  | aggregate    555 ns/call
+v3 cached prefix  threads=16  latency/call best  32222 ns  median  57120 ns  | aggregate   2074 ns/call
+v4 suffix + join  threads= 1  latency/call best   1220 ns  median   1260 ns  | aggregate   1225 ns/call
+v4 suffix + join  threads=16  latency/call best   7926 ns  median   9846 ns  | aggregate    502 ns/call
+probe local read  threads= 1  latency/call best     50 ns  median     97 ns  | aggregate     52 ns/call
+probe local read  threads=16  latency/call best   6564 ns  median  13117 ns  | aggregate    430 ns/call
+probe local next  threads= 1  latency/call best    122 ns  median    166 ns  | aggregate    124 ns/call
+probe local next  threads=16  latency/call best   6257 ns  median  18708 ns  | aggregate    422 ns/call

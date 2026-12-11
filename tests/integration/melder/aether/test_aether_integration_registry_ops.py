@@ -244,14 +244,16 @@ def test_aether_rejects_duplicate_root_conduit_names_per_frame() -> None:
 def test_aether_remove_single_spell_index_updates_registry() -> None:
     """
     Purpose:
-        Validate removal of a single SpellIndex updates the version registry.
+        Validate removal of a single SpellIndex updates the frame's index registry and leaves ownership alone.
     Contract:
         - _check_for_spell finds both spell ids before removal.
-        - After removal, the removed spell id is no longer found.
+        - After removal, the frame's index registry no longer finds the removed index, while the spell_id stays
+          registered: the Book still owns the version, and `_check_for_spell` answers ownership from the spell-id
+          registry (0.2.8327, GitHub #361; until then it answered from the index registry and returned the index).
     Returns:
         None.
     Raises:
-        AssertionError: If the version registry is stale after removal.
+        AssertionError: If the index registry is stale after removal, or ownership changed.
     """
     frame_name = "frame-remove-index"
     spellbook = Spellbook(
@@ -272,16 +274,18 @@ def test_aether_remove_single_spell_index_updates_registry() -> None:
         )
     aether = Aether()
     try:
-        assert aether._check_for_spell(service_id, frame_name) is not None
-        assert aether._check_for_spell(config_id, frame_name) is not None
+        assert aether._check_for_spell(service_id, frame_name) is True
+        assert aether._check_for_spell(config_id, frame_name) is True
 
         config_index = next(
             idx for idx in spellbook._spells.keys() if idx.selected_spell_id == config_id
         )
         aether._remove_single_spell_index(conduit.id, config_index, frame_name)
 
-        assert aether._check_for_spell(config_id, frame_name) is None
-        assert aether._check_for_spell(service_id, frame_name) is not None
+        frame = aether.get_frame(frame_name)
+        assert frame.find_index_for_spell(config_id) is None
+        assert frame.find_index_for_spell(service_id) is not None
+        assert aether._check_for_spell(config_id, frame_name) is True
     finally:
         conduit.cleanup()
         spellbook.cleanup()
@@ -303,21 +307,21 @@ def test_aether_check_for_spell_missing_frame_raises() -> None:
         aether._check_for_spell("spell-id", "missing-frame")
 
 
-def test_aether_get_all_spell_ids_empty_frame() -> None:
+def test_aether_check_for_spell_empty_frame() -> None:
     """
     Purpose:
-        Validate _get_all_spell_ids returns empty set for new frames.
+        Validate a new frame registers no spell id (`_get_all_spell_ids`, which listed them, is retired with the
+        conjure preflight, 0.2.8327, GitHub #361).
     Contract:
-        - New frames have no spell versions.
+        - New frames report no spell id as registered.
     Returns:
         None.
     Raises:
-        AssertionError: If new frames report non-empty versions.
+        AssertionError: If a new frame reports a registered id.
     """
     aether = Aether()
     aether._ensure_frame("empty-frame")
-    versions = aether._get_all_spell_ids("empty-frame")
-    assert versions == set()
+    assert aether._check_for_spell("spell-id", "empty-frame") is False
 
 
 def test_aether_revalidate_dirty_roots_calls_change_control() -> None:

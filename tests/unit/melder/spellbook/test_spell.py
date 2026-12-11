@@ -18,7 +18,8 @@ class _SpellbookStub:
     def __init__(self, states):
         self._spell_system_states = states
 
-    def cleanup_and_remove_spell(self, spell):
+    def cleanup_spell(self, *, spell):
+        """Stand in for the spell-cleanup route a direct cleanup enters: local teardown, then the index."""
         spell_index = spell.spell_index
         spell._spellbook_cleanup = True
         spell.cleanup()
@@ -260,7 +261,8 @@ class _SpellbookStub:
     def __init__(self, states):
         self._spell_system_states = states
 
-    def cleanup_and_remove_spell(self, spell):
+    def cleanup_spell(self, *, spell):
+        """Stand in for the spell-cleanup route a direct cleanup enters: local teardown, then the index."""
         spell_index = spell.spell_index
         spell._spellbook_cleanup = True
         spell.cleanup()

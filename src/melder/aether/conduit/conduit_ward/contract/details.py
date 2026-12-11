@@ -94,7 +94,7 @@ class Detail(Cleanable):
             permissions: Permissions,
             contract_type: ContractTypes,
             reason: DetailReason = DetailReason.other,
-            sources: Set[str] | None = None,
+            sources: Optional[Set[str]] = None,
     ) -> None:
         """
         Initialize a contract detail.

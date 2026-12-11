@@ -92,7 +92,9 @@ on `md.*` — a deep import path is not needed for this workflow.
 
 Pass the Python class or callable to `bind`; resolve it by its quoted registered
 name with `meld("Greeter")`. The tutorials use this name-based lookup throughout.
-Keep opaque machine identities explicit with `meld(spell_id=...)`.
+Keep opaque machine identities explicit with `meld(spell_id=...)`, which names one
+version, or `meld(spell_index_id=...)`, which names a spell index and builds
+whichever version it has active.
 
 ---
 
@@ -770,6 +772,12 @@ Choose the mode at bind:
 | `elastic` (default) | Idle objects kept, 256 by default | Builds another; trims extras on return as demand falls |
 | `limited_quantity` | All objects alive, idle plus leased; required | Builds below the limit, otherwise raises `md.ManagedSpellExhaustedError` |
 | `queue` | All objects alive, idle plus leased; required | Builds below the limit, otherwise waits up to the required `managed_spell_timeout_seconds`, then raises `md.ManagedSpellExhaustedError` |
+
+An `elastic` pool's floor, headroom, pressure window and decay pace are bind
+options too (`managed_spell_baseline_idle`, `managed_spell_stretch_percent`,
+`managed_spell_settle_time_seconds`, `managed_spell_decay_percent_per_interval`,
+`managed_spell_decay_interval_seconds`); each defaults to the pool's current value.
+See [Tune an elastic pool](https://github.com/Synaptic724/melder/blob/prod/docs/intermediate/managed-spells.md#tune-an-elastic-pool).
 
 **Queue and limited quantity share the same allocation and reuse rules.** Both
 start empty, build on demand below the limit, and reuse returned idle objects.
@@ -1449,9 +1457,10 @@ conduit.notch_spell(spell_index=index, spell_id=id_v2)
 assert index.selected_spell_id == id_v2
 
 # 3. MELD — the very next resolution builds the NEW version, and the
-#    address follows the notch: a meld by name gets it too.
+#    address follows the notch: a meld by name, or by the index's id, gets it too.
 service = conduit.meld(spell_id=id_v2)   # → the edited ReportService
 assert conduit.meld("ReportService") is service
+assert conduit.meld(spell_index_id=index.id) is service
 ```
 
 **Every version of an index is bound the way its first version was** — the

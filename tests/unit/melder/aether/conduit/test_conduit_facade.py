@@ -118,6 +118,11 @@ def test_bind_forwards_to_spellbook_for_normal_conduit(
         managed_spell_limit=None,
         managed_spell_timeout_seconds=None,
         managed_spell_reset_methods=None,
+        managed_spell_baseline_idle=None,
+        managed_spell_stretch_percent=None,
+        managed_spell_settle_time_seconds=None,
+        managed_spell_decay_percent_per_interval=None,
+        managed_spell_decay_interval_seconds=None,
         permissions="read",
         extra=extra,
     )

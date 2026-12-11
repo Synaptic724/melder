@@ -114,6 +114,7 @@ class _SpellSystemStatesStub:
             *,
             resolvable: object = None,
             binding_key: object = None,
+            late_bind_thread_id: object = None,
     ) -> None:
         """
         Purpose:
@@ -125,10 +126,22 @@ class _SpellSystemStatesStub:
             owner_spellbook_id: Owning Spellbook id (ignored here).
             resolvable: The registered version's capability, as bind passes it (ignored here).
             binding_key: The registered version's binding key, as bind passes it (ignored here).
+            late_bind_thread_id: The binding thread's id for a bind after conjure (#330), as bind passes it
+                (ignored here).
         Returns:
             None.
         """
         self.registered_lineages.append((spell_index, spell_index.selected_spell_id))
+
+    def clear_late_bind_marks(self, spell_ids: object) -> None:
+        """
+        Purpose:
+            Accept the end of a bind window (#330): this stub records no late-bind marks, so there is nothing to clear.
+        Args:
+            spell_ids: The spell ids the window marked (ignored here).
+        Returns:
+            None.
+        """
 
     def unregister_index(self, spell_index: object) -> None:
         """
@@ -1223,7 +1236,8 @@ def test_component_spellbook_cleanup_unregisters_lineages() -> None:
 def test_component_spellbook_cleanup_and_remove_spell_unregisters_and_removes_local_spell() -> None:
     """
     Purpose:
-        Validate the single-spell removal path unregisters local state before cleanup.
+        Validate the private retirement step `_cleanup_and_remove_spell` (the public
+        `cleanup_and_remove_spell` until 0.2.8318) unregisters local state before cleanup.
     Contract:
         - The spell index is unregistered from SpellSystemStates.
         - The spell is removed from local Spellbook pools/maps.
@@ -1247,7 +1261,7 @@ def test_component_spellbook_cleanup_and_remove_spell_unregisters_and_removes_lo
         assert spell is not None
         spell_index = spell.spell_index
 
-        spellbook.cleanup_and_remove_spell(spell)
+        spellbook._cleanup_and_remove_spell(spell)
 
         assert spell._cleaned is True
         assert spell_index in states.unregistered_lineages
@@ -1261,7 +1275,7 @@ def test_component_spellbook_cleanup_and_remove_spell_unregisters_and_removes_lo
 def test_component_spellbook_cleanup_and_remove_spell_accepts_spell_id() -> None:
     """
     Purpose:
-        Validate the single-spell removal path accepts a versioned spell id.
+        Validate the private retirement step `_cleanup_and_remove_spell` accepts a versioned spell id.
     Contract:
         - The spell is resolved from `_spells_by_id`.
         - Removal semantics match the direct Spell-object path.
@@ -1284,7 +1298,7 @@ def test_component_spellbook_cleanup_and_remove_spell_accepts_spell_id() -> None
         assert spell is not None
         spell_index = spell.spell_index
 
-        spellbook.cleanup_and_remove_spell(spell_id)
+        spellbook._cleanup_and_remove_spell(spell_id)
 
         assert spell._cleaned is True
         assert spell_index in states.unregistered_lineages
