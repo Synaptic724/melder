@@ -17,10 +17,18 @@ class CodegenExecutionResult(Cleanable):
 
     Contract:
         - Carries acceptance state, target frame name, optional reason,
-          optional validation issues, optional runtime error, and optional
-          `result` payload.
-        - Serializes to the current public payload shape expected by the room
-          placeholder tests.
+          optional validation issues, optional runtime error, optional
+          `result` payload, and the text room code printed (`output`, "" when
+          nothing was captured; GitHub #337, task 2).
+        - Carries, on a runtime failure in room code, where it failed: the
+          innermost room-code frame's line, the id of the run whose code holds
+          it and, when the room kept that run's source, the line's text
+          (GitHub #339).
+        - Serializes to the public payload `execute_codegen` returns: `accepted`,
+          `frame_name` and `run_id` (the transaction id) always; `reason`,
+          `validation_issues`, `runtime_error`, `runtime_error_line`,
+          `runtime_error_run_id`, `runtime_error_line_text`, `result` and
+          `output` only when present.
 
     Registration:
         MELDER KERNEL - guarded. Produced by `CodegenExecutor`.
@@ -55,6 +63,10 @@ class CodegenExecutionResult(Cleanable):
         "_runtime_error",
         "_result",
         "_transaction_id",
+        "_output",
+        "_runtime_error_line",
+        "_runtime_error_run_id",
+        "_runtime_error_line_text",
     ]
 
     def __init__(
@@ -67,6 +79,10 @@ class CodegenExecutionResult(Cleanable):
             runtime_error: Optional[str] = None,
             result: Optional[object] = None,
             transaction_id: Optional[str] = None,
+            output: str = "",
+            runtime_error_line: Optional[int] = None,
+            runtime_error_run_id: Optional[str] = None,
+            runtime_error_line_text: Optional[str] = None,
     ) -> None:
         """
         Initialize one execution result.
@@ -86,7 +102,16 @@ class CodegenExecutionResult(Cleanable):
             result:
                 Optional final `result` value from execution.
             transaction_id:
-                Optional internal transaction id.
+                Optional internal transaction id; the payload's `run_id`.
+            output:
+                The text room code printed during execution, as the room's output capture kept it; "" when nothing
+                was printed or the room does not capture output.
+            runtime_error_line:
+                On a runtime failure, the line of the innermost room-code frame; None otherwise.
+            runtime_error_run_id:
+                On a runtime failure, the id of the run whose code holds that line; None otherwise.
+            runtime_error_line_text:
+                That line's text, stripped, when the room kept the run's source; None otherwise.
 
         Returns:
             None.
@@ -108,6 +133,10 @@ class CodegenExecutionResult(Cleanable):
         self._runtime_error: Optional[str] = runtime_error
         self._result: Optional[object] = result
         self._transaction_id: Optional[str] = transaction_id
+        self._output: str = output
+        self._runtime_error_line: Optional[int] = runtime_error_line
+        self._runtime_error_run_id: Optional[str] = runtime_error_run_id
+        self._runtime_error_line_text: Optional[str] = runtime_error_line_text
 
     def cleanup(self) -> None:
         """
@@ -130,6 +159,10 @@ class CodegenExecutionResult(Cleanable):
             del self._runtime_error
             del self._result
             del self._transaction_id
+            del self._output
+            del self._runtime_error_line
+            del self._runtime_error_run_id
+            del self._runtime_error_line_text
         del self._lock
 
     @classmethod
@@ -195,6 +228,10 @@ class CodegenExecutionResult(Cleanable):
             frame_name: str,
             runtime_error: str,
             transaction_id: Optional[str] = None,
+            output: str = "",
+            runtime_error_line: Optional[int] = None,
+            runtime_error_run_id: Optional[str] = None,
+            runtime_error_line_text: Optional[str] = None,
     ) -> "CodegenExecutionResult":
         """
         Build an execution result representing runtime failure.
@@ -206,6 +243,14 @@ class CodegenExecutionResult(Cleanable):
                 Runtime error summary.
             transaction_id:
                 Optional internal transaction id.
+            output:
+                The text room code printed before it raised; "" when none.
+            runtime_error_line:
+                The line of the innermost room-code frame of the traceback; None when no room-code frame was found.
+            runtime_error_run_id:
+                The id of the run whose code holds that line (GitHub #339); None with no line.
+            runtime_error_line_text:
+                That line's text, stripped, when the room kept the run's source and it has the line; None otherwise.
 
         Returns:
             CodegenExecutionResult: Rejected runtime-failure result.
@@ -216,6 +261,10 @@ class CodegenExecutionResult(Cleanable):
             reason="codegen_execution_runtime_failed",
             runtime_error=runtime_error,
             transaction_id=transaction_id,
+            output=output,
+            runtime_error_line=runtime_error_line,
+            runtime_error_run_id=runtime_error_run_id,
+            runtime_error_line_text=runtime_error_line_text,
         )
 
     @classmethod
@@ -225,6 +274,7 @@ class CodegenExecutionResult(Cleanable):
             frame_name: str,
             result: Optional[object],
             transaction_id: Optional[str] = None,
+            output: str = "",
     ) -> "CodegenExecutionResult":
         """
         Build an execution result for one successful codegen execution.
@@ -236,6 +286,8 @@ class CodegenExecutionResult(Cleanable):
                 Optional final `result` value from the namespace.
             transaction_id:
                 Optional internal transaction id.
+            output:
+                The text room code printed; "" when none.
 
         Returns:
             CodegenExecutionResult: Successful execution result.
@@ -245,6 +297,7 @@ class CodegenExecutionResult(Cleanable):
             frame_name=frame_name,
             result=result,
             transaction_id=transaction_id,
+            output=output,
         )
 
     @property
@@ -331,9 +384,29 @@ class CodegenExecutionResult(Cleanable):
         with self._lock:
             return self._transaction_id
 
+    @property
+    def output(self) -> str:
+        """
+        Return the text room code printed during execution.
+
+        Returns:
+            str: The captured text, with one truncation line when the room's limit dropped some; "" when nothing was
+            printed or the room does not capture output.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return self._output
+
     def to_payload(self) -> Dict[str, object]:
         """
         Serialize this result to the current public execution payload shape.
+
+        Contract:
+            - `accepted`, `frame_name` and `run_id` always - `run_id` is the transaction id, None only for a result
+              built without one (the engine always passes it; GitHub #339); `reason`, `validation_issues`,
+              `runtime_error` and `result` when present (`result` when the code assigned it a value other than None);
+              `runtime_error_line`, `runtime_error_run_id` and `runtime_error_line_text` each when set (GitHub #339);
+              `output` when room code printed anything (GitHub #337, task 2).
 
         Returns:
             Dict[str, object]: Public execution payload.
@@ -343,6 +416,7 @@ class CodegenExecutionResult(Cleanable):
             payload: Dict[str, object] = {
                 "accepted": self._accepted,
                 "frame_name": self._frame_name,
+                "run_id": self._transaction_id,
             }
             if self._reason is not None:
                 payload["reason"] = self._reason
@@ -350,6 +424,14 @@ class CodegenExecutionResult(Cleanable):
                 payload["validation_issues"] = self._validation_issues
             if self._runtime_error is not None:
                 payload["runtime_error"] = self._runtime_error
+            if self._runtime_error_line is not None:
+                payload["runtime_error_line"] = self._runtime_error_line
+            if self._runtime_error_run_id is not None:
+                payload["runtime_error_run_id"] = self._runtime_error_run_id
+            if self._runtime_error_line_text is not None:
+                payload["runtime_error_line_text"] = self._runtime_error_line_text
             if self._result is not None:
                 payload["result"] = self._result
+            if self._output:
+                payload["output"] = self._output
             return payload

@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8310"
-SOURCE_SHA256 = "6896b5b2ed8146f6cea4f50b01c59071e447ff7dd3c7cd6779cfe086a3499ca8"
-ENTRY_COUNT = 635
+BUILT_FOR_VERSION = "0.2.8330"
+SOURCE_SHA256 = "3f1c45a42b1571c1721d0898416bdb2429caec963c70d9e1fd24b263b1c90855"
+ENTRY_COUNT = 639
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -83,6 +83,7 @@ ENTRIES = (
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states', 'SpellSystemStates'),
     ('melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity', 'SpellValidity'),
     ('melder.aether.aetheric_frame.lookup_container', 'LookupContainer'),
+    ('melder.aether.aetheric_frame.spell_id_registry', 'SpellIdRegistry'),
     ('melder.aether.aetheric_mediator.admission_orchestrator', 'AdmissionOrchestrator'),
     ('melder.aether.aetheric_mediator.admission_result', 'AdmissionReason'),
     ('melder.aether.aetheric_mediator.admission_result', 'AdmissionResult'),
@@ -538,6 +539,7 @@ ENTRIES = (
     ('melder.nexus.rift.codegen_system.namespace.codegen_namespace', 'CodegenNamespace'),
     ('melder.nexus.rift.codegen_system.namespace.codegen_namespace_builder', 'CodegenNamespaceBuilder'),
     ('melder.nexus.rift.codegen_system.namespace.codegen_namespace_configuration', 'CodegenNamespaceConfiguration'),
+    ('melder.nexus.rift.codegen_system.namespace.codegen_output_capture', 'CodegenOutputCapture'),
     ('melder.nexus.rift.codegen_system.namespace.strategies.codegen_builtins_strategy', 'CodegenBuiltinsStrategy'),
     ('melder.nexus.rift.codegen_system.namespace.strategies.codegen_command_strategy', 'CodegenCommandStrategy'),
     ('melder.nexus.rift.codegen_system.namespace.strategies.codegen_control_strategy', 'CodegenControlStrategy'),
@@ -558,6 +560,7 @@ ENTRIES = (
     ('melder.nexus.rift.codegen_system.validation.strategies.codegen_reflection_policy_strategy', 'CodegenReflectionPolicyStrategy'),
     ('melder.nexus.rift.command_system.capability_command_system', 'CapabilityCommandSystem'),
     ('melder.nexus.rift.command_system.codegen_command_system', 'CodegenCommandSystem'),
+    ('melder.nexus.rift.command_system.command_catalog', 'CommandCatalog'),
     ('melder.nexus.rift.command_system.command_system', 'CommandSystem'),
     ('melder.nexus.rift.command_system.static_command_system', 'StaticCommandSystem'),
     ('melder.nexus.rift.frame_link.frame_link', 'FrameLink'),
@@ -612,6 +615,7 @@ ENTRIES = (
     ('melder.utilities.custom_exceptions.phase_execution_error', 'PhaseExecutionError'),
     ('melder.utilities.custom_exceptions.phase_scheduler_error', 'PhaseSchedulerError'),
     ('melder.utilities.custom_exceptions.phase_timeout_error', 'PhaseTimeoutError'),
+    ('melder.utilities.custom_exceptions.spell_id_collision_error', 'SpellIdCollisionError'),
     ('melder.utilities.custom_exceptions.spell_space_scope_error', 'SpellSpaceScopeError'),
     ('melder.utilities.custom_exceptions.spellbook_validation_error', 'SpellbookValidationError'),
     ('melder.utilities.custom_exceptions.unresolved_input_error', 'UnresolvedInputError'),
@@ -635,9 +639,9 @@ ENTRIES = (
     ('melder.utilities.helpers.general_helpers', 'SpellInputUtils'),
     ('melder.utilities.helpers.id_builder', 'IDBuilder'),
     ('melder.utilities.helpers.init_helpers', 'InitHelpers'),
-    ('melder.utilities.helpers.package', 'Package'),
     ('melder.utilities.helpers.signature_reflection', 'SignatureReflection'),
     ('melder.utilities.helpers.ulid_factory', 'ULID_Factory'),
+    ('melder.utilities.helpers.ulid_factory', '_ThreadMint'),
     ('melder.utilities.interfaces.ichannellogger', 'IChannelLogger'),
     ('melder.utilities.interfaces.icleanable', 'ICleanable'),
     ('melder.utilities.logger.safe_logger', 'SafeLogger'),

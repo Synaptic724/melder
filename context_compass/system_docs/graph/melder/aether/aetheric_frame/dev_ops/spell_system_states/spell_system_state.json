@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py",
- "source_sha256": "1d977178aeb57bfde365ea6ff86efcf8a00e893c81c9266f438518517542273b",
+ "source_sha256": "88bb5affe340e80164112f6b362e638221a80cfef8199baac16d2d79301f4598",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state": {
@@ -53,7 +53,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "e3c3ca3e2e14452159ad87f91c4a8e78def799ac6f87f3510e0035de34b476bd",
+   "span_sha256": "194c6bdbe17b80437496dccbae8cdc7668e79c63c9bf20060dc66eb795e96eab",
    "role": "System-level state for a single spell lineage.",
    "responsibilities": [
     "stores direct topology, structural validity, flags, and latest change reason for one lineage",

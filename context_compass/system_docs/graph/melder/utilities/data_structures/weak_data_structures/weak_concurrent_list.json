@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py",
- "source_sha256": "84e237321d1b2c245cd9b0e29381c0226bb47d99d60e8e52cdb01126c7bd7b99",
+ "source_sha256": "22fbb0f43de29fa82bb8c1c0bc7c0eeea989bf55378570f87bbef22aa0d42d89",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.data_structures.weak_data_structures.weak_concurrent_list": {
@@ -63,7 +63,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9b4890529a50005c779fd59057b08b6b0bf08993d1659a9ca49ad351fd7347d5",
+   "span_sha256": "808b0614af217bba71369031c8c3f989dae8c30d757d3702f2ec53b955ad22a2",
    "role": "Concurrent weak-reference list.",
    "responsibilities": [
     "stores weakly referenced items in a list-like concurrent container"
@@ -72,7 +72,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "9b4890529a50005c779fd59057b08b6b0bf08993d1659a9ca49ad351fd7347d5"
+   "semantics_authored_against": "808b0614af217bba71369031c8c3f989dae8c30d757d3702f2ec53b955ad22a2"
   }
  },
  "edges_out": [
@@ -133,6 +133,7 @@
   "Generic": "typing.Generic",
   "cast": "typing.cast",
   "ClassVar": "typing.ClassVar",
+  "Union": "typing.Union",
   "Iterable": "collections.abc.Iterable",
   "Iterator": "collections.abc.Iterator",
   "_reduce": "functools.reduce",

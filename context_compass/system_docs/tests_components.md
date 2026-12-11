@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-11-08T20:18:11Z
+- Updated: 2026-12-10T01:39:36Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -383,7 +383,8 @@ Responsibilities:
 - Cover repository tooling that is not `melder`: the CI scripts under `.github/scripts/`
   (`github_workflows`), the LLM support bundle builder (`llm_support`) and the
   architecture-docs tool (`architecture_and_design`), whose tree since 2026-11-08 also checks the design
-  pages' lifetime list against the live `Existence` enum.
+  pages' lifetime list against the live `Existence` enum and since 0.2.8323 src/melder's three typing rules
+  (GitHub #357).
 - Exercise direct API and lifecycle/error-path behavior.
 - Reset singleton runtime surfaces around runtime-heavy files, and boot a fresh
   `Aether()` after each reset.
@@ -447,6 +448,14 @@ Protects:
 - a class lookup hidden by a frame (0.2.8281): Phase 4's HIDDEN_PROVIDER refusal, the renderer its texts share,
   and the empty class list's and UnresolvedInputError's texts naming where the class is bound (see
   `### Subcomponent: Spellbook Compiler Unit Cluster` and `### Subcomponent: Utilities Unit Cluster`)
+- the elastic pool's retention as bind options (0.2.8322, GitHub #351): Bind's refusals and normalization, the
+  Spell's properties and manifest, `scan_bind` and `SpellBinder`, and the pool's sizing, stretch, pressure window
+  and decay on a fake clock with its rebind (see `### Subcomponent: Managed Spell Pools Unit Cluster` and
+  `### Subcomponent: Spellbook Runtime And Binding Unit Cluster`); the crystal's record 5.1.0 keys (see
+  `### Subcomponent: Crystallizer Unit Cluster`)
+- `new_ulid()`'s pair encoding, byte for byte the per-character one (0.2.8320, GitHub #355), and its per-thread
+  minting - one `os.urandom` draw per 256 ids, a batch per thread, a fresh batch after a reset or a fork (0.2.8326,
+  GitHub #360; see `### Subcomponent: Utilities Unit Cluster`)
 
 Inputs:
 - local runtime classes and helper fixtures; `MagicMock` collaborators where the
@@ -481,8 +490,13 @@ Concurrency/Threading:
 
 Invariants/Guarantees:
 - unit tests stay close to class/method behavior
-- the densest tier: 555 `test_*.py` modules among 558 `.py` files (recounted 2026-11-09 at 0.2.8301 with the Rift
-  gate thread-tickets module; it read 554 among 557 on 2026-11-08)
+- the densest tier: 567 `test_*.py` modules among 570 `.py` files (recounted 2026-12-06 for 0.2.8325, which added
+  the `spell_id_for` module; 566 among 569 for 0.2.8324, which added the spell-ID collision error's module; 565
+  among 568 for 0.2.8323, which added the source-rules module; 564
+  among 567 for 0.2.8319-0.2.8322, which removed the eight `Pack`/`Package`
+  modules and added six; it read 555 among 558 at 0.2.8301, recounted
+  2026-11-09 with the Rift gate thread-tickets module, and 554 among 557 on 2026-11-08; eleven modules landed
+  between 0.2.8301 and this pass uncounted)
 - CI-script tests never import `melder`; each script is loaded as a standalone module
 
 Failure Modes:
@@ -499,23 +513,25 @@ Extension Points:
 
 Key Files (C1):
 - `tests/unit/melder/aether/conduit/conftest.py`
-- The aether tree carries 225 `test_*.py` modules beneath these (224 before the Rift gate thread-tickets module,
-  2026-11-09); they are the
-  CONTENT of this component rather than its key surfaces, and are counted here
+- The aether tree carries 233 `test_*.py` modules beneath these (recounted 2026-12-06, one of them the elastic
+  retention pool module of 0.2.8322; it read 225 from 2026-11-09, 224 before the Rift gate thread-tickets
+  module); they are the CONTENT of this component rather than its key surfaces, and are counted here
   rather than cited so the core set stays a set an agent can verify.
-- No harness or support module of its own; the 49 test_*.py modules in
+- No harness or support module of its own; the 51 test_*.py modules (recounted 2026-12-06; it read 49) in
   tests/unit/melder/crystallizer/ depend only on the shared surfaces at tests/ and the scoped
   conftests named in `tests_architecture.md`. Paths in this bullet are written
   WITHOUT backticks because they are directories - descriptive, never citations.
-- No harness or support module of its own; the 21 test_*.py modules in
+- No harness or support module of its own; the 23 test_*.py modules (recounted 2026-12-06; it read 21) in
   tests/unit/melder/mutation_research/ depend only on the shared surfaces at tests/ and the scoped
   conftests named in `tests_architecture.md`. Paths in this bullet are written
   WITHOUT backticks because they are directories - descriptive, never citations.
 - `tests/unit/melder/spellbook/spell_compiler/support/compiler_test_support.py`
-- The spellbook tree carries 176 `test_*.py` modules beneath these; they are the
+- The spellbook tree carries 180 `test_*.py` modules beneath these (recounted 2026-12-06: it read 176, and the
+  four elastic retention modules of 0.2.8322 joined); they are the
   CONTENT of this component rather than its key surfaces, and are counted here
   rather than cited so the core set stays a set an agent can verify.
-- No harness or support module of its own; the 56 test_*.py modules in
+- No harness or support module of its own; the 49 test_*.py modules (recounted 2026-12-06: it read 56; the eight
+  `Pack`/`Package` modules left with their module at 0.2.8321 and `test_ulid_factory.py` joined at 0.2.8320) in
   tests/unit/melder/utilities/ depend only on the shared surfaces at tests/ and the scoped
   conftests named in `tests_architecture.md`. Paths in this bullet are written
   WITHOUT backticks because they are directories - descriptive, never citations.
@@ -524,8 +540,8 @@ Key Files (C1):
   cluster and `test_cleaned_enum_contracts_656.py` and `test_cleaned_strenum_657.py` under the Native Enum
   and Cached Terminal State Contracts component (the second since 2026-11-08; it read "in no cluster yet").
 - `tests/unit/github_workflows/conftest.py`
-- The repository-tooling trees carry 13 `test_*.py` modules (github_workflows 10,
-  llm_support 1, architecture_and_design 2), cited in their C2 cluster.
+- The repository-tooling trees carry 14 `test_*.py` modules (github_workflows 10,
+  llm_support 1, architecture_and_design 3), cited in their C2 cluster.
 
 ### Component: Component Test Suite
 Purpose:
@@ -579,6 +595,9 @@ Protects:
   freezing, a target selected while `cleanup_target` ran stays selected, `Nexus.remove_rift` finishes beside an
   agent mid-command, a weak binding's collection event and a `link_frame` refresh, and an attach landing inside the
   removal keeps no budget count (see `### Subcomponent: Aether Component Cluster`)
+- a lesser torn down for good leaving its parent's registry and the id lookup on real roots (0.2.8319, GitHub
+  #354), and an elastic binding's retention settings reaching its live pool through a real dynamic Book (0.2.8322,
+  GitHub #351) (see `### Subcomponent: Aether Component Cluster`)
 
 Inputs:
 - small real runtime slices
@@ -609,9 +628,12 @@ Concurrency/Threading:
 Invariants/Guarantees:
 - tier intent is explicitly documented in `tests/component/INFO.MD`: real core
   objects, stubbed external boundaries, deterministic, contract-level assertions
-- 180 `test_*.py` modules among 182 `.py` files (recounted 2026-11-09 at 0.2.8301 with the Rift gate-drain module;
-  it read 179 among 181 at 0.2.8292, 178 among 180 before, and 177 among 179 before the Rift race module of
-  0.2.8289)
+- 189 `test_*.py` modules among 191 `.py` files (recounted 2026-12-06 for 0.2.8325, which added the two
+  `ensure_bound` modules; 187 among 189 for 0.2.8324, which added the spell-ID collision module; 186 among 188 for
+  0.2.8319-0.2.8322, which added two; it
+  read 180 among 182 at 0.2.8301 with the Rift gate-drain module, and four modules landed between that recount and
+  this pass uncounted; 179 among 181 at 0.2.8292, 178 among 180 before, and 177 among 179 before the Rift race
+  module of 0.2.8289)
 
 Failure Modes:
 - component tests drift into unit-style internals or full integration sprawl
@@ -624,8 +646,9 @@ Extension Points:
 
 Key Files (C1):
 - `tests/component/INFO.MD`
-- No harness or support module of its own; the 86 test_*.py modules in
-  tests/component/melder/aether/ (85 before the Rift gate-drain module, 2026-11-09; 84 before the Rift
+- No harness or support module of its own; the 90 test_*.py modules in
+  tests/component/melder/aether/ (recounted 2026-12-06, with the two component modules of #354 and #351; 86 from
+  2026-11-09, 85 before the Rift gate-drain module; 84 before the Rift
   agents-and-teardown module, 2026-11-08) depend only on the shared surfaces at tests/ and the scoped conftests
   named in `tests_architecture.md`; the module-local thread and lock stand-ins of the three Rift race modules are
   not shared. Paths in this bullet are written
@@ -640,7 +663,7 @@ Key Files (C1):
   WITHOUT backticks because they are directories - descriptive, never citations.
 - `tests/component/melder/spellbook/compiler_test_helpers.py`
 - `tests/component/melder/spellbook/spell_compiler_runtime_test_support.py`
-- The spellbook tree carries 82 `test_*.py` modules beneath these; they are the
+- The spellbook tree carries 84 `test_*.py` modules beneath these (recounted 2026-12-06; it read 82); they are the
   CONTENT of this component rather than its key surfaces, and are counted here
   rather than cited so the core set stays a set an agent can verify.
 - No harness or support module of its own; the 4 test_*.py modules in
@@ -725,8 +748,8 @@ Concurrency/Threading:
 
 Invariants/Guarantees:
 - integration tests use real runtime stacks rather than hand-built shallow mocks
-- 189 `test_*.py` modules among 196 `.py` files (recounted 2026-11-08); the others are benches and the
-  live-sim application
+- 192 `test_*.py` modules among 199 `.py` files (recounted 2026-12-06 for 0.2.8323; 189 among 196 on
+  2026-11-08, three modules landed since uncounted); the others are benches and the live-sim application
 
 Failure Modes:
 - expensive or flaky runtime setup if singleton/reset discipline drifts
@@ -1141,6 +1164,8 @@ Purpose:
 Contract/Interface:
 - namespace/event/memory doubles for codegen tests plus helper functions that
   drive compiler phases through the supported compiler-system surfaces
+- `DetachedRiftProjectionOwner`, the Rift double, carries a frozen default `RiftConfiguration` as a live Rift does,
+  because the namespace builder reads the room's output-capture settings from it (GitHub #337, 2026-11-21)
 Key Files (C1):
 - `tests/_codegen_system_support.py`
 - `tests/component/melder/spellbook/compiler_test_helpers.py`
@@ -1271,6 +1296,8 @@ Protects:
   with its key and restore files each row under it, the target's shelf dropped undisposed first; a row with no
   key restores under the bare spell_id, and a key without ':' is its own shelf; the shelves outlive `clear_all`
   and the pool reset and go with cleanup; eight threads filing keys at once leave each key on its shelf once
+- a slot given back undisposed (0.2.8316-0.2.8327, #330): `test_creations_forget_slot.py` is removed with
+  `Creations.forget_slot` at 0.2.8328 (#362)
 - `Nexus.remove_rift`'s order (`test_nexus_orchestration_and_lifecycle.py`, 18 tests, catalogued 2026-11-08 for its
   `test_nexus_remove_rift_decrements_ref_counts_before_frame_cleanup`, changed for 0.2.8291; the other 17 were not
   read by that pass): over a fake Rift whose `_mark_cleaned_for_removal` records the mark and hands back two frames
@@ -1292,8 +1319,59 @@ Protects:
   once, so the controller totals 2 where they read 3), and the drain tests hold their ticket on another thread,
   since a drain never waits for the caller's own - the timeout test expects `RiftGateDrainTimeoutError`, still a
   RuntimeError with the old message, with `threads_inside` 1
+- codegen validation's binding forms (GitHub #337, 0.2.8311), in `test_codegen_validation_strategy_unit_matrix.py`:
+  name resolution accepts a load of a name bound by `except ... as` (also inside a function and with `except*`), each
+  match capture (`case n`, `int() as n`, `[first, *rest]`, `{**rest}`) and PEP 695 type parameters (`TypeVar`,
+  `ParamSpec`, `TypeVarTuple`, a generic class) - 11 cases, failing first on 0.2.8310 - and still refuses, with the
+  exact message, a name nothing binds beside them, wildcards (`case _`, `[*_]`) included (5 cases)
+- room code's captured output (GitHub #337, 0.2.8312): `test_codegen_output_capture_unit.py` (13 tests, 19 cases) pins
+  `CodegenOutputCapture` - the builtin's `sep`/`end`/None semantics and TypeError text, an explicit `file` written
+  through, the limit's exact boundary and truncation line, every later print counted, a refused limit (0, -1, bool,
+  float), 8 threads x 200 prints losing nothing with the GIL off, idempotent cleanup - plus
+  `CodegenExecutionResult.output` and its payload key and `CodegenNamespace.get_output` and its cleanup cascade;
+  `test_rift_configuration.py` adds the room settings: defaults (capture on, 65,536), the chained setters, a limit
+  refused when 0, negative, a bool, a string or a float, a non-bool switch refused, both refused once frozen.
+  `test_nexus.py`'s detached Rift double carries a frozen default `RiftConfiguration`, as a live Rift does
+- the room command line's reading rules (GitHub #339, 0.2.8314): `test_command_catalog_unit.py` (24 tests, 69
+  cases) pins `CommandCatalog` on stand-in commands - the signature text as the source spells it, and a typing-only
+  annotation read without being evaluated; the summary; the description, the text before `Args:`, before the first
+  `Returns:`, `Raises:` or `Yields:`, or the whole docstring without one (4 cases); a command with no docstring; the
+  `Args:` entries in their three forms and for `*args` and `**kwargs`; a property described by its entry, else its
+  annotation text; the argument rows; the bind check's missing and unknown names (6 cases), `**kwargs` taking unknown
+  names, `*args` never missing, and a positional-only parameter given by name both unknown and missing; the
+  TypeError for arguments that are not a mapping with string keys (3 cases); both refusals and their messages (1 and
+  4 cases); the summary row, the help and the tool definition's exact keys; and every JSON Schema mapping row (33
+  cases), with `required` and `additionalProperties`
+- where room code failed (GitHub #339, 0.2.8315): `test_codegen_run_location_unit.py` (14 tests, 20 cases) pins the
+  run file name's round trip and its refusal of an empty id, five other file names that carry no run id (5 cases),
+  the compiler naming the code object after its run, the executor locating a failure in its own run, inside a
+  function an earlier run defined and at the room line that called library code, without text when the run's source
+  is not kept or lacks the line, and adding no location to a success; `runtime_failed`'s location keys, each added
+  only when set (3 cases); `run_id` on every payload (None for a result built without a transaction); and
+  `CodegenSystem` keeping the sources of accepted runs only - a run that raised included, a refused one not - with
+  cleanup clearing and deleting them, a second cleanup a no-op
+- every room's command list (GitHub #339): `test_nexus.py`'s
+  `test_every_room_command_list_ends_with_the_two_help_commands` (4 cases: the base, static, capability and codegen
+  rooms) pins the list ending with `describe_commands` and `describe_command` once each, without `run_command` or
+  `tool_definitions`, and `describe_commands()` covering exactly it. The codegen list pin gains the two help
+  commands; the execute payload pins in `test_nexus.py`, `test_codegen_support_object_unit_matrix.py`,
+  `test_codegen_output_capture_unit.py` and `test_codegen_system_unit_matrix.py` gain `run_id`; and
+  `test_codegen_namespace_runtime_unit_matrix.py` hands the executor the run's kept source, as the engine does
+- the spell-id registry (0.2.8327, GitHub #361; `test_spell_id_registry.py`, 5 tests, written failing first): a claim
+  records a new owner and names the holder afterwards, the holder included; a release removes only the holder's own
+  entry and repeats harmlessly; a move hands the entry on and refuses a source that does not hold it; cleanup empties
+  the registry, makes a release a no-op and refuses a claim; and sixteen threads claiming one spell_id leave exactly
+  one owner. `test_aether.py` and `test_aetheric_frame.py` read the registry where they read the retired frame links,
+  sweeps and conjure preflight, and `test_aetheric_frame_cleanup_race.py`, which raced those reads against a frame's
+  cleanup, is deleted with them
 Key Files (C1):
 - `tests/unit/melder/aether/test_nexus.py`
+- `tests/unit/melder/aether/test_spell_id_registry.py` (the spell-id registry, 0.2.8327)
+- `tests/unit/melder/aether/test_codegen_validation_strategy_unit_matrix.py` (binding forms, GitHub #337)
+- `tests/unit/melder/aether/test_codegen_output_capture_unit.py` (captured output, GitHub #337, 2026-11-21)
+- `tests/unit/melder/aether/test_rift_configuration.py` (room output settings, GitHub #337)
+- `tests/unit/melder/aether/test_command_catalog_unit.py` (the command line's reading rules, GitHub #339, 2026-11-22)
+- `tests/unit/melder/aether/test_codegen_run_location_unit.py` (where room code failed, GitHub #339, 2026-11-22)
 - `tests/unit/melder/aether/test_conduit_cloud.py` (callback lock boundaries and admission retry, 2026-10-19)
 - `tests/unit/melder/aether/test_root_configuration_value_snapshots.py` (root configuration snapshots, 2026-09-30)
 - `tests/unit/melder/aether/test_configuration_read_accessors.py` (configuration read accessors, 2026-09-29)
@@ -1355,10 +1433,34 @@ Protects:
   dirty worklist; `register_index` keeps the recorded key when given none and replaces it when given one, and
   `unregister_index` and cleanup drop it; `mark_contract_dependents_dirty` walks on from the consumers it marks
   and returns only them; and a walk on a cleaned registry raises the use-after-clean RuntimeError
+- the late-bind marks (0.2.8316, #330; `test_spell_system_states_late_bind_marks.py`, 10 tests, 12 cases, a real
+  registry): a late bind flags its state `late_bind_in_progress` and publishes spell id -> binding thread; a
+  registration without a thread id marks nothing and leaves an open mark as it is; the published map is replaced,
+  never mutated; clearing one mark leaves the others and no validity changes; clearing unknown or unmarked ids
+  does not replace the map; `unregister_index` drops the mark; a thread id that is not an int (a bool included)
+  is refused before anything registers; a cleaned registry refuses the read and the clear; sixteen concurrent
+  late binds each publish their own thread
+- a bind's commit compiles nothing (0.2.8328, #362; `test_change_control_manager_bind_commit_compiles_nothing.py`,
+  6 tests, a Spellbook double; written failing first - 3 failed on 0.2.8327, 3 guards passed): the structural
+  validator runs no phases for a bind and refuses no spell compiled broken, a notch still compiles a never-compiled
+  member, a bind refused by a caller-installed structural validator propagates unchanged with no note (with a Book
+  or none), and an aborted bind request ends cleanly. It replaces `test_change_control_manager_refused_bind_unwind.py`
+  (0.2.8316-0.2.8327), removed with the undo
+- the Book-flag refresh (0.2.8316, #330; `test_risk_manager_refresh_spellbook_flag.py`, 4 tests, 5 cases, a real
+  registry): it writes once the flag the risk sets call for, True or False, and changes no risk set; an empty id
+  or an unregistered conduit writes nothing; a cleaned manager refuses
+- late claims arbitrate (0.2.8327, GitHub #361; two tests in `test_embargo_manager.py`, written failing first): an
+  extension into a key another request holds raises RuntimeError naming the key and its holder and records none of
+  the new keys, and the request's own keys and free keys are accepted
 Key Files (C1):
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_non_resolvable.py` (2026-10-16)
+- `tests/unit/melder/aether/dev_ops/change_control_manager/test_embargo_manager.py` (extension arbitration, 0.2.8327)
 - `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_non_resolvable.py` (2026-10-16)
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependent_walk.py` (2026-10-16)
+- `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_late_bind_marks.py` (2026-11-23)
+- `tests/unit/melder/aether/dev_ops/change_control_manager/test_change_control_manager_bind_commit_compiles_nothing.py`
+  (2026-12-10)
+- `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_refresh_spellbook_flag.py` (2026-11-23)
 
 ### Subcomponent: Managed Spell Pools Unit Cluster
 Parent Component: Unit Test Suite
@@ -1415,10 +1517,23 @@ Protects:
   pools the stamps composed; stamped parked members of every existence are re-stamped and rolled back; a
   raising stamp is still rolled back; a failed move puts the rows back before the stamps; a version staged
   before conjure moves unstamped, as before (stamping such versions is an open owner decision)
-- the Conduit bind facade forwarding the four managed options, None when the caller leaves them out
-  (`test_conduit_facade.py`)
+- the Conduit bind facade forwarding the managed options - the four, and since 0.2.8322 the five elastic
+  retention settings - None when the caller leaves them out (`test_conduit_facade.py`)
+- the elastic retention settings (0.2.8322, GitHub #351; `test_managed_spell_quantity_elastic_retention.py`, 19
+  tests, 26 cases, every timing case on a fake clock): unset settings keep the defaults (baseline min(20, limit),
+  no headroom, 1800 s, 10% per 600 s) and a set one replaces its own default alone; a baseline at the limit is a
+  fixed-capacity pool whatever the timing; stretch headroom raises the target while a burst returns, a zero settle
+  time keeps no burst and returns inside the settle window keep it; decay follows the bound percent and interval,
+  missed steps apply together with one step trimmed per return, a zero baseline lets a settled pool drain and a
+  zero percent still decays one object per step; a rebind with new settings re-sizes the band and destroys nothing,
+  stretches with the new headroom while the old miss still counts, keeps a stretched target when the settings are
+  equal, restarts the target at the baseline when any one setting differs, fixes the band on a move to
+  limited_quantity (the timing back to the defaults) and sizes a move to elastic like a fresh pool. The Spell
+  doubles of the seven managed modules above (`_SpellStub`, the meld doors' stub) carry the five settings as None
+  since 0.2.8322, so they still stand for a Spell the pool reads
 Key Files (C1):
 - `tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity.py` (the pool, 2026-10-15)
+- `tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_elastic_retention.py` (2026-12-06)
 - `tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_multithreaded.py` (2026-10-15)
 - `tests/unit/melder/aether/conduit/creations/test_creations_managed_quantities.py` (the store, 2026-10-15)
 - `tests/unit/melder/aether/conduit/creations/test_creations_discard_managed_quantity.py` (2026-10-15)
@@ -1478,13 +1593,19 @@ Protects:
 - managed options in the record (0.2.8242): a managed crystal records the mode's name, the limit, the timeout
   and the reset names in order; other crystals carry none of the four keys; a payload's options replay as bind
   keywords (none from a 4.1 record or another existence); RecordVersion 4.2.0 still read 4.1 records,
-  and 5.0.0 refuses every 4.x record (0.2.8273)
+  and 5.0.0 refuses every 4.x record (0.2.8273). Since record 5.1.0 (0.2.8322, GitHub #351; three more tests, 11
+  in `test_spell_crystal_managed_options.py`): an elastic crystal writes only the retention settings its binding
+  set, a queue crystal none of the five, `managed_spell_options` returns all nine (an unset one None), and the
+  replay passes a recorded setting under its bind name and None for one the payload lacks; the version test reads
+  5.1.0 and still reads 5.0.0 and 5.0.1 records
 - the binding hash in the record (0.2.8258; `test_spell_crystal_binding_hash.py`, 3 tests): a crystal
   records its spell's `binding_hash`, two bindings of one spell_id record two binding hashes, and a cleaned
-  crystal refuses the read; RecordVersion was 4.3.0 then (5.0.0 since 0.2.8273, 5.0.1 since 0.2.8302)
+  crystal refuses the read; RecordVersion was 4.3.0 then (5.0.0 since 0.2.8273, 5.0.1 since 0.2.8302, 5.1.0
+  since 0.2.8322)
 - every record older than 5.0.0 refused (0.2.8273; `test_record_version_and_json_contract.py`, 11 tests, 13
-  cases): `RecordVersion.stamp` writes the current version (5.0.1 since 0.2.8302, a patch noting the custody
-  change of #327) and the read gate passes the current major at any minor, refuses a
+  cases): `RecordVersion.stamp` writes the current version (5.1.0 since 0.2.8322, the minor of #351's retention
+  keys; 5.0.1 from 0.2.8302, a patch noting the custody change of #327) and the read gate passes the current major
+  at any minor, refuses a
   newer major with the upgrade instruction and refuses a pre-versioning record, 0.9.0 and 4.3.0 - a record of an
   older major cannot promise that every version of an index is bound the way its first version was - naming the
   record, the reason and the remedy, to record the world again; `test_spell_crystal_managed_options.py` refuses
@@ -1504,7 +1625,7 @@ Key Files (C1):
 - `tests/unit/melder/crystallizer/crystal_analysis/test_custody_boundary_characterization.py` (2026-10-10)
 - `tests/unit/melder/crystallizer/crystal_analysis/test_crystal_analyzer_pass_dedup.py` (#327, 2026-11-16)
 - `tests/unit/melder/crystallizer/crystal_analysis/test_module_answer_cache.py` (#331, 2026-11-17)
-- `tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py` (record 4.2.0, 2026-10-15)
+- `tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py` (record 4.2.0, 2026-10-15; 5.1.0, 2026-12-06)
 - `tests/unit/melder/crystallizer/test_spell_crystal_binding_hash.py` (record 4.3.0, 2026-10-18)
 - `tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py` (record 5.0.0, 2026-10-25)
 - `tests/unit/melder/crystallizer/test_crystallizer_gates.py` (the record's gates; catalogued 2026-11-08)
@@ -1557,7 +1678,8 @@ Protects:
   flag is pinned in the aether tree's `test_meld.py`: a spell that is neither an existing creation nor its
   Phase 5 root runs the full target pass and must read resolution-valid; a failed pass re-flags and re-raises
 - scan_bind option parity (0.2.8228): the new options' defaults and storage (resolvable kept as given,
-  disposal names and metadata snapshotted at decoration, bare strings and the 24 reserved keys refused, the
+  disposal names and metadata snapshotted at decoration, bare strings and the reserved keys refused (24 then; 33
+  since 0.2.8322, with the four managed options and the five elastic retention settings), the
   reserved set checked against the bind chain's signatures), the immutable declaration, scanned
   registrations matching direct binds (native policy, Book disposal order under both priorities, Protocol
   definitions, Bind's refusals) and discovery - undecorated subclasses, instances of a decorated class,
@@ -1640,7 +1762,10 @@ Protects:
   decorator and the function it wraps and a dataclass default factory, and leaves out a class a
   class-level value names and a module-level helper a method calls; `test_binding_manifest.py` (7 tests,
   20 cases) moves the binding hash with every manifest field and the disposal order, writes equal
-  settings alike and pins the hash's SHA256 input and `describe()`
+  settings alike and pins the hash's SHA256 input and `describe()`; since 0.2.8322 (GitHub #351; 10 tests, 27
+  cases) it also pins that an unset retention setting stays out of the hashed text, so an unset binding keeps the
+  twelve-field hash, that any set one - a zero included - moves it, that `describe()` gives the seventeen fields
+  (an unset setting None) and that the two retention windows hash an int like the same float
 - an index keeps its first binding (0.2.8273; `test_spell_index_binding_signature.py`, 5 tests, 11 cases):
   `SpellIndex.signature_of` gives the spellframe's kind (none, category, contract) and the address `Spell._key`
   normalizes to; `for_binding` records that signature with its first member selected; `check_admits` admits a
@@ -1656,6 +1781,24 @@ Protects:
   cache is staged again - one save per staging, not one per meld; the explicit save returns True when written
   and False when refused, through `Spell.emit_cache_file()` too; the conjure-end save leaves the flag cleared
   and logs no error of its own
+- the elastic retention settings at the binding seams (0.2.8322, GitHub #351): `test_bind_elastic_retention_options.py`
+  (16 tests, 78 cases, over stub Spell, examiner and Book) - an elastic binding hands the Spell five Nones when it
+  sets none and its settings normalized when it does (ints as ints, seconds as floats), each one independent; the
+  range boundaries bind; the baseline is bounded by the default limit 256 too; a setting is refused outside
+  `elastic` (several named in one message), on another existence, as a bool or a string, as a float where an int
+  is expected, out of its range (a baseline above the limit naming the limit), a settle time negative or not finite
+  and a decay interval not finite and positive - each before a Spell is built; and every variant gets the class's
+  one spell_id. `test_spell_elastic_retention_options.py` (6 tests, 14 cases): the five read-only properties, None
+  when unset, never in `metadata`, in the binding manifest (a set one moves the hash), refusing a cleaned Spell.
+  `test_scan_bind_elastic_retention_options.py` (8 tests, 12 cases): a declaration stores them as given, the five
+  names are reserved metadata keys, the repr names them, a scan replays them into `Spellbook.bind` (None when
+  undeclared), a real Book scans an elastic class with them normalized, and Bind refuses a scanned setting on a
+  limited_quantity declaration at scan time. `test_spellbinder_elastic_retention_options.py` (5 tests):
+  `as_managed_spell_quantity` stages them under their bind names, None when unset, the next registration inherits
+  none, the bind passthrough carries them, and a cleaned binder refuses
+- the Book's digest id (0.2.8325, GitHub #358): `test_bind_spell_id_for.py` (2 tests, 4 cases, over a stub Book) -
+  `Bind.spell_id_for` gives the inspector's id for a class, a function and an existing object, the first time and
+  again from the memo, and a cleaned Bind refuses with the cleaned RuntimeError
 Key Files (C1):
 - `tests/unit/melder/spellbook/test_spellbook.py`
 - `tests/unit/melder/spellbook/test_spell.py`
@@ -1685,6 +1828,11 @@ Key Files (C1):
 - `tests/unit/melder/spellbook/bind/test_binding_manifest.py` (the binding hash, 2026-10-18)
 - `tests/unit/melder/spellbook/bind/test_spell_index_binding_signature.py` (an index's binding, 2026-10-25)
 - `tests/unit/melder/spellbook/test_spell_store_key.py` (the store key, 2026-10-25)
+- `tests/unit/melder/spellbook/bind/test_bind_elastic_retention_options.py` (elastic retention, 2026-12-06)
+- `tests/unit/melder/spellbook/test_spell_elastic_retention_options.py` (2026-12-06)
+- `tests/unit/melder/spellbook/test_scan_bind_elastic_retention_options.py` (2026-12-06)
+- `tests/unit/melder/spellbook/test_spellbinder_elastic_retention_options.py` (2026-12-06)
+- `tests/unit/melder/spellbook/bind/test_bind_spell_id_for.py` (0.2.8325)
 
 ### Subcomponent: Spellbook Compiler Unit Cluster
 Parent Component: Unit Test Suite
@@ -1826,6 +1974,10 @@ Protects:
 - the system-documents builder transcribing the source index rather than
   re-deriving ranges, refusing an index without its proof, and catching a one-byte
   edit by digest
+- the owner's removal of `Package` (0.2.8321, GitHub #353): `test_package_left_melder_by_owner_ruling`, which
+  pinned `Package` as parked pending that decision until then (`test_package_stays_pending_by_owner_ruling`),
+  fails when any harvested key - pending, marked or exempt - names `melder.utilities.helpers.package`, so a stale
+  manifest entry or a restored module is caught
 Key Files (C1):
 - `tests/unit/melder/build_assets/test_build_asset_runner.py`
 - `tests/unit/melder/build_assets/test_system_documents_builder.py`
@@ -1880,6 +2032,25 @@ Protects:
   contract lookup) give no hidden candidate; a second missing input is still listed; a stale plan still raises
   RuntimeError; a parameter whose default is a SpellMap is named by that SpellMap as written, with no class-lookup
   search (0.2.8303, #329)
+- `new_ulid()`'s encoding and per-thread minting (0.2.8320, GitHub #355; 0.2.8326, GitHub #360;
+  `test_ulid_factory.py`, 13 tests): with the clock and `os.urandom` pinned and the thread's minting state dropped
+  first (the `pin` fixture), the id equals the per-character reference encoding of the clock's low 48 bits above the
+  low 5 bits of 16 random bytes, for 2,000 seeded samples and the timestamp's extremes, a clock before 1970 and one
+  past 48 bits of milliseconds included (both wrap to the low 48 bits); the all-zero value is 26 zeros and the
+  largest is '7' and 25 'Z'; the decoders read back the timestamp and the random bits; a batch drawn from every byte
+  value gives each of the 32 characters exactly 128 times; 1,000 ids on one thread ask `os.urandom` four times, for
+  4,096 bytes each; four threads alive at once each draw their own batch; `_forget_thread_mint` (the fork hook)
+  makes the next mint draw a fresh batch; a forked child never hands out its parent's next suffix (where `os.fork`
+  exists; skipped on Windows); ids follow the clock into a new millisecond and back; a failed draw propagates its
+  OSError and the next call draws again; unpatched output is 26 encode-alphabet characters, starts 0-7 and sorts by
+  time; sixteen threads minting 4,000 ids each get 64,000 valid, distinct ids; `ULID_Factory.new_ulid` is the module
+  function. The fixture drops the state again after each pinned test, so no later test on that thread mints from a
+  pinned batch. Through 0.2.8325 the file held 6 tests of the pair encoding alone (10 random bytes read as one
+  number, eight threads of 2,000 ids). The eight `Pack`/`Package` modules of tests/unit/melder/utilities/helpers/
+  left with their module (0.2.8321, GitHub #353); none of them was catalogued here
+- the duplicate spell-ID guard's typed error (0.2.8324, GitHub #356; `test_spell_id_collision_error.py`, 5 tests): a
+  `RuntimeError` subclass carrying the colliding `spell_id`; `already_registered` writes the guard's text through
+  0.2.8323 byte for byte; construction is keyword-only; the package root exports it and `__all__` lists it
 Key Files (C1):
 - `tests/unit/melder/utilities/synchronization/test_creation_gate.py`
 - `tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py`
@@ -1893,8 +2064,11 @@ Key Files (C1):
 - `tests/unit/melder/utilities/general_base/test_cleanable_cleanup_contexts.py`
 - `tests/unit/melder/utilities/custom_exceptions/test_managed_spell_exhausted_error.py` (2026-10-15)
 - `tests/unit/melder/utilities/custom_exceptions/test_spellbook_validation_error_preface.py` (2026-10-19)
+- `tests/unit/melder/utilities/custom_exceptions/test_spell_id_collision_error.py` (0.2.8324)
 - `tests/unit/melder/utilities/test_caching_system_refused_save.py` (refused saves, 2026-10-24)
 - `tests/unit/melder/utilities/custom_exceptions/test_unresolved_input_error.py` (hidden candidates, 2026-11-07)
+- `tests/unit/melder/utilities/helpers/test_ulid_factory.py` (the pair encoding, 2026-12-06; per-thread minting,
+  2026-12-09)
 
 ### Subcomponent: Repository Tooling Unit Cluster
 Parent Component: Unit Test Suite
@@ -1945,6 +2119,11 @@ Protects:
   (the bare name would pass vacuously for `unique` and `many`), iterating the live enum, so a member added later
   fails here until both pages describe it; it proves a page names a member, not that it describes it
   correctly, and checks no drawing
+- src/melder's typing rules (0.2.8323; `test_source_follows_the_code_rules.py`, 7 tests; GitHub #357): every
+  annotation of a parameter, a return or an annotated assignment, quoted or not, spells a union with
+  `Optional`/`Union`, no comment holds `type: ignore` and no module imports `annotations` from `__future__`, read with
+  `ast` and `tokenize`, nothing imported; four tests first show each detector flags a crafted violation and passes
+  clean code, so a broken detector cannot pass the tree vacuously
 Key Files (C1):
 - `tests/unit/github_workflows/conftest.py`
 - `tests/unit/github_workflows/test_ci_policy.py`
@@ -1960,6 +2139,7 @@ Key Files (C1):
 - `tests/unit/llm_support/test_builder.py`
 - `tests/unit/architecture_and_design/test_architecture_docs_tool.py`
 - `tests/unit/architecture_and_design/test_lifetime_pages_name_every_existence_member.py` (2026-11-08)
+- `tests/unit/architecture_and_design/test_source_follows_the_code_rules.py` (0.2.8323)
 
 ### Subcomponent: Aether Component Cluster
 Parent Component: Component Test Suite
@@ -2010,6 +2190,14 @@ Protects:
   and four threads melding while 40 notches flip the lineage never build the definition (a lookup that lands
   inside a notch's swap may raise the pre-existing KeyError, which the test accepts). Every flag check asserts
   that the registry's published set agrees with the lineage's flag
+- a meld by SpellIndex id (0.2.8317, #346; `test_conduit_component_meld_by_spell_index_id.py`, 17 tests, 23 cases):
+  `Conduit.meld`, `SpellSpace.meld` and `managed_spell_meld` with `spell_index_id=` build what the index's selected
+  spell_id builds, automatic and dynamic, and follow a notch there and back (a version's own object comes back); a
+  borrower melds the lender's index by its id (the lender builds the notched version first - C9 of #209); each door
+  refuses another selector (five) and a non-str id, and an unknown id and an index holding only parked versions
+  raise KeyErrors naming them; a meld of a parked spell_id, own or borrowed, names its index while an unknown one
+  keeps its text; and the Book's index-id map equals `_spells`' key ids after a late bind, `cleanup_spell`, a
+  refused late bind, the two index moves, a transfer and teardown.
 - purge and the live-creation probes by spell_id (0.2.8269;
   `test_conduit_component_probe_and_purge_reach_every_version.py`, 24 tests, 37 cases): a version a notch parked is
   probed and purged by its spell_id in the store its existence selects - `unique`, `many`, `unique_per_conduit`,
@@ -2063,8 +2251,18 @@ Protects:
   its twin at its bind (A2, A3, A5, A8, A9, I2, G2, G3), `list[English]` gathers nothing (B2, B3, C4) and F2's
   definition stays the only match, while the frame's own consumer wakes; a notch of the framed index to another
   class releases the refused consumer into an unresolved input, the notch back refuses it again and a
-  same-named version keeps it refused (C1, C2); a borrowed English is named by its address as an owned one is.
+  same-named version keeps it refused (C1, C2; since 0.2.8316 the consumer's late bind beside English is refused
+  and undone, #330, so C1 and C2 bind it while French is active and refuse it at the notch back before the notch
+  away releases it); a borrowed English is named by its address as an owned one is.
   Preconditions raise RuntimeError through `_given`, never AssertionError
+- another thread's meld inside an open late-bind window is refused (0.2.8316, #330;
+  `test_conduit_component_meld_refuses_open_late_bind.py`, 4 tests, each in a fresh Aether; the second thread is
+  started and joined inside the window with a bound; written failing first - 3 failed and the binding thread's own
+  meld passed on 0.2.8315): its meld of the late-bound spell raises MeldExecutionError naming the spell and
+  builds after the commit; its meld of a consumer whose recompiled plan reaches the spell (`list[Greeter]`) is
+  refused the same way and builds with every greeter after the commit; it is refused also after the binding
+  thread melded the spell inside the window (the Book flag's pin; with the pin removed, only this test fails); the
+  binding thread's own meld builds
 - the mediator plane as a real slice (`test_aetheric_mediator_component.py`, 15 tests; two assertions follow the
   0.2.8277 values since 2026-11-08): the plane imports nothing from `melder.aether` outside itself and only
   `melder.utilities.general_base.cleanable` from the rest of Melder, read by `ast`; no plain `Lock` in its source
@@ -2121,7 +2319,8 @@ Protects:
   R4's residual drives the attach through the untagged `Rift._create_frame_link`, since a removal now waits for
   the public door; and a new test pins the public door: an attach through `create_frame_link` holds off a removal
   started inside it, publishes, refreshes and returns, and only then is the Rift torn down and the frame's budget
-  count given back
+  count given back. Since GitHub #339 (0.2.8315) the `execute_codegen` test takes the payload's `run_id` out - a
+  non-empty string - before pinning the rest of the payload exactly
 - the Rift gate (0.2.8301, GitHub #274, step 3; `test_rift_component_gate_drains_before_teardown.py`, 13 tests, 23
   cases; `_build_world` builds an enabled Nexus whose drains are bounded by the timeout a test installs, and one
   capability Rift attached to a dynamic `default` frame): `Nexus.remove_rift` waits for an agent inside a
@@ -2135,6 +2334,32 @@ Protects:
   command passes its own gate - for a nested command or viewer read - while an ACL refresh drains it and while a
   removal closes it; and an ACL refresh does not swap a projection under a paused viewer read (V1). Docstrings
   name each symptom of the code before the gate (see `### Flow: Rift Gate Drain Handshakes`)
+- a lesser torn down for good leaves its parent's registry (0.2.8319, GitHub #354;
+  `test_conduit_component_hard_retired_lesser_leaves_id_lookup.py`, 6 tests, 8 cases, each in a fresh Aether;
+  written failing first on 0.2.8318): after `permanent_cleanup()` the lesser is cleaned, gone from its root's
+  `_lesser_conduits` and refused by `Aether.get_conduit_by_id` with the not-found ValueError naming it, automatic
+  and dynamic, while a sibling and the root are still found; a lesser returned with `cleanup()` is not found
+  either (the control); a hard-retired grandchild leaves its lesser parent, which stays attached and found; five
+  retirements leave the root's registry empty; `Conduit.cleanup_lesser_conduits()` cleans every child while each
+  detaches itself; and a root's teardown still cleans every attached lesser, a nested one included
+- an elastic binding's retention through a real dynamic Book (0.2.8322, GitHub #351;
+  `test_conduit_component_managed_elastic_retention.py`, 6 tests, each in a fresh Aether): the five bound settings
+  reach the Spell normalized and size the pool the root's store composes, the limit as its ceiling; baseline 1 and
+  a settle time of 0 dispose three of a burst of four on release, where the defaults keep all four; `cleanup_spell`
+  and `bind` with other settings keep the spell_id and the same pool, re-size it and destroy nothing;
+  `bind_inactive` stages a version with its own settings and pool, which a notch makes the one melds lease from;
+  and a baseline on a limited_quantity binding is refused with nothing registered
+- the Conduit's two doors to the registration question (0.2.8325, GitHub #358;
+  `test_conduit_component_ensure_bound_facade.py`, 5 tests, each in a fresh Aether): the root conduit binds once and
+  then reports the target registered, and finds one its Spellbook bound before conjure; a lesser refuses
+  `ensure_bound` ("Only normal conduits can bind spells.") and answers `check_if_bound` from the Book it shares; a
+  posture that refuses transactions after conjure refuses `ensure_bound` before it answers; a cleaned conduit refuses
+  both
+- the spell-id regime across frames (`test_aether_component_process_wide_spell_id_regime.py`, 5 tests): an
+  unconfigured Aether and the process-wide regime refuse a second Book of another frame binding one class at its bind
+  (since 0.2.8327, GitHub #361; until then at its conjure), per-frame ids give each frame its own singleton, one frame
+  binds, conjures and melds as before, and of eight Books racing to bind one class on frames of their own exactly one
+  registers - a strict xfail pinning the racing conjures until 0.2.8327
 Key Files (C1):
 - `tests/component/melder/aether/test_frame_descriptor_manager_component.py`
 - `tests/component/melder/aether/test_frame_acl_component.py`
@@ -2155,6 +2380,8 @@ Key Files (C1):
 - `tests/component/melder/aether/conduit/test_conduit_component_refused_cache_save_does_not_fail_meld.py` (2026-10-24)
 - `tests/component/melder/aether/conduit/test_conduit_component_waiting_consumer_wakes_for_its_provider.py`
   (the S1 matrix, 2026-11-07)
+- `tests/component/melder/aether/conduit/test_conduit_component_meld_refuses_open_late_bind.py` (2026-11-23)
+- `tests/component/melder/aether/conduit/test_conduit_component_meld_by_spell_index_id.py` (2026-11-28)
 - `tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_component.py` (catalogued 2026-11-08)
 - `tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_concurrency_component.py`
   (catalogued 2026-11-08)
@@ -2164,6 +2391,11 @@ Key Files (C1):
 - `tests/component/melder/aether/test_rift_component_concurrent_attach_and_refresh.py` (GitHub #274, 2026-11-08)
 - `tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py` (GitHub #274, 2026-11-08)
 - `tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py` (GitHub #274 step 3, 2026-11-09)
+- `tests/component/melder/aether/conduit/test_conduit_component_hard_retired_lesser_leaves_id_lookup.py` (#354,
+  2026-12-06)
+- `tests/component/melder/aether/conduit/test_conduit_component_managed_elastic_retention.py` (#351, 2026-12-06)
+- `tests/component/melder/aether/conduit/test_conduit_component_ensure_bound_facade.py` (#358, 0.2.8325)
+- `tests/component/melder/aether/test_aether_component_process_wide_spell_id_regime.py` (bind-time refusal, 0.2.8327)
 
 ### Subcomponent: Crystallizer Component Cluster
 Parent Component: Component Test Suite
@@ -2259,6 +2491,64 @@ Protects:
   naming both indexes and stays parked, selected by its own index; after each refusal the index still selects
   its active version, which holds the frame's address claim and serves a meld by address; a control notch to a
   version staged on the index still moves it
+- a late bind whose compile fails stays bound and broken (0.2.8328, #362;
+  `test_spellbook_component_failed_late_bind_stays_bound.py`, 11 tests, each in a fresh Aether with its own dynamic
+  frame; the refusals are HIDDEN_PROVIDER - `ServiceBuilder` bound after conjure only under a spellframe - and
+  SELF_DEPENDENCY; written failing first - 8 failed on 0.2.8327, 3 guards passed): the failed bind keeps the spell
+  registered, its error's first line says it is bound but broken before the report, and its meld raises; a retry
+  collides and `ensure_bound` answers it found; `cleanup_spell` and a corrected bind succeed, and so does fixing the
+  cause with no rebind; a bind block keeps its good spell and names only the broken one; a spell compiled broken in
+  its window is reported and stays; another thread's meld is refused while the compile runs and meets the verdict
+  after it; a passing late bind melds; an in-window abort compiles nothing; a consumer of the broken spell is
+  refused with SpellbookValidationError. It replaces `test_spellbook_component_failed_late_bind_is_undone.py`
+  (0.2.8316-0.2.8327), removed with the undo
+- one route retires a spell (0.2.8318, #343, items C1-C3 of #209; `test_spellbook_component_spell_cleanup_route.py`,
+  21 tests, 35 cases, each in a fresh Aether): after a Book's last spell is retired - through each of the three ways
+  in (`Conduit.cleanup_spell`, `Spellbook.cleanup_spell`, a direct `Spell.cleanup()`) for the same frame's check -
+  the spell it binds next is refused as a duplicate to another Book of its frame and to a Book of another frame under
+  process-wide spell ids, the emptied Book is refused a spell an unconjured Book holds (until 0.2.8327 that Book's
+  conjure was refused instead), and a torn-down root leaves no frame entry, emptied or never bound (C1); retiring an
+  index's last version by each way in, a post-conjure `bind_inactive`, an index move that empties its source and the
+  disposal of a lone parked version leave no creation gate behind (C2); a staged, a
+  merged and a split version notched active wait at the closed gate of the index they serve (C3); a direct cleanup
+  of an index-linked sole member drops the borrower's copy and its link to the destroyed index, of a granted one the
+  grant, and of a parked version disposes it, the borrower keeping the active member, while one of an active member
+  with parked siblings raises `cleanup_spell`'s refusal and changes nothing; an automatic frame, before and after
+  conjure, and a dynamic one that disables binding (before and after conjure) or transactions after conjure (after
+  it) refuse every way in with the posture's text, the spell staying live - and meldable once conjured - until its
+  Book or root goes; and a dynamic Book retires an active spell before conjure through the Book's way in or a
+  direct cleanup
+- the typed collision and the registration question (0.2.8324, GitHub #356;
+  `test_spellbook_component_spell_id_collision_and_registered_lookup.py`, 9 tests, 10 cases, each in a fresh Aether):
+  `bind` and `bind_inactive` raise `SpellIdCollisionError` with the colliding spell_id and the unchanged text, still a
+  RuntimeError; `registered_spell_id` is not None exactly when bind refuses - an active and a parked version, an
+  unbound object, a version retired by `cleanup_spell`, another Book from its bind, before and after it conjures
+  (until 0.2.8327 only after), and a Book of another frame under both spell-id regimes - registers nothing and refuses
+  a cleaned Book
+- binding or finding in one step (0.2.8325, GitHub #358; `test_spellbook_component_ensure_bound.py`, 13 tests, 19
+  cases, each in a fresh Aether): `ensure_bound` binds a class, a function and an existing object once and then
+  reports each registered; it finds a target plain `bind` registered, keeping that binding, a parked version, and a
+  spell another conjured Book of the frame registered; it binds again after `cleanup_spell`; it follows the spell-id
+  regime across frames, as `process_wide_unique_spell_ids` reads it; a hit runs no registration callback while a bind
+  through it runs all three; eight threads racing on one Book, before and after conjure, bind once and all get the
+  spell_id; it refuses a posture that refuses binding even for a registered target; a late bind refused at its commit
+  is undone and raises from it; it joins a bind window already open; `check_if_bound` agrees with
+  `registered_spell_id` case by case; and a cleaned Book refuses the three new calls
+- one owner per spell_id, claimed at bind (0.2.8327, GitHub #361; `test_spellbook_component_spell_id_registry.py`,
+  11 tests, 15 cases, each in a fresh Aether, written failing first with the GIL off): a second Book is refused an
+  object another Book holds before either conjures, and a Book of another frame under process-wide spell ids; under
+  per-frame ids two frames each own the object while a second Book within a frame is refused; each frame takes the
+  Aether's registry or its own by the regime; two Books racing to bind one fresh object 25 times - in one frame before
+  and after conjure, and across frames - leave one owner each time, the registry naming it; two Books racing
+  `ensure_bound`, before and after conjure, bind once and find once, never raising; a cleaned Book, a `cleanup_spell`
+  and a bind refused after its claim (at the address claim) each leave the object free for another Book; a transfer
+  moves the registry entry to the target Book; and another Book's `registered_spell_id`, `check_if_bound` and
+  `ensure_bound` see a registration made before conjure
+- the duplicate refused at bind, not at conjure (0.2.8327, GitHub #361;
+  `test_spellbook_component_spell_id_integrity.py`, 5 tests, rewritten from the retired conjure integrity check): a
+  second Book binding one class is refused at its bind in the same frame and in another frame under process-wide spell
+  ids, a parked version still reserves its spell_id, the refusal names the spell_id and the remedies, and distinct
+  classes in one frame conjure
 Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_bind.py`
 - `tests/component/melder/spellbook/test_spellbook_component_configuration.py`
@@ -2277,6 +2567,12 @@ Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_staged_version_keeps_active_signature.py` (2026-10-19)
 - `tests/component/melder/spellbook/test_spellbook_component_index_keeps_its_first_binding.py` (2026-10-25)
 - `tests/component/melder/spellbook/test_spellbook_component_notch_seam_checks_incoming_first.py` (2026-11-08)
+- `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_stays_bound.py` (2026-12-10)
+- `tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py` (2026-11-30)
+- `tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py` (0.2.8324)
+- `tests/component/melder/spellbook/test_spellbook_component_ensure_bound.py` (0.2.8325)
+- `tests/component/melder/spellbook/test_spellbook_component_spell_id_registry.py` (0.2.8327)
+- `tests/component/melder/spellbook/test_spellbook_component_spell_id_integrity.py` (0.2.8327)
 
 ### Subcomponent: Spellbook Compiler Component Cluster
 Parent Component: Component Test Suite
@@ -2377,6 +2673,33 @@ Key Files (C1):
 - `tests/integration/melder/aether/test_codegen_core_boundary_integration.py` (characterization, 2026-10-10;
   file postures, 2026-10-25; dynamic import gate, 2026-10-25)
 - `tests/integration/melder/aether/test_codegen_materialize_boundary_integration.py` (D-20, 2026-10-25)
+- `tests/integration/melder/aether/test_codegen_room_agent_contract_integration.py` (GitHub #337, 2026-11-21): in a
+  real safe-profile room, code binding names through `except ... as`, match patterns and a type parameter validates
+  and executes and returns its `result`; a name nothing binds is still refused; `print` comes back under `output` with
+  stdout untouched, also beside a runtime error; a room with `with_codegen_output_limit(10)` cuts it with the
+  truncation line; a room with capture off prints to stdout and has no `output` key; a silent run's payload is
+  exactly `accepted`, `frame_name`, its `run_id` (since GitHub #339) and `result` (7 tests, 10 cases). GitHub #339
+  (2026-11-22) adds each of its acceptance criteria in the same room (18 tests, 28 cases; the file holds 25 tests,
+  38 cases): `run_command` refusing a missing argument with the exact payload and message, naming unknown and
+  missing arguments (3 cases), refusing six names outside the list - `cleanup`, a private method, a public method
+  outside it, `run_command`, `tool_definitions`, `list_supported_command_methods` - with the room left live, returning
+  what the direct call returns (the same conduit object; `execute_codegen` on the default frame), never catching
+  what the command raises, and raising TypeError for arguments that are not a name mapping (2 cases);
+  `describe_commands` covering the list with each docstring's first line; `describe_command("execute_codegen")`'s
+  exact help, its docstring naming the run and location keys, the default frame and the workstation;
+  `research_heads`' help naming the newest recorded version and `research_residency`; an unknown name refused; one
+  JSON-serializable tool schema per command whose `required`, properties and `additionalProperties` match its
+  signature, using only the keywords the catalog emits; `frame_name` optional on the three codegen commands, and an
+  omitted one raising "Rift has no default runtime frame." in a room without a default (3 cases); `run_id` on
+  accepted, refused and failed payloads, a location only on the failure; a bare `assert`'s line, text and run; a
+  failure inside a function an earlier run left on the workstation reporting that run's line; a failure inside
+  melder code located at the calling room line; and the kept sources gone after `Nexus.remove_rift`
+- `tests/integration/melder/aether/test_room_command_line_integration.py` (GitHub #339, 2026-11-22): in real static
+  and capability rooms (4 tests, 8 cases), each room's list starts with `link_frame` and `get_nexus_frame` and ends
+  with the two help commands, without `run_command` or `tool_definitions`, and `describe_commands()` covers it;
+  `run_command` round-trips `get_nexus_frame` (the same conduit) and `describe_command`; `cleanup` is refused with
+  the supported commands and the room stays live; and there is one tool definition per listed command,
+  `execute_target_method` alone allowing additional properties
 - `tests/integration/melder/aether/rift/test_rift_spell_id_lookups_return_that_spell_integration.py` (2026-10-17)
 - `tests/integration/melder/aether/test_aether_integration_change_control_transactions.py` (catalogued 2026-11-08)
 
@@ -2402,7 +2725,11 @@ Protects:
 - managed options through a record (0.2.8242; `test_managed_spell_options_record_integration.py`): the crystal
   records the active and the parked versions' options; a restore rebinds both with their options and spell
   ids, and a spell-index graft into a Book in another frame carries both members' options; the parked version
-  differs in its disposal methods, because settings alone make the same spell (0.2.8254)
+  differs in its disposal methods, because settings alone make the same spell (0.2.8254). Since 0.2.8322 (record
+  5.1.0, GitHub #351; three more tests, 6 in the file): an elastic spell bound with its five retention settings
+  records all nine options, and a restore after a restart and a spell-index graft into a Book in another frame
+  rebind it with them, its rebuilt pool describing those settings (baseline 4, ceiling 64, stretch 25, settle 30 s,
+  decay 50% per 5 s)
 - disposal order through a record (`test_ordered_disposal_replay.py`, 6 tests, 23 cases): the crystal and
   its JSON keep each member's order, a cached restore keeps the order and the real cleanup, a graft keeps
   the members under the receiving Book's order, and a restore under another receiving policy keeps every
@@ -2528,7 +2855,9 @@ Protects:
   a refusal each remedy works - a notch to French and then `cleanup_spell` of the parked English,
   `cleanup_spell(French)` and then `English.cleanup()`, `remove_from_spell_index(French)` and then
   `English.cleanup()` (French stays parked, alone in a fresh index); and English alone on its index is still
-  removed by either door, its index cleaned and gone from the frame
+  removed by either door, its index cleaned and gone from the frame. Since 0.2.8318 `English.cleanup()` enters
+  `cleanup_spell` and raises its refusal - the suite matches the part the texts share - and the Book's door is the
+  private `_cleanup_and_remove_spell`, which keeps its own refusal
 - a version moved into an index of its own is known to its frame (0.2.8259;
   `test_separated_version_is_known_to_its_frame_integration.py`, 12 tests): in a dynamic world with English
   active and French parked on English's index under English's binding (its own binding name until 0.2.8273),
@@ -2581,8 +2910,11 @@ Protects:
   18 tests, 117 cases, whole report texts): six placements of English - a Protocol frame with and without a
   binding name, a category with and without one, bare under a binding name, two frames - asked for by a class,
   string, `Optional[English]` or `SpellMap(English)` consumer (and a named SpellMap where a framed English
-  carries that name) refuse conjure in automatic and dynamic worlds, and a late bind and every meld, with an
-  override as without; `list[English]` refuses an automatic conjure and is injected [] with Phase 6's WARNING
+  carries that name) refuse conjure in automatic and dynamic worlds, and a late bind, which since 0.2.8316 (#330)
+  is undone, so nothing stays under its spell_id and a retry is refused again (until then the consumer stayed
+  registered and every meld of it was refused, an override as without); 6a, 6b, finding d and the cleanup ruling
+  reach their registered refused consumer through the ORDER path of 6c (`_refused_by_arrival`);
+  `list[English]` refuses an automatic conjure and is injected [] with Phase 6's WARNING
   in a dynamic world; controls: English bound bare, alone or beside a framed version, a named SpellMap reaching
   English bare under that name, nothing bound (where, since 0.2.8303, the `SpellMap(English)` consumer conjures and
   waits as an unresolved input, #329); re-gate paths 6a, 6b and 6c with its ORDER control;
@@ -2688,10 +3020,11 @@ Protects:
   makes a parked version grant active again (one pass; a linked peer that never borrowed it gains nothing), and
   a grant of a parked version becomes active when the lender notches to it; dependents one and two hops from a
   notched dependency build its new version whichever end melds first (C1-C3); C4, a class annotation of an index
-  filed under the category "Dep", is refused with HIDDEN_PROVIDER since 0.2.8281 - at conjure, at a late bind
-  and at every meld while Dep is active - released into an UnresolvedInputError (an override supplies Dep) by a
-  notch to Dep2, another class, and refused again after the notch back, while `SpellMap(spellframe="Dep")`
-  follows the index d1, d2, d1 (corrected 2026-11-08; this entry read "or raise the first meld's error when the
+  filed under the category "Dep", is refused with HIDDEN_PROVIDER since 0.2.8281 - at conjure, and at a late bind
+  while Dep is active, which since 0.2.8316 (#330) is undone; bound while Dep2 is active, PClass melds as an
+  UnresolvedInputError (an override supplies Dep), is refused at its meld after the notch back, released by the
+  next notch to Dep2 (6b) and refused again after the notch back, while `SpellMap(spellframe="Dep")`
+  follows the index d1, d2, d1, d2, d1 (corrected 2026-11-08; this entry read "or raise the first meld's error when the
   annotation does not select it", and 0.2.8278 had made it an unresolved input before, after and back); a
   contract consumer's dependent compiled before the link resolves the linked provider;
   a dependency notch in the lending Book reaches the borrower's dependents; and four threads melding
@@ -3040,16 +3373,17 @@ Key Files (C1):
    broken schedule as one.
    EVIDENCE (remapped 2026-11-09 at 0.2.8301; the test ranges read 78-206, 209-393, 396-498, 501-660, 663-852 and
    855-939, and the src ranges workstation.py 529-659, rift_space.py 268-333, rift.py 278-424 and nexus.py
-   1266-1334):
+   1266-1334; the last three test ranges remapped again 2026-11-22, GitHub #339, from 570-729, 732-968 and
+   971-1157):
    - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:83-211 (`_Handshake`,
      `_Agent`)
    - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:214-462
      (`_AgentTool`, `_HandshakeLock`, the gate-close and teardown-count patches)
    - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:465-567 (the
      fixture and `_build_world`)
-   - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:570-729 (W5)
-   - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:732-968 (W4, W6, C3)
-   - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:971-1157 (R4's
+   - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:570-732 (W5)
+   - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:735-971 (W4, W6, C3)
+   - tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py:974-1160 (R4's
      residual, the public-door ordering)
    - src/melder/nexus/rift/rift_space/workstation.py:619-761
    - src/melder/nexus/rift/rift_space/rift_space.py:277-342
@@ -3187,9 +3521,11 @@ Key Files (C1):
   verified_at: 2026-11-02T12:02:57Z
 - path: `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_state_strenum_657.py`
   start_line: 1
-  end_line: 75
-  loc: 75
-  verified_at: 2026-11-02T12:02:57Z
+  end_line: 85
+  loc: 85
+  verified_at: 2026-11-23T10:55:43Z
+  note: SpellState's names, legacy numbers and old pickles; since 0.2.8316 it pins `late_bind_in_progress`
+    declared after the numeric era's members, with no number (#330; it read 75).
 - path: `tests/unit/melder/aether/dev_ops/change_control_manager/test_devops_transaction_type_strenum_657.py`
   start_line: 1
   end_line: 214
@@ -3745,9 +4081,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/aether/test_nexus.py`
   start_line: 1
-  end_line: 6381
-  loc: 6381
-  verified_at: 2026-11-09T11:20:47Z
+  end_line: 6420
+  loc: 6420
+  verified_at: 2026-11-22T16:11:43Z
 - path: `tests/unit/melder/aether/test_root_configuration_value_snapshots.py`
   start_line: 1
   end_line: 197
@@ -3847,16 +4183,16 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/spellbook/test_spellbook.py`
   start_line: 1
-  end_line: 5659
-  loc: 5659
-  verified_at: 2026-11-08T12:43:38Z
+  end_line: 5665
+  loc: 5665
+  verified_at: 2026-11-23T10:55:43Z
   note: remeasured 2026-11-08 (it read 5605): the lanes of 0.2.8276 onward added cases this map does not
     describe yet.
 - path: `tests/unit/melder/spellbook/test_spell.py`
   start_line: 1
-  end_line: 1581
-  loc: 1581
-  verified_at: 2026-10-15T22:33:31Z
+  end_line: 1583
+  loc: 1583
+  verified_at: 2026-11-30T16:37:25Z
 - path: `tests/unit/melder/spellbook/test_spell_constructor_introspection.py`
   start_line: 1
   end_line: 53
@@ -4035,9 +4371,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/component/melder/spellbook/test_spellbook_component_spellbook.py`
   start_line: 1
-  end_line: 1715
-  loc: 1715
-  verified_at: 2026-10-16T17:07:35Z
+  end_line: 1729
+  loc: 1729
+  verified_at: 2026-11-30T16:37:25Z
 - path: `tests/component/melder/spellbook/test_spellbook_component_caching_system.py`
   start_line: 1
   end_line: 675
@@ -4183,9 +4519,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/integration/melder/spellbook/test_spellbook_integration_spell_crafter.py`
   start_line: 1
-  end_line: 970
-  loc: 970
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 973
+  loc: 973
+  verified_at: 2026-11-30T16:37:25Z
 - path: `tests/integration/melder/spellbook/test_spell_compiler_system_integration.py`
   start_line: 1
   end_line: 587
@@ -4247,10 +4583,10 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: installed third-party code named by distribution version (0.2.8257).
 - path: `tests/unit/melder/spellbook/bind/test_binding_manifest.py`
   start_line: 1
-  end_line: 101
-  loc: 101
-  verified_at: 2026-10-18T23:13:06Z
-  note: the binding manifest and its hash (0.2.8258).
+  end_line: 155
+  loc: 155
+  verified_at: 2026-12-06T11:17:47Z
+  note: the binding manifest and its hash (0.2.8258); a retention setting hashed only when set (0.2.8322, #351).
 - path: `tests/unit/melder/spellbook/bind/test_internal_registration_identity.py`
   start_line: 1
   end_line: 141
@@ -4338,9 +4674,11 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/build_assets/test_agent_metadata_builder.py`
   start_line: 1
-  end_line: 437
-  loc: 437
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 436
+  loc: 436
+  verified_at: 2026-12-06T11:17:47Z
+  note: the agent-metadata builder; its `Package` pin asserts since 0.2.8321 (#353) that no harvested key names the
+    removed module.
 - path: `tests/unit/melder/utilities/synchronization/test_creation_gate.py`
   start_line: 1
   end_line: 515
@@ -4481,9 +4819,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     Rewritten for one binding per index (0.2.8273).
 - path: `tests/component/melder/spellbook/test_spellbook_component_staged_version_keeps_active_signature.py`
   start_line: 1
-  end_line: 393
-  loc: 393
-  verified_at: 2026-10-25T11:55:34Z
+  end_line: 394
+  loc: 394
+  verified_at: 2026-11-30T16:37:25Z
   note: staging, an index move back and a lone parked disposal keep the active spell's binding signature
     (0.2.8263). Rewritten for one binding per index (0.2.8273): a staging under another key is refused.
 - path: `tests/component/melder/spellbook/test_conjure_refusal_leaves_frame_unsettled_component.py`
@@ -4650,24 +4988,24 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
 
 - path: `tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity.py`
   start_line: 1
-  end_line: 1070
-  loc: 1070
-  verified_at: 2026-10-20T00:13:14Z
+  end_line: 1076
+  loc: 1076
+  verified_at: 2026-12-06T11:17:47Z
   note: the managed pool per mode: reserve, waits, put_back and resets, destroy, adopt, abandon, cleanup (0.2.8243);
     the rebind under the same spell_id (0.2.8254).
     The deadline-across-wakeups regression controls clock/wait boundaries and checks remaining budgets (2026-10-19).
 - path: `tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_multithreaded.py`
   start_line: 1
-  end_line: 311
-  loc: 311
-  verified_at: 2026-10-18T01:46:13Z
+  end_line: 317
+  loc: 317
+  verified_at: 2026-12-06T11:17:47Z
   note: eight barrier-released threads against the pool's limits, waits and teardown (0.2.8243); a rebinding
     ninth thread (0.2.8254).
 - path: `tests/unit/melder/aether/conduit/creations/test_creations_managed_quantities.py`
   start_line: 1
-  end_line: 433
-  loc: 433
-  verified_at: 2026-10-18T01:46:13Z
+  end_line: 439
+  loc: 439
+  verified_at: 2026-12-06T11:17:47Z
   note: the Creations pool map: ensure, cleanup order, the managed row, the registry calls (0.2.8243-0.2.8244); the
     rebind after the store lock (0.2.8254).
 - path: `tests/unit/melder/aether/conduit/creations/test_creations_discard_managed_quantity.py`
@@ -4678,27 +5016,27 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: the identity-checked discard of a pool a transfer stamp composed (0.2.8246).
 - path: `tests/unit/melder/aether/conduit/creations/test_release_managed_spell.py`
   start_line: 1
-  end_line: 544
-  loc: 544
-  verified_at: 2026-10-15T22:33:31Z
+  end_line: 550
+  loc: 550
+  verified_at: 2026-12-06T11:17:47Z
   note: the Aether-owned release registry: singleton, routing, filters, ambiguity, lease, describe (0.2.8244).
 - path: `tests/unit/melder/aether/conduit/creations/test_release_managed_spell_multithreaded.py`
   start_line: 1
-  end_line: 238
-  loc: 238
-  verified_at: 2026-10-15T22:33:31Z
+  end_line: 244
+  loc: 244
+  verified_at: 2026-12-06T11:17:47Z
   note: releases and registrations against the registry's copy-on-write maps under eight threads (0.2.8244).
 - path: `tests/unit/melder/aether/conduit/creations/test_managed_spell_lease.py`
   start_line: 1
-  end_line: 197
-  loc: 197
-  verified_at: 2026-10-15T22:33:31Z
+  end_line: 203
+  loc: 203
+  verified_at: 2026-12-06T11:17:47Z
   note: the lease: one release, `with` releasing on exit and on raise, never suppressing (0.2.8244).
 - path: `tests/unit/melder/aether/conduit/meld/test_meld_doors_managed_spell_quantity.py`
   start_line: 1
-  end_line: 174
-  loc: 174
-  verified_at: 2026-10-16T11:13:43Z
+  end_line: 180
+  loc: 180
+  verified_at: 2026-12-06T11:17:47Z
   note: the meld doors' purge, existing-object and live-probe answers for a managed spell (0.2.8243).
 - path: `tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_owner_stamps.py`
   start_line: 1
@@ -4733,11 +5071,12 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     on (0.2.8250).
 - path: `tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py`
   start_line: 1
-  end_line: 156
-  loc: 156
-  verified_at: 2026-10-25T11:55:34Z
+  end_line: 230
+  loc: 230
+  verified_at: 2026-12-06T11:17:47Z
   note: the crystal's managed options and RecordVersion 4.2.0 (0.2.8242). Rewritten for S1 and S2 (0.2.8257-0.2.8258).
-    Rewritten for one binding per index (0.2.8273): 5.0.0 refuses the 4.x records.
+    Rewritten for one binding per index (0.2.8273): 5.0.0 refuses the 4.x records. Record 5.1.0: the elastic
+    retention settings recorded only when set and replayed (0.2.8322, #351).
 - path: `tests/unit/melder/crystallizer/test_spell_crystal_binding_hash.py`
   start_line: 1
   end_line: 79
@@ -4759,9 +5098,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: SpellIndex's cleanup-safe selected-version probe (0.2.8244).
 - path: `tests/unit/melder/spellbook/spell_compiler/shared_assets/test_site_plan_lowering_managed.py`
   start_line: 1
-  end_line: 883
-  loc: 883
-  verified_at: 2026-10-25T13:29:00Z
+  end_line: 888
+  loc: 888
+  verified_at: 2026-12-06T11:17:47Z
   note: the plans' managed site: lease, miss, returns, recorded children, overrides (0.2.8245); the missing-pool
     text (0.2.8248).
 - path: `tests/unit/melder/spellbook/spell_compiler/test_managed_dispense_seams.py`
@@ -4806,6 +5145,12 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   loc: 52
   verified_at: 2026-10-15T22:33:31Z
   note: the exhaustion error's texts and type (0.2.8243).
+- path: `tests/unit/melder/utilities/custom_exceptions/test_spell_id_collision_error.py`
+  start_line: 1
+  end_line: 71
+  loc: 71
+  verified_at: 2026-12-06T12:58:10Z
+  note: the guard's typed error, its spell_id, its unchanged text and the root export (GitHub #356).
 - path: `tests/unit/melder/utilities/custom_exceptions/test_spellbook_validation_error_preface.py`
   start_line: 1
   end_line: 97
@@ -4876,9 +5221,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     (0.2.8254).
 - path: `tests/integration/melder/conduit/test_conduit_integration_notch_revalidation.py`
   start_line: 1
-  end_line: 858
-  loc: 858
-  verified_at: 2026-11-08T12:43:38Z
+  end_line: 874
+  loc: 874
+  verified_at: 2026-11-23T10:55:43Z
   note: contract consumers and dependents following notches, grants and uncontracts; the
     meld-vs-notch race as a non-strict xfail (0.2.8250). Rewritten for S1 and S2 (0.2.8257-0.2.8258).
     Rewritten for one binding per index (0.2.8273). Remeasured 2026-11-08 (it read 778): the race test carries
@@ -4894,11 +5239,12 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: probes and purges by spell_id racing notches, from the lender and an index-link borrower (0.2.8269).
 - path: `tests/integration/melder/crystallizer/test_managed_spell_options_record_integration.py`
   start_line: 1
-  end_line: 190
-  loc: 190
-  verified_at: 2026-10-25T11:55:34Z
+  end_line: 302
+  loc: 302
+  verified_at: 2026-12-06T11:17:47Z
   note: managed options through record, restore and graft (0.2.8242). Rewritten for S1 and S2 (0.2.8257-0.2.8258).
-    Rewritten for one binding per index (0.2.8273).
+    Rewritten for one binding per index (0.2.8273). An elastic spell's retention settings through record, restore
+    and graft (0.2.8322, #351).
 - path: `tests/integration/melder/crystallizer/test_ordered_disposal_replay.py`
   start_line: 1
   end_line: 359
@@ -4922,11 +5268,12 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     Rewritten for one binding per index (0.2.8273).
 - path: `tests/integration/melder/spellbook/test_direct_cleanup_refuses_active_member_with_parked_versions_integration.py`
   start_line: 1
-  end_line: 312
-  loc: 312
-  verified_at: 2026-10-18T16:37:15Z
+  end_line: 320
+  loc: 320
+  verified_at: 2026-11-30T16:37:25Z
   note: the three cleanup doors refuse an index's active version while parked versions remain; the
-    remedies; a sole member still removed (0.2.8256).
+    remedies; a sole member still removed (0.2.8256). Since 0.2.8318 a direct cleanup refuses with
+    `cleanup_spell`'s text and the Book's door is the private `_cleanup_and_remove_spell`.
 - path: `tests/integration/melder/spellbook/test_separated_version_is_known_to_its_frame_integration.py`
   start_line: 1
   end_line: 435
@@ -5038,11 +5385,12 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     registered (0.2.8273).
 - path: `tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py`
   start_line: 1
-  end_line: 351
-  loc: 351
-  verified_at: 2026-10-25T11:55:34Z
-  note: record versioning and the JSON contract: the stamp is 5.0.0, a newer major is refused with the upgrade
-    instruction and every major below 5 with the reason and the remedy (0.2.8273).
+  end_line: 352
+  loc: 352
+  verified_at: 2026-12-06T11:17:47Z
+  note: record versioning and the JSON contract: the stamp is 5.1.0, a newer major is refused with the upgrade
+    instruction and every major below 5 with the reason and the remedy (0.2.8273). The stamp was 5.0.0 at 0.2.8273,
+    the patch 5.0.1 from 0.2.8302 and the minor 5.1.0 from 0.2.8322 (corrected 2026-12-06: it read 5.0.0).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_store_slots_by_binding.py`
   start_line: 1
   end_line: 381
@@ -5109,6 +5457,12 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   loc: 104
   verified_at: 2026-11-08T12:43:38Z
   note: both lifetime design pages name every `Existence` member as a code span (GitHub #255).
+- path: `tests/unit/architecture_and_design/test_source_follows_the_code_rules.py`
+  start_line: 1
+  end_line: 239
+  loc: 239
+  verified_at: 2026-12-06T12:34:17Z
+  note: no `|` union annotation, `type: ignore` or `__future__` annotations import in src/melder (#357).
 - path: `tests/unit/melder/spellbook/spell_crafter/validation/strategies/test_hidden_provider_strategy.py`
   start_line: 1
   end_line: 304
@@ -5147,9 +5501,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     three members, CLEANED among them (catalogued 2026-11-08).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_waiting_consumer_wakes_for_its_provider.py`
   start_line: 1
-  end_line: 954
-  loc: 954
-  verified_at: 2026-11-08T14:40:42Z
+  end_line: 969
+  loc: 969
+  verified_at: 2026-11-23T10:55:43Z
   note: the S1 matrix: a waiting consumer and its late twin give one answer - a bare provider wakes both, a
     framed one refuses both with HIDDEN_PROVIDER - across binds, notches and grants (0.2.8281).
 - path: `tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_component.py`
@@ -5210,9 +5564,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     and links across frames are refused (0.2.8279-0.2.8280).
 - path: `tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py`
   start_line: 1
-  end_line: 841
-  loc: 841
-  verified_at: 2026-11-16T20:46:17Z
+  end_line: 862
+  loc: 862
+  verified_at: 2026-11-23T10:55:43Z
   note: the hidden-provider probe matrix as whole-text regressions, its controls and re-gate paths, and five
     strict xfails on GitHub #210 (0.2.8281).
 - path: `tests/integration/melder/spellbook/test_spellmap_consumer_waits_for_its_provider_integration.py`
@@ -5246,13 +5600,14 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     attach's reservation given back, a refresh's fresh sets cleaned (0.2.8289; untracked when catalogued).
 - path: `tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py`
   start_line: 1
-  end_line: 1157
-  loc: 1157
-  verified_at: 2026-11-09T11:20:47Z
+  end_line: 1160
+  loc: 1160
+  verified_at: 2026-11-22T16:11:43Z
   note: GitHub #274's W5, W4, W6, C3 and R4's residual with daemon agent threads joined within 5 s: agent code
     runs outside Melder's locks, removals finish beside agents, no budget count left (0.2.8290-0.2.8291;
     untracked when catalogued); remeasured at 0.2.8301 (it read 939) after the removals waited at the Rift gate,
-    the teardown counted 0 threads inside, and the public-door ordering test joined (9 tests).
+    the teardown counted 0 threads inside, and the public-door ordering test joined (9 tests); remeasured
+    2026-11-22 (it read 1157) after the `execute_codegen` test took out the payload's `run_id` (GitHub #339).
 - path: `tests/unit/melder/aether/test_nexus_orchestration_and_lifecycle.py`
   start_line: 1
   end_line: 744
@@ -5283,6 +5638,179 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-11-09T11:20:47Z
   note: RiftGate and RiftGateController contracts, catalogued at 0.2.8301 when its counts became threads inside and
     its drain tests moved their ticket to another thread (12 tests).
+
+- path: `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_late_bind_marks.py`
+  start_line: 1
+  end_line: 180
+  loc: 180
+  verified_at: 2026-11-23T10:55:43Z
+  note: the late-bind marks of SpellSystemStates: the flag and the published map, their clear and the unregistration
+    that drops them, the thread-id type check, cleanup and sixteen concurrent marks (0.2.8316, #330; 10 tests,
+    12 cases; written failing first).
+- path: `tests/unit/melder/aether/dev_ops/change_control_manager/test_change_control_manager_bind_commit_compiles_nothing.py`
+  start_line: 1
+  end_line: 197
+  loc: 197
+  verified_at: 2026-12-10T01:39:36Z
+  note: a bind's commit compiles nothing and undoes nothing; a notch's still compiles a never-compiled member
+    (0.2.8328, #362; 6 tests; written failing first, three guards pass before and after).
+- path: `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_refresh_spellbook_flag.py`
+  start_line: 1
+  end_line: 154
+  loc: 154
+  verified_at: 2026-11-23T10:55:43Z
+  note: `RiskManager.refresh_spellbook_flag` writes the flag the risk sets call for, changes no risk set and writes
+    nothing for an unregistered conduit (0.2.8316, #330; 4 tests, 5 cases; written failing first).
+- path: `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_stays_bound.py`
+  start_line: 1
+  end_line: 658
+  loc: 658
+  verified_at: 2026-12-10T01:39:36Z
+  note: a late bind whose compile fails stays bound and broken - lone, in a bind block, compiled broken in its
+    window, a second failure kind - its error says so, a retry collides, cleanup and rebind or fixing the cause
+    recover it, the marks hold until the compile ran (0.2.8328, #362; 11 tests; written failing first).
+- path: `tests/component/melder/aether/conduit/test_conduit_component_meld_refuses_open_late_bind.py`
+  start_line: 1
+  end_line: 398
+  loc: 398
+  verified_at: 2026-11-23T10:55:43Z
+  note: another thread's meld of a late-bound spell, or of a consumer whose new plan reaches one, is refused until
+    the bind commits - also after the binding thread melded it (the flag pin); the binding thread's own meld
+    builds (0.2.8316, #330; 4 tests; written failing first).
+- path: `tests/component/melder/aether/conduit/test_conduit_component_meld_by_spell_index_id.py`
+  start_line: 1
+  end_line: 560
+  loc: 560
+  verified_at: 2026-11-28T19:42:52Z
+  note: a meld by SpellIndex id on the three doors - the active version, a notch followed, a borrowed index, the
+    refusals, the parked spell_id miss text - and the Book's index-id map after every writer of `_spells`
+    (0.2.8317, #346; 17 tests, 23 cases; written failing first).
+- path: `tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py`
+  start_line: 1
+  end_line: 214
+  loc: 214
+  verified_at: 2026-12-09T22:40:00Z
+  note: both raise sites raise the typed error; `registered_spell_id` agrees with bind case by case (#356).
+- path: `tests/component/melder/spellbook/test_spellbook_component_ensure_bound.py`
+  start_line: 1
+  end_line: 380
+  loc: 380
+  verified_at: 2026-12-06T15:01:03Z
+  note: ensure_bound binds once and then finds; hits in the Book, parked, in another Book and across frames by the
+    regime; no callback on a hit; racing threads; the posture; a refused late bind; check_if_bound (#358).
+- path: `tests/component/melder/spellbook/test_spellbook_component_spell_id_registry.py`
+  start_line: 1
+  end_line: 312
+  loc: 312
+  verified_at: 2026-12-09T22:40:00Z
+  note: one owner per spell_id, claimed at bind - before and after conjure, across frames and per frame, racing
+    binds and `ensure_bound`, release by teardown, `cleanup_spell` and a refused bind, transfer (#361).
+- path: `tests/component/melder/spellbook/test_spellbook_component_spell_id_integrity.py`
+  start_line: 1
+  end_line: 240
+  loc: 240
+  verified_at: 2026-12-09T22:40:00Z
+  note: a second Book's duplicate is refused at its bind, in one frame and across frames; a parked version keeps
+    its id (#361).
+- path: `tests/component/melder/aether/test_aether_component_process_wide_spell_id_regime.py`
+  start_line: 1
+  end_line: 267
+  loc: 267
+  verified_at: 2026-12-09T22:40:00Z
+  note: the spell-id regime across frames; eight racing binds admit exactly one (#361).
+- path: `tests/unit/melder/aether/test_spell_id_registry.py`
+  start_line: 1
+  end_line: 98
+  loc: 98
+  verified_at: 2026-12-09T22:40:00Z
+  note: `SpellIdRegistry` claim, release, move, cleanup and a sixteen-thread claim (#361).
+- path: `tests/unit/melder/aether/dev_ops/change_control_manager/test_embargo_manager.py`
+  start_line: 1
+  end_line: 266
+  loc: 266
+  verified_at: 2026-12-09T22:40:00Z
+  note: the embargo manager, its extension arbitration included (#361).
+- path: `tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py`
+  start_line: 1
+  end_line: 677
+  loc: 677
+  verified_at: 2026-12-09T22:40:00Z
+  note: one route retires a spell - the frame keeps an emptied Book's later spell ids, an ended index takes its
+    creation gate, a moved version is admitted on its index's gate, a direct cleanup is `cleanup_spell`, and only
+    a dynamic frame that can bind retires a spell one at a time (0.2.8318, #343; 21 tests, 35 cases).
+- path: `tests/component/melder/aether/conduit/test_conduit_component_hard_retired_lesser_leaves_id_lookup.py`
+  start_line: 1
+  end_line: 215
+  loc: 215
+  verified_at: 2026-12-06T11:17:47Z
+  note: a lesser torn down with `permanent_cleanup()` leaves its parent's registry and the id lookup, automatic and
+    dynamic, beside a pool-returned control, a grandchild, five retirements, `cleanup_lesser_conduits()` and a
+    root's teardown (0.2.8319, #354; 6 tests, 8 cases; written failing first).
+- path: `tests/unit/melder/utilities/helpers/test_ulid_factory.py`
+  start_line: 1
+  end_line: 327
+  loc: 327
+  verified_at: 2026-12-09T13:16:31Z
+  note: `new_ulid()` against the per-character encoding for a pinned clock and random source, the spec's extremes,
+    the decoders, the random characters' evenness, one draw per 256 ids, a batch per thread, the reset seam, the
+    fork guard (POSIX), the clock across milliseconds, a failed draw, live output and sixteen minting threads
+    (0.2.8320, #355; 0.2.8326, #360; 13 tests, written failing first).
+- path: `tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_elastic_retention.py`
+  start_line: 1
+  end_line: 432
+  loc: 432
+  verified_at: 2026-12-06T11:17:47Z
+  note: an elastic pool sized by its Spell's five retention settings, their stretch, pressure window and decay on
+    a fake clock, and the rebind that re-sizes it (0.2.8322, #351; 19 tests, 26 cases).
+- path: `tests/unit/melder/spellbook/bind/test_bind_spell_id_for.py`
+  start_line: 1
+  end_line: 70
+  loc: 70
+  verified_at: 2026-12-06T15:01:03Z
+  note: `Bind.spell_id_for` equals the inspector's id for every kind of target, again from the memo; a cleaned Bind
+    refuses (#358).
+- path: `tests/unit/melder/spellbook/bind/test_bind_elastic_retention_options.py`
+  start_line: 1
+  end_line: 386
+  loc: 386
+  verified_at: 2026-12-06T11:17:47Z
+  note: the five retention settings at the Bind seam: normalization, the range boundaries, each refusal before a
+    Spell exists, and one spell_id whatever the settings (0.2.8322, #351; 16 tests, 78 cases).
+- path: `tests/unit/melder/spellbook/test_spell_elastic_retention_options.py`
+  start_line: 1
+  end_line: 177
+  loc: 177
+  verified_at: 2026-12-06T11:17:47Z
+  note: the Spell's five read-only retention properties, out of `metadata`, in the binding manifest, refusing a
+    cleaned Spell (0.2.8322, #351; 6 tests, 14 cases).
+- path: `tests/unit/melder/spellbook/test_scan_bind_elastic_retention_options.py`
+  start_line: 1
+  end_line: 235
+  loc: 235
+  verified_at: 2026-12-06T11:17:47Z
+  note: `scan_bind` storing, reserving and replaying the five settings, through a stub Book and a real one
+    (0.2.8322, #351; 8 tests, 12 cases).
+- path: `tests/unit/melder/spellbook/test_spellbinder_elastic_retention_options.py`
+  start_line: 1
+  end_line: 120
+  loc: 120
+  verified_at: 2026-12-06T11:17:47Z
+  note: `SpellBinder.as_managed_spell_quantity` staging the five settings under their bind names (0.2.8322, #351;
+    5 tests).
+- path: `tests/component/melder/aether/conduit/test_conduit_component_ensure_bound_facade.py`
+  start_line: 1
+  end_line: 114
+  loc: 114
+  verified_at: 2026-12-06T15:01:03Z
+  note: the Conduit's `ensure_bound` and `check_if_bound`: the root's answers, a lesser's refusal and answer, the
+    posture refusal, a cleaned conduit (#358; 5 tests).
+- path: `tests/component/melder/aether/conduit/test_conduit_component_managed_elastic_retention.py`
+  start_line: 1
+  end_line: 271
+  loc: 271
+  verified_at: 2026-12-06T11:17:47Z
+  note: an elastic binding's retention through a real dynamic Book: the composed pool, a burst with and without a
+    pressure window, a rebind, a staged version, a refused setting (0.2.8322, #351; 6 tests).
 
 ## Diagrams
 ### ASCII Component Diagram (C3/C2)
@@ -5448,6 +5976,10 @@ graph TD
 - `tests/unit/melder/spellbook/test_spell_managed_spell_options.py`
 - `tests/unit/melder/spellbook/test_spellbinder_managed_options.py`
 - `tests/unit/melder/utilities/custom_exceptions/test_managed_spell_exhausted_error.py`
+- `tests/unit/melder/utilities/custom_exceptions/test_spell_id_collision_error.py`
+- `tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py`
+- `tests/component/melder/spellbook/test_spellbook_component_spell_id_registry.py`
+- `tests/unit/melder/aether/test_spell_id_registry.py`
 - `tests/component/melder/aether/conduit/test_conduit_component_managed_spell_quantity.py`
 - `tests/integration/melder/conduit/test_conduit_integration_managed_quantity_pool.py`
 - `tests/integration/melder/conduit/test_conduit_integration_managed_spell_quantity.py`
@@ -5532,6 +6064,7 @@ graph TD
 - `tests/component/melder/spellbook/test_spellbook_component_notch_seam_checks_incoming_first.py`
 - `tests/unit/melder/test_package_ships_no_scratch_modules.py`
 - `tests/unit/architecture_and_design/test_lifetime_pages_name_every_existence_member.py`
+- `tests/unit/architecture_and_design/test_source_follows_the_code_rules.py`
 - `tests/unit/melder/spellbook/test_cache_runtime_verification.py`
 - `tests/unit/melder/aether/test_frame_link_contract_profiles.py`
 - `tests/unit/melder/aether/dev_ops/change_control_manager/test_conflict_manager.py`
@@ -5615,6 +6148,40 @@ graph TD
 - `tests/_nexus_viewer_matrix_support.py`
 - `src/melder/nexus/rift/rift_gate/rift_gate.py`
 - `src/melder/nexus/rift/frame_viewer/frame_viewer.py`
+- The late bind compiled after its commit (0.2.8328, #362; the undone refused late bind of 0.2.8316, #330, before):
+  - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_late_bind_marks.py`
+  - `tests/unit/melder/aether/dev_ops/change_control_manager/test_change_control_manager_bind_commit_compiles_nothing.py`
+  - `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_refresh_spellbook_flag.py`
+  - `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_stays_bound.py`
+  - `tests/component/melder/aether/conduit/test_conduit_component_meld_refuses_open_late_bind.py`
+  - `src/melder/aether/spellbook/spellbook.py`
+  - `src/melder/aether/conduit/meld/meld.py`
+  - `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py`
+- The elastic retention settings and three small fixes (0.2.8319-0.2.8322, #354, #355, #353, #351): the eight new
+  modules read whole and the diffs of the thirteen adapted ones and of the two #353 edits read; the source each
+  pins read in the commits; no test run by this documentation pass; the unit and component tiers recounted from
+  disk (2026-12-06):
+  - `tests/component/melder/aether/conduit/test_conduit_component_hard_retired_lesser_leaves_id_lookup.py`
+  - `tests/unit/melder/utilities/helpers/test_ulid_factory.py`
+  - `tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_elastic_retention.py`
+  - `tests/unit/melder/spellbook/bind/test_bind_elastic_retention_options.py`
+  - `tests/unit/melder/spellbook/test_spell_elastic_retention_options.py`
+  - `tests/unit/melder/spellbook/test_scan_bind_elastic_retention_options.py`
+  - `tests/unit/melder/spellbook/test_spellbinder_elastic_retention_options.py`
+  - `tests/component/melder/aether/conduit/test_conduit_component_managed_elastic_retention.py`
+  - `tests/integration/melder/crystallizer/test_managed_spell_options_record_integration.py`
+  - `tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py`
+  - `tests/unit/melder/spellbook/bind/test_binding_manifest.py`
+  - `tests/unit/melder/build_assets/test_agent_metadata_builder.py`
+  - `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
+  - `src/melder/utilities/helpers/ulid_factory.py`
+  - `src/melder/aether/spellbook/bind/bind.py`
+  - `src/melder/aether/conduit/creations/managed_spell_quantity.py`
+  - `src/melder/crystallizer/crystals/spell_crystal.py`
+- `new_ulid()`'s per-thread minting (0.2.8326, #360): `test_ulid_factory.py` rewritten and read whole, and the source
+  it pins read in the change; run by this pass with the GIL off (12 passed, the fork test skipped on Windows):
+  - `tests/unit/melder/utilities/helpers/test_ulid_factory.py`
+  - `src/melder/utilities/helpers/ulid_factory.py`
 
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
@@ -5627,6 +6194,91 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-10 the late bind compiles after its commit (0.2.8328, #362):
+`test_spellbook_component_failed_late_bind_stays_bound.py` and
+`test_change_control_manager_bind_commit_compiles_nothing.py` replace the three files that pinned the undo
+(`test_spellbook_component_failed_late_bind_is_undone.py`, `test_change_control_manager_refused_bind_unwind.py`,
+`test_creations_forget_slot.py`), and 58 tests in seven files that pinned the undo or the bind commit's compile now
+pin a failed late bind that stays bound and broken. Where to start: the late-bind entries of the Spellbook and
+change-control clusters.
+
+2026-12-09 one registry decides which Book owns a spell_id (0.2.8327; GitHub #361; patch spell_id_registry_2026_12_09):
+two new files - `test_spellbook_component_spell_id_registry.py` (312 lines; 11 tests, 15 cases) in the Spellbook
+Runtime And Binding Component Cluster and `test_spell_id_registry.py` (98 lines; 5 tests) in the Aether/Nexus/Rift
+Unit Cluster - and two `extend_embargoes` tests in the DevOps Control Plane Unit Cluster. Tests that bound one object in
+two Books of one scope bind distinct classes, or clean the first Book, on purpose; the regime file's strict xfail of
+racing conjures is a passing test of racing binds; the integrity file is rewritten to bind-time refusals; the frame,
+Aether and integration tests read the registry or `_check_for_spell`'s bool where they read the retired links, sweeps
+and preflight; `test_aetheric_frame_cleanup_race.py` and `test_aether_component_frame_sweep_races.py`, which raced the
+retired reads, are deleted. The code map adds five entries and remeasures two. Still unknown: see Unknowns. Where to
+start: Subcomponent: Spellbook Runtime And Binding Component Cluster.
+
+2026-12-09 `new_ulid()` mints from per-thread state (0.2.8326; GitHub #360; patch new_ulid_thread_minting_2026_12_09):
+`test_ulid_factory.py` grows from 6 tests to 13 (327 lines) in the Utilities Unit Cluster - the reference tests now
+pin 16 random bytes through a `pin` fixture that drops the thread's minting state, and the new ones cover the random
+characters' evenness, one draw per 256 ids, a batch per thread, the reset seam, the fork guard (POSIX only), the clock
+across milliseconds and a failed draw. Its coverage bullets, key-file line and core-map entry are rewritten; no
+module joins or leaves, so the tier counts stand. Still unknown: the fork test has run only where `os.fork` exists,
+not on the Windows machine this pass used. Where to start: `### Subcomponent: Utilities Unit Cluster`.
+
+2026-12-06 bind or find in one step (0.2.8325; GitHub #358; patch ensure_bound_2026_12_06): three new modules join
+their clusters' coverage lists, their file lists and the core map - `test_bind_spell_id_for.py` (70 lines; 2 tests, 4
+cases) in the Spellbook Runtime And Binding Unit Cluster, `test_spellbook_component_ensure_bound.py` (380 lines; 13
+tests, 19 cases) in the Spellbook Runtime And Binding Component Cluster and
+`test_conduit_component_ensure_bound_facade.py` (114 lines; 5 tests) in the Aether Component Cluster, all written
+failing first with the GIL off. The unit tier is recounted, 567 among 570, and the component tier, 189 among 191.
+
+2026-12-06 a spell-ID collision has a type (0.2.8324; GitHub #356; patch spell_id_collision_error_2026_12_06): two new
+modules join their clusters' coverage lists, their file lists and the core map - `test_spell_id_collision_error.py`
+(71 lines; 5 tests) in the Utilities Unit Cluster and
+`test_spellbook_component_spell_id_collision_and_registered_lookup.py` (208 lines; 9 tests, 10 cases) in the Spellbook
+Runtime And Binding Component Cluster, both written failing first with the GIL off. The unit tier is recounted, 566
+among 569, and the component tier, 187 among 189.
+
+2026-12-06 Melder's annotations spell unions with Optional and Union (0.2.8323; GitHub #357; patch
+union_annotation_sweep_2026_12_06): one new module joins the Repository Tooling Unit Cluster's coverage list, its file
+list and the core map - `test_source_follows_the_code_rules.py` (239 lines; 7 tests), written failing first on the
+unchanged tree with the GIL off (452 union annotations, 1 `type: ignore`, 4 future imports) - and the
+repository-tooling count becomes 14. The unit tier is recounted from disk, 565 among 568; the integration tier,
+flagged by the last pass, is recounted too, 192 among 199 (it read 189 among 196 from 2026-11-08). No other test
+module changed: no test pinned the old spelling. Next to map: the three integration modules counted for the first time
+here, and the fifteen modules the last pass counted first, against the catalogs.
+
+2026-12-06 the elastic pool's retention as bind options and three small fixes (0.2.8319-0.2.8322; GitHub #354, #355,
+#353 and #351; patch elastic_retention_and_small_fixes_2026_12_06): eight new modules join their clusters' coverage
+lists, their file lists and the core map - the #354 component module (215 lines; 6 tests, 8 cases, written failing
+first on 0.2.8318) and the #351 component module (271 lines; 6 tests) in the Aether Component Cluster;
+`test_managed_spell_quantity_elastic_retention.py` (432 lines; 19 tests, 26 cases) in the Managed Spell Pools Unit
+Cluster; the four elastic retention modules of Bind (78 cases), the Spell (14), `scan_bind` (12) and `SpellBinder`
+(5) in the Spellbook Runtime And Binding Unit Cluster; and `test_ulid_factory.py` (137 lines; 6 tests) in the
+Utilities Unit Cluster. The adapted modules keep their entries with their new coverage: the binding manifest's hash
+of an unset setting (10 tests, 27 cases), the crystal's record 5.1.0 keys (11 tests), the elastic record through
+restore and graft (6 tests), the stamp 5.1.0, the Conduit facade and the seven managed modules whose Spell doubles
+carry the five settings as None, and the agent-metadata pin that `Package` left (renamed
+`test_package_left_melder_by_owner_ruling`); the core map remeasures thirteen modules, and the record-version
+module's note, which read "the stamp is 5.0.0", is corrected. Removed by #353 and catalogued nowhere here: the eight
+`Pack`/`Package` modules of tests/unit/melder/utilities/helpers/ and the `Package.describe` regression of
+`test_type_checking_annotation_introspection.py`. The unit and component tiers are recounted from disk - 564 among
+567 and 186 among 188, eleven and four modules of the lanes between 0.2.8301 and this pass counted for the first
+time - with each tree they hold; the integration tier, which this pass did not change, is not recounted (it reads
+189 among 196 from 2026-11-08; 192 among 199 are on disk today). No test was run by this documentation pass. Next
+to map: recount the integration tier, and check the fifteen modules first counted here against the catalogs -
+which of them a cluster already names is not established by this pass.
+
+2026-11-30 one route retires a spell (0.2.8318, GitHub #343, items C1-C3 of #209): one new component module,
+`test_spellbook_component_spell_cleanup_route.py` (676 lines; 21 tests, 35 cases), joins the spellbook component
+cluster's coverage list, its file list and the core map. The direct-cleanup refusal's integration suite keeps its
+coverage entry with a note - a direct cleanup now refuses with `cleanup_spell`'s text, which the suite matches by the
+part the texts share - and the core map remeasures it and the four other recorded modules this change edited
+(`test_spell.py`, `test_spellbook_component_spellbook.py`, `test_spellbook_integration_spell_crafter.py`,
+`test_spellbook_component_staged_version_keeps_active_signature.py`). The edited modules no catalog names stay
+uncatalogued, and the tier counts and the core set's number, last recounted at 0.2.8301, are not recounted here.
+
+2026-11-28 a meld by SpellIndex id (0.2.8317, GitHub #346): one new component module,
+`test_conduit_component_meld_by_spell_index_id.py` (560 lines; 17 tests, 23 cases, written failing first), joins the
+conduit component cluster's coverage list, its file list and the core map. Its borrower test melds the notched version
+through the lender first, around C9 of #209, which it names.
+
 2026-11-09 the Rift gate (no notch from this pass; documentation only; GitHub #274 step 3, 0.2.8301): two new
 modules are catalogued and recorded in the core map. The component module
 `test_rift_component_gate_drains_before_teardown.py` (1348 lines; 13 tests, 23 cases) joins the Aether Component

@@ -40,6 +40,10 @@ class HookAlternative:
     """Distinct dependency-free version used for staged and repeated registration tests."""
 
 
+class HookPresetService:
+    """A third dependency-free class, bound by a preset Book: one object is one spell, so each Book binds its own."""
+
+
 @pytest.fixture(autouse=True)
 def isolated_hook_world() -> Iterator[None]:
     """
@@ -544,8 +548,10 @@ def test_book_hooks_do_not_leak_through_shared_configuration_or_presets() -> Non
     calls: list[object] = []
     try:
         book.add_bind_hooks(pre=[calls.append])
-        other.bind(spell=HookService, existence="unique", binding_name="other")
-        preset.bind(spell=HookService, existence="unique", binding_name="preset")
+        # Each Book binds a class of its own: a second Book binding one object is refused at its bind, conjured or
+        # not (GitHub #361).
+        other.bind(spell=HookAlternative, existence="unique", binding_name="other")
+        preset.bind(spell=HookPresetService, existence="unique", binding_name="preset")
         assert calls == []
         book.bind(spell=HookService, existence="unique", binding_name="owner")
         assert calls == [HookService]

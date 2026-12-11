@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/persistence/record_version.py",
- "source_sha256": "2945373e3fa30939aab63463dae5df5e1414ac70c69052db7f597c7769c918bb",
+ "source_sha256": "4d0a79f7ac3e0af914fcd4aef77de2cf33c901c9a5342076da1c4446e2409055",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.persistence.record_version": {
@@ -41,8 +41,8 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "3c8a4a3a26a9fc148df6f3fd75f602685b2ab861d0ec3395789c1e3748932673",
-   "role": "Static record-schema version authority (stamp 5.0.1; readers gate on MAJOR, from OLDEST_READABLE_MAJOR 5 to the current; absent stamps read 0.0.0).",
+   "span_sha256": "14fe7ddf83ec4b8ea46943935423514d20ac93e648d5fce25cb7425727ee8d82",
+   "role": "Static record-schema version authority (stamp 5.1.0; readers gate on MAJOR, from OLDEST_READABLE_MAJOR 5 to the current; absent stamps read 0.0.0).",
    "responsibilities": [
     "stamps cached items, formation records, and emission-tap envelopes",
     "refuses newer-major payloads, and payloads below OLDEST_READABLE_MAJOR, at the read gates",
@@ -53,12 +53,13 @@
     "uses minor 4.2.0 for a managed spell's recorded options on its spell crystal (0.2.8242); 4.1 readers ignore them and a 4.1 record holds none",
     "uses minor 4.3.0 for the spell crystal's binding_hash, written for every spell (0.2.8258); 4.2 readers ignore it and a 4.2 record compares no binding",
     "uses major 5.0.0 with OLDEST_READABLE_MAJOR 5 (2026-10-25): a record written before every version of a SpellIndex shared its first version's binding cannot promise it, so check_readable refuses every major below 5, pre-versioning stamps included, naming the record, the reason and the remedy (record the world again) - the owner's call to invalidate all the records",
-    "uses patch 5.0.1 (0.2.8302, #327) to note that a module inside a Python environment records as a site package or unknown, never user source; no key or shape changed and 5.0.0 records read alike"
+    "uses patch 5.0.1 (0.2.8302, #327) to note that a module inside a Python environment records as a site package or unknown, never user source; no key or shape changed and 5.0.0 records read alike",
+    "uses minor 5.1.0 (0.2.8322, #351) for an elastic managed spell's five retention settings on its spell crystal, each written only when the binding set it; 5.0 readers ignore them and a 5.0 record replays them unset"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "3c8a4a3a26a9fc148df6f3fd75f602685b2ab861d0ec3395789c1e3748932673"
+   "semantics_authored_against": "14fe7ddf83ec4b8ea46943935423514d20ac93e648d5fce25cb7425727ee8d82"
   }
  },
  "edges_out": [],

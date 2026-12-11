@@ -91,8 +91,8 @@ class TargetSpec:
     # Unannotated on purpose: an annotated class var could be misread as a
     # dataclass field on some Python versions; unannotated attrs never are.
     kind: TargetSpecKind
-    path: Tuple[str, ...] | None = None
-    param_name: str | None = None
+    path: Optional[Tuple[str, ...]] = None
+    param_name: Optional[str] = None
 
     @staticmethod
     def parse(raw: str) -> "TargetSpec":

@@ -419,19 +419,18 @@ def test_harvest_reproduces_every_live_class_attribute_exactly():
 # verify the builder produces the RIGHT thing when it runs.
 
 
-def test_package_stays_pending_by_owner_ruling():
+def test_package_left_melder_by_owner_ruling():
     """
     Purpose:
-        `Package` is DELIBERATELY parked pending an owner keep-vs-remove call
-        (it captures callables well, may be exposed through `melder.__init__`,
-        and CommandOps holds a copy to reconcile). A future agent tidying the
-        pending list to zero would destroy a recorded decision, so the ruling is
-        pinned here rather than living only in a ticket note.
+        `Package` was parked here pending the owner's keep-vs-remove call. The
+        owner removed it on 2026-12-06 (0.2.8321, GitHub #353): MelderOps keeps
+        its own copy. The harvest must not find it anywhere, so a stale
+        manifest entry or a module restored by mistake fails here.
     Contract:
-        `Package` is neither marked nor exempt.
+        No harvested key names the removed module.
     """
     live = _load_builder()
     result = live.harvest()
-    key = ("melder.utilities.helpers.package", "Package")
-    assert key in result.pending
-    assert key not in result.marked and key not in result.exempt
+    removed_module = "melder.utilities.helpers.package"
+    for bucket in (result.pending, result.marked, result.exempt):
+        assert not any(module == removed_module for module, _ in bucket)

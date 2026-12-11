@@ -455,9 +455,11 @@ def test_component_cluster_handle_join_shares_real_spells_between_peers() -> Non
         existence=Existence.unique_per_conduit_cluster,
         permissions="create",
     )
+    # The peer binds a class of its own: one object is one spell, so a second Book binding BasicService is refused
+    # at its bind, conjured or not (GitHub #361).
     peer_book = _make_spellbook()
     peer_spell_id = peer_book.bind(
-        spell=BasicService,
+        spell=BasicConfig,
         existence=Existence.unique_per_conduit_cluster,
         permissions="create",
     )

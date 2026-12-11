@@ -380,7 +380,7 @@ class SpellInputUtils:
     @staticmethod
     def make_spell_key_from_parts(
             *,
-            spellframe: Any | None,
+            spellframe: Optional[Any],
             spell_name: str,
             binding_name: Optional[str],
     ) -> Tuple[str, str]:
@@ -419,8 +419,8 @@ class SpellInputUtils:
     @staticmethod
     def normalize_spell_key(
             *,
-            spell: Any | None = None,
-            spellframe: Any | None = None,
+            spell: Optional[Any] = None,
+            spellframe: Optional[Any] = None,
             binding_name: Optional[str] = None,
     ) -> Tuple[str, str]:
         """

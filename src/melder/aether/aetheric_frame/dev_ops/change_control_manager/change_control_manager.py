@@ -312,6 +312,7 @@ class ChangeControlManager(Cleanable):
             if self._orchestrator is not None:
                 self._orchestrator.cleanup()
 
+
             del self._pending_changes
             del self._component_of_by_conduit
             del self._dirty_spells_by_conduit
@@ -572,10 +573,20 @@ class ChangeControlManager(Cleanable):
         executed outside the lock so validator code cannot deadlock this
         manager's internal state.
 
+        A refusal propagates as raised, and nothing is remembered: a refused
+        request is aborted by the orchestrator. Until 0.2.8328 a bind request
+        the structural validator refused was remembered for a default abort
+        hook that undid its window (#330); a bind's commit now compiles
+        nothing, its spells being compiled after the commit by the Spellbook
+        that bound them (#362, 2026-12-09).
+
         Args:
             staged: Staged mutation metadata to validate.
+
+        Raises:
+            Exception: Whatever a validator raises, unchanged.
         """
-        
+
         validator: Optional[Callable[[ChangeControlStagedMutation], None]] = None
         structural: Optional[Callable[[ChangeControlStagedMutation], None]] = None
         with self._lock:
@@ -789,8 +800,16 @@ class ChangeControlManager(Cleanable):
         Phase 1-4 validation before commit completes. It is intentionally
         conservative:
 
-        - bind and notch enter for enum members, exact names, or old lowercase strings;
-          only the actual notch member takes the compiled-member shortcut below
+        - only a notch enters, for its enum member, its exact name or its old
+          lowercase string; only the actual notch member takes the
+          compiled-member shortcut below
+        - a bind compiles nothing here (#362, the owner's decision of
+          2026-12-09): its window registers and commits, and the Spellbook that
+          bound the spells runs their Phases 1-4 right after the commit, in the
+          same bind call (`Spellbook._compile_committed_late_binds`), so a spell
+          that fails stays bound and broken. Until 0.2.8328 this validator
+          compiled a bind's staged spells and refused one already compiled
+          broken, and a refusal undid the window (#330)
         - unconjured or unavailable spellbooks short-circuit to no-op
         - spells that already have Phase 4 results are skipped
         - notch additionally skips members that already carry a phase-5 root
@@ -808,11 +827,13 @@ class ChangeControlManager(Cleanable):
 
         Any structural-phase exception is allowed to propagate so the commit
         path can fail loudly instead of accepting a broken staged mutation.
+
+        Raises:
+            SpellbookValidationError: When a staged notch member's Phases 1-4 break.
+            Exception: Other structural-phase failures, unchanged.
         """
-        
-        if ChangeTransactionType._comparison_token(staged.request_type) not in (
-                "bind", "notch",
-        ):
+
+        if ChangeTransactionType._comparison_token(staged.request_type) != "notch":
             return
         if not staged.binding_keys:
             return
@@ -834,9 +855,8 @@ class ChangeControlManager(Cleanable):
                 for spell in pending
                 if spell._compiler_artifact._root_blueprint_phase5 is None
             ]
-        if not pending:
-            return
-        spellbook._run_post_conjure_structural_phases(pending)
+        if pending:
+            spellbook._run_post_conjure_structural_phases(pending)
 
     def _default_dirty_marker(self, staged: ChangeControlStagedMutation) -> None:
         """
@@ -1064,7 +1084,9 @@ class ChangeControlManager(Cleanable):
         Returns:
             bool: True if the staged record was updated.
         Raises:
-            RuntimeError: If this manager has been cleaned.
+            RuntimeError: If this manager has been cleaned, or another request
+                holds one of the widened scope keys (`extend_embargoes` refuses
+                it and claims nothing; 0.2.8327, GitHub #361).
             ValueError: If request_id is empty.
         Threading:
             Uses the internal lock to read enable state; orchestrator uses

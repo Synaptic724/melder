@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/logger/safe_logger.py",
- "source_sha256": "777bb328d07c9965a2f47b4c31e8e9e4779c650e4e7bcb2a2e8797fcd31ea5d0",
+ "source_sha256": "671e48619710556b22bf71e3c911e37ec3c2871a9ebcaacd495c5952d35c8c5a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.logger.safe_logger": {
@@ -53,7 +53,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "ef171f57cc6a961b66a9572edd8db168afd06eea5bf553a1a36b79b207eb55dc",
+   "span_sha256": "c93d75ddcda7e53a2e03d8b0510897e101dba209378d7231e9c9283c89578e62",
    "role": "Unified logger adapter over channel and stdlib loggers.",
    "responsibilities": [
     "presents one stable logging surface to runtime objects",
@@ -70,7 +70,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "ef171f57cc6a961b66a9572edd8db168afd06eea5bf553a1a36b79b207eb55dc"
+   "semantics_authored_against": "c93d75ddcda7e53a2e03d8b0510897e101dba209378d7231e9c9283c89578e62"
   }
  },
  "edges_out": [

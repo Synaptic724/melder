@@ -29,8 +29,8 @@ class _SpellbookStub:
         """Hold a states stand-in."""
         self._spell_system_states = _States()
 
-    def cleanup_and_remove_spell(self, spell: Spell) -> None:
-        """Run the local teardown the way the Book does."""
+    def cleanup_spell(self, *, spell: Spell) -> None:
+        """Run the local teardown the way the Book's cleanup route does."""
         spell._spellbook_cleanup = True
         spell.cleanup()
 

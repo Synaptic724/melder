@@ -134,12 +134,12 @@ class SpellBinder(Cleanable):
         # 3. Initialize Transient State directly (Satisfying __slots__)
         # We initialize these to None/Defaults immediately to ensure the object
         # is valid before any methods (like _reset_current) are called.
-        self._spell: Spell | None = None
+        self._spell: Optional[Spell] = None
         self._existence: Existence = default_existence
         self._permissions: str = default_permissions
         self._profile: str = default_profile
-        self._spellframe: Any | None = None
-        self._binding_name: str | None = None
+        self._spellframe: Optional[Any] = None
+        self._binding_name: Optional[str] = None
         self._kwargs: dict[str, Any] = {}
 
     def cleanup(self) -> None:
@@ -294,11 +294,11 @@ class SpellBinder(Cleanable):
             self,
             spell: Any,
             *,
-            existence: Existence | None = None,
-            permissions: str | None = None,
-            profile: str | None = None,
-            spellframe: Any | None = None,
-            binding_name: str | None = None,
+            existence: Optional[Existence] = None,
+            permissions: Optional[str] = None,
+            profile: Optional[str] = None,
+            spellframe: Optional[Any] = None,
+            binding_name: Optional[str] = None,
             **kwargs: Any,
     ) -> SpellBinder:
         """
@@ -329,7 +329,8 @@ class SpellBinder(Cleanable):
             **kwargs:
                 Passthrough bind-time keyword arguments, including lifecycle hooks and
                 the managed options (`managed_spell_mode`, `managed_spell_limit`,
-                `managed_spell_timeout_seconds`, `managed_spell_reset_methods`).
+                `managed_spell_timeout_seconds`, `managed_spell_reset_methods` and the five elastic retention
+                settings, `managed_spell_baseline_idle` ... `managed_spell_decay_interval_seconds`).
 
         Returns:
             SpellBinder:
@@ -554,6 +555,11 @@ class SpellBinder(Cleanable):
             limit: Optional[int] = None,
             timeout_seconds: Optional[float] = None,
             reset_methods: Optional[Sequence[str]] = None,
+            baseline_idle: Optional[int] = None,
+            stretch_percent: Optional[int] = None,
+            settle_time_seconds: Optional[float] = None,
+            decay_percent_per_interval: Optional[int] = None,
+            decay_interval_seconds: Optional[float] = None,
     ) -> SpellBinder:
         """
         Configures the spell as **Managed** (objects leased from a pool the root owns).
@@ -569,9 +575,11 @@ class SpellBinder(Cleanable):
         - Objects that are expensive to build and cheap to reset (loggers, buffers, connections).
 
         Contract:
-            - Sets the existence to `Existence.managed_spell_quantity` and stages the four options under
+            - Sets the existence to `Existence.managed_spell_quantity` and stages the nine options under
               their bind names (`managed_spell_mode`, `managed_spell_limit`,
-              `managed_spell_timeout_seconds`, `managed_spell_reset_methods`) in the passthrough payload,
+              `managed_spell_timeout_seconds`, `managed_spell_reset_methods` and the five elastic retention
+              settings, `managed_spell_baseline_idle` ... `managed_spell_decay_interval_seconds`) in the
+              passthrough payload,
               replacing any staged earlier; `finalize()` sends them to `Spellbook.bind`, where Bind
               validates them. Values are staged as given.
             - A later `as_unique()` (or any other existence) keeps the staged options, so `finalize()`
@@ -583,6 +591,14 @@ class SpellBinder(Cleanable):
                 alive at once (required there).
             timeout_seconds: queue only, required there: how long a lease waits for a release.
             reset_methods: Names of zero-argument methods of the class run, in order, on every release.
+            baseline_idle: elastic only: idle objects the pool always keeps, 0 to the limit (default
+                min(20, limit); 0.2.8322, GitHub #351).
+            stretch_percent: elastic only: headroom percent added when the pool stretches (default 0).
+            settle_time_seconds: elastic only: seconds after the last miss the pool counts as under
+                pressure (default 1800).
+            decay_percent_per_interval: elastic only: percent of the stretched target removed per decay
+                step, 0 to 100 (default 10).
+            decay_interval_seconds: elastic only: seconds between decay steps once settled (default 600).
 
         Raises:
             RuntimeError: If the binder has been cleaned or its Spellbook weak reference is dead.
@@ -599,6 +615,11 @@ class SpellBinder(Cleanable):
             self._kwargs["managed_spell_limit"] = limit
             self._kwargs["managed_spell_timeout_seconds"] = timeout_seconds
             self._kwargs["managed_spell_reset_methods"] = reset_methods
+            self._kwargs["managed_spell_baseline_idle"] = baseline_idle
+            self._kwargs["managed_spell_stretch_percent"] = stretch_percent
+            self._kwargs["managed_spell_settle_time_seconds"] = settle_time_seconds
+            self._kwargs["managed_spell_decay_percent_per_interval"] = decay_percent_per_interval
+            self._kwargs["managed_spell_decay_interval_seconds"] = decay_interval_seconds
         return self
 
     # ------------------------------------------------------------------

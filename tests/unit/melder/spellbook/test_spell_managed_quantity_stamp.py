@@ -55,14 +55,14 @@ class _States:
 
 
 class _SpellbookStub:
-    """Minimal owner: the Spell reads `_spell_system_states` and asks the Book to remove it on cleanup."""
+    """Minimal owner: the Spell reads `_spell_system_states` and enters the Book's cleanup route on cleanup."""
 
     def __init__(self) -> None:
         """Hold a states stand-in."""
         self._spell_system_states = _States()
 
-    def cleanup_and_remove_spell(self, spell: Spell) -> None:
-        """Run the local teardown the way the Book does."""
+    def cleanup_spell(self, *, spell: Spell) -> None:
+        """Run the local teardown the way the Book's cleanup route does."""
         spell._spellbook_cleanup = True
         spell.cleanup()
 

@@ -119,7 +119,7 @@ class DirectedAcyclicWorkGraph(Cleanable):
         """
         return self._nodes
 
-    def add_node(self, key: str, payload: Any | None = None) -> DagNode:
+    def add_node(self, key: str, payload: Optional[Any] = None) -> DagNode:
         """
         Adds (or retrieves) a node with the given key.
 
@@ -183,8 +183,8 @@ class DirectedAcyclicWorkGraph(Cleanable):
             parent_key: str,
             child_key: str,
             *,
-            param_name: str | None = None,
-            socket_kind: SocketKind | None = None,
+            param_name: Optional[str] = None,
+            socket_kind: Optional[SocketKind] = None,
     ) -> None:
         """
         Adds a dependency edge using node keys.

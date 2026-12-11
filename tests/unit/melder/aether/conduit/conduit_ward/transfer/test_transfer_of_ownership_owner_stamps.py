@@ -190,7 +190,6 @@ def _environment(
     env.target_creations = target_store
     for book in (env.source._spellbook, env.target._spellbook):
         book._inactive_spells = {}
-        book._spell_ids = set()
     env.spell.existence = existence
     env.spell._add_owned_conduit = _stamper(env.spell, log)
     _stamp_with(env.spell, env.source)
@@ -203,7 +202,7 @@ def _environment(
         member._spell_system_states = env.states_system
         env.spell_index.add_member(member.spell_id)
         env.source._spellbook._inactive_spells[member.spell_id] = member
-        env.source._spellbook._spell_ids.add(member.spell_id)
+        env.source._spellbook._own_spell_id(member.spell_id)
         if parked_stamped:
             _stamp_with(member, env.source)
         env.parked.append(member)
@@ -240,6 +239,10 @@ def test_the_flip_stamps_the_active_member_onto_the_target_store() -> None:
     assert env.spell._owner_creations is env.target._creations
     assert env.spell._owner_conduit_id == TARGET_ID
     assert env.target._creations.get_managed_quantity(DEFAULT_SPELL_ID) is not None
+    # The spell_id's registry entry and owned id moved with it (GitHub #361).
+    assert env.spell_id_registry.owner_of(DEFAULT_SPELL_ID) is env.target._spellbook
+    assert DEFAULT_SPELL_ID in env.target._spellbook._spell_ids
+    assert DEFAULT_SPELL_ID not in env.source._spellbook._spell_ids
 
 
 def test_the_stamp_carries_the_owner_root_gate_controller_and_its_books_caching_posture(
@@ -268,6 +271,10 @@ def test_a_rollback_after_the_flip_stamps_the_active_member_back_onto_the_source
     assert env.spell._owner_conduit_id == SOURCE_ID
     assert env.source._creations.get_managed_quantity(DEFAULT_SPELL_ID) is source_pool
     assert not source_pool.cleaned
+    # The registry entry and owned id went back to the source (GitHub #361).
+    assert env.spell_id_registry.owner_of(DEFAULT_SPELL_ID) is env.source._spellbook
+    assert DEFAULT_SPELL_ID in env.source._spellbook._spell_ids
+    assert DEFAULT_SPELL_ID not in env.target._spellbook._spell_ids
 
 
 def test_a_rollback_after_the_flip_discards_and_cleans_the_pool_the_stamp_composed() -> None:
@@ -334,6 +341,7 @@ def test_migrate_restamps_a_stamped_parked_member_onto_the_target() -> None:
     assert member._owner_conduit_id == TARGET_ID
     assert env.target._creations.get_managed_quantity(member.spell_id) is not None
     assert member.spell_id in env.target._spellbook._inactive_spells
+    assert env.spell_id_registry.owner_of(member.spell_id) is env.target._spellbook
 
 
 def test_migrate_leaves_a_parked_member_staged_before_conjure_unstamped() -> None:
@@ -365,6 +373,7 @@ def test_a_rollback_after_migrate_stamps_parked_members_back_onto_the_source() -
     assert all(member._owner_conduit_id == SOURCE_ID for member in env.parked)
     assert set(env.source._spellbook._inactive_spells) == {member.spell_id for member in env.parked}
     assert env.target._spellbook._inactive_spells == {}
+    assert all(env.spell_id_registry.owner_of(member.spell_id) is env.source._spellbook for member in env.parked)
 
 
 def test_a_rollback_after_migrate_discards_the_parked_pools_the_stamps_composed() -> None:
@@ -447,6 +456,8 @@ def test_a_failed_move_leaves_every_stamp_and_pool_with_the_source(monkeypatch: 
         _transfer(env).execute()
     assert env.spell._owner_creations is env.source._creations
     assert env.parked[0]._owner_creations is env.source._creations
+    for spell_id in (DEFAULT_SPELL_ID, _parked_id(1)):
+        assert env.spell_id_registry.owner_of(spell_id) is env.source._spellbook
     for spell_id, pool in source_pools.items():
         assert env.source._creations.get_managed_quantity(spell_id) is pool
         assert env.target._creations.get_managed_quantity(spell_id) is None

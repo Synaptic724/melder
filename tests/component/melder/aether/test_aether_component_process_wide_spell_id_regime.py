@@ -7,9 +7,13 @@ id in every frame. Owner ruling 2026-08-02: one spell_id means one spell,
 process-wide. `AetherConfiguration.process_wide_unique_spell_ids` defaults True;
 setting it False restores per-frame scoping (the multi-tenant shape).
 
-The cross-frame sweep in `Aether._check_for_spell` is GATED ON FRAME COUNT, so a
-single-frame process does no cross-frame work at all. These tests cover both
-regimes, the single-frame short-circuit, and concurrency.
+Under the process-wide regime every frame shares the Aether's spell-id registry,
+and every Spellbook claims its spell_ids there as it binds (0.2.8327, GitHub #361),
+so the second Book binding the same class is refused at its bind, in any frame and
+before either conjures; under per-frame spell ids each frame owns its registry.
+Until 0.2.8327 the refusal came at the second Book's conjure, through a
+cross-frame sweep and a conjure preflight, and racing conjures could both pass.
+These tests cover both regimes, a single-frame world, and concurrency.
 
 The configuration is installed by assigning `aether._configuration` directly
 rather than through `configure()`/`activate()`. That is deliberate: it exercises
@@ -26,6 +30,7 @@ from melder.aether.aether import Aether
 from melder.aether.aether_configuration import AetherConfiguration
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.custom_exceptions.spell_id_collision_error import SpellIdCollisionError
 
 
 class RegimeTenantCache:
@@ -95,11 +100,12 @@ def test_component_regime_default_is_process_wide_without_configuration() -> Non
     Contract:
         - Frames are lazy, so a frame can be born before any configuration is
           installed; the default must still be the documented one.
-        - Two frames binding the same class must therefore collide.
+        - Two frames binding the same class must therefore collide, at the
+          second bind, before either Book conjures (GitHub #361).
     Returns:
         None.
     Raises:
-        AssertionError: If the second conjure is permitted.
+        AssertionError: If the second bind is permitted.
     """
     aether = Spellbook._aether
     assert aether._configuration is None, (
@@ -114,11 +120,8 @@ def test_component_regime_default_is_process_wide_without_configuration() -> Non
     book_a = _book("regime-default-a")
     book_b = _book("regime-default-b")
     book_a.bind(spell=RegimeTenantCache, existence="unique")
-    book_b.bind(spell=RegimeTenantCache, existence="unique")
-
-    book_a.conjure(name="regime-default-conduit-a")
-    with pytest.raises(RuntimeError, match="Conjure refused"):
-        book_b.conjure(name="regime-default-conduit-b")
+    with pytest.raises(SpellIdCollisionError):
+        book_b.bind(spell=RegimeTenantCache, existence="unique")
 
 
 def test_component_regime_on_refuses_same_class_across_frames() -> None:
@@ -135,11 +138,11 @@ def test_component_regime_on_refuses_same_class_across_frames() -> None:
     book_a = _book("regime-on-a")
     book_b = _book("regime-on-b")
     book_a.bind(spell=RegimeTenantCache, existence="unique")
-    book_b.bind(spell=RegimeTenantCache, existence="unique")
-
+    with pytest.raises(SpellIdCollisionError):
+        book_b.bind(spell=RegimeTenantCache, existence="unique")
     book_a.conjure(name="regime-on-conduit-a")
-    with pytest.raises(RuntimeError, match="Conjure refused"):
-        book_b.conjure(name="regime-on-conduit-b")
+    with pytest.raises(SpellIdCollisionError):
+        book_b.bind(spell=RegimeTenantCache, existence="unique")
 
 
 def test_component_regime_off_restores_per_frame_isolation() -> None:
@@ -174,11 +177,11 @@ def test_component_regime_off_restores_per_frame_isolation() -> None:
 def test_component_single_frame_is_unaffected_by_the_regime() -> None:
     """
     Purpose:
-        Prove the frame-count gate: with ONE frame there is no cross-frame work
-        and ordinary binding is untouched.
+        Prove a single-frame world binds, conjures and melds as before under
+        the process-wide regime.
     Contract:
-        - The sweep engages only when `len(_aetheric_frames) > 1`, so a
-          single-frame process pays nothing.
+        - The one frame borrows the Aether's shared spell-id registry; the
+          duplicate check is one dict lookup whatever the frame count.
     Returns:
         None.
     Raises:
@@ -196,51 +199,29 @@ def test_component_single_frame_is_unaffected_by_the_regime() -> None:
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "OPEN: the conjure sweep is a PREFLIGHT, not a mutual exclusion. It reads "
-        "the frame set under the Spellbook lock while the write lands later under "
-        "the FRAME lock inside Conduit.__init__, so every thread can pass before "
-        "any thread registers. Closing it needs the atomic check-and-set in "
-        "AethericFrame.register_conduit_spells - "
-        "STORY-2026-08-02-aether-unified-spell-id-set. STRICT ON PURPOSE: when "
-        "that story lands this test starts passing, xfail(strict) turns that into "
-        "a FAILURE, and whoever fixed it is told to delete this marker. Do NOT "
-        "loosen the assertion below to make this green."
-    ),
-)
-def test_component_concurrent_conjures_across_frames_admit_at_most_one() -> None:
+def test_component_concurrent_binds_across_frames_admit_exactly_one() -> None:
     """
     Purpose:
-        Probe the regime under concurrency: several threads, each with its own
-        Spellbook on its own frame, all binding the SAME class, all conjuring at
-        once. Exactly one should be admitted.
+        Probe the regime under concurrency: several threads, each with its own Spellbook on its own frame, all
+        binding the SAME class at once. Exactly one bind is admitted.
 
     Contract:
-        - A RED HERE IS A KNOWN, DOCUMENTED RACE, NOT A REGRESSION. The conjure
-          sweep is a PREFLIGHT: it holds the Spellbook lock while the frame write
-          happens later under the FRAME lock inside `Conduit.__init__`, so two
-          threads can both pass the check before either registers. The
-          authoritative check-and-set belongs in
-          `AethericFrame.register_conduit_spells`, under the lock that guards the
-          registry - see STORY-2026-08-02-aether-unified-spell-id-set.
-        - Treat a failure as the proof that story is needed, and record the
-          observed admit count rather than loosening the assertion.
+        - Every Book claims the spell_id in the Aether's shared registry as it binds, in one atomic step, so of the
+          racing binds exactly one registers it and every other is refused with SpellIdCollisionError, before any
+          Book conjures (0.2.8327, GitHub #361).
+        - Until 0.2.8327 the binds all passed and the threads raced their conjures through a preflight that read
+          the frame set under the Spellbook lock while the write landed later under the frame lock, so every
+          conjure could pass; this test was a strict xfail pinning that race
+          (STORY-2026-08-02-aether-unified-spell-id-set).
     Returns:
         None.
     Raises:
-        AssertionError: If more than one conjure is admitted.
+        AssertionError: If more or fewer than one bind is admitted, or a bind fails another way.
     """
     _install_regime(True)
 
     thread_count = 8
-    books: List[Spellbook] = []
-    for index in range(thread_count):
-        book = _book(f"regime-race-{index}")
-        book.bind(spell=RegimeTenantCache, existence="unique")
-        books.append(book)
-
+    books: List[Spellbook] = [_book(f"regime-race-{index}") for index in range(thread_count)]
     admitted: List[int] = []
     refused: List[int] = []
     unexpected: List[str] = []
@@ -248,21 +229,22 @@ def test_component_concurrent_conjures_across_frames_admit_at_most_one() -> None
     start = threading.Barrier(thread_count)
 
     def _attempt(index: int) -> None:
-        """Conjure one book, recording the outcome."""
+        """
+        Bind the shared class in one book once every thread is ready, recording the outcome.
+
+        Args:
+            index: The book to bind in.
+        """
         start.wait()
         try:
-            books[index].conjure(name=f"regime-race-conduit-{index}")
-        except RuntimeError as exc:
-            if "Conjure refused" in str(exc):
-                with lock:
-                    refused.append(index)
-            else:
-                with lock:
-                    unexpected.append(f"{index}: {exc}")
+            books[index].bind(spell=RegimeTenantCache, existence="unique")
+        except SpellIdCollisionError:
+            with lock:
+                refused.append(index)
             return
         except Exception as exc:
             # Broad catch is deliberate and NOT swallowing: anything that is not
-            # the integrity refusal is recorded and asserted on below, so an
+            # the collision refusal is recorded and asserted on below, so an
             # unrelated failure surfaces as a named test failure rather than
             # being miscounted as a refusal.
             with lock:
@@ -280,21 +262,6 @@ def test_component_concurrent_conjures_across_frames_admit_at_most_one() -> None
     for thread in threads:
         thread.join(timeout=30)
 
-    print(
-        f"\nadmitted={len(admitted)}  refused={len(refused)}  "
-        f"unexpected={len(unexpected)}"
-    )
-    for line in unexpected:
-        print(f"  UNEXPECTED {line}")
-
-    assert not unexpected, (
-        f"conjure raised something other than the integrity refusal: {unexpected}"
-    )
-    assert len(admitted) == 1, (
-        f"{len(admitted)} conjures were admitted; exactly one may hold a given "
-        "spell_id process-wide. This is the PREFLIGHT RACE documented in "
-        "STORY-2026-08-02-aether-unified-spell-id-set: the check holds the "
-        "Spellbook lock while the write happens later under the frame lock. Do "
-        "NOT loosen this assertion - it is the evidence that the atomic "
-        "check-and-set in register_conduit_spells is required."
-    )
+    assert not unexpected, f"bind raised something other than the collision refusal: {unexpected}"
+    assert len(admitted) == 1, f"{len(admitted)} binds were admitted; exactly one may hold a spell_id process-wide"
+    assert len(refused) == thread_count - 1

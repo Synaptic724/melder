@@ -138,12 +138,15 @@ def test_activity_view_preserves_member_token_and_plain_input() -> None:
 
 @pytest.mark.parametrize(
     "kind,should_run",
-    ((ChangeTransactionType.BIND, True), ("bind", True), ("BIND", True),
+    ((ChangeTransactionType.BIND, False), ("bind", False), ("BIND", False),
      (ChangeTransactionType.NOTCH, False), ("notch", True), ("NOTCH", True),
      ("Bind", False), ("unrelated", False)),
 )
 def test_structural_gate_preserves_old_string_and_notch_identity(kind: object, should_run: bool) -> None:
-    """Exact and legacy strings enter; only the actual notch member has its special skip."""
+    """
+    Exact and legacy notch strings enter; only the actual notch member has its special skip. A bind, in every
+    spelling, compiles nothing at its commit since #362 (0.2.8328): its spells are compiled after the commit.
+    """
     states = SimpleNamespace(_frame=None)
     manager = ChangeControlManager(states)
     index = object()
@@ -173,8 +176,12 @@ def test_structural_gate_preserves_old_string_and_notch_identity(kind: object, s
         manager.cleanup()
 
 @pytest.mark.parametrize("kind", ("bind", ChangeTransactionType.BIND.value, ChangeTransactionType.BIND))
-def test_bind_value_commit_does_not_skip_structural_failure(kind: object) -> None:
-    """A canonical bind value must abort when the structural phase rejects the commit."""
+def test_bind_value_commit_compiles_nothing_and_commits(kind: object) -> None:
+    """
+    A bind, in every spelling, commits without running the structural phases: since #362 (0.2.8328) the Spellbook
+    compiles its late binds right after the commit, so a phase runner that would fail is never reached here. Until
+    0.2.8328 a canonical bind value aborted when the structural phase rejected the commit.
+    """
     states = SimpleNamespace(
         _frame=None, mark_collection_dependents_dirty=MagicMock(),
         mark_contract_dependents_dirty=MagicMock(),
@@ -197,16 +204,18 @@ def test_bind_value_commit_does_not_skip_structural_failure(kind: object) -> Non
         owner_kind="spellbook", owner_id="book", aetheric_frame_name="frame",
         metadata={}, available_transactions=("bind",),
     )
+    # The commit now reaches its dirty marker, which reads binding fields this stand-in spell lacks; this test is
+    # about the structural gate, so the marker is set aside through the manager's own setter.
+    manager.set_dirty_marker(None)
     try:
         mediator = manager.transaction_mediator()
         session = mediator.begin_transaction(
             identity=identity, transaction_type=kind, initiator_conduit_id="conduit",
             spellbook_id="book", conduit_ids=("conduit",), binding_keys=(("frame", "key"),),
         )
-        with pytest.raises(RuntimeError, match="structural check failed"):
-            mediator.end_transaction(expected_type=kind)
-        book._run_post_conjure_structural_phases.assert_called_once_with([spell])
-        assert session.status == "aborted"
+        mediator.end_transaction(expected_type=kind)
+        book._run_post_conjure_structural_phases.assert_not_called()
+        assert session.status == "committed"
         assert manager.transaction_manager().get_in_flight(session.request.request_id) is None
         assert mediator.get_active_session() is None
     finally:

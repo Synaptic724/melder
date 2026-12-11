@@ -239,8 +239,9 @@ def test_spellbook_integration_conjure_registers_spell_ids_and_cleanup_clears_re
         Validate conjure registers spell versions into the Aether registry and cleanup clears them.
     Contract:
         - Conduit registration inserts SpellIndex entries into the frame spell registry.
-        - The frame version registry contains the bound spell's spell_id.
-        - Conduit cleanup removes the spell_id from the frame registry.
+        - The frame's spell-id registry names the Book the owner of the bound spell's spell_id (from its bind,
+          0.2.8327, GitHub #361).
+        - Conduit cleanup releases the spell_id: the Book's teardown gives it up.
     Returns:
         None.
     Raises:
@@ -265,13 +266,13 @@ def test_spellbook_integration_conjure_registers_spell_ids_and_cleanup_clears_re
         registry = frame_obj._spell_registry
         assert conduit_id in registry
         assert registry[conduit_id] == spell_indices
-        assert frame_obj.has_spell(spell_id) is True
+        assert frame_obj.spell_id_registry.owner_of(spell_id) is spellbook
     finally:
         conduit.permanent_cleanup()
 
     assert frame in Spellbook._aether._aetheric_frames
     frame_obj = Spellbook._aether._aetheric_frames[frame]
-    assert frame_obj.has_spell(spell_id) is False
+    assert frame_obj.spell_id_registry.owner_of(spell_id) is None
 
     Spellbook._aether._ensure_frame(frame).cleanup()
 

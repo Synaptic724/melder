@@ -87,7 +87,7 @@ class CrystallizerConfigurationBuilder(Cleanable):
         super().__init__()
         self._id: str = IDBuilder.create_id()
         self._lock: threading.RLock = threading.RLock()
-        self._configuration: CrystallizerConfiguration | None = (
+        self._configuration: Optional[CrystallizerConfiguration] = (
             CrystallizerConfiguration()
         )
 

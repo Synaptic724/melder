@@ -184,9 +184,9 @@ class Contract(Cleanable):
 
     def __exit__(
             self,
-            exc_type: type[BaseException] | None,
-            exc_value: BaseException | None,
-            traceback: TracebackType | None,
+            exc_type: Optional[type[BaseException]],
+            exc_value: Optional[BaseException],
+            traceback: Optional[TracebackType],
     ) -> None:
         """
         Release the contract lock acquired by `__enter__`.
@@ -382,7 +382,7 @@ class Contract(Cleanable):
         """
         return index_id in self._get_index_detail_map(ward)
 
-    def _remove_source(self, ward: ConduitWard, spell_id: str, root_spell_id: str | None) -> bool:
+    def _remove_source(self, ward: ConduitWard, spell_id: str, root_spell_id: Optional[str]) -> bool:
         """
         Internal
 
@@ -443,7 +443,7 @@ class Contract(Cleanable):
         return spell_id in detail_map
 
 
-    def _find_spell_in_ward(self, spell_id: str) -> ConduitWard | None:
+    def _find_spell_in_ward(self, spell_id: str) -> Optional[ConduitWard]:
         """
         Internal
 

@@ -631,6 +631,9 @@ class TransactionMediator(Cleanable):
             - Delegates staged metadata and embargo extension through the same
               internal path used for same-thread join widening.
             - Does not create or end sessions.
+            - A widening into a scope key another request holds is refused
+              (`ChangeControlEmbargoManager.extend_embargoes`, 0.2.8327, GitHub
+              #361): the RuntimeError propagates and no key is claimed.
 
         Args:
             identity:
@@ -650,6 +653,11 @@ class TransactionMediator(Cleanable):
             bool:
                 `True` when an active matching session was found and updated,
                 otherwise `False`.
+
+        Raises:
+            ValueError: If `identity` is None.
+            RuntimeError: If another request holds one of the widened scope
+                keys; nothing is claimed.
         """
         
         if identity is None:

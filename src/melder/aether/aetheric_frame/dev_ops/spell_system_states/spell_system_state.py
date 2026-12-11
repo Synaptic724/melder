@@ -152,7 +152,7 @@ class SpellSystemState(Cleanable):
         self._flags: Set[SpellState] = set()
         self._flags.add(SpellState.new_index)
 
-        self._change_reason: SpellStateChangeReason | None = SpellStateChangeReason.new_index
+        self._change_reason: Optional[SpellStateChangeReason] = SpellStateChangeReason.new_index
         self._transitively_dirty: bool = False
         self._last_validated_at: Optional[float] = None
         self._risk_manager: Optional[RiskManager] = None

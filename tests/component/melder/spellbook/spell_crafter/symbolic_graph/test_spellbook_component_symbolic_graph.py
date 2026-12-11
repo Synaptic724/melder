@@ -122,7 +122,10 @@ def test_component_symbolic_graph_cleans_after_spell_cleanup() -> None:
         assert deps
         dependency = deps[0]
 
-        spell.cleanup()
+        # Since 0.2.8318 an automatic frame retires no spell one at a time: every cleanup door refuses it
+        # (the owner's decision, 2026-11-30), so this automatic Book's spell is cleaned the way such a frame
+        # cleans it: with its Book.
+        spellbook.cleanup()
 
         with pytest.raises(AttributeError):
             _ = spell.symbolic_graph

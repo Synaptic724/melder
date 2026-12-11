@@ -1,7 +1,7 @@
 import logging
 import threading
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Optional
 
 from melder.crystallizer.crystallizer import Crystallizer
 from melder.crystallizer.crystals.aether_crystal import AetherCrystal
@@ -254,7 +254,7 @@ class AetherConfiguration(Cleanable):
         return value
 
     @property
-    def channel_logger_resolver(self) -> Callable[..., Any] | None:
+    def channel_logger_resolver(self) -> Optional[Callable[..., Any]]:
         """
         Return the configured channel logger resolver, if any.
 
@@ -287,7 +287,7 @@ class AetherConfiguration(Cleanable):
         return value
 
     @property
-    def default_logger(self) -> logging.Logger | None:
+    def default_logger(self) -> Optional[logging.Logger]:
         """
         Return the configured stdlib fallback logger, if any.
 
@@ -328,9 +328,9 @@ class AetherConfiguration(Cleanable):
             - Reflects the sealed value once frozen, so a post-freeze read is
               stable.
             - True (the default) means one spell_id may exist ONCE per process:
-              every `AethericFrame` registers into a single Aether-owned id set
-              instead of its own. False restores per-frame scoping, where two
-              frames may each hold the same id - the multi-tenant shape, where
+              every Spellbook claims its spell_ids in the one Aether-owned
+              `SpellIdRegistry` all frames share (0.2.8327, GitHub #361). False
+              restores per-frame scoping, where each frame owns a registry and
               one class can be bound independently in several isolated worlds.
 
         Threading:
@@ -531,7 +531,7 @@ class AetherConfiguration(Cleanable):
 
     def with_channel_logger_resolver(
             self,
-            resolver: Callable[..., Any] | None,
+            resolver: Optional[Callable[..., Any]],
     ) -> AetherConfiguration:
         """
         Set the channel logger resolver used by the utility system.
@@ -563,7 +563,7 @@ class AetherConfiguration(Cleanable):
 
     def with_default_logger(
             self,
-            logger: logging.Logger | None,
+            logger: Optional[logging.Logger],
     ) -> AetherConfiguration:
         """
         Set the stdlib fallback logger used by the utility system.
@@ -657,7 +657,7 @@ class AetherConfiguration(Cleanable):
 
     def set_channel_logger_resolver(
             self,
-            resolver: Callable[..., Any] | None,
+            resolver: Optional[Callable[..., Any]],
     ) -> None:
         """
         Set the channel logger resolver.
@@ -687,7 +687,7 @@ class AetherConfiguration(Cleanable):
 
     def set_default_logger(
             self,
-            logger: logging.Logger | None,
+            logger: Optional[logging.Logger],
     ) -> None:
         """
         Set the stdlib fallback logger.

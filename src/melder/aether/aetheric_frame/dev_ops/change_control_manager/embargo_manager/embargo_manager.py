@@ -616,10 +616,17 @@ class ChangeControlEmbargoManager(Cleanable):
 
         This is the staged-update path for requests that discover new scope
         after admission. Existing claims for the same owner are preserved;
-        only genuinely new scope keys are added. Extensions are recorded
-        unconditionally in `EXCLUSIVE` mode (pre-mode semantic preserved);
-        conflicts created by extension surface to later acquisitions, not to
-        the extending owner.
+        only genuinely new scope keys are added, in `EXCLUSIVE` mode.
+
+        Contract:
+        - All or nothing: when another request holds any of the new keys, in
+          any mode, the whole extension is refused and nothing is recorded. An
+          `EXCLUSIVE` claim is compatible with nothing, so recording it beside
+          another holder would put two requests in one exclusive key. Until
+          0.2.8327 extensions were recorded unconditionally and a conflict
+          surfaced only to later acquisitions, so two requests could hold one
+          key exclusively at once (GitHub #359, measured; #361).
+        - Keys the request already holds, and empty keys, are skipped.
 
         Args:
             owner_request_id: Request id that owns the claims.
@@ -628,6 +635,13 @@ class ChangeControlEmbargoManager(Cleanable):
 
         Raises:
             ValueError: If `owner_request_id` or `reason_tag` is empty.
+            RuntimeError: If another request holds one of the new keys; the
+                message names the key and its holders, and nothing was recorded.
+                The caller's window raises it, so its transaction ends as failed.
+
+        Threading:
+            The check and the writes run under the manager lock, so no
+            acquisition or extension lands between them.
 
         Returns:
             None.
@@ -636,10 +650,25 @@ class ChangeControlEmbargoManager(Cleanable):
             raise ValueError("owner_request_id and reason_tag are required")
         created_at = time.time()
         with self._lock:
-            existing = set(self._embargoes_by_owner.get(owner_request_id, set()))
+            existing = self._embargoes_by_owner.get(owner_request_id, set())
+            new_keys: List[str] = []
             for scope_key in scope_keys:
-                if not scope_key or scope_key in existing:
+                if not scope_key or scope_key in existing or scope_key in new_keys:
                     continue
+                holders = sorted({
+                    record.owner_request_id
+                    for record in self._embargoes_by_scope.get(scope_key, ())
+                    if record.owner_request_id != owner_request_id
+                })
+                if holders:
+                    raise RuntimeError(
+                        f"extend_embargoes refused: scope key '{scope_key}' is held by request(s) "
+                        f"{', '.join(holders)}, and request {owner_request_id} cannot claim it exclusively beside "
+                        "them, so nothing was recorded. The operation that widened its scope into that key fails; "
+                        "retry it once the other request has ended."
+                    )
+                new_keys.append(scope_key)
+            for scope_key in new_keys:
                 record = ChangeControlEmbargoRecord(
                     scope_key=scope_key,
                     reason_tag=reason_tag,
@@ -649,7 +678,6 @@ class ChangeControlEmbargoManager(Cleanable):
                 )
                 self._embargoes_by_scope.setdefault(scope_key, []).append(record)
                 self._embargoes_by_owner.setdefault(owner_request_id, set()).add(scope_key)
-                existing.add(scope_key)
 
     def close_embargo(self, owner_request_id: str) -> None:
         """

@@ -1,7 +1,7 @@
 import logging
 import threading
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Optional
 
 from melder.aether.aether_configuration import AetherConfiguration
 from melder.utilities.general_base.cleanable import Cleanable
@@ -172,7 +172,7 @@ class AetherConfigurationBuilder(Cleanable):
 
     def with_channel_logger_resolver(
             self,
-            resolver: Callable[..., Any] | None,
+            resolver: Optional[Callable[..., Any]],
     ) -> AetherConfigurationBuilder:
         """
         Set the channel logger resolver.
@@ -204,7 +204,7 @@ class AetherConfigurationBuilder(Cleanable):
 
     def with_default_logger(
             self,
-            logger: logging.Logger | None,
+            logger: Optional[logging.Logger],
     ) -> AetherConfigurationBuilder:
         """
         Set the stdlib fallback logger.

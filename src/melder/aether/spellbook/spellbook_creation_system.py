@@ -4,6 +4,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     ClassVar,
+    Optional,
 )
 
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
@@ -133,10 +134,10 @@ class SpellbookCreationSystem(Cleanable):
             self,
             *,
             spellbook: Spellbook,
-            policy: str | None,
+            policy: Optional[str],
             dynamic: bool,
-            name: str | None,
-            conduit_logger: Any | None,
+            name: Optional[str],
+            conduit_logger: Optional[Any],
             phase_scheduler_cls: type[PhaseScheduler],
             validation_warnings: bool = False,
     ) -> None:
@@ -167,9 +168,9 @@ class SpellbookCreationSystem(Cleanable):
         """
         super().__init__()
         self._spellbook: Spellbook = spellbook
-        self._policy: str | None = policy
+        self._policy: Optional[str] = policy
         self._dynamic: bool = dynamic
-        self._name: str | None = name
+        self._name: Optional[str] = name
         self._conduit_logger = conduit_logger
         self._phase_scheduler_cls: type[PhaseScheduler] = phase_scheduler_cls
         self._validation_warnings: bool = validation_warnings
@@ -305,7 +306,7 @@ class SpellbookCreationSystem(Cleanable):
             spellbook: Spellbook,
             phase_scheduler_cls: type[PhaseScheduler],
             validation_warnings: bool = False,
-            conduit_name: str | None = None,
+            conduit_name: Optional[str] = None,
     ) -> None:
         """
         Purpose:
@@ -363,7 +364,7 @@ class SpellbookCreationSystem(Cleanable):
     def _build_structural_cache_state(
             *,
             spellbook: Spellbook,
-            conduit_name: str | None,
+            conduit_name: Optional[str],
             validation_warnings: bool,
     ) -> dict[str, Any]:
         """
@@ -518,7 +519,7 @@ class SpellbookCreationSystem(Cleanable):
             *,
             spellbook: Spellbook,
             phase_scheduler_cls: type[PhaseScheduler],
-            force_skip_plan_phases: bool | None = None,
+            force_skip_plan_phases: Optional[bool] = None,
     ) -> str:
         """
         Purpose:
@@ -617,7 +618,7 @@ class SpellbookCreationSystem(Cleanable):
             *,
             spellbook: Spellbook,
             dynamic: bool,
-            conduit_name: str | None = None,
+            conduit_name: Optional[str] = None,
     ) -> dict[str, Any]:
         """
         Build the cache-state summary used by conjure cache orchestration.
@@ -672,7 +673,7 @@ class SpellbookCreationSystem(Cleanable):
             for spell_id, spell in spellbook._spell_id_pool.items()
             if spell.resolvable and not spell.is_existing_creation
         }
-        caching_system: CachingSystem | None = None
+        caching_system: Optional[CachingSystem] = None
         cached_spell_ids: set[str] = set()
         world_stamp = ""
         world_matches = False
@@ -877,7 +878,7 @@ class SpellbookCreationSystem(Cleanable):
     def _resolve_conjure_policy(
             *,
             spellbook: Spellbook,
-            policy: str | None,
+            policy: Optional[str],
             dynamic: bool,
     ) -> Policies:
         """
@@ -912,8 +913,8 @@ class SpellbookCreationSystem(Cleanable):
     def _build_conduit(
             *,
             spellbook: Spellbook,
-            name: str | None,
-            conduit_logger: Any | None,
+            name: Optional[str],
+            conduit_logger: Optional[Any],
             dynamic: bool,
             policy: Policies,
             conduit_id: str,
@@ -1011,8 +1012,8 @@ class SpellbookCreationSystem(Cleanable):
             *,
             spellbook: Spellbook,
             conduit: Conduit,
-            hook_map: Mapping[str, list[Callable]] | None,
-            cache_state: dict[str, Any] | None = None,
+            hook_map: Optional[Mapping[str, list[Callable]]],
+            cache_state: Optional[dict[str, Any]] = None,
     ) -> None:
         """
         Purpose:
@@ -1425,7 +1426,7 @@ class SpellbookCreationSystem(Cleanable):
                     )
 
     @staticmethod
-    def get_conjure_hook_map(spellbook: Spellbook) -> Mapping[str, list[Callable]] | None:
+    def get_conjure_hook_map(spellbook: Spellbook) -> Optional[Mapping[str, list[Callable]]]:
         """
         Purpose:
             Fetch registered conduit lifecycle hooks for the Spellbook id.
@@ -1464,7 +1465,7 @@ class SpellbookCreationSystem(Cleanable):
     @staticmethod
     def fire_conjure_hooks(
             spellbook: Spellbook,
-            hook_map: Mapping[str, list[Callable]] | None,
+            hook_map: Optional[Mapping[str, list[Callable]]],
             hook_name: str,
             *args: Any,
     ) -> None:
@@ -1665,7 +1666,7 @@ class SpellbookCreationSystem(Cleanable):
             conduit_id: str,
             phase_scheduler_cls: type[PhaseScheduler] = PhaseScheduler,
             *,
-            force_skip_plan_phases: bool | None = None,
+            force_skip_plan_phases: Optional[bool] = None,
     ) -> dict[str, Sequence[UnitOfWork]]:
         """
         Purpose:
@@ -1693,7 +1694,7 @@ class SpellbookCreationSystem(Cleanable):
             raise ValueError("conduit_id must not be empty.")
 
         resolved_skip_plan_phases = bool(force_skip_plan_phases)
-        plan_skip_state: list[bool | None] = [None]
+        plan_skip_state: list[Optional[bool]] = [None]
         compiler_system = SpellCompilerSystem()
         try:
             results = SpellbookCreationSystem._run_scheduler_with_phases(
@@ -1988,7 +1989,7 @@ class SpellbookCreationSystem(Cleanable):
             scheduler: PhaseScheduler,
             compiler_system: SpellCompilerSystem,
             conduit_id: str,
-            plan_skip_state: list[bool | None],
+            plan_skip_state: list[Optional[bool]],
             force_skip_plan_phases: bool = False,
     ) -> None:
         """
@@ -2666,7 +2667,7 @@ class SpellbookCreationSystem(Cleanable):
     @staticmethod
     def cleanup_phase_artifacts_after_resolution(
             spellbook: Spellbook,
-            spell_ids: Collection[str] | None = None,
+            spell_ids: Optional[Collection[str]] = None,
     ) -> None:
         """
         Purpose:

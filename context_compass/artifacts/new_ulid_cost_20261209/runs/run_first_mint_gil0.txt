@@ -1,0 +1,2 @@
+current new_ulid  fresh thread, one at a time (200 threads): first mint median    4400 ns (best   2000) | second mint median   1900 ns
+x4 slotted box    fresh thread, one at a time (200 threads): first mint median   33250 ns (best  23400) | second mint median    700 ns

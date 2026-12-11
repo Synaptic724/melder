@@ -1,0 +1,15 @@
+melder 0.2.8325 | python 3.14.7 | gil_enabled=False | cpus=32 | variants from bytecode-capable
+current new_ulid  threads= 1  latency/call best   1153 ns  median   1228 ns  | aggregate   1155 ns/call
+current new_ulid  threads=16  latency/call best   3700 ns  median   3921 ns  | aggregate    238 ns/call
+w1 no cache       threads= 1  latency/call best   1129 ns  median   1174 ns  | aggregate   1133 ns/call
+w1 no cache       threads=16  latency/call best   2656 ns  median   2754 ns  | aggregate    175 ns/call
+w2 cached, b256   threads= 1  latency/call best    624 ns  median    656 ns  | aggregate    627 ns/call
+w2 cached, b256   threads=16  latency/call best   1224 ns  median   1247 ns  | aggregate     80 ns/call
+w2 cached, b64    threads= 1  latency/call best    647 ns  median    702 ns  | aggregate    649 ns/call
+w2 cached, b64    threads=16  latency/call best   1243 ns  median   1254 ns  | aggregate     83 ns/call
+w2 cached, b1024  threads= 1  latency/call best    565 ns  median    630 ns  | aggregate    567 ns/call
+w2 cached, b1024  threads=16  latency/call best   1225 ns  median   1264 ns  | aggregate     81 ns/call
+w miss every ms   threads= 1  latency/call best   1711 ns  median   1765 ns  | aggregate   1715 ns/call
+w miss every ms   threads=16  latency/call best   2994 ns  median   3026 ns  | aggregate    192 ns/call
+plain local next  threads= 1  latency/call best    148 ns  median    158 ns  | aggregate    151 ns/call
+plain local next  threads=16  latency/call best    184 ns  median    191 ns  | aggregate     14 ns/call

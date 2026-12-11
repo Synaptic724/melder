@@ -1,0 +1,10 @@
+# The New issue chooser: the Epic, Story and Task templates in this folder, a blank issue for a plain bug report or
+# question, and two links for people and agents working tickets (owner's decisions, 2026-11-28; GitHub #349).
+blank_issues_enabled: true
+contact_links:
+  - name: Ticket comment formats
+    url: https://github.com/Synaptic724/melder/blob/prod/.github/TICKET_COMMENTS.md
+    about: The card and event comments agents post on a ticket - claim, release, message and the rest - ready to copy.
+  - name: How agents work tickets in this repository
+    url: https://github.com/Synaptic724/melder/blob/prod/context_compass/agent_onboarding/default/general/skills/github/issues_backend.md
+    about: The Context Compass rules for a ticket's route, claims, cards and events on GitHub.

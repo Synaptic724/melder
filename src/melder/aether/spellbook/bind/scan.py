@@ -196,10 +196,11 @@ class ScanBindMetadata:
           fresh lists only when handed to `Spellbook.bind`.
         - Per-target disposal names are stored as a tuple (or None) and replayed
           unchanged; Bind resolves them against the Book's candidates.
-        - The four managed options (`managed_spell_mode`, `managed_spell_limit`,
-          `managed_spell_timeout_seconds`, `managed_spell_reset_methods`) are stored
-          as given - the reset group as a tuple (or None) - and replayed unchanged;
-          Bind validates and normalizes them when the module is scanned.
+        - The nine managed options (`managed_spell_mode`, `managed_spell_limit`,
+          `managed_spell_timeout_seconds`, `managed_spell_reset_methods` and the
+          five elastic retention settings, 0.2.8322) are stored as given - the
+          reset group as a tuple (or None) - and replayed unchanged; Bind validates
+          and normalizes them when the module is scanned.
         - Application metadata is stored as a read-only mapping over a private
           shallow copy. Its keys are fixed; its values are borrowed by identity and
           are NOT copied or frozen. Every bind receives a fresh dict of the
@@ -274,6 +275,11 @@ class ScanBindMetadata:
         "managed_spell_limit",
         "managed_spell_timeout_seconds",
         "managed_spell_reset_methods",
+        "managed_spell_baseline_idle",
+        "managed_spell_stretch_percent",
+        "managed_spell_settle_time_seconds",
+        "managed_spell_decay_percent_per_interval",
+        "managed_spell_decay_interval_seconds",
     )
 
     # Every name the bind chain takes natively. Metadata under one of these keys
@@ -294,6 +300,9 @@ class ScanBindMetadata:
         # The managed options (Spellbook.bind, Bind, Spell.__init__; scan_bind names them too).
         "managed_spell_mode", "managed_spell_limit", "managed_spell_timeout_seconds",
         "managed_spell_reset_methods",
+        # The elastic retention settings (0.2.8322, GitHub #351).
+        "managed_spell_baseline_idle", "managed_spell_stretch_percent", "managed_spell_settle_time_seconds",
+        "managed_spell_decay_percent_per_interval", "managed_spell_decay_interval_seconds",
     })
 
     existence: Union[Existence, str]
@@ -311,6 +320,11 @@ class ScanBindMetadata:
     managed_spell_limit: Optional[int]
     managed_spell_timeout_seconds: Optional[float]
     managed_spell_reset_methods: Optional[tuple[str, ...]]
+    managed_spell_baseline_idle: Optional[int]
+    managed_spell_stretch_percent: Optional[int]
+    managed_spell_settle_time_seconds: Optional[float]
+    managed_spell_decay_percent_per_interval: Optional[int]
+    managed_spell_decay_interval_seconds: Optional[float]
 
     def __init__(
             self,
@@ -330,6 +344,11 @@ class ScanBindMetadata:
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
             managed_spell_reset_methods: Optional[tuple[str, ...]] = None,
+            managed_spell_baseline_idle: Optional[int] = None,
+            managed_spell_stretch_percent: Optional[int] = None,
+            managed_spell_settle_time_seconds: Optional[float] = None,
+            managed_spell_decay_percent_per_interval: Optional[int] = None,
+            managed_spell_decay_interval_seconds: Optional[float] = None,
     ) -> None:
         """
         Store one declaration; `scan_bind`'s decorator calls this with normalized inputs.
@@ -364,6 +383,8 @@ class ScanBindMetadata:
             managed_spell_timeout_seconds (Optional[float]): Queue wait as declared, or None.
             managed_spell_reset_methods (Optional[tuple[str, ...]]): Normalized reset group,
                 or None.
+            managed_spell_baseline_idle ... managed_spell_decay_interval_seconds (Optional):
+                The five elastic retention settings as declared, each None when unset.
 
         Returns:
             None.
@@ -387,6 +408,11 @@ class ScanBindMetadata:
         object.__setattr__(self, "managed_spell_limit", managed_spell_limit)
         object.__setattr__(self, "managed_spell_timeout_seconds", managed_spell_timeout_seconds)
         object.__setattr__(self, "managed_spell_reset_methods", managed_spell_reset_methods)
+        object.__setattr__(self, "managed_spell_baseline_idle", managed_spell_baseline_idle)
+        object.__setattr__(self, "managed_spell_stretch_percent", managed_spell_stretch_percent)
+        object.__setattr__(self, "managed_spell_settle_time_seconds", managed_spell_settle_time_seconds)
+        object.__setattr__(self, "managed_spell_decay_percent_per_interval", managed_spell_decay_percent_per_interval)
+        object.__setattr__(self, "managed_spell_decay_interval_seconds", managed_spell_decay_interval_seconds)
 
     def __setattr__(self, name: str, value: Any) -> None:
         """
@@ -438,6 +464,11 @@ class ScanBindMetadata:
             f"managed_spell_limit={self.managed_spell_limit!r}, "
             f"managed_spell_timeout_seconds={self.managed_spell_timeout_seconds!r}, "
             f"managed_spell_reset_methods={self.managed_spell_reset_methods!r}, "
+            f"managed_spell_baseline_idle={self.managed_spell_baseline_idle!r}, "
+            f"managed_spell_stretch_percent={self.managed_spell_stretch_percent!r}, "
+            f"managed_spell_settle_time_seconds={self.managed_spell_settle_time_seconds!r}, "
+            f"managed_spell_decay_percent_per_interval={self.managed_spell_decay_percent_per_interval!r}, "
+            f"managed_spell_decay_interval_seconds={self.managed_spell_decay_interval_seconds!r}, "
             f"spell_metadata_keys={sorted(self.spell_metadata)!r})"
         )
 
@@ -461,7 +492,7 @@ class ScanBindMetadata:
               reserved).
             - Leaves out the native policy arguments (existence, permissions,
               spellframe, binding_name, resolvable, disposal_method_names and the
-              four managed options); `Scan.scan_module` passes those to
+              nine managed options); `Scan.scan_module` passes those to
               `Spellbook.bind` explicitly.
         Returns:
             dict[str, Any]: Keyword arguments for Spellbook.bind hooks, profile and
@@ -494,6 +525,11 @@ def scan_bind(
         managed_spell_limit: Optional[int] = None,
         managed_spell_timeout_seconds: Optional[float] = None,
         managed_spell_reset_methods: Optional[Sequence[str]] = None,
+        managed_spell_baseline_idle: Optional[int] = None,
+        managed_spell_stretch_percent: Optional[int] = None,
+        managed_spell_settle_time_seconds: Optional[float] = None,
+        managed_spell_decay_percent_per_interval: Optional[int] = None,
+        managed_spell_decay_interval_seconds: Optional[float] = None,
         **spell_metadata: Any,
 ) -> Callable[[Any], Any]:
     """
@@ -517,7 +553,7 @@ def scan_bind(
           silently on the object until module scan time.
         - Accepts every option `Spellbook.bind` accepts for a target, with the
           same defaults: `resolvable`, per-target `disposal_method_names`, the
-          four managed options and keyword application metadata. A scan replays them through
+          nine managed options and keyword application metadata. A scan replays them through
           `Spellbook.bind`, so a scanned registration matches a direct bind of
           the same target with the same options.
         - Intentional differences from direct binding: `permissions` is required
@@ -570,6 +606,10 @@ def scan_bind(
         managed_spell_reset_methods (Optional[Sequence[str]]):
             Zero-argument methods run on every release, as a list or tuple of names (checked
             here); the other managed rules are Bind's, at scan time.
+        managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds (Optional):
+            elastic only (0.2.8322, GitHub #351): three of the pool's retention settings, stored as given.
+        managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds (Optional):
+            elastic only: the other two retention settings; Bind checks all five at scan time.
         **spell_metadata (Any):
             Application metadata for the registered Spell (`Spell.metadata`), as
             direct bind stores its extra keywords. Keys that the bind pipeline
@@ -629,6 +669,11 @@ def scan_bind(
             managed_spell_limit=managed_spell_limit,
             managed_spell_timeout_seconds=managed_spell_timeout_seconds,
             managed_spell_reset_methods=managed_spell_reset_methods_tuple,
+            managed_spell_baseline_idle=managed_spell_baseline_idle,
+            managed_spell_stretch_percent=managed_spell_stretch_percent,
+            managed_spell_settle_time_seconds=managed_spell_settle_time_seconds,
+            managed_spell_decay_percent_per_interval=managed_spell_decay_percent_per_interval,
+            managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
         )
         setattr(obj, _SCAN_BIND_ATTR, metadata)
         return obj
@@ -844,6 +889,11 @@ class Scan(Cleanable):
                 managed_spell_limit=metadata.managed_spell_limit,
                 managed_spell_timeout_seconds=metadata.managed_spell_timeout_seconds,
                 managed_spell_reset_methods=metadata.managed_spell_reset_methods,
+                managed_spell_baseline_idle=metadata.managed_spell_baseline_idle,
+                managed_spell_stretch_percent=metadata.managed_spell_stretch_percent,
+                managed_spell_settle_time_seconds=metadata.managed_spell_settle_time_seconds,
+                managed_spell_decay_percent_per_interval=metadata.managed_spell_decay_percent_per_interval,
+                managed_spell_decay_interval_seconds=metadata.managed_spell_decay_interval_seconds,
                 **bind_kwargs,
             )
             bound_objects[id(obj)] = obj

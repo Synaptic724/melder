@@ -1,0 +1,30 @@
+# probe_late_bind_window_compiled_consumer.py on the #362 tree (0.2.8327 + the change; notch 0.2.8328 pending), GIL off
+## case W1
+--- W1
+after Alpha's late bind committed: Needy gated
+inside the window: Beta is marked late-bound: True
+binding thread melds Needy: built; its Beta was built on MainThread
+Needy after the binding thread's meld: valid
+second thread melding Needy, inside the window: built Needy; its Beta was built on second-thread
+window committed
+## case W1b
+--- W1b
+after Alpha's late bind committed: Needy gated
+inside the window: Beta is marked late-bound: True
+binding thread melds Beta: built on MainThread
+binding thread melds Needy: built; its Beta was built on MainThread
+Needy after the binding thread's meld: valid
+second thread melding Needy, inside the window: built Needy; its Beta was built on second-thread
+window committed
+## case W2
+--- W2
+after Alpha's late bind committed: Needy gated
+inside the window: Beta is marked late-bound: True
+second thread melding Needy, inside the window: MeldExecutionError: [MELD] Execution failed for spell 'Needy' (3ec3bef54b6f5ffdae269e27339eb1b83db32d0269dcaa28d9bee57c9f93fab4): Cannot meld 'Needy' now: its plan resolves 'Beta' (spell_id 
+window committed
+## case W3
+--- W3
+after Alpha's late bind committed: Needy gated
+inside the window: Beta is marked late-bound: True
+second thread melding Beta, inside the window: MeldExecutionError: [MELD] Execution failed for spell 'Beta' (4579cd854aa98e5148c95673b7a09ce291b1f6855c2d1dda5c7d6d7bb43144de): 'Beta' (spell_id 4579cd854aa98e5148c95673b7a09ce291b1f6855c2d
+window committed

@@ -32,17 +32,20 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         - `cleanup()`: dispose every idle object and every recorded child, wake every waiter, retire the pool.
 
     Sizes:
-        - elastic: `baseline_idle = min(20, limit)`, `max_idle = limit`, every other retention argument the base
-          default the kernel pools use (no stretch headroom, settle 1800 s, decay 10% per 600 s). With a limit of
-          20 or less it is a fixed-capacity pool: a return above the limit evicts the oldest idle object.
+        - elastic: `max_idle = limit`; `baseline_idle`, `stretch_percent`, `settle_time_seconds`,
+          `decay_percent_per_interval` and `decay_interval_seconds` are the Spell's five retention settings where
+          the binding set them (0.2.8322, GitHub #351) and otherwise the defaults: baseline min(20, limit), and the
+          base pool's no stretch headroom, settle 1800 s, decay 10% per 600 s. A baseline equal to the limit (a
+          limit of 20 or less by default) is a fixed-capacity pool: a return above the limit evicts the oldest idle
+          object, and the other four settings have nothing to act on.
         - limited_quantity and queue: `baseline_idle = max_idle = limit`. Idle objects never outnumber the count,
           which never exceeds the limit, so nothing is ever evicted.
 
     Contract:
         - Built only by `Creations.ensure_managed_quantity(spell)`: one pool per (root store, managed version).
         - A managed spell's settings are not part of its spell_id (owner ruling 2026-10-17), so a definition bound
-          again under the spell_id with another mode, limit, timeout or reset names meets this pool, which takes
-          the new settings and keeps every object alive and counted (`_rebind_spell`).
+          again under the spell_id with another mode, limit, timeout, reset names or retention settings meets this
+          pool, which takes the new settings and keeps every object alive and counted (`_rebind_spell`).
         - The pool never constructs (`create_object` and `acquire` refuse): the plan builds, after `reserve()`.
         - `count` is the number of objects built and alive, idle plus out. Only `reserve()` raises it (under the
           lock, after the mode's check); a destroy or an abandoned build lowers it, never below 0.
@@ -142,8 +145,8 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         Compose the pool of one managed spell version from the Spell's options.
 
         Contract:
-            - Reads the options Bind normalized on the Spell (mode, limit, timeout, reset names) and its disposal
-              list; does not re-validate them.
+            - Reads the options Bind normalized on the Spell (mode, limit, timeout, reset names, the elastic
+              retention settings) and its disposal list; does not re-validate them.
             - Sizes the base pool per mode (see the class docstring) and starts with no object: count 0, idle 0.
             - Keeps the Spell borrowed and its disposal list by reference.
 
@@ -171,14 +174,18 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
             )
         mode = spell.managed_spell_mode
         limit = spell.managed_spell_limit
-        if mode is ManagedSpellMode.elastic:
-            super().__init__(
-                baseline_idle=min(self._ELASTIC_BASELINE_IDLE, limit),
-                max_idle=limit,
-                time_func=time_func,
-            )
-        else:
-            super().__init__(baseline_idle=limit, max_idle=limit, time_func=time_func)
+        baseline_idle, stretch_percent, settle_seconds, decay_percent, decay_interval = self._retention_for(
+            mode, spell, limit
+        )
+        super().__init__(
+            baseline_idle=baseline_idle,
+            stretch_percent=stretch_percent,
+            settle_time_seconds=settle_seconds,
+            decay_percent_per_interval=decay_percent,
+            decay_interval_seconds=decay_interval,
+            max_idle=limit,
+            time_func=time_func,
+        )
         self._spell: Spell = spell
         # The registry's key: a managed spell binds a class, and type(obj) of every object it builds is that class.
         self._managed_class: type = spell.spell
@@ -856,11 +863,12 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
               same content-stable id; the store re-registers the pool under it.
             - Equal settings: nothing else changes - the elastic target, the decay clock and the count stay as they
               were (an ownership transfer's restamp of the same Spell is such a rebind).
-            - Other settings: the mode, limit, timeout, reset names and `_notify_on_return` take the Spell's values,
-              and the retention sizes follow them exactly as `__init__` sizes them (elastic: baseline
-              min(20, limit), ceiling limit; limited_quantity and queue: baseline = ceiling = limit); the target
-              restarts at the new baseline and the decay step is recomputed from it. Every queue waiter is woken to
-              re-check under the new policy.
+            - Other settings - the five elastic retention settings included (0.2.8322, GitHub #351): the mode,
+              limit, timeout, reset names and `_notify_on_return` take the Spell's values, and the retention
+              fields follow them exactly as `__init__` sizes them (`_retention_for`: elastic from the Spell's
+              settings or the defaults, ceiling limit; limited_quantity and queue: baseline = ceiling = limit);
+              the target restarts at the new baseline and the decay step is recomputed from it. Every queue
+              waiter is woken to re-check under the new policy. The miss and decay timestamps stay.
             - Destroys nothing: objects alive stay alive and counted, idle ones included. A count above a smaller
               new limit stays until destroys bring it down - limited_quantity and queue build again only below the
               limit, and their fixed capacity evicts the oldest idle object on each release above it; elastic
@@ -886,6 +894,7 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         limit = spell.managed_spell_limit
         timeout_seconds = spell.managed_spell_timeout_seconds
         reset_method_names = spell.managed_spell_reset_methods
+        retention = self._retention_for(mode, spell, limit)
         condition = self._condition
         with condition:
             if self._cleaned:
@@ -898,9 +907,16 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
                     and limit == self._limit
                     and timeout_seconds == self._timeout_seconds
                     and reset_method_names == self._reset_method_names
+                    and retention == (
+                        self._baseline_idle,
+                        self._stretch_percent,
+                        self._settle_time_seconds,
+                        self._decay_percent_per_interval,
+                        self._decay_interval_seconds,
+                    )
             ):
                 return
-            baseline_idle = min(self._ELASTIC_BASELINE_IDLE, limit) if mode is ManagedSpellMode.elastic else limit
+            baseline_idle, stretch_percent, settle_seconds, decay_percent, decay_interval = retention
             self._mode = mode
             self._limit = limit
             self._timeout_seconds = timeout_seconds
@@ -908,10 +924,61 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
             # Only queue leases wait, so only a queue release has a waiter to wake.
             self._notify_on_return = mode is ManagedSpellMode.queue
             self._baseline_idle = baseline_idle
+            self._stretch_percent = stretch_percent
+            self._settle_time_seconds = settle_seconds
+            self._decay_percent_per_interval = decay_percent
+            self._decay_interval_seconds = decay_interval
             self._max_idle = limit
             self._target_idle = baseline_idle
-            self._decay_step = max(1, (max(baseline_idle, 1) * self._decay_percent_per_interval) // 100)
+            self._decay_step = max(1, (max(baseline_idle, 1) * decay_percent) // 100)
             condition.notify_all()
+
+    @classmethod
+    def _retention_for(
+            cls,
+            mode: ManagedSpellMode,
+            spell: Spell,
+            limit: int,
+    ) -> Tuple[int, int, float, int, float]:
+        """
+        Return the retention a pool of this mode and Spell runs with: one sizing for `__init__` and the rebind.
+
+        Contract:
+            - elastic: each of the Spell's five retention settings where the binding set it, else its default -
+              baseline min(`_ELASTIC_BASELINE_IDLE`, limit), and for stretch, settle, decay percent and decay
+              interval the class defaults inherited from the base pool (0.2.8322, GitHub #351).
+            - limited_quantity and queue: baseline = limit (their idle objects never outnumber the count), and
+              the base pool's defaults for the other four, which a fixed-capacity pool never reads.
+            - Reads the Spell's settings once; Bind has validated them (baseline within the limit, each window
+              and percent in range), so nothing is checked here.
+
+        Args:
+            mode: The Spell's managed mode.
+            spell: The Spell whose settings are read.
+            limit: The Spell's managed limit.
+
+        Returns:
+            Tuple[int, int, float, int, float]: baseline idle, stretch percent, settle seconds, decay percent per
+                interval and decay interval seconds.
+        """
+        stretch_percent = cls._DEFAULT_STRETCH_PERCENT
+        settle_seconds = cls._DEFAULT_SETTLE_TIME_SECONDS
+        decay_percent = cls._DEFAULT_DECAY_PERCENT_PER_INTERVAL
+        decay_interval = cls._DEFAULT_DECAY_INTERVAL_SECONDS
+        if mode is not ManagedSpellMode.elastic:
+            return limit, stretch_percent, settle_seconds, decay_percent, decay_interval
+        baseline_idle = spell.managed_spell_baseline_idle
+        if baseline_idle is None:
+            baseline_idle = min(cls._ELASTIC_BASELINE_IDLE, limit)
+        if spell.managed_spell_stretch_percent is not None:
+            stretch_percent = spell.managed_spell_stretch_percent
+        if spell.managed_spell_settle_time_seconds is not None:
+            settle_seconds = spell.managed_spell_settle_time_seconds
+        if spell.managed_spell_decay_percent_per_interval is not None:
+            decay_percent = spell.managed_spell_decay_percent_per_interval
+        if spell.managed_spell_decay_interval_seconds is not None:
+            decay_interval = spell.managed_spell_decay_interval_seconds
+        return baseline_idle, stretch_percent, settle_seconds, decay_percent, decay_interval
 
     def _torn_down_error(self, consequence: str) -> RuntimeError:
         """
