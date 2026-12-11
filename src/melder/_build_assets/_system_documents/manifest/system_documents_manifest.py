@@ -20,7 +20,7 @@ Regenerate with:
 
 MANIFEST_VERSION = "2.0.0"
 BUILT_FOR_VERSION = "0.2.8330"
-SOURCE_SHA256 = "c2ed4e2108b3a1511997451641c67794b2ee81d1cfb44ca9a87d2f8297b8891d"
+SOURCE_SHA256 = "094a565fe472d058396b6f111e623eb40dc6d6a025374856d16d48637d0ee34a"
 DOCUMENT_COUNT = 4
 
 READ_ORDER = (
@@ -40,8 +40,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_architecture.md',
         'payload_module': 'src_architecture_payload',
-        'line_count': 7185,
-        'content_sha256': '9da887e4a525bca21a8f9261033ce39d3e888a4d8f0a9ffdbb12a9b90e5c74a0',
+        'line_count': 5563,
+        'content_sha256': '8bfb69b83b41401922da7059741fe60c5c2c7385ff46ac851d2a58f75a88a1cf',
     },
     '__components__': {
         'name': '__components__',
