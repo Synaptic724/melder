@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 5564
-CONTENT_SHA256 = '7b17d845bbfdbd151e704fa25def3458964fdc22a85e1aa4ddeeafd54de3ba26'
+LINE_COUNT = 5623
+CONTENT_SHA256 = '6ab6af277763d4bb30fb9a74b4ff02e7e0fa63463026e8d7002d118641051cfc'
 
 TEXT = """# Src Architecture (C4)
 
@@ -79,7 +79,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-11T13:03:23Z
+- Updated: 2026-12-11T21:17:50Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -2794,20 +2794,28 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - src/melder/aether/spellbook/spellbook.py:823 (ownership check reads it)
   - src/melder/aether/spellbook/spellbook.py:862 (deleted on cleanup)
 - `SpellbookConfiguration` must be frozen before Conduit creation.
+  EVIDENCE:
+  `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem._prepare_spellbook_for_conjure` and
+  `src/melder/aether/spellbook/spellbook.py:Spellbook._validate_and_freeze_configuration`.
 - Disposal order is established at bind: both groups contribute and book order owns shared
   names. `enforce_priority_disposal_methods=False` puts the book block last; True puts it first.
   Runtime carriers retain the established list; persisted crystals retain ordered values.
   No post-bind mutation protocol or disposal-time configuration matching is introduced.
   EVIDENCE: `src/melder/aether/spellbook/bind/bind.py:Bind._bind_logic`.
 - Existing-object spells must use `Existence.unique` for Creations registration.
+  EVIDENCE: `src/melder/aether/spellbook/bind/bind.py:Bind._validate_binding`.
 - A supplied object declared under a Protocol must pass Bind's direct-public-member presence/callability
   check, as class providers do. The check inspects the actual value, preserving instance-only members
   and rejecting non-callable shadows. Successful injection returns the supplied reference without
   construction. Inherited Protocol declarations, annotation-only fields and signatures remain unchecked.
   EVIDENCE: `src/melder/aether/spellbook/bind/bind.py:Bind._bind_logic` and `Bind._structurally_implements_protocol`.
-- SpellIndex identity (ULID) is immutable; the active selected spell it targets
-  can change. Versions are owned by MutationResearch.
+- SpellIndex identity (ULID) is immutable; the active selected spell it targets can change, and a superseded
+  version stays a member of its index, parked in its Book. MutationResearch records the versions' history.
+  EVIDENCE: `src/melder/aether/spellbook/bind/spell_index.py:SpellIndex.id`, `SpellIndex.update`,
+  `SpellIndex.__hash__`, `src/melder/aether/spellbook/spellbook.py:Spellbook._record_research_world_entry` and
+  `Spellbook._record_research_promotion`.
 - `dynamic=False` conjure only allows `Policies.default`.
+  EVIDENCE: `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem.check_system_state`.
 - SETTLE-THEN-INHERIT: THE CONDUIT INHERITS THE WORLD'S MODE. Conjure does not
   police the `dynamic` flag against the frame posture.
   - UNSETTLED world (frame posture still the unfrozen birth default):
@@ -2875,16 +2883,28 @@ each entry in `src_components.md`; this list is the set that crosses components.
   has no stable identity to share: two resolutions of a non-unique existence
   would have to return the same object, and there is no object to return until
   it is bound to an instance.
+  EVIDENCE: `src/melder/aether/spellbook/bind/bind.py:Bind._validate_binding`.
 - Bare Rift creation does not require an initial target frame.
+  EVIDENCE: `src/melder/nexus/nexus.py:Nexus.create_rift`.
 - Rift target attachment requires descriptor truth before the frame is accepted
   into the Rift frame contract.
+  EVIDENCE: `src/melder/nexus/rift/rift.py:Rift._create_frame_link` and
+  `src/melder/nexus/nexus.py:Nexus._get_required_frame_descriptor`.
 - Static target attachment requires target-frame configuration with
   `rift_enabled=True`.
-- Dynamic target attachment additionally requires `ai_native_enabled=True` and
-  `system_state=dynamic`.
+  EVIDENCE: `src/melder/nexus/nexus.py:Nexus._validate_target_frame_runtime_requirements`.
+- Codegen target attachment additionally requires `ai_native_enabled=True` and `system_state=dynamic`, and a
+  frame that declares `ai_native_enabled=True` must be dynamic for every room type (`RiftSpaceType` has no
+  `dynamic` member).
+  EVIDENCE: `src/melder/nexus/nexus.py:Nexus._validate_target_frame_runtime_requirements` and
+  `src/melder/nexus/configuration/rift_space_type.py:RiftSpaceType`.
 - `RiftSpaceType.capability` is a real broad-manual room posture.
+  EVIDENCE: `src/melder/nexus/configuration/rift_space_type.py:RiftSpaceType` and
+  `src/melder/nexus/rift/rift_space/capability_rift_space.py:CapabilityRiftSpace`.
 - `RiftSpace.event_system` is the room-local `RiftEvent` publication surface,
   not the same thing as a Rift-level event orchestrator.
+  EVIDENCE: `src/melder/nexus/rift/rift_space/rift_space.py:RiftSpace.event_system` and
+  `src/melder/nexus/rift/rift_space/event_system/rift_event_system.py:RiftEventSystem`.
 - `Nexus.remove_rift` and `Nexus.cleanup` tear a Rift down only after the threads inside its agent doors have left
   (0.2.8301, GitHub #274, step 3). The doors are every public `Workstation` method, every viewer read (one place,
   `FrameViewer._entered_view_action`, covers every viewer method and the helpers it builds), every room command,
@@ -3547,6 +3567,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   2026-09-26). This follows from the typing policy and is not a defect to patch per call site: read with
   `inspect.signature(obj, annotation_format=annotationlib.Format.FORWARDREF)`; `help()`/pydoc work unchanged. Melder's
   own readers do not raise on such annotations in user code.
+  EVIDENCE: `src/melder/utilities/helpers/signature_reflection.py:SignatureReflection` and
+  `tests/unit/melder/test_annotation_integrity.py:test_library_annotations_evaluate_with_type_checking_imports_bound`.
 - A build that publishes into a Creations store cleaned during that build is refused with
   RuntimeError after its disposal methods run (2026-09-25). A reusable clear does not wait for
   in-flight builds; such a build publishes into the fresh store. Quiesce melds before cleanup.
@@ -3602,7 +3624,13 @@ each entry in `src_components.md`; this list is the set that crosses components.
 - An override key that names no socket, a UNIQUE key that matches more than one, or equal-rank keys with different
   values raise `MeldExecutionError("Failed to apply overrides.")` chained from the key error; a key that targets a
   stored shared instance raises "already exists". A failed key set is not cached.
+  EVIDENCE: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_override_runtime.py:SitePlanOverrideRuntime._resolve`,
+  `SitePlanOverrideRuntime._compile_arity` and
+  `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py:SitePlanRuntimeHelpers.raise_existing_override`.
 - Duplicate binding keys or spell id collisions raise RuntimeError.
+  EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.bind`, `Spellbook._claim_spell_id_or_refuse`
+  (`SpellIdCollisionError`, a RuntimeError) and
+  `src/melder/aether/aetheric_frame/lookup_container.py:LookupContainer.claim`.
 - Conjure raises SpellbookValidationError when broken spells exist. The message names each broken spell and lists only
   its errors, each with what to change; the conduit verdict's reasons (scope ordering, visibility, cycles) are
   included, errors that belong to no spell appear as whole-graph errors, warnings are only counted, and Melder's own
@@ -3612,28 +3640,53 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: `src/melder/utilities/custom_exceptions/spellbook_validation_error.py:SpellbookValidationError` and
   `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem._enforce_conduit_resolution_valid`.
 - Meld raises SpellbookValidationError when spell validity is invalid/gated/disabled.
+  EVIDENCE: `src/melder/aether/conduit/meld/meld.py:Meld._gated_validation_required` and
+  `Meld._ensure_lineage_resolvable`.
 - ChangeControl blocks roots marked dirty for the active conduit (`is_root_dirty(conduit_id, root_id)`).
+  EVIDENCE: `src/melder/aether/conduit/meld/meld.py:Meld._gated_validation_required` and
+  `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py:ChangeControlManager.is_root_dirty`.
 - SpellSpaceScopeError when a SpellSpace released to its pool is used for meld or purge (0.2.8203), and
   when a managed exit is not the top of the calling thread's stack ("stack corruption"). A space released
   or destroyed inside its own block leaves the stack without error.
   EVIDENCE: `src/melder/aether/conduit/spell_space/spell_space.py:SpellSpace._refuse_released` and
   `src/melder/aether/conduit/spell_space/spell_space_thread_state.py:SpellSpaceThreadState.pop_expected`.
 - `Nexus.create_rift(...)` fails when the Rift configuration is invalid; it requires no initial target frame.
+  EVIDENCE: `src/melder/nexus/nexus.py:Nexus.create_rift`, `Nexus._require_rift_creation_allowed` and
+  `src/melder/nexus/configuration/rift_configuration.py:RiftConfiguration.finalize`.
 - `Rift.create_frame_link(...)` rejects target frames that do not satisfy the AR
   eligibility policy for the Rift's chosen room type.
+  EVIDENCE: `src/melder/nexus/rift/rift.py:Rift._create_frame_link` and
+  `src/melder/nexus/nexus.py:Nexus._validate_target_frame_runtime_requirements`.
 - `Rift.create_frame_link(...)` also fails when descriptor truth does not yet exist
   for the requested frame.
+  EVIDENCE: `src/melder/nexus/rift/rift.py:Rift._create_frame_link` and
+  `src/melder/nexus/nexus.py:Nexus._get_required_frame_descriptor`.
 - `Rift.create_frame_link(...)` also fails when a Nexus-managed target frame is
   not accessible to the requesting Rift under the active Nexus frame topology.
+  EVIDENCE: `src/melder/nexus/nexus.py:Nexus.authorize_frame_link_for_rift` and
+  `src/melder/nexus/nexus_frame_manager.py:NexusFrameManager.authorize_frame_link_for_rift`.
 - `Rift.get_nexus_frame(...)` raises when a requested managed frame is
   unavailable under the current Nexus frame mode.
+  EVIDENCE: `src/melder/nexus/rift/rift.py:Rift.get_nexus_frame`,
+  `src/melder/nexus/nexus_frame_manager.py:NexusFrameManager.get_frame_for_rift` and
+  `NexusFrameManager._resolve_frame_name_for_rift`.
 - `Rift.create_nexus_frame(...)` raises when the requested managed frame
   already exists or creation is not valid under the current Nexus frame mode.
-- Cleaning the returned root conduit for a Nexus-managed frame should collapse
-  the frame when it was the last conduit, which then triggers Nexus-side
-  manager/descriptor/ACL cleanup through the normal Aether frame detach path.
+  EVIDENCE: `src/melder/nexus/rift/rift.py:Rift.create_nexus_frame` and
+  `src/melder/nexus/nexus_frame_manager.py:NexusFrameManager.create_frame_for_rift`.
+- Cleaning the returned root conduit of a Nexus-managed frame does not dispose the frame: the conduit leaves the
+  frame's root registry, the frame stays registered, and `Rift.get_nexus_frame` for it then raises ValueError
+  "Nexus managed frame '<name>' has no root conduit.". The frame goes when Nexus's frame manager removes it
+  (`Nexus.frame_manager.remove`, refused for an immutable frame or one in active Rift use), when a Rift's
+  removal disposes the managed frames it orphans, or with the Aether's teardown; its cleanup detaches it from the
+  Aether, which has Nexus drop its manager, descriptor and ACL state.
+  EVIDENCE: `src/melder/aether/aetheric_frame/aetheric_frame.py:AethericFrame.unregister_root_conduit`,
+  `src/melder/nexus/nexus_frame_manager.py:NexusFrameManager._get_required_root_conduit_for_frame`,
+  `NexusFrameManager.remove`, `NexusFrameManager.handle_aether_frame_disposal` and
+  `src/melder/aether/aether.py:Aether._detach_cleaned_frame`.
 - `SpellExaminer.create_profile(...)` raises `ValueError` when the requested
   profile name is not registered.
+  EVIDENCE: `src/melder/aether/spellbook/spell_compiler/spell_examiner/spell_examiner.py:SpellExaminer.create_profile`.
 - Disposal failures are raised, not logged (0.2.8203): a scope exit or teardown finishes - the scope is
   pooled or destroyed - and then raises one ExceptionGroup of the Creations groups it collected ("Lesser
   conduit returned to its pool with disposal failures.", "Conduit torn down with disposal failures.",
@@ -3645,26 +3698,32 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit._permanent_cleanup`,
   `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard.cleanup` and
   `src/melder/aether/aetheric_frame/aetheric_frame.py:AethericFrame._cleanup_data_structures`.
-- The four posture-gated operations all raise `RuntimeError` in automatic mode -
-  linking, severing, `upgrade_to_normal`, and ownership transfer. They are
-  listed separately below because they are separate call sites, but a reader
-  diagnosing one should check the world's posture before checking the operation:
-  a single posture setting explains all four at once, and it is the common
-  cause.
+- The four posture-gated operations all raise `RuntimeError` in automatic mode, each from its own call site:
+  `link` and `sever_link` "Dynamic environment is not enabled. Cannot manage link services.",
+  `upgrade_to_normal` "Dynamic environment is not enabled. Cannot upgrade to normal conduit." and ownership
+  transfer "Ownership transfer requires dynamic mode." (its entry below). A reader diagnosing one should check
+  the world's posture before checking the operation: a single posture setting explains all four at once, and it
+  is the common cause.
+  EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.link`, `Conduit.sever_link`,
+  `Conduit._validate_normal_upgrade` and `Conduit.transfer_spell_ownership`.
 - A SpellMap default that resolves to several candidates raises RuntimeError. One that resolves to none is an
   UNRESOLVED_INPUT socket (0.2.8303, #329; the owner's rule that bind order must not matter): conjure and a late bind
   succeed, Phase 4 warns, and the meld raises UnresolvedInputError naming the SpellMap until a spell is bound at its
   address or the value is supplied. A `SpellMap(X)` or `SpellMap(X, binding_name=b)` without a spellframe that misses
   an X registered elsewhere is recorded and refused with HIDDEN_PROVIDER through SpellbookValidationError (0.2.8281,
   the HIDDEN_PROVIDER entry above).
+  EVIDENCE:
+  `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py:CompilerPhase3._resolve_spellmap_default`.
 - A non-string `binding_name` on a SpellMap or SpellContract raises TypeError (0.2.8226); a SpellMap default matches
   its provider's binding name and string category in any case.
   EVIDENCE:
   `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py:CompilerPhase3._resolve_spellmap_default`.
 - SpellContract requires at least `spell` or `spellframe` (ValueError).
+  EVIDENCE: `src/melder/aether/conduit/meld/contracts/spell_contract.py:SpellContract.__init__`.
 - Ownership transfer raises RuntimeError when dynamic mode is disabled (same posture gate as linking, severing and
   upgrade), and when the target conduit is in another aetheric frame (0.2.8280, the cross-frame transfer entry above),
   as linking does.
+  EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.transfer_spell_ownership`.
 
 ## Promoted Patch Decisions (re-absorbed 2026-08-02)
 
@@ -5559,8 +5618,8 @@ This document states Melder's architecture as of 0.2.8330. Its change history wa
 #368): the per-change handoff log, the fixed-defect and breaking-change accounts, superseded and corrected notes and
 the "until 0.2.xxxx" narratives. Git keeps them - commit a8a33d17a holds this document before that trim, and commit
 9f240166f before the trim of 2026-10-24 - and the release notes under `release_docs/` record each release's changes.
-Each invariant and failure mode names the version and GitHub issue that introduced it. Its numeric
-`path:line` citations were remeasured on 0.2.8330's tree (GitHub #369).
+Each invariant and failure mode names the version and GitHub issue that introduced it and cites the code it
+describes (GitHub #370); the numeric `path:line` citations were remeasured on 0.2.8330's tree (GitHub #369).
 
 Still unknown: see Unknowns. Known, not fixed: see Failure Modes - C9 and C13 of #209, a parked grant in a contract
 listing, and Rift and room concurrency (GitHub #274, #284 and #285) - and the LIVE != FRESH watcher gaps named in

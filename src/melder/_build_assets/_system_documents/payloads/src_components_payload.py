@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 15116
-CONTENT_SHA256 = 'd3a9be5d921cc23595bbba902e6a219ef0fc914411a7d3b53a785ee28185787f'
+LINE_COUNT = 14354
+CONTENT_SHA256 = '796e74a72a61b338e58be90bc4de080c70a1a2eba807fcdb0948d75cafcc7306'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -24,7 +24,7 @@ TEXT = """# Src Components (C3/C2/C1)
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-10T01:39:36Z
+- Updated: 2026-12-11T21:17:24Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -182,10 +182,9 @@ Each item must include:
   fails, `_revert_refused_notch` runs `_apply_notch` back toward it, `_refuse_unparked_incoming` refuses it (being
   disposed, or no longer parked), and the reversal raises its RuntimeError "notch_spell refused '<name>' (spell_id
   <id>) but could not put the index back to ... This is a Melder bug; please report it with this message." with
-  the refused version left active and its Phase 1-4 artifacts not reset. Before 0.2.8285 the same overlap ended in
-  that error with the index left with no active version. A disposal of the notch's target is closed (the
-  being-disposed refusal, Spellbook Core). Why it matters: a refused version keeps serving the address, under an
-  error that calls itself a Melder bug. Where to investigate:
+  the refused version left active and its Phase 1-4 artifacts not reset. A disposal of the notch's target is closed
+  (the being-disposed refusal, Spellbook Core). Why it matters: a refused version keeps serving the address, under
+  an error that calls itself a Melder bug. Where to investigate:
   `src/melder/aether/spellbook/spellbook.py:Spellbook._revert_refused_notch`, `Spellbook._refuse_unparked_incoming`
   and `Spellbook._dispose_spell` (its parked branch), with a component test that disposes the outgoing version from
   inside a failing structural check of the incoming one. Ordering `cleanup_spell` against an in-flight notch is the
@@ -193,18 +192,13 @@ Each item must include:
   risk); GitHub #273, filed 2026-11-08 and not started, would bring `cleanup_spell` into the frame mediator's scope,
   which is the owner's decision.
 
-- UNKNOWN (open items, filed as GitHub #274): the frame-link reads a concurrent cleanup can still overtake after
-  0.2.8288 (GitHub #271), which left them as they were because fixing them adds locking (AR Runtime Surface). Read
-  from the code, not probed. R4 and R5 are fixed in 0.2.8289 and R4's residual in 0.2.8291 (it read "but for R4's
-  residual"), and the agent and teardown items W5, W4, W6 and C3 in 0.2.8290 and 0.2.8291, each recorded below; the
-  rest stays open (updated 2026-11-08). The Rift's class docstring now names where the two fixes stop - a removal
-  landing after an attach reserved its budget slot, or after a refresh's sets were built, is handled, and one
-  landing earlier can still hit the unlocked reads - as the R4 and R5 items record (added 2026-11-08; until then it
-  read as if any overlapping removal were handled). Evidence: `src/melder/nexus/rift/rift.py:104-110` (it read
-  85-91 before 0.2.8301). Since 0.2.8301 (GitHub #274, step 3) the Rift gate closes the agent-racing-a-removal item
-  below and narrows R2, R4's early window and the `Nexus.cleanup` item: every agent door holds the calling thread's
-  `RiftGate` ticket, and `Nexus.remove_rift` and `Nexus.cleanup` drain the gate before they tear a Rift down; the
-  items say what each still leaves open, and three new ones follow (updated 2026-11-09).
+- UNKNOWN (open items, GitHub #274; #284 and #285 filed apart): what a concurrent cleanup can still overtake in a
+  Rift's frame links and agent doors (AR Runtime Surface), read from the code and not probed unless a test is named.
+  What #274 fixed - the attach and refresh races R4 and R5, the agent-code and teardown items W4, W5, W6 and C3, and
+  the agents' exit gate - is stated in the AR Runtime Surface and RiftSpace Workstation And Command Surface entries.
+  The Rift's class docstring names where the attach and refresh fixes stop: a removal landing after an attach reserved
+  its budget slot, or after a refresh's sets were built, is handled, and one landing earlier on an untagged path can
+  still hit the unlocked reads. Evidence: `src/melder/nexus/rift/rift.py:104-110`.
   - Unlocked reads: the `FrameLinkContract` properties (`contract_id`, `rift_id`, `frame_name`, `metadata`), the
     `FrameLink` properties (`link_id`, `frame_name`, `source_kind`, `source_id`, `display_name`, `metadata`) and
     `FrameLink.clone` check `_cleaned` and read without `_lock`, so one that races `cleanup()` past its check can
@@ -214,103 +208,40 @@ Each item must include:
     `src/melder/nexus/rift/frame_link/frame_link_contract.py:164-186`,
     `src/melder/nexus/rift/frame_link/frame_link.py:132-168` (cleanup) and `:206-256` (the reads and `clone`).
   - R2: `Rift.get_selected_contract_names` and `Rift.get_frame_link_contract` check `_cleaned` and then read the
-    contract registry without the Rift lock, which the Rift's teardown clears and then deletes - since 0.2.8291
-    after `_mark_cleaned` and with no lock held (`_clean_owned_state`; corrected 2026-11-08: this said
-    `Rift.cleanup` does both under the lock, true until then). A read past its check raises AttributeError from the
-    Rift (the registry or `_id` deleted) or ValueError "Rift '<id>' is not engaged with frame '<name>'." (the
-    registry cleared, not yet deleted); one that got its contract first gets the contract's cleaned RuntimeError
-    (0.2.8288). Reachable as D2 is: `Nexus.create_frame_projection_sets_for_rift` against `Nexus.remove_rift`,
-    which cleans the Rift outside the Nexus lock. Narrowed in 0.2.8301: `get_frame_link_contract` is an agent door
-    that holds a gate ticket, so a removal waits for it or refuses it; `get_selected_contract_names` stays untagged
-    because Nexus calls it while it builds a refresh's sets with the gate disabled, and the refresh holds no ticket a
-    removal would wait for, so this race stays open through the refresh. Evidence:
-    `src/melder/nexus/rift/rift.py:297-443`, `:520-615`; `src/melder/nexus/nexus.py:1358-1465`, `:2710-2771`
-    (remapped 2026-11-09 at 0.2.8301; they read rift.py 278-424 and 501-557 and nexus.py 1266-1334 and 2498-2559 at
-    0.2.8292, rift.py 268-321 and 398-454 and nexus.py 1264-1312 and 2476-2537 before, and the rift.py ranges 261-312
-    and 389-445 before 0.2.8289).
-  - R4, FIXED in 0.2.8289, and its residual in 0.2.8291 (this read "but for one residual"). It read:
-    `Rift.create_frame_link` checks whether the frame is new,
-    reserves it (`Nexus._reserve_target_frame`, which must not be called under a Rift lock) and inserts its
-    `FrameLinkContract` without the Rift lock, so two concurrent calls for one frame both reserve and both insert:
-    the first contract is replaced and never cleaned, and the frame's Nexus ref count stays at 1 after
-    `remove_rift`, which decrements once per assigned frame. The public path, `CommandSystem.link_frame`, calls it
-    under the room command system's lock and a Rift has one room, so only concurrent direct calls of the internal
-    method meet it. Now the reservation still runs unlocked, but the contract is published under
-    the Rift lock with a re-check: an attach that finds the frame published, or the Rift cleaned, publishes nothing
-    and gives the reservation back through `Nexus._release_target_frame`, then raises the cleaned RuntimeError if
-    the Rift was cleaned (AR Runtime Surface). Residual, FIXED in 0.2.8291: `remove_rift` decremented only the
-    frames the Rift listed during its locked registry phase and cleaned the Rift after that phase, so an attach that
-    published in between kept its count - the cleanup cleaned the contract and nothing decremented - one of #274's
-    open teardown questions. Now `remove_rift` marks the Rift and takes the frames attached at the mark in one step
-    under the Rift lock (`Rift._mark_cleaned_for_removal`) inside its registry phase and decrements exactly those;
-    an attach that publishes after the mark finds the Rift cleaned, gives its reservation back and raises the
-    cleaned RuntimeError (`test_attach_landing_inside_rift_removal_leaves_no_budget_count`). A removal before the
-    reservation meets the attach's unlocked reads of the Rift's fields (AttributeError once the teardown ran), as
-    R2's reads do. Narrowed in 0.2.8301: the public `create_frame_link` door holds a gate ticket for the whole
-    attach, so a removal started meanwhile waits until it has published and refreshed, and one already closing the
-    gate refuses it at once (`test_attach_through_create_frame_link_holds_a_removal_started_inside_it_until_it_finished`);
-    the window stays for the untagged `_create_frame_link`, through which the residual's regression now drives the
-    attach, and for a teardown that does not wait. Evidence: `src/melder/nexus/rift/rift.py:617-776`, `:360-390`;
-    `src/melder/nexus/nexus.py:1437-1461`, `:3744-3802`, `:3819-3859` (the ref counts);
-    `src/melder/nexus/rift/command_system/command_system.py:1178-1194` (remapped 2026-11-09 at 0.2.8301, and
-    command_system.py again 2026-11-22 at 0.2.8315, when it read 1153-1169; they read rift.py 559-678 and 341-371,
-    nexus.py 1306-1330, 3499-3557 and 3574-3614, and command_system.py 1148-1164 at 0.2.8292, and rift.py 456-572,
-    nexus.py 1288-1308, 3477-3535 and 3552-3592, and command_system.py 1121-1137 before).
-  - R5, FIXED in 0.2.8289 (found in #274's investigation): `Rift._apply_projection_sets` checked `_cleaned` before
-    its lock, so a refresh that `Nexus.remove_rift` overtook after Nexus built its projection sets raised the
-    cleaned error with those sets uncleaned, and one waiting on the lock raised AttributeError on the deleted
-    projection registry. It now checks only under the lock, which the Rift keeps after cleanup, and cleans the
-    incoming sets before the cleaned RuntimeError. Not covered, read from the code: a removal before Nexus builds the
-    sets meets `refresh_runtime_projections`' unlocked reads of `_nexus` and `_id` - AttributeError once the cleanup
-    ran, or ValueError "Rift with id '<id>' was not found." from `Nexus._get_required_rift` once only the registry
-    phase ran - the same class as R2. Still open after 0.2.8301: `refresh_runtime_projections` is untagged - Nexus
-    drives the refresh with the gate disabled - so a removal's drain does not wait for it. Evidence:
-    `src/melder/nexus/rift/rift.py:838-952`; `src/melder/nexus/nexus.py:1437-1461`, `:2710-2771`, `:3671-3691`
-    (remapped 2026-11-09 at 0.2.8301; they read 740-854, 1306-1330, 2498-2559 and 3426-3446 at 0.2.8292, and
-    634-748, 1288-1308, 2476-2537 and 3404-3424 before).
-  - W5, FIXED in 0.2.8290 (agent code under Melder's locks): `Workstation.call_target` held the workstation lock
-    while the target ran and `cleanup_target` while its cleanup methods ran; `CommandSystem.get_target_attribute`,
-    `get_target_method` and `execute_target_method` held the command lock while they read the attribute (a property
-    is agent code) or ran the method; `CodegenCommandSystem.execute_codegen` held it across the engine call, which
-    runs the script. Agents sharing a room waited on each other's code, and agent code that waited on another
-    agent's call in the room froze. Now each resolves what it needs under the lock and runs the agent code after
-    releasing it (Component: RiftSpace Workstation And Command Surface). Evidence (remapped 2026-11-09 at 0.2.8301;
-    they read workstation.py 529-659, command_system.py 1029-1146 and codegen_command_system.py 671-748; the
-    command-system files remapped again 2026-11-22 at 0.2.8315 from 1034-1151 and 678-762):
-    `src/melder/nexus/rift/rift_space/workstation.py:619-761`;
-    `src/melder/nexus/rift/command_system/command_system.py:1059-1176`;
-    `src/melder/nexus/rift/command_system/codegen_command_system.py:684-820`.
-  - W4 and W6, FIXED in 0.2.8291 (teardown under the room lock): `RiftSpace.cleanup` cleaned its children under the
-    room lock, while agent paths took a child's lock and then the room's - an agent whose `call_target` held the
-    workstation lock left a room command's action-hook scope (W4), and a weak workstation binding collected under
-    the workstation lock published its room event (W6) - so `Nexus.remove_rift` froze against them. Now the room is
-    marked cleaned under its lock and its children are cleaned after the lock is released (AR Runtime Surface).
-    Evidence: `src/melder/nexus/rift/rift_space/rift_space.py:277-342`, `:806-923` (remapped 2026-11-09 at
-    0.2.8301; they read 268-333 and 741-850).
-  - C3, FIXED in 0.2.8291 (teardown under the Rift lock): `Rift.cleanup` cleaned the room under the Rift lock, while
-    an agent attaching through `CommandSystem.link_frame` holds the command lock and takes the Rift lock to apply
-    its refresh, so a removal froze against it. Now `Rift.cleanup` marks under the lock (`_mark_cleaned`) and runs
-    `_clean_owned_state` after releasing it, and `remove_rift` runs that teardown after the Nexus lock (AR Runtime
-    Surface). Evidence: `src/melder/nexus/rift/rift.py:297-443`; `src/melder/nexus/nexus.py:1358-1465` (remapped
-    2026-11-09 at 0.2.8301; they read 278-424 and 1266-1334).
-  - An agent racing a removal, FIXED in 0.2.8301 (GitHub #274, step 3), but for a teardown that does not wait. It
-    read: a call that passed its checks before `remove_rift` marked the Rift still meets the teardown -
-    AttributeError for a deleted field or lock, or a room child's cleaned RuntimeError - and nothing tells it the
-    Rift is being removed; the owner's direction (chat 2026-11-08) was a generic gate that tags agents going in,
-    closes the door, waits for them to leave, then cleans up, as `CreationGate` is used. That gate is now the
-    `RiftGate` (AR Runtime Surface): every agent door holds the calling thread's ticket, one per thread inside;
-    `remove_rift` closes the gate, waits for the threads inside with no Nexus lock held and only then tears down,
-    refusing newcomers at once; a drain timeout raises and keeps the Rift registered with its gate closed (5b); a
-    self-removal is not waited for and its call returns normally (5c); `Nexus.cleanup` drains every gate under one
-    deadline (5d). Residual, read from the code: a teardown that runs with threads still inside - `Nexus.cleanup`
-    past its deadline, which logs a WARNING and cleans anyway, or a direct `Rift.cleanup`, which drains nothing -
-    still meets them as before, and a door's release racing that teardown itself can raise AttributeError (the
+    contract registry without the Rift lock, which the Rift's teardown clears and then deletes after `_mark_cleaned`,
+    with no lock held (`_clean_owned_state`). A read past its check raises AttributeError from the Rift (the registry
+    or `_id` deleted) or ValueError "Rift '<id>' is not engaged with frame '<name>'." (the registry cleared, not yet
+    deleted); one that got its contract first gets the contract's cleaned RuntimeError (0.2.8288). Reachable as D2
+    is: `Nexus.create_frame_projection_sets_for_rift` against `Nexus.remove_rift`, which cleans the Rift outside the
+    Nexus lock. `get_frame_link_contract` is an agent door that holds a gate ticket (0.2.8301), so a removal waits for
+    it or refuses it; `get_selected_contract_names` stays untagged because Nexus calls it while it builds a refresh's
+    sets with the gate disabled, and the refresh holds no ticket a removal would wait for, so this race stays open
+    through the refresh. Evidence: `src/melder/nexus/rift/rift.py:297-443`, `:520-615`;
+    `src/melder/nexus/nexus.py:1358-1465`, `:2710-2771`.
+  - R4's early window: an attach reserves its budget slot (`Nexus._reserve_target_frame`, which must not be called
+    under a Rift lock) without the Rift lock, so a removal that lands before the reservation meets the attach's
+    unlocked reads of the Rift's fields (AttributeError once the teardown ran), as R2's reads do. The public
+    `create_frame_link` door holds a gate ticket for the whole attach, so a removal started meanwhile waits until it
+    has published and refreshed, and one already closing the gate refuses it at once
+    (`test_attach_through_create_frame_link_holds_a_removal_started_inside_it_until_it_finished`); the window stays
+    for the untagged `_create_frame_link` and for a teardown that does not wait. Evidence:
+    `src/melder/nexus/rift/rift.py:617-776`, `:360-390`; `src/melder/nexus/nexus.py:1437-1461`, `:3744-3802`,
+    `:3819-3859` (the ref counts); `src/melder/nexus/rift/command_system/command_system.py:1178-1194`.
+  - R5's early window: a removal before Nexus builds a refresh's sets meets `refresh_runtime_projections`' unlocked
+    reads of `_nexus` and `_id` - AttributeError once the cleanup ran, or ValueError "Rift with id '<id>' was not
+    found." from `Nexus._get_required_rift` once only the registry phase ran - the same class as R2. The refresh is
+    untagged - Nexus drives it with the gate disabled - so a removal's drain does not wait for it. Evidence:
+    `src/melder/nexus/rift/rift.py:838-952`; `src/melder/nexus/nexus.py:1437-1461`, `:2710-2771`, `:3671-3691`.
+  - A teardown that does not wait: every agent door holds the calling thread's `RiftGate` ticket, and `remove_rift`
+    and `Nexus.cleanup` drain the gate before they tear a Rift down (0.2.8301), but a teardown that runs with threads
+    still inside - `Nexus.cleanup` past its deadline, which logs a WARNING and cleans anyway, or a direct
+    `Rift.cleanup`, which drains nothing - still meets them: AttributeError for a deleted field or lock, or a room
+    child's cleaned RuntimeError, and a door's release racing that teardown can itself raise AttributeError (the
     gate's bookkeeping, or the room's hook state, deleted mid-release); `Workstation.cleanup_target`'s unlocked
     `_cleaned` check before its lock is one such case, as its docstring says. Evidence:
     `src/melder/nexus/rift/rift_gate/rift_gate.py:192-235`, `:431-468`; `src/melder/nexus/nexus.py:306-473`,
     `:1358-1530`; `src/melder/nexus/rift/rift_space/workstation.py:189-235`, `:687-694`;
-    `src/melder/nexus/rift/rift.py:297-443` (remapped 2026-11-09 at 0.2.8301; they read workstation.py 167-210 and
-    591-598 and rift.py 278-424).
+    `src/melder/nexus/rift/rift.py:297-443`.
   - Open, GitHub #284 (read from the code and pinned by no test): an ACL change made from inside a door of the same
     Rift waits on its own ticket. An agent inside a call of Rift R - a command, a workstation target, a viewer read -
     that changes the ACL of a frame R has attached starts the refresh on its own thread: Nexus disables R's gate and
@@ -322,8 +253,8 @@ Each item must include:
     second agent's command entering while another's runs is not top-level (its pre-hooks do not fire), and the post
     hooks fire only when a top-level entry leaves the depth at zero - with two agents in flight neither may. Evidence:
     `src/melder/nexus/rift/rift_space/rift_space.py:806-888`.
-  - Open (V1, narrowed in 0.2.8301): a viewer read now holds a gate ticket, so an ACL refresh with
-    `projection_refresh_gate_enabled` on waits for in-flight reads before it replaces a projection
+  - Open (V1): a viewer read holds a gate ticket (0.2.8301), so an ACL refresh with `projection_refresh_gate_enabled`
+    on waits for in-flight reads before it replaces a projection
     (`test_an_acl_refresh_waits_for_an_in_flight_viewer_read_before_swapping_its_projection`). An ACL refresh with
     the gate off swaps without draining, and a frame link - `Rift.create_frame_link` or `CommandSystem.link_frame` -
     refreshes every projection set of its Rift from inside the gate without waiting for other threads' reads; a
@@ -335,37 +266,25 @@ Each item must include:
     its own across the `exec`) take one script at a time, `materialize_codegen` executes its module under the
     command lock, and capability `meld` runs `Conduit.meld`, which constructs spells, under it. Agent code under
     any of them that waits on another agent's call needing the same lock still freezes (read from the code, not
-    probed). Evidence (the first three remapped 2026-11-22 at 0.2.8315 from 298-345, 79-127 and 764-965):
+    probed). Evidence:
     `src/melder/nexus/rift/codegen_system/codegen_system.py:313-369`;
     `src/melder/nexus/rift/codegen_system/execution/codegen_executor.py:82-152`;
-    `src/melder/nexus/rift/command_system/codegen_command_system.py:822-1031` (it read 750-944 before 0.2.8301);
+    `src/melder/nexus/rift/command_system/codegen_command_system.py:822-1031`;
     `src/melder/nexus/rift/command_system/capability_command_system.py:1026-1089`.
   - UNKNOWN, read from the code and not probed: `Nexus.cleanup` calls each registered Rift's `cleanup()` under the
     Nexus lock, and that teardown cleans the room, taking the command lock, which an attaching agent holds while
     `Rift.create_frame_link` reserves under the Nexus lock (`Nexus._reserve_target_frame`) - C3's shape with the
-    Nexus lock in the Rift lock's place. Narrowed in 0.2.8301: the cleanup first drains every gate with no Nexus lock
-    held, and an attach holds a ticket through the `create_frame_link` door, so the attach finishes before the
-    teardown; the shape needs an attach still inside past the drain deadline. Evidence:
-    `src/melder/nexus/nexus.py:306-473`, `:3744-3774`;
-    `src/melder/nexus/rift/command_system/command_system.py:1178-1194` (remapped 2026-11-09 at 0.2.8301; they read
-    nexus.py 306-381 and 3499-3529 and command_system.py 1148-1164; command_system.py remapped again 2026-11-22 at
-    0.2.8315 from 1153-1169).
+    Nexus lock in the Rift lock's place. The cleanup first drains every gate with no Nexus lock held (0.2.8301), and
+    an attach holds a ticket through the `create_frame_link` door, so the attach finishes before the teardown; the
+    shape needs an attach still inside past the drain deadline. Evidence: `src/melder/nexus/nexus.py:306-473`,
+    `:3744-3774`; `src/melder/nexus/rift/command_system/command_system.py:1178-1194`.
   Why it matters: a reader holding a frame link or a Rift sees an undocumented AttributeError (or a misleading
   ValueError, or empty metadata) instead of the cleaned RuntimeError, and a room's agents still take turns on the
-  engine and the locked commands (R4's residual, which kept a frame-budget slot used after the Rift was gone, is
-  fixed). Where to investigate: the evidence above, with a test per item that overtakes the read from inside the
-  cleanup (it read "the cleanup's locked section"; the Rift's teardown holds no lock since 0.2.8291). Current
-  status: R4 and R5 fixed in 0.2.8289 with single-thread regressions
-  (`tests/component/melder/aether/test_rift_component_concurrent_attach_and_refresh.py`); W5, W4, W6, C3 and R4's
-  residual fixed in 0.2.8290-0.2.8291 with regressions whose agent threads are joined within a bound
-  (`tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py`); the agents' exit
-  gate fixed in 0.2.8301 (`tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py`,
-  `tests/unit/melder/aether/test_rift_gate_thread_tickets.py`); the rest open - R2, R5's early window and the
-  unlocked reads through the refresh Nexus drives, V1's two paths, #284, #285 and the serialization question for
-  the owner - filed 2026-11-08 as GitHub #274 (Rift thread safety) on the owner's word that agents share a Rift at
-  the same time, with #284 and #285 filed apart (it read "R4's residual and #274's teardown questions", then "the
-  drain and the serialization questions", then "the agents' exit gate (questions 5a-5d) and the serialization
-  question wait for the owner's answers").
+  engine and the locked commands. Where to investigate: the evidence above, with a test per item that overtakes the
+  read from inside the cleanup. Current status: open - the unlocked reads, R2, R4's and R5's early windows, the
+  teardowns that do not wait, V1's two paths, the serialization question for the owner and the `Nexus.cleanup` item
+  under GitHub #274, filed 2026-11-08 on the owner's word that agents share a Rift at the same time, and #284 and
+  #285 filed apart.
 
 ## C3 Components Catalog
 
@@ -14430,707 +14349,26 @@ Companion documents:
   component and code-description patches are inputs to this document while a lane is open.
 
 ## Context / Handoff Summary
-2026-12-09 a late bind compiles right after its commit, and one that fails stays bound and broken (0.2.8328; GitHub
-#362 under epic #209, where it closes C6; patch late_bind_compile_after_commit_2026_12_09): Spellbook Core's late-bind
-entry, its bookkeeping, its invariants and failure modes and the Bind Spell flow describe `_finish_bind_window` and
-`_compile_committed_late_binds`; the DevOps Control Plane entry says a bind's commit compiles nothing and no default
-abort hook is installed; Creations records `forget_slot` as retired; the Meld runtime's late-bind refusal names the
-outcome of a failed compile; the code map remeasures the four changed files whose length moved. Still unknown: see
-Unknowns. Where to start: Component: Spellbook Core (Binding and Conjure).
+This document maps Melder's components as of 0.2.8330. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
+each recording what one landing changed here - was removed on 2026-12-11 (GitHub #370) with the fixed items of
+Unknowns; no component contract changed. Git keeps them: commit c8034ebbc holds this document before that trim, and
+commit 9f240166f before the trim of 2026-10-24 (982698ecc), which had removed the entries for 0.2.8227 and earlier;
+the release notes under `release_docs/` record each release's changes.
 
-2026-12-09 one registry decides which Book owns a spell_id (0.2.8327; GitHub #361 under epic #359; patch
-spell_id_registry_2026_12_09). AethericFrame Services: the frame holds its uniqueness scope's `SpellIdRegistry`
-(borrowed from the Aether, or its own under per-frame spell ids) and lost its links to Books' ids and their readers.
-Aether Singleton: the process-wide registry, `_check_for_spell` as one lookup returning bool, the sweeps and the frame
-view retired. Spellbook Core: the claim at the duplicate guard, the release at every point that drops an id,
-`ensure_bound`'s lost race answered as found, no conjure preflight. Ownership Transfer: the entry moves with each id.
-Transaction Admission Plane: `extend_embargoes` refuses a key another request holds. The 0.2.8318 frame-entry bullet,
-the frame's probes and links, the Aether's frame view and the integrity-check failure modes are marked where they no
-longer hold; the code map adds the registry's module and remeasures seven files and the rebuilt bind-guard
-manifest (639 entries; Subcomponent: Registration Refusal); numeric citations into the changed
-files were remapped line by line. Still unknown then: the first-frame seal on Nexus's frame path (src_architecture,
-Unknowns; GitHub #209) - corrected the same day: probed, it is a known failure mode, C13 of #209 (Component: Aether
-Singleton, its sealed-regime invariant and failure modes; src_architecture, Failure Modes). Where to start:
-Component: AethericFrame Services, then Component: Spellbook Core (Binding and Conjure).
+Still unknown: see Unknowns. Known, not fixed, and recorded in src_architecture: C9 and C13 of #209, the
+LIVE != FRESH watcher gaps (GitHub #210), a lent consumer's Book-local provider loss, and Rift and room concurrency
+(GitHub #274, #284 and #285, which Unknowns here details).
 
-2026-12-09 `new_ulid()` mints from per-thread state (0.2.8326; GitHub #360; patch new_ulid_thread_minting_2026_12_09).
-Logging and Initialization Helpers: each minting thread's `_ThreadMint` - a batch of 256 random suffixes from one
-`os.urandom(4096)` draw, the stamp of its current millisecond and its own pair-table copy - in the module-level
-`_THREAD_MINTS`; `_forget_thread_mint` drops it and is the fork hook. The entry's dated paragraph, owned state,
-lifecycle, concurrency and guarantees carry it; the code map remeasures ulid_factory.py and the rebuilt bind-guard
-manifest, which lists 638 entries (`_ThreadMint` joined; Subcomponent: Registration Refusal). Where to start:
-Component:
-Logging and Initialization Helpers.
+Open questions the removed log carried, each waiting on the owner or on a lane of its own:
+- Fix B of STORY-2026-10-25-creations_store_slots_by_binding: the teardown order of one object filed under several
+  of a spell_id's store keys (0.2.8274; Component: Creations and SpellSpace).
+- Whether `meld_existing_spell`, the one door that hands out a stored object, should reach a parked version too
+  (0.2.8269; Component: Meld Resolution Runtime).
+- Whether a codegen request naming a frame its room holds no projection for should run at all (0.2.8270; Component:
+  Codegen Internal Engine).
+- Which Windows process held a creation-cache bundle open when the owner's save was refused (0.2.8266; Component:
+  Spellbook Core (Binding and Conjure); never identified).
 
-2026-12-06 bind or find in one step (0.2.8325; GitHub #358; patch ensure_bound_2026_12_06). Spellbook Core:
-`ensure_bound` answers a hit through the guard's test at once and otherwise tests again and binds inside one bind
-window; `check_if_bound`; the read-through `process_wide_unique_spell_ids`. Binding Pipeline: `Bind.spell_id_for`.
-Conduit Runtime: the two facades. Aether Singleton: its regime accessor names the Book's read-through. The code map
-remeasures spellbook.py, conduit.py and bind.py, and numeric citations into them past the moved lines are remapped
-line by line. Where to start: Component: Spellbook Core (Binding and Conjure).
-
-2026-12-06 a spell-ID collision has a type (0.2.8324; GitHub #356; patch spell_id_collision_error_2026_12_06).
-Spellbook Core: the guard of `bind` and `bind_inactive` reads one private test, `_spell_id_registered`, and raises
-`SpellIdCollisionError` (a RuntimeError carrying `spell_id`, its message unchanged); the public
-`registered_spell_id(target)` reads the same test without binding. The error's module joins the component's key files,
-the code map and the inventory; Binding Pipeline's failure mode names the type. The code map remeasures spellbook.py
-and the package root, and numeric citations into spellbook.py past the moved lines are remapped line by line. Where to
-start: Component: Spellbook Core (Binding and Conjure).
-
-2026-12-06 Melder's annotations spell unions with Optional and Union (0.2.8323; GitHub #357, the owner's decision of
-2026-12-06; patch union_annotation_sweep_2026_12_06). No component contract changed: a codemod respelled 452 union
-annotations in 40 modules across the patch's nine component groups and proved each module's AST unchanged apart from
-annotation spelling; `ULID_Factory.is_ulid` returns False for a non-str before decoding (the same answer); four
-validation strategies lost `from __future__ import annotations`. Two readers see the new spelling: the room command
-catalog (`meld`'s `override` in `describe_command`) and the spell_id of a user class that subclasses a changed Melder
-class (src_architecture, Operational Invariants). The code map remeasures six files, and 57 numeric citations into
-spellbook.py, spellbook_creation_system.py, spell.py and conduit_ward.py past the moved lines are remapped line by
-line. Where to start: Component: SpellCompiler and Validation Pipeline.
-
-2026-12-06 the elastic pool's retention becomes bind options, and three small fixes (0.2.8319-0.2.8322; GitHub #354,
-#355, #353 and #351, the owner's decisions of 2026-12-06; patch elastic_retention_and_small_fixes_2026_12_06). What
-component contracts changed: ConduitWard and Contracts - a lesser's ward pops its conduit from its parent ward's
-`_lesser_conduits` in `cleanup()` before it deletes the parent pointer, catching nothing, and
-`cleanup_all_lesser_conduits` walks a snapshot (#354, 0.2.8319); Conduit Runtime - a lesser torn down for good is no
-longer answered by `Aether.get_conduit_by_id`, and `bind` / `bind_inactive` forward the five new options; Logging
-and Initialization Helpers - `new_ulid()` encodes 13 character pairs from the interned `_CROCKFORD32_PAIRS` table,
-byte for byte the old string (#355, 0.2.8320), and `src/melder/utilities/helpers/ulid_factory.py` joins its key files
-and the core map; Public API and Runtime Guardrails, and Packaged Hardcopy Documents And Public Helper Exports -
-`Pack` and `Package` leave the root with their module (#353, 0.2.8321, Breaking); Binding Pipeline, Spellbook Core,
-Managed Spell Pools and the Crystallizer - an elastic binding's five retention settings: Bind validates them
-(`_normalize_elastic_retention`), the Spell and its binding manifest keep them (a line hashed only when set, so an
-unset binding keeps its hash), `scan_bind` (33 reserved keys) and `SpellBinder` carry them, the pool sizes from them
-at construction and rebind (`_retention_for`), and the crystal records the set ones, record 5.1.0 (#351, 0.2.8322).
-The subcomponents Registration Refusal (the manifest's `Package` entry; the enforcement line remeasured), Scan-Bind
-Module Scanner (its signature, which named no managed option until now), Aether Conduit Lookups, Lesser Conduit
-Creation and SpellCrystal Manifest follow; three flows carry the changes (the id lookup, the module scan, a lesser's
-hard teardown as step 7 of its creation flow); the code map remeasures thirteen files and adds the ULID module; the
-inventory drops package.py (utilities 45); the Promoted Patch Detail's RecordVersion line, which still read CURRENT
-"5.0.0", is corrected; and every numeric citation into conduit_ward.py, conduit.py, bind.py and spellbook.py past
-the edits is remapped line by line. Two pre-implementation statements of the patch, corrected there since, are not
-carried over: `Bind.spell_id_inspector` takes the target alone and checks none of the options, and the ward's pop
-tolerates no missing parent ward because none can occur. The internal-bind manifest lists 636 entries after the
-asset rebuild that dropped `Package` (measured 2026-12-06). No test was run by this documentation pass. Where to
-start: Component: Binding Pipeline (Bind, Spell, SpellIndex).
-
-2026-11-30 one route retires a spell (0.2.8318; TASK-2026-11-23-frame_link_and_staged_gate, GitHub #343, items
-C1-C3 of #209; the owner's decisions of 2026-11-30; patch spell_cleanup_route_2026_11_30). What component contracts
-changed: Spellbook Core - `cleanup_spell` is the Book's way in, re-checks a torn-down Book under its lock and, before
-conjure, refuses an automatic posture and a frame that refuses binding (`_refuse_spell_cleanup_where_bind_is_refused`,
-bind's own posture check); `_dispose_spell` re-checks the same way and invalidates only once conjured;
-`cleanup_and_remove_spell` became the private `_cleanup_and_remove_spell` (Breaking), which ends its lineage in
-`_destroy_spell_index`, the one lineage-end routine, now releasing the index's creation gate; the index moves re-point
-the moved version's gate; the root's teardown drops the root's whole frame entry. Binding Pipeline - a direct
-`Spell.cleanup()` calls `Spellbook.cleanup_spell`, and `Spell._repoint_creation_gate` re-resolves the borrowed gate.
-AethericFrame Services - `unregister_conduit_spells(conduit_id)` is the root-lifetime verb, and the single-index pair
-keeps the link. Aether Singleton - `_remove_spells_from_aether` takes no index set. Conduit Runtime - `cleanup_spell`
-refuses an automatic frame and a frame that refuses binding. Subcomponent: SpellIndex Mutation Surface - the gate
-follows the index. The cleanup flow carries the refusals, the re-check and the lineage end; older blocks and entries
-that named the public method or the old route are marked SUPERSEDED in part; the code map remeasures seven files;
-and numeric citations into spellbook.py, crystallizer.py and persistence_profile.py past the edits are remapped line
-by line, two of them - `_run_structural_phases` with its precondition, and the comment that says the Conduit admits
-the notch - stale since an earlier lane and now pointing at their code again. Where to start: Component: Spellbook
-Core (Binding and Conjure).
-
-2026-11-28 a meld names its target by SpellIndex id (0.2.8317; TASK-2026-11-28-meld_by_spell_index_id, GitHub #346,
-item C8 of #209; the owner's decisions of 2026-11-28; patch meld_by_spell_index_id_2026_11_28). What component
-contracts changed: Spellbook Core - the index-id map `_spell_indexes_by_id` beside `_spells`, written at its seven
-Book writers, and `_selected_spell_id_for_index_id` with its KeyError builder; Conduit Runtime - `meld` and
-`managed_spell_meld` take `spell_index_id=`, tested once at entry, the dynamic form under the creation-gate ticket;
-Creations and SpellSpace - `SpellSpace.meld` takes it after its released check; Meld Resolution Runtime - the shared
-argument check and the parked spell_id miss text; Subcomponent: Ownership Transfer - its flip and rollback write the
-map. The owner accepted the measured cost to the other warm melds (6 to 11 ns automatic; the SPEED NOTE in
-`Conduit.meld` and `SpellSpace.meld`). Three flows (Conduit.meld, SpellSpace Scoped Meld, Managed Lease) carry the
-form, the code map remeasures six files, and numeric citations into spellbook.py, conduit.py and
-transfer_of_ownership.py past the edits were remapped line by line. Known, not fixed: C9 of #209, a borrower's meld of
-a lender's notched version the lender never melded. Where to start: Component: Conduit Runtime (Normal and Lesser).
-
-2026-11-09 the Rift gate (0.2.8301, GitHub #274, step 3; the owner's direction, chat 2026-11-08: tag agents going in,
-close the door, wait for them to leave, then clean up). What component contracts changed: AR Runtime Surface -
-`RiftGate` holds one ticket per thread inside (`_RiftGateHolder`, a thread-local depth), admits a thread already
-inside whatever the gate's state, never waits for the caller's own ticket, treats a release after cleanup as a
-no-op, and gains `close_terminally`, `wait_until_free` and `RiftGateDrainTimeoutError`; every agent door holds the
-calling thread's ticket - the Rift's seven agent methods (`_entered_door`; the internal `_get_frame_link_contract`
-and `_create_frame_link` stay untagged with the methods Nexus calls during a refresh, registration or removal),
-every viewer read (`FrameViewer._entered_view_action`), the room's hook registration methods; `Nexus.remove_rift`
-drains the gate without the Nexus lock before its registry phase (a timeout raises, keeps the Rift registered
-with its gate closed and can be retried; a Rift cleaned outside Nexus is refused before anything moves; a
-self-removal is not waited for) and `Nexus.cleanup` drains every gate under one deadline, logging and cleaning up
-anyway past it - in its responsibilities, lifecycle (a new removal-and-cleanup drain bullet; the Rift bullet
-corrected in place), threading (a new `RiftGate` bullet; the Rift bullet's open list corrected in place), two new
-invariants, failure modes (the agent racing a removal fixed but for a teardown that does not wait, V1 narrowed,
-the attach's cleaned error narrowed, and three new: the closed or "raise"-mode gate, the drain timeout, #284) and
-narrative. RiftSpace Workstation And Command Surface - the workstation's eleven public methods hold the borrowed
-gate's ticket, `call_target` and `cleanup_target` across agent code; every command is admitted before its
-action-hook scope and releases the ticket after its memory record and post-hooks, skipping the memory record on a
-command system cleaned during the call - in its lifecycle, threading, a new invariant and failure modes. Nexus
-Descriptor And ACL Managers - a failure mode for an ACL change made from inside a door (#284), and its publication
-note now points there. The Rift Single Space And Event Seam, RiftSpace Workstation, Rift-Backed Frame Viewer Surface
-and RiftSpace Command System subcomponents follow. The removal flow is renamed "Nexus.remove_rift -> Gate Drain ->
-Mark Under Locks -> Unlocked Teardown" and begins with the resolve and the drain; the ACL refresh, workstation,
-command and codegen flows carry the gate (the codegen flow's ticket order is corrected in place). The Unknowns
-entry marks the agent racing a removal fixed with its residual (a teardown that runs with threads still inside -
-a cleanup past its deadline, a direct `Rift.cleanup` - and a release racing it can raise AttributeError), narrows
-R2, R4's early window and the `Nexus.cleanup` item, and adds three open items: #284 (an ACL change from inside a
-door waits on its own ticket), #285 (room action hooks count depth per room, not per thread) and V1's two
-remaining paths. Every numeric citation into the moved lines of the nine changed files was remapped, the old ranges
-kept beside the new; the C1 map remeasures the nine files. Docstrings this pass found wrong were corrected in
-source with line counts unchanged: `RiftSpace`'s class Threading, `_entered_door` and `_entered_action_hook_scope`
-(and the comment in its exit) said only the acting thread's own removal can tear a room down mid-action;
-`Workstation.cleanup_target` named only that and a cleanup past its deadline; `CommandSystem._entered_command_action`
-and `_finish_command_action`, and the codegen commands' comments, gave the self-removal as the only reason a
-command system is cleaned mid-call - a teardown that does not wait (a `Nexus.cleanup` past its drain deadline, a
-direct `Rift.cleanup`) can do all of these. Still unknown: the Unknowns entry. Verify next: #284 and #285, then R2
-and V1's remaining paths.
-
-2026-11-08 agent code outside Melder's locks and a Rift teardown that cannot freeze against its agents
-(0.2.8290-0.2.8292, GitHub #274; the owner, 2026-11-08: agents can work in the same workstation at the same time).
-What component contracts changed: RiftSpace Workstation And Command Surface (0.2.8290, W5) -
-`Workstation.call_target` and `cleanup_target` run the target and its cleanup methods after releasing the
-workstation lock, `cleanup_target` clearing the selection only while it still names the binding it cleaned;
-`CommandSystem`'s three target commands take no command lock (`_get_target_method_locked` renamed
-`_get_target_method`); `CodegenCommandSystem.execute_codegen` runs the engine after releasing the command lock - in
-its lifecycle, threading, invariants and failure modes; its Workstation and Command System subcomponents, and the
-two flows, say the same. AR Runtime Surface
-(0.2.8291, W4, W6, C3 and R4's residual) - `RiftSpace.cleanup` and `Rift.cleanup` mark themselves cleaned under
-their own lock and clean their children after releasing it, and `Nexus.remove_rift` marks the Rift and takes its
-attached frames in one step inside its registry phase and tears it down after the Nexus lock - in its lifecycle,
-threading (corrected in place: it left R4's residual open), invariants (a removal decrements exactly the frames
-attached at its mark; `create_frame_link` is public, 0.2.8292), failure modes (the residual's attach now raises;
-a `FrameViewer` read overlapping a refresh raises the cleaned error of the projection it read, retry it - V1,
-documented in 0.2.8292; an agent racing a removal, open) and narrative; the Rift Single Space And Event Seam and
-Rift-Backed Frame Viewer Surface subcomponents follow, the first corrected in place (it said `cleanup` clears the
-registry under the lock). Codegen Internal Engine - its threading names the request-wide engine locks the command
-lock no longer wraps. A new flow walks `remove_rift`'s mark and unlocked teardown. The Unknowns entry marks W5, W4,
-W6, C3 and R4's residual fixed, corrects R2 (the teardown clears the registry with no lock held) and adds three open
-items: an agent racing a removal (the owner's direction is a generic gate that tags agents going in and waits for
-them to leave before the cleanup, as `CreationGate` is used; `RiftGate` is proposed as that gate, its details -
-questions 5a-5d - waiting on him; corrected 2026-11-08: this said the owner chose a RiftGate drain), what still
-serializes a room's agents (the engine locks, `materialize_codegen`, capability `meld`; a question for the owner)
-and `Nexus.cleanup` tearing Rifts down under the Nexus lock (UNKNOWN, read from the code, not probed). Every numeric
-citation into the moved lines of rift.py, nexus.py and command_system.py was remapped, the old ranges kept beside
-the new; the C1 map remeasures the seven changed files. Four docstrings this pass found wrong were then corrected
-in source with line counts unchanged - `Nexus.remove_rift`'s Raises, `Nexus.cleanup`'s Threading,
-`Workstation.cleanup_target`'s contract and `RiftSpace`'s Registration citation - and the new remove_rift flow and
-the Unknowns entry already describe the code they now match. Still unknown: the Unknowns entry. Verify next: the
-three open items with the owner's answers - the agents' exit gate first (it read "the drain first").
-
-2026-11-08 two Rift races fixed (0.2.8289, GitHub #274, R4 and R5; the owner, chat 2026-11-08: "Go fix R4 and R5
-first"). What component contracts changed: AR Runtime Surface - `Rift.create_frame_link` publishes its contract under
-the Rift lock with a re-check and gives an unpublished budget reservation back through the new
-`Nexus._release_target_frame`, and `Rift._apply_projection_sets` checks `_cleaned` only under that lock, cleaning the
-projection sets a cleaned Rift is handed; the Rift keeps `_lock` after cleanup for both checks. Its lifecycle (the
-kept lock), its threading (the publish re-check, the apply check, `_release_target_frame`), a new invariant (a frame
-attaches once), its failure modes (the cleaned RuntimeError where an AttributeError was) and the narrative's
-target-frame ref counts carry it; the threading bullet is corrected in place (it called the attach's insert unlocked
-and R4 open, and both locks per-instance - Nexus's is a class-level `ClassVar`). Rift Single Space And Event Seam -
-its threading, corrected in place the same way. The Unknowns entry marks R4 and R5 fixed, R4 but for its residual -
-an attach that publishes after `remove_rift`'s registry phase and before its `rift.cleanup` keeps one budget count,
-one of #274's open teardown questions - and records where each fix stops: a removal that lands before the
-reservation, or before Nexus builds a refresh's sets, still meets the Rift's unlocked reads; L6, R2 and the unlocked
-reads stay open. Numeric citations into rift.py moved by 7 to 45 lines and were remapped line by line - R2's
-evidence (268-321, 398-454), the threading evidence (398-572, 680-748), the ACL refresh flow's
-`refresh_runtime_projections` (634) - and into nexus.py past line 3508 by 28 (the ref counts, 3552-3592); the same
-flow's `_on_frame_acl_changed` and `_refresh_rift_projection_sets_for_frames` citations, 7 lines off before this
-change, now name their defs (2747, 2659). The C1 map remeasures rift.py (1218 lines) and nexus.py (3617 lines).
-Still unknown: the Unknowns entry. Verify next: R4's residual, with #274's teardown questions (corrected
-2026-11-08: the residual is fixed in 0.2.8291, the entry above).
-
-2026-11-08 three changes after the notch seam (0.2.8286-0.2.8288). What component contracts changed: AR Runtime
-Surface - a frame-link contract's cleanup keeps `_lock` as a documented tombstone, so a second concurrent cleanup
-returns (D1), while `FrameLink`'s deletes its lock last, on the owner's decision (chat 2026-11-08) to fully clear
-every object, `Cleanable`'s default as its docstring now states (corrected 2026-11-08: this said both keep the lock);
-and the four lock-guarded reads of `FrameLinkContract` check `_cleaned` again under the lock and raise the cleaned
-RuntimeError when a cleanup overtakes them (D2; 0.2.8288, GitHub #271), in its lifecycle, its threading (what stays
-unlocked) and its failure modes; the Rift subcomponent's threading names the registry paths that run without the
-Rift lock. The Existence narrative's cluster line is corrected against the code (the instance lives in the
-cluster's team store; the contracts share the spell), following the 0.2.8286 docstrings (GitHub #270); the other
-Existence statements already agreed. 0.2.8287 (GitHub #255) changed only a packaged drawing this document does not
-cite. The C1 map remeasures frame_link_contract.py (302 lines) and frame_link.py (256 lines) and re-verifies meld.py
-and the regenerated bind-guard manifest; the inventory carries no line counts. The owner's FrameLink follow-up moved
-frame_link.py's lines by 3, and its citations were remapped. Still unknown: a new Unknowns entry holds the items #271
-left open, read from the code and not probed - the unlocked reads of both classes and `FrameLink.clone` (L6),
-`Rift.get_selected_contract_names` racing `Rift.cleanup` (R2), and two concurrent `Rift.create_frame_link` calls for
-one frame (R4), which only direct calls of that internal method reach - now filed as GitHub #274; the notch entry
-names GitHub #273. Verify next: that entry. (Corrected 2026-11-08: R4 is fixed in 0.2.8289 but for one residual -
-the entry above - which 0.2.8291 fixed.)
-
-2026-11-08 the notch seam also refuses a version being disposed (0.2.8285, within
-TASK-2026-10-16-notch_seam_checks_incoming_before_parking, GitHub #254; added after this document's pass read
-`_dispose_spell` and a component test, `test_notch_landing_while_cleanup_spell_disposes_its_target_is_refused`, saw a
-notch stand while a `cleanup_spell` of its target released the target's contracts). What component contracts changed:
-Spellbook Core - `_refuse_unparked_incoming` also refuses a spell_id in `_disposing_spell_ids` ("... is being
-disposed by cleanup_spell, ..."), in the preamble block, the concurrency bullet (a disposal of the target is seen
-whichever of its sections ran first), the failure modes and the seam-precondition entry; SpellIndex Mutation Surface -
-Behavior, the notch-target bullet and the concurrency note; the notch flow's step 4. In source, `Conduit.notch_spell`'s
-docstring and `Spell._spell_index_unless_cleaned`'s list of readers were corrected. Numeric citations into
-spellbook.py past the edit moved 15 more lines, and into conduit.py past its docstring 5 lines; both were remapped
-line by line, and the C1 map remeasures spellbook.py, conduit.py and spell.py. Still unknown: the Unknowns entry now
-holds only the overlap left open for the owner's decision - a `cleanup_spell` of the outgoing version during the
-incoming one's structural check, whose failing check meets `_revert_refused_notch`'s Melder-bug error. Verify next:
-that entry.
-
-2026-11-08 two small fixes on the owner's word (chat 2026-11-08: "yeah do the small fixes and flaky CI test please";
-patch small_fixes_2026_11_08): 0.2.8284 (TASK-2026-10-16-remove_scratch_marker_from_src, GitHub #256) deleted the
-unimported scratch marker `generalized_cache_runtime_rows_SCRATCH.py`, and 0.2.8285
-(TASK-2026-10-16-notch_seam_checks_incoming_before_parking, GitHub #254) made the notch seam check its incoming
-version first. What component contracts changed: Spellbook Core - a new "Notch seam checks its incoming version
-first" block (`_refuse_unparked_incoming`, `_apply_notch`'s step 0a, the two refusal texts, the disposal race it
-closes), a concurrency bullet, the failure modes (a new refusal entry with the fix, and the seam-precondition entry
-corrected in place); SpellIndex Mutation Surface - the seam's first step in Behavior, the notch-target bullet
-corrected in place (it said the seam parks before it checks), and a concurrency note that the seal does not order a
-disposal; the notch flow's step 4. The codegen family loses the scratch module: its inventory entry is gone and the
-aether group's count is the listed count again (286). Numeric citations into spellbook.py past the edit moved 89
-lines and were remapped line by line; the C1 map remeasures spellbook.py. Still unknown: a new Unknowns entry, read
-from the code and not probed - a disposal that decides before the seam's section and pops after it, and one of the
-outgoing version during the structural check, still meet a notch (corrected 2026-11-08: the first was closed the same
-day by the being-disposed refusal - the entry above; the second stays open). Verify next: Spellbook Core -
-`_dispose_spell`'s parked branch against a concurrent notch (that Unknowns entry).
-
-2026-11-07 a class lookup that finds its class only where it cannot reach refuses its consumer and says where
-(0.2.8281, HIDDEN_PROVIDER; part (a) of TASK-2026-11-07-spellframe_ambiguity_validation_check, GitHub #245, on the
-owner's approval of the design and his calls D1-D5; patch hidden_provider_2026_11_07). What component contracts
-changed: SpellCompiler and Validation Pipeline - a new "Hidden providers refused" block (`_hidden_type_key`, the
-`by_hidden_type` bucket, `_hidden_class_candidates`, `_record_unresolved_miss`, the SpellMap's `hidden_out`, the two
-descriptor fields, the refusal), the 0.2.8278 class-lookup block marked superseded in part, the ambiguous and
-unresolved-input blocks, a responsibility, an invariant, a failure mode and the Phase 4 coverage list; Spell
-Validation Strategies - `HiddenProviderStrategy` and the `HiddenProviderReport` renderer in the patch's final STEP 3
-wording (a borrowed candidate found through `Spellbook._find_contracted_spell_by_id` and rendered as an owned one, an
-unfound id rendered `spell id <id>`, the closing sentence counting the SpellMaps shown), RequiredHoles' skip and
-AMBIGUOUS without the override remedy; System Validation (Phase 6) - the `collection_socket_no_providers` texts;
-Change-Control Revalidation Wiring - the type-key announce; SpellSystemStates Registry - the `hidden_frame_keys`
-watch; Spellbook Core - creation cache generation 27 with snapshot format 3, and the contract-grant announce; DI
-Descriptors, SpellMap Descriptor and Meld Resolution Runtime - the refusal where they state the unresolved-input and
-SpellMap-miss rules, and UnresolvedInputError's naming text. The SpellMap default, collection and unresolved-input
-flows and the Unresolved Input Flow diagram follow; the sources list the two new modules and the integration file.
-The two new modules join the Key Files of SpellCompiler and Validation Pipeline (so the core set and this C1 map) and
-of Spell Validation Strategies; the C1 map remeasures the nine changed files it holds, and the line citations into
-spellbook.py and change_control_manager.py moved with the patch's insertions (the `_run_structural_phases`
-precondition citation, stale before this pass, points at its docstring line again). The asset rebuild put
-`HiddenProviderStrategy` and `HiddenProviderReport` in the bind guard (631 entries): the Registration Refusal count
-mentions and the manifest's C1 entry carry it. Open LIVE != FRESH gaps, each pinned by a strict xfail on
-EPIC-2026-10-25-dependency_watchers_listen_for_names (GitHub #210): a transfer arrival,
-three contract and link departures (`remove_spell_from_contract`, `remove_index_from_contract`, `sever_link`) and a
-dependent left invalid after a refusal lifts, which predates HIDDEN_PROVIDER. A provider's `cleanup_spell` leaving a
-refusal standing is accepted behaviour under the owner's ruling (2026-11-07), not a gap. Still unknown: the Unknowns
-section, unchanged. Verify next: the strict xfails on EPIC-2026-10-25-dependency_watchers_listen_for_names, which
-fail loudly once a departure or a transfer arrival announces.
-
-2026-11-07 a spell's stewardship stays inside one aetheric frame (0.2.8280; part (b) of
-TASK-2026-11-07-spellframe_ambiguity_validation_check, on the owner's ruling "they shouldn't be able to transfer
-between frames thats an illegal operation ... you cannot link between frames either"; patch
-transfer_within_one_frame_2026_11_07). What component contracts changed: Ownership Transfer - the one-frame check, its
-place after the posture and dynamic checks and before the transaction and its preflight, the RuntimeError and its
-remedy, what a cross-frame transfer did through 0.2.8279; Conduit Runtime (Normal and Lesser) - its transfer
-responsibility, a one-frame invariant and the failure mode; ConduitWard and Contracts - the narrative's transfer line;
-the transfer flow's step 1 lists the checks. Numeric citations into conduit.py past the edit moved 32 lines and were
-remapped line by line, and the code map remeasures conduit.py. Measured on 0.2.8280, and with the previous conduit.py
-in a scratch copy: a cross-frame transfer is refused and the source still melds the spell (it ran before); a cleaned
-target conduit fails with AttributeError either way. Still unknown: the Unknowns section, unchanged. Verify next: part
-(a) of TASK-2026-11-07-spellframe_ambiguity_validation_check.
-
-2026-11-07 a class lookup reaches only a spell bound bare (0.2.8278;
-TASK-2026-11-07-class_annotation_selects_only_bare_spells of EPIC-2026-11-07-spellframe_hides_the_concrete_class, on
-the owner's rulings "do what autofac would do ... thats our compass" and "ok yes to all your statements"; patch
-class_lookup_bare_spells_2026_11_07). What component contracts changed: SpellCompiler and Validation Pipeline - a new
-"Class lookups reach only bare spells" block (`_answers_class_lookup`; the matching table's type key only for a spell
-bound with no spellframe and the default binding, a single-socket name keeping contract and definition keys; `by_type`
-and the index's single-name buckets; SpellMap's explicit branch; the outcomes and the watch key), the 0.2.8222 block
-marked superseded in part, an invariant, a failure-mode line and compiler_phase_3.py among its Key Files; DI
-Descriptors and Contract Sockets - `SpellMap(spell=X)` as a class lookup, the named class lookup among the shapes and
-the UNRESOLVED_INPUT responsibility; Spellbook Core - creation cache generation 26; Meld Resolution Runtime - the DI
-spec's decision note. The SpellMap Descriptor subcomponent and the SpellMap default, collection and unresolved-input
-flows follow. Shape 2, `SpellMap(ILogic)`, states what Phase 3 measurably does (identity on `spell`: only the
-Protocol's own definition), as the corrected class docstring now does. The code map remeasures caching_system.py and
-spell_map.py and adds compiler_phase_3.py (now a Key File); the sources list empty_collection_strategy.py and the S1
-regression file.
-Still unknown: the Unknowns section, unchanged. Verify next: part (a) of
-TASK-2026-11-07-spellframe_ambiguity_validation_check - a conjure-time error naming where a hidden class is bound -
-which changes the UNRESOLVED_INPUT path described here.
-
-String Enum Value and Persistence Compatibility maps exact-name values, family gates and the
-selected record, session, claim and compiler projections. Historical input readers remain bounded; source files and real persisted-path tests are the evidence for this bounded delta.
-
-2026-11-01 terminal names (0.2.8276; representation updated in 0.2.8277): three canonical CLEANED
-Python attributes initially retained bases and values; their values now match their names. Native declared-name lookup preserves case and family contracts;
-canonical lifecycle emission and admitted legacy cleaned reads preserve terminal intent. The source
-and test maps describe their own boundaries; real public cache tests cover both drivers, live-state
-controls and unsupported-major refusal. Ownership/transfer contracts and other unknowns stay.
-
-2026-10-25 a lender's notch moves its borrowers inside its frozen window (0.2.8275; TASK-2026-10-16-order_inflight_borrower_melds_against_notch_fanout):
-Conduit's notch fan-out runs as `_notch_spell`'s after-switch hook with the borrowers sealed and frozen, and a fan-out
-error undoes the notch. C1 loc entries of the four changed files remeasured.
-
-2026-10-25 a store files each binding's objects apart (0.2.8274;
-STORY-2026-10-25-creations_store_slots_by_binding, on the owner's go). What component contracts changed: Binding
-Pipeline - `Spell.store_key` (`<spell_id>:<binding_hash>`, kept after cleanup); Creations and SpellSpace - slots,
-records and build guards keyed by store key, the shelf index (`_slot_shapes`, `_shelves`, `_note_slot`),
-`register_slot`, `count_spell_creations`, and purge, extract and restore over the shelf; SpellCompiler and
-Validation Pipeline - every emitted slot read, guard and publish uses the store key and the no-disposal publish
-calls `register_slot`; Meld Resolution Runtime - the probes count the shelf and `meld_existing_spell` reads its
-binding's slot; Conduit Runtime - existing objects file by store key; Spellbook Core - creation cache generation 25.
-The resolved rebind Unknown is gone and the two rebind failure modes are marked fixed; the purge, meld and probe
-flows and the disposal subcomponent follow. Numeric citations into creations.py and meld.py past the edits were
-remapped line by line; those into conduit.py point at their code. The code map remeasures six files. Still unknown:
-the Unknowns section. Verify next: Fix B (teardown order per object across keys) waits for the owner.
-
-2026-10-25 `materialize_codegen` never replaces a live module (0.2.8272; TASK-2026-10-10-refuse-materializing-over-
-live-modules, defect D-20). What component contracts changed: RiftSpace Command System - the verb's name gate and
-restoring failure path; SyntheticModule Runtime - publication and attachment give back what they displace; Nexus
-Descriptor And ACL Managers - the `materialize_modules` operation and the two compiled fields; Codegen Internal
-Engine - `build_materialize_builtins`. C1 loc entries of the changed files remeasured. Still unknown: see Unknowns.
-Where to start: Subcomponent: RiftSpace Command System.
-
-2026-10-25 every version of a SpellIndex is bound the way its first version was (0.2.8273;
-STORY-2026-10-17-notch_moves_signature_by_incoming_key_only, on the owner's go and his call 1). What component
-contracts changed: Binding Pipeline - a SpellIndex keeps its first version's binding (`binding_signature`, built
-by `SpellIndex.for_binding`, which Bind uses for every index) and `check_admits` refuses a version bound another
-way; Spellbook Core - `bind_inactive` checks the index's liveness, ownership and binding before the hooks and any
-registration, `_apply_add_to_index` checks the binding before the move, `_apply_notch` moves the address claim by
-compare-and-set before the park and refuses an address another spell holds (`_refuse_taken_address`),
-`_revert_refused_notch` lost its other-address branch, `_apply_remove_from_index` mints with the moved version's
-binding, and the creation cache is generation 24; AethericFrame Services - `repoint_lookup` over
-`LookupContainer.repoint`; Crystallizer - RecordVersion 5.0.0 with `OLDEST_READABLE_MAJOR` 5, and the graft's merge
-lane files a member bound another way as a shortfall; Conduit Runtime - docstrings only; the SpellIndex
-subcomponents and the bind, notch and index-move flows follow. Numeric citations into spellbook.py, conduit.py
-and bind.py past the edits were remapped line by line - conduit.py as it stood at 2026-10-25T11:32:52Z, since the
-creations lane edits it next - and the code map remeasures the seven changed files. Still unknown: the Unknowns
-section, unchanged. Verify next: Spellbook Core - the seam's park-before-check order for a target that is not
-parked (TASK-2026-10-16-notch_seam_checks_incoming_before_parking, backlog).
-
-2026-10-25 dynamic imports answer to the codegen import gate (0.2.8271;
-TASK-2026-10-10-enforce-import-policy-on-dynamic-imports, defect D-11, on the owner's A + B decision). What
-component contracts changed: Codegen Internal Engine - a `__import__` call or bare reference is refused at
-validation wherever a preset enables imports with a list (hybrid, the precision overlay, permissive), for every
-root including allowed ones, and the room's runtime `__import__` is a wrapper raising ImportError for a denied or
-unlisted root while delegating an allowed root's import statement; Nexus Descriptor And ACL Managers - the
-compiler marks the `__import__` name in a new `static_only_denied_builtin_names` set on the compiled surface when
-imports are on and a list applies, the two validation gates read `denied_builtin_names` united with it, and the
-set is never stripped from the runtime builtins (import statements need `__import__`). safe already denied
-`__import__`; full_access is unchanged. Both compiled-surface clones (`Nexus._clone_compiled_access_surface` and
-`StaticFrameViewer`) now carry the field. Six C1 loc entries remeasured. Still unknown: see Unknowns. Where to
-start: Component: Codegen Internal Engine and Component: Nexus Descriptor And ACL Managers.
-
-2026-10-25 purge and the live-creation probes reach any version by its spell_id (0.2.8269;
-STORY-2026-10-25-probe_and_purge_reach_every_version, on the owner's go). What component contracts changed: Meld
-Resolution Runtime - purge, `has_live_creation` and `describe_live_creation_status` discover a spell_id through
-`_resolve_probe_target` and `_resolve_visible_version_by_id`, so a parked version, a split one and a parked
-borrowed copy are answered, probed and purged in the store their existence selects, while every meld door and every
-other selector still names an index's active version, and purge refuses a `unique` version with no owner store
-with a RuntimeError; Spellbook Core gains `_find_visible_version`, the Book-locked read of its four id maps, and
-lists them under Owned State; Creations and SpellSpace says a purge may retire a parked version's entries; the purge
-and probe flows follow. spellbook.py, meld.py and conduit.py grew 60, 113 and 15 lines: their numeric citations past
-the edits were remapped line by line from a diff of the files, and the code map remeasures the six changed files.
-Still unknown: the Unknowns section, unchanged. Verify next: Meld Resolution Runtime - whether
-`meld_existing_spell`, the one door that hands out a stored object, should reach a parked version too (out of this
-lane's scope).
-
-2026-10-25 codegen presets hold their file posture (0.2.8270; TASK-2026-10-10-deny-file-access-under-safe-codegen,
-defect D-10). What component contracts changed: Nexus Descriptor And ACL Managers gains the presets' file posture -
-`open` is on `SAFE_DENIED_BUILTIN_NAMES`, the denied-builtin tuple safe, hybrid and precision share, so their room
-code is refused at validation when it calls or names `open` and finds no `open` in its runtime builtins; `io`, `os`
-and `pathlib` are permissive extras, so hybrid refuses `import pathlib`; how the compiler unites and subtracts the
-denied builtins (an override's allow rule re-allows a name) and intersects the import allow lists; each preset's
-posture for `open`, `io`, `os` and `pathlib`; and the refusal texts. Codegen Internal Engine and its CodegenSystem
-subcomponent say a request without a projection runs under the safe posture, the safe tuple read from the presets'
-module instead of a copy, and the refusals it meets. codegen_system.py grew eight lines (an import and the
-default's docstring): its numeric citations moved three lines and point at `validate_codegen_request`,
-`execute_codegen_request` and the instance lock again, and the code map remeasures it; stdlib_import_sets.py gained
-a module docstring, so the Full Package Inventory carries its purpose instead of UNKNOWN; Information Sources adds
-the six source files these entries cite. Still unknown: the Unknowns section, unchanged. Verify next: Codegen
-Internal Engine - whether a request naming a frame without a projection should run at all (out of D-10's scope),
-and the dynamic-import gap (D-11) beside these entries.
-
-2026-10-25 the `many` disposal record after a rebind (creations.py docstrings;
-TASK-2026-10-25-creations_many_disposal_docstrings). What component contracts changed: none in code - the
-docstrings of `ManyDisposalBucket`, `Creations.add_many_creations`, `register_many` and `_append_many_locked` no
-longer say a spell id hashes its disposal names and state the store as it has been since 0.2.8257; Creations and
-SpellSpace follows: its many registration trim says what the two verbs check and that neither compares method
-lists, and its Failure Modes gain the two measured rebind outcomes - a `many` bound again under other disposal names
-is disposed with the removed definition's list, and a slotted definition bound again as `many` fails
-`register_many` with AttributeError. The Unknowns entry that asked the first question is answered and gives way to
-the rebind nobody measured, a `many` bound again under a slotted existence. creations.py grew 31 lines (docstrings
-only): its numeric citations moved 9 lines and point at the disposal walk, `cleanup`, `_attempt_cleanup` and
-`_describe_for_disposal_error` again, and the code map remeasures it. Still unknown: that rebind (Unknowns). Verify
-next: Creations and SpellSpace against S3 of EPIC-2026-10-18-spell_identity_is_the_code when it is scheduled.
-
-2026-10-24 src_components to its authoring spec (documentation only; STORY-2026-10-24-src_components_to_spec, the
-owner's ask). What component contracts changed: none - every entry states its component as the source has it today.
-History clauses left the entries (earlier behaviour, CORRECTED and UPDATED markers, re-absorption and verification
-stamps, old measurements, retired cache generations, lane provenance) and each rule keeps its version tag; claims
-the source contradicted are corrected - the spell_id is the object's code, several providers of one typed parameter
-are an AMBIGUOUS_INPUT socket that Phase 4 refuses, Existence has seven members, the record version is 4.3.0, the
-default preflight set is eleven rows - and the numeric citations that pointed at other code point at the symbols
-they name. The MutationResearch boundary inventory is folded into the Root subcomponent's Contract/Interface list;
-the C2 entry LesserCreations Transfer, which described a slot creations.py does not have, is removed; Transaction
-Admission and DevOps Information list Key Files (C1) last, in contract order. The C1 Code Map is again the union of
-the C3 Key Files - the 22 files only C2 entries named joined their parents' lists, and the two the map lacked became
-map entries - with every range remeasured; Information Sources lists every source file the document cites; no path
-into the documentation tooling remains. Still unknown: the Unknowns section, which gains whether a `many` key's
-disposal record outlives a rebind of its spell under other disposal names. Verify next: Creations and SpellSpace -
-that rebind, and the `register_many` and `add_many_creations` docstrings, which still say a spell id hashes its
-disposal names.
-
-2026-10-24 src_architecture to its authoring spec (documentation only; EPIC-2026-10-24-src_architecture_to_spec):
-Subcomponent: MutationResearch Root (ResearchSet Registry) carries, at the end of its Contract/Interface list, the
-MutationResearch boundary inventory moved verbatim from src_architecture's System Boundary and External Interfaces,
-which keeps a summary; the inventory overlaps the entry's own list until the epic's src_components pass folds the
-two. src_architecture no longer repeats the component mechanics it recorded before 0.2.8228 and names, at the end of
-its Operational Invariants, the entries here that carry them, so those entries are now the only record of them. No
-component contract changed. Verify next: that src_components pass.
-
-2026-10-24 a `many` belongs to the scope that built it (0.2.8267;
-STORY-2026-10-24-remove_many_child_holder_ownership): Creations and SpellSpace (the emitted-line note of the many
-registration trim, the live-creation probe paragraph), Meld Resolution Runtime (the store selection), SpellCompiler
-and Validation Pipeline (the emission bullet, and one Child registration bullet in place of Holder records and
-Holder-owned many children), Ownership Transfer, the Creations Disposal Pipeline (a slotted holder is an ordinary
-unique entry; `HolderDisposalEntry` removed), the transfer flow and the internal-bind count (629) say a `many`
-belongs to the scope that built it and a holder's cleanup runs only its own disposal. The code map remeasures
-conduit.py, creations.py, transfer_of_ownership.py, site_plan_lowering.py and the bind-guard manifest. Numeric
-citations into conduit.py past `transfer_spell_ownership` moved two lines and were remapped; the creations.py
-citations of the disposal order and of failure aggregation, stale before this lane, point at
-`_dispose_many_creations` and `_dispose_disposable_registry`, and at `cleanup`, `_attempt_cleanup` and
-`_describe_for_disposal_error` again.
-
-2026-10-24 cache saves are best-effort (0.2.8266; TASK-2026-10-24-cache_file_write_failure_fails_meld): the Spellbook
-Core's release-bound cache entry describes the save's bool, the per-writer temp file, the Windows-only rename retry,
-the one WARNING per bundle and the save flag left cleared after a refusal; its failure modes gain the refused save;
-the cold-cache flow gains its refusal step; the CachingSystem, Spellbook and Spell code-map extents are remeasured.
-Numeric citations into spellbook.py past the edit moved 20 lines and were remapped; the `_run_structural_phases`
-precondition citation (:7423, stale since an earlier lane) points at its docstring line again, and the cache-flag
-citation at the re-measured method. Verify next: the Windows holder behind the owner's failure (unidentified).
-
-2026-10-19 cluster admission (0.2.8265): AethericFrame Services and ConduitCloud Registry describe the
-pending-id reservation, the rejection of competing admissions, callback lock boundaries and retry after
-failed registration. The Cloud extent is remeasured; no public signature or registry API changed.
-
-2026-10-19 staging keeps the active signature (0.2.8263; STORY-2026-10-17-staged_version_releases_active_signature):
-Spellbook Core gains an invariant (`_destroy_spell_index` drops only its own route and releases only the departing
-member's claim, by spell_id) and a fixed failure mode; the code map's spellbook.py extent is remeasured. Numeric
-citations into spellbook.py past the edit were remapped line by line.
-
-2026-10-19 a refused notch moves nothing (0.2.8262; STORY-2026-10-17-failed_notch_keeps_switch_without_borrowers):
-Spellbook Core gains an invariant (`_notch_spell` checks the version it makes active and, when the check fails,
-puts the structure back before it raises) and a failure; the Conduit Runtime gains a paragraph and a failure for
-the refusal; the SpellbookValidationError contract names the `preface`; the SpellIndex Mutation Surface gains a
-behavior bullet and the error file as a key file; the notch flow's step 4 follows the check and the reversal;
-the code map remeasures spellbook.py, conduit.py, change_control_manager.py and spellbook_validation_error.py.
-Numeric citations into spellbook.py and conduit.py past the edits were remapped line by line; the two the remap
-widened to the whole new comment block cite its first three lines again (4022-4024).
-
-2026-10-19 cleanup releases the contracts (0.2.8261; STORY-2026-10-17-parked_cleanup_leaves_borrower_copies):
-Spellbook Core says a conjured Book's `cleanup_spell` goes through its root conduit and `_dispose_spell` runs
-the `release_contracts` hook between its decision and its disposal, with an invariant and the hook's failure;
-the Conduit Runtime's `cleanup_spell` bullet names the root ward, the release and the destroy with no member
-id, with the release's failure; ConduitWard and Contracts gains the `_emit_spell_disposed` paragraph, a
-responsibility and its place among the ward-locked emissions; a method-level flow follows the call. The code
-map remeasures conduit.py, spellbook.py and conduit_ward.py. Numeric citations into conduit.py and spellbook.py
-past the edits were remapped line by line, and the `_get_spell_contract_keys` citation, stale before this
-lane, points at the method again (2696-2751).
-
-2026-10-19 a Book's teardown retires its parked versions (0.2.8260;
-STORY-2026-10-17-book_teardown_leaves_parked_versions_uncleaned, on the owner's word "Go ahead"): Spellbook
-Core's cleanup line and a new invariant say `_cleanup_spells` retires every parked version locally after the
-active versions and cleans every index only parked versions hold; the 0.2.8256 invariant's teardown sentence says
-so too; the code map's spellbook.py extent is remeasured. Every numeric citation into spellbook.py past the edit
-moved 45 lines and was remapped line by line.
-
-2026-10-19 a root's teardown cleans only what the root holds (documentation only; the owner's rule, in chat on
-2026-10-18): Creations and SpellSpace points at it; Managed Spell Pools carries the rule, what the root holds and
-today's teardown order in Lifecycle/Cleanup, and the root-held consumer's reported ExceptionGroup as a failure
-mode; the managed lease flow's teardown step names the ward and SpellSpaces ending first. Corrected after the
-owner's review (chat 2026-10-19): the first wording left the children a pool keeps for objects still out, and the
-root-held consumer's release error, as questions for the owner; neither is a defect - the pool holds those
-children, and a disposal method that raises is reported like any other.
-
-2026-10-19 the minted index is registered (0.2.8259; STORY-2026-10-17-minted_index_missing_from_frame_registry, on
-the owner's word): the SpellIndex Mutation Surface and the index-move flow say `remove_from_spell_index` registers
-the index it mints in the frame's spell registry as a post-conjure `bind` registers the index it creates, and that
-the index leaves with its root; AethericFrame Services names every writer and reader of the registry; the
-ResearchSet package's residency bullet calls a version active only while its lineage tracks it; the code map
-remeasures spellbook.py, spell.py and mutation_research.py, and the numeric citations into them were remapped line
-by line.
-
-2026-10-18 follow-ups to the identity landing (documentation only): the Binding Pipeline records decision B's lookup
-rule - what counts as installed third-party code, how it is named by distribution version, and what an editable
-install, an upgrade and a namespace package do to a spell_id; the Managed Spell Pools failure mode is corrected - a
-`ReleaseManagedSpell` release after the root's teardown raises the not-managed ValueError, and the torn-down
-RuntimeError comes from the pool through a lease or a release that resolved it before the teardown.
-
-2026-10-18 spell identity is the code (0.2.8257-0.2.8258; S1 and S2 of EPIC-2026-10-18-spell_identity_is_the_code):
-the Binding Pipeline carries the spell_id rule (`SpellCodeDigest`: what moves an id and what never does, decision B,
-the memo, the never-raise and no-target-code contracts), the binding manifest and its hash, `spell_id_inspector`'s
-single argument and the one-object rule, with the older fingerprint entries marked superseded; Spellbook Core
-carries creation cache generation 23 (the binding hash in the structural key and the world stamp), the collision
-refusals and `inspect_spell`'s exact stage 3; the Crystallizer carries record 4.3.0 and the restore's
-`binding_changes`; Spell Examination Profiles drops the fingerprint-only fields; the bind flow, two subcomponents
-(the guard's count is 630), the code map (the changed files remeasured, two modules added), the inventory and the
-sources follow. Numeric citations into the changed files were remapped line by line from 0.2.8256; the three that
-cited the removed fingerprint now cite the digest.
-
-2026-10-18 direct cleanup refusal (0.2.8256; STORY-2026-10-17-direct_cleanup_of_active_member_orphans_parked_versions,
-on the owner's choice of the refusal): Spellbook Core carries the refusal in `cleanup_and_remove_spell` - its
-check, its lock order and the race it now refuses inside `cleanup_spell` - the invariant that an index keeps
-an active version while it holds parked ones, and the reworded and new messages; the Binding Pipeline carries
-the direct `Spell.cleanup()` route's refusal and its failure entry; Conduit Runtime's `cleanup_spell` entry
-names the remedies; the code map remeasures spellbook.py and spell.py. The numeric citations into
-spellbook.py past the check moved 27 lines (31 past `cleanup_spell`'s docstring) and were remapped line by
-line (14 lines).
-
-2026-10-18 managed settings leave the spell_id (0.2.8254; part A of
-STORY-2026-10-17-release_routes_parked_version_objects_to_active_pool): the Binding Pipeline carries the fingerprint
-without the four managed settings and `spell_id_inspector`'s parity; Creations and SpellSpace carries the rebind that
-`ensure_managed_quantity` runs after the store lock; Managed Spell Pools carries `_rebind_spell` - the settings and
-retention sizes a rebind takes, its locks, the invariant that it destroys nothing - and the count invariant's lower
-limit; Spellbook Core carries creation cache generation 22; the managed pools diagram and the code map (six files
-remeasured) follow. The numeric citations into bind.py were remapped line by line: five were stale since earlier
-lanes (the outputs' `bind`, `assert_allowed` and refusal ranges, the two fingerprint ranges), and the Registration
-Refusal call site moves from 657 to 715.
-
-2026-10-17 lookup by spell_id is exact (0.2.8253; the owner's rule: a spell_id and a SpellIndex are separate
-things): Spellbook Core carries `find_spell_by_spell_id` (renamed from `find_spell_by_id`, no alias) - the active
-version, else the parked one, no index read - with its threading and failure notes; Conduit Runtime carries
-`get_spell_by_spell_id` (renamed from `get_spell_by_id`), the per-version `get_spell_permissions` and the transfer
-footprint's explicit index step; ConduitWard and Contracts carries the exact grant check (a parked spell_id grant
-proceeds), the dependency walks' and the transfer handle's explicit step and the exact outbound listing;
-Ownership Transfer carries the transfer's spell_id resolution; the RiftSpace Workstation And Command Surface and
-the RiftSpace Command System carry the renamed room command and the exact spell_id and source-id lookups with
-their messages; the Binding Pipeline names `_spell_index_unless_cleaned`'s readers and the SpellIndex docstrings;
-a new call flow follows the lookup to the owner Book; the transfer flow and the code map (ten files remeasured)
-follow. Every numeric citation into the eleven changed files was remapped line by line. Open with the owner: the
-contract-side lookups that still resolve a spell_id through its index (`_find_contracted_spell_by_id`, `Detail`,
-three ConduitWard contract reads and checks), `Meld._current_in_pool`, and the copies filed under the selected
-id.
-
-2026-10-16 one version, one copy (0.2.8251): Spellbook Core carries `_remove_contracted_spell`'s match by the
-copy's own spell_id, its parked fallback and its raise; ConduitWard and Contracts carries the member-by-member unlink
-that now completes in any order. Every numeric citation into spellbook.py after the method moved seven lines and was
-remapped, and the code map remeasures the file.
-
-2026-10-16 contract recheck on notch (0.2.8250; rule 2 of the owner's 2026-10-15 direction, his decisions D1-D5):
-Spellbook Core carries the five contracted-map mutators' marks, the binding key at bind and notch, the notch's
-downstream walk and the seam docstrings' seal, corrected from spellbook INTENT to EXCLUSIVE (the 0.2.8249 entry's
-open item); Conduit Runtime and ConduitWard carry the notch fan-out that makes a parked version grant active again
-and the grant's corrected semantics (D3); Meld Resolution Runtime carries the retired per-meld scan and the catch-up
-of stale dependencies before a plan compiles (D2), with Meld Runtime Gating, the meld-time gate flow and an
-invariant updated; SpellCompiler carries the contract presence recheck and the lost-provider report (D1-B); the
-SpellSystemStates Registry carries the binding key per lineage and the downstream walk; the notch flow, the code
-map (seven files remeasured) and the sources follow. Every numeric citation into the seven changed files was
-remapped line by line across the edit. Open: in-flight borrower melds racing a notch's fan-out and a lent
-consumer's Book-local provider loss (src_architecture, failure modes; each has its own task).
-
-2026-10-16 public notch target (0.2.8249): Conduit Runtime carries `notch_spell`'s `spell_id=` and its target check
-(the two helpers, the refusals, both check points, the docstring that now says the conduit admits the
-transaction); the SpellIndex Mutation Surface carries the same at the C2 level, with its three verb citations
-remeasured (its Contract/Interface lines had pointed at 5419, 5492 and 5563 since earlier lanes), the notch seal
-corrected from spellbook INTENT to EXCLUSIVE, and conduit.py among its Key Files; a new call flow follows a notch
-by spell_id. Spellbook Core's mediator citations and the Conduit Runtime's `link` TypeError citation (5296-5298,
-stale since earlier lanes) point at their code again, and the code map remeasures conduit.py. The seam docstrings
-in spellbook.py (`_notch_spell`, `_apply_notch`) still say the notch claims the Book INTENT. On the owner's
-extension the Conduit Runtime and the SpellIndex Mutation Surface carry `spell_id=` on `add_to_spell_index` /
-`remove_from_spell_index` (the shared argument check, `_owned_spell_by_id`, the seams' refusals kept, the corrected
-docstrings - the surface's warning about them is resolved), a new flow follows an index move by spell_id, the
-conduit.py citations and code-map extent are remeasured again (the file grew 172 lines), and this lane's text says
-spell_id, as the owner asked, not "version id".
-
-2026-10-16 parked versions wired at conjure (0.2.8248): Spellbook Core carries conjure's stamp of the versions
-parked before it (the owner stamp alone, as a post-conjure `bind_inactive` gives) and the creation cache's
-generation 21; the Spellbook Conjure Pipeline, the conjure flow, Managed Spell Pools (pools composed at conjure for
-parked versions too), Ownership Transfer (every parked member stamped) and the SpellCompiler's managed sites (the
-new missing-pool text, generation 21) follow. The code map remeasures four extents. Re-pointed at their code: the
-citations the 0.2.8247 entry below listed as stale - spellbook.py `_run_structural_phases` (7412-7433, :7423), :288,
-the configuration-mismatch branch (5893-5898), `Spellbook.bind` (5422-5438), `Spellbook.conduit` (6725),
-transfer_of_ownership.py's SafeGuard pair (:960, :1451) - and spellbook_creation_system.py's `_phase_run_lock`
-acquisition (2123-2151), which 0.2.8248 moved. The 2026-10-15 entry's open item, stamping versions staged before
-conjure, is closed.
-
-2026-10-16 non-resolvable definitions leave the Book flag (0.2.8247): the DevOps Control Plane carries the
-capability flag `SpellState.non_resolvable` and RiskManager's exclusion (one subset test against the registry's
-published `non_resolvable_index_ids`); the SpellSystemStates Registry carries `register_index`'s capability write,
-the published set, the re-publication for an already gated lineage and `index_has_flag`; Meld Runtime Gating and the
-Meld-Time Validation Gate flow name the Book flag that admits the gate. The code map adds spell_state.py and
-risk_manager.py (now Key Files of the control plane) and remeasures four extents; numeric citations into
-spellbook.py moved one or two lines with the call-site keywords. The seam citations of Spellbook Core and the
-SpellIndex Mutation Surface (spellbook.py and the three Conduit verbs) had drifted since earlier lanes and are
-remeasured. The citations it found still stale from earlier lanes were re-pointed at their code by 0.2.8248 (the
-entry above).
-
-2026-10-15 managed spells (0.2.8241-0.2.8246; promoted at the end of their lane): the new component Managed Spell
-Pools (ManagedSpellQuantity, ReleaseManagedSpell, ManagedSpellLease) carries the pools, the registry and the lease;
-dated entries carry the root exports (Public API), the bind options (Spellbook Core, Binding Pipeline), the hosted
-registry (Aether), the record (Crystallizer), `managed_spell_meld` (Conduit Runtime), the pool map and its store
-verbs (Creations), the doors, probes and purge (Meld Resolution Runtime) and the managed site kinds (SpellCompiler);
-the Ownership Transfer subcomponent and its flow carry the owner stamps (0.2.8246); a lease-and-release flow and a
-diagram join. The code map adds the five modules and remeasures 26 extents (the lane's files, and four stale since
-earlier lanes: caching_system.py, validation_system.py, spell_system_states.py, general_helpers.py); the
-inventory adds the modules by hand and its group counts follow, and the source list is re-resolved (177 files).
-Open for the owner: stamping versions staged before conjure (src_architecture, Failure Modes).
-
-2026-10-15 notch borrowers (documentation only, owner ruling): the SpellIndex Mutation Surface says borrowers
-follow a notch - every linked peer parks its copy of the outgoing version, index-link borrowers move to the new
-one - and that older versions stay alive by design, instead of calling it a missing fan-out.
-
-2026-10-14 slotted lifetimes (0.2.8236-0.2.8240): ConduitCluster Auto-Sharing carries the ordered exit and the team
-store, ConduitCloud Registry the membership-index lookup and `delete_cluster`'s raise, Ownership Transfer with its
-flow and diagram the default move, the absence of disposal and the handover (stewardship, not a working setup),
-Creations Disposal Pipeline the holder records, the SpellCompiler the adoption line, Meld Resolution Runtime the
-team-store selection, and Conduit Runtime that a root leaves its cluster first. The code-map extents of the files the
-lane changed are remeasured. The runtime model behind the transfer and invalidation rulings (structure is the
-contract; objects are working material) lives in src_architecture.
-
-2026-10-14 holder-owned many children (0.2.8235): the SpellCompiler component carries the rule (a slotted holder's
-`many` children register in the holder's store, and the opt-in specializer declines graphs that feed a `many` step
-into a non-`many` step); Meld Resolution Runtime carries the store selection and the live-creation probe that follow
-from it; Creations and SpellSpace points the trim entry's emitted line at it; the code map extent of
-site_plan_lowering.py is remeasured.
-
-2026-10-12 elastic pool retention (0.2.8234): Conduit Runtime carries the kernel pool sizes (20/256), the ConduitPool
-miss and return paths and the prewarm ceiling; Creations and SpellSpace carries the SpellSpacePool paths; the code map
-extents of conduit.py and spell_space_pool.py are remeasured, and the conduit.py citations moved 10 lines (those of
-the index-mutation verbs and `Conduit.link`'s type check, stale by 11 before, now point at their code).
-
-2026-10-11 direct spell cleanup (0.2.8233): the Binding Pipeline carries the direct `Spell.cleanup` route (decision
-under `_lock`, Book removal under the per-spell `_removal_lock`) and why; Spellbook Core carries
-`cleanup_and_remove_spell`'s re-check of a Book torn down while it waits, the corrected nesting note of
-`_dispose_spell` and the new failure entry; the code map extents of spell.py and spellbook.py are remeasured.
-
-2026-10-11 lock residuals (0.2.8232): Spellbook Core carries the in-flight disposal mark, the corrected nesting note
-and `inspect_spell`'s lock scope; the Conduit Runtime carries the lock-free `find_contracted_spell` and
-`inspect_spell` and the single destroy emission of overlapping disposals; the code map extents of the changed files
-are remeasured.
-
-2026-10-11 cross-object locks (0.2.8231): ConduitWard and Contracts carries the ward-lock rule for the owner-side
-emissions, the contract-lock rule for detail maps and the listing's resolution through the Book (the deadlock it
-removes); Spellbook Core carries `_dispose_spell` and the by-key contracted lookup; the Conduit Runtime carries
-`cleanup_spell`'s emission; the Aether Singleton carries the published frame view; AethericFrame Services carries the
-probes, the kept lock, the one-call reads of the Books' id sets and the corrected teardown lock note; the code map
-extents of the changed files are remeasured.
-
-2026-10-11 spell-map walks (0.2.8230): Spellbook Core carries the rule that every writer of the four spell maps
-holds `_lock` (bind's publication included) and which unlocked walks take snapshots and why (`validate_resolution`
-runs the book-wide phases without the lock); the Binding Pipeline carries `has_spell`'s re-check and the
-cleanup-safe probe; ConduitWard and Contracts carries the detail probes; the Conduit Runtime and the command surface
-carry the id-map lookups and the documented ValueError of the Conduit spell lookups; the code map extents of the
-changed files are remeasured.
-
-2026-10-11 lookup by version id (0.2.8229): Spellbook Core carries why `find_spell_by_id` reads the id maps
-without the Book lock (conjure holds it while phase-4 workers and hooks run) and its None windows (a notch, a
-transfer between flip and migration); the Binding Pipeline carries `Spell._spell_index_unless_cleaned` and the
-`_lock` that `Spell.cleanup` keeps; the code map's spellbook.py and spell.py extents are remeasured.
-
-2026-10-10 scan_bind option parity (0.2.8228): the Scan-Bind Module Scanner subcomponent carries the full
-declaration contract - `scan_bind` takes bind()'s target options (`resolvable`, per-target disposal names,
-keyword application metadata) and refuses the 24 reserved metadata keys at decoration; `ScanBindMetadata` is
-an immutable slotted class with a read-only metadata mapping; only an object's own declaration makes it a
-target (undecorated subclasses and instances of a decorated class are no longer bound - Breaking) and each
-object binds once per scan, so module aliases no longer collide; a failed scan keeps what it bound before
-the failure. A scan flow joins the C1 flows; the code map's scan.py extent is remeasured (373 -> 755) and
-spellbook.py is re-verified (the `Spellbook.scan` docstring no longer claims a rollback).
-
-OLDER HISTORY: the entries for 0.2.8227 and earlier (2026-08-01 to 2026-10-04), with the record of the 2026-08-01
-recomposition, the 2026-08-02 depth pass and the patch-lane close, were removed on 2026-10-24. They are in git
-history - commit 9f240166f holds this document as it stood before the trim - and the changes from 0.2.8202 to
-0.2.8227 are in the release note `release_docs/0.2.8227.md`. The 2026-08-01 recomposition's migration file (patch
-lane system_doc_recompose_2026_08_01), which those entries named as holding material in neither canonical document,
-was deleted in commit 0fddab923; that material is in git history only.
+Where to start: a component by name through the components index, then its Key Files (C1). Verify next: the open
+questions above, then Component: Spellbook Core (Binding and Conjure), which the latest landings changed most.
 """
