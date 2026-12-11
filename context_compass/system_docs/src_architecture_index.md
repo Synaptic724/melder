@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-11T12:26:39Z |
-| line_count | 5563 |
+| generated_at | 2026-12-11T13:03:35Z |
+| line_count | 5564 |
 | line_ending | lf |
-| content_sha256 | `149d31d22bdb29b9dd8b473022d8378c37821e5392be6abef90753fd8be1647a` |
+| content_sha256 | `7b17d845bbfdbd151e704fa25def3458964fdc22a85e1aa4ddeeafd54de3ba26` |
 | sections | 61 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -87,4 +87,4 @@ which you did.
 | 5298-5317 | 3 | Diagrams > Mermaid Conduit Upgrade |
 | 5318-5341 | 3 | Diagrams > Ordered Disposal Data Flow |
 | 5342-5537 | 2 | Information Sources |
-| 5538-5563 | 2 | Context / Handoff Summary |
+| 5538-5564 | 2 | Context / Handoff Summary |

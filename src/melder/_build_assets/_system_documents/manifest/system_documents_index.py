@@ -83,7 +83,7 @@ SECTIONS = {
         ('Diagrams > Mermaid Conduit Upgrade', 5298, 5317),
         ('Diagrams > Ordered Disposal Data Flow', 5318, 5341),
         ('Information Sources', 5342, 5537),
-        ('Context / Handoff Summary', 5538, 5563),
+        ('Context / Handoff Summary', 5538, 5564),
     ),
     'src_components.md': (
         ('Metadata', 3, 9),

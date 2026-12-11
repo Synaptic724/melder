@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 5563
-CONTENT_SHA256 = '149d31d22bdb29b9dd8b473022d8378c37821e5392be6abef90753fd8be1647a'
+LINE_COUNT = 5564
+CONTENT_SHA256 = '7b17d845bbfdbd151e704fa25def3458964fdc22a85e1aa4ddeeafd54de3ba26'
 
 TEXT = """# Src Architecture (C4)
 
@@ -79,7 +79,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-11T12:26:29Z
+- Updated: 2026-12-11T13:03:23Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -472,8 +472,8 @@ External interfaces are Python APIs:
     `_check_spell_argument`, `_owned_spell_by_id`, `_resolve_spell_to_move`)
   - src/melder/aether/conduit/conduit.py:6418, 6516 (`add_to_spell_index`; starts it)
   - src/melder/aether/conduit/conduit.py:6539, 6614 (`remove_from_spell_index`; starts it)
-  - src/melder/aether/spellbook/spellbook.py:5006 (`_add_to_spell_index` entry)
-  - src/melder/aether/spellbook/spellbook.py:5044 (`_apply_add_to_index` seam)
+  - src/melder/aether/spellbook/spellbook.py:4996 (`_add_to_spell_index` entry)
+  - src/melder/aether/spellbook/spellbook.py:5034 (`_apply_add_to_index` seam)
 - `Spellbook.find_spell_by_spell_id(spell_id)` and `Conduit.get_spell_by_spell_id(spell_id,
   aetheric_frame_name="default")` (0.2.8253): the spell a spell_id names - the active version, else the parked one -
   or None from the Book, and ValueError from the Conduit for a spell_id no conduit of the frame claims. A spell_id and
@@ -616,7 +616,7 @@ disposed, since the conduit's check is refused and the index keeps its active ve
 incoming version fails its structural check is undone inside the window and refused, its borrowers untouched
 (0.2.8262). Every version of an index is bound the way its first version was, so a notch moves which version
 serves the index's address, never the address, and refuses an address another spell holds (0.2.8273).
-EVIDENCE: src/melder/aether/spellbook/spellbook.py:4367-5436 (the three seams, remeasured 2026-11-30 at 0.2.8318);
+EVIDENCE: src/melder/aether/spellbook/spellbook.py:4357-5426 (the three seams, remeasured 2026-12-11 at 0.2.8330);
 `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`, `Conduit._owned_notch_target` (the target check),
 `Conduit._resolve_spell_to_move` (the index moves' spell_id), `Conduit._deactivate_borrowed_spell`,
 `Conduit._activate_borrowed_spell` and
@@ -1077,18 +1077,18 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:4367-5436 (the three seams, r
    EVIDENCE:
    - `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell`, `Spellbook._check_notched_version`,
      `Spellbook._revert_refused_notch` (step 6)
-   - src/melder/aether/spellbook/spellbook.py:4367-4732 (`_apply_notch`, `_refuse_unparked_incoming`,
-     `_refuse_taken_address`; remeasured 2026-11-30 at 0.2.8318)
-   - src/melder/aether/spellbook/spellbook.py:5044-5161
-   - src/melder/aether/spellbook/spellbook.py:5307-5436
+   - src/melder/aether/spellbook/spellbook.py:4357-4722 (`_apply_notch`, `_refuse_unparked_incoming`,
+     `_refuse_taken_address`; remeasured 2026-12-11 at 0.2.8330)
+   - src/melder/aether/spellbook/spellbook.py:5034-5151
+   - src/melder/aether/spellbook/spellbook.py:5297-5426
    - src/melder/aether/aetheric_frame/lookup_container.py:157-201 (`LookupContainer.repoint`)
    - src/melder/aether/conduit/conduit.py:6001-6196
    - src/melder/aether/conduit/conduit.py:6198-6416
    - src/melder/aether/conduit/conduit.py:6418-6627
    - src/melder/aether/conduit/conduit.py:6771-6800
    - src/melder/aether/conduit/conduit.py:6802-6845
-   - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:239-269
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2351-2416
+   - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2351-2417
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1071-1186
 
 ### Sequence: Change-Control Revalidation
@@ -2790,9 +2790,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   slots, which is why a cleaned Spellbook cannot be re-conjured rather than
   merely refusing to be: the state that would answer the question is gone.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:283 (`_conjured` initialised)
-  - src/melder/aether/spellbook/spellbook.py:830 (ownership check reads it)
-  - src/melder/aether/spellbook/spellbook.py:869 (deleted on cleanup)
+  - src/melder/aether/spellbook/spellbook.py:282 (`_conjured` initialised)
+  - src/melder/aether/spellbook/spellbook.py:823 (ownership check reads it)
+  - src/melder/aether/spellbook/spellbook.py:862 (deleted on cleanup)
 - `SpellbookConfiguration` must be frozen before Conduit creation.
 - Disposal order is established at bind: both groups contribute and book order owns shared
   names. `enforce_priority_disposal_methods=False` puts the book block last; True puts it first.
@@ -5559,7 +5559,8 @@ This document states Melder's architecture as of 0.2.8330. Its change history wa
 #368): the per-change handoff log, the fixed-defect and breaking-change accounts, superseded and corrected notes and
 the "until 0.2.xxxx" narratives. Git keeps them - commit a8a33d17a holds this document before that trim, and commit
 9f240166f before the trim of 2026-10-24 - and the release notes under `release_docs/` record each release's changes.
-Each invariant and failure mode names the version and GitHub issue that introduced it.
+Each invariant and failure mode names the version and GitHub issue that introduced it. Its numeric
+`path:line` citations were remeasured on 0.2.8330's tree (GitHub #369).
 
 Still unknown: see Unknowns. Known, not fixed: see Failure Modes - C9 and C13 of #209, a parked grant in a contract
 listing, and Rift and room concurrency (GitHub #274, #284 and #285) - and the LIVE != FRESH watcher gaps named in
