@@ -1,0 +1,239 @@
+melder 0.2.8330
+=== case broken: incoming SelfMade, borrower False
+GIL enabled: False  Python 3.14.7
+[before the notch] melds
+  lender meld by address: OK -> English
+  lender meld by address again: OK -> English
+  lender meld by spell_index_id: OK -> English
+  lender meld by spell_id (SelfMade): RAISES KeyError: "[MELD] No spell found with spell_id: f6a6d6f41d8c76259fdab4ad2e78689228cb49ad7212a9274ba9c63ad791e4bf. 'SelfMade' (spell_id f6a6d6f41d8c76259fdab4ad2e78689228cb49ad7212a9274ba9c63ad791e4bf) is a parked version of SpellIndex 01M9MVQSG3K3S3WYZJ4N20BBFF, and a meld builds only an active version. Meld spell_index_id='01M9MVQSG3K3S3WYZJ4N20BBFF' for the version that index has active, or notch this one active first."
+[before the notch] (internal reads)
+  index selects: English
+  index members: ['English', 'SelfMade']
+  lender Book active: ['English']  parked: ['SelfMade']
+  lineage validity: valid  change_reason: validation_passed  current: English  flags: []
+  Book validation flag: False
+[notch] lender.notch_spell -> SelfMade with agent B cleaning up English inside it
+  notch_spell: RAISES RuntimeError: notch_spell refused 'SelfMade' (spell_id f6a6d6f41d8c76259fdab4ad2e78689228cb49ad7212a9274ba9c63ad791e4bf) but could not put the index back to 'English' (spell_id 677a47a3c52107a430b423e6676496133f62651ff4bf99c6491383fe22ecfb1f): notch_spell refused: spell_id '677a47a3c52107a430b423e6676496133f62651ff4bf99c6491383fe22ecfb1f' is not a version parked in this Spellbook - it was disposed, is active, or was never staged h (cause: RuntimeError)
+  collision forced: True  agent B cleanup: completed  B still running after 60 s: False
+  English cleaned (internal): True
+[after the collision] (internal reads)
+  index selects: SelfMade
+  index members: ['SelfMade']
+  lender Book active: ['SelfMade']  parked: []
+  lineage validity: invalid  change_reason: validation_failed  current: SelfMade  flags: ['dependencies_changed', 'structure_changed']
+  Book validation flag: True
+[after the collision] melds
+  lender meld by address: RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  lender meld by address again: RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  lender meld by spell_index_id: RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  lender meld by spell_id (SelfMade): RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+[after the melds] (internal reads)
+  index selects: SelfMade
+  index members: ['SelfMade']
+  lender Book active: ['SelfMade']  parked: []
+  lineage validity: invalid  change_reason: validation_failed  current: SelfMade  flags: ['dependencies_changed', 'structure_changed']
+  Book validation flag: True
+[recovery] stage French, notch to it
+  notch_spell -> French: OK -> Spell
+[after notch to French] (internal reads)
+  index selects: French
+  index members: ['French', 'SelfMade']
+  lender Book active: ['French']  parked: ['SelfMade']
+  lineage validity: valid  change_reason: validation_passed  current: French  flags: []
+  Book validation flag: True
+[after notch to French] melds
+  lender meld by address: OK -> French
+  lender meld by address again: OK -> French
+  lender meld by spell_index_id: OK -> French
+  lender meld by spell_id (SelfMade): RAISES KeyError: "[MELD] No spell found with spell_id: f6a6d6f41d8c76259fdab4ad2e78689228cb49ad7212a9274ba9c63ad791e4bf. 'SelfMade' (spell_id f6a6d6f41d8c76259fdab4ad2e78689228cb49ad7212a9274ba9c63ad791e4bf) is a parked version of SpellIndex 01M9MVQSG3K3S3WYZJ4N20BBFF, and a meld builds only an active version. Meld spell_index_id='01M9MVQSG3K3S3WYZJ4N20BBFF' for the version that index has active, or notch this one active first."
+  SelfMade keeps a Phase-4 result while parked (internal): True
+[recovery] notch back to SelfMade
+  notch_spell -> SelfMade: OK -> Spell
+[after notch back to SelfMade] (internal reads)
+  index selects: SelfMade
+  index members: ['French', 'SelfMade']
+  lender Book active: ['SelfMade']  parked: ['French']
+  lineage validity: gated  change_reason: selected_different_spell  current: SelfMade  flags: ['structure_changed']
+  Book validation flag: True
+[after notch back to SelfMade] melds
+  lender meld by address: RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  lender meld by address again: RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  lender meld by spell_index_id: RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  lender meld by spell_id (SelfMade): RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+[teardown]
+  lender root teardown: OK -> NoneType
+
+--- exit code (broken): 0
+
+=== case broken_borrower: incoming SelfMade, borrower True
+GIL enabled: False  Python 3.14.7
+[before the notch] melds
+  lender meld by address: OK -> English
+  lender meld by address again: OK -> English
+  lender meld by spell_index_id: OK -> English
+  lender meld by spell_id (SelfMade): RAISES KeyError: "[MELD] No spell found with spell_id: f6a6d6f41d8c76259fdab4ad2e78689228cb49ad7212a9274ba9c63ad791e4bf. 'SelfMade' (spell_id f6a6d6f41d8c76259fdab4ad2e78689228cb49ad7212a9274ba9c63ad791e4bf) is a parked version of SpellIndex 01M9MVQTBCBM4QXVFP5JJTRBX0, and a meld builds only an active version. Meld spell_index_id='01M9MVQTBCBM4QXVFP5JJTRBX0' for the version that index has active, or notch this one active first."
+  borrower consumer meld (Speaker): OK -> type
+  borrower consumer meld again: OK -> type
+[before the notch] (internal reads)
+  index selects: English
+  index members: ['English', 'SelfMade']
+  lender Book active: ['English']  parked: ['SelfMade']
+  lineage validity: valid  change_reason: validation_passed  current: English  flags: []
+  Book validation flag: False
+  borrower copies active: ['English']  parked: ['SelfMade']
+[notch] lender.notch_spell -> SelfMade with agent B cleaning up English inside it
+  notch_spell: RAISES RuntimeError: notch_spell refused 'SelfMade' (spell_id f6a6d6f41d8c76259fdab4ad2e78689228cb49ad7212a9274ba9c63ad791e4bf) but could not put the index back to 'English' (spell_id 677a47a3c52107a430b423e6676496133f62651ff4bf99c6491383fe22ecfb1f): notch_spell refused: spell_id '677a47a3c52107a430b423e6676496133f62651ff4bf99c6491383fe22ecfb1f' is not a version parked in this Spellbook - it was disposed, is active, or was never staged h (cause: RuntimeError)
+  collision forced: True  agent B cleanup: completed  B still running after 60 s: False
+  English cleaned (internal): True
+[after the collision] (internal reads)
+  index selects: SelfMade
+  index members: ['SelfMade']
+  lender Book active: ['SelfMade']  parked: []
+  lineage validity: invalid  change_reason: validation_failed  current: SelfMade  flags: ['dependencies_changed', 'structure_changed']
+  Book validation flag: True
+  borrower copies active: []  parked: ['SelfMade']
+[after the collision] melds
+  lender meld by address: RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  lender meld by address again: RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  lender meld by spell_index_id: RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  lender meld by spell_id (SelfMade): RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  borrower consumer meld (Speaker): RAISES UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c) at node 7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c (parameter 'greeter'): Speaker.greeter expects Greeter, but nothing registered provides it and this meld did not supply it. Supply it with override={'greeter': ...} when melding Speaker, a path key ending in '>greeter' (or '**greeter') 
+  borrower consumer meld again: RAISES UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c) at node 7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c (parameter 'greeter'): Speaker.greeter expects Greeter, but nothing registered provides it and this meld did not supply it. Supply it with override={'greeter': ...} when melding Speaker, a path key ending in '>greeter' (or '**greeter') 
+[after the melds] (internal reads)
+  index selects: SelfMade
+  index members: ['SelfMade']
+  lender Book active: ['SelfMade']  parked: []
+  lineage validity: invalid  change_reason: validation_failed  current: SelfMade  flags: ['dependencies_changed', 'structure_changed']
+  Book validation flag: True
+  borrower copies active: []  parked: ['SelfMade']
+[recovery] stage French, notch to it
+  notch_spell -> French: OK -> Spell
+[after notch to French] (internal reads)
+  index selects: French
+  index members: ['French', 'SelfMade']
+  lender Book active: ['French']  parked: ['SelfMade']
+  lineage validity: valid  change_reason: validation_passed  current: French  flags: []
+  Book validation flag: True
+  borrower copies active: ['French']  parked: ['SelfMade']
+[after notch to French] melds
+  lender meld by address: OK -> French
+  lender meld by address again: OK -> French
+  lender meld by spell_index_id: OK -> French
+  lender meld by spell_id (SelfMade): RAISES KeyError: "[MELD] No spell found with spell_id: f6a6d6f41d8c76259fdab4ad2e78689228cb49ad7212a9274ba9c63ad791e4bf. 'SelfMade' (spell_id f6a6d6f41d8c76259fdab4ad2e78689228cb49ad7212a9274ba9c63ad791e4bf) is a parked version of SpellIndex 01M9MVQTBCBM4QXVFP5JJTRBX0, and a meld builds only an active version. Meld spell_index_id='01M9MVQTBCBM4QXVFP5JJTRBX0' for the version that index has active, or notch this one active first."
+  borrower consumer meld (Speaker): RAISES UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c) at node 7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c (parameter 'greeter'): Speaker.greeter expects Greeter, but nothing registered provides it and this meld did not supply it. Supply it with override={'greeter': ...} when melding Speaker, a path key ending in '>greeter' (or '**greeter') 
+  borrower consumer meld again: RAISES UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c) at node 7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c (parameter 'greeter'): Speaker.greeter expects Greeter, but nothing registered provides it and this meld did not supply it. Supply it with override={'greeter': ...} when melding Speaker, a path key ending in '>greeter' (or '**greeter') 
+[borrower after recovery] a fresh consumer (Listener) bound now
+  borrower fresh consumer meld (Listener): OK -> type
+[borrower after recovery] agent remedy: clean up the stuck Speaker and bind it again
+  borrower cleanup_spell(Speaker): OK -> NoneType
+  borrower bind(Speaker) again: OK -> str
+  rebound Speaker keeps its spell_id: True
+  borrower rebound consumer meld (Speaker): OK -> type
+  SelfMade keeps a Phase-4 result while parked (internal): True
+[recovery] notch back to SelfMade
+  notch_spell -> SelfMade: OK -> Spell
+[after notch back to SelfMade] (internal reads)
+  index selects: SelfMade
+  index members: ['French', 'SelfMade']
+  lender Book active: ['SelfMade']  parked: ['French']
+  lineage validity: gated  change_reason: selected_different_spell  current: SelfMade  flags: ['structure_changed']
+  Book validation flag: True
+  borrower copies active: ['SelfMade']  parked: ['French']
+[after notch back to SelfMade] melds
+  lender meld by address: RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  lender meld by address again: RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  lender meld by spell_index_id: RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  lender meld by spell_id (SelfMade): RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | SelfMade (frame Greeter):
+  borrower consumer meld (Speaker): RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: Speaker. | Speaker:
+  borrower consumer meld again: RAISES SpellbookValidationError: Spellbook validation failed. Broken spells: Speaker. | Speaker:
+[teardown]
+  borrower root teardown: OK -> NoneType
+  lender root teardown: OK -> NoneType
+
+--- exit code (broken_borrower): 0
+
+=== case sound: incoming French, borrower False
+GIL enabled: False  Python 3.14.7
+[before the notch] melds
+  lender meld by address: OK -> English
+  lender meld by address again: OK -> English
+  lender meld by spell_index_id: OK -> English
+  lender meld by spell_id (French): RAISES KeyError: "[MELD] No spell found with spell_id: 20d8d67e61430e627745bd1ff23c7d2c152a29663e3e2e8989384b1819e267cd. 'French' (spell_id 20d8d67e61430e627745bd1ff23c7d2c152a29663e3e2e8989384b1819e267cd) is a parked version of SpellIndex 01M9MVQV6TEGXAH06NCXGM2GRB, and a meld builds only an active version. Meld spell_index_id='01M9MVQV6TEGXAH06NCXGM2GRB' for the version that index has active, or notch this one active first."
+[before the notch] (internal reads)
+  index selects: English
+  index members: ['English', 'French']
+  lender Book active: ['English']  parked: ['French']
+  lineage validity: valid  change_reason: validation_passed  current: English  flags: []
+  Book validation flag: False
+[notch] lender.notch_spell -> French with agent B cleaning up English inside it
+  notch_spell: OK -> Spell
+  collision forced: True  agent B cleanup: completed  B still running after 60 s: False
+  English cleaned (internal): True
+[after the collision] (internal reads)
+  index selects: French
+  index members: ['French']
+  lender Book active: ['French']  parked: []
+  lineage validity: valid  change_reason: validation_passed  current: French  flags: []
+  Book validation flag: True
+[after the collision] melds
+  lender meld by address: OK -> French
+  lender meld by address again: OK -> French
+  lender meld by spell_index_id: OK -> French
+  lender meld by spell_id (French): OK -> French
+[after the melds] (internal reads)
+  index selects: French
+  index members: ['French']
+  lender Book active: ['French']  parked: []
+  lineage validity: valid  change_reason: validation_passed  current: French  flags: []
+  Book validation flag: False
+[teardown]
+  lender root teardown: OK -> NoneType
+
+--- exit code (sound): 0
+
+=== case sound_borrower: incoming French, borrower True
+GIL enabled: False  Python 3.14.7
+[before the notch] melds
+  lender meld by address: OK -> English
+  lender meld by address again: OK -> English
+  lender meld by spell_index_id: OK -> English
+  lender meld by spell_id (French): RAISES KeyError: "[MELD] No spell found with spell_id: 20d8d67e61430e627745bd1ff23c7d2c152a29663e3e2e8989384b1819e267cd. 'French' (spell_id 20d8d67e61430e627745bd1ff23c7d2c152a29663e3e2e8989384b1819e267cd) is a parked version of SpellIndex 01M9MVQW1QHZS1AS8EZYS4CFGQ, and a meld builds only an active version. Meld spell_index_id='01M9MVQW1QHZS1AS8EZYS4CFGQ' for the version that index has active, or notch this one active first."
+  borrower consumer meld (Speaker): OK -> type
+  borrower consumer meld again: OK -> type
+[before the notch] (internal reads)
+  index selects: English
+  index members: ['English', 'French']
+  lender Book active: ['English']  parked: ['French']
+  lineage validity: valid  change_reason: validation_passed  current: English  flags: []
+  Book validation flag: False
+  borrower copies active: ['English']  parked: ['French']
+[notch] lender.notch_spell -> French with agent B cleaning up English inside it
+  notch_spell: OK -> Spell
+  collision forced: True  agent B cleanup: completed  B still running after 60 s: False
+  English cleaned (internal): True
+[after the collision] (internal reads)
+  index selects: French
+  index members: ['French']
+  lender Book active: ['French']  parked: []
+  lineage validity: valid  change_reason: validation_passed  current: French  flags: []
+  Book validation flag: True
+  borrower copies active: ['French']  parked: []
+[after the collision] melds
+  lender meld by address: OK -> French
+  lender meld by address again: OK -> French
+  lender meld by spell_index_id: OK -> French
+  lender meld by spell_id (French): OK -> French
+  borrower consumer meld (Speaker): OK -> type
+  borrower consumer meld again: OK -> type
+[after the melds] (internal reads)
+  index selects: French
+  index members: ['French']
+  lender Book active: ['French']  parked: []
+  lineage validity: valid  change_reason: validation_passed  current: French  flags: []
+  Book validation flag: False
+  borrower copies active: ['French']  parked: []
+[teardown]
+  borrower root teardown: OK -> NoneType
+  lender root teardown: OK -> NoneType
+
+--- exit code (sound_borrower): 0
