@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: ad088598b3d41ca75fe66415bc0c3c14a73c586ec996a5fabd67f487360fa1ce
+SOURCE FINGERPRINT: 6af872c50c6237124be6b1cc0fd4fa5da0cd7e21c2d45c79b72f3190bd750f47
 FILE COUNT: 591
 
 ================================================================================
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 4e6150d68eac96d0f0935d40fdf5c9959d77fe520c98bf8a5b3390c810d3ac79
+CONTENT SHA256: b278dafe30e2d07cfafb3a81af9dcf5b754c428d2afd5f73f120a3e841cd542b
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8330"
+__version__ = "0.2.8331"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -45022,7 +45022,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 7b17d5d401899f79cbea91674a7ba6051cfcf0c1b130fcd16b71e939f9c79c1c
+CONTENT SHA256: f890ec39b98a773312ce0c194753238d45076a3851e489eaec9c904b947ea6a1
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -45224,6 +45224,10 @@ class Conduit(Cleanable):
         "_mutation_research",
     ]
     _DEFAULT_ROOT_CONDUIT_NAME: ClassVar[str] = "default"
+    # The longest a root's teardown waits for the melds already inside its gates (the owner's decision of
+    # 2026-12-12; C10 of GitHub #209, 0.2.8331). A meld normally leaves in microseconds; one still inside after this
+    # is logged and the teardown goes on.
+    _TEARDOWN_DRAIN_SECONDS: ClassVar[float] = 1.0
     def __init__(
             self,
             spellbook: Spellbook,
@@ -45610,6 +45614,10 @@ class Conduit(Cleanable):
               nothing, so a second cleanup never pools the shell twice.
             - Permanent teardown fires `on_conduit_cleanup_start` and
               `on_conduit_cleanup_complete`. Soft return preserves the shell.
+            - A root's permanent teardown refuses new melds at every gate it owns
+              and waits up to one second for the melds already inside before it
+              tears anything down; a meld still inside after that fails loudly
+              when it leaves (0.2.8331, C10 of GitHub #209).
             - Dispatches to the lesser- or normal-conduit cleanup path based on the
               current conduit state.
             - Tears down logger state last, after the rest of the runtime surface has
@@ -46058,6 +46066,56 @@ class Conduit(Cleanable):
                     exc_info=True,
                 )
 
+    def _close_gates_for_teardown(self) -> None:
+        """
+        Internal
+
+        Close every creation gate this root owns and give the melds already inside them up to one second to finish
+        (C10 of GitHub #209; the owner's decisions of 2026-12-12; 0.2.8331).
+
+        Contract:
+            - The first teardown step after the root leaves its cluster and its Nexus record, before anything is
+              cleaned. The gates closed are this root's own, its lessers' (the conduit lineage) and those of the
+              indexes its own Book holds (`Spellbook._own_spell_index_ids`) - never a lender's index gate, which a
+              borrower's melds share with the lender.
+            - The close is terminal (`CreationGateController.close_for_teardown`): from then on a meld arriving
+              through a lesser, or through another Book that borrows one of these indexes, raises RuntimeError
+              ("CreationGate is closed."); a meld arriving through this root is already refused by its cleaned flag.
+            - It waits at most `_TEARDOWN_DRAIN_SECONDS` (one second) for the melds already inside. A meld that
+              outstays it is logged at WARNING with the gates it still holds, and the teardown goes on; that meld
+              fails loudly when it leaves, as a meld racing a teardown always has.
+            - A teardown started from inside a meld of this root waits the whole second on its own ticket - a gate
+              counts tickets without knowing their threads - and then goes on.
+            - Best effort, like every teardown step: an error is logged at ERROR and the teardown continues. A Book
+              an out-of-order teardown already cleaned has no index gates left to close.
+
+        Returns:
+            None.
+
+        Threading:
+            Runs under this conduit's lock (`cleanup`). It takes the Book lock to read the index ids, the order step
+            5 already takes; the wait holds no Melder lock but this one, which no meld takes.
+        """
+        index_ids: tuple[str, ...] = ()
+        try:
+            if self._spellbook is not None and not self._spellbook.cleaned:
+                index_ids = self._spellbook._own_spell_index_ids()
+            held = self._creation_gate_controller.close_for_teardown(
+                self._id,
+                index_ids,
+                timeout=Conduit._TEARDOWN_DRAIN_SECONDS,
+            )
+        except Exception:
+            self._logger.error(
+                "Error closing the creation gates for teardown", "_close_gates_for_teardown", exc_info=True
+            )
+            return
+        if held:
+            self._logger.warning(
+                f"Root teardown went ahead after {Conduit._TEARDOWN_DRAIN_SECONDS} s with melds still inside: {held}",
+                "_close_gates_for_teardown",
+            )
+
     def _cleanup_normal_conduit(self) -> List[Exception]:
         """
         Internal
@@ -46068,6 +46126,10 @@ class Conduit(Cleanable):
             - First leaves its cluster (`_leave_cluster_for_teardown`), while this
               root is registered, its creation gate is live and its cluster facade
               is not cleaned, so no cluster keeps a torn-down root (0.2.8236).
+            - Then closes every creation gate it owns - its own, its lessers', its
+              Book's indexes' - and waits up to one second for the melds already
+              inside (`_close_gates_for_teardown`; C10 of GitHub #209, 0.2.8331);
+              its Book's teardown later releases the index gates.
             - The cluster facade, the ward (lesser lineage), the SpellSpaces and the
               own store raise their disposal failures only after finishing; those
               groups are collected and returned, other step errors stay logged, and
@@ -46080,6 +46142,9 @@ class Conduit(Cleanable):
         # 0) Leave the cluster first; failures are logged and teardown keeps going.
         self._leave_cluster_for_teardown()
         self._remove_conduit_record_from_nexus()
+        # 0.5) Close every gate this root owns - its own, its lessers', its Book's indexes' - so an arriving meld is
+        # refused, and give the melds already inside up to one second to finish (C10 of GitHub #209, 0.2.8331).
+        self._close_gates_for_teardown()
         # 1) Meld runtime (stop new object creation paths)
         if self._creation_gate_controller is not None:
             try:
@@ -140465,7 +140530,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: e4b50b7b3f9badcad056389055f21a425ae1e95d08dbddbafce08f23b3ec7a0b
+CONTENT SHA256: f23ef5f74c456476a5a15b169bbe3bb3ee694f29957b93881bee8fa77392f284
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -141086,6 +141151,16 @@ class Spellbook(Cleanable):
               the root's teardown has already unregistered its index from the
               frame (`_unregister_conduit_spells_from_aether`), so nothing else
               is owed. (book_teardown_parked, 0.2.8260)
+            - Every index it ends - an active member's, and every index only
+              parked versions hold - takes its creation gate with it: the gate
+              registered under the index's id with the frame's controller is
+              unregistered and cleaned (`_release_unwound_gate`), as
+              `_destroy_spell_index` does for one lineage end. Until 0.2.8331 the
+              gates stayed registered until the frame was torn down, one per
+              index of every torn-down root (C10 of GitHub #209). The root's
+              teardown has already closed them and waited for the melds inside
+              (`Conduit._close_gates_for_teardown`); an unconjured Book has no
+              conduit and registered no gate.
             - Logs cleanup errors and continues.
 
         Threading:
@@ -141096,6 +141171,9 @@ class Spellbook(Cleanable):
         Returns:
             None.
         """
+        # The gates the owner stamps registered for this Book's indexes live in its root conduit's controller, the
+        # frame's; each index this teardown ends releases its gate (C10 of GitHub #209, 0.2.8331).
+        gate_controller = self._conduit._creation_gate_controller if self._conduit is not None else None
         for spell_index, spell in self._spells.items():
             try:
                 spell_index_label = spell_index.id
@@ -141109,6 +141187,8 @@ class Spellbook(Cleanable):
                     "_cleanup_spells",
                     exc_info=True,
                 )
+            if gate_controller is not None:
+                self._release_index_gate_for_teardown(gate_controller, spell_index_label)
             try:
                 spell._spellbook_cleanup = True
                 spell.cleanup()
@@ -141146,6 +141226,8 @@ class Spellbook(Cleanable):
                     exc_info=True,
                 )
         for index_id, parked_index in parked_only_indexes.items():
+            if gate_controller is not None:
+                self._release_index_gate_for_teardown(gate_controller, index_id)
             try:
                 parked_index.cleanup()
             except Exception as e:
@@ -141154,6 +141236,65 @@ class Spellbook(Cleanable):
                     "_cleanup_spells",
                     exc_info=True,
                 )
+
+    def _release_index_gate_for_teardown(self, gate_controller: CreationGateController, index_id: str) -> None:
+        """
+        Internal
+
+        Release the creation gate of one index the Book's teardown ends, logging a failure instead of raising.
+
+        Contract:
+            - Runs `_release_unwound_gate` - unregister the gate from the frame's controller, then clean it; a no-op
+              when no gate is registered under `index_id`, as in an automatic world (C10 of GitHub #209, 0.2.8331).
+            - Best effort, as every step of `_cleanup_spells` is: an error is logged at ERROR and the teardown goes
+              on, so one index cannot keep the others' gates registered.
+
+        Args:
+            gate_controller: The frame's CreationGateController, reached through the Book's root conduit.
+            index_id: The id of the index being ended.
+
+        Returns:
+            None.
+
+        Threading:
+            Called under the Book lock by `_cleanup_spells`; the controller's registry takes no lock and the gate only
+            its own, and neither takes a Book lock, so no lock-order edge is added.
+        """
+        try:
+            Spellbook._release_unwound_gate(gate_controller, index_id)
+        except Exception as e:
+            self._logger.error(
+                f"Error releasing the creation gate of spell index '{index_id}': {e}",
+                "_cleanup_spells",
+                exc_info=True,
+            )
+
+    def _own_spell_index_ids(self) -> tuple[str, ...]:
+        """
+        Internal
+
+        The ids of every index this Book's own versions belong to: its active members' indexes and its parked
+        versions' indexes, an index only parked versions hold included.
+
+        Contract:
+            - Contracted copies of another Book's versions are not included: their indexes are the lender's, and a
+              borrower's teardown must leave the lender's gates open.
+            - Read under the Book lock, so no disposal can pop a parked version - and delete its fields - while its
+              index is read (`Spell.cleanup` deletes them only after that pop, under this lock).
+            - The root's teardown closes these indexes' creation gates first (`Conduit._close_gates_for_teardown`;
+              C10 of GitHub #209, 0.2.8331).
+
+        Returns:
+            tuple[str, ...]: The index ids, each once, in no particular order.
+
+        Raises:
+            RuntimeError: If this Spellbook has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            index_ids = {spell_index.id for spell_index in self._spells}
+            index_ids.update(spell.spell_index.id for spell in self._inactive_spells.values())
+        return tuple(index_ids)
 
     def _cleanup_and_remove_spell(self, spell: Union[Spell, str]) -> None:
         """
@@ -146838,11 +146979,14 @@ class Spellbook(Cleanable):
             - The frame's controller owns a spell-index gate until it is unregistered; this takes it out
               (`unregister_spell_index_gate`) and cleans it, since no one else owns it after. Nothing to do when no
               gate is registered under the id (an automatic world registers none, and a second call finds none).
-            - One caller, when no meld can hold the gate: `_destroy_spell_index`, for the gate of every index whose
+            - Two callers, when no meld can hold the gate: `_destroy_spell_index`, for the gate of every index whose
               lineage ends (spell_cleanup_route_2026_11_30, 0.2.8318): the index moves re-point a moved version to
               its new index's gate first, a parked version never reaches a meld door, and a meld racing the
-              retirement of its own version is lifecycle misuse, loud by the gate's contract. Its name keeps the
-              word from its first caller, the undo of a refused late-bind window (#330), retired at 0.2.8328 (#362).
+              retirement of its own version is lifecycle misuse, loud by the gate's contract. And the Book's
+              teardown, for every index it ends (`_release_index_gate_for_teardown` from `_cleanup_spells`; C10 of
+              GitHub #209, 0.2.8331), after the root's teardown closed the gate and gave the melds inside up to one
+              second (`Conduit._close_gates_for_teardown`). Its name keeps the word from its first caller, the undo
+              of a refused late-bind window (#330), retired at 0.2.8328 (#362).
 
         Args:
             gate_controller: The frame's CreationGateController the owner stamps used.
@@ -293696,7 +293840,7 @@ END FILE: src/melder/utilities/synchronization/counter_switch.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/synchronization/creation_gate.py
-CONTENT SHA256: 13ff35d36ae3df3aa0a296a4c052f3ac868d50cc4338c3acf6e59290a3512b12
+CONTENT SHA256: 1077852fb12bd122bdaaaa1109cad90dc4eac8fd0e82313a66cad8e49cc5a2c1
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -293762,6 +293906,9 @@ class CreationGate(Cleanable):
         - `close_and_drain()` is a TEMPORARY FREEZE. Disables entry and CLEARS
           the event so callers PARK rather than fail. `_closed` is untouched, so
           a later `open()` resumes normal service.
+        - `close_terminally()` makes the terminal close alone, without the
+          wait, so a root's teardown can close every gate it owns before it
+          waits on any (0.2.8331, C10 of GitHub #209).
 
         Set-to-fail versus clear-to-park is the distinction. Reading only the
         method names, the two look interchangeable; they are opposites.
@@ -294080,8 +294227,8 @@ class CreationGate(Cleanable):
               the instant between append and the state read, which only
               delays a drain poll by one interval.
             - Wakes from terminal closure re-check and refuse
-              (`close_and_wait_until_free` sets the event with
-              `_closed=True` exactly so waiters can observe it).
+              (`close_and_wait_until_free` and `close_terminally` set the
+              event with `_closed=True` exactly so waiters can observe it).
 
         Threading:
             - Lock-free by design (owner ruling): deque append/pop are
@@ -294183,6 +294330,43 @@ class CreationGate(Cleanable):
             This reports terminal closure only. Temporary blocked state from: meth: 'close` is tracked separately through "enabled".
         """
         return self._closed
+
+    def close_terminally(self) -> None:
+        """
+        Public API
+
+        Terminally close the gate without waiting for the work already inside it.
+
+        Purpose:
+            The close that `close_and_wait_until_free` makes before it waits, on its own, so a caller closing several
+            gates can close them all before waiting for any - a root's teardown, through
+            `CreationGateController.close_for_teardown` (C10 of GitHub #209, 0.2.8331). With every gate closed
+            first, a caller arriving at any of them is refused at once instead of entering one gate while the closer
+            still waits on another.
+
+        Contract:
+            - Sets "_closed=True" and "enabled=False", then signals the event: a caller parked in
+              "admit_ticket()" wakes, observes the closure and raises RuntimeError("CreationGate is closed."), and
+              every later "admit_ticket()" raises the same refusal, holding no ticket afterwards.
+            - Tickets already held stay counted; nothing is waited for here, so the caller decides whether and how
+              long to wait for them ("has_active_tickets()").
+            - Idempotent: closing a closed gate changes nothing.
+
+        Raises:
+            RuntimeError:
+                If called after "cleanup()".
+
+        Threading:
+            - The state transition is guarded by the gate lock; the ticket deque is not touched.
+
+        Returns:
+            None.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self._closed = True
+            self.enabled = False
+            self._event.set()
 
     def close_and_wait_until_free(
         self,
@@ -294307,11 +294491,12 @@ END FILE: src/melder/utilities/synchronization/creation_gate.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/synchronization/creation_gate_controller.py
-CONTENT SHA256: d6e2756e39af1f63bf7206c54bbca536f2413742e434f0fbae38461234287208
+CONTENT SHA256: d53db1c6d1e8a0d28e0b260d67ce8b9b56e6bd7c3be24bb04fa600dec9afea04
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
-from typing import Dict, Optional, ClassVar
+import time
+from typing import Dict, Iterable, Optional, ClassVar
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.synchronization.creation_gate import CreationGate
@@ -294345,6 +294530,9 @@ class CreationGateController(Cleanable):
         - Resolve a conduit to its root so lineage-wide operations can fan out.
         - Aggregate active-ticket counts across a conduit, a lineage, or all.
         - Drive bulk enable/disable and close-and-drain over whole lineages.
+        - Close a root's lineage and its Book's index gates for its teardown, and
+          wait for the work inside under one deadline (`close_for_teardown`,
+          0.2.8331, C10 of GitHub #209).
 
     TWO REGISTRIES, ONE PRIMITIVE:
         The same `CreationGate` is reused for two unrelated scopes, kept in
@@ -295073,6 +295261,76 @@ class CreationGateController(Cleanable):
         lineage_map = self.get_conduit_lineage_gates(root_conduit_id)
         for gate in lineage_map.values():
             gate.close_and_drain(timeout=timeout, interval=interval)
+
+    def close_for_teardown(
+        self,
+        root_conduit_id: str,
+        spell_index_ids: Iterable[str],
+        timeout: float = 1.0,
+        interval: float = 0.005,
+    ) -> Dict[str, int]:
+        """
+        Public API
+
+        Terminally close one root's lineage gates and the spell-index gates named, then wait - once, under one
+        deadline - for the work already inside them.
+
+        Purpose:
+            A root's teardown runs this before it tears anything down (`Conduit._close_gates_for_teardown`; C10 of
+            GitHub #209, the owner's decisions of 2026-12-12, 0.2.8331): from then on a caller arriving at the
+            root, its lessers or its Book's indexes is refused, and the melds already inside get up to `timeout`
+            to finish before the teardown goes on. Unlike `close_and_wait_until_conduit_lineage_free`, it closes
+            every gate before waiting for any, waits under one shared deadline instead of one per gate, and never
+            raises for work that outstays the deadline: it reports that work, and its caller goes on.
+
+        Contract:
+            - Gathers the lineage's conduit gates (`get_conduit_lineage_gates(root_conduit_id)`) and the
+              registered gate of each id in `spell_index_ids`; an id with no registered gate is skipped. Other
+              roots' gates and index gates not named are not touched.
+            - Closes every gathered gate terminally (`CreationGate.close_terminally`) before waiting on any.
+            - Returns as soon as no gathered gate holds a ticket, or once `timeout` seconds have passed.
+            - Unregisters and cleans nothing: the teardown steps after it still find every gate registered.
+
+        Args:
+            root_conduit_id:
+                The lineage root whose conduit gates - its own and its lessers' - are closed.
+            spell_index_ids:
+                The ids of the index gates to close: the root's own Book's indexes, never a lender's.
+            timeout:
+                Seconds to wait, in total, for tickets already held; a root's teardown passes one second.
+            interval:
+                Seconds between polls of the gathered gates' ticket counts.
+
+        Returns:
+            Dict[str, int]:
+                The gates still holding tickets when the deadline passed, keyed "conduit:<id>" or
+                "spell_index:<id>", with their ticket counts; empty when everything drained.
+
+        Raises:
+            RuntimeError:
+                If called after cleanup(), or when a gathered gate was already cleaned.
+
+        Threading:
+            - Holds no controller lock across the wait, as the other drains do: each gate's own lock guards its
+              close, and the poll reads ticket counts without a lock (`CreationGate.has_active_tickets`).
+        """
+        self.check_cleaned()
+        gates: Dict[str, CreationGate] = {
+            f"conduit:{conduit_id}": gate
+            for conduit_id, gate in self.get_conduit_lineage_gates(root_conduit_id).items()
+        }
+        for index_id in spell_index_ids:
+            index_gate = self._spell_index_creation_gates.get(index_id)
+            if index_gate is not None:
+                gates[f"spell_index:{index_id}"] = index_gate
+        for gate in gates.values():
+            gate.close_terminally()
+        deadline = time.monotonic() + timeout
+        while True:
+            held = {label: gate.active_ticket_count() for label, gate in gates.items() if gate.has_active_tickets()}
+            if not held or time.monotonic() >= deadline:
+                return held
+            time.sleep(interval)
 
     def enable_all_conduit_gates(self) -> None:
         """

@@ -61,6 +61,9 @@ class CreationGate(Cleanable):
         - `close_and_drain()` is a TEMPORARY FREEZE. Disables entry and CLEARS
           the event so callers PARK rather than fail. `_closed` is untouched, so
           a later `open()` resumes normal service.
+        - `close_terminally()` makes the terminal close alone, without the
+          wait, so a root's teardown can close every gate it owns before it
+          waits on any (0.2.8331, C10 of GitHub #209).
 
         Set-to-fail versus clear-to-park is the distinction. Reading only the
         method names, the two look interchangeable; they are opposites.
@@ -379,8 +382,8 @@ class CreationGate(Cleanable):
               the instant between append and the state read, which only
               delays a drain poll by one interval.
             - Wakes from terminal closure re-check and refuse
-              (`close_and_wait_until_free` sets the event with
-              `_closed=True` exactly so waiters can observe it).
+              (`close_and_wait_until_free` and `close_terminally` set the
+              event with `_closed=True` exactly so waiters can observe it).
 
         Threading:
             - Lock-free by design (owner ruling): deque append/pop are
@@ -482,6 +485,43 @@ class CreationGate(Cleanable):
             This reports terminal closure only. Temporary blocked state from: meth: 'close` is tracked separately through "enabled".
         """
         return self._closed
+
+    def close_terminally(self) -> None:
+        """
+        Public API
+
+        Terminally close the gate without waiting for the work already inside it.
+
+        Purpose:
+            The close that `close_and_wait_until_free` makes before it waits, on its own, so a caller closing several
+            gates can close them all before waiting for any - a root's teardown, through
+            `CreationGateController.close_for_teardown` (C10 of GitHub #209, 0.2.8331). With every gate closed
+            first, a caller arriving at any of them is refused at once instead of entering one gate while the closer
+            still waits on another.
+
+        Contract:
+            - Sets "_closed=True" and "enabled=False", then signals the event: a caller parked in
+              "admit_ticket()" wakes, observes the closure and raises RuntimeError("CreationGate is closed."), and
+              every later "admit_ticket()" raises the same refusal, holding no ticket afterwards.
+            - Tickets already held stay counted; nothing is waited for here, so the caller decides whether and how
+              long to wait for them ("has_active_tickets()").
+            - Idempotent: closing a closed gate changes nothing.
+
+        Raises:
+            RuntimeError:
+                If called after "cleanup()".
+
+        Threading:
+            - The state transition is guarded by the gate lock; the ticket deque is not touched.
+
+        Returns:
+            None.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self._closed = True
+            self.enabled = False
+            self._event.set()
 
     def close_and_wait_until_free(
         self,

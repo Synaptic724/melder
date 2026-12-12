@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/synchronization/creation_gate_controller.py",
- "source_sha256": "d6e2756e39af1f63bf7206c54bbca536f2413742e434f0fbae38461234287208",
+ "source_sha256": "d53db1c6d1e8a0d28e0b260d67ce8b9b56e6bd7c3be24bb04fa600dec9afea04",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.synchronization.creation_gate_controller": {
@@ -37,7 +37,7 @@
    "label": "CreationGateController",
    "kind": "class",
    "file": "src/melder/utilities/synchronization/creation_gate_controller.py",
-   "lineno": 7,
+   "lineno": 8,
    "bases": [
     "Cleanable"
    ],
@@ -48,6 +48,7 @@
     "close_and_wait_until_conduit_free",
     "close_and_wait_until_conduit_lineage_free",
     "close_and_wait_until_spell_index_free",
+    "close_for_teardown",
     "count_active_threads_conduits",
     "count_active_threads_for_conduit",
     "count_active_threads_for_conduit_lineage",
@@ -72,15 +73,16 @@
     "unregister_spell_index_gate"
    ],
    "shape": {
-    "method_count": 32,
+    "method_count": 33,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "400a25a5a7b0f351331e244a59eb575c960addb4cebd5f9a8072081af120d3b3",
+   "span_sha256": "89f24836d3a385732a860599a342ed60667f2faa2d989b9a9a34bf2bb48710f9",
    "role": "Registry and control plane for CreationGate instances.",
    "responsibilities": [
     "indexes conduit-scope and spell-lineage gates",
-    "fan-outs enable, disable, and drain operations across both registries"
+    "fan-outs enable, disable, and drain operations across both registries",
+    "closes one root's lineage gates and the index gates it is given terminally, then waits once under one deadline and returns the gates still held, raising nothing for them and unregistering nothing (close_for_teardown, for a root's teardown; 0.2.8331)"
    ],
    "owns_state": [
     "_conduit_creation_gates",
@@ -91,7 +93,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "400a25a5a7b0f351331e244a59eb575c960addb4cebd5f9a8072081af120d3b3"
+   "semantics_authored_against": "89f24836d3a385732a860599a342ed60667f2faa2d989b9a9a34bf2bb48710f9"
   }
  },
  "edges_out": [
@@ -125,7 +127,9 @@
  "published_aliases": [],
  "imports": {
   "threading": "threading",
+  "time": "time",
   "Dict": "typing.Dict",
+  "Iterable": "typing.Iterable",
   "Optional": "typing.Optional",
   "ClassVar": "typing.ClassVar",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",

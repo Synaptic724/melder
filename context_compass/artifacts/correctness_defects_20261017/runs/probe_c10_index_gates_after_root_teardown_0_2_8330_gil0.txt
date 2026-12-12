@@ -1,0 +1,9 @@
+GIL enabled: False  Python 3.14.7  cycles=5
+cycle 1: while live index gates=3 conduit gates=1 | after teardown index gates=3 (cleaned but still registered: 0) conduit gates=0 | root teardown cleaned the Book: True
+cycle 2: while live index gates=6 conduit gates=1 | after teardown index gates=6 (cleaned but still registered: 0) conduit gates=0 | root teardown cleaned the Book: True
+cycle 3: while live index gates=9 conduit gates=1 | after teardown index gates=9 (cleaned but still registered: 0) conduit gates=0 | root teardown cleaned the Book: True
+cycle 4: while live index gates=12 conduit gates=1 | after teardown index gates=12 (cleaned but still registered: 0) conduit gates=0 | root teardown cleaned the Book: True
+cycle 5: while live index gates=15 conduit gates=1 | after teardown index gates=15 (cleaned but still registered: 0) conduit gates=0 | root teardown cleaned the Book: True
+control: cleanup_spell(Alpha) index gates 17 -> 16 (a lineage end releases its gate)
+control: after that root's teardown index gates=16
+after Aether teardown: controller cleaned = True

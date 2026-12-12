@@ -1,4 +1,5 @@
 import threading
+import time
 from typing import Any
 
 import pytest
@@ -622,6 +623,88 @@ def test_close_and_drain_conduit_lineage_freezes_every_gate_park_mode() -> None:
     )
 
 
+def test_close_for_teardown_closes_the_lineage_and_the_given_index_gates_only() -> None:
+    """
+    Purpose:
+        Verify the teardown close (C10 of #209, 0.2.8331) reaches exactly one root's lineage and the index gates it
+        is handed, and leaves every gate registered for the teardown steps after it.
+    Contract:
+        - The root's and its lesser's conduit gates and the named index gates end terminally closed.
+        - Another root's gate and an index gate not named stay open; an unknown index id is skipped.
+        - Nothing is unregistered, and with no work inside the result is empty.
+    """
+    controller = CreationGateController()
+    root_gate = controller.create_conduit_gate("root-1")
+    lesser_gate = controller.create_conduit_gate("lesser-1", root_conduit_id="root-1")
+    other_root_gate = controller.create_conduit_gate("root-2")
+    index_one = controller.create_spell_index_gate("i1")
+    index_two = controller.create_spell_index_gate("i2")
+    other_index = controller.create_spell_index_gate("i3")
+
+    held = controller.close_for_teardown("root-1", ("i1", "i2", "unknown-index"), timeout=0.5, interval=0.01)
+
+    assert held == {}
+    for gate in (root_gate, lesser_gate, index_one, index_two):
+        assert gate.is_closed() is True
+    assert other_root_gate.is_closed() is False
+    assert other_root_gate.enabled is True
+    assert other_index.is_closed() is False
+    assert controller.get_conduit_gate("root-1") is root_gate
+    assert controller.get_spell_index_gate("i1") is index_one
+
+
+def test_close_for_teardown_waits_for_work_already_inside() -> None:
+    """
+    Purpose:
+        Verify the teardown close waits for a ticket taken before it, within its deadline, while refusing newcomers.
+    Contract:
+        - It returns an empty result once the held ticket is released, before the deadline.
+        - While it waits, a new admission on the closed gates raises RuntimeError("CreationGate is closed.").
+    """
+    controller = CreationGateController()
+    root_gate = controller.create_conduit_gate("root-1")
+    index_gate = controller.create_spell_index_gate("i1")
+    index_gate.admit_ticket()
+    result: dict[str, dict[str, int]] = {}
+
+    def _close() -> None:
+        result["held"] = controller.close_for_teardown("root-1", ("i1",), timeout=5.0, interval=0.005)
+
+    closer = threading.Thread(target=_close, daemon=True)
+    closer.start()
+    time.sleep(0.05)
+    assert closer.is_alive()
+    with pytest.raises(RuntimeError, match="CreationGate is closed"):
+        root_gate.admit_ticket()
+
+    index_gate.unregister_ticket()
+    closer.join(timeout=5.0)
+
+    assert not closer.is_alive()
+    assert result["held"] == {}
+
+
+def test_close_for_teardown_goes_ahead_at_its_deadline_and_reports_what_is_still_inside() -> None:
+    """
+    Purpose:
+        Verify the teardown close never waits past its deadline and never raises for work that outstays it.
+    Contract:
+        - With a ticket never released, it returns after about `timeout`, naming the gate and its ticket count.
+    """
+    controller = CreationGateController()
+    controller.create_conduit_gate("root-1")
+    index_gate = controller.create_spell_index_gate("i1")
+    index_gate.admit_ticket()
+
+    started = time.perf_counter()
+    held = controller.close_for_teardown("root-1", ("i1",), timeout=0.2, interval=0.005)
+    elapsed = time.perf_counter() - started
+
+    assert held == {"spell_index:i1": 1}
+    assert 0.15 <= elapsed < 2.0
+    index_gate.unregister_ticket()
+
+
 @pytest.mark.parametrize(
     "method_name,args",
     [
@@ -647,6 +730,7 @@ def test_close_and_drain_conduit_lineage_freezes_every_gate_park_mode() -> None:
         ("close_and_wait_until_conduit_lineage_free", ("root-1",)),
         ("close_and_drain_conduit_lineage", ("root-1",)),
         ("close_and_wait_until_spell_index_free", ("i1",)),
+        ("close_for_teardown", ("root-1", ())),
     ],
 )
 def test_creation_gate_controller_methods_raise_after_cleanup(

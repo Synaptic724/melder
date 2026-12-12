@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spellbook.py",
- "source_sha256": "b15f89351627dc33329a6f408300135db80ef81ae01dd43f079347fbc977d849",
+ "source_sha256": "f23ef5f74c456476a5a15b169bbe3bb3ee694f29957b93881bee8fa77392f284",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spellbook": {
@@ -59,11 +59,11 @@
     "transaction"
    ],
    "shape": {
-    "method_count": 164,
+    "method_count": 166,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "59612d25216034053b922d4e3c8625d837711c379b76f9fd5ea0d0dac9d15eaf",
+   "span_sha256": "ac828770c1fec093d1565c9e768e7ddc6efe1cffe53e2348b2f5c883f3fe011e",
    "role": "Public binding, validation, and conjure surface.",
    "responsibilities": [
     "binds and scans spells into local and contracted lookup surfaces",
@@ -114,7 +114,8 @@
     "refuses to retire a spell one at a time where it refuses to bind one: before conjure cleanup_spell refuses an automatic posture, and both ways in refuse a frame that bind's own posture check refuses (_refuse_spell_cleanup_where_bind_is_refused: disable_bind, or disable_all_transactions_after_conjure once conjured), before anything changes (the owner's decisions, 2026-11-30; 0.2.8318)",
     "refuses a second registration of one object with SpellIdCollisionError (a RuntimeError carrying spell_id, its message unchanged) through one private test, _spell_id_registered - a version of the Book, active or parked, or the frame's registry under the spell-id regime - which registered_spell_id also reads, so the public question (the spell_id bind would collide on, or None) and the refusal agree when they read; the lookup takes no lock and registers nothing (#356, 0.2.8324)",
     "binds an object unless it is registered where bind would refuse it, in one step against every bind of the Book (ensure_bound: the posture refused first, a hit answered at once from the guard's test on the id Bind.spell_id_for gives, a miss tested again and bound inside one bind window; returns (spell_id, bound)), asks the same question as a bool (check_if_bound) and reads the Aether's spell-id regime through (process_wide_unique_spell_ids) (#358, 0.2.8325); a race lost to another Book's claim answers found (0.2.8327)",
-    "claims each spell_id it binds in its uniqueness scope's SpellIdRegistry at the duplicate guard of bind and bind_inactive, before conjure too (_claim_spell_id_or_refuse: another holder refuses the bind with SpellIdCollisionError), gives back the claim of a bind that failed before the id joined _spell_ids (_release_claim_not_yet_owned) and releases every id it drops - _unregister_owned_spell_id, the parked disposal, _refresh_local_spell_ids, its teardown - so the registry names it exactly for its _spell_ids; conjure runs no duplicate preflight (#361, 0.2.8327)"
+    "claims each spell_id it binds in its uniqueness scope's SpellIdRegistry at the duplicate guard of bind and bind_inactive, before conjure too (_claim_spell_id_or_refuse: another holder refuses the bind with SpellIdCollisionError), gives back the claim of a bind that failed before the id joined _spell_ids (_release_claim_not_yet_owned) and releases every id it drops - _unregister_owned_spell_id, the parked disposal, _refresh_local_spell_ids, its teardown - so the registry names it exactly for its _spell_ids; conjure runs no duplicate preflight (#361, 0.2.8327)",
+    "releases the creation gate of every index its teardown ends - each active index after its lineage unregistration, each parked-only index before its cleanup (_release_index_gate_for_teardown -> _release_unwound_gate, best-effort and logged) - and names its own versions' indexes, contracted copies excluded, for the root's teardown to close first (_own_spell_index_ids) (C10 of #209, 0.2.8331)"
    ],
    "owns_state": [
     "_bind",
@@ -137,7 +138,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "59612d25216034053b922d4e3c8625d837711c379b76f9fd5ea0d0dac9d15eaf"
+   "semantics_authored_against": "ac828770c1fec093d1565c9e768e7ddc6efe1cffe53e2348b2f5c883f3fe011e"
   }
  },
  "edges_out": [

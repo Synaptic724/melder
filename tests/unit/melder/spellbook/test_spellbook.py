@@ -1429,7 +1429,10 @@ def test_link_contract_manages_only_spellbook_contract_buckets() -> None:
         AssertionError: If link mirror registration is missing.
     """
     spellbook = Spellbook()
-    spellbook._conduit = types.SimpleNamespace(_id="owner-1")
+    # A stand-in for the root conduit. The Book's teardown reads the conduit's creation-gate controller to release
+    # its indexes' gates (C10 of GitHub #209, 0.2.8331); this one has none, so the teardown releases no gate, as for
+    # an unconjured Book.
+    spellbook._conduit = types.SimpleNamespace(_id="owner-1", _creation_gate_controller=None)
 
     try:
         spellbook._create_link_contract("peer-1")

@@ -1,5 +1,6 @@
 import threading
-from typing import Dict, Optional, ClassVar
+import time
+from typing import Dict, Iterable, Optional, ClassVar
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.synchronization.creation_gate import CreationGate
@@ -33,6 +34,9 @@ class CreationGateController(Cleanable):
         - Resolve a conduit to its root so lineage-wide operations can fan out.
         - Aggregate active-ticket counts across a conduit, a lineage, or all.
         - Drive bulk enable/disable and close-and-drain over whole lineages.
+        - Close a root's lineage and its Book's index gates for its teardown, and
+          wait for the work inside under one deadline (`close_for_teardown`,
+          0.2.8331, C10 of GitHub #209).
 
     TWO REGISTRIES, ONE PRIMITIVE:
         The same `CreationGate` is reused for two unrelated scopes, kept in
@@ -761,6 +765,76 @@ class CreationGateController(Cleanable):
         lineage_map = self.get_conduit_lineage_gates(root_conduit_id)
         for gate in lineage_map.values():
             gate.close_and_drain(timeout=timeout, interval=interval)
+
+    def close_for_teardown(
+        self,
+        root_conduit_id: str,
+        spell_index_ids: Iterable[str],
+        timeout: float = 1.0,
+        interval: float = 0.005,
+    ) -> Dict[str, int]:
+        """
+        Public API
+
+        Terminally close one root's lineage gates and the spell-index gates named, then wait - once, under one
+        deadline - for the work already inside them.
+
+        Purpose:
+            A root's teardown runs this before it tears anything down (`Conduit._close_gates_for_teardown`; C10 of
+            GitHub #209, the owner's decisions of 2026-12-12, 0.2.8331): from then on a caller arriving at the
+            root, its lessers or its Book's indexes is refused, and the melds already inside get up to `timeout`
+            to finish before the teardown goes on. Unlike `close_and_wait_until_conduit_lineage_free`, it closes
+            every gate before waiting for any, waits under one shared deadline instead of one per gate, and never
+            raises for work that outstays the deadline: it reports that work, and its caller goes on.
+
+        Contract:
+            - Gathers the lineage's conduit gates (`get_conduit_lineage_gates(root_conduit_id)`) and the
+              registered gate of each id in `spell_index_ids`; an id with no registered gate is skipped. Other
+              roots' gates and index gates not named are not touched.
+            - Closes every gathered gate terminally (`CreationGate.close_terminally`) before waiting on any.
+            - Returns as soon as no gathered gate holds a ticket, or once `timeout` seconds have passed.
+            - Unregisters and cleans nothing: the teardown steps after it still find every gate registered.
+
+        Args:
+            root_conduit_id:
+                The lineage root whose conduit gates - its own and its lessers' - are closed.
+            spell_index_ids:
+                The ids of the index gates to close: the root's own Book's indexes, never a lender's.
+            timeout:
+                Seconds to wait, in total, for tickets already held; a root's teardown passes one second.
+            interval:
+                Seconds between polls of the gathered gates' ticket counts.
+
+        Returns:
+            Dict[str, int]:
+                The gates still holding tickets when the deadline passed, keyed "conduit:<id>" or
+                "spell_index:<id>", with their ticket counts; empty when everything drained.
+
+        Raises:
+            RuntimeError:
+                If called after cleanup(), or when a gathered gate was already cleaned.
+
+        Threading:
+            - Holds no controller lock across the wait, as the other drains do: each gate's own lock guards its
+              close, and the poll reads ticket counts without a lock (`CreationGate.has_active_tickets`).
+        """
+        self.check_cleaned()
+        gates: Dict[str, CreationGate] = {
+            f"conduit:{conduit_id}": gate
+            for conduit_id, gate in self.get_conduit_lineage_gates(root_conduit_id).items()
+        }
+        for index_id in spell_index_ids:
+            index_gate = self._spell_index_creation_gates.get(index_id)
+            if index_gate is not None:
+                gates[f"spell_index:{index_id}"] = index_gate
+        for gate in gates.values():
+            gate.close_terminally()
+        deadline = time.monotonic() + timeout
+        while True:
+            held = {label: gate.active_ticket_count() for label, gate in gates.items() if gate.has_active_tickets()}
+            if not held or time.monotonic() >= deadline:
+                return held
+            time.sleep(interval)
 
     def enable_all_conduit_gates(self) -> None:
         """

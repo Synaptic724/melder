@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/synchronization/creation_gate.py",
- "source_sha256": "13ff35d36ae3df3aa0a296a4c052f3ac868d50cc4338c3acf6e59290a3512b12",
+ "source_sha256": "1077852fb12bd122bdaaaa1109cad90dc4eac8fd0e82313a66cad8e49cc5a2c1",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.synchronization.creation_gate": {
@@ -49,6 +49,7 @@
     "close",
     "close_and_drain",
     "close_and_wait_until_free",
+    "close_terminally",
     "has_active_tickets",
     "is_closed",
     "open",
@@ -57,15 +58,16 @@
     "wait"
    ],
    "shape": {
-    "method_count": 12,
+    "method_count": 13,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "201706510e6b8715ea1baf794a1616ad47c060af3b9cc06f77d38eb93272379f",
+   "span_sha256": "86d926f402f16376742cec2b73e322bb909132373c69a1bcaa81788fd6ea1791",
    "role": "Reusable admission and drain gate for creation work.",
    "responsibilities": [
     "blocks or releases entry to guarded creation paths",
-    "tracks in-flight tickets and supports terminal drain waits"
+    "tracks in-flight tickets and supports terminal drain waits",
+    "closes terminally without waiting (close_terminally), so a root's teardown closes all its gates before one wait; a caller parked at the close wakes refused, and later admissions are refused at once (0.2.8331)"
    ],
    "owns_state": [
     "enabled",
@@ -77,7 +79,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "201706510e6b8715ea1baf794a1616ad47c060af3b9cc06f77d38eb93272379f"
+   "semantics_authored_against": "86d926f402f16376742cec2b73e322bb909132373c69a1bcaa81788fd6ea1791"
   }
  },
  "edges_out": [

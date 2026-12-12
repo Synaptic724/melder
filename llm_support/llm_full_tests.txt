@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 2e46f9191f48a61f9c4cf0b089cc6fd6c4ec4676d835a0680e9cd184b5666682
-FILE COUNT: 1231
+SOURCE FINGERPRINT: 60acc693ea0baad004e85c69a9af8013da7ac05d34ca5d48d9fc02f00c9ce9f1
+FILE COUNT: 1232
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -21169,6 +21169,378 @@ def test_component_meld_revalidation_uses_local_phase_lane(
 
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_resolution_validation.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_root_teardown_gates.py
+CONTENT SHA256: 5ea8aedf2b56f7ddf0c723a411db991293aae285ddf40fdd4ee49371d351c401
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a root's teardown closes the creation gates it owns, gives the melds already inside up to one second to
+finish, and releases its indexes' gates (C10 of GitHub #209; the owner's decisions of 2026-12-12; 0.2.8331).
+
+Until 0.2.8331 a root's teardown cleaned its own conduit gate at once, with melds still inside, and left every gate
+its Book's indexes had registered with the frame's CreationGateController until the frame itself was torn down: a
+dynamic frame whose roots came and went kept one live gate per index of every torn-down root (measured on 0.2.8330
+by artifacts/correctness_defects_20261017/probes/probe_c10_index_gates_after_root_teardown.py). Now the teardown
+first closes terminally its own gate, its lessers' and its Book's index gates - a meld arriving afterwards is refused
+- then waits up to one second for the melds already inside, and the Book's teardown unregisters and cleans each
+index's gate, as a single lineage end does.
+
+The worlds are dynamic frames with caching off. `SlowGreeter` holds a meld inside the gates: its constructor signals
+`entered` and waits for `release`, both supplied by the meld's override.
+"""
+import threading
+import time
+from typing import Callable, Iterator, List, Protocol, Tuple
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.nexus.nexus import Nexus
+from melder.utilities.synchronization.creation_gate_controller import CreationGateController
+
+
+class Greeter(Protocol):
+    """The contract the greeting versions implement."""
+
+    def greet(self) -> str:
+        """Return a greeting."""
+        ...
+
+
+class English:
+    """A version bound active."""
+
+    def greet(self) -> str:
+        """Return the English greeting."""
+        return "hello"
+
+
+class French:
+    """A version staged beside English."""
+
+    def greet(self) -> str:
+        """Return the French greeting."""
+        return "bonjour"
+
+
+class Alpha:
+    """A spell with no dependencies."""
+
+
+class Beta:
+    """A spell with no dependencies."""
+
+
+class Gamma:
+    """A spell that depends on Alpha."""
+
+    def __init__(self, alpha: Alpha) -> None:
+        """
+        Keep the Alpha it was built with.
+
+        Args:
+            alpha: The Alpha the Book resolves.
+        """
+        self.alpha = alpha
+
+
+class Speaker:
+    """A borrower Book's consumer of the lender's index."""
+
+    def __init__(self, greeter: Greeter) -> None:
+        """
+        Keep the greeter the borrower resolves.
+
+        Args:
+            greeter: The version the borrower's contracted copy of the index makes active.
+        """
+        self.greeter = greeter
+
+
+class SlowGreeter:
+    """A spell whose constructor holds its meld inside the gates until the test releases it."""
+
+    def __init__(self, entered: threading.Event, release: threading.Event) -> None:
+        """
+        Signal that the meld is inside, then wait to be released.
+
+        Args:
+            entered: Set as soon as the constructor runs.
+            release: Waited on, at most ten seconds, before the constructor returns.
+        """
+        entered.set()
+        release.wait(timeout=10.0)
+
+
+def _reset_world() -> None:
+    """Fresh utility, Nexus and Aether singletons, rebound on Spellbook and Conduit."""
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_world() -> Iterator[None]:
+    """Isolate each test behind fresh singletons."""
+    _reset_world()
+    yield
+    _reset_world()
+
+
+def _book(frame: str, *, configure_frame: bool) -> Spellbook:
+    """
+    A Book in `frame`; the first Book of a frame sets it dynamic with caching off.
+
+    Args:
+        frame: The frame the Book lives in.
+        configure_frame: Whether this Book sets the frame's posture.
+
+    Returns:
+        Spellbook: A new Book.
+    """
+    book = Spellbook(aetheric_frame=frame, configuration=SpellbookConfiguration(frame).with_defaults())
+    if configure_frame:
+        book.configure_aether_frame(
+            system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+        )
+    return book
+
+
+def _controller(frame: str) -> CreationGateController:
+    """
+    The frame's CreationGateController (an internal read: the registry the gates live in).
+
+    Args:
+        frame: The frame's name.
+
+    Returns:
+        CreationGateController: The frame's controller, which outlives every root of the frame.
+    """
+    return Aether().get_frame(frame).dev_ops_manager._creation_gate_controller
+
+
+def _in_thread(action: Callable[[], object]) -> Tuple[threading.Thread, List[object]]:
+    """
+    Start `action` on a thread; its result, or the exception it raised, lands in the returned list.
+
+    Args:
+        action: The call to run.
+
+    Returns:
+        Tuple[threading.Thread, List[object]]: The started thread and the list its outcome is appended to.
+    """
+    outcome: List[object] = []
+
+    def _run() -> None:
+        try:
+            outcome.append(action())
+        except Exception as error:  # the test inspects whatever the call raised
+            outcome.append(error)
+
+    thread = threading.Thread(target=_run, daemon=True)
+    thread.start()
+    return thread, outcome
+
+
+def test_a_root_teardown_releases_the_gates_of_its_indexes() -> None:
+    """
+    Regression (C10 of #209): a torn-down root left one live gate per index registered with the frame's controller.
+
+    Contract:
+        - After the root's teardown the controller holds no gate under any index the Book had, and each of those
+          gates is cleaned.
+    """
+    frame = "teardown_releases_index_gates"
+    book = _book(frame, configure_frame=True)
+    spell_ids = [book.bind(spell=cls, existence=Existence.many, permissions="create") for cls in (Alpha, Beta, Gamma)]
+    root = book.conjure(dynamic=True, name="root")
+    for spell_id in spell_ids:
+        root.meld(spell_id=spell_id)
+    controller = _controller(frame)
+    index_ids = [book.find_spell_by_spell_id(spell_id).spell_index.id for spell_id in spell_ids]
+    gates = [controller.get_spell_index_gate(index_id) for index_id in index_ids]
+    assert all(gate is not None for gate in gates)
+
+    root.cleanup()
+
+    assert [controller.get_spell_index_gate(index_id) for index_id in index_ids] == [None, None, None]
+    assert all(gate is not None and gate.cleaned for gate in gates)
+
+
+def test_a_root_teardown_releases_the_gate_of_an_index_only_parked_versions_hold() -> None:
+    """
+    Regression (C10 of #209): an index only a parked version holds - one `remove_from_spell_index` minted - keeps a
+    gate too, and the Book's teardown ends that index as well.
+
+    Contract:
+        - The split re-points French to its minted index's gate; after the root's teardown the controller holds
+          no gate for the minted index or the original one, and the minted index's gate is cleaned.
+    """
+    frame = "teardown_releases_parked_index_gate"
+    book = _book(frame, configure_frame=True)
+    english_id = book.bind(
+        spell=English, spellframe=Greeter, binding_name="greeter", existence=Existence.many, permissions="create",
+    )
+    root = book.conjure(dynamic=True, name="root")
+    index = book.find_spell_by_spell_id(english_id).spell_index
+    french_id = root.bind_inactive(
+        spell=French, spell_index=index, spellframe=Greeter, binding_name="greeter", existence=Existence.many,
+        permissions="create",
+    )
+    root.meld(spell_id=english_id)
+    root.remove_from_spell_index(spell_id=french_id, source_index=index)
+    minted = book.find_spell_by_spell_id(french_id).spell_index
+    controller = _controller(frame)
+    minted_gate = controller.get_spell_index_gate(minted.id)
+    assert minted is not index
+    assert minted_gate is not None
+
+    root.cleanup()
+
+    assert controller.get_spell_index_gate(minted.id) is None
+    assert controller.get_spell_index_gate(index.id) is None
+    assert minted_gate.cleaned
+
+
+def test_a_root_teardown_leaves_the_gates_of_a_lender_it_borrows_from() -> None:
+    """
+    A borrower's teardown closes and releases only its own Book's gates, never a lender's.
+
+    Contract:
+        - After the borrower's teardown the lender's index gate is still registered and open, and the lender
+          still melds the index.
+    """
+    frame = "teardown_leaves_lender_gates"
+    lender_book = _book(frame, configure_frame=True)
+    borrower_book = _book(frame, configure_frame=False)
+    english_id = lender_book.bind(
+        spell=English, spellframe=Greeter, binding_name="greeter", existence=Existence.many, permissions="create",
+    )
+    speaker_id = borrower_book.bind(spell=Speaker, existence=Existence.many, permissions="create")
+    lender = lender_book.conjure(dynamic=True, name="lender")
+    borrower = borrower_book.conjure(dynamic=True, name="borrower")
+    index = lender_book.find_spell_by_spell_id(english_id).spell_index
+    lender.link(borrower)
+    with borrower.transaction("link", conduits=[borrower, lender]):
+        assert borrower.add_index_to_contract(index=index, conduit=lender, permissions="create")
+    assert isinstance(borrower.meld(spell_id=speaker_id).greeter, English)
+    controller = _controller(frame)
+    lender_gate = controller.get_spell_index_gate(index.id)
+    assert lender_gate is not None
+
+    borrower.cleanup()
+
+    assert controller.get_spell_index_gate(index.id) is lender_gate
+    assert lender_gate.is_closed() is False
+    assert isinstance(lender.meld(spell_id=english_id), English)
+    lender.cleanup()
+
+
+def test_a_root_teardown_lets_a_meld_already_inside_finish() -> None:
+    """
+    The teardown waits for a meld that entered before it, within its one-second deadline.
+
+    Contract:
+        - While the meld is inside, the teardown does not finish.
+        - Released, the meld returns its object, and then the teardown finishes.
+    """
+    frame = "teardown_waits_for_meld_inside"
+    book = _book(frame, configure_frame=True)
+    slow_id = book.bind(spell=SlowGreeter, existence=Existence.many, permissions="create")
+    root = book.conjure(dynamic=True, name="root")
+    entered = threading.Event()
+    release = threading.Event()
+    meld_thread, melded = _in_thread(
+        lambda: root.meld(spell_id=slow_id, override={"entered": entered, "release": release})
+    )
+    assert entered.wait(timeout=5.0)
+
+    teardown_thread, torn_down = _in_thread(root.cleanup)
+    time.sleep(0.2)
+    assert teardown_thread.is_alive()
+
+    release.set()
+    meld_thread.join(timeout=5.0)
+    teardown_thread.join(timeout=5.0)
+
+    assert not meld_thread.is_alive()
+    assert not teardown_thread.is_alive()
+    assert len(melded) == 1 and isinstance(melded[0], SlowGreeter)
+    assert torn_down == [None]
+
+
+def test_a_meld_arriving_during_a_root_teardown_is_refused() -> None:
+    """
+    Once the teardown has closed the root's gates, a meld through one of its lessers is refused at once.
+
+    Contract:
+        - While the teardown waits for the meld inside, a lesser's meld raises RuntimeError
+          ("CreationGate is closed.") instead of waiting or building.
+    """
+    frame = "teardown_refuses_arriving_meld"
+    book = _book(frame, configure_frame=True)
+    slow_id = book.bind(spell=SlowGreeter, existence=Existence.many, permissions="create")
+    alpha_id = book.bind(spell=Alpha, existence=Existence.many, permissions="create")
+    root = book.conjure(dynamic=True, name="root")
+    lesser = root.create_lesser_conduit()
+    assert isinstance(lesser.meld(spell_id=alpha_id), Alpha)
+    entered = threading.Event()
+    release = threading.Event()
+    meld_thread, _ = _in_thread(lambda: root.meld(spell_id=slow_id, override={"entered": entered, "release": release}))
+    assert entered.wait(timeout=5.0)
+    teardown_thread, _ = _in_thread(root.cleanup)
+    time.sleep(0.1)
+    assert teardown_thread.is_alive()
+
+    with pytest.raises(RuntimeError, match="CreationGate is closed"):
+        lesser.meld(spell_id=alpha_id)
+
+    release.set()
+    meld_thread.join(timeout=5.0)
+    teardown_thread.join(timeout=5.0)
+    assert not teardown_thread.is_alive()
+
+
+def test_a_root_teardown_goes_ahead_after_one_second_when_a_meld_stays_inside() -> None:
+    """
+    The teardown never waits past its one-second deadline: it goes ahead and the late meld fails loudly.
+
+    Contract:
+        - With the meld inside never released during it, the teardown returns after about one second.
+        - Released afterwards, the meld raises: it outlived its root.
+    """
+    frame = "teardown_deadline"
+    book = _book(frame, configure_frame=True)
+    slow_id = book.bind(spell=SlowGreeter, existence=Existence.many, permissions="create")
+    root = book.conjure(dynamic=True, name="root")
+    entered = threading.Event()
+    release = threading.Event()
+    meld_thread, melded = _in_thread(
+        lambda: root.meld(spell_id=slow_id, override={"entered": entered, "release": release})
+    )
+    assert entered.wait(timeout=5.0)
+
+    started = time.perf_counter()
+    root.cleanup()
+    elapsed = time.perf_counter() - started
+
+    release.set()
+    meld_thread.join(timeout=5.0)
+    assert 0.9 <= elapsed < 5.0
+    assert not meld_thread.is_alive()
+    assert len(melded) == 1 and isinstance(melded[0], Exception)
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_root_teardown_gates.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_scope_exit_dispose.py
@@ -379488,7 +379860,7 @@ END FILE: tests/unit/melder/spellbook/test_spellbinder_managed_options.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spellbook.py
-CONTENT SHA256: c5687e5567174bd4fc21d2a96140cf8410c251c7bd2ca99a770984d3e268cb55
+CONTENT SHA256: c70863cc2747d355daa319fc856e8e98b327e3a941cbe332c0083453e335a26f
 SOURCE ENCODING: utf-8
 ================================================================================
 import contextlib
@@ -380922,7 +381294,10 @@ def test_link_contract_manages_only_spellbook_contract_buckets() -> None:
         AssertionError: If link mirror registration is missing.
     """
     spellbook = Spellbook()
-    spellbook._conduit = types.SimpleNamespace(_id="owner-1")
+    # A stand-in for the root conduit. The Book's teardown reads the conduit's creation-gate controller to release
+    # its indexes' gates (C10 of GitHub #209, 0.2.8331); this one has none, so the teardown releases no gate, as for
+    # an unconjured Book.
+    spellbook._conduit = types.SimpleNamespace(_id="owner-1", _creation_gate_controller=None)
 
     try:
         spellbook._create_link_contract("peer-1")
@@ -396927,7 +397302,7 @@ END FILE: tests/unit/melder/utilities/synchronization/test_counter_switch_cleanu
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/synchronization/test_creation_gate.py
-CONTENT SHA256: 1c53bb13fe20fb9e0c76af5b223615f604804d919ab183a2104b0bf9691319fd
+CONTENT SHA256: c4d084cb2920a648d3a5be84e4d0c22d5167c9260d4d65bbe706b10738deffce
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -397445,15 +397820,80 @@ def test_creation_gate_open_resumes_parked_waiter_after_close_and_drain() -> Non
     waiter.join(timeout=5.0)
     assert gate.enabled is True
     assert gate.is_closed() is False
+
+
+def test_close_terminally_refuses_new_admissions_without_waiting() -> None:
+    """
+    Purpose:
+        Verify the terminal close a root teardown runs first (C10 of #209, 0.2.8331): it returns at once, even with
+        work inside, and from then on every new caller is refused instead of waiting.
+    Contract:
+        - close_terminally() returns without waiting for the ticket already held.
+        - The held ticket is still counted, so a later drain can wait it out.
+        - admit_ticket() raises RuntimeError("CreationGate is closed.") and leaves no ticket behind.
+    """
+    gate = CreationGate()
+    gate.admit_ticket()
+
+    started = time.perf_counter()
+    gate.close_terminally()
+    elapsed = time.perf_counter() - started
+
+    assert elapsed < 0.05
+    assert gate.is_closed() is True
+    assert gate.enabled is False
+    assert gate.active_ticket_count() == 1
+    with pytest.raises(RuntimeError, match="CreationGate is closed"):
+        gate.admit_ticket()
+    assert gate.active_ticket_count() == 1
+    gate.unregister_ticket()
+    assert gate.has_active_tickets() is False
+
+
+def test_close_terminally_wakes_parked_admissions_with_the_refusal() -> None:
+    """
+    Purpose:
+        Verify a caller parked at a frozen gate is woken by the terminal close and refused, not left parked.
+    Contract:
+        - A caller parked in admit_ticket() on a frozen gate raises RuntimeError("CreationGate is closed.") once
+          close_terminally() runs, and holds no ticket.
+    """
+    gate = CreationGate()
+    gate.close_and_drain(timeout=0.5, interval=0.01)
+    outcome: list[BaseException] = []
+    entering = threading.Event()
+
+    def _parked_admission() -> None:
+        entering.set()
+        try:
+            gate.admit_ticket()
+        except RuntimeError as error:
+            outcome.append(error)
+
+    # Daemon: if the close never wakes it, the parked thread must not keep the interpreter alive.
+    admitter = threading.Thread(target=_parked_admission, daemon=True)
+    admitter.start()
+    assert entering.wait(timeout=5.0)
+    time.sleep(0.05)
+    assert not outcome
+
+    gate.close_terminally()
+
+    admitter.join(timeout=5.0)
+    assert not admitter.is_alive()
+    assert len(outcome) == 1
+    assert "CreationGate is closed" in str(outcome[0])
+    assert gate.has_active_tickets() is False
 ================================================================================
 END FILE: tests/unit/melder/utilities/synchronization/test_creation_gate.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py
-CONTENT SHA256: 9bfcb06f34d84d312e2515b92667dde639a21f49bd42c59281dd9f99eef3d225
+CONTENT SHA256: f31abc12126e0cddd8f68bb95c025f131c54333a919b6b3fe8f2e5c37ad58c02
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
+import time
 from typing import Any
 
 import pytest
@@ -398077,6 +398517,88 @@ def test_close_and_drain_conduit_lineage_freezes_every_gate_park_mode() -> None:
     )
 
 
+def test_close_for_teardown_closes_the_lineage_and_the_given_index_gates_only() -> None:
+    """
+    Purpose:
+        Verify the teardown close (C10 of #209, 0.2.8331) reaches exactly one root's lineage and the index gates it
+        is handed, and leaves every gate registered for the teardown steps after it.
+    Contract:
+        - The root's and its lesser's conduit gates and the named index gates end terminally closed.
+        - Another root's gate and an index gate not named stay open; an unknown index id is skipped.
+        - Nothing is unregistered, and with no work inside the result is empty.
+    """
+    controller = CreationGateController()
+    root_gate = controller.create_conduit_gate("root-1")
+    lesser_gate = controller.create_conduit_gate("lesser-1", root_conduit_id="root-1")
+    other_root_gate = controller.create_conduit_gate("root-2")
+    index_one = controller.create_spell_index_gate("i1")
+    index_two = controller.create_spell_index_gate("i2")
+    other_index = controller.create_spell_index_gate("i3")
+
+    held = controller.close_for_teardown("root-1", ("i1", "i2", "unknown-index"), timeout=0.5, interval=0.01)
+
+    assert held == {}
+    for gate in (root_gate, lesser_gate, index_one, index_two):
+        assert gate.is_closed() is True
+    assert other_root_gate.is_closed() is False
+    assert other_root_gate.enabled is True
+    assert other_index.is_closed() is False
+    assert controller.get_conduit_gate("root-1") is root_gate
+    assert controller.get_spell_index_gate("i1") is index_one
+
+
+def test_close_for_teardown_waits_for_work_already_inside() -> None:
+    """
+    Purpose:
+        Verify the teardown close waits for a ticket taken before it, within its deadline, while refusing newcomers.
+    Contract:
+        - It returns an empty result once the held ticket is released, before the deadline.
+        - While it waits, a new admission on the closed gates raises RuntimeError("CreationGate is closed.").
+    """
+    controller = CreationGateController()
+    root_gate = controller.create_conduit_gate("root-1")
+    index_gate = controller.create_spell_index_gate("i1")
+    index_gate.admit_ticket()
+    result: dict[str, dict[str, int]] = {}
+
+    def _close() -> None:
+        result["held"] = controller.close_for_teardown("root-1", ("i1",), timeout=5.0, interval=0.005)
+
+    closer = threading.Thread(target=_close, daemon=True)
+    closer.start()
+    time.sleep(0.05)
+    assert closer.is_alive()
+    with pytest.raises(RuntimeError, match="CreationGate is closed"):
+        root_gate.admit_ticket()
+
+    index_gate.unregister_ticket()
+    closer.join(timeout=5.0)
+
+    assert not closer.is_alive()
+    assert result["held"] == {}
+
+
+def test_close_for_teardown_goes_ahead_at_its_deadline_and_reports_what_is_still_inside() -> None:
+    """
+    Purpose:
+        Verify the teardown close never waits past its deadline and never raises for work that outstays it.
+    Contract:
+        - With a ticket never released, it returns after about `timeout`, naming the gate and its ticket count.
+    """
+    controller = CreationGateController()
+    controller.create_conduit_gate("root-1")
+    index_gate = controller.create_spell_index_gate("i1")
+    index_gate.admit_ticket()
+
+    started = time.perf_counter()
+    held = controller.close_for_teardown("root-1", ("i1",), timeout=0.2, interval=0.005)
+    elapsed = time.perf_counter() - started
+
+    assert held == {"spell_index:i1": 1}
+    assert 0.15 <= elapsed < 2.0
+    index_gate.unregister_ticket()
+
+
 @pytest.mark.parametrize(
     "method_name,args",
     [
@@ -398102,6 +398624,7 @@ def test_close_and_drain_conduit_lineage_freezes_every_gate_park_mode() -> None:
         ("close_and_wait_until_conduit_lineage_free", ("root-1",)),
         ("close_and_drain_conduit_lineage", ("root-1",)),
         ("close_and_wait_until_spell_index_free", ("i1",)),
+        ("close_for_teardown", ("root-1", ())),
     ],
 )
 def test_creation_gate_controller_methods_raise_after_cleanup(

@@ -513,3 +513,67 @@ def test_creation_gate_open_resumes_parked_waiter_after_close_and_drain() -> Non
     waiter.join(timeout=5.0)
     assert gate.enabled is True
     assert gate.is_closed() is False
+
+
+def test_close_terminally_refuses_new_admissions_without_waiting() -> None:
+    """
+    Purpose:
+        Verify the terminal close a root teardown runs first (C10 of #209, 0.2.8331): it returns at once, even with
+        work inside, and from then on every new caller is refused instead of waiting.
+    Contract:
+        - close_terminally() returns without waiting for the ticket already held.
+        - The held ticket is still counted, so a later drain can wait it out.
+        - admit_ticket() raises RuntimeError("CreationGate is closed.") and leaves no ticket behind.
+    """
+    gate = CreationGate()
+    gate.admit_ticket()
+
+    started = time.perf_counter()
+    gate.close_terminally()
+    elapsed = time.perf_counter() - started
+
+    assert elapsed < 0.05
+    assert gate.is_closed() is True
+    assert gate.enabled is False
+    assert gate.active_ticket_count() == 1
+    with pytest.raises(RuntimeError, match="CreationGate is closed"):
+        gate.admit_ticket()
+    assert gate.active_ticket_count() == 1
+    gate.unregister_ticket()
+    assert gate.has_active_tickets() is False
+
+
+def test_close_terminally_wakes_parked_admissions_with_the_refusal() -> None:
+    """
+    Purpose:
+        Verify a caller parked at a frozen gate is woken by the terminal close and refused, not left parked.
+    Contract:
+        - A caller parked in admit_ticket() on a frozen gate raises RuntimeError("CreationGate is closed.") once
+          close_terminally() runs, and holds no ticket.
+    """
+    gate = CreationGate()
+    gate.close_and_drain(timeout=0.5, interval=0.01)
+    outcome: list[BaseException] = []
+    entering = threading.Event()
+
+    def _parked_admission() -> None:
+        entering.set()
+        try:
+            gate.admit_ticket()
+        except RuntimeError as error:
+            outcome.append(error)
+
+    # Daemon: if the close never wakes it, the parked thread must not keep the interpreter alive.
+    admitter = threading.Thread(target=_parked_admission, daemon=True)
+    admitter.start()
+    assert entering.wait(timeout=5.0)
+    time.sleep(0.05)
+    assert not outcome
+
+    gate.close_terminally()
+
+    admitter.join(timeout=5.0)
+    assert not admitter.is_alive()
+    assert len(outcome) == 1
+    assert "CreationGate is closed" in str(outcome[0])
+    assert gate.has_active_tickets() is False

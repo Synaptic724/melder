@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "68aba9c06c3cca8906a8a0bdfff8f99a5c494ee22e7d602316580cffed7f872b",
+ "source_sha256": "f890ec39b98a773312ce0c194753238d45076a3851e489eaec9c904b947ea6a1",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -118,11 +118,11 @@
     "validate_resolution"
    ],
    "shape": {
-    "method_count": 144,
+    "method_count": 145,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "0d90f833e8bd5257d028e6ed6b383603170f934effd1a15d9f02babb157a1ed8",
+   "span_sha256": "77aa59aaea7207904ce01cea24651cc00b89012283d45ed444409f714afc56d8",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -161,7 +161,8 @@
     "melds by spell_index_id in meld and managed_spell_meld: the keyword is tested once at entry, the Spellbook answers the index's active spell_id, and the meld continues in the id lane - under the creation-gate ticket on a dynamic conduit (_meld_by_spell_index_id) (#346, 0.2.8317)",
     "is the agents' way into the spell-cleanup route: cleanup_spell refuses an automatic frame (__dynamic_environment__ False) and then a frame that refuses binding (Spellbook._refuse_spell_cleanup_where_bind_is_refused) before reading any ward, contract or spell; a conjured Book's cleanup_spell, and so a direct Spell.cleanup(), reaches the root conduit's (#343, 0.2.8318)",
     "a lesser torn down for good (permanent_cleanup) leaves its parent's lesser registry through its ward's cleanup, as a pool return does through _detach_for_pool, so Aether.get_conduit_by_id stops answering it; cleanup_lesser_conduits tears every attached child down over a snapshot of that registry (#354, 0.2.8319)",
-    "facades ensure_bound with bind's refusals (a cleaned conduit, a conduit that is not normal, a posture that refuses binding) and answers check_if_bound from any live conduit, a lesser included, through its Spellbook (#358, 0.2.8325)"
+    "facades ensure_bound with bind's refusals (a cleaned conduit, a conduit that is not normal, a posture that refuses binding) and answers check_if_bound from any live conduit, a lesser included, through its Spellbook (#358, 0.2.8325)",
+    "closes every creation gate it owns before a root's teardown tears anything down - its own, its lessers' and its Book's indexes' (_close_gates_for_teardown -> CreationGateController.close_for_teardown): a meld that arrives afterwards at a lesser, or through a borrower at one of the indexes, is refused, and the melds already inside get up to one second (_TEARDOWN_DRAIN_SECONDS); gates still held are logged at WARNING and the teardown goes on (C10 of #209, 0.2.8331)"
    ],
    "owns_state": [
     "_meld",
@@ -178,7 +179,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "0d90f833e8bd5257d028e6ed6b383603170f934effd1a15d9f02babb157a1ed8"
+   "semantics_authored_against": "77aa59aaea7207904ce01cea24651cc00b89012283d45ed444409f714afc56d8"
   }
  },
  "edges_out": [

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/bind/scan.py",
- "source_sha256": "795e22c592a4b22fe51a6976181f5c0131fd248f7484d0388c473c40698895eb",
+ "source_sha256": "24eb31d45c599b5b26af6933e3e2239dd38df2936f0ba854e0c72cac2adb0519",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.bind.scan": {

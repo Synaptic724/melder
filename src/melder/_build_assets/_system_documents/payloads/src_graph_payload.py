@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 28811
-CONTENT_SHA256 = 'd3808dbed6fdf69e8a4e8afadc58d71502741774544d56acc9e93df972a9380c'
+LINE_COUNT = 28815
+CONTENT_SHA256 = '37351eb10d3597977d5ee1bfd848bc995c42ad8ac7f4b384683824e59af7c0f1'
 
 TEXT = """# src_graph
 
@@ -247,7 +247,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `83b2103e500114b6ba0d931186b30347202e4a143abceb17ecb820e6eb618719`
+- source_sha256: `b278dafe30e2d07cfafb3a81af9dcf5b754c428d2afd5f73f120a3e841cd542b`
 - nodes: 1
 
 ### Nodes
@@ -336,7 +336,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `f755fb1b3231540a45f1c5a46d296c90877fc1d5298d7da6abc505f68ebfd13d`
+- source_sha256: `961e30589f9a1b9c9398045fd3500ec584b9d325f25669811fe3ab1faa49550b`
 - nodes: 1
 
 ### Nodes
@@ -415,7 +415,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `85a294b7e6cfe6568c5eac644e55e5aa04e6ba8c71a4148e08979bbcc4220436`
+- source_sha256: `ef6616c077a5d5ed3679ce8cc8cf363f1be77b1fcd0423b42171001503409839`
 - nodes: 1
 
 ### Nodes
@@ -493,7 +493,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `0b812494cd7bd51eebe579e4a3aff8f7639908ea7692a853ea12bc8e3a46d403`
+- source_sha256: `c3c701b568d09d2cb357d9d09df79bc4f6b85023f04e399e49a80fe098ab2b24`
 - nodes: 1
 
 ### Nodes
@@ -510,7 +510,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `f128296f77b62447e31719e29d12dd2cfc675cb8688ed45c79cf1450580697c5`
+- source_sha256: `3fee2a6aa1c82d968546b07977418d8c70ba7fd8d29e6b30e90082fd2ffb16bc`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `e7d5699b351a8f052643871cb928e8d8e442c60974ced0adee70f3fc8657eefa`
+- source_sha256: `a5cd4d5e1412c63f5d6d5e50d76f31fea408a83d60bf42f4b3eaf5e0d7e0981e`
 - nodes: 1
 
 ### Nodes
@@ -547,7 +547,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `79faccb2fc088f98706bf9b7bcb0fe114451fab088048c098e513d6bd5da3342`
+- source_sha256: `187227d7abf65de44ff4877384babe8f78c1e55ccbd04c2d7fc708aa46419cd2`
 - nodes: 1
 
 ### Nodes
@@ -564,7 +564,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `8a71f166459cf741ecede6effbcee2ebc4883e3fbe050d647082f30553db665a`
+- source_sha256: `3d42462e87c637acbd15a98d0da88b95a8ce572b72b225fe11f51d03cadd5782`
 - nodes: 1
 
 ### Nodes
@@ -581,7 +581,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `d4f838e1dc41052bb8884414fdc466803b5cf5f377df6cb4b93655a49bb323b3`
+- source_sha256: `1802aa6ebadb30f5640b5255c4b9ff484f50574fbceb1abc97c275c84e5b12f5`
 - nodes: 1
 
 ### Nodes
@@ -4525,7 +4525,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `68aba9c06c3cca8906a8a0bdfff8f99a5c494ee22e7d602316580cffed7f872b`
+- source_sha256: `f890ec39b98a773312ce0c194753238d45076a3851e489eaec9c904b947ea6a1`
 - nodes: 2
 
 ### Nodes
@@ -4585,6 +4585,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - is the agents' way into the spell-cleanup route: cleanup_spell refuses an automatic frame (__dynamic_environment__ False) and then a frame that refuses binding (Spellbook._refuse_spell_cleanup_where_bind_is_refused) before reading any ward, contract or spell; a conjured Book's cleanup_spell, and so a direct Spell.cleanup(), reaches the root conduit's (#343, 0.2.8318)
   - a lesser torn down for good (permanent_cleanup) leaves its parent's lesser registry through its ward's cleanup, as a pool return does through _detach_for_pool, so Aether.get_conduit_by_id stops answering it; cleanup_lesser_conduits tears every attached child down over a snapshot of that registry (#354, 0.2.8319)
   - facades ensure_bound with bind's refusals (a cleaned conduit, a conduit that is not normal, a posture that refuses binding) and answers check_if_bound from any live conduit, a lesser included, through its Spellbook (#358, 0.2.8325)
+  - closes every creation gate it owns before a root's teardown tears anything down - its own, its lessers' and its Book's indexes' (_close_gates_for_teardown -> CreationGateController.close_for_teardown): a meld that arrives afterwards at a lesser, or through a borrower at one of the indexes, is refused, and the melds already inside get up to one second (_TEARDOWN_DRAIN_SECONDS); gates still held are logged at WARNING and the teardown goes on (C10 of #209, 0.2.8331)
 - owns_state: `_meld`, `_creations`, `_conduit_ward`, `_creation_gate`, `_spellspace_stack`, `_spellspace_pool`, `_conduit_pool`, `_transaction_identity`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `add_index_to_contract`, `add_spell_to_contract`, `add_spell_to_contract_with_dependencies`, `add_spells_to_contract`, `add_to_spell_index`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `check_spell_id`, `cleanup` (+69 more)
@@ -6345,7 +6346,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/scan.py
 
-- source_sha256: `795e22c592a4b22fe51a6976181f5c0131fd248f7484d0388c473c40698895eb`
+- source_sha256: `24eb31d45c599b5b26af6933e3e2239dd38df2936f0ba854e0c72cac2adb0519`
 - nodes: 3
 
 ### Nodes
@@ -16039,7 +16040,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `b15f89351627dc33329a6f408300135db80ef81ae01dd43f079347fbc977d849`
+- source_sha256: `f23ef5f74c456476a5a15b169bbe3bb3ee694f29957b93881bee8fa77392f284`
 - nodes: 2
 
 ### Nodes
@@ -16106,6 +16107,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - refuses a second registration of one object with SpellIdCollisionError (a RuntimeError carrying spell_id, its message unchanged) through one private test, _spell_id_registered - a version of the Book, active or parked, or the frame's registry under the spell-id regime - which registered_spell_id also reads, so the public question (the spell_id bind would collide on, or None) and the refusal agree when they read; the lookup takes no lock and registers nothing (#356, 0.2.8324)
   - binds an object unless it is registered where bind would refuse it, in one step against every bind of the Book (ensure_bound: the posture refused first, a hit answered at once from the guard's test on the id Bind.spell_id_for gives, a miss tested again and bound inside one bind window; returns (spell_id, bound)), asks the same question as a bool (check_if_bound) and reads the Aether's spell-id regime through (process_wide_unique_spell_ids) (#358, 0.2.8325); a race lost to another Book's claim answers found (0.2.8327)
   - claims each spell_id it binds in its uniqueness scope's SpellIdRegistry at the duplicate guard of bind and bind_inactive, before conjure too (_claim_spell_id_or_refuse: another holder refuses the bind with SpellIdCollisionError), gives back the claim of a bind that failed before the id joined _spell_ids (_release_claim_not_yet_owned) and releases every id it drops - _unregister_owned_spell_id, the parked disposal, _refresh_local_spell_ids, its teardown - so the registry names it exactly for its _spell_ids; conjure runs no duplicate preflight (#361, 0.2.8327)
+  - releases the creation gate of every index its teardown ends - each active index after its lineage unregistration, each parked-only index before its cleanup (_release_index_gate_for_teardown -> _release_unwound_gate, best-effort and logged) - and names its own versions' indexes, contracted copies excluded, for the root's teardown to close first (_own_spell_index_ids) (C10 of #209, 0.2.8331)
 - owns_state: `_bind`, `_spells`, `_spells_by_id`, `_lookup_spells`, `_contracted_spells`, `_configuration`, `_conduit`, `_pending_late_bind_spell_ids`, `_pending_inactive_spells`, `_pending_composed_pool_ids`, `_pending_registered_slot_keys`, `_spell_indexes_by_id`, `_spell_id_registry`
 - phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells` (+20 more)
@@ -28300,7 +28302,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/synchronization/creation_gate.py
 
-- source_sha256: `13ff35d36ae3df3aa0a296a4c052f3ac868d50cc4338c3acf6e59290a3512b12`
+- source_sha256: `1077852fb12bd122bdaaaa1109cad90dc4eac8fd0e82313a66cad8e49cc5a2c1`
 - nodes: 2
 
 ### Nodes
@@ -28327,9 +28329,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - blocks or releases entry to guarded creation paths
   - tracks in-flight tickets and supports terminal drain waits
+  - closes terminally without waiting (close_terminally), so a root's teardown closes all its gates before one wait; a caller parked at the close wakes refused, and later admissions are refused at once (0.2.8331)
 - owns_state: `enabled`, `_event`, `_tickets`, `_closed`
 - phases: `runtime`, `cleanup`
-- public methods: `active_ticket_count`, `admit_ticket`, `cleanup`, `close`, `close_and_drain`, `close_and_wait_until_free`, `has_active_tickets`, `is_closed`, `open`, `register_ticket`, `unregister_ticket`, `wait`
+- public methods: `active_ticket_count`, `admit_ticket`, `cleanup`, `close`, `close_and_drain`, `close_and_wait_until_free`, `close_terminally`, `has_active_tickets`, `is_closed`, `open`, `register_ticket`, `unregister_ticket` (+1 more)
 
 ### Edges out
 
@@ -28354,7 +28357,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/synchronization/creation_gate_controller.py
 
-- source_sha256: `d6e2756e39af1f63bf7206c54bbca536f2413742e434f0fbae38461234287208`
+- source_sha256: `d53db1c6d1e8a0d28e0b260d67ce8b9b56e6bd7c3be24bb04fa600dec9afea04`
 - nodes: 2
 
 ### Nodes
@@ -28375,15 +28378,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CreationGateController` (class)
 
 - id: `melder.utilities.synchronization.creation_gate_controller.CreationGateController`
-- defined at: `src/melder/utilities/synchronization/creation_gate_controller.py:7`
+- defined at: `src/melder/utilities/synchronization/creation_gate_controller.py:8`
 - extends: `Cleanable`
 - role: Registry and control plane for CreationGate instances.
 - responsibilities:
   - indexes conduit-scope and spell-lineage gates
   - fan-outs enable, disable, and drain operations across both registries
+  - closes one root's lineage gates and the index gates it is given terminally, then waits once under one deadline and returns the gates still held, raising nothing for them and unregistering nothing (close_for_teardown, for a root's teardown; 0.2.8331)
 - owns_state: `_conduit_creation_gates`, `_conduit_creation_gates_by_root`, `_spell_lineage_creation_gates`
 - phases: `runtime`, `cleanup`
-- public methods: `cleanup`, `close_and_drain_conduit_lineage`, `close_and_wait_until_conduit_free`, `close_and_wait_until_conduit_lineage_free`, `close_and_wait_until_spell_index_free`, `count_active_threads_conduits`, `count_active_threads_for_conduit`, `count_active_threads_for_conduit_lineage`, `count_active_threads_for_spell_index`, `count_active_threads_spell_indexes`, `count_active_threads_total`, `create_conduit_gate` (+15 more)
+- public methods: `cleanup`, `close_and_drain_conduit_lineage`, `close_and_wait_until_conduit_free`, `close_and_wait_until_conduit_lineage_free`, `close_and_wait_until_spell_index_free`, `close_for_teardown`, `count_active_threads_conduits`, `count_active_threads_for_conduit`, `count_active_threads_for_conduit_lineage`, `count_active_threads_for_spell_index`, `count_active_threads_spell_indexes`, `count_active_threads_total` (+16 more)
 
 ### Edges out
 

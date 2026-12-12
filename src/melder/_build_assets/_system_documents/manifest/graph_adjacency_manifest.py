@@ -13,7 +13,7 @@ Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
-BUILT_FOR_VERSION = "0.2.8330"
+BUILT_FOR_VERSION = "0.2.8331"
 NODE_COUNT = 1246
 EDGE_COUNT = 1455
 WHY_COUNT = 991
@@ -1250,7 +1250,7 @@ NODES = {
     'melder.utilities.synchronization.creation_gate': ('src/melder/utilities/synchronization/creation_gate.py', 'creation_gate', 'module', 1, False),
     'melder.utilities.synchronization.creation_gate.CreationGate': ('src/melder/utilities/synchronization/creation_gate.py', 'CreationGate', 'class', 9, False),
     'melder.utilities.synchronization.creation_gate_controller': ('src/melder/utilities/synchronization/creation_gate_controller.py', 'creation_gate_controller', 'module', 1, False),
-    'melder.utilities.synchronization.creation_gate_controller.CreationGateController': ('src/melder/utilities/synchronization/creation_gate_controller.py', 'CreationGateController', 'class', 7, False),
+    'melder.utilities.synchronization.creation_gate_controller.CreationGateController': ('src/melder/utilities/synchronization/creation_gate_controller.py', 'CreationGateController', 'class', 8, False),
     'melder.utilities.synchronization.fast_switch': ('src/melder/utilities/synchronization/fast_switch.py', 'fast_switch', 'module', 1, False),
     'melder.utilities.synchronization.fast_switch.FastSwitch': ('src/melder/utilities/synchronization/fast_switch.py', 'FastSwitch', 'class', 9, False),
     'melder.utilities.synchronization.load_gate': ('src/melder/utilities/synchronization/load_gate.py', 'load_gate', 'module', 1, False),

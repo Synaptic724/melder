@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-12T10:18:05Z
+- Updated: 2026-12-12T12:36:52Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -937,11 +937,11 @@ Responsibilities:
   `mediator.start_transaction(...)` itself and calling in here inside the
   held window.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:4219, 4367 (`_notch_spell` -> `_apply_notch`)
-  - src/melder/aether/spellbook/spellbook.py:5006, 5044 (`_add_to_spell_index` -> `_apply_add_to_index`)
-  - src/melder/aether/spellbook/spellbook.py:5273, 5307 (`_remove_from_spell_index` -> `_apply_remove_from_index`)
-  - src/melder/aether/spellbook/spellbook.py:4298-4300 (states the Conduit admits it)
-  - src/melder/aether/conduit/conduit.py:6117, 6496, 6603 (notch/add/remove
+  - src/melder/aether/spellbook/spellbook.py:4295, 4443 (`_notch_spell` -> `_apply_notch`)
+  - src/melder/aether/spellbook/spellbook.py:5082, 5120 (`_add_to_spell_index` -> `_apply_add_to_index`)
+  - src/melder/aether/spellbook/spellbook.py:5349, 5383 (`_remove_from_spell_index` -> `_apply_remove_from_index`)
+  - src/melder/aether/spellbook/spellbook.py:4374-4376 (states the Conduit admits it)
+  - src/melder/aether/conduit/conduit.py:6182, 6561, 6668 (notch/add/remove
     acquire `_get_required_transaction_mediator()`; remeasured 2026-12-06 at 0.2.8322)
 - Run phase pipelines before conjure.
 - Conjure exactly one Conduit per Spellbook instance.
@@ -1000,8 +1000,9 @@ Owned State:
 Lifecycle/Cleanup:
 - `SpellbookConfiguration` is validated/frozen before conjure.
 - Cleanup is idempotent, unregisters local lineages from SpellSystemStates, cleans its spells - the parked
-  versions and the indexes only they hold included since 0.2.8260 - and clears configuration, validators, and
-  logger. EVIDENCE: src/melder/aether/spellbook/spellbook.py:_cleanup_spells
+  versions and the indexes only they hold included since 0.2.8260 - releases the creation gate of every index it
+  ends since 0.2.8331 (C10 of GitHub #209), and clears configuration, validators, and logger. EVIDENCE:
+  src/melder/aether/spellbook/spellbook.py:_cleanup_spells
 - The bind window's bookkeeping is reset when a window opens (`_prepare_bind_transaction_state`), cleared when it
   ends (`_clear_bind_transaction_state`, from `_end_bind_window`) and deleted at cleanup.
 
@@ -1037,8 +1038,8 @@ Concurrency/Threading:
     caller that takes the run lock and then reaches a `_lock`-guarded Spellbook
     method would introduce the inversion silently.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:9727-9748 (`_run_structural_phases`; the caller-held-lock
-    precondition is stated at :9472; remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/spellbook/spellbook.py:9502-9523 (`_run_structural_phases`; the caller-held-lock
+    precondition is stated at :9513; remeasured 2026-12-12 at 0.2.8331)
   - src/melder/aether/spellbook/spellbook_creation_system.py:2158 (the only
     `_phase_run_lock` acquisition, reached from that path)
 - `_run_structural_phases` documents a CALLER-HELD precondition rather than
@@ -1049,7 +1050,7 @@ Concurrency/Threading:
   - src/melder/aether/spellbook/spellbook.py:315 (`_phase_run_lock` created)
   - src/melder/aether/spellbook/spellbook_creation_system.py:2130-2158
     (`_run_scheduler_with_phases` - the only acquisition, with its rationale)
-  - src/melder/aether/spellbook/spellbook.py:1231-1241 (the cache-emit flag re-checked and cleared under `_lock`,
+  - src/melder/aether/spellbook/spellbook.py:1307-1317 (the cache-emit flag re-checked and cleared under `_lock`,
     and set again under it when the save raises; remeasured 2026-11-30 at 0.2.8318)
 - `find_spell_by_spell_id` (`find_spell_by_id` until 0.2.8253) is lock-free on purpose (0.2.8229): it reads
   `_spells_by_id`, then `_inactive_spells` (until 0.2.8253 a parked hit also read
@@ -1211,6 +1212,21 @@ Invariants/Guarantees:
   no new lock-order edge.
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._cleanup_spells`, `Spellbook._cleanup_components`,
   `Spellbook._dispose_spell` and `src/melder/aether/spellbook/spell.py:Spell.cleanup`.
+- A Book's teardown ends its indexes' creation gates (0.2.8331, C10 of GitHub #209; patch
+  root_teardown_index_gates_2026_12_12): `_cleanup_spells` reads the frame's controller through the Book's root
+  conduit (none for an unconjured Book, which registered no gate) and, for every index it ends - each active index
+  after its SpellSystemStates unregistration, each parked-only index before its cleanup - runs
+  `_release_index_gate_for_teardown`, which calls `_release_unwound_gate` (unregister the gate from the controller,
+  then clean it; a no-op when none is registered, as in an automatic world) and logs a failure at ERROR. The root's
+  teardown has already closed those gates and given the melds inside up to one second (Conduit Runtime), reading
+  the ids through `_own_spell_index_ids`: the indexes of `_spells` and of every parked version, under the Book lock.
+  Contracted copies are not the Book's, so a borrower's teardown leaves a lender's gates open. Until 0.2.8331 the
+  gates stayed registered with the frame's controller until the frame ended, one per index of every torn-down root.
+  Locks: under the Book lock; the controller's registry takes no lock and a gate only its own; no new lock-order
+  edge.
+  EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._cleanup_spells`,
+  `Spellbook._release_index_gate_for_teardown`, `Spellbook._release_unwound_gate` and
+  `Spellbook._own_spell_index_ids`.
 - An index keeps an active version while it holds parked ones (0.2.8256; the owner's choice of the refusal,
   2026-10-18): `cleanup_spell`, `cleanup_and_remove_spell` and a direct `Spell.cleanup()` refuse its active
   member with nothing changed, each message naming the remedies - notch the index to a parked version,
@@ -1340,10 +1356,10 @@ Failure Modes:
   separating a spell that is the SOLE member of its source index (use
   `cleanup_spell` to dispose it instead).
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:4367-4584 (`_apply_notch`)
-  - src/melder/aether/spellbook/spellbook.py:4586-4668 (`_refuse_unparked_incoming`)
-  - src/melder/aether/spellbook/spellbook.py:5044-5161 (`_apply_add_to_index`)
-  - src/melder/aether/spellbook/spellbook.py:5307-5436 (`_apply_remove_from_index`)
+  - src/melder/aether/spellbook/spellbook.py:4443-4660 (`_apply_notch`)
+  - src/melder/aether/spellbook/spellbook.py:4662-4744 (`_refuse_unparked_incoming`)
+  - src/melder/aether/spellbook/spellbook.py:5120-5237 (`_apply_add_to_index`)
+  - src/melder/aether/spellbook/spellbook.py:5383-5512 (`_apply_remove_from_index`)
 - A late bind whose Phases 1-4 fail (0.2.8328, #362) raises SpellbookValidationError from the call that bound it,
   its first line "'<Name>' (spell_id <id>) is bound but broken: its structural check failed after its bind committed
   and nothing was undone, so its melds raise this error. Fix the cause the report below names, or dispose it with
@@ -1362,7 +1378,7 @@ Observability:
   There is no info/debug narration of the happy path; absence of log output is
   the normal state, not a sign that nothing ran.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:8128-8133 (`Spellbook._initialize_configuration`, the
+  - src/melder/aether/spellbook/spellbook.py:8207-8212 (`Spellbook._initialize_configuration`, the
     configuration-mismatch branch; remeasured 2026-12-06 at 0.2.8322)
 
 Extension Points:
@@ -1708,7 +1724,7 @@ Outputs:
   EVIDENCE:
   - src/melder/aether/spellbook/bind/bind.py:483-645 (`bind`, decorator,
     `_bind_logic -> Spell`; remeasured 2026-12-06 at 0.2.8322)
-  - src/melder/aether/spellbook/spellbook.py:7371-7392 (`Spellbook.bind
+  - src/melder/aether/spellbook/spellbook.py:7450-7471 (`Spellbook.bind
     -> str`; remeasured 2026-12-06 at 0.2.8322)
   - src/melder/aether/spellbook/bind/bind.py:66-110 (`assert_allowed`)
 
@@ -4499,11 +4515,13 @@ attached for retry. Permanent teardown (`_permanent_cleanup`) collects the dispo
 / `_cleanup_normal_conduit` return - ward, SpellSpaces (`_cleanup_spellspaces`), own store and, for a root, the
 cluster facade - keeps logging every other step error, and raises them after hooks, logger and field deletes. A
 root's teardown first leaves its cluster (`_leave_cluster_for_teardown`, 0.2.8236; Subcomponent: ConduitCluster
-Auto-Sharing). `enter_spellspace` pushes onto the owned thread stack inline. `Cleanable.using_cleanup()`, the
+Auto-Sharing), then closes every creation gate it owns - its own, its lessers' and its Book's indexes' - and gives
+the melds already inside up to one second (`_close_gates_for_teardown`, 0.2.8331, C10 of GitHub #209).
+`enter_spellspace` pushes onto the owned thread stack inline. `Cleanable.using_cleanup()`, the
 dispose helper every Cleanable carries, lets the cleanup error propagate.
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.__exit__`, `Conduit.enter_lesser_conduit`,
 `Conduit._prepare_for_pool`, `Conduit._cleanup_spellspaces_for_pool`, `Conduit._permanent_cleanup`,
-`Conduit.enter_spellspace`, `Conduit._leave_cluster_for_teardown` and
+`Conduit.enter_spellspace`, `Conduit._leave_cluster_for_teardown`, `Conduit._close_gates_for_teardown` and
 `src/melder/utilities/general_base/cleanable.py:Cleanable._CleanupContext.__exit__`.
 
 A lesser torn down for good leaves its parent's registry (2026-12-06, 0.2.8319; GitHub #354; patch
@@ -4640,7 +4658,8 @@ Owned State:
 
 Lifecycle/Cleanup:
 - Root cleanup (and a lesser's permanent cleanup) fires hooks, tears down Meld, ConduitWard, SpellSpaces
-  and Creations, then the logger, and raises the collected disposal failures last (0.2.8203). A lesser's
+  and Creations, then the logger, and raises the collected disposal failures last (0.2.8203). A root first
+  closes every creation gate it owns and gives the melds inside up to one second (0.2.8331). A lesser's
   soft cleanup is its pool return: descendants, SpellSpaces, own store, retirement or detach, hooks, pool,
   then its disposal failures. `with conduit:` runs that cleanup at block exit.
 - Upgrade retains Creations, detaches the former parent reciprocally and replaces Book/Meld/Space
@@ -4651,6 +4670,9 @@ Concurrency/Threading:
 - `with conduit:` takes no lock (0.2.8203); `cleanup()` holds the conduit lock for the pool return or teardown.
 - `CreationGate` uses an internal RLock and Event to block/unblock meld calls
   and a per-gate ticket deque for active meld tracking and close-and-drain.
+- A root's teardown closes its gates terminally - its lineage's and its Book's indexes' - before it waits on any,
+  then waits under one deadline of one second while it holds the conduit lock, which no meld takes
+  (`_close_gates_for_teardown` -> `CreationGateController.close_for_teardown`; 0.2.8331, C10 of GitHub #209).
 - `get_spell_permissions` takes no conduit lock and resolves through `Spellbook.find_spell_by_spell_id` (0.2.8230;
   `find_spell_by_id` until 0.2.8253, exact since then); it used
   to walk the Book's live index map under the conduit lock, which a bind or removal on another thread could resize
@@ -4690,15 +4712,20 @@ Invariants/Guarantees:
 - Soft cleanup of a pooled lesser is a no-op, so no two acquisitions receive one shell (0.2.8203).
 - A disposal failure never stops a pool return or a teardown: the scope finishes, then the failures
   are raised (0.2.8203).
+- After a root's teardown no gate of its Book's indexes stays registered with the frame's controller, and a
+  borrower's teardown never closes or releases a lender's gate (0.2.8331, C10 of GitHub #209).
 
 Failure Modes:
 - RuntimeError for invalid policies, missing root conduits, or illegal operations.
+- RuntimeError "CreationGate is closed." for a meld that reaches a gate of a root being torn down - at a lesser, or
+  at one of its Book's indexes through a borrower - after the teardown closed it; a meld still inside after one
+  second is logged at WARNING and fails when it leaves (0.2.8331, C10 of GitHub #209).
 - RuntimeError if `upgrade_to_normal` is called in non-dynamic mode or on a non-lesser conduit.
 - RuntimeError if `link`/`sever_link` is called in non-dynamic mode.
 - TypeError if `link` target is not a `Conduit`. This is a CONCRETE isinstance
   check, not a structural one: a conduit-shaped object that is not a `Conduit`
   subclass is rejected with "Expected Conduit-compatible object, got {type}".
-  EVIDENCE: src/melder/aether/conduit/conduit.py:5950-5952 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit.py:6015-6017 (remeasured 2026-12-06 at 0.2.8322).
 - RuntimeError if `link` target lacks a valid creation context.
 - RuntimeError if `transfer_spell_ownership` is called in non-dynamic mode.
 - RuntimeError "Cannot transfer spell ownership across different AethericFrames: <source> != <target>. ..." from
@@ -7071,8 +7098,8 @@ Concurrency/Threading:
   is invisible from the layering diagram - only the call chain shows it.
   EVIDENCE:
   - src/melder/aether/aetheric_frame/dev_ops/dev_ops_manager.py:447-452 (lock held across the call)
-  - src/melder/utilities/synchronization/creation_gate_controller.py:634-670
-  - src/melder/utilities/synchronization/creation_gate.py:529-538 (the poll loop)
+  - src/melder/utilities/synchronization/creation_gate_controller.py:638-674
+  - src/melder/utilities/synchronization/creation_gate.py:569-578 (the poll loop)
 
 Invariants/Guarantees:
 - Registering a lineage marks it dirty.
@@ -8482,15 +8509,15 @@ Purpose:
 Contract/Interface:
 - `Conduit.notch_spell(spell_index=, spell_id= | spell=)` resolves and checks its target
   (`_resolve_notch_target`, `_owned_notch_target`: owned by the Book, a member of the index passed; 0.2.8249),
-  opens the `notch` transaction at `src/melder/aether/conduit/conduit.py:6150`, checks the target again inside
+  opens the `notch` transaction at `src/melder/aether/conduit/conduit.py:6215`, checks the target again inside
   the window, then calls `Spellbook._notch_spell(...)`, which delegates the member-store switch to the seam
   `_apply_notch(...)`.
 - `Conduit.add_to_spell_index(spell_id= | spell=, target_index=)` resolves a spell_id to the spell the Book owns
   (`_resolve_spell_to_move`; 0.2.8249), opens `add_to_index` at
-  `src/melder/aether/conduit/conduit.py:6516`, then calls `Spellbook._add_to_spell_index(...)`, which
+  `src/melder/aether/conduit/conduit.py:6581`, then calls `Spellbook._add_to_spell_index(...)`, which
   delegates the move-in to `_apply_add_to_index(...)`.
 - `Conduit.remove_from_spell_index(spell_id= | spell=, source_index=)` resolves it the same way, opens
-  `remove_from_index` at `src/melder/aether/conduit/conduit.py:6614`, then calls
+  `remove_from_index` at `src/melder/aether/conduit/conduit.py:6679`, then calls
   `Spellbook._remove_from_spell_index(...)`, which delegates the split to
   `_apply_remove_from_index(...)`.
   THE SPLIT OF OWNERSHIP IS THE POINT: the Conduit admits the transaction
@@ -8500,15 +8527,15 @@ Contract/Interface:
   THE ADD AND REMOVE DOCSTRINGS WERE WRONG UNTIL 0.2.8249. Both said "Delegates to
   the owning Spellbook, WHICH ADMITS the [...] change-control transaction", while
   both methods call `mediator.start_transaction(...)` a few lines further down;
-  `src/melder/aether/spellbook/spellbook.py:4298-4300` states it correctly.
+  `src/melder/aether/spellbook/spellbook.py:4374-4376` states it correctly.
   `notch_spell`'s docstring said the same. Since 0.2.8249 all three say the conduit
   admits the transaction (raised on TASK-2026-08-02-stale-source-docstrings).
   EVIDENCE:
-  - src/melder/aether/conduit/conduit.py:6001, 6418, 6539 (public verbs; the conduit.py numbers in this
+  - src/melder/aether/conduit/conduit.py:6066, 6483, 6604 (public verbs; the conduit.py numbers in this
     entry remeasured 2026-12-06 at 0.2.8322)
-  - src/melder/aether/conduit/conduit.py:6198, 6237, 6292, 6343, 6379 (`_resolve_notch_target`,
+  - src/melder/aether/conduit/conduit.py:6263, 6302, 6357, 6408, 6444 (`_resolve_notch_target`,
     `_owned_notch_target`, `_check_spell_argument`, `_owned_spell_by_id`, `_resolve_spell_to_move`)
-  - src/melder/aether/spellbook/spellbook.py:4367, 5044, 5307 (applied seams)
+  - src/melder/aether/spellbook/spellbook.py:4443, 5120, 5383 (applied seams)
 Data Structures:
 - Transaction metadata carrying spellbook/conduit ids, binding key, member id,
   and source/target SpellIndex ids.
@@ -10937,6 +10964,29 @@ EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.cleanup_spell`,
 `Spellbook._refuse_spell_cleanup_where_bind_is_refused` and
 `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._emit_spell_disposed`.
 
+### Flow: Root Conduit.cleanup -> Gates Closed and Drained -> Book Releases Index Gates
+1. `Conduit.cleanup()` on a root: under the conduit lock, `_permanent_cleanup()` sets `_cleaned` (from then on a
+   meld through the root raises at `Conduit.meld`'s first check) and runs `_cleanup_normal_conduit()`.
+2. `_leave_cluster_for_teardown()`, then `_remove_conduit_record_from_nexus()`.
+3. `_close_gates_for_teardown()` (0.2.8331, C10 of GitHub #209): `Spellbook._own_spell_index_ids()` under the Book
+   lock (skipped for a cleaned Book) -> `CreationGateController.close_for_teardown(root_id, index_ids,
+   timeout=1.0)`: `get_conduit_lineage_gates(root_id)` plus the registered gate of each index id ->
+   `CreationGate.close_terminally()` on every one -> `has_active_tickets()` polled every 5 ms until none is held or
+   one second has passed -> the held gates as `{"conduit:<id>" | "spell_index:<id>": count}`; a non-empty result is
+   logged at WARNING and an exception at ERROR, and the teardown goes on.
+4. Step 1 unregisters and cleans the root's own conduit gate; the cluster facade, Meld, ward (lessers), SpellSpaces,
+   stores, frame removal and resolution state follow as before.
+5. Step 5, `Spellbook.cleanup()` -> `_cleanup_components()` -> `_cleanup_spells()` under the Book lock: for each
+   active index `SpellSystemStates.unregister_index`, then `_release_index_gate_for_teardown(controller, index_id)`
+   -> `_release_unwound_gate` (unregister, clean), then the spell and the index; for each parked-only index the
+   same release before `parked_index.cleanup()`.
+EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.cleanup`, `Conduit._permanent_cleanup`,
+`Conduit._cleanup_normal_conduit`, `Conduit._close_gates_for_teardown`,
+`src/melder/utilities/synchronization/creation_gate_controller.py:CreationGateController.close_for_teardown`,
+`src/melder/utilities/synchronization/creation_gate.py:CreationGate.close_terminally` and
+`src/melder/aether/spellbook/spellbook.py:Spellbook._own_spell_index_ids`, `Spellbook._cleanup_spells`,
+`Spellbook._release_index_gate_for_teardown`.
+
 ### Flow: SpellSpace Scoped Meld
 1. `conduit.enter_spellspace()` -> `SpellSpacePool.acquire_untracked()` (clears `_released`) -> push on the
    calling thread's stack (inline) -> returns the space.
@@ -11111,9 +11161,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-12-06T12:28:20Z
 - path: `src/melder/aether/spellbook/spellbook.py`
   start_line: 1
-  end_line: 9629
-  loc: 9629
-  verified_at: 2026-12-10T01:39:36Z
+  end_line: 9708
+  loc: 9708
+  verified_at: 2026-12-12T12:36:52Z
 - path: `src/melder/aether/spellbook/spellbook_creation_system.py`
   start_line: 1
   end_line: 3552
@@ -11495,19 +11545,19 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-11-01T23:32:00Z
 - path: `src/melder/aether/conduit/conduit.py`
   start_line: 1
-  end_line: 8372
-  loc: 8372
-  verified_at: 2026-12-06T15:01:03Z
+  end_line: 8437
+  loc: 8437
+  verified_at: 2026-12-12T12:36:52Z
 - path: `src/melder/utilities/synchronization/creation_gate.py`
   start_line: 1
-  end_line: 603
-  loc: 603
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 643
+  loc: 643
+  verified_at: 2026-12-12T12:36:52Z
 - path: `src/melder/utilities/synchronization/creation_gate_controller.py`
   start_line: 1
-  end_line: 1111
-  loc: 1111
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 1185
+  loc: 1185
+  verified_at: 2026-12-12T12:36:52Z
 - path: `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
   start_line: 1
   end_line: 4098
@@ -13764,7 +13814,7 @@ payloads are byte-compatible supersets (the "admission" key is additive).
 - Restore: crystal_loader_system/graft_runner.py - GraftRunner
   (single-use, Cleanable): RecordVersion gate + graft_kind refusal ->
   unconjured-host refusal (public `Spellbook.conduit` accessor,
-  `src/melder/aether/spellbook/spellbook.py:9010`, remeasured 2026-12-06) -> per-member overlap rule via
+  `src/melder/aether/spellbook/spellbook.py:9089`, remeasured 2026-12-06) -> per-member overlap rule via
   `host_frame.find_index_for_spell`
   (`src/melder/aether/aetheric_frame/aetheric_frame.py:920`; resident member
   REFUSES by default;
@@ -14315,7 +14365,7 @@ Companion documents:
   component and code-description patches are inputs to this document while a lane is open.
 
 ## Context / Handoff Summary
-This document maps Melder's components as of 0.2.8330. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
+This document maps Melder's components as of 0.2.8331. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
 each recording what one landing changed here - was removed on 2026-12-11 (GitHub #370) with the fixed items of
 Unknowns; no component contract changed. Git keeps them: commit c8034ebbc holds this document before that trim, and
 commit 9f240166f before the trim of 2026-10-24 (982698ecc), which had removed the entries for 0.2.8227 and earlier;

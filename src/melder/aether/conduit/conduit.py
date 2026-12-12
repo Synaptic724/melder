@@ -197,6 +197,10 @@ class Conduit(Cleanable):
         "_mutation_research",
     ]
     _DEFAULT_ROOT_CONDUIT_NAME: ClassVar[str] = "default"
+    # The longest a root's teardown waits for the melds already inside its gates (the owner's decision of
+    # 2026-12-12; C10 of GitHub #209, 0.2.8331). A meld normally leaves in microseconds; one still inside after this
+    # is logged and the teardown goes on.
+    _TEARDOWN_DRAIN_SECONDS: ClassVar[float] = 1.0
     def __init__(
             self,
             spellbook: Spellbook,
@@ -583,6 +587,10 @@ class Conduit(Cleanable):
               nothing, so a second cleanup never pools the shell twice.
             - Permanent teardown fires `on_conduit_cleanup_start` and
               `on_conduit_cleanup_complete`. Soft return preserves the shell.
+            - A root's permanent teardown refuses new melds at every gate it owns
+              and waits up to one second for the melds already inside before it
+              tears anything down; a meld still inside after that fails loudly
+              when it leaves (0.2.8331, C10 of GitHub #209).
             - Dispatches to the lesser- or normal-conduit cleanup path based on the
               current conduit state.
             - Tears down logger state last, after the rest of the runtime surface has
@@ -1031,6 +1039,56 @@ class Conduit(Cleanable):
                     exc_info=True,
                 )
 
+    def _close_gates_for_teardown(self) -> None:
+        """
+        Internal
+
+        Close every creation gate this root owns and give the melds already inside them up to one second to finish
+        (C10 of GitHub #209; the owner's decisions of 2026-12-12; 0.2.8331).
+
+        Contract:
+            - The first teardown step after the root leaves its cluster and its Nexus record, before anything is
+              cleaned. The gates closed are this root's own, its lessers' (the conduit lineage) and those of the
+              indexes its own Book holds (`Spellbook._own_spell_index_ids`) - never a lender's index gate, which a
+              borrower's melds share with the lender.
+            - The close is terminal (`CreationGateController.close_for_teardown`): from then on a meld arriving
+              through a lesser, or through another Book that borrows one of these indexes, raises RuntimeError
+              ("CreationGate is closed."); a meld arriving through this root is already refused by its cleaned flag.
+            - It waits at most `_TEARDOWN_DRAIN_SECONDS` (one second) for the melds already inside. A meld that
+              outstays it is logged at WARNING with the gates it still holds, and the teardown goes on; that meld
+              fails loudly when it leaves, as a meld racing a teardown always has.
+            - A teardown started from inside a meld of this root waits the whole second on its own ticket - a gate
+              counts tickets without knowing their threads - and then goes on.
+            - Best effort, like every teardown step: an error is logged at ERROR and the teardown continues. A Book
+              an out-of-order teardown already cleaned has no index gates left to close.
+
+        Returns:
+            None.
+
+        Threading:
+            Runs under this conduit's lock (`cleanup`). It takes the Book lock to read the index ids, the order step
+            5 already takes; the wait holds no Melder lock but this one, which no meld takes.
+        """
+        index_ids: tuple[str, ...] = ()
+        try:
+            if self._spellbook is not None and not self._spellbook.cleaned:
+                index_ids = self._spellbook._own_spell_index_ids()
+            held = self._creation_gate_controller.close_for_teardown(
+                self._id,
+                index_ids,
+                timeout=Conduit._TEARDOWN_DRAIN_SECONDS,
+            )
+        except Exception:
+            self._logger.error(
+                "Error closing the creation gates for teardown", "_close_gates_for_teardown", exc_info=True
+            )
+            return
+        if held:
+            self._logger.warning(
+                f"Root teardown went ahead after {Conduit._TEARDOWN_DRAIN_SECONDS} s with melds still inside: {held}",
+                "_close_gates_for_teardown",
+            )
+
     def _cleanup_normal_conduit(self) -> List[Exception]:
         """
         Internal
@@ -1041,6 +1099,10 @@ class Conduit(Cleanable):
             - First leaves its cluster (`_leave_cluster_for_teardown`), while this
               root is registered, its creation gate is live and its cluster facade
               is not cleaned, so no cluster keeps a torn-down root (0.2.8236).
+            - Then closes every creation gate it owns - its own, its lessers', its
+              Book's indexes' - and waits up to one second for the melds already
+              inside (`_close_gates_for_teardown`; C10 of GitHub #209, 0.2.8331);
+              its Book's teardown later releases the index gates.
             - The cluster facade, the ward (lesser lineage), the SpellSpaces and the
               own store raise their disposal failures only after finishing; those
               groups are collected and returned, other step errors stay logged, and
@@ -1053,6 +1115,9 @@ class Conduit(Cleanable):
         # 0) Leave the cluster first; failures are logged and teardown keeps going.
         self._leave_cluster_for_teardown()
         self._remove_conduit_record_from_nexus()
+        # 0.5) Close every gate this root owns - its own, its lessers', its Book's indexes' - so an arriving meld is
+        # refused, and give the melds already inside up to one second to finish (C10 of GitHub #209, 0.2.8331).
+        self._close_gates_for_teardown()
         # 1) Meld runtime (stop new object creation paths)
         if self._creation_gate_controller is not None:
             try:

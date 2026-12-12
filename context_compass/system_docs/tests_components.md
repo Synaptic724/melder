@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-10T01:39:36Z
+- Updated: 2026-12-12T12:36:52Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -2051,6 +2051,12 @@ Protects:
 - the duplicate spell-ID guard's typed error (0.2.8324, GitHub #356; `test_spell_id_collision_error.py`, 5 tests): a
   `RuntimeError` subclass carrying the colliding `spell_id`; `already_registered` writes the guard's text through
   0.2.8323 byte for byte; construction is keyword-only; the package root exports it and `__all__` lists it
+- a root teardown's gate primitives (0.2.8331, C10 of GitHub #209; written failing first): in
+  `test_creation_gate.py`, `close_terminally` refuses a new admission at once, without waiting, and keeps the tickets
+  already held, and it wakes a parked admission with the refusal; in `test_creation_gate_controller.py`,
+  `close_for_teardown` closes the lineage's gates and the named index gates only, skips an unknown id, waits for
+  work already inside, returns what is still inside at its deadline without raising, and refuses after the
+  controller's cleanup
 Key Files (C1):
 - `tests/unit/melder/utilities/synchronization/test_creation_gate.py`
 - `tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py`
@@ -2360,6 +2366,13 @@ Protects:
   (since 0.2.8327, GitHub #361; until then at its conjure), per-frame ids give each frame its own singleton, one frame
   binds, conjures and melds as before, and of eight Books racing to bind one class on frames of their own exactly one
   registers - a strict xfail pinning the racing conjures until 0.2.8327
+- a root's teardown and its creation gates (0.2.8331, C10 of GitHub #209;
+  `test_conduit_component_root_teardown_gates.py`, 6 tests, each in a fresh Aether; written failing first on
+  0.2.8330): after a root's teardown no gate of its Book's indexes stays registered and each is cleaned, the gate of
+  an index only a parked version holds included; a borrower's teardown leaves the lender's index gate registered,
+  open and meldable; a meld already inside finishes before the teardown ends; a lesser's meld during the wait is
+  refused with RuntimeError "CreationGate is closed."; and a meld held past the deadline lets the teardown go ahead
+  after about one second, then raises
 Key Files (C1):
 - `tests/component/melder/aether/test_frame_descriptor_manager_component.py`
 - `tests/component/melder/aether/test_frame_acl_component.py`
@@ -2396,6 +2409,7 @@ Key Files (C1):
 - `tests/component/melder/aether/conduit/test_conduit_component_managed_elastic_retention.py` (#351, 2026-12-06)
 - `tests/component/melder/aether/conduit/test_conduit_component_ensure_bound_facade.py` (#358, 0.2.8325)
 - `tests/component/melder/aether/test_aether_component_process_wide_spell_id_regime.py` (bind-time refusal, 0.2.8327)
+- `tests/component/melder/aether/conduit/test_conduit_component_root_teardown_gates.py` (C10 of #209, 0.2.8331)
 
 ### Subcomponent: Crystallizer Component Cluster
 Parent Component: Component Test Suite
@@ -4183,9 +4197,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/spellbook/test_spellbook.py`
   start_line: 1
-  end_line: 5665
-  loc: 5665
-  verified_at: 2026-11-23T10:55:43Z
+  end_line: 5668
+  loc: 5668
+  verified_at: 2026-12-12T12:36:52Z
   note: remeasured 2026-11-08 (it read 5605): the lanes of 0.2.8276 onward added cases this map does not
     describe yet.
 - path: `tests/unit/melder/spellbook/test_spell.py`
@@ -4681,14 +4695,14 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     removed module.
 - path: `tests/unit/melder/utilities/synchronization/test_creation_gate.py`
   start_line: 1
-  end_line: 515
-  loc: 515
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 579
+  loc: 579
+  verified_at: 2026-12-12T12:36:52Z
 - path: `tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py`
   start_line: 1
-  end_line: 665
-  loc: 665
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 749
+  loc: 749
+  verified_at: 2026-12-12T12:36:52Z
 - path: `tests/unit/melder/utilities/synchronization/test_load_gate.py`
   start_line: 1
   end_line: 630
@@ -5812,6 +5826,15 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: an elastic binding's retention through a real dynamic Book: the composed pool, a burst with and without a
     pressure window, a rebind, a staged version, a refused setting (0.2.8322, #351; 6 tests).
 
+- path: `tests/component/melder/aether/conduit/test_conduit_component_root_teardown_gates.py`
+  start_line: 1
+  end_line: 364
+  loc: 364
+  verified_at: 2026-12-12T12:36:52Z
+  note: a root's teardown releases its Book's index gates - a parked-only index's included - leaves a
+    lender's gate open, lets a meld already inside finish, refuses a lesser's meld during the wait and goes
+    ahead after about one second (0.2.8331, C10 of #209; 6 tests; written failing first).
+
 ## Diagrams
 ### ASCII Component Diagram (C3/C2)
 ```text
@@ -6182,6 +6205,17 @@ graph TD
   it pins read in the change; run by this pass with the GIL off (12 passed, the fork test skipped on Windows):
   - `tests/unit/melder/utilities/helpers/test_ulid_factory.py`
   - `src/melder/utilities/helpers/ulid_factory.py`
+- A root's teardown and its creation gates (0.2.8331, C10 of GitHub #209): the new file read whole and the
+  diffs of the three adapted ones read; the source each pins read in the working tree; the four files run with the
+  GIL off, 281 passed (2026-12-12):
+  - `tests/component/melder/aether/conduit/test_conduit_component_root_teardown_gates.py`
+  - `tests/unit/melder/utilities/synchronization/test_creation_gate.py`
+  - `tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py`
+  - `tests/unit/melder/spellbook/test_spellbook.py`
+  - `src/melder/aether/conduit/conduit.py`
+  - `src/melder/aether/spellbook/spellbook.py`
+  - `src/melder/utilities/synchronization/creation_gate.py`
+  - `src/melder/utilities/synchronization/creation_gate_controller.py`
 
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
@@ -6194,6 +6228,12 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-12 a root's teardown closes and drains its creation gates and ends its indexes' gates (0.2.8331, C10 of
+GitHub #209; patch root_teardown_index_gates_2026_12_12): one new file, `test_conduit_component_root_teardown_gates.py`
+(6 tests) in the Aether component cluster; `test_creation_gate.py` gains 2 tests and `test_creation_gate_controller.py`
+3 tests and a cleaned-guard case; `test_spellbook.py`'s link-contract test gives its stand-in conduit the gate
+controller the Book's teardown now reads. Where to start: the root-teardown entry of the Aether component cluster.
+
 2026-12-10 the late bind compiles after its commit (0.2.8328, #362):
 `test_spellbook_component_failed_late_bind_stays_bound.py` and
 `test_change_control_manager_bind_commit_compiles_nothing.py` replace the three files that pinned the undo

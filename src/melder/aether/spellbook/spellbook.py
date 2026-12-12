@@ -616,6 +616,16 @@ class Spellbook(Cleanable):
               the root's teardown has already unregistered its index from the
               frame (`_unregister_conduit_spells_from_aether`), so nothing else
               is owed. (book_teardown_parked, 0.2.8260)
+            - Every index it ends - an active member's, and every index only
+              parked versions hold - takes its creation gate with it: the gate
+              registered under the index's id with the frame's controller is
+              unregistered and cleaned (`_release_unwound_gate`), as
+              `_destroy_spell_index` does for one lineage end. Until 0.2.8331 the
+              gates stayed registered until the frame was torn down, one per
+              index of every torn-down root (C10 of GitHub #209). The root's
+              teardown has already closed them and waited for the melds inside
+              (`Conduit._close_gates_for_teardown`); an unconjured Book has no
+              conduit and registered no gate.
             - Logs cleanup errors and continues.
 
         Threading:
@@ -626,6 +636,9 @@ class Spellbook(Cleanable):
         Returns:
             None.
         """
+        # The gates the owner stamps registered for this Book's indexes live in its root conduit's controller, the
+        # frame's; each index this teardown ends releases its gate (C10 of GitHub #209, 0.2.8331).
+        gate_controller = self._conduit._creation_gate_controller if self._conduit is not None else None
         for spell_index, spell in self._spells.items():
             try:
                 spell_index_label = spell_index.id
@@ -639,6 +652,8 @@ class Spellbook(Cleanable):
                     "_cleanup_spells",
                     exc_info=True,
                 )
+            if gate_controller is not None:
+                self._release_index_gate_for_teardown(gate_controller, spell_index_label)
             try:
                 spell._spellbook_cleanup = True
                 spell.cleanup()
@@ -676,6 +691,8 @@ class Spellbook(Cleanable):
                     exc_info=True,
                 )
         for index_id, parked_index in parked_only_indexes.items():
+            if gate_controller is not None:
+                self._release_index_gate_for_teardown(gate_controller, index_id)
             try:
                 parked_index.cleanup()
             except Exception as e:
@@ -684,6 +701,65 @@ class Spellbook(Cleanable):
                     "_cleanup_spells",
                     exc_info=True,
                 )
+
+    def _release_index_gate_for_teardown(self, gate_controller: CreationGateController, index_id: str) -> None:
+        """
+        Internal
+
+        Release the creation gate of one index the Book's teardown ends, logging a failure instead of raising.
+
+        Contract:
+            - Runs `_release_unwound_gate` - unregister the gate from the frame's controller, then clean it; a no-op
+              when no gate is registered under `index_id`, as in an automatic world (C10 of GitHub #209, 0.2.8331).
+            - Best effort, as every step of `_cleanup_spells` is: an error is logged at ERROR and the teardown goes
+              on, so one index cannot keep the others' gates registered.
+
+        Args:
+            gate_controller: The frame's CreationGateController, reached through the Book's root conduit.
+            index_id: The id of the index being ended.
+
+        Returns:
+            None.
+
+        Threading:
+            Called under the Book lock by `_cleanup_spells`; the controller's registry takes no lock and the gate only
+            its own, and neither takes a Book lock, so no lock-order edge is added.
+        """
+        try:
+            Spellbook._release_unwound_gate(gate_controller, index_id)
+        except Exception as e:
+            self._logger.error(
+                f"Error releasing the creation gate of spell index '{index_id}': {e}",
+                "_cleanup_spells",
+                exc_info=True,
+            )
+
+    def _own_spell_index_ids(self) -> tuple[str, ...]:
+        """
+        Internal
+
+        The ids of every index this Book's own versions belong to: its active members' indexes and its parked
+        versions' indexes, an index only parked versions hold included.
+
+        Contract:
+            - Contracted copies of another Book's versions are not included: their indexes are the lender's, and a
+              borrower's teardown must leave the lender's gates open.
+            - Read under the Book lock, so no disposal can pop a parked version - and delete its fields - while its
+              index is read (`Spell.cleanup` deletes them only after that pop, under this lock).
+            - The root's teardown closes these indexes' creation gates first (`Conduit._close_gates_for_teardown`;
+              C10 of GitHub #209, 0.2.8331).
+
+        Returns:
+            tuple[str, ...]: The index ids, each once, in no particular order.
+
+        Raises:
+            RuntimeError: If this Spellbook has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            index_ids = {spell_index.id for spell_index in self._spells}
+            index_ids.update(spell.spell_index.id for spell in self._inactive_spells.values())
+        return tuple(index_ids)
 
     def _cleanup_and_remove_spell(self, spell: Union[Spell, str]) -> None:
         """
@@ -6368,11 +6444,14 @@ class Spellbook(Cleanable):
             - The frame's controller owns a spell-index gate until it is unregistered; this takes it out
               (`unregister_spell_index_gate`) and cleans it, since no one else owns it after. Nothing to do when no
               gate is registered under the id (an automatic world registers none, and a second call finds none).
-            - One caller, when no meld can hold the gate: `_destroy_spell_index`, for the gate of every index whose
+            - Two callers, when no meld can hold the gate: `_destroy_spell_index`, for the gate of every index whose
               lineage ends (spell_cleanup_route_2026_11_30, 0.2.8318): the index moves re-point a moved version to
               its new index's gate first, a parked version never reaches a meld door, and a meld racing the
-              retirement of its own version is lifecycle misuse, loud by the gate's contract. Its name keeps the
-              word from its first caller, the undo of a refused late-bind window (#330), retired at 0.2.8328 (#362).
+              retirement of its own version is lifecycle misuse, loud by the gate's contract. And the Book's
+              teardown, for every index it ends (`_release_index_gate_for_teardown` from `_cleanup_spells`; C10 of
+              GitHub #209, 0.2.8331), after the root's teardown closed the gate and gave the melds inside up to one
+              second (`Conduit._close_gates_for_teardown`). Its name keeps the word from its first caller, the undo
+              of a refused late-bind window (#330), retired at 0.2.8328 (#362).
 
         Args:
             gate_controller: The frame's CreationGateController the owner stamps used.
