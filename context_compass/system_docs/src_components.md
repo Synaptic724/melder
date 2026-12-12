@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-11T21:17:24Z
+- Updated: 2026-12-12T10:18:05Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -155,23 +155,6 @@ Each item must include:
   `STORY-2026-02-13-spellstate-advanced-flag-producers`,
   `STORY-2026-02-13-mutation-research-runtime-wiring`.
   Current status: blocked (producers await the MR runtime-seam slice).
-
-- UNKNOWN (an open gap, for the owner's decision): how a notch should end when a `cleanup_spell` disposes its
-  OUTGOING version while the incoming one's structural check runs (Spellbook Core, 0.2.8285). Read from the code,
-  not probed: after `_apply_notch` has switched the index, the outgoing version is parked, and `_dispose_spell` may
-  dispose it, since no transaction orders `cleanup_spell` against the notch; when `_check_notched_version` then
-  fails, `_revert_refused_notch` runs `_apply_notch` back toward it, `_refuse_unparked_incoming` refuses it (being
-  disposed, or no longer parked), and the reversal raises its RuntimeError "notch_spell refused '<name>' (spell_id
-  <id>) but could not put the index back to ... This is a Melder bug; please report it with this message." with
-  the refused version left active and its Phase 1-4 artifacts not reset. A disposal of the notch's target is closed
-  (the being-disposed refusal, Spellbook Core). Why it matters: a refused version keeps serving the address, under
-  an error that calls itself a Melder bug. Where to investigate:
-  `src/melder/aether/spellbook/spellbook.py:Spellbook._revert_refused_notch`, `Spellbook._refuse_unparked_incoming`
-  and `Spellbook._dispose_spell` (its parked branch), with a component test that disposes the outgoing version from
-  inside a failing structural check of the incoming one. Ordering `cleanup_spell` against an in-flight notch is the
-  design question. Current status: uninvestigated (a non-goal of patch small_fixes_2026_11_08, recorded there as a
-  risk); GitHub #273, filed 2026-11-08 and not started, would bring `cleanup_spell` into the frame mediator's scope,
-  which is the owner's decision.
 
 - UNKNOWN (open items, GitHub #274; #284 and #285 filed apart): what a concurrent cleanup can still overtake in a
   Rift's frame links and agent doors (AR Runtime Surface), read from the code and not probed unless a test is named.
@@ -538,8 +521,9 @@ passed that check. The refusal raises before `_notch_spell`'s `try`, as `_refuse
 reversal runs and the conduit ends the transaction as failed with no fan-out. The except branch around the park and
 the promotion still gives the claim back, now only for an unexpected error from those two; `_reactivate_owned_spell`
 keeps its own checks. A `cleanup_spell` of the OUTGOING version during the incoming one's structural check is still
-not ordered against the notch (Unknowns). Locks: the spell's own lock is taken under `_lock` (Book -> spell, the
-order Book teardown takes); no lock-order edge is added.
+not ordered against the notch: that collision is the callers' to coordinate (the owner's decision of 2026-12-12,
+GitHub #273), and src_architecture's notch seam invariant records what it leaves, measured. Locks: the spell's own
+lock is taken under `_lock` (Book -> spell, the order Book teardown takes); no lock-order edge is added.
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._apply_notch`, `Spellbook._refuse_unparked_incoming`,
 `Spellbook._dispose_spell` and `src/melder/aether/spellbook/spell.py:Spell._spell_index_unless_cleaned`.
 
@@ -8615,7 +8599,8 @@ Concurrency/Threading:
   target a disposal has marked in `_disposing_spell_ids` or already popped from
   `_inactive_spells`, so a disposal of the target and a notch to it no longer
   interleave; a disposal of the OUTGOING version while the incoming one's
-  structural check runs is still not ordered against the notch (Unknowns).
+  structural check runs is still not ordered against the notch, which is the
+  callers' to coordinate (the owner's decision of 2026-12-12, GitHub #273).
 Key Files (C1):
 - `src/melder/aether/conduit/conduit.py`
 - `src/melder/aether/spellbook/spellbook.py`

@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 5623
-CONTENT_SHA256 = '6ab6af277763d4bb30fb9a74b4ff02e7e0fa63463026e8d7002d118641051cfc'
+LINE_COUNT = 5635
+CONTENT_SHA256 = '653a66831d0696390b2e9046a2930b57b74e6a60046a0066ba8df7065fee216a'
 
 TEXT = """# Src Architecture (C4)
 
@@ -79,7 +79,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-11T21:17:50Z
+- Updated: 2026-12-12T10:18:05Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -209,21 +209,17 @@ Each item must include:
   `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest._code_digest` with the same targets
   digested on two patch releases. Current status: uninvestigated (one patch release installed).
 
-- UNKNOWN (an open gap, for the owner's decision): how a notch should end when a `cleanup_spell` disposes its OUTGOING
-  version while the incoming one's structural check runs. Read from the code, not probed: after the seam has switched
-  the index, the outgoing version is parked, so `cleanup_spell` may dispose it (no transaction orders it against the
-  notch); when `_check_notched_version` then fails, `_revert_refused_notch` runs the seam back toward that version,
-  `_refuse_unparked_incoming` refuses it (being disposed, or no longer parked), and the reversal raises its
-  RuntimeError "notch_spell refused '<name>' (spell_id <id>) but could not put the index back to ... This is a Melder
-  bug; please report it with this message." with the refused version left active and its Phase 1-4 artifacts not
-  reset. A disposal of the notch's target itself is refused (Operational Invariants: a notch's seam checks its
-  incoming version before anything moves). Why it matters: a refused version keeps serving the address, under an error
-  that calls itself a Melder bug. Where to investigate:
-  `src/melder/aether/spellbook/spellbook.py:Spellbook._revert_refused_notch`, `Spellbook._refuse_unparked_incoming`
-  and `Spellbook._dispose_spell` (its parked branch), with a component test that disposes the outgoing version from
-  inside a failing structural check of the incoming one. Ordering `cleanup_spell` against an in-flight notch is the
-  design question. Current status: uninvestigated; GitHub #273 would bring `cleanup_spell` into the frame mediator's
-  scope, which is the owner's decision.
+- UNKNOWN: why a borrower's consumer that melded while the borrower held no active copy of a linked index stays on
+  UnresolvedInputError ("nothing registered provides it") after the lender's notch hands the borrower a sound
+  version (C14 of GitHub #209). Measured on 0.2.8330 with the GIL off, after a `cleanup_spell` landed inside a
+  failing notch (the notch seam entry under Operational Invariants): a consumer bound after the lender's recovery
+  resolves the sound version, and cleaning the stale consumer up and binding it again restores it. Why it matters:
+  a refusal that does not heal when its cause is fixed, and whose message is then false. Where to investigate:
+  `src/melder/aether/conduit/conduit.py:Conduit._activate_borrowed_spell`, the marks a borrower Book's
+  contracted-map mutators make (`src/melder/aether/spellbook/spellbook.py:Spellbook._mark_contract_dependents_dirty`)
+  and the UNRESOLVED_INPUT watchers of
+  `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:SpellSystemStates._extract_collection_frame_keys`.
+  Current status: uninvestigated; the waiting-consumer gap of GitHub #210.
 - `new_ulid()`'s per-thread minting off Windows (0.2.8326, #360). What is unknown: whether Linux and macOS show the
   contention the change removes - the shared pair table's reference count and `os.urandom` slowing down on many
   threads - and the gain it measured on Windows (32 CPUs); and the fork hook's test has not run here, since Windows
@@ -1487,12 +1483,23 @@ each entry in `src_components.md`; this list is the set that crosses components.
   active version is a no-op, and the seam's compensation - the claim given back when the park or the promotion raises -
   covers only an unexpected error from those two; `_reactivate_owned_spell` keeps its checks for its other callers.
   `cleanup_spell` stays outside the transaction mediator, so a disposal of the OUTGOING version while the incoming
-  one's structural check runs is not ordered against the notch (an open gap, see Unknowns). Locks: no lock or
-  lock-order edge is added - the spell's own lock is taken under the Book lock, the order Book teardown and conjure's
-  ownership stamping take.
+  one's structural check runs is not ordered against the notch; by the owner's decision of 2026-12-12 (GitHub #273)
+  that collision is the callers' to coordinate, and Melder's part is to leave it reported. Measured on 0.2.8330 with
+  the GIL off, the disposal forced inside the check: a sound incoming version's notch stands without the outgoing
+  version, and its index-link borrowers follow it. A failing one cannot be undone: `_revert_refused_notch`'s
+  RuntimeError ("... could not put the index back to ... This is a Melder bug ...") reaches the caller, the index
+  keeps the refused version with its lineage `invalid`, and every meld of it raises SpellbookValidationError until a
+  notch to a sound version recovers the index. The refused version keeps its failed Phase-4 result while parked, so
+  a later notch back to it skips the check in `_check_notched_version` and stands, and its first meld refuses it
+  instead. An index-linked borrower is left with no active copy, and a consumer of it that melds then stays on a
+  stale UnresolvedInputError after the lender recovers, while a consumer bound later resolves (C14 of GitHub #209;
+  Unknowns). Locks: no lock or lock-order edge is added - the spell's own lock is taken under the Book lock, the
+  order Book teardown and conjure's ownership stamping take.
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._apply_notch`, `Spellbook._refuse_unparked_incoming`,
-  `Spellbook._dispose_spell`, `src/melder/aether/spellbook/spell.py:Spell._spell_index_unless_cleaned`,
-  `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`, `Conduit.cleanup_spell` and
+  `Spellbook._dispose_spell`, `Spellbook._revert_refused_notch`, `Spellbook._check_notched_version`,
+  `src/melder/aether/spellbook/spell.py:Spell._spell_index_unless_cleaned`,
+  `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`, `Conduit.cleanup_spell`,
+  `src/melder/aether/conduit/meld/meld.py:Meld._ensure_lineage_resolvable` and
   `tests/component/melder/spellbook/test_spellbook_component_notch_seam_checks_incoming_first.py` (the overlapping
   disposal: `test_notch_landing_while_cleanup_spell_disposes_its_target_is_refused`).
 - A class lookup that finds its class only where it cannot reach refuses its consumer and says where (0.2.8281,
@@ -3132,8 +3139,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   (spell_id <id>) is parked in SpellIndex <other>, not in SpellIndex <index>, so the notch did not happen and nothing
   moved; ... Notch it through its own index, or move it into this one with add_to_spell_index first." The transaction
   ends as failed, no borrower fan-out runs, the index keeps its active version, claim and routes, and a disposal in
-  flight completes. A `cleanup_spell` of the outgoing version while the incoming one's structural check runs is not
-  covered (see Unknowns).
+  flight completes. A `cleanup_spell` of the outgoing version while the incoming one's structural check runs is
+  left to the callers (the owner's decision, 2026-12-12; GitHub #273); what it leaves is recorded under
+  Operational Invariants (a notch's seam checks its incoming version before anything moves).
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._apply_notch`, `Spellbook._refuse_unparked_incoming`
   and `tests/component/melder/spellbook/test_spellbook_component_notch_seam_checks_incoming_first.py`
   (`test_notch_whose_target_is_disposed_after_the_conduits_check_keeps_the_active_version`,
@@ -5623,7 +5631,8 @@ describes (GitHub #370); the numeric `path:line` citations were remeasured on 0.
 
 Still unknown: see Unknowns. Known, not fixed: see Failure Modes - C9 and C13 of #209, a parked grant in a contract
 listing, and Rift and room concurrency (GitHub #274, #284 and #285) - and the LIVE != FRESH watcher gaps named in
-the HIDDEN_PROVIDER invariant (GitHub #210).
+the HIDDEN_PROVIDER invariant (GitHub #210), which C14 of #209 reaches through a cleanup during a failing notch
+(Unknowns).
 
 Where to start: What Melder Is (Read This First), then the Architecture Summary; for a component, src_components by
 component name; for a behaviour, its Operational Invariants and Failure Modes entries, then the code their evidence
@@ -5638,6 +5647,9 @@ DECISIONS IN FORCE; the section named carries each one:
   (Operational Invariants).
 - Structural mutation is admitted through one moded scope-acquisition gate (src_components, Component: Transaction
   Admission Plane (Scope Acquisition)).
+- `cleanup_spell` is not admitted through that gate: a cleanup landing inside another call's notch is the callers'
+  to coordinate, and Melder's part is to report what it leaves (Operational Invariants, the notch seam entry;
+  GitHub #273, 2026-12-12).
 - The crystallizer is a passive sink; recording never changes runtime behaviour (Persistence & Restore
   Architecture).
 """
