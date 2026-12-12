@@ -334,6 +334,52 @@ def test_a_meld_arriving_during_a_root_teardown_is_refused() -> None:
     assert not teardown_thread.is_alive()
 
 
+def test_a_borrowers_meld_of_the_lenders_spell_during_the_lenders_teardown_is_refused() -> None:
+    """
+    A borrower holds the lender's own Spell, so its meld of that spell passes the borrower's conduit gate, which the
+    lender's teardown does not touch, and then the lender's index gate, which it closes (the owner's call of
+    2026-12-12; C10 of #209).
+
+    Contract:
+        - While the lender's teardown waits for a meld inside the lender, the borrower's meld of the lender's spell
+          raises RuntimeError ("CreationGate is closed.") instead of building it.
+        - The borrower is not torn down with the lender: it is still live afterwards.
+    """
+    frame = "teardown_refuses_borrower_meld"
+    lender_book = _book(frame, configure_frame=True)
+    borrower_book = _book(frame, configure_frame=False)
+    english_id = lender_book.bind(
+        spell=English, spellframe=Greeter, binding_name="greeter", existence=Existence.many, permissions="create",
+    )
+    slow_id = lender_book.bind(spell=SlowGreeter, existence=Existence.many, permissions="create")
+    lender = lender_book.conjure(dynamic=True, name="lender")
+    borrower = borrower_book.conjure(dynamic=True, name="borrower")
+    index = lender_book.find_spell_by_spell_id(english_id).spell_index
+    lender.link(borrower)
+    with borrower.transaction("link", conduits=[borrower, lender]):
+        assert borrower.add_index_to_contract(index=index, conduit=lender, permissions="create")
+    assert isinstance(borrower.meld(spell_id=english_id), English)
+    entered = threading.Event()
+    release = threading.Event()
+    meld_thread, _ = _in_thread(
+        lambda: lender.meld(spell_id=slow_id, override={"entered": entered, "release": release})
+    )
+    assert entered.wait(timeout=5.0)
+    teardown_thread, _ = _in_thread(lender.cleanup)
+    time.sleep(0.1)
+    assert teardown_thread.is_alive()
+
+    with pytest.raises(RuntimeError, match="CreationGate is closed"):
+        borrower.meld(spell_id=english_id)
+
+    release.set()
+    meld_thread.join(timeout=5.0)
+    teardown_thread.join(timeout=5.0)
+    assert not teardown_thread.is_alive()
+    assert borrower.cleaned is False
+    borrower.cleanup()
+
+
 def test_a_root_teardown_goes_ahead_after_one_second_when_a_meld_stays_inside() -> None:
     """
     The teardown never waits past its one-second deadline: it goes ahead and the late meld fails loudly.

@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-12T12:36:52Z
+- Updated: 2026-12-12T13:18:04Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -2367,12 +2367,14 @@ Protects:
   binds, conjures and melds as before, and of eight Books racing to bind one class on frames of their own exactly one
   registers - a strict xfail pinning the racing conjures until 0.2.8327
 - a root's teardown and its creation gates (0.2.8331, C10 of GitHub #209;
-  `test_conduit_component_root_teardown_gates.py`, 6 tests, each in a fresh Aether; written failing first on
+  `test_conduit_component_root_teardown_gates.py`, 7 tests, each in a fresh Aether; six written failing first on
   0.2.8330): after a root's teardown no gate of its Book's indexes stays registered and each is cleaned, the gate of
   an index only a parked version holds included; a borrower's teardown leaves the lender's index gate registered,
   open and meldable; a meld already inside finishes before the teardown ends; a lesser's meld during the wait is
-  refused with RuntimeError "CreationGate is closed."; and a meld held past the deadline lets the teardown go ahead
-  after about one second, then raises
+  refused with RuntimeError "CreationGate is closed.", and so is a borrower's meld of the lender's spell, which
+  passes the lender's index gate and none of its conduit gates (added after the change, on the owner's call of
+  2026-12-12, and checked against a mutant that closes no index gate: the meld then builds); and a meld held past
+  the deadline lets the teardown go ahead after about one second, then raises
 Key Files (C1):
 - `tests/component/melder/aether/test_frame_descriptor_manager_component.py`
 - `tests/component/melder/aether/test_frame_acl_component.py`
@@ -5828,12 +5830,13 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
 
 - path: `tests/component/melder/aether/conduit/test_conduit_component_root_teardown_gates.py`
   start_line: 1
-  end_line: 364
-  loc: 364
-  verified_at: 2026-12-12T12:36:52Z
+  end_line: 410
+  loc: 410
+  verified_at: 2026-12-12T13:18:04Z
   note: a root's teardown releases its Book's index gates - a parked-only index's included - leaves a
-    lender's gate open, lets a meld already inside finish, refuses a lesser's meld during the wait and goes
-    ahead after about one second (0.2.8331, C10 of #209; 6 tests; written failing first).
+    lender's gate open, lets a meld already inside finish, refuses a lesser's meld and a borrower's meld of the
+    lender's spell during the wait and goes ahead after about one second (0.2.8331, C10 of #209; 7 tests; six
+    written failing first, the borrower case checked against a mutant).
 
 ## Diagrams
 ### ASCII Component Diagram (C3/C2)
@@ -6230,9 +6233,10 @@ graph TD
 ## Context / Handoff Summary
 2026-12-12 a root's teardown closes and drains its creation gates and ends its indexes' gates (0.2.8331, C10 of
 GitHub #209; patch root_teardown_index_gates_2026_12_12): one new file, `test_conduit_component_root_teardown_gates.py`
-(6 tests) in the Aether component cluster; `test_creation_gate.py` gains 2 tests and `test_creation_gate_controller.py`
+(7 tests) in the Aether component cluster; `test_creation_gate.py` gains 2 tests and `test_creation_gate_controller.py`
 3 tests and a cleaned-guard case; `test_spellbook.py`'s link-contract test gives its stand-in conduit the gate
-controller the Book's teardown now reads. Where to start: the root-teardown entry of the Aether component cluster.
+controller the Book's teardown now reads. The new file's borrower case came after the change, on the owner's
+call. Where to start: the root-teardown entry of the Aether component cluster.
 
 2026-12-10 the late bind compiles after its commit (0.2.8328, #362):
 `test_spellbook_component_failed_late_bind_stays_bound.py` and

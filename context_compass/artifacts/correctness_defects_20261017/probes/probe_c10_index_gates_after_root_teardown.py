@@ -3,9 +3,9 @@ Probe C10 of GitHub #209 (re-checked 2026-12-12 on 0.2.8330): does a root's tear
 gates registered with the frame's CreationGateController?
 
 Not a test: it prints what it observes; src is read-only. One dynamic frame lives for the whole run. Each cycle
-builds a fresh Book in it, binds three classes, conjures a dynamic root, melds each spell once (which registers one
-gate per index with the frame's controller), then tears the root and the Book down. After each cycle it counts the
-controller's spell-index gates and conduit gates (internal reads, labelled as such).
+builds a fresh Book in it, binds three classes, conjures a dynamic root (whose owner stamp registers one gate per
+index with the frame's controller), melds each spell once, then tears the root and the Book down. After each cycle
+it counts the controller's spell-index gates and conduit gates (internal reads, labelled as such).
 
 A control step at the end retires one spell with `cleanup_spell` - the lineage end that `_destroy_spell_index`
 handles - and shows whether that one releases its index's gate.
