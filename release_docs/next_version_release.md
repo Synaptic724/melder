@@ -1,4 +1,4 @@
-# Melder 0.2.8331
+# Melder 0.2.8332
 
 **Unreleased**
 
@@ -21,10 +21,51 @@ leaves, as a meld racing a teardown always has. A teardown started from inside a
 second on itself before it goes on. A teardown with nothing in flight does not wait, and automatic frames, which have
 no gates, are unchanged.
 
+## A failed ownership transfer says what its rollback could not undo
+
+When `Conduit.transfer_spell_ownership` failed part-way, it undid itself step by step, but an undo step that failed
+in turn was dropped without a trace: the caller saw only the transfer's original error, the frame's
+`ownership_transfer_failed` incident only that error's text, and nothing was logged (GitHub issue #209, C11). The undo
+of the index's parked versions stopped at the first one it could not move back, so a parked version could stay in the
+target Spellbook, where neither Spellbook could activate it, and when the target was later torn down it cleaned the
+index the source still used.
+
+The rollback still runs every undo step, but it keeps their failures. When it is incomplete - an undo step failed, or
+the target Spellbook still owns one of the index's versions - the error the transfer raises, the same exception of
+the same type, carries a note naming the failed steps, the versions left behind and, for a parked one, the repair:
+retire it through the target conduit by the spell_id the report lists, `target.cleanup_spell(spell_id=...)`. The same
+text is logged at ERROR, and the incident lists the failures in `details["rollback_failures"]` and the versions in
+`details["left_in_target"]` - at critical severity when a version stayed behind, with the repair in
+`details["repair"]`. A parked version that cannot be moved back no longer keeps the others in the target.
+
+A rollback that undoes everything looks as it did, except that the incident's details always carry the two lists,
+empty. Internally, the undo step that restored the index's validity from before the transfer had failed on every
+failed transfer that got past the ownership flip, because it addressed the lineage state the flip had replaced; it now
+leaves that state alone. The index ends gated either way, as before.
+
+## `cleanup_spell` takes a spell_id too
+
+`Conduit.cleanup_spell` names the version to retire by its Spell object, `spell=`, or now by its spell_id,
+`spell_id=` - exactly one of the two, as `notch_spell`, `add_to_spell_index` and `remove_from_spell_index` already
+take them. A spell_id is the one `bind` or `bind_inactive` returned, or one a failed transfer's incident lists; it
+names the version the conduit's Spellbook owns under it, active or parked.
+
+```python
+root.cleanup_spell(spell_id=spell_id)
+```
+
+Calls with `spell=` behave as before. A spell_id string given as `spell` used to fail deep inside with a bare
+`AttributeError`; it now raises `TypeError` naming `spell_id=`. A call with neither raises `ValueError` (it raised
+`TypeError` for the missing argument), and so does a spell_id the conduit's Spellbook does not own, naming it. Every
+refusal reads and changes nothing.
+
 ## Packaging and documentation
 
 The docstring of `Conduit.cleanup` describes the teardown's close and its one-second wait, and the new internal
-methods `CreationGate.close_terminally` and `CreationGateController.close_for_teardown` document theirs. The source
-and test maps, their indexes and the source graph describe the change (GitHub issue #209, C10).
+methods `CreationGate.close_terminally` and `CreationGateController.close_for_teardown` document theirs. The
+docstrings of the transfer helper `TransferOfOwnership` - its `execute`, its rollback and the undo steps - say what a
+failed rollback reports, and the docstring of `Conduit.cleanup_spell` says it takes the Spell object or its spell_id
+and names each refusal. The source and test maps, their indexes and the source graph describe these changes (GitHub
+issue #209, C10 and C11).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8331.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8332.

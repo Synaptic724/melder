@@ -6364,16 +6364,16 @@ class Conduit(Cleanable):
         """
         Internal
 
-        Check how a SpellIndex verb was told which spell to act on - `spell` or
-        `spell_id` - and return the spell_id to resolve.
+        Check how a SpellIndex verb or `cleanup_spell` was told which spell to act on -
+        `spell` or `spell_id` - and return the spell_id to resolve.
 
         Contract:
             - Exactly one of `spell` and `spell_id`. A `spell_id` must be a str, and a str
               is never taken as `spell` (a spell_id goes in `spell_id=`).
             - Reads only: the Spellbook is not asked and nothing is started or changed,
               so a refusal leaves the world as it was.
-            - Shared by `notch_spell`, `add_to_spell_index` and `remove_from_spell_index`;
-              each message names the verb that was called.
+            - Shared by `notch_spell`, `add_to_spell_index`, `remove_from_spell_index` and,
+              since 0.2.8332, `cleanup_spell`; each message names the verb that was called.
 
         Args:
             verb: The public verb being called, named in the messages.
@@ -6452,13 +6452,13 @@ class Conduit(Cleanable):
         Internal
 
         Resolve the spell `add_to_spell_index` or `remove_from_spell_index` was asked to
-        move.
+        move, or - since 0.2.8332 - the one `cleanup_spell` was asked to dispose.
 
         Contract:
             - The argument rules of `_check_spell_argument`.
             - A `spell_id` resolves through `_owned_spell_by_id`; a `spell` is returned as
               given, and the Spellbook checks it as it always has (owned, parked, a member
-              of the source index).
+              of the source index for a move; owned and not yet disposed for a disposal).
             - Reads only; a refusal starts nothing.
 
         Args:
@@ -6691,7 +6691,7 @@ class Conduit(Cleanable):
         self._conduit_ward._emit_index_member_removed(source_index.id, spell.spell_id)
         return result
 
-    def cleanup_spell(self, *, spell: Any) -> None:
+    def cleanup_spell(self, *, spell: Optional[Spell] = None, spell_id: Optional[str] = None) -> None:
         """
         Public API
 
@@ -6705,7 +6705,22 @@ class Conduit(Cleanable):
         the spell object down; when the index was destroyed, its index-link
         borrowers drop their subscription to it.
 
+        Name the version by its Spell object (`spell`) or by its spell_id
+        (`spell_id`) - the spell_id `bind` or `bind_inactive` returned, or one a
+        failed ownership transfer's incident lists under
+        `details["left_in_target"]` - exactly one of the two (0.2.8332).
+
         Contract:
+            - EXACTLY ONE SPELL, resolved as the index moves resolve theirs
+              (`_resolve_spell_to_move`: `_check_spell_argument`, then
+              `_owned_spell_by_id` for a spell_id), after the frame checks below
+              and before anything else: a `spell_id` names the version this
+              conduit's Spellbook owns under it, active or parked; a `spell` is
+              handed on as given and the Spellbook checks it. A refused argument
+              reads and changes nothing. Until 0.2.8332 `spell` was the only
+              form, typed `Any`, and a spell_id given as `spell` failed inside
+              the Spellbook with a bare AttributeError (the owner's go of
+              2026-12-13, with C11 of GitHub #209).
             - CONTRACTS FIRST, THEN THE DISPOSAL (the owner's order, 2026-10-19):
               after the Spellbook's locked decision and before it disposes
               anything, every contract of the Book's root conduit that holds the
@@ -6724,8 +6739,9 @@ class Conduit(Cleanable):
               the destroy is emitted to index-link borrowers exactly then, after
               the disposal and with no member id, the version having left every
               contract already (an index is destroyed only when the spell was its
-              sole member). Nothing about the spell or its index is read here
-              before that decision.
+              sole member). Nothing about the spell's index or its activity is
+              read here before that decision; a `spell_id` is only looked up in
+              the Book's maps.
             - A refused call (see Raises) changes no contract.
             - DYNAMIC MODE ONLY, AND ONLY WHERE A SPELL CAN BE BOUND (the
               owner's decisions, 2026-11-30): an automatic frame retires no
@@ -6742,9 +6758,19 @@ class Conduit(Cleanable):
               and the disposal is not ordered against it.
 
         Args:
-            spell: The owned spell to dispose.
+            spell: The owned version to dispose, as its Spell object; exclusive
+                with `spell_id`.
+            spell_id: The spell_id of the owned version to dispose, active or
+                parked; exclusive with `spell`.
 
         Raises:
+            ValueError: When both or neither of `spell` and `spell_id` are given,
+                or when this conduit's Spellbook owns no spell under `spell_id`
+                (an unknown or disposed spell_id, or another Book's); nothing is
+                read or changed.
+            TypeError: When `spell_id` is not a string, or a string is given as
+                `spell` (the message names `spell_id=` with it); nothing is read
+                or changed.
             RuntimeError: If the Conduit is cleaned or has no owning Spellbook.
             RuntimeError: In an automatic frame ("Dynamic environment is not
                 enabled. cleanup_spell requires dynamic mode: ..."), or in one
@@ -6768,6 +6794,10 @@ class Conduit(Cleanable):
             Of two calls for one spell that overlap, the Spellbook lets the first
             dispose it and refuses the second, so each contract drops the version
             once and the destroy is emitted once. (lock_residuals, 0.2.8232)
+            A `spell_id` is looked up under the Book lock, released before the
+            Spellbook takes it again for its decision; a version another call
+            disposes in between is refused there as already disposed, as a
+            Spell object disposed meanwhile is.
 
         Returns:
             None.
@@ -6789,6 +6819,9 @@ class Conduit(Cleanable):
         # Cleanup follows binding: a dynamic frame that refuses a bind after conjure refuses this too (the owner's
         # decision, 2026-11-30).
         self._spellbook._refuse_spell_cleanup_where_bind_is_refused()
+        # Resolve the version - by spell_id or by object - as the index moves do, before anything else is read
+        # (the owner's go of 2026-12-13; 0.2.8332).
+        spell = self._resolve_spell_to_move(verb="cleanup_spell", spell=spell, spell_id=spell_id)
         # The Book's root conduit holds the contracts; a lesser conduit's own ward holds none
         # (cleanup_releases_contracts_2026_10_19, 0.2.8261).
         ward = self._spellbook._conduit._conduit_ward

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py",
- "source_sha256": "2b897a217227fa9c999c541125974345171b812d5b65ebf1d3123a4169513f1a",
+ "source_sha256": "46b464035e9f43db36e9cd7707863c9785801cf2f6f705c92b4391b2791516c8",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership": {
@@ -26,7 +26,7 @@
    "label": "TransferOfOwnership",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py",
-   "lineno": 40,
+   "lineno": 42,
    "bases": [
     "Cleanable"
    ],
@@ -37,11 +37,11 @@
     "preflight"
    ],
    "shape": {
-    "method_count": 48,
+    "method_count": 53,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9df4502f0673161e02e0b8f079d80053d0a24c34cddc176eaa5f5dead0d6cbf5",
+   "span_sha256": "9a85a5c8f57bcedb523703bc6b1ade379fe48437f2fc4cd18bfa50892d0a2464",
    "role": "Control-plane helper that migrates a spell lineage between conduit owners.",
    "responsibilities": [
     "preflights and executes dynamic spell ownership transfer between conduits",
@@ -53,7 +53,10 @@
     "moves a parked member that carries no owner stamp unstamped; since 0.2.8248 conjure stamps the versions staged before it, so that is only a member whose stamp raised at conjure (logged)",
     "resolves a spell_id in two explicit steps - the spell that owns it, then the spell its index has active in the source Book (in the member's own Book for the target-side dependency check) - for its own spell handle (_resolve_spell, RuntimeError when that index has no active spell), the target-side dependency check (_deps_resolvable_on_target) and the owned-dependency sub-transfers (_transfer_owned_dependencies), so a parked Spell object never reaches a transfer (0.2.8253)",
     "keeps both Books' _spell_indexes_by_id beside their _spells in the flip and its rollback, under both Books' locks, so a meld by index id finds the index on its owner (#346, 0.2.8317)",
-    "moves each member's spell-id registry entry to the target Book before the source gives the id up (SpellIdRegistry.move in the flip and _migrate_inactive_members), adds the active member's id to the target's _spell_ids, and moves an entry back in each rollback while the target holds it (#361, 0.2.8327)"
+    "moves each member's spell-id registry entry to the target Book before the source gives the id up (SpellIdRegistry.move in the flip and _migrate_inactive_members), adds the active member's id to the target's _spell_ids, and moves an entry back in each rollback while the target holds it (#361, 0.2.8327)",
+    "reports what a failed transfer's rollback could not undo instead of dropping it (C11 of #209, 0.2.8332): _rollback runs every undo step newest first, whatever the earlier ones raised, and returns one '<step>: <ErrorType>: <message>' line per step that raised, the cluster-share restore included; the undo helpers (_rollback_inactive_members, one member at a time under both Books' locks, _rollback_creations_move, _restore_cluster_shares, _restore_contract_entry, _restore_contract_entry_with_fallback and _rollback_spellbook_move) restore what they can, then raise naming the rest",
+    "after the rollback and _lift_disable(gated=True) names the index's versions the target Book still owns (_versions_left_in_target, under the target Book's lock) and, when a step failed or a version stayed behind, adds one note to the original error and logs one ERROR line through the source conduit's SafeLogger, which it borrows (_report_incomplete_rollback); records rollback_failures and left_in_target in the ownership_transfer_failed incident, critical when a version stayed behind and naming the repair - the target conduit's cleanup_spell(spell_id=...) - for a parked one (_record_incident, _parked_repair); a failure to log or to record the incident becomes a note, and the original error is always the one re-raised (C11 of #209, 0.2.8332)",
+    "skips, in the disable step's undo (_restore_disabled_validity), a lineage state the flip's unregister_index cleaned, and gives a live one its validity and change reason back (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)"
    ],
    "owns_state": [
     "source_conduit",
@@ -67,7 +70,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "500ee2fac0a96eade03c6f99e9d18009859ca8d8429141338def9ce0c5861b6b"
+   "semantics_authored_against": "9a85a5c8f57bcedb523703bc6b1ade379fe48437f2fc4cd18bfa50892d0a2464"
   }
  },
  "edges_out": [
@@ -135,7 +138,9 @@
   "Spell": "melder.aether.spellbook.spell.Spell",
   "Spellbook": "melder.aether.spellbook.spellbook.Spellbook",
   "ConduitCloud": "melder.aether.aetheric_frame.conduit_cloud.ConduitCloud",
-  "IncidentManager": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager.IncidentManager"
+  "IncidentManager": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager.IncidentManager",
+  "SpellSystemState": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state.SpellSystemState",
+  "SafeLogger": "melder.utilities.logger.safe_logger.SafeLogger"
  },
  "collapse_candidate": {
   "module": "melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership",
@@ -203,6 +208,17 @@
    "to": "melder.aether.conduit.creations.creations.Creations",
    "relation": "uses",
    "why": "A failed transfer's rollback takes back the empty pool its stamp composed in the target store (discard_managed_quantity) and cleans it.",
+   "cardinality": "many_to_one",
+   "phase": [
+    "runtime"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership",
+   "to": "melder.utilities.logger.safe_logger.SafeLogger",
+   "relation": "borrows",
+   "why": "TransferOfOwnership borrows the source conduit's SafeLogger for the one ERROR line of a failed transfer whose rollback was incomplete; it deletes its reference at cleanup and never cleans the logger (C11 of #209, 0.2.8332).",
    "cardinality": "many_to_one",
    "phase": [
     "runtime"

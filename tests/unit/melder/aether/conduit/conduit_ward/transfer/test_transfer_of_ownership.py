@@ -38,6 +38,8 @@ class FakeState:
     Contract:
     - Stores validity and change_reason updates.
     - Records each set_validity call for assertions.
+    - `cleaned` mirrors the Cleanable flag a real SpellSystemState carries; a test sets it True to stand for a state
+      `SpellSystemStates.unregister_index` retired.
     """
 
     def __init__(
@@ -56,6 +58,7 @@ class FakeState:
         self.validity = validity
         self.change_reason = change_reason
         self.set_calls: List[Dict[str, Any]] = []
+        self.cleaned = False
 
     def set_validity(
         self,
@@ -958,12 +961,39 @@ class FakeConduitWard:
         return []
 
 
+class FakeLogger:
+    """
+    Minimal SafeLogger stand-in that records ERROR lines.
+
+    Contract:
+    - `error` records (message, method name); TransferOfOwnership logs nothing at other levels.
+    """
+
+    def __init__(self) -> None:
+        """
+        Initialize the record list.
+        """
+        self.errors: List[Tuple[str, str]] = []
+
+    def error(self, msg: str, method_name: str, **_kwargs: Any) -> None:
+        """
+        Record one ERROR line.
+
+        Args:
+            msg: The logged message.
+            method_name: The method that logged it.
+        """
+        self.errors.append((msg, method_name))
+
+
 class FakeConduit:
     """
     Minimal conduit stub exposing attributes required by TransferOfOwnership.
 
     Contract:
     - get_spell_by_spell_id returns the first matching spell by id.
+    - `_logger` is a FakeLogger: a real Conduit always carries its SafeLogger, which the transfer borrows for its
+      failure path's ERROR line (C11 of GitHub #209, 0.2.8332).
     """
 
     _aether: Optional[FakeAether] = None
@@ -1004,6 +1034,7 @@ class FakeConduit:
             frame_name,
         )
         self._lock = threading.RLock()
+        self._logger = FakeLogger()
 
     def get_conduit_cloud(self) -> FakeConduitCloud:
         """
@@ -1816,6 +1847,39 @@ def test_mark_lineage_disabled_registers_rollback_and_disables() -> None:
     assert state.validity == SpellValidity.disabled
     assert state.change_reason == SpellStateChangeReason.transfer_in_progress
     assert transfer._rollback_actions
+
+
+def test_disable_rollback_restores_a_live_state_and_skips_one_the_flip_retired() -> None:
+    """
+    Verify the disable's undo step restores the captured validity on a live state and does nothing on a state the
+    flip retired (C11 of GitHub #209, 0.2.8332): `SpellSystemStates.unregister_index` cleans the state it removes, and
+    until 0.2.8332 the undo step called `set_validity` on it, which raised AttributeError on every failed transfer
+    that passed the flip - dropped unseen by the rollback.
+
+    Contract:
+    - A live state gets its validity and change reason back.
+    - A cleaned state is left alone and the rollback reports nothing.
+    """
+    env = build_environment()
+    live = FakeState(validity=SpellValidity.valid, change_reason=SpellStateChangeReason.validation_passed)
+    env.states_system._states[env.spell_index.id] = live
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    transfer._mark_lineage_disabled(env.spell_index)
+    assert transfer._rollback() == []
+    assert live.validity == SpellValidity.valid
+    assert live.change_reason == SpellStateChangeReason.validation_passed
+
+    retired = FakeState(validity=SpellValidity.valid, change_reason=SpellStateChangeReason.validation_passed)
+    env.states_system._states[env.spell_index.id] = retired
+    transfer._mark_lineage_disabled(env.spell_index)
+    retired.cleaned = True
+    calls_before = len(retired.set_calls)
+    assert transfer._rollback() == []
+    assert len(retired.set_calls) == calls_before
 
 
 def test_lift_disable_sets_gated_or_unknown() -> None:
@@ -2913,12 +2977,14 @@ def test_snapshot_cluster_shares_empty_when_no_match() -> None:
     assert snapshot == []
 
 
-def test_restore_cluster_shares_skips_missing_cluster() -> None:
+def test_restore_cluster_shares_reports_a_missing_cluster() -> None:
     """
-    Verify cluster restore skips entries with missing clusters.
+    Verify cluster restore reports a share it cannot restore instead of dropping it (C11 of GitHub #209, 0.2.8332;
+    until then a missing cluster was skipped without a word).
 
     Contract:
-    - Missing clusters are ignored without error.
+    - A share whose cluster is gone is not restored, and after the other entries the restore raises RuntimeError
+      naming that cluster; nothing is created.
     """
     env = build_environment(include_cluster=False)
     transfer = TransferOfOwnership(
@@ -2926,10 +2992,11 @@ def test_restore_cluster_shares_skips_missing_cluster() -> None:
         target_conduit=env.target,
         spell=env.spell,
     )
-    transfer._restore_cluster_shares(
-        [{"cluster": "missing", "owner_id": SOURCE_ID}],
-        env.spell,
-    )
+    with pytest.raises(RuntimeError, match="missing"):
+        transfer._restore_cluster_shares(
+            [{"cluster": "missing", "owner_id": SOURCE_ID}],
+            env.spell,
+        )
     assert env.frame._conduit_clusters == {}
 
 
@@ -3025,12 +3092,13 @@ def test_restore_contract_entry_with_fallback_uses_fallback_on_attribute_error()
     assert env.source_ward.add_calls[0]["conduit_id"] == env.target._id
 
 
-def test_restore_contract_entry_with_fallback_skips_fallback_on_error() -> None:
+def test_restore_contract_entry_with_fallback_raises_a_primary_error_without_the_fallback() -> None:
     """
-    Verify fallback helper skips fallback on non-AttributeError failures.
+    Verify fallback helper skips fallback on non-AttributeError failures and raises them (C11 of GitHub #209,
+    0.2.8332; until then the restore stopped without a word).
 
     Contract:
-    - Primary errors other than AttributeError stop the restore.
+    - Primary errors other than AttributeError stop the restore and propagate to the rollback, which reports them.
     """
     env = build_environment()
 
@@ -3050,15 +3118,72 @@ def test_restore_contract_entry_with_fallback_skips_fallback_on_error() -> None:
     )
     primary_ward = SimpleNamespace(_add_spell_to_contract=_boom)
 
-    transfer._restore_contract_entry_with_fallback(
-        primary_ward=primary_ward,
-        fallback_ward=env.source_ward,
-        primary_peer=env.peer,
-        fallback_peer=env.target,
-        spell_obj=env.spell,
-    )
+    with pytest.raises(RuntimeError, match="boom"):
+        transfer._restore_contract_entry_with_fallback(
+            primary_ward=primary_ward,
+            fallback_ward=env.source_ward,
+            primary_peer=env.peer,
+            fallback_peer=env.target,
+            spell_obj=env.spell,
+        )
 
     assert env.source_ward.add_calls == []
+
+
+def test_restore_contract_entry_with_fallback_reports_when_no_ward_can_restore() -> None:
+    """
+    Verify fallback helper raises when the primary ward lacks the restore method and there is no fallback ward
+    (C11 of GitHub #209, 0.2.8332; until then the entry stayed unrestored without a word).
+
+    Contract:
+    - RuntimeError names the unrestored entry, chained from the primary's AttributeError.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+
+    with pytest.raises(RuntimeError, match="no fallback ward") as raised:
+        transfer._restore_contract_entry_with_fallback(
+            primary_ward=SimpleNamespace(),
+            fallback_ward=None,
+            primary_peer=env.peer,
+            fallback_peer=None,
+            spell_obj=env.spell,
+        )
+    assert isinstance(raised.value.__cause__, AttributeError)
+
+
+def test_restore_contract_entry_raises_what_it_could_not_restore() -> None:
+    """
+    Verify the contract-entry restore lets a ward's failure reach the rollback (C11 of GitHub #209, 0.2.8332; until
+    then it was swallowed).
+
+    Contract:
+    - The ward's error propagates unchanged.
+    """
+    env = build_environment()
+
+    def _boom(**_kwargs: Any) -> None:
+        """
+        Purpose:
+            Simulate a ward failure during contract restoration.
+        Contract:
+            - Always raises RuntimeError.
+        """
+        raise RuntimeError("restore refused")
+
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    ward = SimpleNamespace(_add_spell_to_contract=_boom)
+
+    with pytest.raises(RuntimeError, match="restore refused"):
+        transfer._restore_contract_entry(ward, env.spell, env.peer, existed_before=True)
 
 
 def test_rollback_spellbook_move_restores_source_ownership() -> None:
@@ -3157,6 +3282,41 @@ def test_rollback_creations_move_restores_source_and_clears_target() -> None:
     transfer._rollback_creations_move(DEFAULT_SPELL_ID, ["new"])
     assert env.source_creations.get_creations(DEFAULT_SPELL_ID) == ["new"]
     assert env.target_creations.get_creations(DEFAULT_SPELL_ID) == []
+
+
+def test_rollback_creations_move_restores_the_source_when_taking_out_of_the_target_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Verify a failed take-out from the target store still restores the source's entries, then is reported (C11 of
+    GitHub #209, 0.2.8332; until then both steps' failures were swallowed).
+
+    Contract:
+    - The source store gets its entries back.
+    - RuntimeError names the spell_id, chained from the take-out's error.
+    """
+    env = build_environment(target_creations={DEFAULT_SPELL_ID: ["old"]})
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+
+    def _refuse(_spell_id: str) -> List[Any]:
+        """
+        Purpose:
+            Simulate a target store that cannot give the moved entries back.
+        Contract:
+            - Always raises RuntimeError.
+        """
+        raise RuntimeError("store refused")
+
+    monkeypatch.setattr(env.target_creations, "extract_spell_creations", _refuse)
+
+    with pytest.raises(RuntimeError, match=DEFAULT_SPELL_ID) as raised:
+        transfer._rollback_creations_move(DEFAULT_SPELL_ID, ["new"])
+    assert env.source_creations.get_creations(DEFAULT_SPELL_ID) == ["new"]
+    assert str(raised.value.__cause__) == "store refused"
 
 
 def test_unshare_everywhere_ignores_cluster_borrower() -> None:
@@ -3459,6 +3619,216 @@ def test_rollback_continues_after_exception() -> None:
     transfer._register_rollback(failing_action)
     transfer._rollback()
     assert history == ["ok"]
+
+
+def test_rollback_returns_each_failing_step() -> None:
+    """
+    Verify rollback reports each undo step that raised instead of dropping it (C11 of GitHub #209, 0.2.8332).
+
+    Contract:
+    - Every step runs, newest first, whatever the steps before it raised.
+    - The returned list holds one "<step qualname>: <ErrorType>: <message>" line per failing step, in run order;
+      a step that succeeds adds nothing.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    history: List[str] = []
+
+    def first_failing_action() -> None:
+        """
+        Raise to simulate an undo step that fails.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        history.append("first")
+        raise RuntimeError("first refused")
+
+    def ok_action() -> None:
+        """
+        Record a successful undo step.
+        """
+        history.append("ok")
+
+    def second_failing_action() -> None:
+        """
+        Raise to simulate a second undo step that fails.
+
+        Raises:
+            ValueError: Always.
+        """
+        history.append("second")
+        raise ValueError("second refused")
+
+    transfer._register_rollback(first_failing_action)
+    transfer._register_rollback(ok_action)
+    transfer._register_rollback(second_failing_action)
+    failures = transfer._rollback()
+
+    assert history == ["second", "ok", "first"]
+    assert len(failures) == 2
+    assert failures[0].endswith("second_failing_action: ValueError: second refused")
+    assert failures[1].endswith("first_failing_action: RuntimeError: first refused")
+
+
+def test_execute_failure_notes_and_logs_an_undo_step_that_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Verify a failed transfer whose rollback had a failing step says so on the error it re-raises and in one ERROR
+    line (C11 of GitHub #209, 0.2.8332; until then the step's failure was dropped).
+
+    Contract:
+    - The original error is raised, with one note naming the failing undo step.
+    - The source conduit's logger receives one ERROR line saying the rollback was incomplete.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+        move_creations=True,
+    )
+    transfer.preflight()
+
+    def refusing_undo() -> None:
+        """
+        Raise to simulate an undo step that fails.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("undo refused")
+
+    def failing_move(self: TransferOfOwnership, _spell: Any) -> None:
+        """
+        Register a failing undo step, then fail the forward step.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        self._register_rollback(refusing_undo)
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(TransferOfOwnership, "_move_creations", failing_move)
+    with pytest.raises(RuntimeError, match="boom") as raised:
+        transfer.execute()
+
+    notes = raised.value.__notes__
+    assert len(notes) == 1 and "refusing_undo: RuntimeError: undo refused" in notes[0]
+    rollback_lines = [message for message, _method in env.source._logger.errors if "rollback was incomplete" in message]
+    assert len(rollback_lines) == 1
+
+
+def _transfer_whose_rollback_reports_a_failed_undo_step(
+        env: Any, monkeypatch: pytest.MonkeyPatch,
+) -> TransferOfOwnership:
+    """
+    Return a preflighted transfer whose `execute` fails with RuntimeError("boom") after registering an undo step that
+    raises RuntimeError("undo refused"), so its rollback is reported incomplete.
+
+    Args:
+        env: The `build_environment()` world.
+        monkeypatch: The test's monkeypatch fixture.
+
+    Returns:
+        TransferOfOwnership: The transfer, ready to execute.
+    """
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+        move_creations=True,
+    )
+    transfer.preflight()
+
+    def refusing_undo() -> None:
+        """
+        Raise to simulate an undo step that fails.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("undo refused")
+
+    def failing_move(self: TransferOfOwnership, _spell: Any) -> None:
+        """
+        Register the failing undo step, then fail the forward step.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        self._register_rollback(refusing_undo)
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(TransferOfOwnership, "_move_creations", failing_move)
+    return transfer
+
+
+def test_execute_failure_notes_an_error_line_it_could_not_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Verify a logger that fails while the incomplete rollback is reported cannot hide the report or replace the error
+    (C11 of GitHub #209, 0.2.8332: the failure path drops nothing silently).
+
+    Contract:
+    - The original error is raised, with the rollback's note and a second note naming the logging failure.
+    """
+    env = build_environment()
+
+    def refusing_error(msg: str, method_name: str, **_kwargs: Any) -> None:
+        """
+        Raise to simulate a logger torn down with its conduit.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("logger gone")
+
+    monkeypatch.setattr(env.source._logger, "error", refusing_error)
+    transfer = _transfer_whose_rollback_reports_a_failed_undo_step(env, monkeypatch)
+
+    with pytest.raises(RuntimeError, match="boom") as raised:
+        transfer.execute()
+
+    notes = raised.value.__notes__
+    assert len(notes) == 2
+    assert "rollback was incomplete" in notes[0]
+    assert notes[1] == "The ERROR line could not be logged: RuntimeError: logger gone"
+
+
+def test_execute_failure_notes_an_incident_it_could_not_record(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Verify an incident manager that fails on a failed transfer cannot hide that failure or replace the error (C11 of
+    GitHub #209, 0.2.8332; until then the failure was dropped silently).
+
+    Contract:
+    - The original error is raised; beside the rollback's note it carries one naming the incident that could not be
+      recorded.
+    """
+    env = build_environment()
+
+    def refusing_incident(**_kwargs: Any) -> None:
+        """
+        Raise to simulate an incident manager that cannot record.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("incident store closed")
+
+    monkeypatch.setattr(env.incident_manager, "create_incident", refusing_incident)
+    transfer = _transfer_whose_rollback_reports_a_failed_undo_step(env, monkeypatch)
+
+    with pytest.raises(RuntimeError, match="boom") as raised:
+        transfer.execute()
+
+    notes = raised.value.__notes__
+    assert "rollback was incomplete" in notes[0]
+    assert (
+        "The ownership_transfer_failed incident could not be recorded: RuntimeError: incident store closed" in notes
+    )
 
 
 def test_rollback_clears_actions() -> None:

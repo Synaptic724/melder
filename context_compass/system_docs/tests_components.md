@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-12T13:18:04Z
+- Updated: 2026-12-13T09:13:42Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -2375,6 +2375,22 @@ Protects:
   passes the lender's index gate and none of its conduit gates (added after the change, on the owner's call of
   2026-12-12, and checked against a mutant that closes no index gate: the meld then builds); and a meld held past
   the deadline lets the teardown go ahead after about one second, then raises
+- a failed transfer's rollback reports what it could not undo (0.2.8332, C11 of GitHub #209;
+  `test_conduit_component_failed_transfer_rollback_reports.py`, 6 tests, each in a fresh Aether; written failing
+  first): the owner's index holds one active and three parked versions, the transfer is made to fail right after the
+  parked versions moved, and the spell-id registry refuses to move the second of them back; the other parked
+  versions and the active one are back in the owner's Book and only that one stays in the target Book; the error
+  raised is the original, with one note naming that version, the failed undo step and `cleanup_spell(spell_id=`;
+  the `ownership_transfer_failed` incident is critical and lists the step, the version (parked) and the repair,
+  which names the target conduit; one ERROR line names the version; the repair, made by the spell_id the incident
+  lists, keeps the owner's index alive through the target's teardown and the owner melds on; and a rollback that
+  completes adds no note and no ERROR line, its incident at severity error with empty lists and no repair
+- `cleanup_spell` by spell_id (0.2.8332, the owner's go of 2026-12-13 with C11 of GitHub #209;
+  `test_conduit_component_cleanup_spell_by_spell_id.py`, 7 tests, 8 cases, each in a fresh Aether; written failing
+  first): a parked version retired by its spell_id leaves its index with the active version melding; an active sole
+  version retired by its spell_id takes its index with it; and both arguments, neither, a spell_id given as `spell`
+  (TypeError naming `spell_id=`), a non-str spell_id and an unknown or another Book's spell_id are refused, the
+  versions named staying live
 Key Files (C1):
 - `tests/component/melder/aether/test_frame_descriptor_manager_component.py`
 - `tests/component/melder/aether/test_frame_acl_component.py`
@@ -2412,6 +2428,9 @@ Key Files (C1):
 - `tests/component/melder/aether/conduit/test_conduit_component_ensure_bound_facade.py` (#358, 0.2.8325)
 - `tests/component/melder/aether/test_aether_component_process_wide_spell_id_regime.py` (bind-time refusal, 0.2.8327)
 - `tests/component/melder/aether/conduit/test_conduit_component_root_teardown_gates.py` (C10 of #209, 0.2.8331)
+- `tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_rollback_reports.py`
+  (C11 of #209, 0.2.8332)
+- `tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_by_spell_id.py` (C11 of #209, 0.2.8332)
 
 ### Subcomponent: Crystallizer Component Cluster
 Parent Component: Component Test Suite
@@ -5838,6 +5857,25 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     lender's spell during the wait and goes ahead after about one second (0.2.8331, C10 of #209; 7 tests; six
     written failing first, the borrower case checked against a mutant).
 
+- path: `tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_rollback_reports.py`
+  start_line: 1
+  end_line: 342
+  loc: 342
+  verified_at: 2026-12-13T09:13:42Z
+  note: a failed transfer whose rollback cannot move one of three parked versions back moves the others back and
+    reports the one left - a note on the original error, a critical incident with the repair, one ERROR line; the
+    repair by spell_id keeps the owner's index alive; a completed rollback reports nothing new (0.2.8332, C11 of
+    #209; 6 tests; written failing first).
+
+- path: `tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_by_spell_id.py`
+  start_line: 1
+  end_line: 252
+  loc: 252
+  verified_at: 2026-12-13T09:13:42Z
+  note: `cleanup_spell(spell_id=...)` retires a parked and an active sole version as `spell=` does, and refuses
+    both, neither, a str given as `spell`, a non-str spell_id and a spell_id its Book does not own with nothing
+    changed (0.2.8332, C11 of #209; 7 tests, 8 cases; written failing first).
+
 ## Diagrams
 ### ASCII Component Diagram (C3/C2)
 ```text
@@ -6219,6 +6257,15 @@ graph TD
   - `src/melder/aether/spellbook/spellbook.py`
   - `src/melder/utilities/synchronization/creation_gate.py`
   - `src/melder/utilities/synchronization/creation_gate_controller.py`
+- A failed transfer's rollback reports what it could not undo, and `cleanup_spell` takes a spell_id (0.2.8332, C11
+  of GitHub #209): the two new files read whole and the diffs of the two adapted ones read; the source each pins
+  read in the working tree; no test run by this documentation pass (2026-12-13):
+  - `tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_rollback_reports.py`
+  - `tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_by_spell_id.py`
+  - `tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership.py`
+  - `tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_contracts.py`
+  - `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py`
+  - `src/melder/aether/conduit/conduit.py`
 
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
@@ -6231,6 +6278,18 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-13 a failed transfer's rollback reports what it could not undo, and `cleanup_spell` takes a spell_id
+(0.2.8332, C11 of GitHub #209; patch transfer_rollback_reports_2026_12_12): two new files in the Aether component
+cluster, `test_conduit_component_failed_transfer_rollback_reports.py` (6 tests) and
+`test_conduit_component_cleanup_spell_by_spell_id.py` (7 tests, 8 cases). `test_transfer_of_ownership.py` gains 8
+tests - `_rollback`'s report of each failing step, the restore helpers raising what they could not restore (the
+creations undo after restoring the source), the disable undo on a live and a retired state, and the notes a failed
+transfer's error carries for a failing undo step, a log line it could not write and an incident it could not
+record - and rewrites the 2 that pinned the swallowing (a missing cluster, a primary ward's error); its stand-ins
+gain a `FakeLogger` on each conduit and `cleaned` on the lineage state, as do those of
+`test_transfer_of_ownership_contracts.py`. Both unit files are files this map keeps below cluster level. Where to
+start: the failed-transfer entry of the Aether component cluster.
+
 2026-12-12 a root's teardown closes and drains its creation gates and ends its indexes' gates (0.2.8331, C10 of
 GitHub #209; patch root_teardown_index_gates_2026_12_12): one new file, `test_conduit_component_root_teardown_gates.py`
 (7 tests) in the Aether component cluster; `test_creation_gate.py` gains 2 tests and `test_creation_gate_controller.py`

@@ -35,6 +35,8 @@ if TYPE_CHECKING:
     from melder.aether.spellbook.spellbook import Spellbook
     from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
     from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager import IncidentManager
+    from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state import SpellSystemState
+    from melder.utilities.logger.safe_logger import SafeLogger
 
 
 class TransferOfOwnership(Cleanable):
@@ -68,7 +70,10 @@ class TransferOfOwnership(Cleanable):
 
     The object also owns rollback bookkeeping, change-intent registration, and
     incident reporting so transfer failures do not silently strand the runtime
-    in a half-moved state.
+    in a half-moved state. Since 0.2.8332 that holds for its rollback too: an
+    undo step that fails is reported - on the error the transfer re-raises, in
+    one ERROR line and in the transfer's incident - instead of being dropped
+    (C11 of GitHub #209).
 
     Thread-safety:
         The registry/spellbook ownership flip is protected by `SafeGuard`.
@@ -143,6 +148,7 @@ class TransferOfOwnership(Cleanable):
         "_incident_manager",
         "_rollback_actions",
         "_op_id",
+        "_logger",
     ]
 
     def __init__(
@@ -192,6 +198,11 @@ class TransferOfOwnership(Cleanable):
             mark_dependencies_dirty: If dependencies are not moved, mark their
                 indexes dirty so stale downstream state is not reused.
 
+        Ownership:
+            Borrows the source conduit's SafeLogger (`_logger`), as the conduit's
+            ward does, for the failure path's ERROR line (0.2.8332, C11 of GitHub
+            #209); it never cleans it.
+
         Returns:
             None.
         """
@@ -222,6 +233,7 @@ class TransferOfOwnership(Cleanable):
         self._incident_manager: IncidentManager = self._aether._get_incident_manager(self._frame_name)
         self._rollback_actions: List[Callable[[], object]] = []
         self._op_id: str = new_ulid()
+        self._logger: SafeLogger = self.source_conduit._logger
 
 
     def cleanup(self) -> None:
@@ -280,6 +292,8 @@ class TransferOfOwnership(Cleanable):
         del self._rollback_actions
         del self._op_id
         del self._lock
+        # Borrowed from the source conduit, never cleaned here; the reference goes last.
+        del self._logger
 
 
     # ------------------------------------------------------------------
@@ -388,9 +402,19 @@ class TransferOfOwnership(Cleanable):
         runtime view, the SpellIndex is lifted back to a safe gated state, and the
         incident/change-control systems are notified.
 
+        When the rollback is incomplete - an undo step raised, or the target Book
+        still owns one of the index's versions afterwards - the failure says so
+        (C11 of GitHub #209, 0.2.8332; until then an undo failure was dropped):
+        the error re-raised carries one note naming the failed undo steps, the
+        versions left in the target Book and, for a parked one, the repair; one
+        ERROR line says the same through the source conduit's logger; and the
+        transfer's incident lists them, at critical severity when a version was
+        left behind. A rollback that undoes everything adds none of this.
+
         Raises:
             Exception: Re-raises the underlying transfer failure after rollback
-                and incident recording have been attempted.
+                and incident recording have been attempted - always the original
+                error object, with a note when its rollback was incomplete.
 
         Returns:
             None.
@@ -446,10 +470,20 @@ class TransferOfOwnership(Cleanable):
             else:
                 self._lift_disable(spell_obj.spell_index, gated=True)
         except Exception as exc:
-            # On failure, lift the hard-disable but leave it gated for safety.
-            self._rollback()
+            # On failure, lift the hard-disable but leave it gated for safety. Every undo step runs, and what the
+            # rollback could not undo is kept and reported, never dropped (C11 of GitHub #209, 0.2.8332).
+            rollback_failures = self._rollback()
             self._lift_disable(spell_obj.spell_index, gated=True)
-            self._record_incident(summary, exc)
+            try:
+                left_in_target = self._versions_left_in_target(spell_obj.spell_index)
+            except Exception as check_error:  # best-effort report: the original error must stay the one raised
+                left_in_target = []
+                rollback_failures.append(
+                    f"TransferOfOwnership._versions_left_in_target: {type(check_error).__name__}: {check_error}"
+                )
+            if rollback_failures or left_in_target:
+                self._report_incomplete_rollback(exc, summary, rollback_failures, left_in_target)
+            self._record_incident(summary, exc, rollback_failures, left_in_target)
             raise
         else:
             self._clear_change_intent(spell_obj.spell_index)
@@ -925,9 +959,10 @@ class TransferOfOwnership(Cleanable):
         prev_reason = state.change_reason
         self._register_rollback(
             partial(
-                state.set_validity,
+                self._restore_disabled_validity,
+                state,
                 prev_validity,
-                change_reason=prev_reason,
+                prev_reason,
             )
         )
         state.set_validity(
@@ -935,6 +970,39 @@ class TransferOfOwnership(Cleanable):
             change_reason=SpellStateChangeReason.transfer_in_progress,
             flags_to_add=[SpellState.transfer_in_progress],
         )
+
+    @staticmethod
+    def _restore_disabled_validity(
+        state: SpellSystemState,
+        validity: SpellValidity,
+        change_reason: Optional[SpellStateChangeReason],
+    ) -> None:
+        """
+        Internal
+
+        Undo step of `_mark_lineage_disabled`: give the lineage state back the validity it had before the disable.
+
+        Contract:
+            - A state the transfer's flip unregistered is cleaned (`SpellSystemStates.unregister_index` cleans the state
+              it removes) and replaced by the one the flip, or its rollback, registered; nothing is restored on it, and
+              `execute`'s `_lift_disable(gated=True)` sets the current state right after the rollback. Until 0.2.8332
+              the step called `set_validity` on the cleaned state, which raised AttributeError on every failed transfer
+              that passed the flip, and the rollback dropped it unseen (C11 of GitHub #209; the end state was gated
+              either way).
+            - A live state gets the captured validity and change reason back, as before.
+
+        Args:
+            state: The lineage state `_mark_lineage_disabled` disabled.
+            validity: Its validity before the disable.
+            change_reason: Its change reason before the disable, or None when it had none; `set_validity` then leaves
+                the reason as it is, as the undo step always did.
+
+        Returns:
+            None.
+        """
+        if state.cleaned:
+            return
+        state.set_validity(validity, change_reason=change_reason)
 
     def _register_rollback(self, fn: Optional[Callable[[], object]]) -> None:
         """
@@ -953,9 +1021,9 @@ class TransferOfOwnership(Cleanable):
         if fn is not None:
             self._rollback_actions.append(fn)
 
-    def _rollback(self) -> None:
+    def _rollback(self) -> List[str]:
         """
-        Execute the accumulated rollback stack after transfer failure.
+        Execute the accumulated rollback stack after transfer failure, and report what it could not undo.
 
         Recovery is intentionally best-effort. Each handler is allowed to fail
         independently so one broken undo step does not prevent later handlers
@@ -963,21 +1031,52 @@ class TransferOfOwnership(Cleanable):
         stack is drained, the method also attempts to rebuild cluster-sharing
         state from the preflight snapshot because cluster exposure lives partly
         outside the spellbook/registry flip itself.
+
+        Contract:
+            - Every handler runs, newest first, whatever the handlers before it raised.
+            - A handler that raises is reported, not dropped (C11 of GitHub #209, 0.2.8332; until then each failure was
+              skipped without a trace): its step and error become one line of the returned list. A failed cluster
+              restore is reported the same way.
+            - The undo helpers that do part of their work and fail on the rest raise after doing the rest, naming what
+              they could not restore, so the line says what is left.
+
+        Returns:
+            List[str]: One "<step>: <ErrorType>: <message>" line per handler that raised, in the order they ran
+                (`_describe_rollback_step` names the step); empty when the rollback completed.
         """
         self.check_cleaned()
+        failures: List[str] = []
         while self._rollback_actions:
             fn = self._rollback_actions.pop()
             try:
                 fn()
-            except Exception:
-                continue
-        try:
-            snapshot = self._preflight_summary.get("snapshot", {})
-            cluster_snapshot = snapshot.get("cluster_shares")
-            if cluster_snapshot:
+            except Exception as error:  # best-effort undo: report this step, run the rest
+                failures.append(f"{self._describe_rollback_step(fn)}: {type(error).__name__}: {error}")
+        cluster_snapshot = self._preflight_summary.get("snapshot", {}).get("cluster_shares")
+        if cluster_snapshot:
+            try:
                 self._restore_cluster_shares(cluster_snapshot, self._resolve_spell())
-        except Exception:
-            pass
+            except Exception as error:  # best-effort undo: reported like any other step
+                failures.append(f"TransferOfOwnership._restore_cluster_shares: {type(error).__name__}: {error}")
+        return failures
+
+    @staticmethod
+    def _describe_rollback_step(fn: Callable[[], object]) -> str:
+        """
+        Internal
+
+        Name one undo step for a rollback report (C11 of GitHub #209, 0.2.8332).
+
+        Args:
+            fn: A registered rollback handler - a `functools.partial`, a lambda or a plain callable.
+
+        Returns:
+            str: The qualified name of the function the handler calls: a partial's wrapped function (for example
+                "TransferOfOwnership._rollback_inactive_members"), a lambda's own, which names the method that
+                registered it ("...<locals>.<lambda>"), or the callable's.
+        """
+        target = fn.func if isinstance(fn, partial) else fn
+        return target.__qualname__
 
     def _rollback_spellbook_move(self, spell_obj: Any, src_book: Any, tgt_book: Any) -> None:
         """
@@ -1000,6 +1099,10 @@ class TransferOfOwnership(Cleanable):
             src_book: Original owner spellbook that should regain the SpellIndex.
             tgt_book: Partially updated target spellbook that must release the
                 SpellIndex.
+
+        Raises:
+            Exception: Whatever a step raises; `_rollback` reports it as this
+                step's failure (0.2.8332, C11 of GitHub #209).
         """
         self.check_cleaned()
         spell_id = spell_obj.spell_index.selected_spell_id
@@ -1038,11 +1141,10 @@ class TransferOfOwnership(Cleanable):
             tgt_book._unregister_spell_with_risk_manager(self.target_conduit._id, spell_obj)
             src_book._register_spell_with_risk_manager(self.source_conduit._id, spell_obj)
         # Ownership lives on the spell (its _spellbook / _owner_conduit_id, set
-        # above); the SpellIndex no longer records an owner.
-        try:
-            spell_obj._owner_conduit_id = self.source_conduit._id
-        except Exception:
-            pass
+        # above); the SpellIndex no longer records an owner. A failure here
+        # propagates to `_rollback`, which reports it (0.2.8332, C11 of GitHub
+        # #209; until then it was swallowed).
+        spell_obj._owner_conduit_id = self.source_conduit._id
         # Compilation is always full/eager (AOT/JIT knob removed). Post-transfer
         # recompilation is guaranteed by resolution_complete=False plus the
         # cleared phase artifacts, not by a deferred-resolution flag.
@@ -1141,22 +1243,37 @@ class TransferOfOwnership(Cleanable):
         extracted payload to the source so ownership and disposal state line up
         with the pre-transfer world again.
 
+        Contract:
+            - A failed drain of the target store does not stop the restore to the
+              source; after the restore, a RuntimeError names the spell_id, chained
+              from the drain's error, and `_rollback` reports it (0.2.8332, C11 of
+              GitHub #209; until then both failures were swallowed).
+            - A failed restore to the source propagates as raised.
+
         Args:
             spell_id: Spell identifier whose creation payload is being restored.
             extracted: Bulk creation snapshot previously extracted from the
                 source conduit.
+
+        Raises:
+            RuntimeError: When the moved entries could not be taken out of the
+                target store (the source's entries were restored beside them).
+            Exception: Whatever the restore to the source raises.
         """
         self.check_cleaned()
+        drain_error: Optional[Exception] = None
         try:
             # Remove from target
-            tgt_extracted = self.target_conduit._creations.extract_spell_creations(spell_id)
-        except Exception:
-            tgt_extracted = []
-        try:
-            # Restore to source
-            self.source_conduit._creations.restore_spell_creations(spell_id, extracted)
-        except Exception:
-            pass
+            self.target_conduit._creations.extract_spell_creations(spell_id)
+        except Exception as error:  # best-effort undo: still restore the source below, then report this
+            drain_error = error
+        # Restore to source
+        self.source_conduit._creations.restore_spell_creations(spell_id, extracted)
+        if drain_error is not None:
+            raise RuntimeError(
+                f"Could not take spell_id {spell_id}'s moved entries out of the target store; the source's entries "
+                "were restored beside them."
+            ) from drain_error
 
     def _snapshot_current_state(self, spell_obj: Any) -> Dict[str, Any]:
         """
@@ -1246,27 +1363,29 @@ class TransferOfOwnership(Cleanable):
             spell_obj: Spell whose contract visibility is being repaired.
             peer: Peer conduit that participates in the contract relationship.
             existed_before: Whether the entry existed before pre-cleanup began.
+
+        Raises:
+            Exception: Whatever the ward raises; `_rollback` reports it as this
+                step's failure (0.2.8332, C11 of GitHub #209; until then it was
+                swallowed).
         """
         self.check_cleaned()
         try:
             permissions = spell_obj.permissions
         except AttributeError:
             permissions = Permissions.read
-        try:
-            if existed_before:
-                ward._add_spell_to_contract(
-                    spell=spell_obj,
-                    conduit=peer,
-                    conduit_id=peer._id,
-                    permissions=permissions,
-                    reason=DetailReason.manual,
-                    root_spell_id=spell_obj.spell_id,
-                    link_dependencies=False,
-                )
-            else:
-                ward._remove_spell_from_contract(spell_id=spell_obj.spell_id, conduit=peer, conduit_id=peer._id)
-        except Exception:
-            pass
+        if existed_before:
+            ward._add_spell_to_contract(
+                spell=spell_obj,
+                conduit=peer,
+                conduit_id=peer._id,
+                permissions=permissions,
+                reason=DetailReason.manual,
+                root_spell_id=spell_obj.spell_id,
+                link_dependencies=False,
+            )
+        else:
+            ward._remove_spell_from_contract(spell_id=spell_obj.spell_id, conduit=peer, conduit_id=peer._id)
 
     def _restore_contract_entry_with_fallback(
         self,
@@ -1286,8 +1405,10 @@ class TransferOfOwnership(Cleanable):
         production recovery path authoritative while avoiding brittle test-only
         branching at call sites.
 
-        Recovery remains best-effort. If neither ward can restore the detail,
-        rollback continues so other ownership/state repair handlers still run.
+        Recovery remains best-effort: if neither ward can restore the detail,
+        this step raises and `_rollback` reports it and goes on, so other
+        ownership/state repair handlers still run (0.2.8332, C11 of GitHub #209;
+        until then the step gave up without a word).
 
         Args:
             primary_ward: Real ward expected to own contract restoration.
@@ -1296,6 +1417,13 @@ class TransferOfOwnership(Cleanable):
             primary_peer: Peer conduit for the real restoration path.
             fallback_peer: Peer conduit paired with the fallback ward.
             spell_obj: Spell whose contract visibility is being restored.
+
+        Raises:
+            RuntimeError: When the primary ward has no restore method and there
+                is no fallback ward or peer, chained from the AttributeError.
+            Exception: Whatever the primary ward raises other than
+                AttributeError (the fallback is then not tried), or whatever the
+                fallback ward raises.
         """
         self.check_cleaned()
         try:
@@ -1309,24 +1437,22 @@ class TransferOfOwnership(Cleanable):
                 link_dependencies=False,
             )
             return
-        except AttributeError:
-            pass
-        except Exception:
-            return
-        if fallback_ward is None or fallback_peer is None:
-            return
-        try:
-            fallback_ward._add_spell_to_contract(
-                spell=spell_obj,
-                conduit=fallback_peer,
-                conduit_id=fallback_peer._id,
-                permissions=spell_obj.permissions,
-                reason=DetailReason.manual,
-                root_spell_id=spell_obj.spell_id,
-                link_dependencies=False,
-            )
-        except Exception:
-            return
+        except AttributeError as missing_restore:
+            # A primary ward without the restore method (a simplified test double) falls back.
+            if fallback_ward is None or fallback_peer is None:
+                raise RuntimeError(
+                    f"Could not restore the contract entry of spell_id {spell_obj.spell_id}: the primary ward has no "
+                    "restore method and there is no fallback ward."
+                ) from missing_restore
+        fallback_ward._add_spell_to_contract(
+            spell=spell_obj,
+            conduit=fallback_peer,
+            conduit_id=fallback_peer._id,
+            permissions=spell_obj.permissions,
+            reason=DetailReason.manual,
+            root_spell_id=spell_obj.spell_id,
+            link_dependencies=False,
+        )
 
     def _snapshot_cluster_shares(self, spell_obj: Any) -> List[Dict[str, Any]]:
         """
@@ -1368,28 +1494,49 @@ class TransferOfOwnership(Cleanable):
         rollback re-add only the shares that truly existed before the move
         instead of re-sharing blindly.
 
+        Contract:
+            - An entry without a cluster name or an owner id is skipped: it names
+              nothing to restore.
+            - Every other entry is restored on its own; one that cannot be - its
+              cluster gone meanwhile, or the share refused - does not stop the
+              rest, and afterwards a RuntimeError names every cluster whose share
+              was not restored, chained from the first error, which `_rollback`
+              reports (0.2.8332, C11 of GitHub #209; until then a missing cluster
+              was skipped and any other failure swallowed).
+
         Args:
             snapshot: Cluster-share descriptors captured before transfer.
             spell_obj: Spell whose source-owned cluster exposure is being
                 restored.
+
+        Raises:
+            RuntimeError: When one or more shares could not be restored.
+            Exception: Whatever resolving the source conduit's cloud raises.
         """
         self.check_cleaned()
-        try:
-            conduit_cloud = self._get_source_conduit_cloud()
-            for entry in snapshot or []:
-                cname = str(entry.get("cluster"))
-                owner_id = entry.get("owner_id")
-                if not cname or not owner_id:
-                    continue
-                try:
-                    cluster = conduit_cloud.get_cluster(cname)
-                except Exception:
-                    continue
+        conduit_cloud = self._get_source_conduit_cloud()
+        not_restored: List[str] = []
+        first_error: Optional[Exception] = None
+        for entry in snapshot or []:
+            cluster_name = entry.get("cluster")
+            owner_id = entry.get("owner_id")
+            if not cluster_name or not owner_id:
+                continue
+            cname = str(cluster_name)
+            try:
+                cluster = conduit_cloud.get_cluster(cname)
                 shared_spells = cluster.get_shared_spells()
                 if spell_obj.spell_index not in shared_spells.get(owner_id, set()):
                     cluster.add_shared_spell(owner_id, spell_obj.spell_index)
-        except Exception:
-            pass
+            except Exception as error:  # best-effort undo: restore the other shares, report this one below
+                not_restored.append(cname)
+                if first_error is None:
+                    first_error = error
+        if not_restored:
+            raise RuntimeError(
+                f"Could not restore the cluster share of the transferred SpellIndex in {len(not_restored)} "
+                f"cluster(s): {not_restored}"
+            ) from first_error
 
     def _lift_disable(self, spell_index: SpellIndex, gated: bool) -> None:
         """
@@ -1738,16 +1885,36 @@ class TransferOfOwnership(Cleanable):
         Reverse a batch of inactive-member moves performed by
         `_migrate_inactive_members` when a later transfer step fails.
 
+        Contract:
+            - Each member goes back on its own, under its own SafeGuard of both
+              Book locks (the forward move's order): its spell-id registry entry
+              while the target holds it, the two Books' parked maps and owned
+              ids, and its `_spellbook`, `_spell_system_states` and
+              `_owner_conduit_id`.
+            - A member that cannot be moved back stays where it is and the others
+              still go back; afterwards a RuntimeError names every member left in
+              the target Book, chained from the first failure, and `_rollback`
+              reports it (0.2.8332, C11 of GitHub #209). Until 0.2.8332 one
+              `except Exception: pass` around the whole loop stopped at the first
+              member that failed and said nothing.
+
         Args:
             moved: List of (inactive_spell, member_id) pairs that were moved.
             src_book: The original (source) spellbook to move them back into.
             tgt_book: The target spellbook to remove them from.
+
+        Raises:
+            RuntimeError: When one or more members could not be moved back.
+            Exception: Whatever reading the source Book's lineage registry or the
+                source conduit's id raises, before any member moves back.
         """
-        try:
-            src_states = src_book._spell_system_states
-            source_conduit_id = self.source_conduit._id
-            with SafeGuard(src_book._lock, tgt_book._lock):
-                for inactive_spell, member_id in moved:
+        src_states = src_book._spell_system_states
+        source_conduit_id = self.source_conduit._id
+        left_behind: List[str] = []
+        first_error: Optional[Exception] = None
+        for inactive_spell, member_id in moved:
+            try:
+                with SafeGuard(src_book._lock, tgt_book._lock):
                     # The registry entry goes back with the member while the target holds it (GitHub #361).
                     if tgt_book._spell_id_registry.owner_of(member_id) is tgt_book:
                         tgt_book._spell_id_registry.move(member_id, tgt_book, src_book)
@@ -1758,8 +1925,15 @@ class TransferOfOwnership(Cleanable):
                     inactive_spell._spellbook = src_book
                     inactive_spell._spell_system_states = src_states
                     inactive_spell._owner_conduit_id = source_conduit_id
-        except Exception:
-            pass
+            except Exception as error:  # best-effort undo: this member stays, the others still go back
+                left_behind.append(member_id)
+                if first_error is None:
+                    first_error = error
+        if left_behind:
+            raise RuntimeError(
+                f"Could not move {len(left_behind)} parked version(s) back to the source Book; they stay in the "
+                f"target Book: {left_behind}"
+            ) from first_error
 
     def _stamp_owner(self, spell: Any, conduit: Any, spellbook: Any) -> None:
         """
@@ -2201,7 +2375,125 @@ class TransferOfOwnership(Cleanable):
         except Exception:
             pass
 
-    def _record_incident(self, summary: Dict[str, Any], exc: Exception) -> None:
+    def _versions_left_in_target(self, spell_index: SpellIndex) -> List[Dict[str, str]]:
+        """
+        Internal
+
+        Name the versions of the transferred SpellIndex the target Book still owns after a failed transfer's rollback.
+
+        Purpose:
+            A complete rollback leaves the target Book owning none of the index's versions - one Book owns each
+            spell_id, so before the transfer it owned none of them. Whatever it still owns, the rollback left behind
+            (0.2.8332, C11 of GitHub #209).
+
+        Args:
+            spell_index: The SpellIndex the transfer tried to move.
+
+        Returns:
+            List[Dict[str, str]]: {"spell_id": <id>, "state": "parked" | "active"} for each version the target Book
+                owns, by spell_id; empty after a complete rollback.
+
+        Raises:
+            Exception: Whatever reading the target Book raises - one torn down meanwhile; `execute` reports it as one
+                more undo failure.
+
+        Threading:
+            Takes the target Book's lock alone, which the rollback no longer holds.
+        """
+        target_book = self._target_spellbook
+        left: List[Dict[str, str]] = []
+        with target_book._lock:
+            for member_id in sorted(spell_index.spells_in_index()):
+                if member_id not in target_book._spell_ids:
+                    continue
+                state = "parked" if member_id in target_book._inactive_spells else "active"
+                left.append({"spell_id": member_id, "state": state})
+        return left
+
+    @staticmethod
+    def _parked_repair(left_in_target: List[Dict[str, str]], target_conduit_id: str) -> str:
+        """
+        Internal
+
+        The repair for the parked versions a failed transfer's rollback left in the target Book (0.2.8332, C11 of
+        GitHub #209).
+
+        Contract:
+            - Names each parked version left behind and the repair the C11 probe verified: retire it through the target
+              conduit's `cleanup_spell`, by the spell_id the report lists (`cleanup_spell(spell_id=...)`, since the
+              owner's go of 2026-12-13). Until then the target Book's teardown cleans the SpellIndex the source still
+              uses, because the target holds only a parked version of it.
+            - An active version left behind gets no repair here: none has been verified for it.
+
+        Args:
+            left_in_target: `_versions_left_in_target`'s report.
+            target_conduit_id: The target conduit's id.
+
+        Returns:
+            str: The repair, or "" when no parked version was left behind.
+        """
+        parked = [entry["spell_id"] for entry in left_in_target if entry["state"] == "parked"]
+        if not parked:
+            return ""
+        return (
+            f"Repair: retire each parked version left in the target Book through the target conduit "
+            f"{target_conduit_id} - Conduit.cleanup_spell(spell_id=<its spell_id>) - for {parked}; until then the "
+            "target Book's teardown cleans the SpellIndex the source still uses."
+        )
+
+    def _report_incomplete_rollback(
+        self,
+        error: Exception,
+        summary: Dict[str, Any],
+        rollback_failures: List[str],
+        left_in_target: List[Dict[str, str]],
+    ) -> None:
+        """
+        Internal
+
+        Say that a failed transfer's rollback was incomplete: one note on the error `execute` re-raises and one ERROR
+        line (0.2.8332, C11 of GitHub #209).
+
+        Contract:
+            - The note goes on the same exception object, so the caller catches the type it always did and sees the
+              note under its traceback. It names the undo steps that failed, the versions left in the target Book
+              and, for a parked one, the repair (`_parked_repair`).
+            - The ERROR line carries the same text through the source conduit's SafeLogger. It is best-effort: a
+              logger torn down with its conduit must not replace the transfer's error, so a failure to log is added
+              to the error as a second note ("The ERROR line could not be logged: ...") rather than dropped.
+
+        Args:
+            error: The transfer's original error.
+            summary: The transfer's preflight summary (spell_id, source, target).
+            rollback_failures: The undo steps that raised, one line each.
+            left_in_target: The versions the target Book still owns.
+
+        Returns:
+            None.
+        """
+        left = ", ".join(f"{entry['spell_id']} ({entry['state']})" for entry in left_in_target) or "none"
+        failed_steps = "; ".join(rollback_failures) or "none"
+        message = (
+            f"Ownership transfer of the SpellIndex of spell_id {summary['spell_id']} from conduit {summary['source']} "
+            f"to {summary['target']} failed and its rollback was incomplete. Versions left in the target Book: {left}. "
+            f"Undo steps that failed: {failed_steps}."
+        )
+        repair = self._parked_repair(left_in_target, summary["target"])
+        if repair:
+            message += " " + repair
+        error.add_note(message)
+        try:
+            self._logger.error(message, "execute", exc_info=False)
+        except Exception as log_error:  # best-effort logging: the transfer's original error must stay the one raised
+            error.add_note(f"The ERROR line could not be logged: {type(log_error).__name__}: {log_error}")
+
+    def _record_incident(
+        self,
+        summary: Dict[str, Any],
+        exc: Exception,
+        rollback_failures: Optional[List[str]] = None,
+        left_in_target: Optional[List[Dict[str, str]]] = None,
+    ) -> None:
         """
         Emit incident records for transfer failure or missing revalidation
         support.
@@ -2212,31 +2504,67 @@ class TransferOfOwnership(Cleanable):
         the partial move with the same preflight metadata that informed the
         transfer itself.
 
+        Contract:
+            - The `ownership_transfer_failed` incident's details carry, beside the
+              preflight metadata, `rollback_failures` (the undo steps that raised,
+              one line each) and `left_in_target` ({"spell_id", "state"} per version
+              the target Book still owns), both empty when the rollback completed
+              (0.2.8332, C11 of GitHub #209).
+            - When a version was left behind the incident is critical, its summary
+              ends with "(rollback incomplete: ...)" and `details["repair"]` names
+              the repair for the parked ones. Undo failures with nothing left behind
+              keep severity error with the same summary ending. A completed rollback
+              records severity error and the error's text, as before.
+            - Best-effort, as before: a failing incident manager does not replace
+              the transfer's error. Since 0.2.8332 its failure to record the
+              `ownership_transfer_failed` incident is added to that error as a note
+              ("The ownership_transfer_failed incident could not be recorded: ...")
+              rather than dropped. The revalidation reminder below is unchanged.
+
         Args:
             summary: Preflight/transfer summary payload describing the affected
                 SpellIndex and participants.
             exc: Exception that triggered the failure path.
+            rollback_failures: `_rollback`'s report; None means none.
+            left_in_target: `_versions_left_in_target`'s report; None means none.
         """
         self.check_cleaned()
+        failures = list(rollback_failures or [])
+        left = list(left_in_target or [])
         try:
+            details: Dict[str, Any] = {
+                "source_conduit_id": summary["source"],
+                "target_conduit_id": summary["target"],
+                "borrowers": summary["borrowers"],
+                "dependencies": summary["dependencies"],
+                "creations": summary["creations"],
+                "op_id": summary.get("op_id"),
+                "options": summary.get("options", {}),
+                "rollback_failures": failures,
+                "left_in_target": left,
+            }
+            repair = self._parked_repair(left, summary["target"])
+            if repair:
+                details["repair"] = repair
+            incident_summary = str(exc)
+            if failures or left:
+                incident_summary += (
+                    f" (rollback incomplete: {len(failures)} undo step(s) failed, {len(left)} version(s) left in the "
+                    "target Book)"
+                )
             self._incident_manager.create_incident(
                 kind="ownership_transfer_failed",
-                severity=IncidentSeverity.error,
-                summary=str(exc),
+                severity=IncidentSeverity.critical if left else IncidentSeverity.error,
+                summary=incident_summary,
                 spell_index_id=summary["spell_index"].id,
                 root_ids=[summary["spell_id"]],
-                details={
-                    "source_conduit_id": summary["source"],
-                    "target_conduit_id": summary["target"],
-                    "borrowers": summary["borrowers"],
-                    "dependencies": summary["dependencies"],
-                    "creations": summary["creations"],
-                    "op_id": summary.get("op_id"),
-                    "options": summary.get("options", {}),
-                },
+                details=details,
             )
-        except Exception:
-            pass
+        except Exception as incident_error:  # best-effort: the transfer's original error must stay the one raised
+            exc.add_note(
+                "The ownership_transfer_failed incident could not be recorded: "
+                f"{type(incident_error).__name__}: {incident_error}"
+            )
 
         # If no revalidator is wired for any conduit, emit a reminder incident.
         try:

@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-12T12:36:52Z
+- Updated: 2026-12-13T09:13:42Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -2454,8 +2454,9 @@ Concurrency/Threading:
   two call sites passing the same pair in opposite argument order still acquire
   them in the same real order, so they cannot deadlock against each other.
   THE CODEBASE CONTAINS EXACTLY THAT CASE TODAY:
-  `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1006` passes `SafeGuard(tgt_book._lock, src_book._lock)`
-  and `:1497` passes `SafeGuard(src_book._lock, tgt_book._lock)`. Do NOT "tidy"
+  `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1109` passes
+  `SafeGuard(tgt_book._lock, src_book._lock)`
+  and `:1656` passes `SafeGuard(src_book._lock, tgt_book._lock)`. Do NOT "tidy"
   those into agreement - argument order is deliberately irrelevant, and treating
   the inconsistency as a bug is how someone talks themselves into replacing
   `SafeGuard` with hand-ordered acquisition.
@@ -2473,7 +2474,7 @@ Concurrency/Threading:
   itself.
   EVIDENCE:
   - src/melder/utilities/synchronization/safeguard.py:8-80
-  - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1006, 1509
+  - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1109, 1656
   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:921, 1095 (remeasured 2026-12-06 at 0.2.8322)
 - Teardown holds the frame lock throughout: `cleanup` takes it, sets `_cleaned` and runs
   `_cleanup_data_structures`, which cleans each conduit (`permanent_cleanup`, reaching its ward) before clearing the
@@ -4339,8 +4340,9 @@ Purpose:
 
 The agents' way into the spell-cleanup route (2026-11-30, 0.2.8318; TASK-2026-11-23-frame_link_and_staged_gate,
 GitHub #343, items C1-C3 of #209; the owner's decisions of 2026-11-30; patch spell_cleanup_route_2026_11_30):
-`cleanup_spell(*, spell)` is one of the route's two ways in, the Book's `Spellbook.cleanup_spell` the other; a
-conjured Book's `cleanup_spell` - and so a direct `Spell.cleanup()` of a live spell - comes to its root conduit's.
+`cleanup_spell(*, spell=None, spell_id=None)` (`spell` alone until 0.2.8332) is one of the route's two ways in, the
+Book's `Spellbook.cleanup_spell` the other; a conjured Book's `cleanup_spell` - and so a direct `Spell.cleanup()` of
+a live spell - comes to its root conduit's.
 After `check_cleaned()` it refuses an automatic frame (`__dynamic_environment__` False: RuntimeError "Dynamic
 environment is not enabled. cleanup_spell requires dynamic mode: an automatic frame's spells are cleaned only by its
 root conduit's teardown."), then, once it has an owning Spellbook, a frame that refuses binding
@@ -4352,6 +4354,20 @@ the Book's spell ids (Spellbook Core). Until 0.2.8318 an automatic frame's activ
 invalidation, a direct `Spell.cleanup()` removed it, and the bind flags did not apply.
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.cleanup_spell` and
 `src/melder/aether/spellbook/spellbook.py:Spellbook._refuse_spell_cleanup_where_bind_is_refused`.
+
+Cleanup by spell_id (2026-12-13, 0.2.8332; C11 of GitHub #209, the owner's go of 2026-12-13; patch
+transfer_rollback_reports_2026_12_12): `cleanup_spell` names the version to retire by its Spell object (`spell`) or
+by its spell_id (`spell_id`) - the spell_id `bind` or `bind_inactive` returned, or one a failed ownership transfer's
+incident lists under `details["left_in_target"]` - exactly one. After the posture refusals above and before
+anything else, `_resolve_spell_to_move(verb="cleanup_spell", ...)` resolves it as the index moves resolve theirs:
+`_check_spell_argument` refuses both or neither (ValueError) and a non-str spell_id or a str given as `spell`
+(TypeError naming `spell_id=`), then a spell_id resolves through `_owned_spell_by_id` - the Book's
+`_get_owned_spell`, the exact owned version, active or parked, under the Book lock alone - with a ValueError naming
+it and the remedy when the Book owns none. A refused argument changes nothing; a `spell` is handed on as given, so
+every call by `spell=` - the Book's own door's among them - behaves as before. It is the repair a failed transfer's
+incident names for a parked version left in the target Book (Subcomponent: Ownership Transfer).
+EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.cleanup_spell`, `Conduit._resolve_spell_to_move`,
+`Conduit._check_spell_argument` and `Conduit._owned_spell_by_id`.
 
 Meld by index id (2026-11-28, 0.2.8317; TASK-2026-11-28-meld_by_spell_index_id, GitHub #346; patch
 meld_by_spell_index_id_2026_11_28): `Conduit.meld(..., spell_index_id=None)` and `Conduit.managed_spell_meld(...,
@@ -4686,7 +4702,10 @@ Concurrency/Threading:
   under the ward lock, so a concurrent `link` or `sever_link` of the root waits for them. The old unlocked
   pre-read of `spell.spell_index` raised AttributeError for a disposed spell and could disagree with what the
   Book then did. Of two overlapping calls for one spell the Book disposes it once and refuses the other
-  (0.2.8232), so each contract drops the version once and the destroy is emitted once.
+  (0.2.8232), so each contract drops the version once and the destroy is emitted once. A `spell_id` (0.2.8332) is
+  only looked up in the Book's maps first, under the Book lock alone (`_owned_spell_by_id` ->
+  `Spellbook._get_owned_spell`), released before `_dispose_spell` takes it again; a version another call disposes
+  in between is refused there as already disposed, as a Spell object disposed meanwhile is.
 - `find_contracted_spell` and `inspect_spell` take no conduit lock (0.2.8232). `find_contracted_spell` walks a
   one-call copy of the Book's contracted peer ids - a link or sever the peer starts writes them under the Book lock
   holding the peer's conduit lock, so this conduit's lock never excluded it - and answers each peer through the
@@ -4759,6 +4778,9 @@ Failure Modes:
   `transfer_spell_ownership(spell=<spell_id>)` when the spell_id's index has no active spell this conduit reaches
   (0.2.8253: also for another conduit's spell whose index this conduit neither owns nor borrows, which used to
   reach the transfer and be refused there with "Source conduit does not own the spell.").
+- The error of a failed `transfer_spell_ownership`, re-raised as it was, carries a note when the transfer's rollback
+  could not undo everything - the undo steps that failed, the versions left in the target Book and, for a parked
+  one, the repair (0.2.8332, C11 of GitHub #209; Subcomponent: Ownership Transfer).
 - RuntimeError from `cleanup_spell` for a spell already disposed ("cleanup_spell: spell <id> has already been
   disposed."; 0.2.8231, it raised AttributeError), being disposed by another call ("... is already being disposed by
   another call."; 0.2.8232), not owned by this conduit's Book, or the active member of a multi-member
@@ -4772,6 +4794,12 @@ Failure Modes:
   posture: ...") (0.2.8318, Breaking): nothing is read or changed, and the frame's spells go only with the root
   conduit's teardown. Until 0.2.8318 an automatic frame's active spell failed at its invalidation and the bind flags
   did not apply (src_architecture, Operational Invariants).
+- ValueError or TypeError from `cleanup_spell` for the argument naming its version (0.2.8332), after the posture
+  refusals and before the Book decides anything: both or neither of `spell` and `spell_id`, and a spell_id this
+  conduit's Book does not own, are ValueErrors, the second naming the spell_id and the remedy; a non-str spell_id
+  and a str given as `spell` are TypeErrors, the second naming `spell_id=`. Nothing changes. Until 0.2.8332 a str
+  given as `spell` failed inside the Spellbook with a bare AttributeError, and a call with neither raised TypeError
+  for the missing keyword (src_architecture, Failure Modes and Error Paths).
 - ExceptionGroup from `cleanup()` or a `with` block exit, after the pool return or teardown finished (0.2.8203):
   "Lesser conduit returned to its pool with disposal failures." or "Conduit torn down with disposal failures.", each
   holding Creations groups. With a failing block it carries the block's exception as `__context__`. A retirement or
@@ -5005,6 +5033,11 @@ Failure Modes:
 - RuntimeError "Could not resolve spell for ownership transfer." from `_transfer_spell_ownership` when a spell_id
   handle's index has no active spell this conduit reaches (0.2.8253: also for another conduit's spell whose index
   this conduit neither owns nor borrows, which the transfer used to refuse later as not owned by the source).
+- A failed transfer re-raises its own error, with a note when its rollback could not undo everything (0.2.8332, C11
+  of GitHub #209): `TransferOfOwnership` keeps each undo step that raised, names the versions the target Book still
+  owns, and reports both on the error, in one ERROR line and in the `ownership_transfer_failed` incident - critical
+  when a version stayed behind, with the repair for a parked one (Subcomponent: Ownership Transfer). A parked version
+  left in the target makes the target's teardown clean the index the source still uses unless the repair runs first.
 - ExceptionGroup from `cleanup()` after the ward finished its teardown, when a lesser child's permanent cleanup
   raised disposal failures (0.2.8203).
 - The emissions and the contract reads no longer raise the size-change RuntimeError, "Detail has already been
@@ -5047,6 +5080,11 @@ Observability:
   EVIDENCE:
   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:311-313 (remeasured 2026-12-06 at 0.2.8322)
   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:687-688 (remeasured 2026-12-06 at 0.2.8322)
+- The transfer helper logs one line, at ERROR, only when a failed transfer's rollback was incomplete (0.2.8332, C11
+  of GitHub #209): through the source conduit's SafeLogger, which it borrows, with method name `execute` and the
+  text of the note it adds to the error; a failure to log becomes a second note on that error.
+  EVIDENCE: `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:TransferOfOwnership.execute`
+  and `TransferOfOwnership._report_incomplete_rollback`.
 
 Extension Points:
 - New `Policies` members. Adding one is not a local change: each member must
@@ -9107,11 +9145,45 @@ Contract/Interface:
   each parked member's entry; `_rollback_spellbook_move` and `_rollback_inactive_members` move an entry back while the
   target holds it. The two Books share one registry: a cross-frame transfer is refused first (0.2.8280). A move the
   source does not hold raises RuntimeError ("... This is a Melder bug ...") inside the transfer, which rolls back.
+- A failed transfer reports what its rollback could not undo (2026-12-13, 0.2.8332; C11 of GitHub #209, the owner's
+  go of 2026-12-12; patch transfer_rollback_reports_2026_12_12). `execute`'s failure path: `_rollback()` pops and
+  runs every registered undo step, newest first, whatever the earlier ones raised, then `_restore_cluster_shares`
+  when the preflight snapshot holds shares, and returns one "<step>: <ErrorType>: <message>" line per step that
+  raised (`_describe_rollback_step` names a partial by its function); `_lift_disable(gated=True)`;
+  `_versions_left_in_target` - the index's members whose spell_id the target Book owns, each {"spell_id", "state":
+  "parked" | "active"}, read under the target Book's lock, its own failure one more line; when a line or a version
+  came back, `_report_incomplete_rollback` adds one note to the original error and logs its text at ERROR through
+  `_logger`, the source conduit's SafeLogger, borrowed at construction and its reference deleted last at cleanup (a
+  failed log line becomes a second note); `_record_incident` puts `rollback_failures` and `left_in_target` in the
+  `ownership_transfer_failed` incident's details on every failure, empty after a complete rollback, makes it critical
+  with a version left behind, ends its summary "(rollback incomplete: ...)" when there is anything to report, and,
+  for a parked version, adds `details["repair"]` from `_parked_repair`: the target conduit's
+  `cleanup_spell(spell_id=<its spell_id>)` (a failure to record the incident becomes a note); then `raise`, the
+  original error. The undo helpers restore what they can and then raise naming the rest:
+  `_rollback_inactive_members` moves each parked member back under its own SafeGuard of both Books' locks and raises
+  RuntimeError naming the members left in the target Book; `_rollback_creations_move` restores the source store
+  even after a failed take-out from the target store, then raises naming the spell_id; `_restore_cluster_shares`
+  raises naming the clusters whose share it could not restore; `_restore_contract_entry` and
+  `_restore_contract_entry_with_fallback` raise what the ward raised (an AttributeError from a primary ward without
+  the restore method still reaches the fallback ward, and with none a RuntimeError names the entry);
+  `_rollback_spellbook_move`'s owner-id write raises like the rest of it. The disable step's undo is
+  `partial(_restore_disabled_validity, state, prev_validity, prev_reason)` (the owner's go of 2026-12-13): a state
+  the flip unregistered - `SpellSystemStates.unregister_index` cleans it - is left alone and a live one gets its
+  validity and change reason back. Until 0.2.8332 that step called `set_validity` on the cleaned state, which raised
+  AttributeError on every transfer that failed after the flip; `_rollback` dropped every failure,
+  `_rollback_inactive_members` stopped at its first, and the other helpers swallowed theirs: a parked version could
+  stay in the target Book unreported, and the target's teardown then cleaned the index the source still used
+  (src_architecture, Failure Modes and Error Paths).
 Data Structures:
 - Preflight summaries (borrowers, dependencies, creations) and rollback snapshots.
+- The rollback report (0.2.8332): `_rollback`'s list of failure lines and `_versions_left_in_target`'s list of
+  {"spell_id", "state"} entries, both copied into the incident's details.
 Concurrency/Threading:
 - SafeGuard around source/target conduit locks during registry flips, and around both Books' locks where the flip
   and its rollback write the Books' maps.
+- The rollback takes no conduit lock (0.2.8332): `_rollback_inactive_members` takes both Books' locks once per
+  member, in the forward move's order; `_versions_left_in_target` takes the target Book's lock alone; the note, the
+  ERROR line and the incident are made with no Book or conduit lock held. No lock-order edge is added.
 Key Files (C1):
 - `src/melder/aether/conduit/conduit.py`
 - `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
@@ -10871,6 +10943,12 @@ are new; steps 3-7 were 1-5.)
      since 0.2.8239; a holder's row carries the holder alone since 0.2.8267) or takes the active member's out
      (`False`); disposes nothing; adjusts contracts/clusters.
    - Marks lineage dirty/gated for revalidation.
+   - On a failure (0.2.8332, C11 of GitHub #209): `_rollback()` -> each registered undo step popped and run, newest
+     first, a raise kept as one line (`_describe_rollback_step`), then `_restore_cluster_shares` when the snapshot
+     holds shares -> `_lift_disable(gated=True)` -> `_versions_left_in_target` (target Book lock) -> with a line or a
+     version, `_report_incomplete_rollback` (one note on the error, one ERROR line through `_logger`) ->
+     `_record_incident` (`rollback_failures`, `left_in_target`; critical with a version left behind; `repair` from
+     `_parked_repair` for a parked one) -> `raise`, the original error; `finally` clears the undo steps.
 4. The target can start out broken once the source tears down; it binds what it needs and melds its own
    version (0.2.8240).
 
@@ -10923,7 +11001,8 @@ are new; steps 3-7 were 1-5.)
 2. `Conduit._resolve_spell_to_move` -> `Conduit._check_spell_argument`: exactly one of `spell` and `spell_id`
    (ValueError), a str spell_id and no str `spell` (TypeError), each message naming the verb; then, for a spell_id,
    `Conduit._owned_spell_by_id` -> `Spellbook._get_owned_spell(spell_id)` (Book lock) -> the owned spell, else
-   ValueError; a `spell` passes through as given (0.2.8249).
+   ValueError; a `spell` passes through as given (0.2.8249). `Conduit.cleanup_spell` runs the same resolution since
+   0.2.8332, its messages naming it (Flow: Conduit.cleanup_spell -> Contracts Released -> Spellbook._dispose_spell).
 3. Metadata from the resolved Spell (add also reads the spell's source index before the move: whether the move
    empties it, and its members); `start_transaction(ADD_TO_INDEX)` or `start_transaction(REMOVE_FROM_INDEX)`.
 4. Inside the window: `Spellbook._add_to_spell_index` -> `Spellbook._apply_add_to_index`, or
@@ -10939,11 +11018,16 @@ are new; steps 3-7 were 1-5.)
    remove: `_emit_index_member_removed` - and the moved Spell is returned.
 
 ### Flow: Conduit.cleanup_spell -> Contracts Released -> Spellbook._dispose_spell
-1. `Conduit.cleanup_spell(spell=...)` on a root or a lesser of its lineage (a conjured Book's
-   `Spellbook.cleanup_spell` comes here through its root conduit, and so, since 0.2.8318, does a direct
+1. `Conduit.cleanup_spell(spell=...)` or `(spell_id=...)` on a root or a lesser of its lineage (a conjured Book's
+   `Spellbook.cleanup_spell` comes here through its root conduit with `spell=`, and so, since 0.2.8318, does a direct
    `Spell.cleanup()` of a live spell): `check_cleaned()`; an automatic frame (`__dynamic_environment__` False) and
    then a frame that refuses binding (`Spellbook._refuse_spell_cleanup_where_bind_is_refused`) are refused with
-   nothing read or changed (0.2.8318); `ward = self._spellbook._conduit._conduit_ward`.
+   nothing read or changed (0.2.8318); then the version is resolved (0.2.8332, the owner's go of 2026-12-13):
+   `_resolve_spell_to_move(verb="cleanup_spell", ...)` -> `_check_spell_argument` - exactly one of `spell` and
+   `spell_id` (ValueError), a str spell_id and no str `spell` (TypeError naming `spell_id=`) - then, for a spell_id,
+   `_owned_spell_by_id` -> `Spellbook._get_owned_spell(spell_id)` (the Book lock alone, released) -> the owned
+   version, active or parked, else ValueError; a `spell` passes as given;
+   `ward = self._spellbook._conduit._conduit_ward`.
 2. `Spellbook._dispose_spell(spell, release_contracts=ward._emit_spell_disposed)`: under `_lock`, a Book torn down
    while the call waited returns None for a spell the teardown cleaned and raises the cleaned-Book error otherwise
    (0.2.8318); refuse an overlapping call, read ownership, activity and sole membership and mark the spell id;
@@ -10959,7 +11043,7 @@ are new; steps 3-7 were 1-5.)
    `_destroy_spell_index` too; the destroyed index's id or None returned; the mark cleared in the `finally`.
 5. When an index id came back: `ConduitWard._emit_index_destroy(index_id, ())` - each borrower untracks the
    index and the IndexDetail is dropped.
-EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.cleanup_spell`,
+EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.cleanup_spell`, `Conduit._resolve_spell_to_move`,
 `src/melder/aether/spellbook/spellbook.py:Spellbook._dispose_spell`, `Spellbook._destroy_spell_index`,
 `Spellbook._refuse_spell_cleanup_where_bind_is_refused` and
 `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._emit_spell_disposed`.
@@ -11545,9 +11629,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-11-01T23:32:00Z
 - path: `src/melder/aether/conduit/conduit.py`
   start_line: 1
-  end_line: 8437
-  loc: 8437
-  verified_at: 2026-12-12T12:36:52Z
+  end_line: 8470
+  loc: 8470
+  verified_at: 2026-12-13T09:13:42Z
 - path: `src/melder/utilities/synchronization/creation_gate.py`
   start_line: 1
   end_line: 643
@@ -11968,9 +12052,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py`
   start_line: 1
-  end_line: 2257
-  loc: 2257
-  verified_at: 2026-12-09T22:33:48Z
+  end_line: 2585
+  loc: 2585
+  verified_at: 2026-12-13T09:13:42Z
 - path: `src/melder/crystallizer/crystals/spell_crystal.py`
   start_line: 1
   end_line: 1530
@@ -14365,7 +14449,7 @@ Companion documents:
   component and code-description patches are inputs to this document while a lane is open.
 
 ## Context / Handoff Summary
-This document maps Melder's components as of 0.2.8331. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
+This document maps Melder's components as of 0.2.8332. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
 each recording what one landing changed here - was removed on 2026-12-11 (GitHub #370) with the fixed items of
 Unknowns; no component contract changed. Git keeps them: commit c8034ebbc holds this document before that trim, and
 commit 9f240166f before the trim of 2026-10-24 (982698ecc), which had removed the entries for 0.2.8227 and earlier;

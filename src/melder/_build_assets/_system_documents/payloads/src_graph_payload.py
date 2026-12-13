@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 28815
-CONTENT_SHA256 = '37351eb10d3597977d5ee1bfd848bc995c42ad8ac7f4b384683824e59af7c0f1'
+LINE_COUNT = 28821
+CONTENT_SHA256 = '7e7b0d24f6c1b2fbc49fe41ddfef2aca0a96e3a03796c6dd61d01d0926e55dc5'
 
 TEXT = """# src_graph
 
@@ -247,7 +247,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `b278dafe30e2d07cfafb3a81af9dcf5b754c428d2afd5f73f120a3e841cd542b`
+- source_sha256: `8d28e37d837cd260c87c3fb7f4b2b947c18e2e309d1dd014b253f3ff0a9d9923`
 - nodes: 1
 
 ### Nodes
@@ -336,7 +336,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `961e30589f9a1b9c9398045fd3500ec584b9d325f25669811fe3ab1faa49550b`
+- source_sha256: `b8f039f39307152d758d402446c8ff88ba786fb9ac21ebe47110223df2bbc51a`
 - nodes: 1
 
 ### Nodes
@@ -415,7 +415,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `ef6616c077a5d5ed3679ce8cc8cf363f1be77b1fcd0423b42171001503409839`
+- source_sha256: `42dfe48f3ed7ffecc63bc2882fb054a7720b4ddf0c5c9c9e3712d50eba915261`
 - nodes: 1
 
 ### Nodes
@@ -493,7 +493,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `c3c701b568d09d2cb357d9d09df79bc4f6b85023f04e399e49a80fe098ab2b24`
+- source_sha256: `f430ee4da76cb8a21fcb4447ec17ccbebd49400bfef08ec9e504628fe1949011`
 - nodes: 1
 
 ### Nodes
@@ -510,7 +510,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `3fee2a6aa1c82d968546b07977418d8c70ba7fd8d29e6b30e90082fd2ffb16bc`
+- source_sha256: `291989cd95445b2026056d95caee9f9d064dbfb9d180b6e5f290dcaa1889c037`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `a5cd4d5e1412c63f5d6d5e50d76f31fea408a83d60bf42f4b3eaf5e0d7e0981e`
+- source_sha256: `82af819f39e12a18b69819b60a1c6b4dc4d01cd4b0951292717e1de5fc9b8b49`
 - nodes: 1
 
 ### Nodes
@@ -547,7 +547,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `187227d7abf65de44ff4877384babe8f78c1e55ccbd04c2d7fc708aa46419cd2`
+- source_sha256: `ae28db4cc15c175b198df15fe2d60d0b3c91072d5396fea59cfd8deae0fd94a2`
 - nodes: 1
 
 ### Nodes
@@ -564,7 +564,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `3d42462e87c637acbd15a98d0da88b95a8ce572b72b225fe11f51d03cadd5782`
+- source_sha256: `f1df9bfc185e03d8fd83d24015e88afb57c1bdbe332028c9ff52e1e4e914fae2`
 - nodes: 1
 
 ### Nodes
@@ -581,7 +581,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `1802aa6ebadb30f5640b5255c4b9ff484f50574fbceb1abc97c275c84e5b12f5`
+- source_sha256: `472addbf513852d02a038ce3c66539d239e17940d0b2eef328770d1b2a5ae5ff`
 - nodes: 1
 
 ### Nodes
@@ -4525,7 +4525,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `f890ec39b98a773312ce0c194753238d45076a3851e489eaec9c904b947ea6a1`
+- source_sha256: `9ede8d12755395362ac3050aed9fbb1ec24bbf4f5b59aac6a50b00c53f0a8ffb`
 - nodes: 2
 
 ### Nodes
@@ -4586,6 +4586,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - a lesser torn down for good (permanent_cleanup) leaves its parent's lesser registry through its ward's cleanup, as a pool return does through _detach_for_pool, so Aether.get_conduit_by_id stops answering it; cleanup_lesser_conduits tears every attached child down over a snapshot of that registry (#354, 0.2.8319)
   - facades ensure_bound with bind's refusals (a cleaned conduit, a conduit that is not normal, a posture that refuses binding) and answers check_if_bound from any live conduit, a lesser included, through its Spellbook (#358, 0.2.8325)
   - closes every creation gate it owns before a root's teardown tears anything down - its own, its lessers' and its Book's indexes' (_close_gates_for_teardown -> CreationGateController.close_for_teardown): a meld that arrives afterwards at a lesser, or through a borrower at one of the indexes, is refused, and the melds already inside get up to one second (_TEARDOWN_DRAIN_SECONDS); gates still held are logged at WARNING and the teardown goes on (C10 of #209, 0.2.8331)
+  - names the version cleanup_spell retires by spell or by spell_id, exactly one, after its posture refusals and before anything else: _resolve_spell_to_move runs the index moves' _check_spell_argument (ValueError for both or neither, TypeError for a non-str spell_id or a str given as spell) and resolves a spell_id through _owned_spell_by_id to the version its Book owns, active or parked, refusing one it does not own; a refused argument changes nothing, and the target conduit's cleanup_spell(spell_id=...) is the repair a failed transfer's incident names for a parked version left there (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)
 - owns_state: `_meld`, `_creations`, `_conduit_ward`, `_creation_gate`, `_spellspace_stack`, `_spellspace_pool`, `_conduit_pool`, `_transaction_identity`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `add_index_to_contract`, `add_spell_to_contract`, `add_spell_to_contract_with_dependencies`, `add_spells_to_contract`, `add_to_spell_index`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `check_spell_id`, `cleanup` (+69 more)
@@ -5130,7 +5131,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
 
-- source_sha256: `2b897a217227fa9c999c541125974345171b812d5b65ebf1d3123a4169513f1a`
+- source_sha256: `46b464035e9f43db36e9cd7707863c9785801cf2f6f705c92b4391b2791516c8`
 - nodes: 2
 
 ### Nodes
@@ -5148,7 +5149,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `TransferOfOwnership` (class)
 
 - id: `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership`
-- defined at: `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:40`
+- defined at: `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:42`
 - extends: `Cleanable`
 - role: Control-plane helper that migrates a spell lineage between conduit owners.
 - responsibilities:
@@ -5162,6 +5163,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - resolves a spell_id in two explicit steps - the spell that owns it, then the spell its index has active in the source Book (in the member's own Book for the target-side dependency check) - for its own spell handle (_resolve_spell, RuntimeError when that index has no active spell), the target-side dependency check (_deps_resolvable_on_target) and the owned-dependency sub-transfers (_transfer_owned_dependencies), so a parked Spell object never reaches a transfer (0.2.8253)
   - keeps both Books' _spell_indexes_by_id beside their _spells in the flip and its rollback, under both Books' locks, so a meld by index id finds the index on its owner (#346, 0.2.8317)
   - moves each member's spell-id registry entry to the target Book before the source gives the id up (SpellIdRegistry.move in the flip and _migrate_inactive_members), adds the active member's id to the target's _spell_ids, and moves an entry back in each rollback while the target holds it (#361, 0.2.8327)
+  - reports what a failed transfer's rollback could not undo instead of dropping it (C11 of #209, 0.2.8332): _rollback runs every undo step newest first, whatever the earlier ones raised, and returns one '<step>: <ErrorType>: <message>' line per step that raised, the cluster-share restore included; the undo helpers (_rollback_inactive_members, one member at a time under both Books' locks, _rollback_creations_move, _restore_cluster_shares, _restore_contract_entry, _restore_contract_entry_with_fallback and _rollback_spellbook_move) restore what they can, then raise naming the rest
+  - after the rollback and _lift_disable(gated=True) names the index's versions the target Book still owns (_versions_left_in_target, under the target Book's lock) and, when a step failed or a version stayed behind, adds one note to the original error and logs one ERROR line through the source conduit's SafeLogger, which it borrows (_report_incomplete_rollback); records rollback_failures and left_in_target in the ownership_transfer_failed incident, critical when a version stayed behind and naming the repair - the target conduit's cleanup_spell(spell_id=...) - for a parked one (_record_incident, _parked_repair); a failure to log or to record the incident becomes a note, and the original error is always the one re-raised (C11 of #209, 0.2.8332)
+  - skips, in the disable step's undo (_restore_disabled_validity), a lineage state the flip's unregister_index cleaned, and gives a live one its validity and change reason back (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)
 - owns_state: `source_conduit`, `target_conduit`, `spell`, `_preflight_summary`, `_change_control_manager`, `_incident_manager`, `_rollback_actions`
 - phases: `runtime`
 - public methods: `cleanup`, `execute`, `preflight`
@@ -5177,6 +5181,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership` | uses | `melder.aether.conduit.conduit.Conduit` | many_to_one | runtime | authored |
 | `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership` | uses | `melder.aether.spellbook.bind.spell_index.SpellIndex` | many_to_one | runtime | authored |
 | `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership` | uses | `melder.aether.conduit.creations.creations.Creations` | many_to_one | runtime | authored |
+| `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership` | borrows | `melder.utilities.logger.safe_logger.SafeLogger` | many_to_one | runtime | authored |
 
 - `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership` -> `melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager`: TransferOfOwnership records and clears change intent through the frame change-control manager.
 - `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership` -> `melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager.IncidentManager`: TransferOfOwnership uses the frame incident manager to report failed moves.
@@ -5184,6 +5189,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership` -> `melder.aether.conduit.conduit.Conduit`: TransferOfOwnership coordinates ownership migration between source and target conduits.
 - `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership` -> `melder.aether.spellbook.bind.spell_index.SpellIndex`: TransferOfOwnership resolves and migrates one spell lineage identified by SpellIndex.
 - `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership` -> `melder.aether.conduit.creations.creations.Creations`: A failed transfer's rollback takes back the empty pool its stamp composed in the target store (discard_managed_quantity) and cleans it.
+- `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership` -> `melder.utilities.logger.safe_logger.SafeLogger`: TransferOfOwnership borrows the source conduit's SafeLogger for the one ERROR line of a failed transfer whose rollback was incomplete; it deletes its reference at cleanup and never cleans the logger (C11 of #209, 0.2.8332).
 
 ### Edge candidates (4, unconfirmed)
 

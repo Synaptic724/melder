@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 6580fa7a6b079c4a0dfc7df354368d536d96d2fbfeec3079f3ee2a5654458b8d
-FILE COUNT: 1232
+SOURCE FINGERPRINT: 64b195260a2dc67a48479ebaffafb66d2f9ee2e195740525fe2d11160a52ba58
+FILE COUNT: 1234
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -6437,6 +6437,266 @@ def test_in_order_teardown_frame_truth_is_unchanged():
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_frame_truth.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_by_spell_id.py
+CONTENT SHA256: e764480402d4231f7c02e4c837802b14a89101d0c934371d411e194f813c461b
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: `Conduit.cleanup_spell` names the version to retire by its Spell object or by its spell_id, and refuses a
+wrong argument before it reads or changes anything (the owner's go of 2026-12-13, with C11 of GitHub #209; 0.2.8332).
+
+Until 0.2.8332 `cleanup_spell` took only `spell=`, typed `Any`: a spell_id string reached the Spellbook and failed
+there with a bare AttributeError, although `notch_spell`, `add_to_spell_index` and `remove_from_spell_index` take
+`spell_id=` (0.2.8249). A failed ownership transfer's incident lists the versions its rollback left behind by
+spell_id, so its repair is now one call: `cleanup_spell(spell_id=...)` through the conduit that holds the version.
+The version is resolved and refused exactly as the index moves resolve theirs - exactly one of `spell` and
+`spell_id`; a spell_id that is not a str, or a str given as `spell`, is a TypeError; a spell_id this conduit's
+Spellbook does not own is a ValueError - and every refusal leaves the version live.
+
+The worlds: one dynamic frame with caching off. The owner Book's index holds English (active) and French (parked) at
+one address; Solo is the only version of an index of its own; a second Book holds Stranger.
+"""
+from typing import Dict, Iterator, Protocol
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.bind.spell_index import SpellIndex
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spell import Spell
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.nexus.nexus import Nexus
+
+
+class Greeter(Protocol):
+    """The contract English and French implement."""
+
+    def greet(self) -> str:
+        """Return the greeting."""
+        ...
+
+
+class English:
+    """The active version of the owner's greeter index."""
+
+    def greet(self) -> str:
+        """Return the English greeting."""
+        return "hello"
+
+
+class French:
+    """The parked version of the owner's greeter index."""
+
+    def greet(self) -> str:
+        """Return the French greeting."""
+        return "bonjour"
+
+
+class Solo:
+    """The only version of an index of its own."""
+
+
+class Stranger:
+    """A version another Book owns."""
+
+
+class World:
+    """The owner root (English active and French parked in one index, Solo alone in another) and a stranger root."""
+
+    def __init__(self, frame: str) -> None:
+        """
+        Build the world in `frame`.
+
+        Args:
+            frame: The frame's name; its first Book sets it dynamic with caching off.
+        """
+        self.book = Spellbook(aetheric_frame=frame, configuration=SpellbookConfiguration(frame).with_defaults())
+        self.book.configure_aether_frame(
+            system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+        )
+        self.stranger_book = Spellbook(
+            aetheric_frame=frame, configuration=SpellbookConfiguration(frame).with_defaults(),
+        )
+        self.ids: Dict[str, str] = {
+            "English": self.book.bind(
+                spell=English, spellframe=Greeter, binding_name="greeter", existence=Existence.many,
+                permissions="create",
+            ),
+            "Solo": self.book.bind(spell=Solo, existence=Existence.many, permissions="create"),
+            "Stranger": self.stranger_book.bind(spell=Stranger, existence=Existence.many, permissions="create"),
+        }
+        self.root = self.book.conjure(dynamic=True, name="owner")
+        self.stranger_root = self.stranger_book.conjure(dynamic=True, name="stranger")
+        self.greeter_index: SpellIndex = self.book.find_spell_by_spell_id(self.ids["English"]).spell_index
+        self.ids["French"] = self.root.bind_inactive(
+            spell=French, spell_index=self.greeter_index, spellframe=Greeter, binding_name="greeter",
+            existence=Existence.many, permissions="create",
+        )
+
+    def spell(self, label: str) -> Spell:
+        """
+        Return the live Spell of `label` from the Book that owns it.
+
+        Args:
+            label: One of English, French, Solo and Stranger.
+
+        Returns:
+            Spell: The owned version.
+        """
+        book = self.stranger_book if label == "Stranger" else self.book
+        return book.find_spell_by_spell_id(self.ids[label])
+
+    def cleanup(self) -> None:
+        """Tear both roots down."""
+        self.root.cleanup()
+        self.stranger_root.cleanup()
+
+
+def _reset_world() -> None:
+    """Fresh utility, Nexus and Aether singletons, rebound on Spellbook and Conduit."""
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_world() -> Iterator[None]:
+    """Isolate each test behind fresh singletons."""
+    _reset_world()
+    yield
+    _reset_world()
+
+
+def test_cleanup_spell_by_spell_id_retires_a_parked_version_and_keeps_its_index() -> None:
+    """
+    A parked version is retired by its spell_id as by its Spell object.
+
+    Contract:
+        - French leaves the Book and is cleaned; the index stays, with English active and melding.
+    """
+    world = World("cleanup_by_spell_id_parked")
+    french = world.spell("French")
+
+    world.root.cleanup_spell(spell_id=world.ids["French"])
+
+    assert world.book.find_spell_by_spell_id(world.ids["French"]) is None
+    assert french.cleaned is True
+    assert world.greeter_index.cleaned is False
+    assert world.root.meld(spell_index_id=world.greeter_index.id).greet() == "hello"
+    world.cleanup()
+
+
+def test_cleanup_spell_by_spell_id_retires_an_active_sole_version_with_its_index() -> None:
+    """
+    The only version of an index is retired by its spell_id, and its index ends with it.
+
+    Contract:
+        - Solo leaves the Book and is cleaned, and so is its index; the greeter index is untouched.
+    """
+    world = World("cleanup_by_spell_id_sole")
+    solo = world.spell("Solo")
+    solo_index = solo.spell_index
+
+    world.root.cleanup_spell(spell_id=world.ids["Solo"])
+
+    assert world.book.find_spell_by_spell_id(world.ids["Solo"]) is None
+    assert solo.cleaned is True
+    assert solo_index.cleaned is True
+    assert world.greeter_index.cleaned is False
+    world.cleanup()
+
+
+def test_cleanup_spell_refuses_both_a_spell_and_a_spell_id() -> None:
+    """
+    Both forms at once are refused before anything is read.
+
+    Contract:
+        - ValueError naming the two arguments; French stays parked and live.
+    """
+    world = World("cleanup_refuses_both")
+
+    with pytest.raises(ValueError, match="either `spell` or `spell_id`, not both"):
+        world.root.cleanup_spell(spell=world.spell("French"), spell_id=world.ids["French"])
+
+    assert world.spell("French").cleaned is False
+    world.cleanup()
+
+
+def test_cleanup_spell_refuses_a_call_that_names_no_spell() -> None:
+    """
+    A call with neither form is refused with the remedy.
+
+    Contract:
+        - ValueError naming both ways to name the version.
+    """
+    world = World("cleanup_refuses_neither")
+
+    with pytest.raises(ValueError, match="cleanup_spell needs a spell: pass spell_id="):
+        world.root.cleanup_spell()
+
+    world.cleanup()
+
+
+def test_cleanup_spell_refuses_a_spell_id_given_as_the_spell() -> None:
+    """
+    Regression: a spell_id string given as `spell` failed inside the Spellbook with a bare AttributeError.
+
+    Contract:
+        - TypeError naming `spell_id=` with the string given; French stays parked and live.
+    """
+    world = World("cleanup_refuses_str_spell")
+    french_id = world.ids["French"]
+
+    with pytest.raises(TypeError, match="takes a Spell object") as raised:
+        world.root.cleanup_spell(spell=french_id)
+
+    assert f"spell_id={french_id!r}" in str(raised.value)
+    assert world.spell("French").cleaned is False
+    world.cleanup()
+
+
+def test_cleanup_spell_refuses_a_spell_id_that_is_not_a_string() -> None:
+    """
+    A spell_id of another type is refused before anything is read.
+
+    Contract:
+        - TypeError saying `spell_id` must be a string.
+    """
+    world = World("cleanup_refuses_non_str_spell_id")
+
+    with pytest.raises(TypeError, match="`spell_id` must be a string"):
+        world.root.cleanup_spell(spell_id=42)
+
+    world.cleanup()
+
+
+@pytest.mark.parametrize("whose", ["unknown", "another Book's"])
+def test_cleanup_spell_refuses_a_spell_id_its_book_does_not_own(whose: str) -> None:
+    """
+    A spell_id this conduit's Spellbook does not own is refused with the remedy, and nothing changes.
+
+    Contract:
+        - ValueError naming the spell_id and the conduit to call through; the stranger's version stays live.
+    """
+    world = World("cleanup_refuses_foreign_" + whose.split()[0].replace("'", ""))
+    spell_id = "0" * 64 if whose == "unknown" else world.ids["Stranger"]
+
+    with pytest.raises(ValueError, match="is not owned by this conduit's Spellbook") as raised:
+        world.root.cleanup_spell(spell_id=spell_id)
+
+    assert repr(spell_id) in str(raised.value)
+    assert world.spell("Stranger").cleaned is False
+    world.cleanup()
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_by_spell_id.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster.py
 CONTENT SHA256: 62320477734f7137221236a64525a151999e461509c876f2bec8d393b668ccf8
 SOURCE ENCODING: utf-8
@@ -8695,6 +8955,356 @@ def test_a_cleaned_conduit_refuses_both_facades() -> None:
         root.check_if_bound(_Service)
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_ensure_bound_facade.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_rollback_reports.py
+CONTENT SHA256: e6e001c31a88c22cbeceae6571fadfa36f81a94e17cfec1d25def0c9a873eb12
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: an ownership transfer whose rollback cannot undo everything says what it left behind (C11 of GitHub #209;
+the owner's go of 2026-12-12; 0.2.8332).
+
+Until 0.2.8332 a failed transfer dropped every failure of its own undo steps: `TransferOfOwnership._rollback` caught
+and skipped each one, and `_rollback_inactive_members` stopped at the first parked version it could not move back and
+said nothing. The caller saw only the transfer's original error, the incident only its text, and nothing was logged,
+so a parked version left in the target Book went unnoticed until the target's teardown cleaned the index the source
+still used (measured by the C11 probe on 0.2.8330 and 0.2.8331). Now every undo step still runs, but a failure is
+kept: the error the transfer re-raises carries a note naming the steps that failed and the versions left behind, one
+ERROR line says the same, and the transfer's incident lists them - critical when a version stayed behind, with the
+repair for a parked one.
+
+The worlds: one dynamic frame with caching off; the owner's index holds A (active) and three parked versions B, C and
+D, all at one address; the target Book is empty. Every transfer here is made to fail right after the parked members
+moved (`TransferOfOwnership._move_creations` raises). The partial cases also make the spell-id registry refuse to move
+the second parked member back inside `_rollback_inactive_members`; which member that is depends on the index's member
+order, so the tests find it rather than name it.
+"""
+from functools import wraps
+from typing import Dict, Iterator, List, Protocol, Tuple
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident import Incident
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity import IncidentSeverity
+from melder.aether.aetheric_frame.spell_id_registry import SpellIdRegistry
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership import TransferOfOwnership
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spell import Spell
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.nexus.nexus import Nexus
+from melder.utilities.logger.safe_logger import SafeLogger
+
+
+class Service(Protocol):
+    """The contract the four versions implement."""
+
+    def tag(self) -> str:
+        """Return the version's tag."""
+        ...
+
+
+class VersionA:
+    """The active version."""
+
+    def tag(self) -> str:
+        """Return A."""
+        return "A"
+
+
+class VersionB:
+    """A parked version."""
+
+    def tag(self) -> str:
+        """Return B."""
+        return "B"
+
+
+class VersionC:
+    """A parked version."""
+
+    def tag(self) -> str:
+        """Return C."""
+        return "C"
+
+
+class VersionD:
+    """A parked version."""
+
+    def tag(self) -> str:
+        """Return D."""
+        return "D"
+
+
+class World:
+    """One frame's owner root (A active, B, C and D parked in one index) and an empty target root."""
+
+    def __init__(self, frame: str) -> None:
+        """
+        Build the world in `frame`.
+
+        Args:
+            frame: The frame's name; its first Book sets it dynamic with caching off.
+        """
+        self.frame = frame
+        self.owner_book = Spellbook(aetheric_frame=frame, configuration=SpellbookConfiguration(frame).with_defaults())
+        self.owner_book.configure_aether_frame(
+            system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+        )
+        self.target_book = Spellbook(aetheric_frame=frame, configuration=SpellbookConfiguration(frame).with_defaults())
+        id_a = self.owner_book.bind(
+            spell=VersionA, spellframe=Service, binding_name="svc", existence=Existence.many, permissions="create",
+        )
+        self.owner = self.owner_book.conjure(dynamic=True, name="owner")
+        self.target = self.target_book.conjure(dynamic=True, name="target")
+        self.index = self.owner_book.find_spell_by_spell_id(id_a).spell_index
+        self.ids: Dict[str, str] = {"A": id_a}
+        for label, cls in (("B", VersionB), ("C", VersionC), ("D", VersionD)):
+            self.ids[label] = self.owner.bind_inactive(
+                spell=cls, spell_index=self.index, spellframe=Service, binding_name="svc", existence=Existence.many,
+                permissions="create",
+            )
+
+    def held_by_target(self) -> List[str]:
+        """
+        Return the labels of the versions whose spell_id the target Book owns.
+
+        Returns:
+            List[str]: The labels, in label order.
+        """
+        return [label for label, spell_id in self.ids.items() if spell_id in self.target_book._spell_ids]
+
+    def failed_transfer(self) -> RuntimeError:
+        """
+        Run the transfer of the owner's index to the target, which the fixtures make fail, and return its error.
+
+        Returns:
+            RuntimeError: The error the transfer raised.
+        """
+        with pytest.raises(RuntimeError, match="forced: the creations move fails") as raised:
+            self.owner.transfer_spell_ownership(spell=self.ids["A"], target_conduit=self.target)
+        return raised.value
+
+    def incident(self) -> Incident:
+        """
+        Return the frame's one `ownership_transfer_failed` incident.
+
+        Returns:
+            Incident: The incident the failed transfer recorded.
+        """
+        incidents = Aether()._get_incident_manager(self.frame).list_incidents(kind="ownership_transfer_failed")
+        assert len(incidents) == 1
+        return incidents[0]
+
+
+def _reset_world() -> None:
+    """Fresh utility, Nexus and Aether singletons, rebound on Spellbook and Conduit."""
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_world() -> Iterator[None]:
+    """Isolate each test behind fresh singletons."""
+    _reset_world()
+    yield
+    _reset_world()
+
+
+@pytest.fixture
+def failing_transfer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every transfer fail right after its parked members moved."""
+
+    def _fail(self: TransferOfOwnership, spell_obj: Spell) -> None:
+        raise RuntimeError("forced: the creations move fails after the parked members moved")
+
+    monkeypatch.setattr(TransferOfOwnership, "_move_creations", _fail)
+
+
+@pytest.fixture
+def second_move_back_refused(monkeypatch: pytest.MonkeyPatch, failing_transfer: None) -> None:
+    """Inside `_rollback_inactive_members`, make the spell-id registry refuse to move the second member back."""
+    original_rollback = TransferOfOwnership._rollback_inactive_members
+    original_move = SpellIdRegistry.move
+    moves_back: List[int] = []
+
+    # `wraps` keeps the original's qualified name, which the rollback report names the step by.
+    @wraps(original_rollback)
+    def _tracking_rollback(self: TransferOfOwnership, moved: list, src_book: Spellbook, tgt_book: Spellbook) -> None:
+        moves_back.append(0)
+        try:
+            original_rollback(self, moved, src_book, tgt_book)
+        finally:
+            moves_back.clear()
+
+    def _refusing_move(self: SpellIdRegistry, spell_id: str, holder: Spellbook, new_holder: Spellbook) -> None:
+        if moves_back:
+            moves_back[0] += 1
+            if moves_back[0] == 2:
+                raise RuntimeError("forced: the registry refuses to move the second parked member back")
+        original_move(self, spell_id, holder, new_holder)
+
+    monkeypatch.setattr(TransferOfOwnership, "_rollback_inactive_members", _tracking_rollback)
+    monkeypatch.setattr(SpellIdRegistry, "move", _refusing_move)
+
+
+@pytest.fixture
+def error_lines(monkeypatch: pytest.MonkeyPatch) -> List[Tuple[str, str]]:
+    """Record every SafeLogger ERROR line, (message, method name), while still logging it."""
+    records: List[Tuple[str, str]] = []
+    original_error = SafeLogger.error
+
+    def _recording_error(self: SafeLogger, msg: str, method_name: str, **kwargs: object) -> None:
+        records.append((msg, method_name))
+        original_error(self, msg, method_name, **kwargs)
+
+    monkeypatch.setattr(SafeLogger, "error", _recording_error)
+    return records
+
+
+def test_a_rollback_that_cannot_move_one_parked_version_back_moves_every_other_one_back(
+        second_move_back_refused: None,
+) -> None:
+    """
+    Regression (C11 of #209): the rollback of the parked members stopped at the first one it could not move back.
+
+    Contract:
+        - Exactly one parked version - the one whose move back the registry refused - stays in the target Book.
+        - The other two parked versions and A are back in the owner's Book.
+    """
+    world = World("rollback_moves_every_other_member_back")
+
+    world.failed_transfer()
+
+    left = world.held_by_target()
+    assert len(left) == 1 and left[0] in ("B", "C", "D")
+    back = [label for label in ("B", "C", "D") if label not in left]
+    assert all(world.ids[label] in world.owner_book._inactive_spells for label in back)
+    assert world.ids["A"] in world.owner_book._spells_by_id
+
+
+def test_the_error_of_a_transfer_whose_rollback_was_incomplete_names_what_it_left_behind(
+        second_move_back_refused: None,
+) -> None:
+    """
+    Regression (C11 of #209): the caller saw only the transfer's original error.
+
+    Contract:
+        - The error raised is the original one, and it carries a note naming the parked version left in the target
+          Book and the undo step that failed.
+    """
+    world = World("error_names_what_rollback_left")
+
+    error = world.failed_transfer()
+
+    left = world.held_by_target()
+    notes = error.__notes__
+    assert len(notes) == 1
+    assert world.ids[left[0]] in notes[0]
+    assert "_rollback_inactive_members" in notes[0]
+    assert "cleanup_spell(spell_id=" in notes[0]
+
+
+def test_a_transfer_whose_rollback_was_incomplete_records_a_critical_incident_with_the_repair(
+        second_move_back_refused: None,
+) -> None:
+    """
+    Regression (C11 of #209): the incident said only what the transfer's error said.
+
+    Contract:
+        - The `ownership_transfer_failed` incident is critical and its summary says the rollback was incomplete.
+        - Its details list the undo step that failed, the version left behind (parked) and the repair for it.
+    """
+    world = World("incident_names_failure_version_repair")
+
+    world.failed_transfer()
+
+    left = world.held_by_target()
+    incident = world.incident()
+    assert incident.severity is IncidentSeverity.critical
+    assert "rollback incomplete" in incident.summary
+    assert incident.details["left_in_target"] == [{"spell_id": world.ids[left[0]], "state": "parked"}]
+    failures = incident.details["rollback_failures"]
+    assert len(failures) == 1 and "_rollback_inactive_members" in failures[0]
+    repair = incident.details["repair"]
+    assert "cleanup_spell(spell_id=" in repair and world.ids[left[0]] in repair and world.target._id in repair
+
+
+def test_a_transfer_whose_rollback_was_incomplete_logs_one_error_line_naming_the_version(
+        second_move_back_refused: None, error_lines: List[Tuple[str, str]],
+) -> None:
+    """
+    Regression (C11 of #209): nothing was logged.
+
+    Contract:
+        - One ERROR line from the transfer says its rollback was incomplete and names the version left behind.
+    """
+    world = World("rollback_logs_one_error_line")
+
+    world.failed_transfer()
+
+    left = world.held_by_target()
+    lines = [message for message, _method in error_lines if "rollback was incomplete" in message]
+    assert len(lines) == 1
+    assert world.ids[left[0]] in lines[0]
+
+
+def test_the_repair_the_incident_names_keeps_the_owners_index_alive(second_move_back_refused: None) -> None:
+    """
+    The repair the note and the incident name works as named: the target retires, by the spell_id the incident lists,
+    the parked version it was left; then its teardown leaves the owner's index alone and the owner melds on (the C11
+    probe's repaired case, pinned; by spell_id since the owner's go of 2026-12-13).
+
+    Contract:
+        - After the target's `cleanup_spell(spell_id=...)` of each version `left_in_target` lists and the target's
+          teardown, the owner's index is not cleaned and the owner melds its active version.
+    """
+    world = World("repair_keeps_owner_index_alive")
+    world.failed_transfer()
+    left_in_target = world.incident().details["left_in_target"]
+    assert left_in_target
+
+    for entry in left_in_target:
+        world.target.cleanup_spell(spell_id=entry["spell_id"])
+    world.target.cleanup()
+
+    assert world.index.cleaned is False
+    assert isinstance(world.owner.meld(spell_index_id=world.index.id), VersionA)
+    world.owner.cleanup()
+
+
+def test_a_failed_transfer_whose_rollback_completes_reports_nothing_new(
+        failing_transfer: None, error_lines: List[Tuple[str, str]],
+) -> None:
+    """
+    A rollback that undoes everything adds nothing to what a failed transfer always said.
+
+    Contract:
+        - Every version is back in the owner's Book; the error carries no note; no rollback ERROR line is logged.
+        - The incident keeps severity error and its two new detail lists are empty, with no repair.
+    """
+    world = World("complete_rollback_reports_nothing_new")
+
+    error = world.failed_transfer()
+
+    assert world.held_by_target() == []
+    assert "__notes__" not in error.__dict__
+    assert [message for message, _method in error_lines if "rollback was incomplete" in message] == []
+    incident = world.incident()
+    assert incident.severity is IncidentSeverity.error
+    assert incident.details["rollback_failures"] == []
+    assert incident.details["left_in_target"] == []
+    assert "repair" not in incident.details
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_rollback_reports.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_fast_meld_door.py
@@ -210384,7 +210994,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_permission_policy_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership.py
-CONTENT SHA256: bc51e0a27f3ec4547fd7d9ad779c575f88be49d03af0155d3042d260b5f94b9f
+CONTENT SHA256: 8435b76acb1d7687860b97b34066a5d4ef94c078934ec5fc7da811dd06ee073e
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -210427,6 +211037,8 @@ class FakeState:
     Contract:
     - Stores validity and change_reason updates.
     - Records each set_validity call for assertions.
+    - `cleaned` mirrors the Cleanable flag a real SpellSystemState carries; a test sets it True to stand for a state
+      `SpellSystemStates.unregister_index` retired.
     """
 
     def __init__(
@@ -210445,6 +211057,7 @@ class FakeState:
         self.validity = validity
         self.change_reason = change_reason
         self.set_calls: List[Dict[str, Any]] = []
+        self.cleaned = False
 
     def set_validity(
         self,
@@ -211347,12 +211960,39 @@ class FakeConduitWard:
         return []
 
 
+class FakeLogger:
+    """
+    Minimal SafeLogger stand-in that records ERROR lines.
+
+    Contract:
+    - `error` records (message, method name); TransferOfOwnership logs nothing at other levels.
+    """
+
+    def __init__(self) -> None:
+        """
+        Initialize the record list.
+        """
+        self.errors: List[Tuple[str, str]] = []
+
+    def error(self, msg: str, method_name: str, **_kwargs: Any) -> None:
+        """
+        Record one ERROR line.
+
+        Args:
+            msg: The logged message.
+            method_name: The method that logged it.
+        """
+        self.errors.append((msg, method_name))
+
+
 class FakeConduit:
     """
     Minimal conduit stub exposing attributes required by TransferOfOwnership.
 
     Contract:
     - get_spell_by_spell_id returns the first matching spell by id.
+    - `_logger` is a FakeLogger: a real Conduit always carries its SafeLogger, which the transfer borrows for its
+      failure path's ERROR line (C11 of GitHub #209, 0.2.8332).
     """
 
     _aether: Optional[FakeAether] = None
@@ -211393,6 +212033,7 @@ class FakeConduit:
             frame_name,
         )
         self._lock = threading.RLock()
+        self._logger = FakeLogger()
 
     def get_conduit_cloud(self) -> FakeConduitCloud:
         """
@@ -212205,6 +212846,39 @@ def test_mark_lineage_disabled_registers_rollback_and_disables() -> None:
     assert state.validity == SpellValidity.disabled
     assert state.change_reason == SpellStateChangeReason.transfer_in_progress
     assert transfer._rollback_actions
+
+
+def test_disable_rollback_restores_a_live_state_and_skips_one_the_flip_retired() -> None:
+    """
+    Verify the disable's undo step restores the captured validity on a live state and does nothing on a state the
+    flip retired (C11 of GitHub #209, 0.2.8332): `SpellSystemStates.unregister_index` cleans the state it removes, and
+    until 0.2.8332 the undo step called `set_validity` on it, which raised AttributeError on every failed transfer
+    that passed the flip - dropped unseen by the rollback.
+
+    Contract:
+    - A live state gets its validity and change reason back.
+    - A cleaned state is left alone and the rollback reports nothing.
+    """
+    env = build_environment()
+    live = FakeState(validity=SpellValidity.valid, change_reason=SpellStateChangeReason.validation_passed)
+    env.states_system._states[env.spell_index.id] = live
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    transfer._mark_lineage_disabled(env.spell_index)
+    assert transfer._rollback() == []
+    assert live.validity == SpellValidity.valid
+    assert live.change_reason == SpellStateChangeReason.validation_passed
+
+    retired = FakeState(validity=SpellValidity.valid, change_reason=SpellStateChangeReason.validation_passed)
+    env.states_system._states[env.spell_index.id] = retired
+    transfer._mark_lineage_disabled(env.spell_index)
+    retired.cleaned = True
+    calls_before = len(retired.set_calls)
+    assert transfer._rollback() == []
+    assert len(retired.set_calls) == calls_before
 
 
 def test_lift_disable_sets_gated_or_unknown() -> None:
@@ -213302,12 +213976,14 @@ def test_snapshot_cluster_shares_empty_when_no_match() -> None:
     assert snapshot == []
 
 
-def test_restore_cluster_shares_skips_missing_cluster() -> None:
+def test_restore_cluster_shares_reports_a_missing_cluster() -> None:
     """
-    Verify cluster restore skips entries with missing clusters.
+    Verify cluster restore reports a share it cannot restore instead of dropping it (C11 of GitHub #209, 0.2.8332;
+    until then a missing cluster was skipped without a word).
 
     Contract:
-    - Missing clusters are ignored without error.
+    - A share whose cluster is gone is not restored, and after the other entries the restore raises RuntimeError
+      naming that cluster; nothing is created.
     """
     env = build_environment(include_cluster=False)
     transfer = TransferOfOwnership(
@@ -213315,10 +213991,11 @@ def test_restore_cluster_shares_skips_missing_cluster() -> None:
         target_conduit=env.target,
         spell=env.spell,
     )
-    transfer._restore_cluster_shares(
-        [{"cluster": "missing", "owner_id": SOURCE_ID}],
-        env.spell,
-    )
+    with pytest.raises(RuntimeError, match="missing"):
+        transfer._restore_cluster_shares(
+            [{"cluster": "missing", "owner_id": SOURCE_ID}],
+            env.spell,
+        )
     assert env.frame._conduit_clusters == {}
 
 
@@ -213414,12 +214091,13 @@ def test_restore_contract_entry_with_fallback_uses_fallback_on_attribute_error()
     assert env.source_ward.add_calls[0]["conduit_id"] == env.target._id
 
 
-def test_restore_contract_entry_with_fallback_skips_fallback_on_error() -> None:
+def test_restore_contract_entry_with_fallback_raises_a_primary_error_without_the_fallback() -> None:
     """
-    Verify fallback helper skips fallback on non-AttributeError failures.
+    Verify fallback helper skips fallback on non-AttributeError failures and raises them (C11 of GitHub #209,
+    0.2.8332; until then the restore stopped without a word).
 
     Contract:
-    - Primary errors other than AttributeError stop the restore.
+    - Primary errors other than AttributeError stop the restore and propagate to the rollback, which reports them.
     """
     env = build_environment()
 
@@ -213439,15 +214117,72 @@ def test_restore_contract_entry_with_fallback_skips_fallback_on_error() -> None:
     )
     primary_ward = SimpleNamespace(_add_spell_to_contract=_boom)
 
-    transfer._restore_contract_entry_with_fallback(
-        primary_ward=primary_ward,
-        fallback_ward=env.source_ward,
-        primary_peer=env.peer,
-        fallback_peer=env.target,
-        spell_obj=env.spell,
-    )
+    with pytest.raises(RuntimeError, match="boom"):
+        transfer._restore_contract_entry_with_fallback(
+            primary_ward=primary_ward,
+            fallback_ward=env.source_ward,
+            primary_peer=env.peer,
+            fallback_peer=env.target,
+            spell_obj=env.spell,
+        )
 
     assert env.source_ward.add_calls == []
+
+
+def test_restore_contract_entry_with_fallback_reports_when_no_ward_can_restore() -> None:
+    """
+    Verify fallback helper raises when the primary ward lacks the restore method and there is no fallback ward
+    (C11 of GitHub #209, 0.2.8332; until then the entry stayed unrestored without a word).
+
+    Contract:
+    - RuntimeError names the unrestored entry, chained from the primary's AttributeError.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+
+    with pytest.raises(RuntimeError, match="no fallback ward") as raised:
+        transfer._restore_contract_entry_with_fallback(
+            primary_ward=SimpleNamespace(),
+            fallback_ward=None,
+            primary_peer=env.peer,
+            fallback_peer=None,
+            spell_obj=env.spell,
+        )
+    assert isinstance(raised.value.__cause__, AttributeError)
+
+
+def test_restore_contract_entry_raises_what_it_could_not_restore() -> None:
+    """
+    Verify the contract-entry restore lets a ward's failure reach the rollback (C11 of GitHub #209, 0.2.8332; until
+    then it was swallowed).
+
+    Contract:
+    - The ward's error propagates unchanged.
+    """
+    env = build_environment()
+
+    def _boom(**_kwargs: Any) -> None:
+        """
+        Purpose:
+            Simulate a ward failure during contract restoration.
+        Contract:
+            - Always raises RuntimeError.
+        """
+        raise RuntimeError("restore refused")
+
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    ward = SimpleNamespace(_add_spell_to_contract=_boom)
+
+    with pytest.raises(RuntimeError, match="restore refused"):
+        transfer._restore_contract_entry(ward, env.spell, env.peer, existed_before=True)
 
 
 def test_rollback_spellbook_move_restores_source_ownership() -> None:
@@ -213546,6 +214281,41 @@ def test_rollback_creations_move_restores_source_and_clears_target() -> None:
     transfer._rollback_creations_move(DEFAULT_SPELL_ID, ["new"])
     assert env.source_creations.get_creations(DEFAULT_SPELL_ID) == ["new"]
     assert env.target_creations.get_creations(DEFAULT_SPELL_ID) == []
+
+
+def test_rollback_creations_move_restores_the_source_when_taking_out_of_the_target_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Verify a failed take-out from the target store still restores the source's entries, then is reported (C11 of
+    GitHub #209, 0.2.8332; until then both steps' failures were swallowed).
+
+    Contract:
+    - The source store gets its entries back.
+    - RuntimeError names the spell_id, chained from the take-out's error.
+    """
+    env = build_environment(target_creations={DEFAULT_SPELL_ID: ["old"]})
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+
+    def _refuse(_spell_id: str) -> List[Any]:
+        """
+        Purpose:
+            Simulate a target store that cannot give the moved entries back.
+        Contract:
+            - Always raises RuntimeError.
+        """
+        raise RuntimeError("store refused")
+
+    monkeypatch.setattr(env.target_creations, "extract_spell_creations", _refuse)
+
+    with pytest.raises(RuntimeError, match=DEFAULT_SPELL_ID) as raised:
+        transfer._rollback_creations_move(DEFAULT_SPELL_ID, ["new"])
+    assert env.source_creations.get_creations(DEFAULT_SPELL_ID) == ["new"]
+    assert str(raised.value.__cause__) == "store refused"
 
 
 def test_unshare_everywhere_ignores_cluster_borrower() -> None:
@@ -213848,6 +214618,216 @@ def test_rollback_continues_after_exception() -> None:
     transfer._register_rollback(failing_action)
     transfer._rollback()
     assert history == ["ok"]
+
+
+def test_rollback_returns_each_failing_step() -> None:
+    """
+    Verify rollback reports each undo step that raised instead of dropping it (C11 of GitHub #209, 0.2.8332).
+
+    Contract:
+    - Every step runs, newest first, whatever the steps before it raised.
+    - The returned list holds one "<step qualname>: <ErrorType>: <message>" line per failing step, in run order;
+      a step that succeeds adds nothing.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    history: List[str] = []
+
+    def first_failing_action() -> None:
+        """
+        Raise to simulate an undo step that fails.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        history.append("first")
+        raise RuntimeError("first refused")
+
+    def ok_action() -> None:
+        """
+        Record a successful undo step.
+        """
+        history.append("ok")
+
+    def second_failing_action() -> None:
+        """
+        Raise to simulate a second undo step that fails.
+
+        Raises:
+            ValueError: Always.
+        """
+        history.append("second")
+        raise ValueError("second refused")
+
+    transfer._register_rollback(first_failing_action)
+    transfer._register_rollback(ok_action)
+    transfer._register_rollback(second_failing_action)
+    failures = transfer._rollback()
+
+    assert history == ["second", "ok", "first"]
+    assert len(failures) == 2
+    assert failures[0].endswith("second_failing_action: ValueError: second refused")
+    assert failures[1].endswith("first_failing_action: RuntimeError: first refused")
+
+
+def test_execute_failure_notes_and_logs_an_undo_step_that_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Verify a failed transfer whose rollback had a failing step says so on the error it re-raises and in one ERROR
+    line (C11 of GitHub #209, 0.2.8332; until then the step's failure was dropped).
+
+    Contract:
+    - The original error is raised, with one note naming the failing undo step.
+    - The source conduit's logger receives one ERROR line saying the rollback was incomplete.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+        move_creations=True,
+    )
+    transfer.preflight()
+
+    def refusing_undo() -> None:
+        """
+        Raise to simulate an undo step that fails.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("undo refused")
+
+    def failing_move(self: TransferOfOwnership, _spell: Any) -> None:
+        """
+        Register a failing undo step, then fail the forward step.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        self._register_rollback(refusing_undo)
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(TransferOfOwnership, "_move_creations", failing_move)
+    with pytest.raises(RuntimeError, match="boom") as raised:
+        transfer.execute()
+
+    notes = raised.value.__notes__
+    assert len(notes) == 1 and "refusing_undo: RuntimeError: undo refused" in notes[0]
+    rollback_lines = [message for message, _method in env.source._logger.errors if "rollback was incomplete" in message]
+    assert len(rollback_lines) == 1
+
+
+def _transfer_whose_rollback_reports_a_failed_undo_step(
+        env: Any, monkeypatch: pytest.MonkeyPatch,
+) -> TransferOfOwnership:
+    """
+    Return a preflighted transfer whose `execute` fails with RuntimeError("boom") after registering an undo step that
+    raises RuntimeError("undo refused"), so its rollback is reported incomplete.
+
+    Args:
+        env: The `build_environment()` world.
+        monkeypatch: The test's monkeypatch fixture.
+
+    Returns:
+        TransferOfOwnership: The transfer, ready to execute.
+    """
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+        move_creations=True,
+    )
+    transfer.preflight()
+
+    def refusing_undo() -> None:
+        """
+        Raise to simulate an undo step that fails.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("undo refused")
+
+    def failing_move(self: TransferOfOwnership, _spell: Any) -> None:
+        """
+        Register the failing undo step, then fail the forward step.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        self._register_rollback(refusing_undo)
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(TransferOfOwnership, "_move_creations", failing_move)
+    return transfer
+
+
+def test_execute_failure_notes_an_error_line_it_could_not_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Verify a logger that fails while the incomplete rollback is reported cannot hide the report or replace the error
+    (C11 of GitHub #209, 0.2.8332: the failure path drops nothing silently).
+
+    Contract:
+    - The original error is raised, with the rollback's note and a second note naming the logging failure.
+    """
+    env = build_environment()
+
+    def refusing_error(msg: str, method_name: str, **_kwargs: Any) -> None:
+        """
+        Raise to simulate a logger torn down with its conduit.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("logger gone")
+
+    monkeypatch.setattr(env.source._logger, "error", refusing_error)
+    transfer = _transfer_whose_rollback_reports_a_failed_undo_step(env, monkeypatch)
+
+    with pytest.raises(RuntimeError, match="boom") as raised:
+        transfer.execute()
+
+    notes = raised.value.__notes__
+    assert len(notes) == 2
+    assert "rollback was incomplete" in notes[0]
+    assert notes[1] == "The ERROR line could not be logged: RuntimeError: logger gone"
+
+
+def test_execute_failure_notes_an_incident_it_could_not_record(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Verify an incident manager that fails on a failed transfer cannot hide that failure or replace the error (C11 of
+    GitHub #209, 0.2.8332; until then the failure was dropped silently).
+
+    Contract:
+    - The original error is raised; beside the rollback's note it carries one naming the incident that could not be
+      recorded.
+    """
+    env = build_environment()
+
+    def refusing_incident(**_kwargs: Any) -> None:
+        """
+        Raise to simulate an incident manager that cannot record.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("incident store closed")
+
+    monkeypatch.setattr(env.incident_manager, "create_incident", refusing_incident)
+    transfer = _transfer_whose_rollback_reports_a_failed_undo_step(env, monkeypatch)
+
+    with pytest.raises(RuntimeError, match="boom") as raised:
+        transfer.execute()
+
+    notes = raised.value.__notes__
+    assert "rollback was incomplete" in notes[0]
+    assert (
+        "The ownership_transfer_failed incident could not be recorded: RuntimeError: incident store closed" in notes
+    )
 
 
 def test_rollback_clears_actions() -> None:
@@ -214930,7 +215910,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_o
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_contracts.py
-CONTENT SHA256: d4765b35d113afd03a9d6886773b933f3a0bafa278777383e63820650f7e4c14
+CONTENT SHA256: 3a39e28f135ec79c4dc9bdc29bc06341c8609114d0e319cc86803506b05b068f
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -214971,6 +215951,7 @@ class FakeState:
     Contract:
     - set_validity updates stored validity and change_reason.
     - Calls are recorded for later assertions.
+    - `cleaned` mirrors the Cleanable flag a real SpellSystemState carries.
     """
 
     def __init__(
@@ -214989,6 +215970,7 @@ class FakeState:
         self.validity = validity
         self.change_reason = change_reason
         self.calls: List[Dict[str, Any]] = []
+        self.cleaned = False
 
     def set_validity(
         self,
@@ -215848,12 +216830,39 @@ class FakeConduitWard:
         return []
 
 
+class FakeLogger:
+    """
+    Minimal SafeLogger stand-in that records ERROR lines.
+
+    Contract:
+    - `error` records (message, method name); TransferOfOwnership logs nothing at other levels.
+    """
+
+    def __init__(self) -> None:
+        """
+        Initialize the record list.
+        """
+        self.errors: List[tuple] = []
+
+    def error(self, msg: str, method_name: str, **_kwargs: Any) -> None:
+        """
+        Record one ERROR line.
+
+        Args:
+            msg: The logged message.
+            method_name: The method that logged it.
+        """
+        self.errors.append((msg, method_name))
+
+
 class FakeConduit:
     """
     Minimal conduit implementation for transfer tests.
 
     Contract:
     - get_spell_by_spell_id returns spells stored in the spellbook.
+    - `_logger` is a FakeLogger: a real Conduit always carries its SafeLogger, which the transfer borrows for its
+      failure path's ERROR line (C11 of GitHub #209, 0.2.8332).
     """
 
     _aether: Optional[FakeAether] = None
@@ -215894,6 +216903,7 @@ class FakeConduit:
             frame_name,
         )
         self._lock = threading.RLock()
+        self._logger = FakeLogger()
 
     def get_conduit_cloud(self) -> FakeConduitCloud:
         """

@@ -36,6 +36,7 @@ class FakeState:
     Contract:
     - set_validity updates stored validity and change_reason.
     - Calls are recorded for later assertions.
+    - `cleaned` mirrors the Cleanable flag a real SpellSystemState carries.
     """
 
     def __init__(
@@ -54,6 +55,7 @@ class FakeState:
         self.validity = validity
         self.change_reason = change_reason
         self.calls: List[Dict[str, Any]] = []
+        self.cleaned = False
 
     def set_validity(
         self,
@@ -913,12 +915,39 @@ class FakeConduitWard:
         return []
 
 
+class FakeLogger:
+    """
+    Minimal SafeLogger stand-in that records ERROR lines.
+
+    Contract:
+    - `error` records (message, method name); TransferOfOwnership logs nothing at other levels.
+    """
+
+    def __init__(self) -> None:
+        """
+        Initialize the record list.
+        """
+        self.errors: List[tuple] = []
+
+    def error(self, msg: str, method_name: str, **_kwargs: Any) -> None:
+        """
+        Record one ERROR line.
+
+        Args:
+            msg: The logged message.
+            method_name: The method that logged it.
+        """
+        self.errors.append((msg, method_name))
+
+
 class FakeConduit:
     """
     Minimal conduit implementation for transfer tests.
 
     Contract:
     - get_spell_by_spell_id returns spells stored in the spellbook.
+    - `_logger` is a FakeLogger: a real Conduit always carries its SafeLogger, which the transfer borrows for its
+      failure path's ERROR line (C11 of GitHub #209, 0.2.8332).
     """
 
     _aether: Optional[FakeAether] = None
@@ -959,6 +988,7 @@ class FakeConduit:
             frame_name,
         )
         self._lock = threading.RLock()
+        self._logger = FakeLogger()
 
     def get_conduit_cloud(self) -> FakeConduitCloud:
         """
