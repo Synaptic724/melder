@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 28821
-CONTENT_SHA256 = '7e7b0d24f6c1b2fbc49fe41ddfef2aca0a96e3a03796c6dd61d01d0926e55dc5'
+LINE_COUNT = 28822
+CONTENT_SHA256 = '112de528a2744c1fdaab5bcae36b98faa0b42b8965142f57027b90a72b73a96a'
 
 TEXT = """# src_graph
 
@@ -247,7 +247,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `8d28e37d837cd260c87c3fb7f4b2b947c18e2e309d1dd014b253f3ff0a9d9923`
+- source_sha256: `b4b7d043d022838e7e57a01046971d2bb64b8b46a48b2e5367f3108e757c7cda`
 - nodes: 1
 
 ### Nodes
@@ -336,7 +336,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `b8f039f39307152d758d402446c8ff88ba786fb9ac21ebe47110223df2bbc51a`
+- source_sha256: `2909084c659eb90d6eff65f1043aa4af5faf6a5f401a21e2259be1f98dd7606b`
 - nodes: 1
 
 ### Nodes
@@ -415,7 +415,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `42dfe48f3ed7ffecc63bc2882fb054a7720b4ddf0c5c9c9e3712d50eba915261`
+- source_sha256: `3ee347e18061f9d9a9846f309e447cb40013384ec203f372f7a7e51ea2c35f87`
 - nodes: 1
 
 ### Nodes
@@ -493,7 +493,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `f430ee4da76cb8a21fcb4447ec17ccbebd49400bfef08ec9e504628fe1949011`
+- source_sha256: `b7cb90b745454e91e1e299b71bcb4fc24ac362c7d4593a5bef76d71d39670d0d`
 - nodes: 1
 
 ### Nodes
@@ -510,7 +510,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `291989cd95445b2026056d95caee9f9d064dbfb9d180b6e5f290dcaa1889c037`
+- source_sha256: `0127353d8379772cdfec575facbdadf90625990c0b41181fef9be260559e4ae7`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `82af819f39e12a18b69819b60a1c6b4dc4d01cd4b0951292717e1de5fc9b8b49`
+- source_sha256: `d7adf3205e3cfd61c2b5a52eba02997c6012173c61d7d72443a084a58a7db27b`
 - nodes: 1
 
 ### Nodes
@@ -547,7 +547,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `ae28db4cc15c175b198df15fe2d60d0b3c91072d5396fea59cfd8deae0fd94a2`
+- source_sha256: `88b29cf912840fb39ccd1bec19f92acb4f693a0cf6a2244b03c2c612aade09ef`
 - nodes: 1
 
 ### Nodes
@@ -564,7 +564,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `f1df9bfc185e03d8fd83d24015e88afb57c1bdbe332028c9ff52e1e4e914fae2`
+- source_sha256: `bc3d1baa2d85fad9ba7a47797eecbbc33133c76237bcda469989aec798c52a9a`
 - nodes: 1
 
 ### Nodes
@@ -581,7 +581,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `472addbf513852d02a038ce3c66539d239e17940d0b2eef328770d1b2a5ae5ff`
+- source_sha256: `ed240bdf64093444cb24c55c556f7e7b1032b23404e3c97f8e9534ce4efd72cc`
 - nodes: 1
 
 ### Nodes
@@ -3236,7 +3236,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
 
-- source_sha256: `fa01f53b8722208e4f8952026837526ce2225f57895f478f632585742553c93d`
+- source_sha256: `84181f4a761f028cd1bc248f51baf2cc982e74b7408d965a25d6db8f1e9e4019`
 - nodes: 2
 
 ### Nodes
@@ -16046,7 +16046,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `f23ef5f74c456476a5a15b169bbe3bb3ee694f29957b93881bee8fa77392f284`
+- source_sha256: `7853d96b1a841bfca84552d45efc3e44fd077744923cf746719b16ef48f6ebb2`
 - nodes: 2
 
 ### Nodes
@@ -16114,6 +16114,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - binds an object unless it is registered where bind would refuse it, in one step against every bind of the Book (ensure_bound: the posture refused first, a hit answered at once from the guard's test on the id Bind.spell_id_for gives, a miss tested again and bound inside one bind window; returns (spell_id, bound)), asks the same question as a bool (check_if_bound) and reads the Aether's spell-id regime through (process_wide_unique_spell_ids) (#358, 0.2.8325); a race lost to another Book's claim answers found (0.2.8327)
   - claims each spell_id it binds in its uniqueness scope's SpellIdRegistry at the duplicate guard of bind and bind_inactive, before conjure too (_claim_spell_id_or_refuse: another holder refuses the bind with SpellIdCollisionError), gives back the claim of a bind that failed before the id joined _spell_ids (_release_claim_not_yet_owned) and releases every id it drops - _unregister_owned_spell_id, the parked disposal, _refresh_local_spell_ids, its teardown - so the registry names it exactly for its _spell_ids; conjure runs no duplicate preflight (#361, 0.2.8327)
   - releases the creation gate of every index its teardown ends - each active index after its lineage unregistration, each parked-only index before its cleanup (_release_index_gate_for_teardown -> _release_unwound_gate, best-effort and logged) - and names its own versions' indexes, contracted copies excluded, for the root's teardown to close first (_own_spell_index_ids) (C10 of #209, 0.2.8331)
+  - registers a borrowed copy it makes active again with the RiskManager for its root conduit, as a first copy is: _reactivate_contracted_spell - reached from _activate_contract_spell and _ensure_contracted_active, a lender's notch fan-out and its undo after a failed notch - ends, once conjured and after its rule-2 mark, outside the Book lock, with _register_spell_with_risk_manager (best-effort, logged), so that conduit's verdict for the version now active - unknown for one it never compiled - raises the Book's validation flag and its next meld compiles the version through the meld-time gate (C9 of #209, 0.2.8333)
 - owns_state: `_bind`, `_spells`, `_spells_by_id`, `_lookup_spells`, `_contracted_spells`, `_configuration`, `_conduit`, `_pending_late_bind_spell_ids`, `_pending_inactive_spells`, `_pending_composed_pool_ids`, `_pending_registered_slot_keys`, `_spell_indexes_by_id`, `_spell_id_registry`
 - phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells` (+20 more)

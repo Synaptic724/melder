@@ -318,10 +318,11 @@ def test_managed_spell_meld_by_spell_index_id_leases_the_index_version() -> None
 def test_borrower_melds_a_borrowed_index_by_its_id_and_follows_the_lenders_notch() -> None:
     """
     Purpose: A borrower names the lender's index by its id; the Book resolves it through its borrowed indexes.
-    Contract: The borrower builds version 1, and version 2 once the lender notches. The lender melds version 2 first:
-        a borrower's meld of a version its lender staged after conjure and never melded raises "Cannot build
-        CreationContext before spell_codegen_creation exists" in every form - by spell_id, class or name - a defect
-        that predates the index form (C9 of the correctness-defects epic, GitHub #209).
+    Contract: The borrower builds version 1, and version 2 once the lender notches. The lender melds version 2 first,
+        as this test was written while a borrower's meld of a version its lender staged after conjure and never melded
+        raised "Cannot build CreationContext before spell_codegen_creation exists" in every form (C9 of the
+        correctness-defects epic, GitHub #209). Since 0.2.8333 the borrower compiles such a version at its own first
+        meld; test_conduit_component_borrower_melds_lender_notched_version.py pins that order.
     Returns: None.
     """
     world = _World()

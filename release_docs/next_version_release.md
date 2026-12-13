@@ -1,4 +1,4 @@
-# Melder 0.2.8332
+# Melder 0.2.8333
 
 **Unreleased**
 
@@ -59,6 +59,19 @@ Calls with `spell=` behave as before. A spell_id string given as `spell` used to
 `TypeError` for the missing argument), and so does a spell_id the conduit's Spellbook does not own, naming it. Every
 refusal reads and changes nothing.
 
+## A borrower melds the version its lender notched to
+
+When a lender notched to a version it had staged after conjure and not yet melded, a borrower of that index - through
+an index link, or a version grant of the parked version - could not meld it: every meld form raised
+`RuntimeError: Cannot build CreationContext before spell_codegen_creation exists. ...`, until the lender melded the
+version itself (GitHub issue #209, C9). The notch compiles such a version only through its structural phases; the rest
+runs at its first meld, through the meld-time validation gate, and the borrower's meld skipped that gate: its Book was
+never told that the version now active there had not been compiled for it.
+
+Now the borrower's first meld of that version compiles it through the gate and builds it, as the lender's first meld
+does; the meld after it is warm. Nothing changes for a lender, for a borrower that receives a version for the first
+time, or for a version its borrower has already built.
+
 ## Packaging and documentation
 
 The docstring of `Conduit.cleanup` describes the teardown's close and its one-second wait, and the new internal
@@ -66,6 +79,6 @@ methods `CreationGate.close_terminally` and `CreationGateController.close_for_te
 docstrings of the transfer helper `TransferOfOwnership` - its `execute`, its rollback and the undo steps - say what a
 failed rollback reports, and the docstring of `Conduit.cleanup_spell` says it takes the Spell object or its spell_id
 and names each refusal. The source and test maps, their indexes and the source graph describe these changes (GitHub
-issue #209, C10 and C11).
+issue #209, C9, C10 and C11).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8332.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8333.

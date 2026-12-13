@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-13T09:13:42Z
+- Updated: 2026-12-13T14:36:07Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -2199,7 +2199,9 @@ Protects:
 - a meld by SpellIndex id (0.2.8317, #346; `test_conduit_component_meld_by_spell_index_id.py`, 17 tests, 23 cases):
   `Conduit.meld`, `SpellSpace.meld` and `managed_spell_meld` with `spell_index_id=` build what the index's selected
   spell_id builds, automatic and dynamic, and follow a notch there and back (a version's own object comes back); a
-  borrower melds the lender's index by its id (the lender builds the notched version first - C9 of #209); each door
+  borrower melds the lender's index by its id (the lender builds the notched version first, as written around
+  C9 of #209; a borrower melding first is pinned by `test_conduit_component_borrower_melds_lender_notched_version.py`,
+  below, since 0.2.8333); each door
   refuses another selector (five) and a non-str id, and an unknown id and an index holding only parked versions
   raise KeyErrors naming them; a meld of a parked spell_id, own or borrowed, names its index while an unknown one
   keeps its text; and the Book's index-id map equals `_spells`' key ids after a late bind, `cleanup_spell`, a
@@ -2391,6 +2393,15 @@ Protects:
   version retired by its spell_id takes its index with it; and both arguments, neither, a spell_id given as `spell`
   (TypeError naming `spell_id=`), a non-str spell_id and an unknown or another Book's spell_id are refused, the
   versions named staying live
+- a borrower follows its lender's notch to a version staged after conjure and never melded (0.2.8333, C9 of
+  GitHub #209; `test_conduit_component_borrower_melds_lender_notched_version.py`, 3 tests, 6 cases, each in a fresh
+  Aether; the five borrower cases written failing first on 0.2.8332): in one dynamic frame with caching off the
+  lender binds version 1, conjures and stages version 2 at the same address (`bind_inactive` on the index), and a
+  linked borrower root melds version 1; after the lender's `notch_spell` to version 2 an index-link borrower
+  (`add_index_to_contract`) builds version 2 at its first meld by spell_id, class, name and index id, and again at
+  its next meld; a borrower granted version 1 and the parked version 2 (`add_spell_to_contract`) builds version 2 by
+  spell_id; and the lender's own first meld of version 2 builds it as before, the borrower's then too. Each borrower
+  case raised RuntimeError "Cannot build CreationContext before spell_codegen_creation exists." before the change
 Key Files (C1):
 - `tests/component/melder/aether/test_frame_descriptor_manager_component.py`
 - `tests/component/melder/aether/test_frame_acl_component.py`
@@ -2431,6 +2442,8 @@ Key Files (C1):
 - `tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_rollback_reports.py`
   (C11 of #209, 0.2.8332)
 - `tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_by_spell_id.py` (C11 of #209, 0.2.8332)
+- `tests/component/melder/aether/conduit/test_conduit_component_borrower_melds_lender_notched_version.py`
+  (C9 of #209, 0.2.8333)
 
 ### Subcomponent: Crystallizer Component Cluster
 Parent Component: Component Test Suite
@@ -5714,9 +5727,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     builds (0.2.8316, #330; 4 tests; written failing first).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_meld_by_spell_index_id.py`
   start_line: 1
-  end_line: 560
-  loc: 560
-  verified_at: 2026-11-28T19:42:52Z
+  end_line: 561
+  loc: 561
+  verified_at: 2026-12-13T15:10:00Z
   note: a meld by SpellIndex id on the three doors - the active version, a notch followed, a borrowed index, the
     refusals, the parked spell_id miss text - and the Book's index-id map after every writer of `_spells`
     (0.2.8317, #346; 17 tests, 23 cases; written failing first).
@@ -5875,6 +5888,16 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: `cleanup_spell(spell_id=...)` retires a parked and an active sole version as `spell=` does, and refuses
     both, neither, a str given as `spell`, a non-str spell_id and a spell_id its Book does not own with nothing
     changed (0.2.8332, C11 of #209; 7 tests, 8 cases; written failing first).
+
+- path: `tests/component/melder/aether/conduit/test_conduit_component_borrower_melds_lender_notched_version.py`
+  start_line: 1
+  end_line: 175
+  loc: 175
+  verified_at: 2026-12-13T14:36:07Z
+  note: after a lender's notch to a version it staged after conjure and never melded, an index-link borrower builds
+    it at its first meld by spell_id, class, name and index id, and again; a borrower granted the parked version
+    builds it by spell_id; the lender's own meld is unchanged (0.2.8333, C9 of #209; 3 tests, 6 cases; the five
+    borrower cases written failing first).
 
 ## Diagrams
 ### ASCII Component Diagram (C3/C2)
@@ -6266,6 +6289,15 @@ graph TD
   - `tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_contracts.py`
   - `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py`
   - `src/melder/aether/conduit/conduit.py`
+- A borrower follows its lender's notch to a version staged after conjure and never melded (0.2.8333, C9 of
+  GitHub #209): the new file read whole; the source it pins read in the working tree; no test run by this
+  documentation pass (2026-12-13):
+  - `tests/component/melder/aether/conduit/test_conduit_component_borrower_melds_lender_notched_version.py`
+  - `src/melder/aether/spellbook/spellbook.py`
+  - `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
+  - `src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py`
+  - `src/melder/aether/conduit/conduit.py`
+  - `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
 
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
@@ -6278,6 +6310,13 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-13 a borrower follows its lender's notch to a version the lender staged after conjure and never melded
+(0.2.8333, C9 of GitHub #209; patch borrower_reactivation_risk_2026_12_13): one new file in the Aether component
+cluster, `test_conduit_component_borrower_melds_lender_notched_version.py` (3 tests, 6 cases; the five borrower
+cases written failing first on 0.2.8332). The meld-by-index file's borrower test still melds through the lender
+first, as it was written around C9; only its docstring changed, to say C9 no longer applies. Where to start: the
+borrower entry of the Aether component cluster.
+
 2026-12-13 a failed transfer's rollback reports what it could not undo, and `cleanup_spell` takes a spell_id
 (0.2.8332, C11 of GitHub #209; patch transfer_rollback_reports_2026_12_12): two new files in the Aether component
 cluster, `test_conduit_component_failed_transfer_rollback_reports.py` (6 tests) and

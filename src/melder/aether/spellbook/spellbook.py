@@ -1941,6 +1941,20 @@ class Spellbook(Cleanable):
               consumers of the copy's key for revalidation after releasing the
               lock (`_mark_contract_dependents_dirty`; rule 2): their next meld
               builds against the copy now active. Mark only.
+            - Once the Book has conjured, then registers the copy now active with
+              the RiskManager for the Book's root conduit
+              (`_register_spell_with_risk_manager`), as `_add_contracted_spell`
+              does for a first copy and `_apply_notch` for a lender's own
+              promotion (0.2.8333, C9 of GitHub #209; the owner's go of
+              2026-12-13). The RiskManager reads this conduit's verdict for the
+              version now active - `unknown` for a version it never compiled,
+              such as one its lender staged after conjure and notched to - so the
+              Book's validation flag goes up and the next meld compiles the
+              version through the meld-time gate. Until 0.2.8333 nothing was
+              registered here: the flag stayed down once the notch's own check
+              left the index valid, and every meld of the copy raised
+              RuntimeError ("Cannot build CreationContext before
+              spell_codegen_creation exists.") until the lender melded it.
 
         Args:
             conduit_id (str): Peer conduit id that owns the contract.
@@ -1958,7 +1972,9 @@ class Spellbook(Cleanable):
         Threading:
             - Acquires the Spellbook lock; the admitting transaction serializes
               the wider operation. The consumer mark runs after the lock is
-              released and takes only the registry lock.
+              released and takes only the registry lock; the RiskManager
+              registration runs after it and takes only the RiskManager's lock,
+              its failure logged by the helper with the reactivation kept.
         """
         spell_id = spell.spell_id
         spell_index = spell.spell_index
@@ -1993,6 +2009,11 @@ class Spellbook(Cleanable):
         # Rule 2: this key's consumers resolve the reactivated copy now - they rebuild at their next meld.
         if conjured:
             self._mark_contract_dependents_dirty({binding_key})
+        # The copy now active may be a version this Book's conduit never compiled (its lender staged it after conjure
+        # and notched to it): register it as a first copy is, so the Book's flag reads that conduit's verdict and the
+        # next meld compiles it through the gate (C9 of GitHub #209, 0.2.8333).
+        if conjured and self._conduit is not None:
+            self._register_spell_with_risk_manager(self._conduit._id, spell)
 
     def _inactivate_contract_spell(self, conduit_id: str, spell_id: str) -> None:
         """

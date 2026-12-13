@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: ae1cbb398b464780384b4ac4f2439b7364d00cd4329e4ebdb5e8ff255d6b165d
+SOURCE FINGERPRINT: e27f94eeab5d2eb6db5bc6169ae9b0893e5c2f45e9161e1b4fa53e8f17475a4c
 FILE COUNT: 591
 
 ================================================================================
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 8d28e37d837cd260c87c3fb7f4b2b947c18e2e309d1dd014b253f3ff0a9d9923
+CONTENT SHA256: b4b7d043d022838e7e57a01046971d2bb64b8b46a48b2e5367f3108e757c7cda
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8332"
+__version__ = "0.2.8333"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -32928,7 +32928,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_sys
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
-CONTENT SHA256: fa01f53b8722208e4f8952026837526ce2225f57895f478f632585742553c93d
+CONTENT SHA256: 84181f4a761f028cd1bc248f51baf2cc982e74b7408d965a25d6db8f1e9e4019
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -33318,7 +33318,10 @@ class SpellSystemStates(Cleanable):
           validity), so publish the current validity again
           (`SpellSystemState._republish_validity`): every conduit holding the
           SpellIndex refreshes its Book flag with the new flag - a borrower whose
-          copy came back by reactivation is never re-registered with RiskManager.
+          copy came back by reactivation was never re-registered with RiskManager
+          until 0.2.8333 (C9 of GitHub #209); since then
+          `Spellbook._reactivate_contracted_spell` registers it, and this publish
+          still reaches every holder.
         - Keep the published set of flagged spell indexes in step with the flag
           (`_publish_non_resolvable_membership_locked`), also before the gate
           publishes, so the refresh that event runs reads the new set.
@@ -140891,7 +140894,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: f23ef5f74c456476a5a15b169bbe3bb3ee694f29957b93881bee8fa77392f284
+CONTENT SHA256: 7853d96b1a841bfca84552d45efc3e44fd077744923cf746719b16ef48f6ebb2
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -142837,6 +142840,20 @@ class Spellbook(Cleanable):
               consumers of the copy's key for revalidation after releasing the
               lock (`_mark_contract_dependents_dirty`; rule 2): their next meld
               builds against the copy now active. Mark only.
+            - Once the Book has conjured, then registers the copy now active with
+              the RiskManager for the Book's root conduit
+              (`_register_spell_with_risk_manager`), as `_add_contracted_spell`
+              does for a first copy and `_apply_notch` for a lender's own
+              promotion (0.2.8333, C9 of GitHub #209; the owner's go of
+              2026-12-13). The RiskManager reads this conduit's verdict for the
+              version now active - `unknown` for a version it never compiled,
+              such as one its lender staged after conjure and notched to - so the
+              Book's validation flag goes up and the next meld compiles the
+              version through the meld-time gate. Until 0.2.8333 nothing was
+              registered here: the flag stayed down once the notch's own check
+              left the index valid, and every meld of the copy raised
+              RuntimeError ("Cannot build CreationContext before
+              spell_codegen_creation exists.") until the lender melded it.
 
         Args:
             conduit_id (str): Peer conduit id that owns the contract.
@@ -142854,7 +142871,9 @@ class Spellbook(Cleanable):
         Threading:
             - Acquires the Spellbook lock; the admitting transaction serializes
               the wider operation. The consumer mark runs after the lock is
-              released and takes only the registry lock.
+              released and takes only the registry lock; the RiskManager
+              registration runs after it and takes only the RiskManager's lock,
+              its failure logged by the helper with the reactivation kept.
         """
         spell_id = spell.spell_id
         spell_index = spell.spell_index
@@ -142889,6 +142908,11 @@ class Spellbook(Cleanable):
         # Rule 2: this key's consumers resolve the reactivated copy now - they rebuild at their next meld.
         if conjured:
             self._mark_contract_dependents_dirty({binding_key})
+        # The copy now active may be a version this Book's conduit never compiled (its lender staged it after conjure
+        # and notched to it): register it as a first copy is, so the Book's flag reads that conduit's verdict and the
+        # next meld compiles it through the gate (C9 of GitHub #209, 0.2.8333).
+        if conjured and self._conduit is not None:
+            self._register_spell_with_risk_manager(self._conduit._id, spell)
 
     def _inactivate_contract_spell(self, conduit_id: str, spell_id: str) -> None:
         """

@@ -385,7 +385,10 @@ class SpellSystemStates(Cleanable):
           validity), so publish the current validity again
           (`SpellSystemState._republish_validity`): every conduit holding the
           SpellIndex refreshes its Book flag with the new flag - a borrower whose
-          copy came back by reactivation is never re-registered with RiskManager.
+          copy came back by reactivation was never re-registered with RiskManager
+          until 0.2.8333 (C9 of GitHub #209); since then
+          `Spellbook._reactivate_contracted_spell` registers it, and this publish
+          still reaches every holder.
         - Keep the published set of flagged spell indexes in step with the flag
           (`_publish_non_resolvable_membership_locked`), also before the gate
           publishes, so the refresh that event runs reads the new set.
