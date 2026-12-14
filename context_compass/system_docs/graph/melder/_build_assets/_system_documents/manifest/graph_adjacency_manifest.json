@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py",
- "source_sha256": "b7cb90b745454e91e1e299b71bcb4fc24ac362c7d4593a5bef76d71d39670d0d",
+ "source_sha256": "acc07af29f8e5f45fd8e1c1a2bc8a8f8d8504451d6f30795638c5b35a1e05622",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder._build_assets._system_documents.manifest.graph_adjacency_manifest": {

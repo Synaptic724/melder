@@ -1,4 +1,4 @@
-# Melder 0.2.8333
+# Melder 0.2.8334
 
 **Unreleased**
 
@@ -72,13 +72,53 @@ Now the borrower's first meld of that version compiles it through the gate and b
 does; the meld after it is warm. Nothing changes for a lender, for a borrower that receives a version for the first
 time, or for a version its borrower has already built.
 
+## A notch that fails its check stands, and the call says how to go back
+
+**Breaking change:** a notch to a version that fails its structural check is no longer refused (GitHub issue #209,
+C15). `Conduit.notch_spell` checks the version it makes active as part of the notch, once it is active - now every
+time, whatever the version remembers from an earlier check, since a remembered result goes out of date when a provider
+is bound or removed in between. Until 0.2.8333 only a version that was never compiled was checked, and one that failed
+the check was refused with nothing moved. Now nothing is undone: the version
+stays active and broken - for the Spellbook that notched and for every borrower, which follow it as for any notch -
+and its melds raise `SpellbookValidationError`, as do the melds of its consumers, in that Spellbook or a borrower,
+until it is fixed or replaced. The notch completes, and then the call raises `SpellbookValidationError`: its first
+line reads "notch_spell: '<name>' (spell_id <new id>) is now the active version of the index but failed its
+structural check, so it stays active and broken; notch back to '<name>' (spell_id <old id>) to restore the version it
+replaced.", and the validation report follows. To go back, notch back: that restores the version it replaced, as
+any notch back does, and its consumers rebuild with it at their next meld.
+
+```python
+try:
+    root.notch_spell(spell_index=index, spell_id=new_id)
+except SpellbookValidationError:
+    root.notch_spell(spell_index=index, spell_id=old_id)  # the version it replaced, active again
+```
+
+`notch_spell` takes a new keyword argument, `validate=True`. Pass `validate=False` to notch without checking: the
+version becomes active unchecked, the call raises nothing even for a broken version, and its first meld - or
+`conduit.validate_resolution()`, which checks every active version afresh - runs the check. That suits several
+notches in a row validated once at the end, or activating a version you know is broken in order to fix it. A
+`validate` that is not a bool raises `TypeError`.
+
+```python
+root.notch_spell(spell_index=index, spell_id=new_id, validate=False)  # switch only
+root.validate_resolution()  # check what is active now
+```
+
+To upgrade, code that relied on the refusal to keep the old version active notches back itself when the call raises,
+as above. A notch back to a version compiled before is now checked too, which costs one structural check. Unchanged:
+a meld issued on another thread while the notch runs waits for it, as before; a notch to the index's active version
+checks nothing; a notch whose borrowers cannot be moved is still undone as a whole and raises that error; and the
+refusals of a version that is not parked in the index or of an address another spell holds still move nothing.
+
 ## Packaging and documentation
 
 The docstring of `Conduit.cleanup` describes the teardown's close and its one-second wait, and the new internal
 methods `CreationGate.close_terminally` and `CreationGateController.close_for_teardown` document theirs. The
 docstrings of the transfer helper `TransferOfOwnership` - its `execute`, its rollback and the undo steps - say what a
 failed rollback reports, and the docstring of `Conduit.cleanup_spell` says it takes the Spell object or its spell_id
-and names each refusal. The source and test maps, their indexes and the source graph describe these changes (GitHub
-issue #209, C9, C10 and C11).
+and names each refusal. The docstring of `Conduit.notch_spell` says a version that fails its check stays active and
+broken and how to go back, and so does the expert guide on governed change. The source and test maps, their indexes
+and the source graph describe these changes (GitHub issue #209, C9, C10, C11 and C15).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8333.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8334.

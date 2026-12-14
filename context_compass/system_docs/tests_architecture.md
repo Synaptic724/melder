@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-06T15:01:03Z
+- Updated: 2026-12-14T21:39:03Z
 
 ## Scope and Intent
 This document describes the tests architecture (C4) for `tests/` and how it
@@ -475,9 +475,11 @@ The most important recent integration addition is the dedicated
   Mediator tests assert stable lowercase participant/session projections and the literal world/frame
   keys while checking a real frame-create plan against an existing world claim. AdmissionReason tests
   pin exact uppercase values and JSON, old lowercase pickles and lowercase verdict descriptions.
-  Managed-mode and flag tests check foreign-family boundaries; direct mediator commits assert that
-  canonical BIND cannot skip structural failure. All 29 focused files passed 377 cases in each GIL
-  mode; those overlapping results are not a whole-suite claim.
+  Managed-mode and flag tests check foreign-family boundaries; direct mediator commits asserted that
+  canonical BIND cannot skip structural failure until 0.2.8328, when a bind's commit stopped compiling (#362), and
+  since 0.2.8334 (C15 of GitHub #209) `test_devops_transaction_type_strenum_657.py` pins that the default structural
+  gate runs no phases for any spelling of BIND or NOTCH and that a BIND commit commits without them. All 29 focused
+  files passed 377 cases in each GIL mode; those overlapping results are not a whole-suite claim.
   EVIDENCE: `tests/unit/melder/aether/test_nexus_rift_enum_strings_657.py`,
   `tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py`,
   `tests/integration/melder/crystallizer/test_crystallizer_restore_integration.py`,
@@ -883,9 +885,10 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   verified_at: 2026-11-23T10:55:43Z
 - path: `tests/unit/melder/aether/dev_ops/change_control_manager/test_devops_transaction_type_strenum_657.py`
   start_line: 1
-  end_line: 214
-  loc: 214
-  verified_at: 2026-11-02T12:29:20Z
+  end_line: 225
+  loc: 225
+  verified_at: 2026-12-14T21:39:03Z
+  note: remeasured at 0.2.8334 (C15 of #209; it read 214, and 223 on 0.2.8333's tree).
 - path: `tests/unit/melder/aether/aetheric_mediator/test_claim_mode_strenum_657.py`
   start_line: 1
   end_line: 96
@@ -1435,6 +1438,12 @@ graph TD
 - `src/melder/nexus/rift/rift_gate/rift_gate.py`
 
 ## Context / Handoff Summary
+2026-12-14 a notch's commit compiles nothing (0.2.8334, C15 of GitHub #209; patch
+notch_commits_then_checks_2026_12_13): the #657 string-enum invariant dates its direct mediator commits - canonical
+BIND's structural failure pinned until 0.2.8328, and since 0.2.8334 no spelling of BIND or NOTCH running the phases -
+and the strenum file's record is remeasured (225 lines; it read 214). The new and rewritten notch modules are mapped
+in `tests_components`; this pass recounts no tier inventory, and no test was run by it.
+
 2026-12-06 bind or find in one step (0.2.8325; GitHub #358; patch ensure_bound_2026_12_06): the inventory follows the
 three new modules - unit 570 `.py`, 567 of them `test_*.py`; component 191, 189; integration 199, 192 - the three
 tiers' 948 test modules.

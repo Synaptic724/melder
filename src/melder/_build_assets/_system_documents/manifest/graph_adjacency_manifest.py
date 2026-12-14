@@ -13,7 +13,7 @@ Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
-BUILT_FOR_VERSION = "0.2.8333"
+BUILT_FOR_VERSION = "0.2.8334"
 NODE_COUNT = 1246
 EDGE_COUNT = 1456
 WHY_COUNT = 992
@@ -4336,7 +4336,7 @@ WHY = {
     ('melder.aether.spellbook.spellbook.Spellbook', 'melder.aether.spellbook.spell_compiler.phases.compiler_phase_3.CompilerPhase3'): '_add_contracted_spell reads CompilerPhase3._hidden_type_key for the copy it grants.',
     ('melder.aether.spellbook.spellbook.Spellbook', 'melder.aether.spellbook.spell_compiler.validation.validation_system.SpellValidationSystem'): 'Spellbook owns the spell-level validation system used by SpellCompiler validation passes.',
     ('melder.aether.spellbook.spellbook.Spellbook', 'melder.aether.spellbook.spellbook_creation_system.SpellbookCreationSystem'): 'Spellbook creates a conjure-only SpellbookCreationSystem helper to orchestrate one root-conduit build.',
-    ('melder.aether.spellbook.spellbook.Spellbook', 'melder.mutation_research.mutation_research.MutationResearch'): "The bind, bind_inactive, and notch confirmation seams auto-record world-entry/staged/promoted research events through a non-constructing peek at the Aether-hosted root (quiet no-op while research is inactive); a notch's promotion is recorded by its entry once the notch stands, so a refused notch records nothing (0.2.8262).",
+    ('melder.aether.spellbook.spellbook.Spellbook', 'melder.mutation_research.mutation_research.MutationResearch'): "The bind, bind_inactive, and notch confirmation seams auto-record world-entry/staged/promoted research events through a non-constructing peek at the Aether-hosted root (quiet no-op while research is inactive); a notch's promotion is recorded by its entry once the notch stands, so a refused notch records nothing (0.2.8262); since 0.2.8334 (C15 of #209) a notch whose version fails its check stands and records its promotion, and only an aborted notch records nothing.",
     ('melder.aether.spellbook.spellbook.Spellbook', 'melder.nexus.nexus.Nexus'): 'Spellbook keeps a Nexus handle for frame and spell publication when the frame posture is Rift-enabled.',
     ('melder.aether.spellbook.spellbook.Spellbook', 'melder.utilities.caching_system.caching_system.CachingSystem'): 'Spellbook owns the optional CachingSystem used for rooted-conduit spell payload persistence.',
     ('melder.aether.spellbook.spellbook_creation_system.SpellbookCreationSystem', 'melder.aether.conduit.conduit.Conduit'): 'SpellbookCreationSystem builds and activates the root Conduit during conjure.',

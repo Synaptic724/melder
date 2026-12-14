@@ -31,7 +31,16 @@ first version on; expert 17 does that and shows a bare staging refused.
 Promotion is `notch_spell(spell_index=..., spell_id=...)` given that spell_id: the
 candidate becomes the selected member and the next meld builds it, and a notch back by
 the previous spell_id restores the old version, which stayed parked. Expert 17 runs the
-whole loop on public calls, as does the README's sketch. A lookup by spell_id is exact:
+whole loop on public calls, as does the README's sketch.
+
+The candidate is checked as part of the notch, once it is active - every time, even
+if it was checked before. When the check fails, the notch stands: the candidate is the
+active version, broken, for the Spellbook and for its borrowers; its melds raise
+`SpellbookValidationError`, and so do the melds of its consumers. The call raises that
+error once the notch is done, and its first line names the version to notch back to.
+Nothing is undone for you: the notch back restores the old version. Pass
+`validate=False` to switch without checking; the first meld then checks the candidate,
+and `validate_resolution()` checks every active version afresh. A lookup by spell_id is exact:
 `get_spell_by_spell_id` returns the version that spell_id names, parked or active, and the
 version an index has active is a lookup by the index, `get_spell_by_index_id`, or a meld by
 it, `meld(spell_index_id=...)`, which follows every notch. A meld of a parked version's

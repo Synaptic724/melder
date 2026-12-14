@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py",
- "source_sha256": "2f695c66fe30a1ee11c737ca1f0a8b569c60e6f95bf4bb109cbb98865cd69975",
+ "source_sha256": "5682073897d2dd8c6d8d8a0d2fcd47090ba95537899c482a9b84a112c532de54",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager": {
@@ -65,15 +65,15 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9613d3bf148f0ae600140743420fae458be9044f451dd014119f0f5584e27ff7",
+   "span_sha256": "73b920b1e435fccacdf3b4b4f78cf7547f523afa5fa70f671efb9285bd85504c",
    "role": "Frame-level change-control registry and admission surface.",
    "responsibilities": [
     "tracks pending changes and dirty roots by conduit",
     "owns change-control transaction, conflict, embargo, and orchestrator managers",
     "coordinates revalidation hooks for dirty roots",
-    "validates bind/notch structural commits for member, exact-name and legacy string forms while retaining the enum-notch compiled-member shortcut",
+    "validated bind/notch structural commits for member, exact-name and legacy string forms, the enum notch keeping its compiled-member shortcut - a bind until 0.2.8328 (#362), a notch until 0.2.8334; since 0.2.8334 (C15 of #209) its default structural validator (_default_structural_validator) compiles nothing for any transaction type in any spelling: the notch entry checks the version it makes active itself (Spellbook._notch_spell with validate True, the default) and notch_spell(validate=False) runs no check; set_structural_validator still replaces it, and its resolvers (_resolve_spellbook_for_staged, _resolve_spells_for_binding_keys) serve the dirty marker's type keys",
     "announces, from its default dirty marker, the type key of each staged spell bound under a spellframe or a binding name beside the frame keys of a bind, notch or link commit, in the same single mark_collection_dependents_dirty call, so a consumer waiting under the class name is re-gated (_hidden_type_keys_for_staged, 0.2.8281, the owner's D1 = B)",
-    "compiles nothing at a bind's commit: its structural validator serves notch requests only, a late bind being compiled right after its commit by the Spellbook that bound it; remembers no refused bind and installs no default abort hook (#362, 0.2.8328; the undo of #330, 0.2.8316, is retired)"
+    "compiles nothing at a bind's commit, a late bind being compiled right after its commit by the Spellbook that bound it; remembers no refused bind and installs no default abort hook (#362, 0.2.8328; the undo of #330, 0.2.8316, is retired); its structural validator served notch requests only from 0.2.8328 to 0.2.8333 and compiles nothing for a notch either since 0.2.8334 (C15 of #209)"
    ],
    "owns_state": [
     "_pending_changes",
@@ -89,7 +89,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "9613d3bf148f0ae600140743420fae458be9044f451dd014119f0f5584e27ff7"
+   "semantics_authored_against": "73b920b1e435fccacdf3b4b4f78cf7547f523afa5fa70f671efb9285bd85504c"
   }
  },
  "edges_out": [

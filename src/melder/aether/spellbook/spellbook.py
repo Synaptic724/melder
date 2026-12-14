@@ -4310,13 +4310,16 @@ class Spellbook(Cleanable):
             spell: Spell,
             change_reason: SpellStateChangeReason = SpellStateChangeReason.selected_different_spell,
             after_switch: Optional[Callable[[], None]] = None,
-    ) -> Spell:
+            validate: bool = True,
+    ) -> Optional[SpellbookValidationError]:
         """
         Internal -- called by the owning Conduit (Conduit.notch_spell is the public surface).
 
         Notch a SpellIndex so `spell` becomes its selected (resolvable) spell,
         admitted as a `notch` change-control transaction through the mediator. A
-        version that fails its structural check is refused with nothing moved.
+        version that fails its structural check stays active and broken; the
+        check's report is returned, for the Conduit to raise once the notch has
+        committed.
 
         `change_reason` records WHY the active member was repointed; it defaults
         to `selected_different_spell` (a general selection, not a mutation) and is
@@ -4333,48 +4336,62 @@ class Spellbook(Cleanable):
               performs the selected-spell switch inside the held window.
             - The actual switch (a SpellIndex repoint via `SpellIndex.update`) is
               the SpellIndex-model seam `_apply_notch`.
-            - A NOTCH EITHER STANDS OR LEAVES THE STRUCTURE AS IT WAS (2026-10-19;
-              STORY-2026-10-17-failed_notch_keeps_switch_without_borrowers, the
-              owner's answer: refuse it and throw). The entry records the
-              before-state, runs the seam, then checks the incoming version
-              (`_check_notched_version`: phases 1-4 for a version never compiled,
-              while it is active and so in the pool Phase 3 resolves against).
-            - A version that passes, or needs no check, is journaled to the
-              research record and returned; the commit's structural validator
-              then finds its Phase-4 result and skips it.
+            - COMPILING NEVER UNDOES A NOTCH (0.2.8334, C15 of GitHub #209; the
+              owner's direction of 2026-12-13: the late bind's approach of #362).
+              The entry records the before-state, runs the seam, then - when
+              `validate` is True, the default - checks the incoming version
+              (`_check_notched_version`: phases 1-4 every time, fresh, whatever it
+              remembers, while it is active and so in the pool Phase 3 resolves
+              against; the owner's direction of 2026-12-14). The check runs inside the
+              held window, where the frozen creation gates keep every other meld of
+              the sealed conduits waiting, so no meld compiles the version at the
+              same time.
+            - A version that passes, or is not checked, is journaled to the research
+              record and None is returned; the commit's structural validator
+              compiles nothing for a notch (0.2.8334).
+            - `validate=False` (the owner's direction of 2026-12-14): no check runs;
+              the fan-out and the journal run as for a pass. The version is active
+              unchecked, its lineage gated by the seam, so its first meld checks it.
+            - A version that fails stays active and broken: its Phase 1-4 result is
+              kept, so its melds raise SpellbookValidationError; the borrowers
+              follow it; the promotion is journaled; and the entry returns a
+              SpellbookValidationError whose first line says so and names the
+              version to notch back to (`_notch_broken_line`), chained from the
+              check's own error. From 0.2.8262 to 0.2.8333 such a version was
+              refused with nothing moved (2026-10-19;
+              STORY-2026-10-17-failed_notch_keeps_switch_without_borrowers).
             - `after_switch` (design 2, TASK-2026-10-16-order_inflight_borrower_melds_against_notch_fanout):
               the owning conduit's borrower fan-out, run after the structural check inside the same guarded
-              section, so a fan-out error takes the same reversal and the notch is undone as a whole.
-            - A version that fails is refused: `_revert_refused_notch` puts the
-              before-state back and resets the refused version's Phase 1-4
-              artifacts, nothing is journaled, and the error is raised before the
-              Conduit fans out to its borrowers, so they are untouched. A retry is
-              checked, and refused, again.
-            - A notch to the index's active version is a no-op and journals
-              nothing.
+              section. Any error in that section other than the check's verdict - the fan-out failing, or the
+              check failing to run - aborts the window: `_revert_refused_notch` puts the before-state back and
+              resets the version's Phase 1-4 artifacts, nothing is journaled, and the error is raised as it is.
+            - A notch to the index's active version is a no-op: it checks and
+              journals nothing and returns None.
 
         Args:
             spell_index: The SpellIndex whose selected spell is switched.
             spell: The already-bound spell to make selected.
             change_reason: Why the active member is repointed; threaded into the
                 seam's invalidation.
+            after_switch: The owning Conduit's borrower fan-out, or None when no
+                borrower moves (a first selection, a no-op).
+            validate: Whether to check the version (phases 1-4, fresh); True by
+                default. False runs no check.
 
         Returns:
-            Spell: The now-selected `spell`.
+            Optional[SpellbookValidationError]: None when the version passed its
+                check or was not checked; otherwise the report of its failed check,
+                for the Conduit to raise after the commit. The notch stands
+                either way.
 
         Raises:
-            SpellbookValidationError: When `spell` fails its structural check. The
-                message's first line says the notch did not happen and names the
-                version still active (`_notch_refusal_line`), the validation report
-                follows, and the error is chained from the check's own. Nothing has
-                moved.
             RuntimeError: If the Spellbook is cleaned or the seam refuses `spell` -
                 among its refusals, an address another spell holds (2026-10-25;
                 raised before anything moves, so no reversal runs); or when the
-                reversal of a refused notch fails, a Melder bug whose message
+                reversal of an aborted notch fails, a Melder bug whose message
                 names both versions.
-            Exception: Any other error the check raises, as it is, after the
-                reversal has run.
+            Exception: An error the borrower fan-out raises, or one that keeps the
+                check from running, as it is, after the reversal has run.
 
         Threading:
             Runs on the notch thread inside the held window. Takes the Book lock to
@@ -4394,7 +4411,7 @@ class Spellbook(Cleanable):
             before_claim = self._aetheric_frame.get_lookup(spell._key)
         if restored is spell:
             # Already the active member: the seam's no-op, nothing to check or journal.
-            return spell
+            return None
         # The lineage's registration before the switch: whether it is tracked, the
         # dependencies its active version registered, and that version's topology -
         # the check's Phase 3 overwrites both on the lineage.
@@ -4404,30 +4421,40 @@ class Spellbook(Cleanable):
             self._spell_system_states.get_local_topology_by_id(restored.spell_id) if restored is not None else None
         )
         self._apply_notch(spell_index=spell_index, spell=spell, change_reason=change_reason)
-        # The promoted member's phases 1-4 run HERE, inside the held window, for a
-        # member never compiled - the commit validator's own test (no Phase-4
-        # result and no Phase-5 root blueprint; `_check_notched_version`), not the
-        # Phase-4 result alone: Phase-4/phase-6 results are transient (nulled at
-        # conjure end), so they must never be the only compile signal; a rerun
-        # once keyed on them fired on every notch, including no-op notches.
-        # Running here, not at the transaction commit, lets a failing check undo
-        # the switch while the seal still holds (corrected 2026-10-19: the check
-        # ran at the NOTCH commit, after the switch, and nothing undid it).
+        # The promoted member's phases 1-4 run HERE, inside the held window, when
+        # `validate` is True - every time, fresh (`_check_notched_version`; the
+        # owner's direction of 2026-12-14). From 0.2.8262 to 0.2.8333 they ran only
+        # for a member never compiled - the commit validator's test then (no Phase-4
+        # result and no Phase-5 root blueprint) - which trusted a remembered result
+        # that goes out of date in either direction. A no-op notch returns above and
+        # checks nothing (a rerun once keyed on the transient Phase-4 results fired on
+        # every notch, including no-op notches).
+        # Running here, not at the transaction commit, keeps the check inside the
+        # held window, where the frozen creation gates keep every other meld of the
+        # sealed conduits waiting (corrected 2026-10-19: the check ran at the NOTCH
+        # commit, after the switch). Since 0.2.8334 a failing check no longer undoes
+        # the switch (C15 of GitHub #209): the version stays active and broken and
+        # its report is returned; from 2026-10-19 to 0.2.8333 it was undone here.
+        check_error: Optional[SpellbookValidationError] = None
         try:
-            self._check_notched_version(spell)
+            if validate:
+                try:
+                    self._check_notched_version(spell)
+                except SpellbookValidationError as error:
+                    # The version is broken and the notch stands. The report is built now, while the Phase-4
+                    # result it renders from is still on the spell (a reversal after a failed fan-out resets
+                    # it), and chained from the check's own error, as `raise ... from error` would chain it.
+                    check_error = SpellbookValidationError(
+                        error.broken_spells, preface=self._notch_broken_line(spell, restored),
+                    )
+                    check_error.__cause__ = error
             # Design 2: the borrower fan-out runs here, inside the held window and before the
-            # promotion is journaled, so an error from it undoes the switch like a failed check.
+            # promotion is journaled, so the borrowers follow the notch whatever its check found.
             if after_switch is not None:
                 after_switch()
-        except Exception as error:
-            # A failing check undoes the switch. A validation verdict is raised as the
-            # refusal, built first because its report renders from the Phase-4 result
-            # still on the spell, which the reversal resets; any other error is
-            # re-raised as it is.
-            refusal = (
-                SpellbookValidationError(error.broken_spells, preface=self._notch_refusal_line(spell, restored))
-                if isinstance(error, SpellbookValidationError) else None
-            )
+        except Exception:
+            # Any other error inside the window - the fan-out failing, or the check failing to run -
+            # aborts it: the switch is undone and the error is re-raised as it is.
             self._revert_refused_notch(
                 spell_index=spell_index,
                 refused=spell,
@@ -4439,17 +4466,15 @@ class Spellbook(Cleanable):
                 before_topology=before_topology,
                 tracked=tracked_state is not None,
             )
-            if refusal is None:
-                raise
-            raise refusal from error
+            raise
         # Research record: the notch stands - journal the promotion
         # (forward-only; None on a first selection; the root declares an
-        # unknown incoming id before journaling).
+        # unknown incoming id before journaling), a broken version's too.
         self._record_research_promotion(
             restored.spell_id if restored is not None else None,
             spell.spell_id,
         )
-        return spell
+        return check_error
 
     def _apply_notch(
             self,
@@ -4511,17 +4536,23 @@ class Spellbook(Cleanable):
                key, transitively. Mark only: each rechecks and rebuilds at its next
                meld; objects already built keep what they were built with.
 
-        Borrowers are updated by the owning Conduit after the transaction window, not
-        here: `Conduit._deactivate_borrowed_spell` parks every linked peer's copy of the
-        outgoing version and `ConduitWard._emit_index_notch` moves index-link
+        Borrowers are updated by the owning Conduit, not here: its after-switch hook,
+        run by the entry inside the window after the incoming version's check (design
+        2, 0.2.8275; corrected 2026-12-13: this said after the transaction window), has
+        `Conduit._deactivate_borrowed_spell` park every linked peer's copy of the
+        outgoing version, `Conduit._activate_borrowed_spell` make a parked copy of the
+        incoming one active again and `ConduitWard._emit_index_notch` move index-link
         subscriptions to the incoming one; the borrower Book's contracted-map mutators
         mark its consumers (rule 2).
 
         The seam journals nothing to the research record: its entry
         (`_notch_spell`) journals the promotion once the notch stands, after the
-        incoming version's structural check. When that check fails, the entry runs
-        this seam back toward the outgoing version (`_revert_refused_notch`, change
-        reason `mutation_rolled_back`), as a notch back does (2026-10-19).
+        incoming version's structural check and the borrower fan-out. When the window
+        aborts - the fan-out fails, or the check fails to run - the entry runs this
+        seam back toward the outgoing version (`_revert_refused_notch`, change reason
+        `mutation_rolled_back`), as a notch back does. A check that finds the version
+        broken keeps the notch since 0.2.8334 (C15 of GitHub #209); from 2026-10-19 it
+        ran this seam back too.
 
         Args:
             spell_index: The SpellIndex whose active member is switched.
@@ -4595,9 +4626,9 @@ class Spellbook(Cleanable):
                     )
                 )
         # Research record: the entry (`_notch_spell`) journals the promotion once
-        # the notch stands - after the incoming version's structural check - so a
-        # refused notch, and this seam run back to undo it, journal nothing
-        # (2026-10-19; the promotion was journaled here until then).
+        # the notch stands - after the incoming version's structural check and the
+        # borrower fan-out - so an aborted notch, and this seam run back to undo it,
+        # journal nothing (2026-10-19; the promotion was journaled here until then).
         # Structural gate: re-register marks the index gated + dirty so meld-time
         # revalidation recompiles on next resolve (lazy).
         self._spell_system_states.register_index(
@@ -4641,11 +4672,14 @@ class Spellbook(Cleanable):
         spell.invalidate_spell(change_reason=change_reason)
         spell.resolution_required = False
         # Phases 1-4 for the promoted member run in the entry (`_notch_spell`),
-        # after this seam returns and still inside the held window, for a member
-        # never compiled; when they fail, the entry runs this seam back toward the
-        # outgoing version. The strategy still stages this binding key, so the
-        # structural commit validator meets the member and skips it (its Phase-4
-        # result is present). No structural run here -- the seam owns the swap,
+        # after this seam returns and still inside the held window: for every notch
+        # with `validate` True, fresh, since 0.2.8334 (until then only for a member
+        # never compiled). When they find it broken, the version stays active and
+        # broken (C15 of GitHub #209; from 2026-10-19 to 0.2.8333 the entry ran this
+        # seam back toward the outgoing version). The strategy still stages this
+        # binding key, but the structural commit validator compiles nothing for a
+        # notch since 0.2.8334 (until then it met the member and skipped it, its
+        # Phase-4 result present). No structural run here -- the seam owns the swap,
         # the entry owns the check (corrected 2026-10-19: the check ran at the
         # NOTCH commit, after the switch, and nothing undid it).
         #
@@ -4822,21 +4856,24 @@ class Spellbook(Cleanable):
         """
         Internal
 
-        Run phases 1-4 for a version a notch just made active, when it was never compiled.
+        Run phases 1-4 for a version a notch just made active - every time, fresh.
 
         Contract:
-            - The test is the commit structural validator's own
-              (`ChangeControlManager._default_structural_validator`): a conjured
-              Book, and a version with no Phase-4 result and no Phase-5 root
-              blueprint. Phase-4 results are transient (nulled at conjure end), so
-              the blueprint is what tells a compiled version - a notch back - from
-              one never compiled; a compiled version recompiles through its gated
-              verdicts at its next meld.
+            - Runs for a conjured Book whenever the notch entry asks (`_notch_spell`
+              with `validate` True, the default; the owner's direction of 2026-12-14).
+              It no longer skips a version with a Phase-4 result or a Phase-5 root
+              blueprint: a remembered result goes out of date in either direction - a
+              cause removed, or a provider bound, between two notches - so it is never
+              trusted. A re-run recomputes the phases, as the meld gate's structural
+              re-run does; Phase 5 and later artifacts are kept. From 0.2.8262 to
+              0.2.8333 it ran only for a version with no Phase-4 result and no Phase-5
+              root blueprint, the commit structural validator's test then.
             - Runs while `spell` is active, so it is in the pool Phase 3 resolves
               against (parked, it is not, and a self-dependency could not resolve
               to itself).
-            - A version that passes keeps its Phase 1-4 results; the commit
-              validator finds them and skips it.
+            - A version that passes keeps its Phase 1-4 results, and so does one that
+              fails: since 0.2.8334 (C15 of GitHub #209) the entry keeps the notch, so
+              the version stays active and broken.
 
         Args:
             spell (Spell): The version the seam just promoted.
@@ -4850,44 +4887,44 @@ class Spellbook(Cleanable):
 
         Threading:
             Called by `_notch_spell` on the notch thread inside the held window,
-            without the Book lock, as the commit validator calls the phase runner.
+            without the Book lock, as the late bind's compile calls the phase runner.
         """
         if not self._conjured:
-            return
-        if spell.validation_result_phase4 is not None:
-            return
-        if spell._compiler_artifact._root_blueprint_phase5 is not None:
             return
         self._run_post_conjure_structural_phases([spell])
 
     @staticmethod
-    def _notch_refusal_line(refused: Spell, restored: Optional[Spell]) -> str:
+    def _notch_broken_line(broken: Spell, restored: Optional[Spell]) -> str:
         """
         Internal
 
-        The first line of a refused notch's SpellbookValidationError.
+        The first line of the SpellbookValidationError a notch reports when the version it made active fails its
+        structural check.
 
         Contract:
-            - One line: the notch did not happen; the refused version and the
-              version still active (or that the index still has none), each by
-              name and spell_id.
+            - One line: the notch happened, the version stays active and broken, and the way back - the version it
+              replaced, by name and spell_id, to notch back to, or that the index had no active version before it.
+            - Replaces the refusal line of 0.2.8262-0.2.8333 (`_notch_refusal_line`: "... so the notch did not
+              happen; ...", naming the version still active): since C15 of GitHub #209 (0.2.8334) a failed check
+              undoes nothing.
 
         Args:
-            refused (Spell): The version that failed its structural check.
-            restored (Optional[Spell]): The version active before the notch, or
-                None for an index with no active version.
+            broken (Spell): The version the notch made active, checked broken.
+            restored (Optional[Spell]): The version active before the notch, or None for an index with no active
+                version (one `remove_from_spell_index` minted).
 
         Returns:
-            str: The refusal line.
+            str: The line, without a line break.
         """
         line = (
-            f"notch_spell refused: '{refused.spell_name}' (spell_id {refused.spell_id}) failed its structural "
-            "check, so the notch did not happen; "
+            f"notch_spell: '{broken.spell_name}' (spell_id {broken.spell_id}) is now the active version of the index "
+            "but failed its structural check, so it stays active and broken; "
         )
         if restored is None:
-            return line + "the index still has no active version."
+            return line + "the index had no active version before it."
         return line + (
-            f"'{restored.spell_name}' (spell_id {restored.spell_id}) is still the active version of the index."
+            f"notch back to '{restored.spell_name}' (spell_id {restored.spell_id}) to restore the version it "
+            "replaced."
         )
 
     def _revert_refused_notch(
@@ -4906,7 +4943,9 @@ class Spellbook(Cleanable):
         """
         Internal
 
-        Undo a notch whose incoming version failed its structural check, inside the held window.
+        Undo a notch whose window aborted, inside the held window: its borrower fan-out failed, or its incoming
+        version's check failed to run. Since 0.2.8334 (C15 of GitHub #209) a check that finds the version broken no
+        longer brings a notch here - the notch stands; from 2026-10-19 to 0.2.8333 it did.
 
         Contract:
             - With an outgoing version (`restored`): the seam runs back toward it
@@ -4941,7 +4980,7 @@ class Spellbook(Cleanable):
 
         Args:
             spell_index (SpellIndex): The notched index.
-            refused (Spell): The version that failed its check, active now.
+            refused (Spell): The version the aborted notch made active, active now.
             restored (Optional[Spell]): The version active before the notch, or None.
             before_selected (Optional[str]): The index's selected spell_id before the notch.
             before_lookup (Optional[SpellIndex]): The Book's address lookup for `refused`'s key before the notch.
@@ -5005,7 +5044,7 @@ class Spellbook(Cleanable):
         """
         Internal
 
-        Undo a refused notch on an index that had no active version (one `remove_from_spell_index` minted).
+        Undo an aborted notch on an index that had no active version (one `remove_from_spell_index` minted).
 
         Contract:
             - Parks `refused` again (`_deactivate_owned_spell`) and cleans its
@@ -5020,7 +5059,7 @@ class Spellbook(Cleanable):
 
         Args:
             spell_index (SpellIndex): The notched index.
-            refused (Spell): The version that failed its check, active now.
+            refused (Spell): The version the aborted notch made active, active now.
             before_selected (Optional[str]): The index's selected spell_id before the notch.
             tracked (bool): Whether SpellSystemStates tracked the index before the notch.
 

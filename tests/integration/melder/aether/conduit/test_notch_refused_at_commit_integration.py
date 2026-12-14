@@ -1,21 +1,24 @@
 """
-Integration: a notch whose incoming version fails its structural check is refused with nothing moved
-(STORY-2026-10-17-failed_notch_keeps_switch_without_borrowers; patch failed_notch_refusal_2026_10_18).
+Integration: a notch to a version that fails its structural check stands - the version is active and broken, for the
+lender and its borrowers - and the call says so and names the version to notch back to (C15 of GitHub #209; the
+owner's direction of 2026-12-13; patch notch_commits_then_checks_2026_12_13; 0.2.8334). The file's name is the
+contract it pinned until then.
 
-Phases 1-4 of a version that was never compiled run when it is notched in. Until the story's fix they ran at the
-transaction's commit, after the switch, and nothing undid the switch: `notch_spell` raised SpellbookValidationError
-while the lender's index selected the broken version, its borrowers kept the old one, and the lender could not meld
-the index by address (measured on 0.2.8255, and on 0.2.8260, where a spell_id is the hash of the object's code).
-With the fix the notch runs the check inside its window and, when the check fails, puts the structure back before
-it raises: the owner's answer (a), "refuse it and throw and move on". Until it lands these tests fail.
+A notch takes the late bind's approach (#362): compiling never undoes the change. The incoming version's Phases 1-4
+still run inside the notch's window, right after the switch and before the borrowers move, while no other meld runs -
+every time, fresh, since the owner's `validate` parameter of 2026-12-14 (`validate=False` runs none); a version that
+fails them stays active and broken, the borrowers follow it, the notch commits, and the call raises
+SpellbookValidationError afterwards. Its melds raise SpellbookValidationError too, and
+mapping the change ahead and rolling it back is the agent's job: a notch back restores the version it replaced.
+From 0.2.8262 to 0.2.8333 a version that failed that check was refused with nothing moved
+(STORY-2026-10-17-failed_notch_keeps_switch_without_borrowers, patch failed_notch_refusal_2026_10_18); before that it
+ran at the commit, after the switch, and the borrowers were left behind. On 0.2.8333 thirteen of these tests fail.
 
 Two broken versions are used. `SelfMade`'s constructor takes a `Greeter`, the contract every version is staged
-under, so once SelfMade is active that parameter resolves to SelfMade itself (SELF_DEPENDENCY at Phase 4). It took
-its own class until 2026-11-07, when a class lookup stopped reaching a spell bound under a spellframe: that
-annotation would now compile to an unresolved input and the notch would stand, so the Protocol keeps the refusal a
-failed structural check. `TimedGreeter`'s constructor needs a `Clock` while two are registered (AMBIGUOUS_PROVIDER):
-nothing in it loops, so it shows the half-switch follows any failing check, not recursion. Each is only checked once
-it is active, because a parked version is not in the pool Phase 3 resolves against.
+under, so once SelfMade is active that parameter resolves to SelfMade itself (SELF_DEPENDENCY at Phase 4).
+`TimedGreeter`'s constructor needs a `Clock` while two are registered (AMBIGUOUS_PROVIDER): nothing in it loops, so it
+shows the notch stands for any failing check, not recursion. Each is only checked once it is active, because a parked
+version is not in the pool Phase 3 resolves against.
 
 Worlds follow probe N1-N3 (artifacts/correctness_defects_20261017/probes/probe_failed_notch_commit.py): a dynamic
 frame with caching off, English active on the lender's index and, when a borrower is asked for, a second Book that
@@ -308,9 +311,10 @@ def _world(
         lender.cleanup()
 
 
-def _refused_notch(world: _World, spell_id: str, index: Optional[SpellIndex] = None) -> SpellbookValidationError:
+def _broken_notch(world: _World, spell_id: str, index: Optional[SpellIndex] = None) -> SpellbookValidationError:
     """
-    Notch to `spell_id` and return the SpellbookValidationError it must raise.
+    Notch to `spell_id`, a version that fails its structural check, and return the SpellbookValidationError the call
+    raises once the notch has stood.
 
     Args:
         world: The handles.
@@ -318,94 +322,112 @@ def _refused_notch(world: _World, spell_id: str, index: Optional[SpellIndex] = N
         index: The index to notch; the world's index when None.
 
     Returns:
-        SpellbookValidationError: The refusal.
+        SpellbookValidationError: The report of the version left active and broken.
     """
-    with pytest.raises(SpellbookValidationError) as refused:
+    with pytest.raises(SpellbookValidationError) as broken:
         world.lender.notch_spell(spell_index=world.index if index is None else index, spell_id=spell_id)
-    return refused.value
+    return broken.value
 
 
-def _assert_english_stands(world: _World, broken_id: str) -> None:
+def _assert_broken_version_stands(world: _World, broken_id: str) -> None:
     """
-    Assert the lender is as before the refused notch: English selected, active, claimed and routed; the broken
-    version parked and unchecked.
+    Assert the notch to the broken version stood: the index selects it, it is active, claimed and routed and checked
+    broken, English is parked, and the lender's melds of the broken version raise SpellbookValidationError.
 
     Args:
         world: The handles.
-        broken_id: The refused version's spell_id.
+        broken_id: The broken version's spell_id.
+    """
+    broken = world.book.find_spell_by_spell_id(broken_id)
+    assert world.index.selected_spell_id == broken_id
+    assert world.index.spells_in_index() >= {world.english_id, broken_id}
+    assert world.frame_claim(broken.key) == broken_id
+    assert world.book._lookup_spells[broken.key] is world.index
+    assert broken_id in world.book._spells_by_id
+    assert world.english_id in world.book._inactive_spells
+    assert broken.validation_result_phase4 is not None and broken.is_broken
+    with pytest.raises(SpellbookValidationError):
+        world.lender.meld(spellframe=Greeter, binding_name="greeter")
+    with pytest.raises(SpellbookValidationError):
+        world.lender.meld(spell_id=broken_id)
+    with pytest.raises(KeyError):
+        world.lender.meld(spell_id=world.english_id)
+
+
+def _assert_english_is_active(world: _World) -> None:
+    """
+    Assert English is the index's active version again and melds by address and by spell_id.
+
+    Args:
+        world: The handles.
     """
     english = world.book.find_spell_by_spell_id(world.english_id)
     assert world.index.selected_spell_id == world.english_id
-    assert world.index.spells_in_index() >= {world.english_id, broken_id}
     assert world.frame_claim(english.key) == world.english_id
-    # The Book's address lookup and active map are the structure a meld by address reads.
-    assert world.book._lookup_spells[english.key] is world.index
     assert world.english_id in world.book._spells_by_id
-    assert broken_id in world.book._inactive_spells
-    assert world.book.find_spell_by_spell_id(broken_id).validation_result_phase4 is None
     assert isinstance(world.lender.meld(spellframe=Greeter, binding_name="greeter"), English)
     assert isinstance(world.lender.meld(spell_id=world.english_id), English)
-    with pytest.raises(KeyError):
-        world.lender.meld(spell_id=broken_id)
 
 
-def test_a_notch_refused_at_commit_leaves_the_old_version_active() -> None:
+def test_a_notch_to_a_broken_version_stands_with_the_version_active_and_broken() -> None:
     """
-    Regression (probe N2): the lender used to select the broken version after the error.
+    Regression (C15): the notch was refused with nothing moved, compiling undoing the switch.
 
     Contract:
-        - The index selects English, English is active and holds its claim and address, SelfMade is parked with no
-          Phase-4 result, and English melds by address and by spell_id.
+        - The index selects SelfMade, which is active, holds the address and is checked broken; English is parked;
+          the lender's melds of SelfMade raise SpellbookValidationError.
     """
-    with _world("refused_old_version") as world:
+    with _world("broken_stands") as world:
         broken_id = world.stage(SelfMade)
 
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
 
-        _assert_english_stands(world, broken_id)
+        _assert_broken_version_stands(world, broken_id)
 
 
-def test_a_notch_refused_at_commit_says_it_did_not_happen() -> None:
-    """The error's first line says the notch did not happen and names the version still active; the report follows."""
-    with _world("refused_message") as world:
+def test_a_notch_to_a_broken_version_says_it_happened_and_how_to_go_back() -> None:
+    """
+    The error's first line says the notch happened, names the broken version and the version to notch back to; the
+    validation report follows, chained from the check's own error.
+    """
+    with _world("broken_message") as world:
         broken_id = world.stage(SelfMade)
 
-        error = _refused_notch(world, broken_id)
+        error = _broken_notch(world, broken_id)
 
         lines = str(error).splitlines()
         assert lines[0] == (
-            f"notch_spell refused: 'SelfMade' (spell_id {broken_id}) failed its structural check, so the notch did "
-            f"not happen; 'English' (spell_id {world.english_id}) is still the active version of the index."
+            f"notch_spell: 'SelfMade' (spell_id {broken_id}) is now the active version of the index but failed its "
+            f"structural check, so it stays active and broken; notch back to 'English' (spell_id {world.english_id}) "
+            "to restore the version it replaced."
         )
         assert lines[1] == "Spellbook validation failed. Broken spells: SelfMade."
         assert "[SELF_DEPENDENCY]" in str(error)
         assert isinstance(error.__cause__, SpellbookValidationError)
 
 
-def test_a_refused_notch_is_checked_again_when_retried() -> None:
-    """A retry of the refused notch runs the check again and is refused again; the lender stays on English."""
-    with _world("refused_retry") as world:
+def test_a_notch_to_the_broken_version_again_is_a_no_op() -> None:
+    """A second notch to the version already active - broken - moves nothing, checks nothing and raises nothing."""
+    with _world("broken_again") as world:
         broken_id = world.stage(SelfMade)
+        _broken_notch(world, broken_id)
 
-        _refused_notch(world, broken_id)
-        _refused_notch(world, broken_id)
+        result = world.lender.notch_spell(spell_index=world.index, spell_id=broken_id)
 
-        _assert_english_stands(world, broken_id)
+        assert result.spell_id == broken_id
+        _assert_broken_version_stands(world, broken_id)
 
 
 def test_a_version_cannot_be_staged_at_another_address_of_the_index() -> None:
     """
-    The case a refused notch once had to undo at another address - a version staged there, whose frame claim the
-    switch took (fixed in 0.2.8262) - cannot arise: every version of an index is bound the way its first version was
-    (2026-10-25), so the staging is refused before anything is registered or claimed.
+    A version cannot be staged at another address of an index: every version of an index is bound the way its first
+    version was (2026-10-25), so the staging is refused before anything is registered or claimed.
 
     Contract:
         - `bind_inactive` under another binding name raises ValueError naming both bindings; that address stays
-          unclaimed and unrouted.
-        - Nothing of SelfMade stays registered, so staging it under the index's binding is admitted (no spell_id
-          collision); a notch to it is then refused with nothing moved, and English keeps its claim.
+          unclaimed and unrouted, also after a notch to SelfMade staged at the index's binding stands.
     """
-    with _world("refused_other_address") as world:
+    with _world("broken_other_address") as world:
         other_key = ("greeter", "greeter_v2")
         with pytest.raises(ValueError, match="keeps the binding its first version was bound with"):
             world.stage(SelfMade, binding_name="greeter_v2")
@@ -413,91 +435,84 @@ def test_a_version_cannot_be_staged_at_another_address_of_the_index() -> None:
         assert other_key not in world.book._lookup_spells
 
         broken_id = world.stage(SelfMade)
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
 
         assert world.frame_claim(other_key) is None
-        _assert_english_stands(world, broken_id)
+        _assert_broken_version_stands(world, broken_id)
 
 
-def test_a_notch_refused_at_commit_leaves_borrowers_on_the_lenders_version() -> None:
+def test_borrowers_follow_a_notch_to_a_broken_version() -> None:
     """
-    Regression (probe N2): the borrower kept English while the lender selected SelfMade.
-
-    Contract:
-        - The borrower's copies are as before (English active, SelfMade parked), its consumer melds English, and the
-          lender is on English too.
+    The lender and its borrowers stay on one version: the borrower follows the notch to SelfMade, and its meld of
+    SelfMade raises SpellbookValidationError, as the lender's does.
     """
-    with _world("refused_borrower", borrower=True) as world:
+    with _world("broken_borrower", borrower=True) as world:
         broken_id = world.stage(SelfMade)
-        before = world.borrower_copies()
+        assert world.borrower_copies() == ({world.english_id}, {broken_id})
 
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
 
-        assert world.borrower_copies() == before == ({world.english_id}, {broken_id})
+        assert world.borrower_copies() == ({broken_id}, {world.english_id})
         assert world.borrower is not None
-        assert isinstance(world.borrower.meld(spell_id=world.speaker_id).greeter, English)
-        _assert_english_stands(world, broken_id)
+        with pytest.raises(SpellbookValidationError):
+            world.borrower.meld(spell_id=broken_id)
+        _assert_broken_version_stands(world, broken_id)
 
 
-def test_a_notch_refused_for_an_ambiguous_provider_leaves_the_old_version_active() -> None:
+def test_a_notch_to_a_version_with_an_ambiguous_provider_stands_active_and_broken() -> None:
     """
-    Regression: the half-switch is not about recursion. TimedGreeter needs a Clock and two are registered, so its
-    check fails with AMBIGUOUS_PROVIDER, and the lender then selected TimedGreeter and could not meld English.
+    The notch stands for any failing check, not recursion: TimedGreeter needs a Clock and two are registered.
 
     Contract:
-        - The refusal names the real reason ([AMBIGUOUS_PROVIDER]); afterwards the index selects English, English
-          is active and holds its claim and address, TimedGreeter is parked with no Phase-4 result, and English
-          melds by address and by spell_id.
+        - The report names the reason ([AMBIGUOUS_PROVIDER]); TimedGreeter is active and broken.
     """
-    with _world("refused_ambiguous", clocks=True) as world:
+    with _world("broken_ambiguous", clocks=True) as world:
         broken_id = world.stage(TimedGreeter)
 
-        error = _refused_notch(world, broken_id)
+        error = _broken_notch(world, broken_id)
 
         assert "[AMBIGUOUS_PROVIDER]" in str(error)
-        _assert_english_stands(world, broken_id)
+        _assert_broken_version_stands(world, broken_id)
 
 
-def test_a_notch_refused_for_an_ambiguous_provider_leaves_borrowers_on_the_lenders_version() -> None:
+def test_borrowers_follow_a_notch_to_a_version_with_an_ambiguous_provider_and_back() -> None:
     """
-    Regression: the borrower's consumer of the index (`Speaker`) was refused at its meld after the refused notch,
-    while the borrower still held English active.
-
-    Contract:
-        - The borrower's copies are as before (English active, TimedGreeter parked), its consumer melds English and
-          greets "hello", and the lender is on English too.
+    The borrower follows the notch to TimedGreeter and, once the lender notches back, follows it back: its consumer
+    of the index (`Speaker`) melds English and greets "hello".
     """
-    with _world("refused_ambiguous_borrower", borrower=True, clocks=True) as world:
+    with _world("broken_ambiguous_borrower", borrower=True, clocks=True) as world:
         broken_id = world.stage(TimedGreeter)
-        before = world.borrower_copies()
+        _broken_notch(world, broken_id)
+        assert world.borrower_copies() == ({broken_id}, {world.english_id})
 
-        _refused_notch(world, broken_id)
+        world.lender.notch_spell(spell_index=world.index, spell_id=world.english_id)
 
-        assert world.borrower_copies() == before == ({world.english_id}, {broken_id})
+        assert world.borrower_copies() == ({world.english_id}, {broken_id})
         assert world.borrower is not None
         assert world.borrower.meld(spell_id=world.speaker_id).greeter.greet() == "hello"
-        _assert_english_stands(world, broken_id)
 
 
-def test_a_notch_back_after_a_refusal_changes_nothing() -> None:
-    """Probe N3: after the refusal English is active, so a notch to it is a no-op on both sides."""
-    with _world("refused_notch_back", borrower=True) as world:
+def test_a_notch_back_after_a_broken_notch_restores_the_old_version() -> None:
+    """
+    The agent's rollback: a notch back to English, compiled before, raises nothing and restores it on both sides.
+    """
+    with _world("broken_notch_back", borrower=True) as world:
         broken_id = world.stage(SelfMade)
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
 
         result = world.lender.notch_spell(spell_index=world.index, spell_id=world.english_id)
 
         assert result.spell_id == world.english_id
         assert world.borrower_copies() == ({world.english_id}, {broken_id})
-        _assert_english_stands(world, broken_id)
+        _assert_english_is_active(world)
 
 
-def test_a_sound_notch_after_a_refusal_moves_owner_and_borrower() -> None:
-    """Probe N1 after a refusal: a sound version notched in is followed by the borrower, as always."""
-    with _world("refused_then_sound", borrower=True) as world:
+def test_a_sound_notch_after_a_broken_notch_moves_owner_and_borrower() -> None:
+    """Probe N1 after a broken notch: a sound version notched in is followed by the borrower, as always."""
+    with _world("broken_then_sound", borrower=True) as world:
         broken_id = world.stage(SelfMade)
         french_id = world.stage(French)
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
 
         world.lender.notch_spell(spell_index=world.index, spell_id=french_id)
 
@@ -508,62 +523,146 @@ def test_a_sound_notch_after_a_refusal_moves_owner_and_borrower() -> None:
         assert parked == {world.english_id, broken_id}
 
 
-def test_a_refused_notch_leaves_the_nexus_record_on_the_old_version() -> None:
-    """On a frame that publishes into Nexus, the refusal leaves English's record published and none for SelfMade."""
-    with _world("refused_nexus", rift_enabled=True) as world:
+def test_a_broken_notch_moves_the_nexus_record_to_the_new_version() -> None:
+    """On a frame that publishes into Nexus, the notch that stood publishes SelfMade's record in English's place."""
+    with _world("broken_nexus", rift_enabled=True) as world:
         broken_id = world.stage(SelfMade)
         assert (world.book.id, world.english_id) in world.nexus_spell_records()
 
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
 
         records = world.nexus_spell_records()
-        assert (world.book.id, world.english_id) in records
-        assert (world.book.id, broken_id) not in records
+        assert (world.book.id, broken_id) in records
+        assert (world.book.id, world.english_id) not in records
 
 
-def test_a_refused_activation_of_a_minted_index_leaves_it_parked_and_unregistered() -> None:
+def test_a_broken_activation_of_a_minted_index_stands() -> None:
     """
     A version split into its own index (`remove_from_spell_index`) has no active version; activating it takes a
-    notch. Refused, it stays parked, its index is not tracked, published or claimed.
-
-    The split version keeps its binding, English's, so its index goes active only once English no longer holds the
-    address (2026-10-25): the first notch is refused for the address with nothing moved, and the structural refusal
-    comes once English is disposed.
+    notch. The split version keeps English's binding, so the notch is refused for the address while English holds it
+    (2026-10-25, nothing moved); once English is disposed the notch stands and the version is active and broken.
     """
-    with _world("refused_minted", rift_enabled=True) as world:
+    with _world("broken_minted", rift_enabled=True) as world:
         broken_id = world.stage(SelfMade)
         world.lender.remove_from_spell_index(spell_id=broken_id, source_index=world.index)
         minted = world.book.find_spell_by_spell_id(broken_id).spell_index
         broken_key = world.book.find_spell_by_spell_id(broken_id).key
         assert minted is not world.index
-        assert world.book._spell_system_states.get_by_index_id(minted.id) is None
         with pytest.raises(RuntimeError, match=f"is held by spell_id '{world.english_id}'"):
             world.lender.notch_spell(spell_index=minted, spell_id=broken_id)
         assert world.frame_claim(broken_key) == world.english_id
-        assert isinstance(world.lender.meld(spellframe=Greeter, binding_name="greeter"), English)
         world.lender.cleanup_spell(spell=world.book.find_spell_by_spell_id(world.english_id))
 
-        _refused_notch(world, broken_id, index=minted)
+        error = _broken_notch(world, broken_id, index=minted)
 
+        assert "had no active version before it" in str(error).splitlines()[0]
         assert minted.selected_spell_id == broken_id
-        assert minted not in world.book._spells
-        assert broken_id in world.book._inactive_spells
-        assert world.book._spell_system_states.get_by_index_id(minted.id) is None
-        assert world.book.find_spell_by_spell_id(broken_id).validation_result_phase4 is None
-        assert world.frame_claim(broken_key) is None
-        assert broken_key not in world.book._lookup_spells
-        assert (world.book.id, broken_id) not in world.nexus_spell_records()
+        assert minted in world.book._spells
+        assert broken_id in world.book._spells_by_id
+        assert world.book._spell_system_states.get_by_index_id(minted.id) is not None
+        assert world.frame_claim(broken_key) == broken_id
+        assert world.book._lookup_spells[broken_key] is minted
+        assert (world.book.id, broken_id) in world.nexus_spell_records()
+        with pytest.raises(SpellbookValidationError):
+            world.lender.meld(spell_id=broken_id)
 
 
-def test_after_a_refusal_the_book_flag_falls_once_english_melds() -> None:
-    """The refusal leaves English gated like any notch back; one meld recompiles it and the Book flag falls."""
-    with _world("refused_flag") as world:
+def test_after_a_broken_notch_the_book_flag_stays_up_until_a_notch_back_melds() -> None:
+    """The broken version keeps the Book's flag up; after a notch back, one meld recompiles English and it falls."""
+    with _world("broken_flag") as world:
         broken_id = world.stage(SelfMade)
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
+        assert world.book._spellbook_validation_required is True
 
+        world.lender.notch_spell(spell_index=world.index, spell_id=world.english_id)
         world.lender.meld(spell_id=world.english_id)
 
         assert world.book._spellbook_validation_required is False
+
+
+def test_a_second_notch_to_a_broken_version_after_a_notch_back_raises_again() -> None:
+    """
+    Every notch checks the version it makes active, fresh (the owner's direction of 2026-12-14): SelfMade, notched in,
+    notched away and notched in again, is checked again, and the second notch raises as the first did. Before the
+    `validate` parameter the second notch read SelfMade's remembered result, skipped the check and raised nothing.
+    """
+    with _world("broken_twice") as world:
+        broken_id = world.stage(SelfMade)
+        _broken_notch(world, broken_id)
+        world.lender.notch_spell(spell_index=world.index, spell_id=world.english_id)
+
+        error = _broken_notch(world, broken_id)
+
+        assert "stays active and broken" in str(error).splitlines()[0]
+        _assert_broken_version_stands(world, broken_id)
+
+
+def test_a_version_fixed_since_its_failed_check_passes_its_next_notch() -> None:
+    """
+    A remembered failure is not trusted: TimedGreeter fails its check while two Clocks are registered; with LocalClock
+    disposed after the notch back, the next notch checks it fresh, passes and raises nothing, and it melds with the one
+    Clock left. Before the `validate` parameter that notch skipped the check on the remembered failure.
+    """
+    with _world("fixed_since", clocks=True) as world:
+        timed_id = world.stage(TimedGreeter)
+        _broken_notch(world, timed_id)
+        world.lender.notch_spell(spell_index=world.index, spell_id=world.english_id)
+        local_id = world.lender.inspect_spell(LocalClock, world.frame)
+        assert local_id is not None
+        world.lender.cleanup_spell(spell_id=local_id)
+
+        result = world.lender.notch_spell(spell_index=world.index, spell_id=timed_id)
+
+        timed = world.book.find_spell_by_spell_id(timed_id)
+        assert result.spell_id == timed_id
+        assert timed.validation_result_phase4 is not None and not timed.is_broken
+        assert world.lender.meld(spell_id=timed_id).greet() == "hello at 12:00 UTC"
+
+
+def test_a_version_broken_since_its_passed_check_raises_on_its_next_notch() -> None:
+    """
+    A remembered pass is not trusted either: with one Clock TimedGreeter passes its check; with LocalClock bound again
+    after the notch back, the next notch checks it fresh and raises ([AMBIGUOUS_PROVIDER]), the version active and
+    broken. Before the `validate` parameter that notch skipped the check on the remembered pass and raised nothing.
+    """
+    with _world("broken_since", clocks=True) as world:
+        local_id = world.lender.inspect_spell(LocalClock, world.frame)
+        assert local_id is not None
+        world.lender.cleanup_spell(spell_id=local_id)
+        timed_id = world.stage(TimedGreeter)
+        world.lender.notch_spell(spell_index=world.index, spell_id=timed_id)
+        world.lender.notch_spell(spell_index=world.index, spell_id=world.english_id)
+        world.book.bind(
+            spell=LocalClock, spellframe=Clock, binding_name="local", existence=Existence.many, permissions="create",
+        )
+
+        error = _broken_notch(world, timed_id)
+
+        assert "stays active and broken" in str(error).splitlines()[0]
+        assert "[AMBIGUOUS_PROVIDER]" in str(error)
+        _assert_broken_version_stands(world, timed_id)
+
+
+def test_a_notch_with_validate_false_runs_no_check_and_raises_nothing() -> None:
+    """
+    `validate=False` (the owner's direction of 2026-12-14): the notch to SelfMade runs no Phases 1-4 - not at the
+    notch, not at its commit - and raises nothing. SelfMade is active unchecked, the borrower follows it, and
+    `validate_resolution()` and its first meld run the check and raise SpellbookValidationError.
+    """
+    with _world("unvalidated", borrower=True) as world:
+        broken_id = world.stage(SelfMade)
+
+        result = world.lender.notch_spell(spell_index=world.index, spell_id=broken_id, validate=False)
+
+        broken = world.book.find_spell_by_spell_id(broken_id)
+        assert result.spell_id == broken_id
+        assert broken.validation_result_phase4 is None
+        assert world.index.selected_spell_id == broken_id
+        assert world.borrower_copies() == ({broken_id}, {world.english_id})
+        with pytest.raises(SpellbookValidationError):
+            world.lender.validate_resolution()
+        with pytest.raises(SpellbookValidationError):
+            world.lender.meld(spell_id=broken_id)
 
 
 def _research_acts(spell_id: str) -> List[str]:
@@ -597,25 +696,25 @@ def _research_active() -> Iterator[Any]:
         root.deactivate()
 
 
-def test_a_refused_notch_journals_no_promotion() -> None:
+def test_a_broken_notch_journals_its_promotion() -> None:
     """
-    Regression: the research journal kept a promotion of SelfMade although the notch raised.
+    The notch stood, so the research journal records its promotion of SelfMade, once.
 
     Contract:
-        - With MutationResearch active, neither version's history gains an act from the refused notch.
+        - With MutationResearch active, SelfMade's history gains one "promoted" act.
     """
     with _research_active():
-        with _world("refused_journal") as world:
+        with _world("broken_journal") as world:
             broken_id = world.stage(SelfMade)
-            before = (_research_acts(broken_id), _research_acts(world.english_id))
+            before = _research_acts(broken_id)
 
-            _refused_notch(world, broken_id)
+            _broken_notch(world, broken_id)
 
-            assert (_research_acts(broken_id), _research_acts(world.english_id)) == before
+            assert _research_acts(broken_id) == before + ["promoted"]
 
 
 def test_a_standing_notch_journals_its_promotion_once() -> None:
-    """Control: a sound notch journals one promotion for the incoming version, after its check passed."""
+    """Control: a sound notch journals one promotion for the incoming version."""
     with _research_active():
         with _world("standing_journal") as world:
             french_id = world.stage(French)

@@ -3,8 +3,10 @@ Unit tests: `Conduit.notch_spell` names its target by `spell=` or `spell_id=` an
 (TASK-2026-10-16-public_notch_target_for_staged_versions).
 
 The Book is the conftest's stub: `_get_owned_spell` answers from a small map of version doubles and `_notch_spell`
-returns the Spell it was handed, so each test sees exactly what the facade resolved, which transaction it started
-and whether the seam ran. The post-window fan-out is patched where a notch succeeds.
+runs the conduit's fan-out hook and returns no check error (since 0.2.8334 it returns the error of a failed structural
+check, the notch standing, for the conduit to raise after the commit; C15 of GitHub #209), so each test sees exactly
+what the facade resolved, which transaction it started and whether the seam ran. The fan-out's first step is patched
+where a notch succeeds.
 """
 from types import SimpleNamespace
 from typing import Dict, Iterator
@@ -16,6 +18,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change
     SpellStateChangeReason,
 )
 from melder.aether.conduit.conduit import Conduit
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 
 
 class _Lineage:
@@ -60,11 +63,14 @@ class _Lineage:
 
     @staticmethod
     def _notch_and_fan_out(**kwargs: object) -> object:
-        """Return the notched spell after running the `after_switch` hook the conduit passes (design 2)."""
+        """
+        Run the `after_switch` hook the conduit passes (design 2) and return no check error: the version passed its
+        check or needed none (since 0.2.8334 `_notch_spell` returns the check's error or None).
+        """
         after_switch = kwargs.get("after_switch")
         if callable(after_switch):
             after_switch()
-        return kwargs["spell"]
+        return None
 
 @pytest.fixture()
 def lineage(spellbook_stub: MagicMock, conduit_dynamic_normal: Conduit) -> Iterator[_Lineage]:
@@ -94,6 +100,7 @@ def test_notch_by_spell_id_resolves_the_owned_version_and_notches_it(lineage: _L
         spell=lineage.v2,
         change_reason=SpellStateChangeReason.selected_different_spell,
         after_switch=ANY,
+        validate=True,
     )
     assert result is lineage.v2
     metadata = lineage.mediator.start_transaction.call_args.kwargs["metadata"]
@@ -126,6 +133,7 @@ def test_notch_by_spell_passes_an_owned_member_through_unchanged(lineage: _Linea
         spell=lineage.v2,
         change_reason=SpellStateChangeReason.selected_different_spell,
         after_switch=ANY,
+        validate=True,
     )
     assert result is lineage.v2
 
@@ -141,6 +149,22 @@ def test_notch_passes_the_change_reason_through(lineage: _Lineage) -> None:
     assert lineage.book._notch_spell.call_args.kwargs["change_reason"] is SpellStateChangeReason.mutation_contract_set
 
 
+def test_notch_passes_validate_through(lineage: _Lineage) -> None:
+    """`validate=False` (the owner's direction of 2026-12-14) reaches the Book's `_notch_spell` as given."""
+    lineage.conduit.notch_spell(spell_index=lineage.index, spell_id="v2", validate=False)
+
+    assert lineage.book._notch_spell.call_args.kwargs["validate"] is False
+
+
+def test_notch_refuses_a_validate_that_is_not_a_bool(lineage: _Lineage) -> None:
+    """A `validate` that is not a bool is refused with TypeError before the Book is asked or a transaction starts."""
+    with pytest.raises(TypeError, match=r"notch_spell\(validate=\.\.\.\) takes a bool; got str"):
+        lineage.conduit.notch_spell(spell_index=lineage.index, spell_id="v2", validate="false")
+
+    lineage.book._get_owned_spell.assert_not_called()
+    lineage.assert_nothing_started()
+
+
 def test_notch_to_the_active_version_by_id_does_not_fan_out(lineage: _Lineage) -> None:
     """
     Naming the index's active version is a no-op for the borrowers: the outgoing spell_id equals the target's.
@@ -150,6 +174,37 @@ def test_notch_to_the_active_version_by_id_does_not_fan_out(lineage: _Lineage) -
     lineage.book._notch_spell.assert_called_once()
     Conduit._deactivate_borrowed_spell.assert_not_called()
     lineage.conduit._conduit_ward._emit_index_notch.assert_not_called()
+
+
+def test_a_check_error_the_book_returns_is_raised_after_the_notch_commits(lineage: _Lineage) -> None:
+    """
+    C15 of GitHub #209 (0.2.8334): when the version fails its structural check, `_notch_spell` keeps the notch and
+    returns the check's SpellbookValidationError; the conduit ends the transaction committed, then raises it.
+
+    Contract:
+        - The borrowers were moved (the fan-out ran) and the transaction ended with success=True before the raise.
+        - The error raised is the one `_notch_spell` returned.
+    """
+    report = SpellbookValidationError(
+        [], preface="notch_spell: 'v2' is now the active version of the index but failed its structural check",
+    )
+
+    def _notch_broken(**kwargs: object) -> object:
+        """Run the fan-out hook, then report the failed check as the real Book does."""
+        after_switch = kwargs.get("after_switch")
+        if callable(after_switch):
+            after_switch()
+        return report
+
+    lineage.book._notch_spell = MagicMock(side_effect=_notch_broken)
+
+    with pytest.raises(SpellbookValidationError) as raised:
+        lineage.conduit.notch_spell(spell_index=lineage.index, spell_id="v2")
+
+    assert raised.value is report
+    lineage.mediator.end_transaction.assert_called_once_with(expected_type="notch", success=True)
+    Conduit._deactivate_borrowed_spell.assert_called_once_with("v1")
+    lineage.conduit._conduit_ward._emit_index_notch.assert_called_once_with(lineage.index, "v1", "v2")
 
 
 def test_notch_refuses_both_spell_and_spell_id(lineage: _Lineage) -> None:

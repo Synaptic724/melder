@@ -6070,6 +6070,7 @@ class Conduit(Cleanable):
             spell: Any = None,
             spell_id: Optional[str] = None,
             change_reason: SpellStateChangeReason = SpellStateChangeReason.selected_different_spell,
+            validate: bool = True,
     ) -> Any:
         """
         Public API
@@ -6104,14 +6105,27 @@ class Conduit(Cleanable):
               notch back by its spell_id restores it.
             - Notching to the index's active version is a no-op: nothing moves and no
               borrower is touched.
-            - A VERSION THAT FAILS ITS STRUCTURAL CHECK IS REFUSED WITH NOTHING MOVED
-              (2026-10-19): a version never compiled is checked (phases 1-4) inside the
-              held window once it is active, and when the check fails the Spellbook
-              puts the structure back before this call raises - the index selects the
-              version it selected, that version stays active, claimed and routed, the
-              refused one is parked again with no verdict kept, nothing is journaled or
-              published for it, and no borrower is touched. A retry is checked, and
-              refused, again.
+            - A VERSION THAT FAILS ITS STRUCTURAL CHECK STAYS ACTIVE AND BROKEN (0.2.8334,
+              C15 of GitHub #209; the owner's direction of 2026-12-13): with `validate`
+              True, the default, the version is checked (phases 1-4) inside the held
+              window once it is active - every time, fresh, whatever it remembers (the
+              owner's direction of 2026-12-14; until then only a version never compiled
+              was checked) - while the frozen creation gates keep every other meld of the
+              sealed conduits waiting. When the check fails, nothing is undone: the
+              version stays active, claimed, routed and published for this conduit's
+              Spellbook, the borrowers follow it, the notch is journaled and commits, and
+              then this call raises SpellbookValidationError naming the version to notch
+              back to. The version's melds raise that error too; notching back restores
+              the version it replaced. Mapping a change ahead and rolling it back is the
+              caller's job. From 0.2.8262 to 0.2.8333 such a notch was refused with
+              nothing moved (2026-10-19).
+            - WITH `validate=False` THE NOTCH RUNS NO PHASES 1-4, neither at the notch nor
+              at its commit (the commit validator compiles nothing for a notch since
+              0.2.8334): the version is active unchecked, its lineage gated as after any
+              notch, so its first meld - or `validate_resolution()` - checks it, and this
+              call never raises for a broken version. For a caller that notches several
+              times and validates once, or activates a version it knows is broken to
+              salvage it.
             - A NOTCH NEVER MOVES THE INDEX'S ADDRESS (2026-10-25): every version of an
               index is bound at the index's address, so the switch moves the address's
               claim from the outgoing version to the incoming one. An address another
@@ -6119,11 +6133,14 @@ class Conduit(Cleanable):
               split off with `remove_from_spell_index` while its source still serves the
               address) or another Spellbook's spell - refuses the notch with a
               RuntimeError naming the holder, before anything moves.
-            - After the window, every linked peer parks its copy of the outgoing version, a
-              peer holding a parked copy of the incoming version (a grant of that version) has
-              it made active again, and index-link borrowers move to the new one. The consumers
-              of every copy that changed are marked and revalidate at their next meld; objects
-              already built keep what they were built with (rule 2, 2026-10-16).
+            - Inside the window, after the switch and the check (design 2, 0.2.8275;
+              corrected 2026-12-13: this said after the window), every linked peer parks its
+              copy of the outgoing version, a peer holding a parked copy of the incoming
+              version (a grant of that version) has it made active again, and index-link
+              borrowers move to the new one. The consumers of every copy that changed are
+              marked and revalidate at their next meld; objects already built keep what they
+              were built with (rule 2, 2026-10-16). A fan-out that fails aborts the window:
+              the switch and the fan-out are undone and the error is raised as it is.
             - The default `change_reason` is `selected_different_spell`, which records
               an ordinary selection rather than a mutation. Pass a mutation reason
               explicitly when that is what happened, because this default will
@@ -6138,25 +6155,33 @@ class Conduit(Cleanable):
                 `bind_inactive` returned it; exclusive with `spell`.
             change_reason: Why the active member was repointed; defaults to
                 `selected_different_spell` (general selection, not a mutation).
+            validate: Whether the notch checks the version it makes active (phases 1-4,
+                fresh) and raises after the commit when it is broken; True by default.
+                False runs no check (the owner's direction of 2026-12-14).
 
         Returns:
-            Any: The now-active Spell (the owning Spellbook's notch result).
+            Any: The now-active Spell, as `spell` or `spell_id` named it.
 
         Raises:
-            SpellbookValidationError: When the version fails its structural check. Its first
-                line says the notch did not happen and names the version still active; the
-                validation report follows. Nothing has moved.
+            SpellbookValidationError: When the version fails its structural check, raised after
+                the notch has committed: the version is active and broken for this Spellbook
+                and its borrowers. The first line says so and names the version to notch back
+                to (or that the index had no active version before it); the validation report
+                follows.
             ValueError: When both or neither of `spell` and `spell_id` are given; when the
                 spell is not owned by this conduit's Spellbook (a spell_id nothing here
                 bound, a disposed spell, another Book's spell); when it belongs to another
                 SpellIndex.
-            TypeError: When `spell_id` is not a string, or a string is given as `spell`.
+            TypeError: When `spell_id` is not a string, or a string is given as `spell`; when
+                `validate` is not a bool. Each before anything starts.
             RuntimeError: If the Conduit is cleaned, the frame is not dynamic, or the
                 Conduit has no owning Spellbook; when another spell holds the index's
                 address (the message names its spell_id and the remedy; nothing moved);
                 and whatever the transaction or the switch raises, including a reversal
-                of a refused notch that fails (a Melder bug; the message names both
+                of an aborted notch that fails (a Melder bug; the message names both
                 versions).
+            Exception: An error the borrower fan-out raises, or one that keeps the check
+                from running, as it is, after the notch and the fan-out were undone.
 
         Example:
             # ReportService edited: the same class name and binding as the index's versions.
@@ -6175,6 +6200,11 @@ class Conduit(Cleanable):
             )
         if self._spellbook is None:
             raise RuntimeError("[CONDUIT] No owning Spellbook for notch_spell.")
+        if not isinstance(validate, bool):
+            raise TypeError(
+                f"notch_spell(validate=...) takes a bool; got {type(validate).__name__}. Pass True to check the "
+                "version the notch makes active (the default) or False to leave the check to its first meld."
+            )
         # Resolve the target - by spell_id or by object - and check it before anything starts.
         # The resolved Spell is rebound to `spell`, so everything below reads one object
         # whichever form named it.
@@ -6241,14 +6271,17 @@ class Conduit(Cleanable):
             # between the check above and admission may have moved it, and none can run
             # from here to the switch.
             self._owned_notch_target(spell_index=spell_index, spell_id=spell.spell_id, spell=spell)
-            # A version that fails its structural check, or a borrower fan-out that fails, raises
-            # here with the switch already undone by the Spellbook; the transaction then ends as
-            # failed (2026-10-19; design 2).
-            result = self._spellbook._notch_spell(
+            # A borrower fan-out that fails, or a check that cannot run, raises here with the switch
+            # already undone by the Spellbook; the transaction then ends as failed (design 2). A version
+            # that fails its structural check does not raise here: the notch stands and the check's
+            # report comes back (C15 of GitHub #209, 0.2.8334; from 2026-10-19 to 0.2.8333 it raised
+            # here with the switch undone).
+            check_error = self._spellbook._notch_spell(
                 spell_index=spell_index,
                 spell=spell,
                 change_reason=change_reason,
                 after_switch=_fan_out_to_borrowers if fan_out else None,
+                validate=validate,
             )
         except Exception:
             try:
@@ -6258,7 +6291,11 @@ class Conduit(Cleanable):
                 mediator.end_transaction(expected_type="notch", success=False)
             raise
         mediator.end_transaction(expected_type="notch", success=True)
-        return result
+        if check_error is not None:
+            # The notch has committed with its version active and broken: tell the caller, who
+            # notches back to the version it replaced or fixes the cause.
+            raise check_error
+        return spell
 
     def _resolve_notch_target(
             self,

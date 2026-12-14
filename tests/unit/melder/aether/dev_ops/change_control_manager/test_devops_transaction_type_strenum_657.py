@@ -139,13 +139,15 @@ def test_activity_view_preserves_member_token_and_plain_input() -> None:
 @pytest.mark.parametrize(
     "kind,should_run",
     ((ChangeTransactionType.BIND, False), ("bind", False), ("BIND", False),
-     (ChangeTransactionType.NOTCH, False), ("notch", True), ("NOTCH", True),
+     (ChangeTransactionType.NOTCH, False), ("notch", False), ("NOTCH", False),
      ("Bind", False), ("unrelated", False)),
 )
 def test_structural_gate_preserves_old_string_and_notch_identity(kind: object, should_run: bool) -> None:
     """
-    Exact and legacy notch strings enter; only the actual notch member has its special skip. A bind, in every
-    spelling, compiles nothing at its commit since #362 (0.2.8328): its spells are compiled after the commit.
+    No commit compiles anything, in any spelling of its type. A bind compiles nothing at its commit since #362
+    (0.2.8328), its spells compiled right after the commit, and a notch since C15 of GitHub #209 (0.2.8334), its own
+    entry checking the version it makes active. Until 0.2.8334 the exact and legacy notch strings ran the phases here
+    and only the actual notch member had its compiled-member skip.
     """
     states = SimpleNamespace(_frame=None)
     manager = ChangeControlManager(states)

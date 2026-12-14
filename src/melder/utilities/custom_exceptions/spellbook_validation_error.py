@@ -55,9 +55,13 @@ class SpellbookValidationError(RuntimeError):
           error was recorded (D1-B, 2026-10-16).
         - Footers count the hidden warnings and explain `[internal]`.
         - With `preface` (2026-10-19) that one line comes first and the message
-          above follows it unchanged; a refused notch passes one, saying the
-          notch did not happen (`Spellbook._notch_spell`, which
-          `Conduit.notch_spell` calls inside its transaction).
+          above follows it unchanged; a notch whose version fails its check
+          passes one, saying the version is now active and broken and naming
+          the version to notch back to (`Spellbook._notch_spell`, which
+          `Conduit.notch_spell` calls inside its transaction; until 0.2.8334 the
+          notch was refused and the line said it did not happen), and so does a
+          late bind whose spell fails its check
+          (`Spellbook._compile_committed_late_binds`, 0.2.8328).
 
     Contract:
         - Always names the broken spells when spells are supplied.
@@ -172,7 +176,9 @@ class SpellbookValidationError(RuntimeError):
             system_diagnostics: Optional conduit resolution diagnostics that explain
                 the refusal (the conjure and local-rerun gates pass them).
             preface: One line of text to put before the message, or None (the
-                default). A refused notch passes one (`Spellbook._notch_spell`).
+                default). A notch whose version fails its check passes one
+                (`Spellbook._notch_spell`), and so does a late bind whose spell
+                fails its check (`Spellbook._compile_committed_late_binds`).
         Returns:
             None.
         Raises:

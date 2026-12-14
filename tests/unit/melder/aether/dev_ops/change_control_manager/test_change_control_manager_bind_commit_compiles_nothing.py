@@ -3,7 +3,8 @@
 Since story #362 (the owner's decisions of 2026-12-09) a late bind's Phases 1-4 run right after its window commits, in
 the bind call itself, and a failed compile leaves the spell bound and broken. So ChangeControlManager's structural
 validator compiles no bind request's spells, the dispatcher remembers no refused bind, and no default abort hook acts
-on a refused bind; a notch's commit is unchanged. These tests drive a manager over a mocked SpellSystemStates with a
+on a refused bind; since 0.2.8334 (C15 of #209) a notch's commit compiles nothing either. These tests drive a manager
+over a mocked SpellSystemStates with a
 Spellbook double that records the structural-phase runs it is asked for. On 0.2.8327 the bind tests fail: the
 validator compiled the staged bind spells, refused one compiled broken, and the abort hook asked the Book to unwind.
 """
@@ -128,11 +129,15 @@ def test_a_bind_commit_does_not_refuse_a_spell_already_compiled_broken(
     assert book.phase_runs == []
 
 
-def test_a_notch_commit_still_compiles_a_never_compiled_member(
+def test_a_notch_commit_compiles_none_of_its_staged_members_either(
         manager: ChangeControlManager,
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Guard: the notch branch is unchanged - a member with no Phase-4 result and no root blueprint runs its phases."""
+    """
+    Since 0.2.8334 (C15 of GitHub #209; the owner's `validate` parameter of 2026-12-14) a notch's commit compiles
+    nothing: the notch entry's own check is the only one, and `notch_spell(validate=False)` runs none. Until then a
+    member with no Phase-4 result and no root blueprint ran its phases here.
+    """
     book = _BookDouble()
     pending = _spell("pending", compiled=False, broken=False)
     compiled = _spell("compiled", compiled=True, broken=False)
@@ -140,7 +145,7 @@ def test_a_notch_commit_still_compiles_a_never_compiled_member(
 
     manager._default_structural_validator(_staged(ChangeTransactionType.NOTCH))
 
-    assert book.phase_runs == [[pending]]
+    assert book.phase_runs == []
 
 
 def test_a_bind_refused_by_a_structural_validator_propagates_unchanged_and_nothing_unwinds_it(

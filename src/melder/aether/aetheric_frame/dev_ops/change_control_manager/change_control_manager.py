@@ -713,8 +713,10 @@ class ChangeControlManager(Cleanable):
         Resolve a Spellbook instance for a staged mutation.
 
         Purpose:
-            Map staged mutation metadata to the owning Spellbook so structural
-            validation can run locally.
+            Map staged mutation metadata to the owning Spellbook so the commit
+            hooks can read its live state (the dirty marker's type keys,
+            `_hidden_type_keys_for_staged`; corrected 2026-12-14: this said
+            structural validation, which compiles nothing since 0.2.8334).
         Contract:
             - Prefers initiator conduit when available.
             - Skips spellbook-only initiator ids (spellbook:{id}).
@@ -762,8 +764,9 @@ class ChangeControlManager(Cleanable):
         Resolve live spell objects for staged binding keys.
 
         This helper translates normalized binding keys from staged mutation data
-        back into concrete spell objects so later validators or dirty markers
-        can work against live runtime state rather than key tuples.
+        back into concrete spell objects so the commit hooks - the dirty marker
+        since 0.2.8334, when the structural validator stopped compiling - can work
+        against live runtime state rather than key tuples.
 
         Returns an empty list when the spellbook is unavailable, the keys are
         empty, or a particular key no longer resolves cleanly.
@@ -794,69 +797,34 @@ class ChangeControlManager(Cleanable):
 
     def _default_structural_validator(self, staged: ChangeControlStagedMutation) -> None:
         """
-        Default structural-validation hook for staged-binding-key transactions.
+        Default structural-validation hook for staged-binding-key transactions: no commit compiles anything.
 
-        This is the built-in validator used when a staged mutation should force
-        Phase 1-4 validation before commit completes. It is intentionally
-        conservative:
+        Contract:
+            - Returns without compiling, for every transaction type. A bind compiles nothing at its commit since
+              #362 (the owner's decision of 2026-12-09, 0.2.8328): the Spellbook that bound the spells runs their
+              Phases 1-4 right after the commit, in the same bind call (`Spellbook._compile_committed_late_binds`),
+              and a spell that fails stays bound and broken. A notch compiles nothing at its commit since C15 of
+              GitHub #209 (0.2.8334): the notch entry checks the version it makes active itself, inside the held
+              window (`Spellbook._notch_spell` with `validate` True, the default), and `notch_spell(validate=False)`
+              runs no check at all (the owner's direction of 2026-12-14) - compiling the version here would bring
+              the check back at the commit, and a broken version would fail the commit with the switch made.
+            - Stays the manager's default structural validator (`set_structural_validator` replaces it), so a
+              validator a caller installs still runs at every commit.
 
-        - only a notch enters, for its enum member, its exact name or its old
-          lowercase string; only the actual notch member takes the
-          compiled-member shortcut below
-        - a bind compiles nothing here (#362, the owner's decision of
-          2026-12-09): its window registers and commits, and the Spellbook that
-          bound the spells runs their Phases 1-4 right after the commit, in the
-          same bind call (`Spellbook._compile_committed_late_binds`), so a spell
-          that fails stays bound and broken. Until 0.2.8328 this validator
-          compiled a bind's staged spells and refused one already compiled
-          broken, and a refusal undid the window (#330)
-        - unconjured or unavailable spellbooks short-circuit to no-op
-        - spells that already have Phase 4 results are skipped
-        - notch additionally skips members that already carry a phase-5 root
-          blueprint: phase-4 results are transient (nulled at conjure end), so
-          only the durable blueprint distinguishes an already-compiled member
-          (notch-back / no-op notch) from a never-compiled bind_inactive one;
-          compiled members recompile through meld's gated validation lane
-        - for a notch the entry (`Spellbook._notch_spell`) runs this same check
-          itself, inside the held window, and refuses the notch with nothing
-          moved when it fails, so a notched member that reaches this validator
-          has been checked or compiled already and is skipped (2026-10-19)
+        History:
+            Until 0.2.8328 this compiled a bind's staged spells and refused one already compiled broken, and a
+            refusal undid the window (#330). Until 0.2.8334 it ran Phases 1-4 for a notch's never-compiled
+            members - entered by the notch's enum member, its exact name or its old lowercase string, the member
+            itself also skipping members with a Phase-5 root blueprint - but from 0.2.8262 the notch entry checked
+            its version inside the window first, so every notched member it met was skipped.
 
-        Execution stays spellbook-owned: this hook only resolves the staged
-        keys and delegates to the owning Spellbook's own phase runner.
+        Args:
+            staged: The staged mutation being committed.
 
-        Any structural-phase exception is allowed to propagate so the commit
-        path can fail loudly instead of accepting a broken staged mutation.
-
-        Raises:
-            SpellbookValidationError: When a staged notch member's Phases 1-4 break.
-            Exception: Other structural-phase failures, unchanged.
+        Returns:
+            None.
         """
-
-        if ChangeTransactionType._comparison_token(staged.request_type) != "notch":
-            return
-        if not staged.binding_keys:
-            return
-        spellbook = self._resolve_spellbook_for_staged(staged)
-        if spellbook is None:
-            return
-        if not spellbook._conjured:
-            return
-        spells = self._resolve_spells_for_binding_keys(spellbook, staged.binding_keys)
-        if not spells:
-            return
-        pending = [spell for spell in spells if spell.validation_result_phase4 is None]
-        if staged.request_type is ChangeTransactionType.NOTCH:
-            # See Contract: only never-compiled members run phases 1-4 at a
-            # notch commit; already-compiled members keep their live artifacts
-            # and are recompiled by meld through their gated verdicts.
-            pending = [
-                spell
-                for spell in pending
-                if spell._compiler_artifact._root_blueprint_phase5 is None
-            ]
-        if pending:
-            spellbook._run_post_conjure_structural_phases(pending)
+        return None
 
     def _default_dirty_marker(self, staged: ChangeControlStagedMutation) -> None:
         """
@@ -920,8 +888,9 @@ class ChangeControlManager(Cleanable):
 
         Contract:
             - Resolves the staged binding keys to live spells with the helpers
-              the structural validator uses: `_resolve_spellbook_for_staged`
-              answers None and `_resolve_spells_for_binding_keys` answers [] when
+              the structural validator used until 0.2.8334:
+              `_resolve_spellbook_for_staged` answers None and
+              `_resolve_spells_for_binding_keys` answers [] when
               nothing resolves (a departed spell, a spellbook-only initiator, a
               unit fake), so this answers an empty set then and never raises for
               a missing spell.
@@ -929,8 +898,8 @@ class ChangeControlManager(Cleanable):
               has one (bound under a spellframe or a binding name, not a Protocol
               definition); a bare spell's frame key is already its type key.
             - Reads only; the Spellbook lock is taken briefly inside
-              `_resolve_spells_for_binding_keys`, as for the structural validator
-              earlier in the same commit dispatch.
+              `_resolve_spells_for_binding_keys` (as it was for the structural
+              validator earlier in the same commit dispatch, until 0.2.8334).
 
         Args:
             staged: The committed staged mutation.

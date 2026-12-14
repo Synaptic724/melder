@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/custom_exceptions/spellbook_validation_error.py",
- "source_sha256": "c4d17e09b748536e5e3ad821eaa54a6dd7b62d44b7d9333f1793397a759b5921",
+ "source_sha256": "ad460b80b1c64b40a9f34b80b35b632d66d3089f3a073ace733f3f5c5412f494",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.custom_exceptions.spellbook_validation_error": {
@@ -37,7 +37,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "e8a6661bf32b235d8612413b72ca875fc8fb572f5984e63069edd1df8646e583",
+   "span_sha256": "ee803a684b651c983ad6d5be09467be71df012b0b351f79004c23b3c959236e0",
    "role": "Exception for refused spells whose message lists each broken spell's errors by name, whole-graph errors, a warning count and internal-error marking.",
    "responsibilities": [
     "render the message once at construction from the spells' Phase 4/6 results and the conduit diagnostics handed in through system_diagnostics",
@@ -45,7 +45,7 @@
     "drop exact repeats, a binding-key cycle already reported as CIRCULAR_DEPENDENCY, a CIRCULAR_DEPENDENCY on a spell that reports SELF_DEPENDENCY, and restating codes (root_not_viable, broken_spell_in_dag) when another error is shown",
     "mark INTERNAL_CODES (Melder bookkeeping checks) as internal errors to report",
     "never raise while rendering; keep broken_spells exactly as supplied",
-    "puts an optional one-line preface before the message (keyword-only preface=), checked before anything renders - a non-str, empty or multi-line preface raises TypeError; a refused notch passes the refusal line (0.2.8262)"
+    "puts an optional one-line preface before the message (keyword-only preface=), checked before anything renders - a non-str, empty or multi-line preface raises TypeError; a refused notch passed the refusal line (0.2.8262-0.2.8333), a notch whose version fails its check passes _notch_broken_line (0.2.8334) and a late bind whose spell fails its check passes its broken line (0.2.8328; the docstrings say so since 0.2.8334)"
    ],
    "owns_state": [
     "broken_spells"
@@ -54,7 +54,7 @@
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "e8a6661bf32b235d8612413b72ca875fc8fb572f5984e63069edd1df8646e583"
+   "semantics_authored_against": "ee803a684b651c983ad6d5be09467be71df012b0b351f79004c23b3c959236e0"
   }
  },
  "edges_out": [],

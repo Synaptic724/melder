@@ -228,7 +228,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `b4b7d043d022838e7e57a01046971d2bb64b8b46a48b2e5367f3108e757c7cda`
+- source_sha256: `c039dbf0080cb6a9f7577859f905cd4a2fc0867f93ca3eebeba0bc25db7c730c`
 - nodes: 1
 
 ### Nodes
@@ -317,7 +317,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `2909084c659eb90d6eff65f1043aa4af5faf6a5f401a21e2259be1f98dd7606b`
+- source_sha256: `0ef79e59ea5ca47798faec4db9852ecd9fa1cc8cd8eb4254e3d257d572485344`
 - nodes: 1
 
 ### Nodes
@@ -396,7 +396,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `3ee347e18061f9d9a9846f309e447cb40013384ec203f372f7a7e51ea2c35f87`
+- source_sha256: `574f99b73d17fb53d3f40e20caa4abdf27fa314ee632f59e6247db78ad210127`
 - nodes: 1
 
 ### Nodes
@@ -474,7 +474,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `b7cb90b745454e91e1e299b71bcb4fc24ac362c7d4593a5bef76d71d39670d0d`
+- source_sha256: `acc07af29f8e5f45fd8e1c1a2bc8a8f8d8504451d6f30795638c5b35a1e05622`
 - nodes: 1
 
 ### Nodes
@@ -491,7 +491,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `0127353d8379772cdfec575facbdadf90625990c0b41181fef9be260559e4ae7`
+- source_sha256: `24181a8ad86ec4ed3a27121e2b99322f11eb276258b8dfa6c5f2d5fd2018f64a`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `d7adf3205e3cfd61c2b5a52eba02997c6012173c61d7d72443a084a58a7db27b`
+- source_sha256: `f13057cab2ab21ed34cc2a4ecf07ef99f844b6457b69e788b601d6a1f1462fa4`
 - nodes: 1
 
 ### Nodes
@@ -528,7 +528,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `88b29cf912840fb39ccd1bec19f92acb4f693a0cf6a2244b03c2c612aade09ef`
+- source_sha256: `0689a175c9b063ee044e01ea701a8a2f69cd7dd8090cbc01f6609d64869e568b`
 - nodes: 1
 
 ### Nodes
@@ -545,7 +545,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `bc3d1baa2d85fad9ba7a47797eecbbc33133c76237bcda469989aec798c52a9a`
+- source_sha256: `5ed5f9c4dc8f5571a93d1258f0d4178f2a4bc9bfba170354095b599dfc1c9771`
 - nodes: 1
 
 ### Nodes
@@ -562,7 +562,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `ed240bdf64093444cb24c55c556f7e7b1032b23404e3c97f8e9534ce4efd72cc`
+- source_sha256: `7eb15d561f3ecbfd1f521f2ed6835d2d96a942378ed53aa81b5c2bed2c15bec8`
 - nodes: 1
 
 ### Nodes
@@ -1055,7 +1055,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py
 
-- source_sha256: `2f695c66fe30a1ee11c737ca1f0a8b569c60e6f95bf4bb109cbb98865cd69975`
+- source_sha256: `5682073897d2dd8c6d8d8a0d2fcd47090ba95537899c482a9b84a112c532de54`
 - nodes: 2
 
 ### Nodes
@@ -1076,9 +1076,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - tracks pending changes and dirty roots by conduit
   - owns change-control transaction, conflict, embargo, and orchestrator managers
   - coordinates revalidation hooks for dirty roots
-  - validates bind/notch structural commits for member, exact-name and legacy string forms while retaining the enum-notch compiled-member shortcut
+  - validated bind/notch structural commits for member, exact-name and legacy string forms, the enum notch keeping its compiled-member shortcut - a bind until 0.2.8328 (#362), a notch until 0.2.8334; since 0.2.8334 (C15 of #209) its default structural validator (_default_structural_validator) compiles nothing for any transaction type in any spelling: the notch entry checks the version it makes active itself (Spellbook._notch_spell with validate True, the default) and notch_spell(validate=False) runs no check; set_structural_validator still replaces it, and its resolvers (_resolve_spellbook_for_staged, _resolve_spells_for_binding_keys) serve the dirty marker's type keys
   - announces, from its default dirty marker, the type key of each staged spell bound under a spellframe or a binding name beside the frame keys of a bind, notch or link commit, in the same single mark_collection_dependents_dirty call, so a consumer waiting under the class name is re-gated (_hidden_type_keys_for_staged, 0.2.8281, the owner's D1 = B)
-  - compiles nothing at a bind's commit: its structural validator serves notch requests only, a late bind being compiled right after its commit by the Spellbook that bound it; remembers no refused bind and installs no default abort hook (#362, 0.2.8328; the undo of #330, 0.2.8316, is retired)
+  - compiles nothing at a bind's commit, a late bind being compiled right after its commit by the Spellbook that bound it; remembers no refused bind and installs no default abort hook (#362, 0.2.8328; the undo of #330, 0.2.8316, is retired); its structural validator served notch requests only from 0.2.8328 to 0.2.8333 and compiles nothing for a notch either since 0.2.8334 (C15 of #209)
 - owns_state: `_pending_changes`, `_component_of_by_conduit`, `_dirty_roots_by_conduit`, `_transaction_manager`, `_conflict_manager`, `_embargo_manager`, `_orchestrator`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `abort_request`, `admit_request`, `cleanup`, `clear_pending_change`, `commit_request`, `conflict_manager`, `describe`, `devops_information_registry`, `disable_change_control`, `embargo_manager`, `enable_change_control`, `get_pending_change` (+22 more)
@@ -4506,7 +4506,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `9ede8d12755395362ac3050aed9fbb1ec24bbf4f5b59aac6a50b00c53f0a8ffb`
+- source_sha256: `4794f87f3dd024c7f3d34ad031416a24d04012123239e9f4bed08304dd6de04d`
 - nodes: 2
 
 ### Nodes
@@ -4557,11 +4557,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - leases a managed spell through managed_spell_meld (0.2.8245): resolves the target as meld does, refuses another existence and a version with no pool before melding, melds the version by id and returns ManagedSpellLease(object, pool)
   - names a notch's target by spell_id - the spell_id bind or bind_inactive returned - or by spell, exactly one; resolves a spell_id through the Book's _get_owned_spell to the exact owned version, active or parked; and refuses a version the Book does not own or one of another index before the notch transaction and again inside its seal, so a refused notch moves nothing (notch_spell, _resolve_notch_target, _owned_notch_target, 0.2.8249)
   - names the parked spell add_to_spell_index and remove_from_spell_index move by spell_id or by spell, exactly one, under the notch's argument rules; resolves a spell_id through the Book's _get_owned_spell and refuses one the Book does not own before the transaction, leaving the rest to the Spellbook seams (_resolve_spell_to_move, _check_spell_argument, _owned_spell_by_id, 0.2.8249)
-  - after a notch's transaction, between the deactivate fan-out and the index emission, has every linked peer make its parked copy of the incoming version active again, so a version grant is active exactly while its version is (_activate_borrowed_spell, 0.2.8250)
+  - after a notch's transaction, between the deactivate fan-out and the index emission, has every linked peer make its parked copy of the incoming version active again, so a version grant is active exactly while its version is (_activate_borrowed_spell, 0.2.8250; corrected 2026-12-14: the fan-out runs inside the notch's window since design 2, 0.2.8275)
   - answers get_spell_by_spell_id (renamed from get_spell_by_id with no alias, 0.2.8253) with exactly the spell the owner Book holds under the spell_id, active or parked, and get_spell_permissions with that version's own permissions; resolves a transfer's spell_id in two explicit steps - the member, then the spell its index has active here (_resolve_transfer_spell) - so a transfer still moves the index with its active version
   - takes a version out of every contract of its Book's root conduit before the Book disposes it: hands the root ward's _emit_spell_disposed to Spellbook._dispose_spell as release_contracts, from the root or a lesser of its lineage, and emits an index destroy with no member id when the index went too; the Spellbook's own cleanup_spell comes here once conjured (cleanup_spell, 0.2.8261)
   - files an existing-object spell's object in its store under the spell's store key (_register_to_creations), the key emitted plans read it by, so it is filed once; one bound again under another binding while its first filing is alive is filed under both keys and disposed with each binding's list when the store ends (0.2.8274)
   - runs a notch's borrower fan-out inside the notch's transaction window, as Spellbook._notch_spell's after-switch hook, with its ward links' lineages sealed and frozen (linked_root_conduit_ids); on a failed fan-out moves the borrowers back after the Book's reversal (_undo_borrower_fan_out) so a notch stands whole or not at all (design 2, 0.2.8275)
+  - takes validate: bool = True on notch_spell, keyword-only (C15 of #209, 0.2.8334): a non-bool raises TypeError before the target is resolved or the transaction starts, and the value reaches Spellbook._notch_spell; when _notch_spell returns the SpellbookValidationError of a version that failed its structural check, ends the transaction committed (end_transaction(success=True)) and then raises it - the notch has committed with the version active and broken for its Spellbook and its borrowers, the first line naming the version to notch back to - and otherwise returns the Spell it resolved; with validate=False no Phases 1-4 run and the call never raises for a broken version, its first meld or validate_resolution() checking it (from 0.2.8262 to 0.2.8333 the Book refused a version that failed its check with nothing moved, the transaction ended failed, and the call returned the Book's result)
   - melds by spell_index_id in meld and managed_spell_meld: the keyword is tested once at entry, the Spellbook answers the index's active spell_id, and the meld continues in the id lane - under the creation-gate ticket on a dynamic conduit (_meld_by_spell_index_id) (#346, 0.2.8317)
   - is the agents' way into the spell-cleanup route: cleanup_spell refuses an automatic frame (__dynamic_environment__ False) and then a frame that refuses binding (Spellbook._refuse_spell_cleanup_where_bind_is_refused) before reading any ward, contract or spell; a conjured Book's cleanup_spell, and so a direct Spell.cleanup(), reaches the root conduit's (#343, 0.2.8318)
   - a lesser torn down for good (permanent_cleanup) leaves its parent's lesser registry through its ward's cleanup, as a pool return does through _detach_for_pool, so Aether.get_conduit_by_id stops answering it; cleanup_lesser_conduits tears every attached child down over a snapshot of that registry (#354, 0.2.8319)
@@ -16027,7 +16028,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `7853d96b1a841bfca84552d45efc3e44fd077744923cf746719b16ef48f6ebb2`
+- source_sha256: `b76ff2ba8899cf25dadd9dc63599d78237e66c5920bcbdb4a18f1b65af7ddfe7`
 - nodes: 2
 
 ### Nodes
@@ -16074,12 +16075,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - registers the index remove_from_spell_index mints in the frame's spell registry as a post-conjure bind registers the index it creates (bind's guard and call, under the Book's root conduit), so the frame's lookups by spell_id find a version moved into an index of its own (0.2.8259); the root's teardown (_unregister_conduit_spells_from_aether) drops the root's whole frame entry whatever it holds (0.2.8318)
   - retires every parked version at Book teardown with the local teardown cleanup_spell's parked branch runs (_spellbook_cleanup set, then Spell.cleanup()) and then cleans every index only parked versions hold, one remove_from_spell_index minted, after the active loop; each step best-effort and logged (_cleanup_spells, 0.2.8260)
   - routes cleanup_spell through its root conduit's cleanup_spell once conjured, and _dispose_spell calls the caller's release_contracts hook with the spell_id after its decision and refusals and before anything is invalidated or disposed, with no Book lock held; a raising hook disposes nothing and the in-flight mark is cleared (0.2.8261)
-  - refuses a notch whose incoming version fails its structural check with nothing moved: _notch_spell runs phases 1-4 for a version never compiled once it is active, inside the held window (_check_notched_version), and on a failure puts the structure back before it raises - the seam run back toward the outgoing version, its address claim with it, and the lineage's dependencies and topology registered again (_revert_refused_notch; the key it set back for a version at another address went on 2026-10-25, when every version of an index came to share its key) - with SpellbookValidationError prefaced by the refusal line; a standing notch journals its promotion after the check (0.2.8262)
+  - keeps a notch whose incoming version fails its structural check (C15 of #209, 0.2.8334): with validate True, the default, _notch_spell runs phases 1-4 for the version it made active once it is active - every time, fresh: _check_notched_version no longer skips a version with a Phase-4 result or a Phase-5 root blueprint - inside the held window, whose frozen creation gates hold every other meld of the sealed conduits; a check that raises SpellbookValidationError keeps the switch - the version stays active and broken with its Phase 1-4 result, the borrower fan-out runs and the promotion is journaled - and _notch_spell returns that error rebuilt with _notch_broken_line as its preface and chained from the check's (Optional[SpellbookValidationError]: None for a pass, for validate False, which runs no check, and for the no-op), which Conduit.notch_spell raises after the commit; any other error in the guarded section - the fan-out failing, or the check failing to run - puts the structure back before it propagates: the seam run back toward the outgoing version, its address claim with it, and the lineage's dependencies and topology registered again (_revert_refused_notch; the key it set back for a version at another address went on 2026-10-25, when every version of an index came to share its key); from 0.2.8262 to 0.2.8333 only a version never compiled was checked, and a failed check took that reversal too and raised SpellbookValidationError prefaced by the refusal line (_notch_refusal_line); a standing notch journals its promotion after the check and the fan-out
   - destroys an index a parked member left empty without touching another spell's binding signature: _destroy_spell_index drops the Book route only when it routes the key to that index and releases only the departing member's frame claim, by spell_id, so staging, an index move back and a lone parked disposal keep the active version's claim and route (0.2.8263)
   - saves its creation-cache bundle through one seam (_emit_cache_file_if_required): clears the emit flag under the Book lock before the save, returns the save's bool and leaves the flag cleared after a refusal, so no meld door, conjure end or explicit save fails on or retries a refused save; any other exception restores the flag and propagates (0.2.8266)
   - answers the version it can see under a spell_id - owned or borrowed, active or parked - with one read of its four id maps under the Book lock alone, for the doors that build nothing; a version a notch is moving is in exactly one map under that lock (_find_visible_version, 0.2.8269)
   - keeps an index's address through a notch: _apply_notch reads the address's holder and moves the claim by compare-and-set (AethericFrame.repoint_lookup) from the outgoing version before the park, refusing with nothing moved an address another spell holds (_refuse_taken_address: RuntimeError naming the index, its binding, the holder and the remedy) and putting the claim back if the park or the promotion raises; _apply_add_to_index refuses a version bound another way than the target index before the move, and _apply_remove_from_index mints the split version's index with its binding (SpellIndex.for_binding), so it goes active only once its address is free (2026-10-25)
-  - runs a notch's after_switch hook after the structural check inside the guarded section, so an error from it takes the refused-notch reversal (design 2, 0.2.8275)
+  - runs a notch's after_switch hook after the structural check inside the guarded section, so an error from it takes the refused-notch reversal (design 2, 0.2.8275); since 0.2.8334 (C15 of #209) the hook runs whatever the check found, and with validate False after no check, so the borrowers follow a version left active and broken
   - announces a contract grant's type key: once the Book has conjured, _add_contracted_spell marks the copy's frame key and, for a copy bound under a spellframe or a binding name (CompilerPhase3._hidden_type_key; never a Protocol's own definition), its type key in one _mark_collection_dependents_dirty call after the Book lock, so a consumer waiting under the class name is re-gated (0.2.8281)
   - checks a notch's incoming version before anything moves: under the Book lock, after its no-op return and before the address claim moves, _apply_notch refuses a version that is not the one _inactive_spells holds under its spell_id, whose index (read through Spell._spell_index_unless_cleaned) is not the index notched, or that a cleanup_spell is disposing (its spell_id in _disposing_spell_ids: still parked while _dispose_spell releases its contracts with no Book lock held) (_refuse_unparked_incoming: RuntimeError naming the version still active, or that the index has none, and the remedy where one exists), so a cleanup_spell of the target racing the notch - it takes no transaction - leaves the index's active version, claim and routes in place, and a version parked in another index is no longer promoted under this one (0.2.8285)
   - marks a bind after conjure before publishing it: pins its validation flag up (_pending_late_bind_spell_ids, read by _set_spellbook_validation_required), registers the lineage with the binding thread's id, then publishes the Book maps (#330, 0.2.8316)
@@ -16139,7 +16140,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.spellbook.spellbook.Spellbook` -> `melder.aether.spellbook.spellbook_creation_system.SpellbookCreationSystem`: Spellbook creates a conjure-only SpellbookCreationSystem helper to orchestrate one root-conduit build.
 - `melder.aether.spellbook.spellbook.Spellbook` -> `melder.nexus.nexus.Nexus`: Spellbook keeps a Nexus handle for frame and spell publication when the frame posture is Rift-enabled.
 - `melder.aether.spellbook.spellbook.Spellbook` -> `melder.utilities.caching_system.caching_system.CachingSystem`: Spellbook owns the optional CachingSystem used for rooted-conduit spell payload persistence.
-- `melder.aether.spellbook.spellbook.Spellbook` -> `melder.mutation_research.mutation_research.MutationResearch`: The bind, bind_inactive, and notch confirmation seams auto-record world-entry/staged/promoted research events through a non-constructing peek at the Aether-hosted root (quiet no-op while research is inactive); a notch's promotion is recorded by its entry once the notch stands, so a refused notch records nothing (0.2.8262).
+- `melder.aether.spellbook.spellbook.Spellbook` -> `melder.mutation_research.mutation_research.MutationResearch`: The bind, bind_inactive, and notch confirmation seams auto-record world-entry/staged/promoted research events through a non-constructing peek at the Aether-hosted root (quiet no-op while research is inactive); a notch's promotion is recorded by its entry once the notch stands, so a refused notch records nothing (0.2.8262); since 0.2.8334 (C15 of #209) a notch whose version fails its check stands and records its promotion, and only an aborted notch records nothing.
 - `melder.aether.spellbook.spellbook.Spellbook` -> `melder.aether.spellbook.spell_compiler.phases.compiler_phase_3.CompilerPhase3`: _add_contracted_spell reads CompilerPhase3._hidden_type_key for the copy it grants.
 - `melder.aether.spellbook.spellbook.Spellbook` -> `melder.aether.aetheric_frame.spell_id_registry.SpellIdRegistry`: The Book borrows its frame's registry at construction, claims its spell_ids there at bind and releases them as it gives them up; it never cleans the registry.
 
@@ -27183,7 +27184,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/custom_exceptions/spellbook_validation_error.py
 
-- source_sha256: `c4d17e09b748536e5e3ad821eaa54a6dd7b62d44b7d9333f1793397a759b5921`
+- source_sha256: `ad460b80b1c64b40a9f34b80b35b632d66d3089f3a073ace733f3f5c5412f494`
 - nodes: 2
 
 ### Nodes
@@ -27210,7 +27211,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - drop exact repeats, a binding-key cycle already reported as CIRCULAR_DEPENDENCY, a CIRCULAR_DEPENDENCY on a spell that reports SELF_DEPENDENCY, and restating codes (root_not_viable, broken_spell_in_dag) when another error is shown
   - mark INTERNAL_CODES (Melder bookkeeping checks) as internal errors to report
   - never raise while rendering; keep broken_spells exactly as supplied
-  - puts an optional one-line preface before the message (keyword-only preface=), checked before anything renders - a non-str, empty or multi-line preface raises TypeError; a refused notch passes the refusal line (0.2.8262)
+  - puts an optional one-line preface before the message (keyword-only preface=), checked before anything renders - a non-str, empty or multi-line preface raises TypeError; a refused notch passed the refusal line (0.2.8262-0.2.8333), a notch whose version fails its check passes _notch_broken_line (0.2.8334) and a late bind whose spell fails its check passes its broken line (0.2.8328; the docstrings say so since 0.2.8334)
 - owns_state: `broken_spells`
 - phases: `validation`, `runtime`
 

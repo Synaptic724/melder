@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_architecture.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-06T15:01:14Z |
-| line_count | 1761 |
+| generated_at | 2026-12-14T21:57:55Z |
+| line_count | 1770 |
 | line_ending | lf |
-| content_sha256 | `1dfd7837e0fe710fa3e2d54e6f0679eefe5f1b0c1e34745b61d1f06ac7179a47` |
+| content_sha256 | `846b66e5d871346858176a759d028ad656d77c3e69b39c18fc5ba1fdab888b96` |
 | sections | 35 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -49,16 +49,16 @@ which you did.
 | 438-451 | 3 | Data Flows and Sequences > Flow: Static/Capability Rift Bench Path |
 | 452-460 | 3 | Data Flows and Sequences > Flow: Cached Terminal State Round Trip |
 | 461-470 | 3 | Data Flows and Sequences > Flow: One Active Spell Per Address World |
-| 471-648 | 2 | Operational Invariants |
-| 649-693 | 2 | Source Coverage and Evidence |
-| 694-722 | 2 | Core Responsibilities |
-| 723-743 | 2 | C3 Components Overview |
-| 744-788 | 2 | C2 Subcomponents Overview |
-| 789-796 | 2 | Open Questions |
-| 797-862 | 2 | Failure Modes and Error Paths |
-| 863-1257 | 2 | C1 Code Map (Core Only) |
-| 1258-1313 | 2 | Diagrams |
-| 1259-1285 | 3 | Diagrams > ASCII Diagram (C4) |
-| 1286-1313 | 3 | Diagrams > Mermaid Diagram (C4) |
-| 1314-1436 | 2 | Information Sources |
-| 1437-1761 | 2 | Context / Handoff Summary |
+| 471-650 | 2 | Operational Invariants |
+| 651-695 | 2 | Source Coverage and Evidence |
+| 696-724 | 2 | Core Responsibilities |
+| 725-745 | 2 | C3 Components Overview |
+| 746-790 | 2 | C2 Subcomponents Overview |
+| 791-798 | 2 | Open Questions |
+| 799-864 | 2 | Failure Modes and Error Paths |
+| 865-1260 | 2 | C1 Code Map (Core Only) |
+| 1261-1316 | 2 | Diagrams |
+| 1262-1288 | 3 | Diagrams > ASCII Diagram (C4) |
+| 1289-1316 | 3 | Diagrams > Mermaid Diagram (C4) |
+| 1317-1439 | 2 | Information Sources |
+| 1440-1770 | 2 | Context / Handoff Summary |

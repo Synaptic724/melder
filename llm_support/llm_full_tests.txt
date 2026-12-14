@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 3841db284c65e05bd26313a3d729098b2c472c8c824f69bd8205c5e20ad9ab9d
-FILE COUNT: 1235
+SOURCE FINGERPRINT: b2d22975cffd4e3d4277597d41fa46f5296b8587b7491831047a99348643d807
+FILE COUNT: 1236
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -18211,6 +18211,271 @@ def test_ordinary_branch_override_skips_its_registered_child(runtime_book: Spell
         conduit.meld(spell_id=root_id)
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_non_resolvable_overrides.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_notch_check_holds_other_melds.py
+CONTENT SHA256: f9615238489fa4aadd03f9f808f895dc90868fe6ca7599e79068bdc8d620ee61
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: while a notch checks the version it made active, a meld on another thread waits for the notch, then builds
+a sound version or raises a broken one's report (C15 of GitHub #209; the owner's direction of 2026-12-13; 0.2.8334).
+
+A notch's structural check of a version never compiled runs inside its window, right after the switch: the window
+freezes the creation gates of the conduits it seals, so a meld issued on another thread while the check runs waits for
+the notch to end - it never compiles the version at the same time as the check, and never builds from it before the
+check has run. That holds since 0.2.8262 and C15 keeps it; only a failed check's outcome changes: the notch stands, the
+call raises once the notch has committed, and the waiting meld meets the broken version's report. On 0.2.8333 the
+broken case fails: the notch was refused, so the waiting meld found the version parked.
+
+The world: one dynamic frame with caching off; English (a Greeter) bound before conjure and active; French (sound) and
+SelfMade (broken once active: its Greeter parameter resolves to itself) staged after conjure, never compiled.
+"""
+import threading
+from typing import Callable, Dict, Iterator, List, Protocol
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spell import Spell
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.nexus.nexus import Nexus
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+
+
+class Greeter(Protocol):
+    """The contract every version implements."""
+
+    def greet(self) -> str:
+        """Return the greeting."""
+        ...
+
+
+class English:
+    """The version bound active."""
+
+    def greet(self) -> str:
+        """Return the English greeting."""
+        return "hello"
+
+
+class French:
+    """A sound version staged after conjure."""
+
+    def greet(self) -> str:
+        """Return the French greeting."""
+        return "bonjour"
+
+
+class SelfMade:
+    """A version broken once active: its Greeter parameter resolves to itself (SELF_DEPENDENCY)."""
+
+    def __init__(self, other: Greeter) -> None:
+        """
+        Keep the other greeter.
+
+        Args:
+            other: The Greeter the index makes active - SelfMade itself once it is active.
+        """
+        self.other = other
+
+    def greet(self) -> str:
+        """Never reached: no meld builds SelfMade."""
+        return "self"
+
+
+class World:
+    """A dynamic lender root with English active and French and SelfMade staged after conjure."""
+
+    def __init__(self, frame: str) -> None:
+        """
+        Build the world in `frame`.
+
+        Args:
+            frame: The frame's name; the Book sets it dynamic with caching off.
+        """
+        self.book = Spellbook(aetheric_frame=frame, configuration=SpellbookConfiguration(frame).with_defaults())
+        self.book.configure_aether_frame(
+            system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+        )
+        self.english_id = self.book.bind(
+            spell=English, spellframe=Greeter, binding_name="greeter", existence=Existence.many, permissions="create",
+        )
+        self.lender = self.book.conjure(dynamic=True, name="lender")
+        self.index = self.book.find_spell_by_spell_id(self.english_id).spell_index
+        self.french_id = self.stage(French)
+        self.selfmade_id = self.stage(SelfMade)
+
+    def stage(self, spell: type) -> str:
+        """
+        Stage `spell` on English's index, at English's binding.
+
+        Args:
+            spell: The class to stage.
+
+        Returns:
+            str: The staged version's spell_id.
+        """
+        return self.lender.bind_inactive(
+            spell=spell, spell_index=self.index, spellframe=Greeter, binding_name="greeter",
+            existence=Existence.many, permissions="create",
+        )
+
+
+def _reset_world() -> None:
+    """Fresh utility, Nexus and Aether singletons, rebound on Spellbook and Conduit."""
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_world() -> Iterator[None]:
+    """Isolate each test behind fresh singletons."""
+    _reset_world()
+    yield
+    _reset_world()
+
+
+def _hold_the_check(monkeypatch: pytest.MonkeyPatch, spell_id: str, checking: threading.Event,
+                    release: threading.Event) -> None:
+    """
+    Hold the notch's structural check of `spell_id` open until `release` is set, then run the real phases.
+
+    Args:
+        monkeypatch: The test's patcher; the stand-in is undone after the test.
+        spell_id: The version whose check is held.
+        checking: Set once the check of that version has started.
+        release: Waited on before the real phases run.
+    """
+    original = Spellbook._run_post_conjure_structural_phases
+
+    def _held(self: Spellbook, spells: List[Spell]) -> None:
+        """Signal the check of the version, wait for the test, then run the real phases."""
+        if any(spell.spell_id == spell_id for spell in spells):
+            checking.set()
+            assert release.wait(10), "the test never released the check"
+        original(self, spells)
+
+    monkeypatch.setattr(Spellbook, "_run_post_conjure_structural_phases", _held)
+
+
+def _record(outcomes: Dict[str, object], key: str, call: Callable[[], object]) -> None:
+    """
+    Run `call` and keep what it returned, or the error it raised, under `key`.
+
+    Args:
+        outcomes: Where the outcome is kept.
+        key: The outcome's name.
+        call: The call to run.
+    """
+    try:
+        outcomes[key] = call()
+    except Exception as error:  # the tests assert which outcome it was
+        outcomes[key] = error
+
+
+def _notch_while_a_meld_waits(world: World, spell_id: str, monkeypatch: pytest.MonkeyPatch) -> Dict[str, object]:
+    """
+    Notch to `spell_id` on one thread, meld it on another while the notch's check is held open, and check the meld
+    was still waiting half a second later; then let the check run and collect both outcomes.
+
+    Args:
+        world: The handles.
+        spell_id: The version to notch to and meld.
+        monkeypatch: The test's patcher.
+
+    Returns:
+        Dict[str, object]: "notch" - what `notch_spell` returned or raised; "meld" - what the meld returned (the
+        greeting) or raised; "waited" - whether the meld was still waiting while the check was held.
+    """
+    checking = threading.Event()
+    release = threading.Event()
+    _hold_the_check(monkeypatch, spell_id, checking, release)
+    outcomes: Dict[str, object] = {}
+    notcher = threading.Thread(
+        target=_record,
+        args=(outcomes, "notch", lambda: world.lender.notch_spell(spell_index=world.index, spell_id=spell_id)),
+        daemon=True,
+    )
+    melder = threading.Thread(
+        target=_record,
+        args=(outcomes, "meld", lambda: world.lender.meld(spell_id=spell_id).greet()),
+        daemon=True,
+    )
+    notcher.start()
+    try:
+        assert checking.wait(10), "the notch never reached its check"
+        melder.start()
+        melder.join(0.5)
+        outcomes["waited"] = melder.is_alive()
+    finally:
+        release.set()
+        notcher.join(10)
+        if melder.ident is not None:
+            melder.join(10)
+    return outcomes
+
+
+def test_a_meld_issued_during_the_check_waits_for_the_notch_then_builds_the_sound_version(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Guard (unchanged since 0.2.8262): a meld of French issued on another thread while the notch checks French waits
+    for the notch, then builds French.
+
+    Contract:
+        - The meld is still waiting half a second after it was issued, while the check is held.
+        - The notch returns French; the waiting meld then builds it ("bonjour").
+    """
+    world = World("notch_check_holds_sound")
+    try:
+        outcomes = _notch_while_a_meld_waits(world, world.french_id, monkeypatch)
+
+        assert outcomes["waited"] is True
+        notched = outcomes["notch"]
+        assert isinstance(notched, Spell) and notched.spell_id == world.french_id
+        assert outcomes["meld"] == "bonjour"
+    finally:
+        world.lender.cleanup()
+
+
+def test_a_meld_issued_during_the_check_of_a_broken_version_waits_then_raises_its_report(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Regression (C15): a meld of SelfMade issued on another thread while the notch checks SelfMade waits for the notch,
+    which stands; the meld then raises SelfMade's report. On 0.2.8333 the notch was refused, so the meld found SelfMade
+    parked.
+
+    Contract:
+        - The meld is still waiting half a second after it was issued, while the check is held.
+        - The notch raises SpellbookValidationError saying SelfMade stays active and broken; the index selects it.
+        - The waiting meld raises SpellbookValidationError naming SelfMade.
+    """
+    world = World("notch_check_holds_broken")
+    try:
+        outcomes = _notch_while_a_meld_waits(world, world.selfmade_id, monkeypatch)
+
+        assert outcomes["waited"] is True
+        notched = outcomes["notch"]
+        assert isinstance(notched, SpellbookValidationError), notched
+        assert "stays active and broken" in str(notched).splitlines()[0]
+        assert world.index.selected_spell_id == world.selfmade_id
+        melded = outcomes["meld"]
+        assert isinstance(melded, SpellbookValidationError), melded
+        assert "Broken spells: SelfMade" in str(melded)
+    finally:
+        world.lender.cleanup()
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_notch_check_holds_other_melds.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_owner_store_constants.py
@@ -107946,27 +108211,30 @@ END FILE: tests/integration/melder/aether/conduit/test_meld_unhashable_input_cac
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/aether/conduit/test_notch_refused_at_commit_integration.py
-CONTENT SHA256: 83408bbb0705b60e949eae147a465ab00908f94cb83756a2de89e6e2d399d225
+CONTENT SHA256: aa50e3ff041738a08703eba4531603dd648a063898df734e4a5b088ceacee2fc
 SOURCE ENCODING: utf-8
 ================================================================================
 """
-Integration: a notch whose incoming version fails its structural check is refused with nothing moved
-(STORY-2026-10-17-failed_notch_keeps_switch_without_borrowers; patch failed_notch_refusal_2026_10_18).
+Integration: a notch to a version that fails its structural check stands - the version is active and broken, for the
+lender and its borrowers - and the call says so and names the version to notch back to (C15 of GitHub #209; the
+owner's direction of 2026-12-13; patch notch_commits_then_checks_2026_12_13; 0.2.8334). The file's name is the
+contract it pinned until then.
 
-Phases 1-4 of a version that was never compiled run when it is notched in. Until the story's fix they ran at the
-transaction's commit, after the switch, and nothing undid the switch: `notch_spell` raised SpellbookValidationError
-while the lender's index selected the broken version, its borrowers kept the old one, and the lender could not meld
-the index by address (measured on 0.2.8255, and on 0.2.8260, where a spell_id is the hash of the object's code).
-With the fix the notch runs the check inside its window and, when the check fails, puts the structure back before
-it raises: the owner's answer (a), "refuse it and throw and move on". Until it lands these tests fail.
+A notch takes the late bind's approach (#362): compiling never undoes the change. The incoming version's Phases 1-4
+still run inside the notch's window, right after the switch and before the borrowers move, while no other meld runs -
+every time, fresh, since the owner's `validate` parameter of 2026-12-14 (`validate=False` runs none); a version that
+fails them stays active and broken, the borrowers follow it, the notch commits, and the call raises
+SpellbookValidationError afterwards. Its melds raise SpellbookValidationError too, and
+mapping the change ahead and rolling it back is the agent's job: a notch back restores the version it replaced.
+From 0.2.8262 to 0.2.8333 a version that failed that check was refused with nothing moved
+(STORY-2026-10-17-failed_notch_keeps_switch_without_borrowers, patch failed_notch_refusal_2026_10_18); before that it
+ran at the commit, after the switch, and the borrowers were left behind. On 0.2.8333 thirteen of these tests fail.
 
 Two broken versions are used. `SelfMade`'s constructor takes a `Greeter`, the contract every version is staged
-under, so once SelfMade is active that parameter resolves to SelfMade itself (SELF_DEPENDENCY at Phase 4). It took
-its own class until 2026-11-07, when a class lookup stopped reaching a spell bound under a spellframe: that
-annotation would now compile to an unresolved input and the notch would stand, so the Protocol keeps the refusal a
-failed structural check. `TimedGreeter`'s constructor needs a `Clock` while two are registered (AMBIGUOUS_PROVIDER):
-nothing in it loops, so it shows the half-switch follows any failing check, not recursion. Each is only checked once
-it is active, because a parked version is not in the pool Phase 3 resolves against.
+under, so once SelfMade is active that parameter resolves to SelfMade itself (SELF_DEPENDENCY at Phase 4).
+`TimedGreeter`'s constructor needs a `Clock` while two are registered (AMBIGUOUS_PROVIDER): nothing in it loops, so it
+shows the notch stands for any failing check, not recursion. Each is only checked once it is active, because a parked
+version is not in the pool Phase 3 resolves against.
 
 Worlds follow probe N1-N3 (artifacts/correctness_defects_20261017/probes/probe_failed_notch_commit.py): a dynamic
 frame with caching off, English active on the lender's index and, when a borrower is asked for, a second Book that
@@ -108259,9 +108527,10 @@ def _world(
         lender.cleanup()
 
 
-def _refused_notch(world: _World, spell_id: str, index: Optional[SpellIndex] = None) -> SpellbookValidationError:
+def _broken_notch(world: _World, spell_id: str, index: Optional[SpellIndex] = None) -> SpellbookValidationError:
     """
-    Notch to `spell_id` and return the SpellbookValidationError it must raise.
+    Notch to `spell_id`, a version that fails its structural check, and return the SpellbookValidationError the call
+    raises once the notch has stood.
 
     Args:
         world: The handles.
@@ -108269,94 +108538,112 @@ def _refused_notch(world: _World, spell_id: str, index: Optional[SpellIndex] = N
         index: The index to notch; the world's index when None.
 
     Returns:
-        SpellbookValidationError: The refusal.
+        SpellbookValidationError: The report of the version left active and broken.
     """
-    with pytest.raises(SpellbookValidationError) as refused:
+    with pytest.raises(SpellbookValidationError) as broken:
         world.lender.notch_spell(spell_index=world.index if index is None else index, spell_id=spell_id)
-    return refused.value
+    return broken.value
 
 
-def _assert_english_stands(world: _World, broken_id: str) -> None:
+def _assert_broken_version_stands(world: _World, broken_id: str) -> None:
     """
-    Assert the lender is as before the refused notch: English selected, active, claimed and routed; the broken
-    version parked and unchecked.
+    Assert the notch to the broken version stood: the index selects it, it is active, claimed and routed and checked
+    broken, English is parked, and the lender's melds of the broken version raise SpellbookValidationError.
 
     Args:
         world: The handles.
-        broken_id: The refused version's spell_id.
+        broken_id: The broken version's spell_id.
+    """
+    broken = world.book.find_spell_by_spell_id(broken_id)
+    assert world.index.selected_spell_id == broken_id
+    assert world.index.spells_in_index() >= {world.english_id, broken_id}
+    assert world.frame_claim(broken.key) == broken_id
+    assert world.book._lookup_spells[broken.key] is world.index
+    assert broken_id in world.book._spells_by_id
+    assert world.english_id in world.book._inactive_spells
+    assert broken.validation_result_phase4 is not None and broken.is_broken
+    with pytest.raises(SpellbookValidationError):
+        world.lender.meld(spellframe=Greeter, binding_name="greeter")
+    with pytest.raises(SpellbookValidationError):
+        world.lender.meld(spell_id=broken_id)
+    with pytest.raises(KeyError):
+        world.lender.meld(spell_id=world.english_id)
+
+
+def _assert_english_is_active(world: _World) -> None:
+    """
+    Assert English is the index's active version again and melds by address and by spell_id.
+
+    Args:
+        world: The handles.
     """
     english = world.book.find_spell_by_spell_id(world.english_id)
     assert world.index.selected_spell_id == world.english_id
-    assert world.index.spells_in_index() >= {world.english_id, broken_id}
     assert world.frame_claim(english.key) == world.english_id
-    # The Book's address lookup and active map are the structure a meld by address reads.
-    assert world.book._lookup_spells[english.key] is world.index
     assert world.english_id in world.book._spells_by_id
-    assert broken_id in world.book._inactive_spells
-    assert world.book.find_spell_by_spell_id(broken_id).validation_result_phase4 is None
     assert isinstance(world.lender.meld(spellframe=Greeter, binding_name="greeter"), English)
     assert isinstance(world.lender.meld(spell_id=world.english_id), English)
-    with pytest.raises(KeyError):
-        world.lender.meld(spell_id=broken_id)
 
 
-def test_a_notch_refused_at_commit_leaves_the_old_version_active() -> None:
+def test_a_notch_to_a_broken_version_stands_with_the_version_active_and_broken() -> None:
     """
-    Regression (probe N2): the lender used to select the broken version after the error.
+    Regression (C15): the notch was refused with nothing moved, compiling undoing the switch.
 
     Contract:
-        - The index selects English, English is active and holds its claim and address, SelfMade is parked with no
-          Phase-4 result, and English melds by address and by spell_id.
+        - The index selects SelfMade, which is active, holds the address and is checked broken; English is parked;
+          the lender's melds of SelfMade raise SpellbookValidationError.
     """
-    with _world("refused_old_version") as world:
+    with _world("broken_stands") as world:
         broken_id = world.stage(SelfMade)
 
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
 
-        _assert_english_stands(world, broken_id)
+        _assert_broken_version_stands(world, broken_id)
 
 
-def test_a_notch_refused_at_commit_says_it_did_not_happen() -> None:
-    """The error's first line says the notch did not happen and names the version still active; the report follows."""
-    with _world("refused_message") as world:
+def test_a_notch_to_a_broken_version_says_it_happened_and_how_to_go_back() -> None:
+    """
+    The error's first line says the notch happened, names the broken version and the version to notch back to; the
+    validation report follows, chained from the check's own error.
+    """
+    with _world("broken_message") as world:
         broken_id = world.stage(SelfMade)
 
-        error = _refused_notch(world, broken_id)
+        error = _broken_notch(world, broken_id)
 
         lines = str(error).splitlines()
         assert lines[0] == (
-            f"notch_spell refused: 'SelfMade' (spell_id {broken_id}) failed its structural check, so the notch did "
-            f"not happen; 'English' (spell_id {world.english_id}) is still the active version of the index."
+            f"notch_spell: 'SelfMade' (spell_id {broken_id}) is now the active version of the index but failed its "
+            f"structural check, so it stays active and broken; notch back to 'English' (spell_id {world.english_id}) "
+            "to restore the version it replaced."
         )
         assert lines[1] == "Spellbook validation failed. Broken spells: SelfMade."
         assert "[SELF_DEPENDENCY]" in str(error)
         assert isinstance(error.__cause__, SpellbookValidationError)
 
 
-def test_a_refused_notch_is_checked_again_when_retried() -> None:
-    """A retry of the refused notch runs the check again and is refused again; the lender stays on English."""
-    with _world("refused_retry") as world:
+def test_a_notch_to_the_broken_version_again_is_a_no_op() -> None:
+    """A second notch to the version already active - broken - moves nothing, checks nothing and raises nothing."""
+    with _world("broken_again") as world:
         broken_id = world.stage(SelfMade)
+        _broken_notch(world, broken_id)
 
-        _refused_notch(world, broken_id)
-        _refused_notch(world, broken_id)
+        result = world.lender.notch_spell(spell_index=world.index, spell_id=broken_id)
 
-        _assert_english_stands(world, broken_id)
+        assert result.spell_id == broken_id
+        _assert_broken_version_stands(world, broken_id)
 
 
 def test_a_version_cannot_be_staged_at_another_address_of_the_index() -> None:
     """
-    The case a refused notch once had to undo at another address - a version staged there, whose frame claim the
-    switch took (fixed in 0.2.8262) - cannot arise: every version of an index is bound the way its first version was
-    (2026-10-25), so the staging is refused before anything is registered or claimed.
+    A version cannot be staged at another address of an index: every version of an index is bound the way its first
+    version was (2026-10-25), so the staging is refused before anything is registered or claimed.
 
     Contract:
         - `bind_inactive` under another binding name raises ValueError naming both bindings; that address stays
-          unclaimed and unrouted.
-        - Nothing of SelfMade stays registered, so staging it under the index's binding is admitted (no spell_id
-          collision); a notch to it is then refused with nothing moved, and English keeps its claim.
+          unclaimed and unrouted, also after a notch to SelfMade staged at the index's binding stands.
     """
-    with _world("refused_other_address") as world:
+    with _world("broken_other_address") as world:
         other_key = ("greeter", "greeter_v2")
         with pytest.raises(ValueError, match="keeps the binding its first version was bound with"):
             world.stage(SelfMade, binding_name="greeter_v2")
@@ -108364,91 +108651,84 @@ def test_a_version_cannot_be_staged_at_another_address_of_the_index() -> None:
         assert other_key not in world.book._lookup_spells
 
         broken_id = world.stage(SelfMade)
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
 
         assert world.frame_claim(other_key) is None
-        _assert_english_stands(world, broken_id)
+        _assert_broken_version_stands(world, broken_id)
 
 
-def test_a_notch_refused_at_commit_leaves_borrowers_on_the_lenders_version() -> None:
+def test_borrowers_follow_a_notch_to_a_broken_version() -> None:
     """
-    Regression (probe N2): the borrower kept English while the lender selected SelfMade.
-
-    Contract:
-        - The borrower's copies are as before (English active, SelfMade parked), its consumer melds English, and the
-          lender is on English too.
+    The lender and its borrowers stay on one version: the borrower follows the notch to SelfMade, and its meld of
+    SelfMade raises SpellbookValidationError, as the lender's does.
     """
-    with _world("refused_borrower", borrower=True) as world:
+    with _world("broken_borrower", borrower=True) as world:
         broken_id = world.stage(SelfMade)
-        before = world.borrower_copies()
+        assert world.borrower_copies() == ({world.english_id}, {broken_id})
 
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
 
-        assert world.borrower_copies() == before == ({world.english_id}, {broken_id})
+        assert world.borrower_copies() == ({broken_id}, {world.english_id})
         assert world.borrower is not None
-        assert isinstance(world.borrower.meld(spell_id=world.speaker_id).greeter, English)
-        _assert_english_stands(world, broken_id)
+        with pytest.raises(SpellbookValidationError):
+            world.borrower.meld(spell_id=broken_id)
+        _assert_broken_version_stands(world, broken_id)
 
 
-def test_a_notch_refused_for_an_ambiguous_provider_leaves_the_old_version_active() -> None:
+def test_a_notch_to_a_version_with_an_ambiguous_provider_stands_active_and_broken() -> None:
     """
-    Regression: the half-switch is not about recursion. TimedGreeter needs a Clock and two are registered, so its
-    check fails with AMBIGUOUS_PROVIDER, and the lender then selected TimedGreeter and could not meld English.
+    The notch stands for any failing check, not recursion: TimedGreeter needs a Clock and two are registered.
 
     Contract:
-        - The refusal names the real reason ([AMBIGUOUS_PROVIDER]); afterwards the index selects English, English
-          is active and holds its claim and address, TimedGreeter is parked with no Phase-4 result, and English
-          melds by address and by spell_id.
+        - The report names the reason ([AMBIGUOUS_PROVIDER]); TimedGreeter is active and broken.
     """
-    with _world("refused_ambiguous", clocks=True) as world:
+    with _world("broken_ambiguous", clocks=True) as world:
         broken_id = world.stage(TimedGreeter)
 
-        error = _refused_notch(world, broken_id)
+        error = _broken_notch(world, broken_id)
 
         assert "[AMBIGUOUS_PROVIDER]" in str(error)
-        _assert_english_stands(world, broken_id)
+        _assert_broken_version_stands(world, broken_id)
 
 
-def test_a_notch_refused_for_an_ambiguous_provider_leaves_borrowers_on_the_lenders_version() -> None:
+def test_borrowers_follow_a_notch_to_a_version_with_an_ambiguous_provider_and_back() -> None:
     """
-    Regression: the borrower's consumer of the index (`Speaker`) was refused at its meld after the refused notch,
-    while the borrower still held English active.
-
-    Contract:
-        - The borrower's copies are as before (English active, TimedGreeter parked), its consumer melds English and
-          greets "hello", and the lender is on English too.
+    The borrower follows the notch to TimedGreeter and, once the lender notches back, follows it back: its consumer
+    of the index (`Speaker`) melds English and greets "hello".
     """
-    with _world("refused_ambiguous_borrower", borrower=True, clocks=True) as world:
+    with _world("broken_ambiguous_borrower", borrower=True, clocks=True) as world:
         broken_id = world.stage(TimedGreeter)
-        before = world.borrower_copies()
+        _broken_notch(world, broken_id)
+        assert world.borrower_copies() == ({broken_id}, {world.english_id})
 
-        _refused_notch(world, broken_id)
+        world.lender.notch_spell(spell_index=world.index, spell_id=world.english_id)
 
-        assert world.borrower_copies() == before == ({world.english_id}, {broken_id})
+        assert world.borrower_copies() == ({world.english_id}, {broken_id})
         assert world.borrower is not None
         assert world.borrower.meld(spell_id=world.speaker_id).greeter.greet() == "hello"
-        _assert_english_stands(world, broken_id)
 
 
-def test_a_notch_back_after_a_refusal_changes_nothing() -> None:
-    """Probe N3: after the refusal English is active, so a notch to it is a no-op on both sides."""
-    with _world("refused_notch_back", borrower=True) as world:
+def test_a_notch_back_after_a_broken_notch_restores_the_old_version() -> None:
+    """
+    The agent's rollback: a notch back to English, compiled before, raises nothing and restores it on both sides.
+    """
+    with _world("broken_notch_back", borrower=True) as world:
         broken_id = world.stage(SelfMade)
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
 
         result = world.lender.notch_spell(spell_index=world.index, spell_id=world.english_id)
 
         assert result.spell_id == world.english_id
         assert world.borrower_copies() == ({world.english_id}, {broken_id})
-        _assert_english_stands(world, broken_id)
+        _assert_english_is_active(world)
 
 
-def test_a_sound_notch_after_a_refusal_moves_owner_and_borrower() -> None:
-    """Probe N1 after a refusal: a sound version notched in is followed by the borrower, as always."""
-    with _world("refused_then_sound", borrower=True) as world:
+def test_a_sound_notch_after_a_broken_notch_moves_owner_and_borrower() -> None:
+    """Probe N1 after a broken notch: a sound version notched in is followed by the borrower, as always."""
+    with _world("broken_then_sound", borrower=True) as world:
         broken_id = world.stage(SelfMade)
         french_id = world.stage(French)
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
 
         world.lender.notch_spell(spell_index=world.index, spell_id=french_id)
 
@@ -108459,62 +108739,146 @@ def test_a_sound_notch_after_a_refusal_moves_owner_and_borrower() -> None:
         assert parked == {world.english_id, broken_id}
 
 
-def test_a_refused_notch_leaves_the_nexus_record_on_the_old_version() -> None:
-    """On a frame that publishes into Nexus, the refusal leaves English's record published and none for SelfMade."""
-    with _world("refused_nexus", rift_enabled=True) as world:
+def test_a_broken_notch_moves_the_nexus_record_to_the_new_version() -> None:
+    """On a frame that publishes into Nexus, the notch that stood publishes SelfMade's record in English's place."""
+    with _world("broken_nexus", rift_enabled=True) as world:
         broken_id = world.stage(SelfMade)
         assert (world.book.id, world.english_id) in world.nexus_spell_records()
 
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
 
         records = world.nexus_spell_records()
-        assert (world.book.id, world.english_id) in records
-        assert (world.book.id, broken_id) not in records
+        assert (world.book.id, broken_id) in records
+        assert (world.book.id, world.english_id) not in records
 
 
-def test_a_refused_activation_of_a_minted_index_leaves_it_parked_and_unregistered() -> None:
+def test_a_broken_activation_of_a_minted_index_stands() -> None:
     """
     A version split into its own index (`remove_from_spell_index`) has no active version; activating it takes a
-    notch. Refused, it stays parked, its index is not tracked, published or claimed.
-
-    The split version keeps its binding, English's, so its index goes active only once English no longer holds the
-    address (2026-10-25): the first notch is refused for the address with nothing moved, and the structural refusal
-    comes once English is disposed.
+    notch. The split version keeps English's binding, so the notch is refused for the address while English holds it
+    (2026-10-25, nothing moved); once English is disposed the notch stands and the version is active and broken.
     """
-    with _world("refused_minted", rift_enabled=True) as world:
+    with _world("broken_minted", rift_enabled=True) as world:
         broken_id = world.stage(SelfMade)
         world.lender.remove_from_spell_index(spell_id=broken_id, source_index=world.index)
         minted = world.book.find_spell_by_spell_id(broken_id).spell_index
         broken_key = world.book.find_spell_by_spell_id(broken_id).key
         assert minted is not world.index
-        assert world.book._spell_system_states.get_by_index_id(minted.id) is None
         with pytest.raises(RuntimeError, match=f"is held by spell_id '{world.english_id}'"):
             world.lender.notch_spell(spell_index=minted, spell_id=broken_id)
         assert world.frame_claim(broken_key) == world.english_id
-        assert isinstance(world.lender.meld(spellframe=Greeter, binding_name="greeter"), English)
         world.lender.cleanup_spell(spell=world.book.find_spell_by_spell_id(world.english_id))
 
-        _refused_notch(world, broken_id, index=minted)
+        error = _broken_notch(world, broken_id, index=minted)
 
+        assert "had no active version before it" in str(error).splitlines()[0]
         assert minted.selected_spell_id == broken_id
-        assert minted not in world.book._spells
-        assert broken_id in world.book._inactive_spells
-        assert world.book._spell_system_states.get_by_index_id(minted.id) is None
-        assert world.book.find_spell_by_spell_id(broken_id).validation_result_phase4 is None
-        assert world.frame_claim(broken_key) is None
-        assert broken_key not in world.book._lookup_spells
-        assert (world.book.id, broken_id) not in world.nexus_spell_records()
+        assert minted in world.book._spells
+        assert broken_id in world.book._spells_by_id
+        assert world.book._spell_system_states.get_by_index_id(minted.id) is not None
+        assert world.frame_claim(broken_key) == broken_id
+        assert world.book._lookup_spells[broken_key] is minted
+        assert (world.book.id, broken_id) in world.nexus_spell_records()
+        with pytest.raises(SpellbookValidationError):
+            world.lender.meld(spell_id=broken_id)
 
 
-def test_after_a_refusal_the_book_flag_falls_once_english_melds() -> None:
-    """The refusal leaves English gated like any notch back; one meld recompiles it and the Book flag falls."""
-    with _world("refused_flag") as world:
+def test_after_a_broken_notch_the_book_flag_stays_up_until_a_notch_back_melds() -> None:
+    """The broken version keeps the Book's flag up; after a notch back, one meld recompiles English and it falls."""
+    with _world("broken_flag") as world:
         broken_id = world.stage(SelfMade)
-        _refused_notch(world, broken_id)
+        _broken_notch(world, broken_id)
+        assert world.book._spellbook_validation_required is True
 
+        world.lender.notch_spell(spell_index=world.index, spell_id=world.english_id)
         world.lender.meld(spell_id=world.english_id)
 
         assert world.book._spellbook_validation_required is False
+
+
+def test_a_second_notch_to_a_broken_version_after_a_notch_back_raises_again() -> None:
+    """
+    Every notch checks the version it makes active, fresh (the owner's direction of 2026-12-14): SelfMade, notched in,
+    notched away and notched in again, is checked again, and the second notch raises as the first did. Before the
+    `validate` parameter the second notch read SelfMade's remembered result, skipped the check and raised nothing.
+    """
+    with _world("broken_twice") as world:
+        broken_id = world.stage(SelfMade)
+        _broken_notch(world, broken_id)
+        world.lender.notch_spell(spell_index=world.index, spell_id=world.english_id)
+
+        error = _broken_notch(world, broken_id)
+
+        assert "stays active and broken" in str(error).splitlines()[0]
+        _assert_broken_version_stands(world, broken_id)
+
+
+def test_a_version_fixed_since_its_failed_check_passes_its_next_notch() -> None:
+    """
+    A remembered failure is not trusted: TimedGreeter fails its check while two Clocks are registered; with LocalClock
+    disposed after the notch back, the next notch checks it fresh, passes and raises nothing, and it melds with the one
+    Clock left. Before the `validate` parameter that notch skipped the check on the remembered failure.
+    """
+    with _world("fixed_since", clocks=True) as world:
+        timed_id = world.stage(TimedGreeter)
+        _broken_notch(world, timed_id)
+        world.lender.notch_spell(spell_index=world.index, spell_id=world.english_id)
+        local_id = world.lender.inspect_spell(LocalClock, world.frame)
+        assert local_id is not None
+        world.lender.cleanup_spell(spell_id=local_id)
+
+        result = world.lender.notch_spell(spell_index=world.index, spell_id=timed_id)
+
+        timed = world.book.find_spell_by_spell_id(timed_id)
+        assert result.spell_id == timed_id
+        assert timed.validation_result_phase4 is not None and not timed.is_broken
+        assert world.lender.meld(spell_id=timed_id).greet() == "hello at 12:00 UTC"
+
+
+def test_a_version_broken_since_its_passed_check_raises_on_its_next_notch() -> None:
+    """
+    A remembered pass is not trusted either: with one Clock TimedGreeter passes its check; with LocalClock bound again
+    after the notch back, the next notch checks it fresh and raises ([AMBIGUOUS_PROVIDER]), the version active and
+    broken. Before the `validate` parameter that notch skipped the check on the remembered pass and raised nothing.
+    """
+    with _world("broken_since", clocks=True) as world:
+        local_id = world.lender.inspect_spell(LocalClock, world.frame)
+        assert local_id is not None
+        world.lender.cleanup_spell(spell_id=local_id)
+        timed_id = world.stage(TimedGreeter)
+        world.lender.notch_spell(spell_index=world.index, spell_id=timed_id)
+        world.lender.notch_spell(spell_index=world.index, spell_id=world.english_id)
+        world.book.bind(
+            spell=LocalClock, spellframe=Clock, binding_name="local", existence=Existence.many, permissions="create",
+        )
+
+        error = _broken_notch(world, timed_id)
+
+        assert "stays active and broken" in str(error).splitlines()[0]
+        assert "[AMBIGUOUS_PROVIDER]" in str(error)
+        _assert_broken_version_stands(world, timed_id)
+
+
+def test_a_notch_with_validate_false_runs_no_check_and_raises_nothing() -> None:
+    """
+    `validate=False` (the owner's direction of 2026-12-14): the notch to SelfMade runs no Phases 1-4 - not at the
+    notch, not at its commit - and raises nothing. SelfMade is active unchecked, the borrower follows it, and
+    `validate_resolution()` and its first meld run the check and raise SpellbookValidationError.
+    """
+    with _world("unvalidated", borrower=True) as world:
+        broken_id = world.stage(SelfMade)
+
+        result = world.lender.notch_spell(spell_index=world.index, spell_id=broken_id, validate=False)
+
+        broken = world.book.find_spell_by_spell_id(broken_id)
+        assert result.spell_id == broken_id
+        assert broken.validation_result_phase4 is None
+        assert world.index.selected_spell_id == broken_id
+        assert world.borrower_copies() == ({broken_id}, {world.english_id})
+        with pytest.raises(SpellbookValidationError):
+            world.lender.validate_resolution()
+        with pytest.raises(SpellbookValidationError):
+            world.lender.meld(spell_id=broken_id)
 
 
 def _research_acts(spell_id: str) -> List[str]:
@@ -108548,25 +108912,25 @@ def _research_active() -> Iterator[Any]:
         root.deactivate()
 
 
-def test_a_refused_notch_journals_no_promotion() -> None:
+def test_a_broken_notch_journals_its_promotion() -> None:
     """
-    Regression: the research journal kept a promotion of SelfMade although the notch raised.
+    The notch stood, so the research journal records its promotion of SelfMade, once.
 
     Contract:
-        - With MutationResearch active, neither version's history gains an act from the refused notch.
+        - With MutationResearch active, SelfMade's history gains one "promoted" act.
     """
     with _research_active():
-        with _world("refused_journal") as world:
+        with _world("broken_journal") as world:
             broken_id = world.stage(SelfMade)
-            before = (_research_acts(broken_id), _research_acts(world.english_id))
+            before = _research_acts(broken_id)
 
-            _refused_notch(world, broken_id)
+            _broken_notch(world, broken_id)
 
-            assert (_research_acts(broken_id), _research_acts(world.english_id)) == before
+            assert _research_acts(broken_id) == before + ["promoted"]
 
 
 def test_a_standing_notch_journals_its_promotion_once() -> None:
-    """Control: a sound notch journals one promotion for the incoming version, after its check passed."""
+    """Control: a sound notch journals one promotion for the incoming version."""
     with _research_active():
         with _world("standing_journal") as world:
             french_id = world.stage(French)
@@ -240873,7 +241237,7 @@ END FILE: tests/unit/melder/aether/conduit/test_conduit_link_mediator_admission_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/test_conduit_notch_target.py
-CONTENT SHA256: a8b30748fcfe62c6a939a3ef6ccbb0f9acb5ad6b29091a10275d49a1068fb0f2
+CONTENT SHA256: 8eb039af97b42fd0beda700279427359d6fae632959764018cecb4236caa6593
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -240881,8 +241245,10 @@ Unit tests: `Conduit.notch_spell` names its target by `spell=` or `spell_id=` an
 (TASK-2026-10-16-public_notch_target_for_staged_versions).
 
 The Book is the conftest's stub: `_get_owned_spell` answers from a small map of version doubles and `_notch_spell`
-returns the Spell it was handed, so each test sees exactly what the facade resolved, which transaction it started
-and whether the seam ran. The post-window fan-out is patched where a notch succeeds.
+runs the conduit's fan-out hook and returns no check error (since 0.2.8334 it returns the error of a failed structural
+check, the notch standing, for the conduit to raise after the commit; C15 of GitHub #209), so each test sees exactly
+what the facade resolved, which transaction it started and whether the seam ran. The fan-out's first step is patched
+where a notch succeeds.
 """
 from types import SimpleNamespace
 from typing import Dict, Iterator
@@ -240894,6 +241260,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change
     SpellStateChangeReason,
 )
 from melder.aether.conduit.conduit import Conduit
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 
 
 class _Lineage:
@@ -240938,11 +241305,14 @@ class _Lineage:
 
     @staticmethod
     def _notch_and_fan_out(**kwargs: object) -> object:
-        """Return the notched spell after running the `after_switch` hook the conduit passes (design 2)."""
+        """
+        Run the `after_switch` hook the conduit passes (design 2) and return no check error: the version passed its
+        check or needed none (since 0.2.8334 `_notch_spell` returns the check's error or None).
+        """
         after_switch = kwargs.get("after_switch")
         if callable(after_switch):
             after_switch()
-        return kwargs["spell"]
+        return None
 
 @pytest.fixture()
 def lineage(spellbook_stub: MagicMock, conduit_dynamic_normal: Conduit) -> Iterator[_Lineage]:
@@ -240972,6 +241342,7 @@ def test_notch_by_spell_id_resolves_the_owned_version_and_notches_it(lineage: _L
         spell=lineage.v2,
         change_reason=SpellStateChangeReason.selected_different_spell,
         after_switch=ANY,
+        validate=True,
     )
     assert result is lineage.v2
     metadata = lineage.mediator.start_transaction.call_args.kwargs["metadata"]
@@ -241004,6 +241375,7 @@ def test_notch_by_spell_passes_an_owned_member_through_unchanged(lineage: _Linea
         spell=lineage.v2,
         change_reason=SpellStateChangeReason.selected_different_spell,
         after_switch=ANY,
+        validate=True,
     )
     assert result is lineage.v2
 
@@ -241019,6 +241391,22 @@ def test_notch_passes_the_change_reason_through(lineage: _Lineage) -> None:
     assert lineage.book._notch_spell.call_args.kwargs["change_reason"] is SpellStateChangeReason.mutation_contract_set
 
 
+def test_notch_passes_validate_through(lineage: _Lineage) -> None:
+    """`validate=False` (the owner's direction of 2026-12-14) reaches the Book's `_notch_spell` as given."""
+    lineage.conduit.notch_spell(spell_index=lineage.index, spell_id="v2", validate=False)
+
+    assert lineage.book._notch_spell.call_args.kwargs["validate"] is False
+
+
+def test_notch_refuses_a_validate_that_is_not_a_bool(lineage: _Lineage) -> None:
+    """A `validate` that is not a bool is refused with TypeError before the Book is asked or a transaction starts."""
+    with pytest.raises(TypeError, match=r"notch_spell\(validate=\.\.\.\) takes a bool; got str"):
+        lineage.conduit.notch_spell(spell_index=lineage.index, spell_id="v2", validate="false")
+
+    lineage.book._get_owned_spell.assert_not_called()
+    lineage.assert_nothing_started()
+
+
 def test_notch_to_the_active_version_by_id_does_not_fan_out(lineage: _Lineage) -> None:
     """
     Naming the index's active version is a no-op for the borrowers: the outgoing spell_id equals the target's.
@@ -241028,6 +241416,37 @@ def test_notch_to_the_active_version_by_id_does_not_fan_out(lineage: _Lineage) -
     lineage.book._notch_spell.assert_called_once()
     Conduit._deactivate_borrowed_spell.assert_not_called()
     lineage.conduit._conduit_ward._emit_index_notch.assert_not_called()
+
+
+def test_a_check_error_the_book_returns_is_raised_after_the_notch_commits(lineage: _Lineage) -> None:
+    """
+    C15 of GitHub #209 (0.2.8334): when the version fails its structural check, `_notch_spell` keeps the notch and
+    returns the check's SpellbookValidationError; the conduit ends the transaction committed, then raises it.
+
+    Contract:
+        - The borrowers were moved (the fan-out ran) and the transaction ended with success=True before the raise.
+        - The error raised is the one `_notch_spell` returned.
+    """
+    report = SpellbookValidationError(
+        [], preface="notch_spell: 'v2' is now the active version of the index but failed its structural check",
+    )
+
+    def _notch_broken(**kwargs: object) -> object:
+        """Run the fan-out hook, then report the failed check as the real Book does."""
+        after_switch = kwargs.get("after_switch")
+        if callable(after_switch):
+            after_switch()
+        return report
+
+    lineage.book._notch_spell = MagicMock(side_effect=_notch_broken)
+
+    with pytest.raises(SpellbookValidationError) as raised:
+        lineage.conduit.notch_spell(spell_index=lineage.index, spell_id="v2")
+
+    assert raised.value is report
+    lineage.mediator.end_transaction.assert_called_once_with(expected_type="notch", success=True)
+    Conduit._deactivate_borrowed_spell.assert_called_once_with("v1")
+    lineage.conduit._conduit_ward._emit_index_notch.assert_called_once_with(lineage.index, "v1", "v2")
 
 
 def test_notch_refuses_both_spell_and_spell_id(lineage: _Lineage) -> None:
@@ -242364,7 +242783,7 @@ END FILE: tests/unit/melder/aether/conduit/test_conduit_transactions.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/change_control_manager/test_change_control_manager.py
-CONTENT SHA256: 1b8977460879dc29cbabeb30b85a071e1ac2b3b4ee34dbb95a5aa8f16412a322
+CONTENT SHA256: 74bc710a1479d8da05d5f9c025f91d80bbd99c3b50b87cf2ebb71c26991d3536
 SOURCE ENCODING: utf-8
 ================================================================================
 import pytest
@@ -242840,16 +243259,19 @@ def test_revalidate_does_nothing_if_clean(manager):
     validator.assert_not_called()
 
 
-def test_default_structural_validator_resolves_spellbook_from_conduit_ids(manager, mock_sss):
+def test_staged_notch_resolves_its_spellbook_from_conduit_ids_and_its_commit_compiles_nothing(manager, mock_sss):
     """
-    Verify the default structural validator resolves staged notch targets.
+    Verify a staged notch resolves its Spellbook and its live spells through the conduit ids, and that the default
+    structural validator compiles nothing at its commit.
 
     Contract:
-    - `spellbook:` initiator ids are skipped during conduit resolution.
-    - Conduit ids are used to resolve the owning Spellbook.
-    - Only never-compiled spells (no Phase-4 result, no Phase-5 root blueprint) are passed to the post-conjure
-      structural run.
-    - A notch is the request this validator serves: since #362 (0.2.8328) a bind compiles nothing at its commit.
+    - `spellbook:` initiator ids are skipped during conduit resolution; the conduit ids resolve the owning Spellbook
+      (`_resolve_spellbook_for_staged`), and its binding keys resolve its live spells, each key once
+      (`_resolve_spells_for_binding_keys`) - the resolution the dirty marker's type keys use.
+    - Since C15 of GitHub #209 (0.2.8334) a notch commit compiles nothing, as a bind commit has since #362
+      (0.2.8328): the notch entry checks the version it makes active itself, and `notch_spell(validate=False)` runs no
+      check. Until 0.2.8334 this validator passed a never-compiled member (no Phase-4 result, no Phase-5 root
+      blueprint) to the post-conjure structural run.
     """
     spell_index = MagicMock(spec=SpellIndex)
     spell = MagicMock()
@@ -242885,9 +243307,12 @@ def test_default_structural_validator_resolves_spellbook_from_conduit_ids(manage
         metadata=None,
     )
 
+    assert manager._resolve_spellbook_for_staged(staged) is spellbook
+    assert manager._resolve_spells_for_binding_keys(spellbook, staged.binding_keys) == [spell]
+
     manager._default_structural_validator(staged)
 
-    spellbook._run_post_conjure_structural_phases.assert_called_once_with([spell])
+    spellbook._run_post_conjure_structural_phases.assert_not_called()
 
 
 def test_default_dirty_marker_marks_collection_and_contract_dependents(manager, mock_sss):
@@ -243644,7 +244069,7 @@ END FILE: tests/unit/melder/aether/dev_ops/change_control_manager/test_change_co
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/change_control_manager/test_change_control_manager_bind_commit_compiles_nothing.py
-CONTENT SHA256: 84007a46628ad3abeabf5ab2a59b397fe0fe585deb637e37e86966edc8e4c0a2
+CONTENT SHA256: 95a00819d2f1601a004b592d46b5fe4da898ede6bdcf0d4507a599035599543c
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit coverage: a bind's commit compiles nothing and undoes nothing (late_bind_compile_after_commit, #362).
@@ -243652,7 +244077,8 @@ SOURCE ENCODING: utf-8
 Since story #362 (the owner's decisions of 2026-12-09) a late bind's Phases 1-4 run right after its window commits, in
 the bind call itself, and a failed compile leaves the spell bound and broken. So ChangeControlManager's structural
 validator compiles no bind request's spells, the dispatcher remembers no refused bind, and no default abort hook acts
-on a refused bind; a notch's commit is unchanged. These tests drive a manager over a mocked SpellSystemStates with a
+on a refused bind; since 0.2.8334 (C15 of #209) a notch's commit compiles nothing either. These tests drive a manager
+over a mocked SpellSystemStates with a
 Spellbook double that records the structural-phase runs it is asked for. On 0.2.8327 the bind tests fail: the
 validator compiled the staged bind spells, refused one compiled broken, and the abort hook asked the Book to unwind.
 """
@@ -243777,11 +244203,15 @@ def test_a_bind_commit_does_not_refuse_a_spell_already_compiled_broken(
     assert book.phase_runs == []
 
 
-def test_a_notch_commit_still_compiles_a_never_compiled_member(
+def test_a_notch_commit_compiles_none_of_its_staged_members_either(
         manager: ChangeControlManager,
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Guard: the notch branch is unchanged - a member with no Phase-4 result and no root blueprint runs its phases."""
+    """
+    Since 0.2.8334 (C15 of GitHub #209; the owner's `validate` parameter of 2026-12-14) a notch's commit compiles
+    nothing: the notch entry's own check is the only one, and `notch_spell(validate=False)` runs none. Until then a
+    member with no Phase-4 result and no root blueprint ran its phases here.
+    """
     book = _BookDouble()
     pending = _spell("pending", compiled=False, broken=False)
     compiled = _spell("compiled", compiled=True, broken=False)
@@ -243789,7 +244219,7 @@ def test_a_notch_commit_still_compiles_a_never_compiled_member(
 
     manager._default_structural_validator(_staged(ChangeTransactionType.NOTCH))
 
-    assert book.phase_runs == [[pending]]
+    assert book.phase_runs == []
 
 
 def test_a_bind_refused_by_a_structural_validator_propagates_unchanged_and_nothing_unwinds_it(
@@ -246163,7 +246593,7 @@ END FILE: tests/unit/melder/aether/dev_ops/change_control_manager/test_devops_cl
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/change_control_manager/test_devops_transaction_type_strenum_657.py
-CONTENT SHA256: a9a291f1352810e6e84f075826098bdb3e4681051b68b13041a3cf0675f08bd1
+CONTENT SHA256: 98735158a442d3d9673942140cf5793238b8c09a8d4c9f2ef50935a393d58918
 SOURCE ENCODING: utf-8
 ================================================================================
 """Regression coverage for exact DevOps transaction names and old contracts."""
@@ -246307,13 +246737,15 @@ def test_activity_view_preserves_member_token_and_plain_input() -> None:
 @pytest.mark.parametrize(
     "kind,should_run",
     ((ChangeTransactionType.BIND, False), ("bind", False), ("BIND", False),
-     (ChangeTransactionType.NOTCH, False), ("notch", True), ("NOTCH", True),
+     (ChangeTransactionType.NOTCH, False), ("notch", False), ("NOTCH", False),
      ("Bind", False), ("unrelated", False)),
 )
 def test_structural_gate_preserves_old_string_and_notch_identity(kind: object, should_run: bool) -> None:
     """
-    Exact and legacy notch strings enter; only the actual notch member has its special skip. A bind, in every
-    spelling, compiles nothing at its commit since #362 (0.2.8328): its spells are compiled after the commit.
+    No commit compiles anything, in any spelling of its type. A bind compiles nothing at its commit since #362
+    (0.2.8328), its spells compiled right after the commit, and a notch since C15 of GitHub #209 (0.2.8334), its own
+    entry checking the version it makes active. Until 0.2.8334 the exact and legacy notch strings ran the phases here
+    and only the actual notch member had its compiled-member skip.
     """
     states = SimpleNamespace(_frame=None)
     manager = ChangeControlManager(states)

@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-13T14:36:07Z
+- Updated: 2026-12-14T21:39:03Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -1009,8 +1009,10 @@ Key Files (C1):
   their tested projections; SocketKind rows remain numeric. Real bind/link tests cover legacy, canonical
   and member forms; a DevOps session returns its stored enum directly, which now renders uppercase.
   Managed-mode and state-flag tests prevent foreign families from impersonating typed inputs.
-  A real mediator commit with BIND.value must abort on structural failure; raw NOTCH preserves
-  the old raw-string path while the enum NOTCH keeps its compiled-member shortcut.
+  Until 0.2.8328 a real mediator commit with BIND.value had to abort on structural failure, and until 0.2.8334 raw
+  NOTCH preserved the old raw-string path while the enum NOTCH kept its compiled-member shortcut. Since 0.2.8334 (C15
+  of GitHub #209) `test_devops_transaction_type_strenum_657.py` pins that the structural gate runs no phases for any
+  spelling of BIND or NOTCH (8 cases) and that a BIND commit, in every spelling, commits without them (3 cases).
   Since 2026-11-08 the catalogue holds thirteen more modules of the 0.2.8277 conversion (46 tests, 132 cases by
   collection): ContractTypes, DetailReason, Permissions, Policies, IncidentSeverity, IncidentStatus,
   SpellStateChangeReason, TargetSpecKind, SpellBindingKind, ParameterDIShape, SystemDiagnosticSeverity, SpellType
@@ -1442,10 +1444,11 @@ Protects:
   late binds each publish their own thread
 - a bind's commit compiles nothing (0.2.8328, #362; `test_change_control_manager_bind_commit_compiles_nothing.py`,
   6 tests, a Spellbook double; written failing first - 3 failed on 0.2.8327, 3 guards passed): the structural
-  validator runs no phases for a bind and refuses no spell compiled broken, a notch still compiles a never-compiled
-  member, a bind refused by a caller-installed structural validator propagates unchanged with no note (with a Book
-  or none), and an aborted bind request ends cleanly. It replaces `test_change_control_manager_refused_bind_unwind.py`
-  (0.2.8316-0.2.8327), removed with the undo
+  validator runs no phases for a bind and refuses no spell compiled broken, a notch's commit compiles none of its
+  staged members either (since 0.2.8334, C15 of GitHub #209, written failing first; from 0.2.8328 to 0.2.8333 the
+  test pinned that a notch still compiled a never-compiled member), a bind refused by a caller-installed structural
+  validator propagates unchanged with no note (with a Book or none), and an aborted bind request ends cleanly. It
+  replaces `test_change_control_manager_refused_bind_unwind.py` (0.2.8316-0.2.8327), removed with the undo
 - the Book-flag refresh (0.2.8316, #330; `test_risk_manager_refresh_spellbook_flag.py`, 4 tests, 5 cases, a real
   registry): it writes once the flag the risk sets call for, True or False, and changes no risk set; an empty id
   or an unregistered conduit writes nothing; a cleaned manager refuses
@@ -1715,14 +1718,19 @@ Protects:
   while an active one is; a parked version's resolution flag is left as it was; one raising parked stamp is
   logged with its id and the method tag while every other version is wired; a Book with nothing parked is wired
   as before
-- the public notch target (0.2.8249; `test_conduit_notch_target.py`, 16 tests over the conduit conftest's stub
-  Book): by spell_id the Book's `_get_owned_spell` is asked and the resolved version reaches the transaction
-  metadata, `_notch_spell` and the fan-out; an owned `spell` passes through; `change_reason` is passed on; the
-  active version by spell_id does not fan out; both or neither target, a non-str spell_id, a str given as `spell`,
-  an unknown spell_id, another index's version by spell_id and by object, a Spell the Book does not own and a stale
-  Spell are refused with no transaction started and the seam not called; a target moved after the first check is
-  refused inside the window with the transaction ended as failed; an automatic conduit still raises the
-  dynamic-mode RuntimeError before the Book is asked
+- the public notch target (0.2.8249; `test_conduit_notch_target.py`, 19 tests over the conduit conftest's stub
+  Book, 16 until 0.2.8334): by spell_id the Book's `_get_owned_spell` is asked and the resolved version reaches the
+  transaction metadata, `_notch_spell` (with `validate=True`) and the fan-out; an owned `spell` passes through;
+  `change_reason` is passed on, and so is `validate=False`; the active version by spell_id does not fan out; both or
+  neither target, a non-str spell_id, a str given as `spell`, a `validate` that is not a bool, an unknown spell_id,
+  another index's version by spell_id and by object, a Spell the Book does not own and a stale Spell are refused with
+  no transaction started and the seam not called; a target moved after the first check is refused inside the window
+  with the transaction ended as failed; an automatic conduit still raises the dynamic-mode RuntimeError before the
+  Book is asked. Since 0.2.8334 (C15 of GitHub #209) the stub Book's `_notch_spell`, which runs the conduit's
+  fan-out hook, returns no check error (it returned the Spell it was handed), and
+  `test_a_check_error_the_book_returns_is_raised_after_the_notch_commits` pins the conduit raising the very
+  SpellbookValidationError the Book returns, after `end_transaction(expected_type="notch", success=True)` and with
+  the fan-out run (the outgoing version's copies parked, the index notch emitted)
 - the index moves by spell_id (0.2.8249, the owner's extension; `test_conduit_index_move_target.py`, 16 tests over
   the same stub Book): for `add_to_spell_index` and `remove_from_spell_index` a spell_id is resolved through
   `_get_owned_spell` and the resolved Spell reaches the transaction metadata, the Book's entry and the index-link
@@ -2402,6 +2410,17 @@ Protects:
   its next meld; a borrower granted version 1 and the parked version 2 (`add_spell_to_contract`) builds version 2 by
   spell_id; and the lender's own first meld of version 2 builds it as before, the borrower's then too. Each borrower
   case raised RuntimeError "Cannot build CreationContext before spell_codegen_creation exists." before the change
+- a meld issued while a notch checks the version it made active waits for the notch (0.2.8334, C15 of GitHub #209;
+  `test_conduit_component_notch_check_holds_other_melds.py`, 2 tests, each in fresh singletons; the broken case
+  failing first on 0.2.8333): in one dynamic frame with caching off English is bound and active and French (sound)
+  and SelfMade (broken once active) are staged after conjure, never compiled; the test patches
+  `Spellbook._run_post_conjure_structural_phases` to hold the check of the notched version open on a
+  `threading.Event` (`_hold_the_check`), notches on one thread and, once the check has started, melds the same
+  version by spell_id on another, which is still waiting half a second later; released, the notch to French returns
+  it and the waiting meld builds it ("bonjour") - a guard, unchanged since 0.2.8262 - and the notch to SelfMade
+  raises SpellbookValidationError whose first line says it stays active and broken, the index selecting it, while
+  the waiting meld raises the report naming SelfMade (on 0.2.8333 the notch was refused and the meld found SelfMade
+  parked)
 Key Files (C1):
 - `tests/component/melder/aether/test_frame_descriptor_manager_component.py`
 - `tests/component/melder/aether/test_frame_acl_component.py`
@@ -2444,6 +2463,8 @@ Key Files (C1):
 - `tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_by_spell_id.py` (C11 of #209, 0.2.8332)
 - `tests/component/melder/aether/conduit/test_conduit_component_borrower_melds_lender_notched_version.py`
   (C9 of #209, 0.2.8333)
+- `tests/component/melder/aether/conduit/test_conduit_component_notch_check_holds_other_melds.py`
+  (C15 of #209, 0.2.8334)
 
 ### Subcomponent: Crystallizer Component Cluster
 Parent Component: Component Test Suite
@@ -2933,18 +2954,38 @@ Protects:
   disposed Solo raises KeyError); the Spellbook's own `cleanup_spell` and a lesser conduit's release the root's
   contracts, for a parked member and for a sole member whose index link goes too; the borrower drops the
   version while it is still live; and a refused cleanup of the active English changes no contract
-- a notch refused at its commit check moves nothing (0.2.8262; `test_notch_refused_at_commit_integration.py`,
-  14 tests): in a dynamic world with English active on a lender's index, a staged version broken by a
-  self-dependency (SelfMade) or by an ambiguous provider (TimedGreeter, two Clocks) is refused - the error's
-  first line says the notch did not happen and names English, the report and the cause follow - and the index,
-  the active and parked maps, the frame claim and the Book lookup stay on English, which melds by address and by
-  spell_id; a retry is refused again; a staging at another address of the index is refused (ValueError, since
-  0.2.8273) and leaves that address unclaimed; an index-linked borrower keeps its copies and its consumer melds
-  English; a notch back is a no-op and a sound notch after a refusal moves lender and borrower; the Nexus record
-  stays on English; a minted index refused - for the address while English holds it, then for its structure
-  once English is disposed - stays parked, untracked, unpublished and unclaimed; the Book flag falls after one
-  meld of English; and with MutationResearch active a refused notch journals nothing while a standing one
-  journals one promotion
+- a notch to a version that fails its structural check stands, active and broken (0.2.8334, C15 of GitHub #209;
+  `test_notch_refused_at_commit_integration.py`, 18 tests, rewritten to the new contract - 14 of them failing first:
+  10 on 0.2.8333 and the 4 that pin the fresh check and `validate=False` on the tree before that parameter - and 4
+  guards; the file keeps the name of the contract it pinned until then): in a dynamic world with English active on
+  a lender's index, a staged version broken by a self-dependency (SelfMade) or by an ambiguous provider
+  (TimedGreeter, two Clocks) is notched in and the call raises SpellbookValidationError once the notch has stood -
+  its first line, asserted whole, says SelfMade is now the active version and broken and names English to notch
+  back to, the report follows ("Spellbook validation failed. Broken spells: SelfMade.", [SELF_DEPENDENCY] or
+  [AMBIGUOUS_PROVIDER]) and it is chained from the check's own SpellbookValidationError; the index selects the
+  broken version, which holds the frame claim and the Book lookup, is active with its failed Phase-4 result while
+  English is parked, and the lender's melds of it - by address and by spell_id - raise SpellbookValidationError
+  while a meld of parked English raises KeyError; a second notch to the active broken version is a no-op that
+  raises nothing; a staging at another address of the index is refused (ValueError, since 0.2.8273) and leaves that
+  address unclaimed; an index-linked borrower follows the notch (its active and parked copies swap) and its meld of
+  the broken version raises, and after the lender's notch back it follows again and its consumer (`Speaker`) greets
+  "hello"; a notch back to English raises nothing and restores it for lender and borrower, and a sound notch after a
+  broken one moves both; the Nexus record moves to the broken version; a minted index's activation - refused for the
+  address while English holds it, then notched once English is disposed - stands, its first line saying the index
+  had no active version before it, the version active, tracked, claimed, routed and published; the Book flag stays
+  up after a broken notch and falls once a notch back and one meld of English have run; with MutationResearch
+  active a broken notch journals its promotion, as a standing one does; every notch checks its version fresh - a
+  second notch to SelfMade after a notch back raises again, TimedGreeter passes its next notch once the second Clock
+  is disposed after its failed check, and raises on its next notch once a second Clock is bound after its passed
+  check; and `validate=False` runs no check - the notch to SelfMade raises nothing, SelfMade is active with no
+  Phase-4 result and the borrower follows it, and `validate_resolution()` and its meld raise
+  SpellbookValidationError. From 0.2.8262 to 0.2.8333 the file pinned the refusal (14 tests): the error's first
+  line said the notch did not happen and named English, the report and the cause following; the index, the active
+  and parked maps, the frame claim and the Book lookup stayed on English, which melded by address and by spell_id; a
+  retry was refused again; the borrower kept its copies and its consumer melded English; a notch back was a no-op
+  and a sound notch after a refusal moved lender and borrower; the Nexus record stayed on English; a minted index
+  refused for its structure stayed parked, untracked, unpublished and unclaimed; the Book flag fell after one meld of
+  English; and a refused notch journaled nothing while a standing one journaled one promotion
 - one active spell per address (0.2.8279-0.2.8280; `test_one_active_spell_per_address_integration.py`, 18
   tests, 110 cases, each run once per address shape of the shared support, in fresh singletons): a second spell
   at a held address is refused - RuntimeError naming the address and its holder, nothing registered - by a bind
@@ -2995,7 +3036,8 @@ Key Files (C1):
 - `tests/integration/melder/aether/conduit/test_spell_index_meld_and_contract_lifecycle.py` (2026-10-16)
 - `tests/integration/melder/aether/conduit/test_spell_id_lookup_returns_that_spell_integration.py` (2026-10-17)
 - `tests/integration/melder/aether/conduit/test_cleanup_releases_contracts_integration.py` (2026-10-19)
-- `tests/integration/melder/aether/conduit/test_notch_refused_at_commit_integration.py` (2026-10-19)
+- `tests/integration/melder/aether/conduit/test_notch_refused_at_commit_integration.py` (2026-10-19; rewritten
+  2026-12-14, C15 of #209)
 - `tests/integration/melder/aether/conduit/test_one_active_spell_per_address_integration.py` (2026-11-07)
 - `tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py` (2026-11-08)
 - `tests/integration/melder/spellbook/test_spellmap_consumer_waits_for_its_provider_integration.py` (#329, 2026-11-16)
@@ -3576,9 +3618,11 @@ Key Files (C1):
     declared after the numeric era's members, with no number (#330; it read 75).
 - path: `tests/unit/melder/aether/dev_ops/change_control_manager/test_devops_transaction_type_strenum_657.py`
   start_line: 1
-  end_line: 214
-  loc: 214
-  verified_at: 2026-11-02T12:29:20Z
+  end_line: 225
+  loc: 225
+  verified_at: 2026-12-14T21:39:03Z
+  note: exact DevOps transaction names and old contracts; since 0.2.8334 (C15 of #209; it read 214, and 223 on
+    0.2.8333's tree) its structural-gate cases pin that no spelling of BIND or NOTCH runs the phases (8 tests).
 - path: `tests/unit/melder/aether/aetheric_mediator/test_claim_mode_strenum_657.py`
   start_line: 1
   end_line: 96
@@ -4654,11 +4698,13 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: conjure's owner stamp of the versions parked before it (0.2.8248).
 - path: `tests/unit/melder/aether/conduit/test_conduit_notch_target.py`
   start_line: 1
-  end_line: 263
-  loc: 263
-  verified_at: 2026-10-25T14:22:13Z
+  end_line: 318
+  loc: 318
+  verified_at: 2026-12-14T21:39:03Z
   note: the notch target named by spell_id or Spell, resolved and checked before and inside the transaction
-    (0.2.8249).
+    (0.2.8249). Since 0.2.8334 (C15 of #209; it read 263) the stub Book's `_notch_spell` returns no check error,
+    a check error it returns is raised after the transaction ended committed, `validate` is passed on and a
+    non-bool `validate` is refused with nothing started (19 tests).
 - path: `tests/unit/melder/aether/conduit/test_conduit_index_move_target.py`
   start_line: 1
   end_line: 232
@@ -5348,13 +5394,17 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     Rewritten for one binding per index (0.2.8273).
 - path: `tests/integration/melder/aether/conduit/test_notch_refused_at_commit_integration.py`
   start_line: 1
-  end_line: 626
-  loc: 626
-  verified_at: 2026-11-08T12:43:38Z
-  note: a notch whose incoming version fails its structural check is refused with nothing moved - lender,
-    borrower, address claims, Nexus and the research journal (0.2.8262).
+  end_line: 725
+  loc: 725
+  verified_at: 2026-12-14T21:39:03Z
+  note: from 0.2.8262 to 0.2.8333, a notch whose incoming version fails its structural check refused with nothing
+    moved - lender, borrower, address claims, Nexus and the research journal (0.2.8262).
     Rewritten for one binding per index (0.2.8273): a staging at another address is refused.
     Remeasured 2026-11-08 (it read 614) after the 0.2.8278 class-lookup lane edited it.
+    Rewritten at 0.2.8334 (C15 of #209; it read 626), name kept: such a notch stands, the version active and
+    broken for lender and borrower, the call raising after the commit and naming the version to notch back to; a
+    notch back restores it; the Nexus record and the journal follow the notch; every notch checks its version
+    fresh, and `validate=False` checks none (18 tests).
 - path: `tests/integration/melder/aether/conduit/test_notch_spell_by_id_integration.py`
   start_line: 1
   end_line: 287
@@ -5697,11 +5747,12 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     12 cases; written failing first).
 - path: `tests/unit/melder/aether/dev_ops/change_control_manager/test_change_control_manager_bind_commit_compiles_nothing.py`
   start_line: 1
-  end_line: 197
-  loc: 197
-  verified_at: 2026-12-10T01:39:36Z
-  note: a bind's commit compiles nothing and undoes nothing; a notch's still compiles a never-compiled member
-    (0.2.8328, #362; 6 tests; written failing first, three guards pass before and after).
+  end_line: 202
+  loc: 202
+  verified_at: 2026-12-14T21:39:03Z
+  note: a bind's commit compiles nothing and undoes nothing; a notch's still compiled a never-compiled member until
+    0.2.8334 (0.2.8328, #362; 6 tests; written failing first, three guards pass before and after). Since 0.2.8334
+    (C15 of #209; it read 197) a notch's commit compiles none of its staged members either.
 - path: `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_refresh_spellbook_flag.py`
   start_line: 1
   end_line: 154
@@ -5898,6 +5949,15 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     it at its first meld by spell_id, class, name and index id, and again; a borrower granted the parked version
     builds it by spell_id; the lender's own meld is unchanged (0.2.8333, C9 of #209; 3 tests, 6 cases; the five
     borrower cases written failing first).
+
+- path: `tests/component/melder/aether/conduit/test_conduit_component_notch_check_holds_other_melds.py`
+  start_line: 1
+  end_line: 257
+  loc: 257
+  verified_at: 2026-12-14T21:39:03Z
+  note: a meld issued on another thread while a notch's structural check is held open waits for the notch, then
+    builds the sound version or raises the broken one's report, the notch standing (0.2.8334, C15 of #209; 2
+    tests; the broken case failing first).
 
 ## Diagrams
 ### ASCII Component Diagram (C3/C2)
@@ -6298,6 +6358,19 @@ graph TD
   - `src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py`
   - `src/melder/aether/conduit/conduit.py`
   - `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
+- A notch whose version fails its structural check stands, active and broken; every notch checks its version fresh
+  unless `notch_spell(validate=False)`, and a notch's commit compiles nothing (0.2.8334, C15 of GitHub #209): the new
+  file, the rewritten integration file and three unit files read whole (the third, the bind-commit file, is listed
+  under the late bind above), and the diff of `test_change_control_manager.py` read; the source each pins
+  read in the working tree; no test run by this documentation pass (2026-12-14):
+  - `tests/integration/melder/aether/conduit/test_notch_refused_at_commit_integration.py`
+  - `tests/component/melder/aether/conduit/test_conduit_component_notch_check_holds_other_melds.py`
+  - `tests/unit/melder/aether/conduit/test_conduit_notch_target.py`
+  - `tests/unit/melder/aether/dev_ops/change_control_manager/test_devops_transaction_type_strenum_657.py`
+  - `src/melder/aether/spellbook/spellbook.py`
+  - `src/melder/aether/conduit/conduit.py`
+  - `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py`
+  - `src/melder/utilities/custom_exceptions/spellbook_validation_error.py`
 
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
@@ -6310,6 +6383,21 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-14 a notch whose version fails its structural check stands, active and broken; every notch checks its
+version fresh unless `notch_spell(validate=False)`, and a notch's commit compiles nothing (0.2.8334, C15 of GitHub
+#209; patch notch_commits_then_checks_2026_12_13): one new file in the Aether component cluster,
+`test_conduit_component_notch_check_holds_other_melds.py` (2 tests: a meld issued during the notch's held-open check
+waits, then builds a sound version or raises a broken one's report); `test_notch_refused_at_commit_integration.py`
+in the Spellbook integration cluster is rewritten to the new contract under its old name (18 tests, 14 of them
+failing first); `test_conduit_notch_target.py` in the Spellbook runtime and binding unit cluster gains three tests
+(19: `validate` passed on, a non-bool refused, the error the Book returns raised after the commit) while its stub
+Book returns no check error; and the DevOps Control Plane unit cluster's
+`test_change_control_manager_bind_commit_compiles_nothing.py` and the string-enum component's
+`test_devops_transaction_type_strenum_657.py` pin a notch commit that compiles nothing. The code map adds one record
+and remeasures four (725, 318, 202 and 225 lines; they read 626, 263, 197 and 214).
+`test_change_control_manager.py`, whose structural-validator test now pins that a notch commit compiles nothing, is
+a file this map does not list. Where to start: the notch entry of the Spellbook integration cluster.
+
 2026-12-13 a borrower follows its lender's notch to a version the lender staged after conjure and never melded
 (0.2.8333, C9 of GitHub #209; patch borrower_reactivation_risk_2026_12_13): one new file in the Aether component
 cluster, `test_conduit_component_borrower_melds_lender_notched_version.py` (3 tests, 6 cases; the five borrower
