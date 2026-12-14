@@ -1,0 +1,32 @@
+python 3.14.7 | GIL enabled: False
+1. Everything melded once, built with English:
+  listener/audience/speaker greet: hello hello hello
+2. notch_spell to SelfMade (never compiled, broken):
+  SpellbookValidationError: notch_spell: 'SelfMade' (spell_id af448983d17bbf6a46f6ae392df29ab653d99c30cebcb382450357f536f2fef5) is now the active version of the index but failed its structural check, so it stays active and broke
+3. State right after the call returned:
+  index selects: SelfMade
+  SelfMade phase-4 checked: True is_broken: True
+  Greeter index lineage: validity=invalid flags=['structure_changed', 'dependencies_changed']
+  Listener lineage (lender, 1 hop): validity=gated flags=['impacted_by_dependency']
+  Audience lineage (lender, 2 hops): validity=gated flags=['impacted_by_dependency']
+  Speaker lineage (borrower): validity=gated flags=['impacted_by_dependency']
+  borrower's active copy: SelfMade
+  lender Book validation flag: True | borrower Book validation flag: True
+  late-bind marks: {}
+4. Objects built before the notch are untouched: hello hello hello
+5. Melds after the notch (nothing is built until a meld asks):
+  lender meld of the index address: SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade.
+  lender meld Listener: SpellbookValidationError: Spellbook validation failed. Broken spells: Listener.
+  lender meld Audience: SpellbookValidationError: Spellbook validation failed. Broken spells: Audience.
+  borrower meld Speaker: SpellbookValidationError: Spellbook validation failed. Broken spells: Speaker.
+  after those melds:
+    Listener lineage: validity=invalid flags=['dependencies_changed', 'impacted_by_dependency']
+    Audience lineage: validity=invalid flags=['dependencies_changed', 'impacted_by_dependency']
+    Speaker lineage: validity=invalid flags=['dependencies_changed', 'impacted_by_dependency']
+6. notch_spell back to English:
+  notch back: built -> English
+  lender meld Listener: built -> hello
+  lender meld Audience: built -> hello
+  borrower meld Speaker: built -> hello
+  Listener lineage: validity=valid flags=[]
+  Speaker lineage: validity=valid flags=[]

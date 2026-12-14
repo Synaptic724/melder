@@ -1,0 +1,12 @@
+python 3.14.7 | GIL enabled: False
+1 notch to TimedGreeter (two Clocks): RAISED SpellbookValidationError | notch_spell: 'TimedGreeter' (spell_id df1a0bfcf4fc451e7cd991ad2fad6a28294b66e643bcaecd7586f7f9b2ae71e2) is now the active version of the index but fai
+2 notch back to English: returned 'English'
+3 dispose LocalClock (the cause is gone): returned None
+   TimedGreeter remembers: checked=True, broken=True
+4 notch to TimedGreeter again (one Clock now): returned 'TimedGreeter'
+5 validate_resolution() (one Clock, TimedGreeter remembers broken): returned 'ConduitResolutionState'
+   TimedGreeter after validate_resolution: broken=False
+6 bind LocalClock again (two Clocks, TimedGreeter remembers sound): returned '7211bb325b0c'
+   TimedGreeter remembers: broken=False
+7 validate_resolution() (two Clocks again): RAISED SpellbookValidationError | Spellbook validation failed. Broken spells: TimedGreeter.
+   TimedGreeter after validate_resolution: broken=True
