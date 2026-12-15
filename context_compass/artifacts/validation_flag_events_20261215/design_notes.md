@@ -1,7 +1,7 @@
 # Design notes: the Book validation flag, incidents and change records
 
-- Status: DRAFT FOR DISCUSSION. The owner's directions are marked as such; everything else is a proposal by
-  melder_0 (synaptic_python_developer) and is not decided.
+- Status: DRAFT. The owner found the design as discussed reasonable (2026-12-15) and expects a lengthy refactor;
+  his directions are marked as such, the rest are melder_0's proposals, and section 5 lists what is still open.
 - Tickets: https://github.com/Synaptic724/melder/issues/372 (story) under
   https://github.com/Synaptic724/melder/issues/371 (change management epic); C16 of
   https://github.com/Synaptic724/melder/issues/209.
@@ -120,6 +120,7 @@
 11. Conjure goes down the incident path in dynamic mode; incidents must not be possible in automatic mode.
 12. A dynamic conjure opens one incident per broken spell, and a later meld's check can close it, which makes
     the steps deterministic.
+13. A dynamic conjure with broken spells returns its conduit - a broken conduit - and agents look up its incidents.
 
 ## 4. Proposed design (melder_0, not decided)
 
@@ -237,6 +238,8 @@ Dynamic mode - the proposal (direction 11; not decided):
   its melds raise the validation report; melder opens an incident per broken spell, pinned to the Book, with the
   conjure's change id and the root cause from the verdict, and resolves it when the cause clears (a provider bound,
   the spell fixed or disposed, then a passing check).
+- Decided (the owner, 2026-12-15): such a conjure returns its conduit, broken, and agents look up its incidents, so
+  a lookup of a conduit's or Book's incidents is part of this work (a first slice of #371's P2).
 - Open: conjure-time resolution errors. Phases 8-11 do not run when foundational resolution has errors, and a
   graph-level error (a cycle, coverage) names no spell. Which spells stay buildable, and how such an error is pinned
   and attributed, needs its own look before dynamic conjure stops raising for it.
