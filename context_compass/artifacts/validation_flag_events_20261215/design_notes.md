@@ -231,6 +231,27 @@ Dynamic mode - the proposal (direction 11; not decided):
   graph-level error (a cycle, coverage) names no spell. Which spells stay buildable, and how such an error is pinned
   and attributed, needs its own look before dynamic conjure stops raising for it.
 
+### 4.13 Changes, the mediator and the two modes (under discussion, 2026-12-15)
+The owner's considerations, not decided: conjure as a single change; change records pinned on the mediator so they
+are managed automatically; and whether change records depend on the mode or treat both modes neutrally.
+melder_0's view (a proposal):
+- Conjure already is one change: it runs as its own transaction (`ChangeTransactionType.CONJURE`,
+  conjure_transaction_strategy.py; started and ended at spellbook.py:9191-9214), so everything a dynamic conjure
+  finds broken hangs off that one change id.
+- The mediator writes the change record. Every root transaction ends in
+  `TransactionMediator._finalize_root_session` (transaction_mediator.py:1051), on every exit path, where the request
+  id, type, initiating identity, scopes, staged metadata and outcome are all known; the record is written there and
+  the ChangeControlManager keeps the queue. No producer has to remember to report a change. Two gaps: `cleanup_spell`
+  changes structure outside the mediator (the owner's ruling of 2026-12-12) and reports its record directly; checks
+  (a meld, `validate_resolution()`) are not changes - they can resolve an incident but write no change record.
+- Neutral across modes: record whatever the mediator admits, in both modes. An automatic frame only ever records
+  its construction (the binds before conjure, the conjure), because its mutation verbs are refused afterwards. The
+  mode then decides one thing only: what conjure does with breakage - raise in automatic, come up with incidents in
+  dynamic. No other mode check is needed, because no other incident source exists in automatic.
+- What conjure finds: an unresolved input is not breakage (it is a meld-time input) and opens nothing; a spell broken
+  in the structural run opens one incident in dynamic mode (change: the conjure; root cause: its verdict); a
+  graph-level resolution error (a cycle, coverage) keeps raising in both modes until it has been looked at.
+
 ## 5. Open questions
 - Settled 2026-12-15 (direction 10): melder opens and resolves incidents; agents acknowledge and suppress.
 - Whether a dynamic conjure with broken spells should come up (section 4.12) - melder_0's reading of direction 11,
