@@ -118,6 +118,8 @@
 9. An issue that remains broken is associated with a root cause or a change.
 10. Melder itself opens an incident and resolves it.
 11. Conjure goes down the incident path in dynamic mode; incidents must not be possible in automatic mode.
+12. A dynamic conjure opens one incident per broken spell, and a later meld's check can close it, which makes
+    the steps deterministic.
 
 ## 4. Proposed design (melder_0, not decided)
 
@@ -174,6 +176,14 @@
   IncidentManager resolves what is pinned to that reason (wired by DevOpsManager).
 - The owner's direction 6 holds by construction: an open incident has an open reason, an open reason keeps the
   flag up. The IncidentManager stays non-deciding and meld never reads it; agents acknowledge or suppress (labels).
+
+- How a broken spell recovers (meld.py:1260-1283): a meld does not re-check a lineage already marked `invalid` - it
+  fails at once; it re-runs the structural check only for `unknown` or `gated`. So the meld is the check, not the
+  fix: a change that touches the cause (a provider bound, an extra provider disposed, the spell notched or rebound)
+  marks the broken lineage gated again, the next meld or `validate_resolution()` re-checks it, and a pass closes the
+  reason, so melder resolves the incident, recording the fixing change and the check. To verify per kind of fix: that
+  it re-gates the broken lineage (#362 measured a provider bound; a disposal re-gates dependents through the impact
+  closure, by reading) - a fix that does not would leave the incident open until `validate_resolution()`.
 
 ### 4.6 Tracing a problem
 - Incident -> its cause (change id) -> the change record (who, what, why, Book) -> and its reason key -> the
