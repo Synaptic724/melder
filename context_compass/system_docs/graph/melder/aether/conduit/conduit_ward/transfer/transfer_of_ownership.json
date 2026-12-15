@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py",
- "source_sha256": "46b464035e9f43db36e9cd7707863c9785801cf2f6f705c92b4391b2791516c8",
+ "source_sha256": "d6f6f061b8a5a880a57f6562489778730e9685aba8e7fb3e0bf81498b6169429",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership": {
@@ -26,7 +26,7 @@
    "label": "TransferOfOwnership",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py",
-   "lineno": 42,
+   "lineno": 43,
    "bases": [
     "Cleanable"
    ],
@@ -37,11 +37,11 @@
     "preflight"
    ],
    "shape": {
-    "method_count": 53,
+    "method_count": 56,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9a85a5c8f57bcedb523703bc6b1ade379fe48437f2fc4cd18bfa50892d0a2464",
+   "span_sha256": "619fa182d002db64d8c03f87ce1a5b9ec2d15974446effa2a6160b6e24504855",
    "role": "Control-plane helper that migrates a spell lineage between conduit owners.",
    "responsibilities": [
     "preflights and executes dynamic spell ownership transfer between conduits",
@@ -56,7 +56,8 @@
     "moves each member's spell-id registry entry to the target Book before the source gives the id up (SpellIdRegistry.move in the flip and _migrate_inactive_members), adds the active member's id to the target's _spell_ids, and moves an entry back in each rollback while the target holds it (#361, 0.2.8327)",
     "reports what a failed transfer's rollback could not undo instead of dropping it (C11 of #209, 0.2.8332): _rollback runs every undo step newest first, whatever the earlier ones raised, and returns one '<step>: <ErrorType>: <message>' line per step that raised, the cluster-share restore included; the undo helpers (_rollback_inactive_members, one member at a time under both Books' locks, _rollback_creations_move, _restore_cluster_shares, _restore_contract_entry, _restore_contract_entry_with_fallback and _rollback_spellbook_move) restore what they can, then raise naming the rest",
     "after the rollback and _lift_disable(gated=True) names the index's versions the target Book still owns (_versions_left_in_target, under the target Book's lock) and, when a step failed or a version stayed behind, adds one note to the original error and logs one ERROR line through the source conduit's SafeLogger, which it borrows (_report_incomplete_rollback); records rollback_failures and left_in_target in the ownership_transfer_failed incident, critical when a version stayed behind and naming the repair - the target conduit's cleanup_spell(spell_id=...) - for a parked one (_record_incident, _parked_repair); a failure to log or to record the incident becomes a note, and the original error is always the one re-raised (C11 of #209, 0.2.8332)",
-    "skips, in the disable step's undo (_restore_disabled_validity), a lineage state the flip's unregister_index cleaned, and gives a live one its validity and change reason back (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)"
+    "skips, in the disable step's undo (_restore_disabled_validity), a lineage state the flip's unregister_index cleaned, and gives a live one its validity and change reason back (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)",
+    "pins a failed transfer's two incidents to the lineage's owner Book after the rollback (the source Book when the registry has none), with the source and target conduits, the TRANSFER_OWNERSHIP request id as change id and the error's type and text as root cause, then runs the post-open check; a failure to record the reminder, read the pin or run the check is a note on the transfer's error, never swallowed (_incident_pin, _record_revalidation_reminder, _settle_if_no_open_reason; 0.2.8335)"
    ],
    "owns_state": [
     "source_conduit",
@@ -70,7 +71,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "9a85a5c8f57bcedb523703bc6b1ade379fe48437f2fc4cd18bfa50892d0a2464"
+   "semantics_authored_against": "619fa182d002db64d8c03f87ce1a5b9ec2d15974446effa2a6160b6e24504855"
   }
  },
  "edges_out": [
@@ -118,6 +119,7 @@
   "List": "typing.List",
   "Optional": "typing.Optional",
   "Set": "typing.Set",
+  "Tuple": "typing.Tuple",
   "cast": "typing.cast",
   "ClassVar": "typing.ClassVar",
   "Permissions": "melder.aether.conduit.conduit_ward.permissions.permissions.Permissions",

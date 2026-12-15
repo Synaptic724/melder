@@ -61,9 +61,12 @@ def test_incident_manager_filter_remains_member_identity_based() -> None:
     registry = DevopsInformationRegistry("incident-test")
     manager = IncidentManager(registry)
     try:
-        incident = manager.create_incident(kind="test", severity=IncidentSeverity.error, summary="failure")
+        incident = manager.create_incident(
+            kind="test", severity=IncidentSeverity.error, summary="failure", spellbook_id="book-1",
+            spell_index_id="idx-1", root_cause_code="CODE", root_cause_details="details",
+        )
         assert manager.list_incidents(status=IncidentStatus.open) == [incident]
-        incident.resolve()
+        incident.resolve(resolved_at=1.0, resolved_by="validated")
         assert manager.list_incidents(status=IncidentStatus.resolved) == [incident]
         assert manager.list_incidents(status=cast(IncidentStatus, "resolved")) == []
         assert manager.list_incidents(status=cast(IncidentStatus, ForeignStatus.resolved)) == []

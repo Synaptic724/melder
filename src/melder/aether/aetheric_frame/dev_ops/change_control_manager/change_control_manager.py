@@ -1,7 +1,9 @@
-from threading import RLock
+from collections import deque
+from threading import Lock, RLock
 from typing import (
     Any,
     Callable,
+    Deque,
     Dict,
     Iterable,
     List,
@@ -14,6 +16,7 @@ from typing import (
 
 
 
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record import ChangeRecord
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.conflict_manager.conflict_manager import (
     ChangeControlConflictManager,
 )
@@ -76,6 +79,12 @@ class ChangeControlManager(Cleanable):
           helper managers used by change-control flows.
         - Exposes hook-registration seams for commit, abort, structural
           validation, and dirty-marking behavior.
+        - Keeps the frame's change records (patch
+          incidents_and_change_records_2026_12_15): one `ChangeRecord` per
+          root transaction that ended, written by the TransactionMediator it
+          constructs, and one per `Conduit.cleanup_spell` that reached its
+          disposal - the last `CHANGE_RECORD_LIMIT` of them, oldest dropped
+          (`record_change`, `list_change_records`). Meld never reads them.
         - Does not own SpellSystemStates lifecycle.
     Args:
         spell_system_states:
@@ -87,10 +96,21 @@ class ChangeControlManager(Cleanable):
     Ownership:
         Owns internal registries and the change-control manager instances.
 
+    Owned State:
+        - `_change_records`: the bounded queue of change records
+          (`deque(maxlen=CHANGE_RECORD_LIMIT)`), oldest first; lost with the
+          frame (no persistence).
+        - `_change_records_lock`: the queue's own leaf lock.
+
     Threading:
-        All state mutations are guarded by an internal RLock.
+        All state mutations are guarded by an internal RLock - except the
+        change-record queue, which has its own `Lock`, a leaf: nothing is
+        called while it is held, so a root end never waits on the manager's
+        other bookkeeping.
     Lifecycle:
-        cleanup() is idempotent and nulls internal references.
+        cleanup() is idempotent and nulls internal references. The queue is
+        cleared and dropped after the child managers, the mediator that writes
+        it among them.
 
     Registration:
         MELDER KERNEL - guarded. The frame's DevOps control-plane owner:
@@ -146,7 +166,12 @@ class ChangeControlManager(Cleanable):
         "_structural_validator",
         "_dirty_marker",
         "_devops_information_registry",
+        "_change_records_lock",
+        "_change_records",
     ]
+
+    # The change records kept per frame, oldest dropped (settled choice 2).
+    CHANGE_RECORD_LIMIT: ClassVar[int] = 256
 
     def __init__(
             self,
@@ -221,6 +246,9 @@ class ChangeControlManager(Cleanable):
         frame = self._spell_system_states._frame
         if frame is not None:
             devops_information_registry = frame.devops_information_registry
+        # The change-record queue exists before the mediator that writes it at every root end.
+        self._change_records_lock: Lock = Lock()
+        self._change_records: Deque[ChangeRecord] = deque(maxlen=self.CHANGE_RECORD_LIMIT)
         self._transaction_mediator: TransactionMediator = TransactionMediator(
             transaction_manager=self._transaction_manager,
             conflict_manager=self._conflict_manager,
@@ -231,6 +259,7 @@ class ChangeControlManager(Cleanable):
                 max_transaction_wait_time_in_seconds
             ),
             admit_request_fn=self.admit_request,
+            record_change_fn=self.record_change,
             load_gate=load_gate,
         )
         self._commit_validator: Optional[Callable[[ChangeControlStagedMutation], None]] = None
@@ -255,6 +284,9 @@ class ChangeControlManager(Cleanable):
         Contract:
             - Safe to call multiple times.
             - After cleanup, check_cleaned() raises on use.
+            - The change-record queue is cleared under its own lock after the
+              child managers (the mediator that writes it among them), then
+              dropped with that lock.
         Returns:
             None.
         Threading:
@@ -312,6 +344,9 @@ class ChangeControlManager(Cleanable):
             if self._orchestrator is not None:
                 self._orchestrator.cleanup()
 
+            # The change-record queue goes after the child managers, the mediator that writes it among them.
+            with self._change_records_lock:
+                self._change_records.clear()
 
             del self._pending_changes
             del self._component_of_by_conduit
@@ -331,6 +366,8 @@ class ChangeControlManager(Cleanable):
             del self._structural_validator
             del self._dirty_marker
             del self._devops_information_registry
+            del self._change_records
+            del self._change_records_lock
 
             # We do *not* own spell_system_states' lifecycle here; that will
             # be cleaned by the Aetheric Frame / DevOpsManager. We only drop
@@ -1164,6 +1201,75 @@ class ChangeControlManager(Cleanable):
             transaction_manager=self._transaction_manager,
             embargo_manager=self._embargo_manager,
         )
+
+    # ----------------------------------------------------------------------
+    # Change records
+    # ----------------------------------------------------------------------
+    def record_change(self, record: ChangeRecord) -> None:
+        """
+        Keep one change record in the frame's bounded queue.
+
+        Purpose:
+            The writer behind every change record: the TransactionMediator
+            calls it (as its `record_change_fn`) at every root transaction end,
+            and `Conduit.cleanup_spell` once per disposal it reached.
+
+        Contract:
+            - Appends the record; when the queue already holds
+              `CHANGE_RECORD_LIMIT` records the oldest is dropped (the deque's
+              `maxlen`).
+            - Takes only the queue's leaf lock and calls nothing while holding
+              it.
+
+        Args:
+            record:
+                The frozen record to keep.
+
+        Returns:
+            None.
+
+        Raises:
+            TypeError: If `record` is not a `ChangeRecord`.
+            RuntimeError: If this manager has been cleaned.
+
+        Threading:
+            Safe from any thread; appends are serialized by the queue lock, so
+            concurrent root ends each leave their record.
+        """
+        self.check_cleaned()
+        # Read as `object`: the annotation states the contract, this enforces it.
+        given: object = record
+        if not isinstance(given, ChangeRecord):
+            raise TypeError(
+                f"record_change keeps ChangeRecord values only; got {type(given).__name__}."
+            )
+        with self._change_records_lock:
+            # Re-checked under the lock: cleanup clears the queue under it after setting `_cleaned`.
+            self.check_cleaned()
+            self._change_records.append(record)
+
+    def list_change_records(self) -> Tuple[ChangeRecord, ...]:
+        """
+        Return the frame's change records, oldest first.
+
+        Contract:
+            - A detached tuple of frozen records: a later append does not
+              change a tuple already returned.
+            - At most `CHANGE_RECORD_LIMIT` records; older ones were dropped.
+
+        Returns:
+            Tuple[ChangeRecord, ...]: The kept records, oldest first.
+
+        Raises:
+            RuntimeError: If this manager has been cleaned.
+
+        Threading:
+            Reads under the queue's leaf lock.
+        """
+        self.check_cleaned()
+        with self._change_records_lock:
+            self.check_cleaned()
+            return tuple(self._change_records)
 
     # ----------------------------------------------------------------------
     # Registration / updates

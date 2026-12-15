@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/spell_system_states/conduit_resolution_state.py",
- "source_sha256": "af602f40396edc5bcdf0c813f46d3b95267911b6368e445635b4db7fdbb112a1",
+ "source_sha256": "5a3a76ca85e409eb53af099f8448d9e316e447fe54217205287982d4542308da",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state": {
@@ -50,12 +50,13 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "312ea3415bf6bde2854236f0cfdd1c93e15609a90e2f3b72dc2f9d2779e8662b",
+   "span_sha256": "e1b6d18ca78c488e63dbc429152af1305f5def233cb04e67e74c7266ce79ed6e",
    "role": "Per-conduit resolution-validity container.",
    "responsibilities": [
     "tracks per-spell and per-root resolution validity for one conduit",
     "stores conduit-scoped system diagnostics and dirty/validated markers",
-    "retires one spell id's spell-level and root-level verdict on demand (forget_spell), dirty-marked and without a RiskManager callback, so the id reads initial_validity again (0.2.8219)"
+    "retires one spell id's spell-level and root-level verdict on demand (forget_spell), dirty-marked and without a RiskManager callback, so the id reads initial_validity again (0.2.8219)",
+    "publishes a changed spell-level verdict through the RiskManager's on_resolution_validity_change and a changed root-level verdict through on_root_resolution_validity_change, after storing it and releasing its lock, with no try/except: a callback error propagates, and a bulk publish stops at the first raising entry (0.2.8335; every publisher swallowed callback errors before)"
    ],
    "owns_state": [
     "_spell_validity",
@@ -71,7 +72,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "b7dc18aaf96527ec8f2bd56607537fb00e0cd527ad96236dda3d37b919f6f933"
+   "semantics_authored_against": "e1b6d18ca78c488e63dbc429152af1305f5def233cb04e67e74c7266ce79ed6e"
   }
  },
  "edges_out": [

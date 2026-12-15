@@ -31,9 +31,14 @@ class DevOpsManager(Cleanable):
     conduit creation-gate admission.
 
     Owned subsystems:
-    - `IncidentManager`: descriptive incident recording
-    - `ChangeControlManager`: pending-change and dirty-root coordination
-    - `RiskManager`: risk posture tied back into spell-system state
+    - `IncidentManager`: descriptive incident recording - opened by melder's
+      producers (the late bind, the notch, the meld gate,
+      `validate_resolution()`, the ownership transfer) and resolved when the
+      RiskManager announces a lineage settled in a Book or gone from it
+    - `ChangeControlManager`: pending-change and dirty-root coordination, and
+      the frame's queue of change records
+    - `RiskManager`: risk posture tied back into spell-system state, and the
+      lineage-settled announcement the IncidentManager listens to
     - `CreationGateController`: conduit and lineage admission governance
     - `SpellSystemStates`: frame-local state registry surfaced through this hub
     - borrowed `DevOpsInformationRegistry`: frame-owned topology and
@@ -86,6 +91,15 @@ class DevOpsManager(Cleanable):
         requiring a caller to know that dirty roots live in change control,
         risk posture lives in the risk manager, and validity lives in the state
         registry.
+        The one link this hub makes between its managers is the incidents'
+        resolution path: the RiskManager, which knows when a lineage has
+        nothing left to check in a Book, calls the IncidentManager's
+        `on_lineage_settled` with its own lock released; the IncidentManager's
+        lock is a leaf, so the call cannot deadlock. The hub keeps no state for
+        it. Cleanup keeps its order - the IncidentManager first - and an
+        announcement landing between that cleanup and the RiskManager's (only
+        another thread can, since the frame cleans SpellSystemStates first)
+        finds the IncidentManager cleaned and returns without effect.
 
     AGENT_ACCESS: internal
 
@@ -120,6 +134,10 @@ class DevOpsManager(Cleanable):
 
         Contract:
             - All owned managers are created exactly once during init.
+            - The IncidentManager's `on_lineage_settled` is registered with
+              the RiskManager (`add_lineage_settled_listener`) right after
+              both exist and before SpellSystemStates is attached, so no
+              settled announcement precedes the wiring.
             - RiskManager is attached to SpellSystemStates via
               set_risk_manager(...).
             - spell_system_states must be provided.
@@ -167,6 +185,11 @@ class DevOpsManager(Cleanable):
             spell_system_states,
             devops_information_registry,
         )
+        # The RiskManager tells the IncidentManager when a lineage has nothing left to check in a Book, or left it
+        # or the frame (patch incidents_and_change_records_2026_12_15). Registered before SpellSystemStates can
+        # publish to the RiskManager below, so no announcement precedes the wiring; the RiskManager holds the bound
+        # method as a borrowed callback until its own cleanup.
+        self._risk_manager.add_lineage_settled_listener(self._incident_manager.on_lineage_settled)
         self._creation_gate_controller: CreationGateController = CreationGateController()
         self._conduit_lineage_gate_ops: ConduitLineageGateOps = ConduitLineageGateOps(
             self._creation_gate_controller,

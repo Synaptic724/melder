@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_architecture.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-14T21:57:55Z |
-| line_count | 1770 |
+| generated_at | 2026-12-15T23:04:03Z |
+| line_count | 1782 |
 | line_ending | lf |
-| content_sha256 | `846b66e5d871346858176a759d028ad656d77c3e69b39c18fc5ba1fdab888b96` |
+| content_sha256 | `6e7f2a9f68a87279d1e4420bd2240fbba8ae75fafba70452fedbb86b685ebf7a` |
 | sections | 35 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -61,4 +61,4 @@ which you did.
 | 1262-1288 | 3 | Diagrams > ASCII Diagram (C4) |
 | 1289-1316 | 3 | Diagrams > Mermaid Diagram (C4) |
 | 1317-1439 | 2 | Information Sources |
-| 1440-1770 | 2 | Context / Handoff Summary |
+| 1440-1782 | 2 | Context / Handoff Summary |

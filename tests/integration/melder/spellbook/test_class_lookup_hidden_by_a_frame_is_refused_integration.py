@@ -33,6 +33,11 @@ as a spell-id collision. From 0.2.8316 to 0.2.8327 (#330) such a bind was undone
 and refused, as now. The re-gate tests get their registered refused consumer through the order path of 6c - the
 consumer compiles while nothing of English is bound, then English arrives under the placement and the consumer's next
 meld is refused (`_refused_by_arrival`).
+
+Since 0.2.8335 (patch incidents_and_change_records_2026_12_15, producer P3) a dynamic meld that reruns a consumer's
+structure and finds it broken records the consumer's `spell_broken` incident, and its error opens with a line naming
+it before the report (`_incident_refusal` checks that line and returns the report); a meld that meets the pin a
+failed check left reruns nothing and raises the report alone, as before (`_refusal`).
 """
 from collections.abc import Iterator
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Protocol, Tuple
@@ -292,6 +297,36 @@ def _late_bind_refusal(action: Callable[[], Any]) -> str:
     return report
 
 
+def _incident_refusal(action: Callable[[], Any], consumer: type) -> str:
+    """
+    Run a dynamic meld that reruns the consumer's structure and must refuse it; return its report after the incident
+    line.
+
+    Since 0.2.8335 (patch incidents_and_change_records_2026_12_15, producer P3) a dynamic meld whose own structural
+    rerun finds its spell broken records the lineage's `spell_broken` incident, and its SpellbookValidationError opens
+    with a line naming it: "'<Name>' (spell_id <id>) failed its structural check at this meld; incident inc-<n> is open
+    for it on Spellbook <id> (Conduit.list_incidents())." This checks that line and returns the report after it, so a
+    cell compares with the report a late bind's refusal carries. A meld that meets the pin a failed check left reruns
+    nothing and raises the report alone: those cells keep `_refusal`.
+
+    Args:
+        action: The meld to run.
+        consumer: The class melded, named on the incident line.
+
+    Returns:
+        str: The report after the incident line; otherwise what `_refusal` returned, so a failed assertion shows it.
+    """
+    message = _refusal(action)
+    first, _, report = message.partition("\n")
+    head = (
+        f"'{consumer.__name__}' (spell_id {Bind.spell_id_inspector(consumer)}) failed its structural check at this "
+        "meld; incident inc-"
+    )
+    if not first.startswith(head) or not first.endswith(" (Conduit.list_incidents())."):
+        return message
+    return report
+
+
 def _unsupplied(root: Conduit, consumer: type) -> str:
     """
     Meld a single-socket consumer that must miss its greeter; return its UnresolvedInputError's sentence.
@@ -422,7 +457,7 @@ def _refused_by_arrival(frame: str, placement: str = "protocol_named") -> Tuple[
     root = book.conjure(name="root", dynamic=True)
     _given(_unsupplied(root, SingleClass), _nothing_provides("SingleClass"), "SingleClass before English is bound")
     english_ids = _bind_placement(root, placement)
-    _given(_refusal(lambda: root.meld(SingleClass)), _cell_report(placement, "class"),
+    _given(_incident_refusal(lambda: root.meld(SingleClass), SingleClass), _cell_report(placement, "class"),
            "SingleClass's meld once English arrived")
     return root, english_ids
 
@@ -600,7 +635,9 @@ def test_refused_consumer_is_released_by_a_notch_of_its_hidden_provider_to_anoth
                                    spellframe=Greeter, binding_name="english")
     report = _cell_report("protocol_named", "class")
     root.notch_spell(spell_index=index, spell_id=v2_id)
-    assert _refusal(lambda: root.meld(SingleClass)) == report, "a same-named version released SingleClass"
+    assert _incident_refusal(lambda: root.meld(SingleClass), SingleClass) == report, (
+        "a same-named version released SingleClass"
+    )
     root.notch_spell(spell_index=index, spell_id=french_id)
     assert _unsupplied(root, SingleClass) == _nothing_provides("SingleClass"), (
         "the notch to French did not release SingleClass into an unresolved input"
@@ -622,7 +659,9 @@ def test_consumer_compiled_before_its_class_was_bound_is_refused_once_the_class_
     _given(_unsupplied(root, SingleClass), _nothing_provides("SingleClass"), "SingleClass before English is bound")
     _bind_placement(root, placement)
     expected = _cell_report(placement, "class")
-    assert _refusal(lambda: root.meld(SingleClass)) == expected, "the waiting consumer was not refused: a key split"
+    assert _incident_refusal(lambda: root.meld(SingleClass), SingleClass) == expected, (
+        "the waiting consumer was not refused: a key split"
+    )
     assert _refusal(lambda: root.meld(SingleClass, override={"greeter": English()})) == expected
     late = _late_bind_refusal(lambda: root.bind(spell=LateSingleClass, existence="many", permissions="create"))
     assert late == _report("LateSingleClass", _hidden_message("LateSingleClass", placement))
@@ -713,9 +752,12 @@ def test_consumer_waiting_in_the_target_is_refused_once_a_transfer_brings_its_cl
     Finding a, the intended outcome (LIVE = FRESH): after the transfer of S1 cell H2 brings English, filed under
     Greeter, into the root where SingleClass waits, SingleClass is refused at its next meld with the HIDDEN_PROVIDER
     report its fresh twin got at its bind - as it is when English arrives by bind, notch or contract grant (D1 = B).
+    Since 0.2.8335 that meld reruns SingleClass's structure and records its incident (P3), so the refusal is read
+    after its incident line (`_incident_refusal`).
     """
     target = _transferred_into_a_waiting_root("transfer-arrival-refused")
-    assert _refusal(lambda: target.meld(SingleClass)) == _cell_report("protocol_named", "class"), (
+    refused = _incident_refusal(lambda: target.meld(SingleClass), SingleClass)
+    assert refused == _cell_report("protocol_named", "class"), (
         "the waiting consumer melds as an unresolved input while its fresh twin is refused: a key split"
     )
 
@@ -813,7 +855,7 @@ def _refused_borrower(frame: str, *, index_link: bool) -> Tuple[Conduit, Conduit
         else:
             _given(borrower.add_spell_to_contract(spell_id=english_id, conduit=owner, permissions="create"), True,
                    "the version grant")
-    _given(_refusal(lambda: borrower.meld(SingleClass)), _cell_report("protocol_named", "class"),
+    _given(_incident_refusal(lambda: borrower.meld(SingleClass), SingleClass), _cell_report("protocol_named", "class"),
            "the borrower's SingleClass refused after the grant")
     return owner, borrower, english_id, index
 

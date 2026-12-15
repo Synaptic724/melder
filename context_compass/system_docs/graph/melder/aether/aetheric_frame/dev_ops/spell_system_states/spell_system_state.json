@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py",
- "source_sha256": "88bb5affe340e80164112f6b362e638221a80cfef8199baac16d2d79301f4598",
+ "source_sha256": "28f3243bf538270aa0cb006db60a36f26cb7d8c8186178956d891d2093314e88",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state": {
@@ -53,12 +53,13 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "194c6bdbe17b80437496dccbae8cdc7668e79c63c9bf20060dc66eb795e96eab",
+   "span_sha256": "78e95ea1b5ffc8558c434a3e0c4a3752f8daf79af4a5085b4ee92fc78763612f",
    "role": "System-level state for a single spell lineage.",
    "responsibilities": [
     "stores direct topology, structural validity, flags, and latest change reason for one lineage",
     "tracks last successful validation time and transitive dirt state",
-    "updates flags without touching validity or publishing (update_flags), and on the registry's request publishes its unchanged validity to RiskManager again (_republish_validity, 0.2.8247)"
+    "updates flags without touching validity or publishing (update_flags), and on the registry's request publishes its unchanged validity to RiskManager again (_republish_validity, 0.2.8247)",
+    "publishes its structural validity to the RiskManager after the transition is stored and its lock released, with no try/except: a callback error propagates to the caller with the transition applied (set_validity, clear_dirty, _republish_validity; 0.2.8335)"
    ],
    "owns_state": [
     "_spell_index_id",
@@ -74,7 +75,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "d63f7d027663b74b6c47357bb89a49adbb99fc7916c43da0b7db6e53d220817f"
+   "semantics_authored_against": "78e95ea1b5ffc8558c434a3e0c4a3752f8daf79af4a5085b4ee92fc78763612f"
   }
  },
  "edges_out": [

@@ -1,0 +1,11 @@
+python 3.14.7 | GIL enabled: False
+AMBIGUOUS: Phase-4 result kept after conjure: False
+AMBIGUOUS: meld TimedGreeter raised SpellbookValidationError:
+Spellbook validation failed. Broken spells: TimedGreeter.
+TimedGreeter:
+  - No validation error was recorded for this spell; its validity is invalid, gated or disabled.
+SELF: Phase-4 result kept after conjure: False
+SELF: meld SelfMade raised SpellbookValidationError:
+Spellbook validation failed. Broken spells: SelfMade.
+SelfMade:
+  - No validation error was recorded for this spell; its validity is invalid, gated or disabled.

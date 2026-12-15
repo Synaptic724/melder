@@ -1,9 +1,11 @@
+import ast
 import contextlib
+import inspect
 import time
 import types
 import threading
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, MutableMapping, Optional, cast
+from typing import TYPE_CHECKING, Any, List, MutableMapping, Optional, Tuple, cast
 
 if TYPE_CHECKING:
     from melder.aether.spellbook.bind.bind import BindLifecycleHooks
@@ -20,6 +22,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity imp
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.spellbook.bind.spell_index import SpellIndex
+from melder.aether.spellbook.bind_window import BindWindow
 from melder.aether.spellbook.configuration.system_state import SystemState
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
@@ -1781,37 +1784,120 @@ def test_end_transaction_commit_path_and_context_manager() -> None:
     ]
 
 
-def test_bind_state_helpers_and_staged_binding_key_updates(monkeypatch):
+def _bind_session_request_id(sb: Spellbook) -> str:
+    """
+    Purpose:
+        Return the request id of this thread's bind session for `sb` - its window's id.
+
+    Args:
+        sb (Spellbook): The Book whose bind window is open on this thread.
+
+    Returns:
+        str: The root bind session's request id.
+    """
+    session = sb._get_required_transaction_mediator().get_session_for_identity(
+        identity=sb._transaction_identity,
+        transaction_type=spellbook_module.ChangeTransactionType.BIND,
+    )
+    assert session is not None, "no bind session is open on this thread"
+    return session.request.request_id
+
+
+def test_bind_window_record_is_created_joined_staged_and_popped_per_request_id(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Purpose:
+        The window record's lifecycle on the frame's real mediator (C16 of GitHub #209, 0.2.8335): the root start of
+        a bind window creates one record under the session's request id, a nested start joins it, staging and the
+        staged-key push use the current window's record, and the outermost end pops and cleans it.
+
+    Contract:
+        - One record, under the session's request id, from the root start; a nested start adds none.
+        - Each staged spell lands in that record in bind order; the session receives the record's binding keys,
+          de-duplicated in order.
+        - The inner end leaves the record; the outermost end pops it and cleans it.
+        - Replaces the 0.2.8334 test of the Book-level lists (`_prepare_bind_transaction_state` /
+          `_clear_bind_transaction_state`), which are gone.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Records the staged-key push in place of the mediator's update.
+
+    Returns:
+        None.
+    """
+    sb = Spellbook()
+    sb._logger = DummySafeLogger()
+    real_mediator = sb._get_required_transaction_mediator()
+    pushed: List[List[Tuple[str, str]]] = []
+    mediator = types.SimpleNamespace(
+        start_transaction=real_mediator.start_transaction,
+        get_session_for_identity=real_mediator.get_session_for_identity,
+        get_active_session=real_mediator.get_active_session,
+        end_transaction_for_identity=real_mediator.end_transaction_for_identity,
+        update_transaction_for_identity=lambda **kwargs: pushed.append(list(kwargs["binding_keys"])),
+    )
+    monkeypatch.setattr(sb, "_get_required_transaction_mediator", lambda: mediator)
+
+    sb.begin_transaction("bind")
+    window_id = _bind_session_request_id(sb)
+    assert list(sb._bind_windows) == [window_id]
+    window = sb._bind_windows[window_id]
+    sb.begin_transaction("bind")
+    assert sb._bind_windows == {window_id: window}
+
+    spell_a = types.SimpleNamespace(spell_id="sid-a", key=("frame-a", "binding-a"))
+    spell_dup = types.SimpleNamespace(spell_id="sid-dup", key=("frame-a", "binding-a"))
+    spell_b = types.SimpleNamespace(spell_id="sid-b", key=("frame-b", "binding-b"))
+    for spell in (spell_a, spell_dup, spell_b):
+        sb._stage_spell_for_structural_phases(spell)
+
+    assert window.staged_spells == (spell_a, spell_dup, spell_b)
+    assert pushed[-1] == [("frame-a", "binding-a"), ("frame-b", "binding-b")]
+
+    sb.end_transaction("bind")
+    assert sb._bind_windows == {window_id: window}
+    sb.end_transaction("bind")
+    assert sb._bind_windows == {}
+    assert window.cleaned is True
+
+
+def test_a_missing_bind_window_record_raises_runtime_error_naming_its_request_id() -> None:
+    """
+    Purpose:
+        Every root bind session of a Book starts through `begin_transaction`'s bind branch, so a bind call or a
+        window end that finds no record is a Melder defect and raises RuntimeError instead of losing the window's
+        state.
+
+    Contract:
+        - With no bind session on the thread, `_current_bind_window` raises RuntimeError.
+        - With a session whose record is gone, `_current_bind_window` and staging raise RuntimeError naming the
+          session's request id, and the window's end raises it from the window's last step after the session ended.
+        - Fails at 0.2.8334, which kept no records.
+
+    Returns:
+        None.
+    """
     sb = Spellbook()
     sb._logger = DummySafeLogger()
 
-    sb._prepare_bind_transaction_state()
-    sb._pending_binding_frame_keys = {"frame-a"}
-    sb._pending_structural_spells = ["spell-a"]
-    sb._clear_bind_transaction_state()
+    with pytest.raises(RuntimeError, match="no bind session"):
+        sb._current_bind_window()
 
-    assert sb._pending_binding_frame_keys == set()
-    assert sb._pending_structural_spells == []
+    sb.begin_transaction("bind")
+    window_id = _bind_session_request_id(sb)
+    sb._bind_windows.pop(window_id).cleanup()
 
-    updated = []
-    session = types.SimpleNamespace(staged=types.SimpleNamespace(contract_keys=[]))
-    mediator = types.SimpleNamespace(
-        get_session_for_identity=lambda **kwargs: session,
-        update_transaction_for_identity=lambda **kwargs: updated.append(
-            kwargs["binding_keys"]
-        ),
-    )
-    monkeypatch.setattr(sb, "_get_required_transaction_mediator", lambda: mediator)
-    spell_a = types.SimpleNamespace(key=("frame-a", "binding-a"))
-    spell_dup = types.SimpleNamespace(key=("frame-a", "binding-a"))
-    spell_b = types.SimpleNamespace(key=("frame-b", "binding-b"))
-    sb._pending_structural_spells = [spell_a, spell_dup, spell_b]
-
-    sb._try_update_staged_binding_keys()
-
-    assert updated == [
-        [("frame-a", "binding-a"), ("frame-b", "binding-b")]
-    ]
+    with pytest.raises(RuntimeError, match=window_id):
+        sb._current_bind_window()
+    with pytest.raises(RuntimeError, match=window_id):
+        sb._stage_spell_for_structural_phases(types.SimpleNamespace(key=("frame-a", "binding-a")))
+    with pytest.raises(RuntimeError, match=window_id):
+        sb.end_transaction("bind")
+    assert sb._get_required_transaction_mediator().get_session_for_identity(
+        identity=sb._transaction_identity,
+        transaction_type=spellbook_module.ChangeTransactionType.BIND,
+    ) is None
 
 
 def test_bind_configuration_to_aether_and_frame_posture_reraise_failures(monkeypatch):
@@ -1972,6 +2058,37 @@ def test_risk_manager_bridge_helpers_cover_success_none_and_error_paths(monkeypa
         spellbook_module.Spellbook._get_risk_manager.__get__(sb, Spellbook),
     )
     assert sb._get_risk_manager() is None
+
+
+def test_only_construction_and_the_setter_assign_the_books_validation_flag() -> None:
+    """
+    Purpose:
+        Invariant 1 of patch incidents_and_change_records_2026_12_15 on the Book's side: after construction the
+        RiskManager is the flag's only writer, through `_set_spellbook_validation_required`, so nothing else in the
+        Spellbook module assigns `_spellbook_validation_required`.
+
+    Contract:
+        - The functions that assign the attribute are exactly `__init__` (the construction value) and the setter.
+        - Fails at 0.2.8334, whose late bind (`bind`) wrote the flag directly beside the window's pin.
+
+    Returns:
+        None.
+    """
+    writers: List[str] = []
+    for node in ast.walk(ast.parse(inspect.getsource(spellbook_module))):
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        for inner in ast.walk(node):
+            targets: List[ast.expr] = []
+            if isinstance(inner, ast.Assign):
+                targets = list(inner.targets)
+            elif isinstance(inner, (ast.AnnAssign, ast.AugAssign)):
+                targets = [inner.target]
+            if any(isinstance(target, ast.Attribute) and target.attr == "_spellbook_validation_required"
+                   for target in targets):
+                writers.append(node.name)
+
+    assert sorted(writers) == ["__init__", "_set_spellbook_validation_required"]
 
 
 def test_add_contracted_spell_updates_maps_and_notifies_when_conjured() -> None:
@@ -2771,7 +2888,7 @@ def test_define_conduit_stamps_owner_and_primes_existing():
     assert spell_normal.resolution_complete is False
 
 
-def test_bind_after_conjure_preserves_ownership_and_registrations(monkeypatch):
+def test_bind_after_conjure_preserves_ownership_and_registrations(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     Purpose:
         Verify late binds wire ownership and registrations with eager
@@ -2780,7 +2897,9 @@ def test_bind_after_conjure_preserves_ownership_and_registrations(monkeypatch):
         When a conduit already exists, `bind()` stamps
         `resolution_required=False` (compilation is always full/eager) while
         preserving ownership, creations registration, lineage registration,
-        and risk-manager registration.
+        and risk-manager registration. The bind window is stubbed out, so a
+        BindWindow record stands in for the window's own (0.2.8335): the late
+        bind records its spell id there and stages the spell on it.
     Args:
         monkeypatch: Pytest fixture for patching Aether helpers.
     Returns:
@@ -2799,6 +2918,8 @@ def test_bind_after_conjure_preserves_ownership_and_registrations(monkeypatch):
     sb._binding_transaction_is_active = lambda: True
     sb._ensure_binding_transaction_active = lambda action: None
     sb.transaction = lambda *args, **kwargs: contextlib.nullcontext()
+    window = BindWindow("tx-late-bind-jit")
+    sb._current_bind_window = lambda: window
     sb._assert_lookup_key_available = lambda **kwargs: None
     sb._add_hooks_to_spell = lambda spell, **kwargs: None
 
@@ -2849,15 +2970,19 @@ def test_bind_after_conjure_preserves_ownership_and_registrations(monkeypatch):
     assert lineage_calls[0][2] is True  # bind passes the bound version's Spell.resolvable
     assert risk_calls == [("jit-cid", new_spell)]
     assert register_single_calls == [("jit-cid", idx, frame_name)]
+    assert window.late_bind_spell_ids == ("jit-sid",)
+    assert window.staged_spells == (new_spell,)
 
 
-def test_bind_after_conjure_stamps_resolution_required_false(monkeypatch):
+def test_bind_after_conjure_stamps_resolution_required_false(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     Purpose:
         Verify late binds always clear any pre-set deferred-resolution flag.
     Contract:
         `bind()` stamps `resolution_required=False` for newly bound spells
-        after conjure, even when the spell arrives with the flag set.
+        after conjure, even when the spell arrives with the flag set. The bind
+        window is stubbed out, so a BindWindow record stands in for the
+        window's own (0.2.8335).
     Args:
         monkeypatch: Pytest fixture for patching Aether helpers.
     Returns:
@@ -2876,6 +3001,8 @@ def test_bind_after_conjure_stamps_resolution_required_false(monkeypatch):
     sb._binding_transaction_is_active = lambda: True
     sb._ensure_binding_transaction_active = lambda action: None
     sb.transaction = lambda *args, **kwargs: contextlib.nullcontext()
+    window = BindWindow("tx-late-bind-aot")
+    sb._current_bind_window = lambda: window
     sb._assert_lookup_key_available = lambda **kwargs: None
     sb._add_hooks_to_spell = lambda spell, **kwargs: None
     sb._spell_system_states = types.SimpleNamespace(
@@ -4064,12 +4191,17 @@ def test_get_conjure_hook_map_handles_exception():
     assert SpellbookCreationSystem.get_conjure_hook_map(sb) is None
 
 
-def test_initialize_logging_fallback_on_provider_failure(monkeypatch):
+def test_initialize_logging_fallback_on_provider_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     Purpose:
         Ensure initialization falls back when provider resolution fails.
     Contract:
         Spellbook uses DummySafeLogger even if provider resolution raises.
+        The frame is created before the provider is made to fail: since
+        0.2.8335 the frame's RiskManager resolves a channel logger of its
+        own, and the patch replaces the shared InitHelpers method, so it is
+        put in place only once the frame exists and reaches the Spellbook's
+        own resolution alone.
     Args:
         monkeypatch: Pytest fixture for patching dependencies.
     Returns:
@@ -4077,6 +4209,7 @@ def test_initialize_logging_fallback_on_provider_failure(monkeypatch):
     Raises:
         AssertionError: If fallback logger is not set.
     """
+    Spellbook._aether._ensure_frame("default")
     monkeypatch.setattr(
         "melder.aether.spellbook.spellbook.InitHelpers.resolve_channel_logger",
         lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("boom")),

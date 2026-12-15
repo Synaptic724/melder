@@ -19,6 +19,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity imp
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.conduit.meld.contracts.spell_map import SpellMap
+from melder.aether.spellbook.bind.bind import Bind
 from melder.aether.spellbook.bind.spell_index import SpellIndex
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
@@ -614,7 +615,8 @@ def test_c4_a_class_annotation_of_a_framed_index_is_refused_until_a_notch_to_ano
     refused at its meld; the next notch to Dep2 releases it again and the notch back refuses it again. The frame lookup
     `SpellMap(spellframe="Dep")` follows the index d1 -> d2 -> d1 -> d2 -> d1 throughout. Until 2026-11-07 `dep: Dep`
     reached Dep by its type name and failed only after the notch to Dep2; from 2026-11-07 it was an unresolved input
-    before, after and back.
+    before, after and back. Since 0.2.8335 a meld after a notch back reruns PClass's structure and records its
+    `spell_broken` incident, so its error's first line names the incident before the same report.
     """
     report = (
         "Spellbook validation failed. Broken spells: PClass.\nPClass:\n"
@@ -639,15 +641,35 @@ def test_c4_a_class_annotation_of_a_framed_index_is_refused_until_a_notch_to_ano
         first_line, _, at_bind_report = str(at_bind.value).partition("\n")
         assert "is bound but broken" in first_line, first_line
         assert at_bind_report == report
+        pclass_id = Bind.spell_id_inspector(PClass)
 
-        def assert_class_consumer_refused() -> None:
-            """PClass's meld raises the HIDDEN_PROVIDER report while a Dep is active in the framed index."""
+        def assert_class_consumer_refused(*, rerun: bool) -> None:
+            """
+            PClass's meld raises the HIDDEN_PROVIDER report while a Dep is active in the framed index.
+
+            Since 0.2.8335 (patch incidents_and_change_records_2026_12_15, producer P3) a meld that reruns PClass's
+            structure - a notch re-gated it - and finds it broken opens or refreshes PClass's `spell_broken` incident,
+            and its error's first line names that incident before the report; a meld that meets the pin a failed check
+            left reruns nothing and raises the report alone.
+
+            Args:
+                rerun: True when a notch re-gated PClass since its last check, so this meld reruns its structure.
+            """
             with pytest.raises(SpellbookValidationError) as caught:
                 root.meld(spell=PClass)
-            assert str(caught.value) == report
+            message = str(caught.value)
+            if rerun:
+                incident_line, _, message = message.partition("\n")
+                assert incident_line.startswith(
+                    f"'PClass' (spell_id {pclass_id}) failed its structural check at this meld; incident inc-"
+                ), incident_line
+                assert incident_line.endswith(
+                    f" is open for it on Spellbook {book._id} (Conduit.list_incidents())."
+                ), incident_line
+            assert message == report
 
-        # the refused late bind stays bound and broken (#362): its meld raises the report
-        assert_class_consumer_refused()
+        # the refused late bind stays bound and broken (#362): its meld meets the pin and raises the report
+        assert_class_consumer_refused(rerun=False)
         assert root.meld(spell=PFrame).dep.tag() == "d1"
 
         _notch_dep(book, root, index, by_class=True)
@@ -664,7 +686,7 @@ def test_c4_a_class_annotation_of_a_framed_index_is_refused_until_a_notch_to_ano
         assert root.meld(spell=PFrame).dep.tag() == "d2"
 
         root.notch_spell(spell_index=index, spell_id=first_id)
-        assert_class_consumer_refused()
+        assert_class_consumer_refused(rerun=True)
         assert root.meld(spell=PFrame).dep.tag() == "d1"
 
         # re-gate path 6b: the notch to Dep2 releases the refused PClass again, and the notch back refuses it again
@@ -673,7 +695,7 @@ def test_c4_a_class_annotation_of_a_framed_index_is_refused_until_a_notch_to_ano
             root.meld(spell=PClass)
         assert root.meld(spell=PFrame).dep.tag() == "d2"
         root.notch_spell(spell_index=index, spell_id=first_id)
-        assert_class_consumer_refused()
+        assert_class_consumer_refused(rerun=True)
         assert root.meld(spell=PFrame).dep.tag() == "d1"
     finally:
         root.cleanup()

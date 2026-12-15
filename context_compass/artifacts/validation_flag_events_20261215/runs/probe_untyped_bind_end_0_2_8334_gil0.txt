@@ -1,0 +1,15 @@
+python 3.14.7 | GIL enabled: False
+end_transaction()
+    end returned
+    bind session still on this thread: False
+    Book window list: ['alpha']
+    late-bind marks: ['alpha']
+    Book flag: True | Alpha lineage: gated | Phase-4 result: False
+    meld Alpha on another thread: MeldExecutionError (is being late-bound by another thread)
+end_transaction("bind")
+    end returned
+    bind session still on this thread: False
+    Book window list: []
+    late-bind marks: []
+    Book flag: True | Alpha lineage: valid | Phase-4 result: True
+    meld Alpha on another thread: built

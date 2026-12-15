@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-14T21:39:03Z
+- Updated: 2026-12-15T23:02:21Z
 
 ## Scope and Intent
 This document describes the tests architecture (C4) for `tests/` and how it
@@ -916,9 +916,9 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   verified_at: 2026-11-08T14:40:42Z
 - path: `tests/unit/melder/aether/dev_ops/incident_manager/test_incident_enums_strenum_657.py`
   start_line: 1
-  end_line: 72
-  loc: 72
-  verified_at: 2026-11-08T14:40:42Z
+  end_line: 75
+  loc: 75
+  verified_at: 2026-12-15T23:02:21Z
 - path: `tests/unit/melder/aether/dev_ops/spell_system_states/test_change_reason_strenum_657.py`
   start_line: 1
   end_line: 74
@@ -1438,6 +1438,18 @@ graph TD
 - `src/melder/nexus/rift/rift_gate/rift_gate.py`
 
 ## Context / Handoff Summary
+2026-12-15 incidents, owed checks and change records; one record per bind window (0.2.8335, GitHub #372; C16 of
+#209; patch incidents_and_change_records_2026_12_15): twenty-three new test modules - fourteen unit, eight component,
+one integration - and thirty changed ones, mapped in `tests_components`. No tier, conftest, marker or shared support
+module changes. Two shapes recur in the new modules and are worth knowing before extending them: the C16
+interleavings in the Spellbook component cluster hold one bind window inside its post-commit compile on a second
+thread with `threading.Event`s at a named method (`_run_post_conjure_structural_phases`) and join every thread within
+a 30-second bound against a hang, and the meld's and the conduit's incident unit modules stand in for the managers with
+recording doubles that keep each call's arguments, in order. The string-enum
+record of `test_incident_enums_strenum_657.py` is remeasured (75 lines; it read 72) after its calls moved to the new
+incident API. The inventory, recounted from disk with the new modules: unit 583 `.py`, 580 of them `test_*.py`;
+component 204, 202; integration 200, 193 - the three tiers' 975 test modules. No test was run by this pass.
+
 2026-12-14 a notch's commit compiles nothing (0.2.8334, C15 of GitHub #209; patch
 notch_commits_then_checks_2026_12_13): the #657 string-enum invariant dates its direct mediator commits - canonical
 BIND's structural failure pinned until 0.2.8328, and since 0.2.8334 no spelling of BIND or NOTCH running the phases -

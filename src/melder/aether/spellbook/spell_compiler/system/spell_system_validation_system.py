@@ -61,6 +61,10 @@ class SpellSystemValidationSystem(Cleanable):
         - When conduit_id is provided, per-conduit resolution validity is set
           to VALID when no error diagnostics exist, and to INVALID when any
           error diagnostics are present.
+        - That recording is not best-effort (0.2.8335): an error from the
+          registry or from a verdict publisher propagates out of `validate`,
+          because a verdict lost here leaves the RiskManager's reasons and the
+          meld gate reading a stale verdict.
         - Global structural validity is not modified by this class.
 
     Threading:
@@ -144,7 +148,12 @@ class SpellSystemValidationSystem(Cleanable):
             SpellSystemValidationState: Aggregated diagnostics and validity.
         Raises:
             ValueError: If required inputs are None.
-            Exception: Propagates cancellation exceptions or strategy errors.
+            RuntimeError: When conduit_id is provided and the recording meets a
+                cleaned registry or conduit resolution state
+                (`_record_conduit_resolution_state`).
+            Exception: Propagates cancellation exceptions, strategy errors, and
+                whatever a verdict publisher's RiskManager callback raises
+                while the verdicts are recorded.
         """
         self.check_cleaned()
         if index is None:
@@ -233,6 +242,33 @@ class SpellSystemValidationSystem(Cleanable):
         When errors exist, all spells/roots are marked invalid for this conduit.
         On success, all spells/roots are marked valid and the conduit state is
         marked clean with a validation timestamp.
+
+        Contract:
+            - Returns at once, recording nothing, when conduit_id is None.
+            - Runs four calls in order: the spell-level verdict of every node
+              of the index, the root-level verdict of every blueprint key, the
+              diagnostics, and - only after a pass with no error - the conduit's
+              dirty clear.
+            - The first call that raises ends the recording and its error
+              propagates; nothing after it runs, and the verdicts published
+              before it stay (0.2.8335; the recording was best-effort before).
+
+        Args:
+            spell_system_states: Registry that owns the per-conduit states.
+            conduit_id: The conduit whose verdicts are recorded, or None.
+            index: The validated index; its nodes are the spell-level ids.
+            blueprints: The root blueprints; their keys are the root-level ids.
+            diagnostics: The pass's diagnostics, recorded on the conduit state.
+            has_error: Whether any diagnostic is an error.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the registry or the conduit resolution state has
+                been cleaned.
+            Exception: Whatever a verdict publisher's RiskManager callback
+                raises.
         """
         if conduit_id is None:
             return
@@ -247,22 +283,21 @@ class SpellSystemValidationSystem(Cleanable):
         spell_ids = list(index.nodes.keys())
         root_ids = list(blueprints.keys())
 
-        try:
-            spell_system_states.bulk_set_conduit_spell_validity(
-                conduit_id,
-                {spell_id: validity for spell_id in spell_ids},
-                change_reason=change_reason,
-            )
-            spell_system_states.bulk_set_conduit_root_validity(
-                conduit_id,
-                {root_id: validity for root_id in root_ids},
-                change_reason=change_reason,
-            )
-            spell_system_states.record_conduit_diagnostics(conduit_id, diagnostics)
-            if not has_error:
-                import time
-                spell_system_states.clear_conduit_dirty(conduit_id, time.time())
-        except Exception:
-            # Resolution state is best-effort; diagnostics still returned to caller.
-            return
+        # The recording propagates its errors (0.2.8335): a verdict lost here would leave the
+        # RiskManager's reasons and the meld gate reading a stale verdict, while the caller is
+        # told the verdicts were recorded.
+        spell_system_states.bulk_set_conduit_spell_validity(
+            conduit_id,
+            {spell_id: validity for spell_id in spell_ids},
+            change_reason=change_reason,
+        )
+        spell_system_states.bulk_set_conduit_root_validity(
+            conduit_id,
+            {root_id: validity for root_id in root_ids},
+            change_reason=change_reason,
+        )
+        spell_system_states.record_conduit_diagnostics(conduit_id, diagnostics)
+        if not has_error:
+            import time
+            spell_system_states.clear_conduit_dirty(conduit_id, time.time())
 

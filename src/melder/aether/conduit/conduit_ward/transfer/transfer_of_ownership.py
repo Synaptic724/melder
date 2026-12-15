@@ -8,6 +8,7 @@ from typing import (
     List,
     Optional,
     Set,
+    Tuple,
     cast,
     ClassVar,
 )
@@ -2515,11 +2516,25 @@ class TransferOfOwnership(Cleanable):
               the repair for the parked ones. Undo failures with nothing left behind
               keep severity error with the same summary ending. A completed rollback
               records severity error and the error's text, as before.
+            - Since 0.2.8335 (patch incidents_and_change_records_2026_12_15,
+              lifecycle P6) both incidents - the failure and the revalidation
+              reminder - keep their kinds, severities, summaries and details, and
+              carry: the Book that owns the lineage after the rollback, as
+              `SpellSystemStates.owner_spellbook_id` reports it (the source
+              conduit's Book when the registry has none); the lineage; the
+              source and target conduits; the TRANSFER_OWNERSHIP request id as
+              their change id (`execute` runs inside that transaction; None when
+              the transfer is driven outside one); and the error's type name
+              and text as their root cause. Then the post-open check: when the
+              lineage has no open reason left in that Book, the IncidentManager
+              is told it settled, so every open incident keeps an open reason.
             - Best-effort, as before: a failing incident manager does not replace
               the transfer's error. Since 0.2.8332 its failure to record the
               `ownership_transfer_failed` incident is added to that error as a note
               ("The ownership_transfer_failed incident could not be recorded: ...")
-              rather than dropped. The revalidation reminder below is unchanged.
+              rather than dropped; since 0.2.8335 so is the reminder's, a failure to
+              read the Book or change (nothing is then recorded), and a failure of
+              the post-open check - each one note, none raised.
 
         Args:
             summary: Preflight/transfer summary payload describing the affected
@@ -2531,6 +2546,18 @@ class TransferOfOwnership(Cleanable):
         self.check_cleaned()
         failures = list(rollback_failures or [])
         left = list(left_in_target or [])
+        lineage_id = summary["spell_index"].id
+        try:
+            spellbook_id, change_id = self._incident_pin(lineage_id)
+        except Exception as pin_error:  # best-effort: the transfer's original error must stay the one raised
+            exc.add_note(
+                "The transfer's incidents could not be recorded: their Book and change could not be read: "
+                f"{type(pin_error).__name__}: {pin_error}"
+            )
+            return
+        conduit_ids = (summary["source"], summary["target"])
+        root_cause_code = type(exc).__name__
+        root_cause_details = str(exc)
         try:
             details: Dict[str, Any] = {
                 "source_conduit_id": summary["source"],
@@ -2556,9 +2583,14 @@ class TransferOfOwnership(Cleanable):
                 kind="ownership_transfer_failed",
                 severity=IncidentSeverity.critical if left else IncidentSeverity.error,
                 summary=incident_summary,
-                spell_index_id=summary["spell_index"].id,
+                spellbook_id=spellbook_id,
+                spell_index_id=lineage_id,
+                root_cause_code=root_cause_code,
+                root_cause_details=root_cause_details,
                 root_ids=[summary["spell_id"]],
                 details=details,
+                conduit_ids=conduit_ids,
+                change_id=change_id,
             )
         except Exception as incident_error:  # best-effort: the transfer's original error must stay the one raised
             exc.add_note(
@@ -2566,6 +2598,59 @@ class TransferOfOwnership(Cleanable):
                 f"{type(incident_error).__name__}: {incident_error}"
             )
 
+        self._record_revalidation_reminder(
+            summary,
+            exc,
+            spellbook_id=spellbook_id,
+            root_cause_code=root_cause_code,
+            root_cause_details=root_cause_details,
+            change_id=change_id,
+        )
+
+        # The post-open check (lifecycle P, step 3): a lineage already settled in its Book resolves what was opened.
+        try:
+            self._settle_if_no_open_reason(spellbook_id, lineage_id)
+        except Exception as check_error:  # best-effort: the transfer's original error must stay the one raised
+            exc.add_note(
+                "The transfer's incidents could not be checked against the lineage's open reasons: "
+                f"{type(check_error).__name__}: {check_error}"
+            )
+
+    def _record_revalidation_reminder(
+        self,
+        summary: Dict[str, Any],
+        exc: Exception,
+        *,
+        spellbook_id: str,
+        root_cause_code: str,
+        root_cause_details: str,
+        change_id: Optional[str],
+    ) -> None:
+        """
+        Internal
+
+        Record the `ownership_transfer_needs_revalidation` reminder of a failed transfer, when no conduit has a
+        revalidator wired (the second of `_record_incident`'s two incidents).
+
+        Contract:
+            - Records nothing while any conduit has a revalidator registered.
+            - The reminder keeps its kind, severity, summary and details, and carries the same Book, lineage,
+              conduits, change id and root cause as the failure incident (0.2.8335, lifecycle P6).
+            - Best-effort: a failure to record it is added to the transfer's error as a note ("The
+              ownership_transfer_needs_revalidation incident could not be recorded: ..."), never raised. Until
+              0.2.8335 it was swallowed.
+
+        Args:
+            summary: The transfer's preflight summary (spell_id, spell_index, source, target, op_id).
+            exc: The transfer's original error, which takes the note.
+            spellbook_id: The Book the incidents are pinned to (`_incident_pin`).
+            root_cause_code: The error's type name.
+            root_cause_details: The error's text.
+            change_id: The TRANSFER_OWNERSHIP request id, or None (`_incident_pin`).
+
+        Returns:
+            None.
+        """
         # If no revalidator is wired for any conduit, emit a reminder incident.
         try:
             if not self._change_control_manager.has_registered_revalidators():
@@ -2573,13 +2658,84 @@ class TransferOfOwnership(Cleanable):
                     kind="ownership_transfer_needs_revalidation",
                     severity=IncidentSeverity.warning,
                     summary="Ownership transfer completed but no revalidator is registered.",
+                    spellbook_id=spellbook_id,
                     spell_index_id=summary["spell_index"].id,
+                    root_cause_code=root_cause_code,
+                    root_cause_details=root_cause_details,
                     root_ids=[summary["spell_id"]],
                     details={
                         "source_conduit_id": summary["source"],
                         "target_conduit_id": summary["target"],
                         "op_id": summary.get("op_id"),
                     },
+                    conduit_ids=(summary["source"], summary["target"]),
+                    change_id=change_id,
                 )
-        except Exception:
-            pass
+        except Exception as incident_error:  # best-effort: the transfer's original error must stay the one raised
+            # Until 0.2.8335 this failure was swallowed; it is now a note, as the failure incident's is.
+            exc.add_note(
+                "The ownership_transfer_needs_revalidation incident could not be recorded: "
+                f"{type(incident_error).__name__}: {incident_error}"
+            )
+
+    def _incident_pin(self, lineage_id: str) -> Tuple[str, Optional[str]]:
+        """
+        Internal
+
+        Name the Book a failed transfer's incidents are pinned to, and the change that surfaced them (lifecycle P6).
+
+        Contract:
+            - The Book: the lineage's owner as `SpellSystemStates.owner_spellbook_id` reports it after the rollback;
+              the source conduit's Book when the registry has none.
+            - The change: the active root request on this thread - the TRANSFER_OWNERSHIP transaction
+              `Conduit.transfer_spell_ownership` runs `execute` inside - or None when the transfer is driven outside
+              a transaction.
+            - Reads only.
+
+        Args:
+            lineage_id: The transferred SpellIndex's id.
+
+        Returns:
+            Tuple[str, Optional[str]]: The Book id and the change id.
+
+        Raises:
+            Exception: Whatever reading the registry or the mediator raises (one torn down meanwhile);
+                `_record_incident` turns it into a note.
+        """
+        owner_spellbook_id = self._source_spellbook._spell_system_states.owner_spellbook_id(lineage_id)
+        spellbook_id = owner_spellbook_id if owner_spellbook_id is not None else self._source_spellbook._id
+        request = self._change_control_manager.transaction_mediator().get_active_request()
+        return spellbook_id, (request.request_id if request is not None else None)
+
+    def _settle_if_no_open_reason(self, spellbook_id: str, lineage_id: str) -> None:
+        """
+        Internal
+
+        The post-open check of the transfer's incidents (lifecycle P, step 3).
+
+        Purpose:
+            Keep Invariant 2 - every open incident has an open reason in its Book: when the lineage has no open reason
+            left in the Book, the IncidentManager is told it settled there, so a settlement the RiskManager announced
+            before the open is applied now.
+
+        Contract:
+            - Asks `RiskManager.lineage_has_open_reason(spellbook_id, lineage_id)`; when False, calls the
+              IncidentManager's `on_lineage_settled(spellbook_id, lineage_id, LINEAGE_SETTLED_VALIDATED)`, the
+              RiskManager's own outcome.
+            - Reads the RiskManager through the frame's DevOpsManager, as the Spellbook does.
+
+        Args:
+            spellbook_id: The Book the incidents are pinned to.
+            lineage_id: The transferred SpellIndex's id.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: Whatever the RiskManager or the IncidentManager raises; `_record_incident` turns it into a note.
+        """
+        risk_manager = self._aether._get_devops_manager(self._frame_name).risk_manager
+        if not risk_manager.lineage_has_open_reason(spellbook_id, lineage_id):
+            self._incident_manager.on_lineage_settled(
+                spellbook_id, lineage_id, risk_manager.LINEAGE_SETTLED_VALIDATED,
+            )

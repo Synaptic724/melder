@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8334"
-SOURCE_SHA256 = "8365c02fc8953ad0b67ada2f4e448011337b6bc8655b94765d7f2a65b8e86c3e"
-ENTRY_COUNT = 639
+BUILT_FOR_VERSION = "0.2.8335"
+SOURCE_SHA256 = "d2cc9b4326c18bae6cc8efb83156a7a4864281b73a2cf070394ef1f0fd82f7f0"
+ENTRY_COUNT = 642
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -27,6 +27,7 @@ ENTRIES = (
     ('melder.aether.aetheric_frame.aetheric_frame_configuration', 'AethericFrameConfiguration'),
     ('melder.aether.aetheric_frame.conduit_cloud', 'ConduitCloud'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager', 'ChangeControlManager'),
+    ('melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record', 'ChangeRecord'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.conflict_manager.conflict_manager', 'ChangeControlConflictManager'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager', 'AcquisitionDecision'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager', 'ChangeControlEmbargoManager'),
@@ -66,6 +67,7 @@ ENTRIES = (
     ('melder.aether.aetheric_frame.dev_ops.devops_information_strategy_builder', 'DevopsInformationStrategyBuilder'),
     ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident', 'Incident'),
     ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager', 'IncidentManager'),
+    ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record', 'IncidentRecord'),
     ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity', 'IncidentSeverity'),
     ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status', 'IncidentStatus'),
     ('melder.aether.aetheric_frame.dev_ops.information_strategies.cluster_fanout_strategy', 'ClusterFanoutStrategy'),
@@ -158,6 +160,7 @@ ENTRIES = (
     ('melder.aether.spellbook.bind.scan', 'ScanBindMetadata'),
     ('melder.aether.spellbook.bind.spell_code_digest', 'SpellCodeDigest'),
     ('melder.aether.spellbook.bind.spell_index', 'SpellIndex'),
+    ('melder.aether.spellbook.bind_window', 'BindWindow'),
     ('melder.aether.spellbook.configuration.spellbook_configuration', 'SpellbookConfiguration'),
     ('melder.aether.spellbook.configuration.system_state', 'SystemState'),
     ('melder.aether.spellbook.existence.existence', 'Existence'),

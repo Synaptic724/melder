@@ -1,0 +1,7 @@
+python 3.14.7 | GIL enabled: False
+notch to SelfMade: SpellbookValidationError: notch_spell: 'SelfMade' (spell_id af448983d17bbf6a46f6ae392df29ab653d99c30cebcb382450357f5
+  marking calls during the notch: 1
+  call 1 returned: ['Audience (owner lender, gated)', 'Listener (owner lender, gated)', 'Speaker (owner borrower, gated)']
+notch to Spanish: returned
+  marking calls during the notch: 1
+  call 1 returned: ['Audience (owner lender, gated)', 'Listener (owner lender, gated)', 'Speaker (owner borrower, gated)']

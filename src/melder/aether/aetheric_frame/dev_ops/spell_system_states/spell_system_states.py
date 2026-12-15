@@ -76,11 +76,16 @@ class SpellSystemStates(Cleanable):
         The primary index (spell-index id -> `SpellSystemState`), the auxiliary
         current-spell-id index, the dirty set, per-Spellbook collection
         dependency indices, per-Spellbook SpellContract consumer indices,
-        the binding key each SpellIndex was registered under, per-conduit
-        `ConduitResolutionState` keyed by conduit_id, the published set of
-        spell indexes flagged `SpellState.non_resolvable`, and the published map
-        of the spell ids an open late bind has marked
-        (`SpellState.late_bind_in_progress`) to the binding thread's id.
+        the binding key each SpellIndex was registered under, the owner Book
+        each SpellIndex was registered with (read through
+        `owner_spellbook_id`), per-conduit `ConduitResolutionState` keyed by
+        conduit_id, the published set of spell indexes flagged
+        `SpellState.non_resolvable`, and the published map of the spell ids an
+        open late bind has marked (`SpellState.late_bind_in_progress`) to the
+        binding thread's id. The reverse edges and the contract consumers by
+        binding key feed one downstream walk (`_walk_dependents_locked`),
+        which `mark_dependents_for_revalidation` marks from and
+        `dependents_of` only reads.
 
     Threading:
         Read on the meld hot path and written from binding, validation, and
@@ -101,6 +106,11 @@ class SpellSystemStates(Cleanable):
         no compiler artifact, and a verdict carried across that boundary would
         send the first meld of the replacement straight to the context builder
         with no plan to build from (the rebind-after-first-meld defect).
+        Every retirement is reported to the RiskManager with its lineage
+        (`RiskManager.on_resolution_verdicts_retired`, 0.2.8335), once per
+        call and under the registry lock, so every conduit tracking the lineage
+        waits for a check again instead of keeping the clean key of a verdict
+        it no longer holds.
         Registering an index also records the selected version's resolution
         capability as `SpellState.non_resolvable` and publishes the flagged
         spell indexes as one immutable set (`non_resolvable_index_ids`), which
@@ -370,8 +380,14 @@ class SpellSystemStates(Cleanable):
           so a version id that re-enters the frame - a rebind of the same
           class at the same address after `cleanup_spell`, a notch back to a
           member that was active before, a transfer - is resolved again by each
-          conduit before it is built there. A first-time id has no verdict and
-          nothing happens.
+          conduit before it is built there. A first-time id has no verdict to
+          drop. Either way the retirement is reported to the RiskManager with
+          the SpellIndex id as the lineage (0.2.8335), so every conduit tracking
+          the lineage waits for a check again. The report runs before the
+          capability below is published, so the flag it writes may read the
+          previous exclusion set; the gate this call publishes next, or the
+          republish when the flag changed while gated, writes the flag again
+          from the new set.
         - Record the selected version's resolution capability as the
           `SpellState.non_resolvable` flag (`_record_selected_capability`)
           before the index is gated, so the RiskManager callback that the gate
@@ -443,7 +459,8 @@ class SpellSystemStates(Cleanable):
         Threading:
             Runs under the registry lock. The capability write and the gate take
             the state's lock inside it (registry -> state), and the RiskManager
-            callbacks run inside the registry lock, outside the state lock.
+            callbacks - the retirement report among them - run inside the
+            registry lock, outside the state lock (registry -> RiskManager).
         """
         if resolvable is not None and type(resolvable) is not bool:
             raise TypeError(
@@ -495,6 +512,7 @@ class SpellSystemStates(Cleanable):
             # resolution verdict recorded for an earlier life of the same id.
             self._forget_resolution_verdicts_locked(
                 current_id,
+                lineage_id=index_id,
                 change_reason=SpellStateChangeReason.register_or_rebind,
             )
 
@@ -627,6 +645,46 @@ class SpellSystemStates(Cleanable):
             if self._states_by_spell_id is None:
                 return None
             return self._states_by_spell_id.get(spell_id)
+
+    def owner_spellbook_id(self, index_id: str) -> Optional[str]:
+        """
+        Return the id of the Book a SpellIndex was registered with as its owner.
+
+        Purpose:
+            The public read of the owner-Book map (0.2.8335): the incident
+            producers pin an incident to the Book that owns the lineage, and the
+            lineage-settled announcement is per Book.
+
+        Contract:
+            - Answers what `register_index(owner_spellbook_id=...)` recorded: a
+              registration naming another owner moves it, one naming None keeps
+              it, and `unregister_index` drops it.
+            - None for an empty id, an unknown id, or an index registered without
+              an owner.
+            - Changes nothing and publishes nothing.
+
+        Args:
+            index_id:
+                Spell-index id (`SpellIndex.id`).
+
+        Returns:
+            Optional[str]:
+                The owner Book's public id (`Spellbook.id`), or None.
+
+        Raises:
+            RuntimeError:
+                If the registry has been cleaned (`check_cleaned`), before or
+                while waiting for its lock.
+
+        Threading:
+            Reads under the registry lock; calls out to nothing.
+        """
+        self.check_cleaned()
+        if not index_id:
+            return None
+        with self._lock:
+            self.check_cleaned()
+            return self._index_owner_spellbook_id.get(index_id)
 
     def index_has_flag(self, index_id: str, flag: SpellState) -> bool:
         """
@@ -1097,6 +1155,8 @@ class SpellSystemStates(Cleanable):
               terminates.
             - Every marked index joins the dirty set. `set_validity` publishes a validity only when it
               changes, so a walk over indexes already gated publishes nothing.
+            - The traversal (`_walk_dependents_locked`) is shared with `dependents_of`, which answers the
+              same set without marking it.
 
         Args:
             index_ids:
@@ -1123,28 +1183,78 @@ class SpellSystemStates(Cleanable):
             self.check_cleaned()
             return self._mark_dependents_locked(seeds)
 
-    def _mark_dependents_locked(self, seeds: Set[str]) -> Set[str]:
+    def dependents_of(self, index_ids: Iterable[str]) -> Set[str]:
         """
-        Walk downstream of `seeds` and mark every index reached; the caller holds `_lock`.
+        Return every index downstream of `index_ids`, by registry edge or by contract key, marking nothing.
 
         Purpose:
-            The one body behind `mark_dependents_for_revalidation` (a notch) and the walk-on of
-            `mark_contract_dependents_dirty` (a contract change), so both fan out the same way.
+            The read-only form of the downstream walk (0.2.8335): an incident producer names the dependents of
+            a broken spell from it without re-gating anything, so a check never changes what it reports on.
+
+        Contract:
+            - The walk `mark_dependents_for_revalidation` takes (`_walk_dependents_locked`): from every index
+              it reaches, the reverse dependency edges (`direct_dependents`) and the SpellContract consumers,
+              in every Spellbook of the frame, of the binding key that index was registered under; each index
+              visited once, so a cycle terminates.
+            - The answer is exactly the set the marking walk would mark: seeds excluded, and an index with no
+              registered state left out.
+            - Marks nothing: no validity, flag, change reason or dirty-set entry changes, and no RiskManager
+              callback runs.
+            - Empty and None ids are ignored; with no usable seed the answer is empty.
+
+        Args:
+            index_ids:
+                Spell-index ids whose dependents are wanted.
+
+        Returns:
+            Set[str]:
+                The spell-index ids downstream of the seeds, seeds excluded; empty when nothing is downstream.
+
+        Raises:
+            RuntimeError:
+                If the registry has been cleaned (`check_cleaned`), before or while waiting for its lock.
+
+        Threading:
+            Runs under the registry lock; the walk reads each state's reverse edges under that state's lock
+            (registry -> state, as the marking walk does). Calls out to nothing.
+        """
+        self.check_cleaned()
+        seeds = {index_id for index_id in index_ids if index_id}
+        if not seeds:
+            return set()
+        with self._lock:
+            self.check_cleaned()
+            edge_reached, contract_reached = self._walk_dependents_locked(seeds)
+            return {
+                index_id
+                for index_id in (edge_reached | contract_reached) - seeds
+                if index_id in self._states_by_index_id
+            }
+
+    def _walk_dependents_locked(self, seeds: Set[str]) -> Tuple[Set[str], Set[str]]:
+        """
+        Walk downstream of `seeds` without marking anything; the caller holds `_lock`.
+
+        Purpose:
+            The one traversal behind `_mark_dependents_locked` (which marks what it returns) and
+            `dependents_of` (which only reads it), so the names and the marks never drift apart.
 
         Contract:
             - Follows reverse edges and the contract consumers of each reached index's binding key, across
               every Spellbook, visiting each index once (see `mark_dependents_for_revalidation`).
-            - Marks after the walk, so an index's mark knows every way it was reached: the contract mark
-              first, then the edge mark. Seeds are never marked; indexes with no registered state are
-              skipped; every marked index joins `_dirty_indexes`.
+            - Reports how each index was reached: by edge, by contract key, or both. Seeds can appear in either
+              set when a cycle reaches them; callers drop them. Indexes with no registered state are reported
+              too; callers skip them.
+            - Changes nothing.
 
         Args:
             seeds:
                 Non-empty spell-index ids the walk starts from.
 
         Returns:
-            Set[str]:
-                The spell-index ids marked.
+            Tuple[Set[str], Set[str]]:
+                (edge_reached, contract_reached): the ids reached by a reverse edge, and the ids reached as a
+                contract consumer.
         """
         edge_reached: Set[str] = set()
         contract_reached: Set[str] = set()
@@ -1169,6 +1279,33 @@ class SpellSystemStates(Cleanable):
                 if follower not in visited:
                     visited.add(follower)
                     worklist.append(follower)
+        return edge_reached, contract_reached
+
+    def _mark_dependents_locked(self, seeds: Set[str]) -> Set[str]:
+        """
+        Walk downstream of `seeds` and mark every index reached; the caller holds `_lock`.
+
+        Purpose:
+            The one body behind `mark_dependents_for_revalidation` (a notch) and the walk-on of
+            `mark_contract_dependents_dirty` (a contract change), so both fan out the same way.
+
+        Contract:
+            - Follows reverse edges and the contract consumers of each reached index's binding key, across
+              every Spellbook, visiting each index once (see `mark_dependents_for_revalidation`); the
+              traversal is `_walk_dependents_locked`, the one `dependents_of` reads.
+            - Marks after the walk, so an index's mark knows every way it was reached: the contract mark
+              first, then the edge mark. Seeds are never marked; indexes with no registered state are
+              skipped; every marked index joins `_dirty_indexes`.
+
+        Args:
+            seeds:
+                Non-empty spell-index ids the walk starts from.
+
+        Returns:
+            Set[str]:
+                The spell-index ids marked.
+        """
+        edge_reached, contract_reached = self._walk_dependents_locked(seeds)
 
         marked: Set[str] = set()
         for index_id in (edge_reached | contract_reached) - seeds:
@@ -1317,7 +1454,10 @@ class SpellSystemStates(Cleanable):
         - Retire the current spell id's resolution verdicts in every registered
           `ConduitResolutionState` (`_forget_resolution_verdicts_locked`), so no
           conduit answers `valid` for a definition that no longer exists, and a
-          later bind under the same content-stable id starts unresolved.
+          later bind under the same content-stable id starts unresolved. The
+          retirement is reported to the RiskManager with the SpellIndex id as
+          the lineage, in both branches - a state still registered, or none
+          (0.2.8335).
         - Notify RiskManager so spellbooks referencing this spell index require validation.
         - Cleanup the removed SpellSystemState.
 
@@ -1354,6 +1494,7 @@ class SpellSystemStates(Cleanable):
                     self._publish_late_bind_mark_locked(current_spell_id, None)
                     self._forget_resolution_verdicts_locked(
                         current_spell_id,
+                        lineage_id=index_id,
                         change_reason=SpellStateChangeReason.cleaned_up_spell,
                     )
                 dirty_indexes.discard(index_id)
@@ -1392,6 +1533,7 @@ class SpellSystemStates(Cleanable):
             if current_spell_id:
                 self._forget_resolution_verdicts_locked(
                     current_spell_id,
+                    lineage_id=index_id,
                     change_reason=SpellStateChangeReason.cleaned_up_spell,
                 )
 
@@ -1494,7 +1636,11 @@ class SpellSystemStates(Cleanable):
               gone from the registry or still live for the whole call.
             - Leaves every other id's verdicts, the conduit diagnostics and the
               structural `SpellSystemState` registry untouched.
-            - Notifies no `RiskManager`; see `ConduitResolutionState.forget_spell`.
+            - Reports the retirement to the attached `RiskManager` with the
+              lineage the spell-id map names for the id (0.2.8335), so every
+              conduit tracking it waits for a check again; an id the map does
+              not know reports nothing. The conduit states themselves notify
+              nobody; see `ConduitResolutionState.forget_spell`.
 
         Args:
             spell_id:
@@ -1508,19 +1654,23 @@ class SpellSystemStates(Cleanable):
 
         Raises:
             RuntimeError:
-                If the registry has been cleaned (`check_cleaned`).
+                If the registry has been cleaned (`check_cleaned`), or the
+                RiskManager the report reaches has been.
 
         Threading:
-            Holds the registry lock across the per-conduit calls; each state
-            takes only its own lock and runs no callback, so the order
-            registry -> conduit state is the only one taken.
+            Holds the registry lock across the per-conduit calls and the report;
+            each state takes only its own lock and runs no callback, and the
+            report takes only the RiskManager's lock, so the orders taken are
+            registry -> conduit state and registry -> RiskManager.
         """
         self.check_cleaned()
         if not spell_id:
             return 0
         with self._lock:
+            state = self._states_by_spell_id.get(spell_id)
             return self._forget_resolution_verdicts_locked(
                 spell_id,
+                lineage_id=state.spell_index_id if state is not None else None,
                 change_reason=change_reason,
             )
 
@@ -1528,10 +1678,11 @@ class SpellSystemStates(Cleanable):
             self,
             spell_id: str,
             *,
+            lineage_id: Optional[str],
             change_reason: Optional[SpellStateChangeReason],
     ) -> int:
         """
-        Retire one spell id's verdicts in every live conduit state; caller holds `_lock`.
+        Retire one spell id's verdicts in every live conduit state and report the lineage; caller holds `_lock`.
 
         Contract:
             - Caller holds `self._lock` and has checked the registry is live.
@@ -1541,17 +1692,31 @@ class SpellSystemStates(Cleanable):
               the registry under this same lock, so every state visited here is
               live; `forget_spell` raising `RuntimeError` would mean that
               invariant broke, and it is left to raise.
+            - Then, when a RiskManager is attached and `lineage_id` is known,
+              calls `RiskManager.on_resolution_verdicts_retired(lineage_id)` once
+              (0.2.8335) - also when no conduit state held a verdict, so every
+              conduit tracking the lineage returns to "waiting for a check". The
+              RiskManager is optional by wiring (`set_risk_manager` may pass
+              None).
             - Returns how many states held a verdict for the id.
 
         Args:
             spell_id:
                 Versioned spell id whose verdicts are retired.
+            lineage_id:
+                The SpellIndex id the version belongs to, or None when the
+                caller cannot name one (an id the spell-id map does not know);
+                None reports nothing.
             change_reason:
                 Reason recorded on each conduit state that held a verdict.
 
         Returns:
             int:
                 Number of conduit states that held a verdict for the id.
+
+        Raises:
+            RuntimeError:
+                If the attached RiskManager has been cleaned.
         """
         if self._resolution_by_conduit_id is None:
             return 0
@@ -1559,6 +1724,10 @@ class SpellSystemStates(Cleanable):
         for resolution_state in self._resolution_by_conduit_id.values():
             if resolution_state.forget_spell(spell_id, change_reason=change_reason):
                 forgotten += 1
+        if lineage_id and self._risk_manager is not None:
+            # Under the registry lock, the order `register_index` uses for the gate it publishes; the
+            # RiskManager only opens reasons here, so it announces nothing and calls nothing back.
+            self._risk_manager.on_resolution_verdicts_retired(lineage_id)
         return forgotten
 
     def iter_conduit_resolution_states(self) -> Iterator[ConduitResolutionState]:

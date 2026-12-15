@@ -1,0 +1,85 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_record/change_record.py",
+ "source_sha256": "2526f04eb04f7f308bb0e8b35b9183cb0ae1405c4ca237c4a463100eacab929f",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record": {
+   "id": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record",
+   "label": "change_record",
+   "kind": "module",
+   "file": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_record/change_record.py",
+   "lineno": 1,
+   "include": true,
+   "role": "The frozen value record of one change that ended, kept in the frame's change-record queue.",
+   "semantics_authored_against": ""
+  },
+  "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record.ChangeRecord": {
+   "id": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record.ChangeRecord",
+   "label": "ChangeRecord",
+   "kind": "class",
+   "file": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_record/change_record.py",
+   "lineno": 6,
+   "bases": [],
+   "markers": [],
+   "public_methods": [],
+   "shape": {
+    "method_count": 0,
+    "has_bases": false,
+    "trivial": true
+   },
+   "span_sha256": "ccf91fe6080f10815eeb0eaa5a0523091f6e487f4127312cab924888457f98b6",
+   "role": "Frozen, slotted value record of one change that ended: its id, type, initiator, targets, why and outcome.",
+   "responsibilities": [
+    "names one ended change: change_id (a tx- request id or an op- operation id), change_type (the lowercase transaction name or cleanup_spell), the initiator identity, the Book, conduits, spell and index ids, why (the notch's change_reason) and outcome (committed, aborted or failed), stamped with time.time()",
+    "refuses a malformed record in __post_init__: TypeError for a field of the wrong type, ValueError for an empty change_id or change_type or an unknown outcome, so none reaches the queue",
+    "holds only value fields and needs no cleanup; written by the TransactionMediator at every root end and by Conduit.cleanup_spell, never by a check (0.2.8335)"
+   ],
+   "owns_state": [
+    "change_id",
+    "change_type",
+    "initiator_kind",
+    "initiator_id",
+    "spellbook_id",
+    "conduit_ids",
+    "spell_id",
+    "spell_index_id",
+    "why",
+    "outcome",
+    "recorded_at"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "ccf91fe6080f10815eeb0eaa5a0523091f6e487f4127312cab924888457f98b6"
+  }
+ },
+ "edges_out": [],
+ "edge_candidates": [
+  {
+   "from": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record.ChangeRecord",
+   "to_label": "TypeError",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record.ChangeRecord",
+   "to_label": "ValueError",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "dataclass": "dataclasses.dataclass",
+  "ClassVar": "typing.ClassVar",
+  "FrozenSet": "typing.FrozenSet",
+  "Optional": "typing.Optional",
+  "Tuple": "typing.Tuple"
+ },
+ "collapse_candidate": {
+  "module": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record",
+  "class": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record.ChangeRecord",
+  "label": "ChangeRecord"
+ }
+}

@@ -6,18 +6,28 @@ class IncidentStatus(StrEnum):
     Lifecycle status for an `Incident`.
 
     Contract:
-    - Status values describe where the incident sits in the operational review
-      lifecycle, not the underlying runtime condition itself.
+    - Since 0.2.8335 (patch incidents_and_change_records_2026_12_15) two kinds of
+      value share this enum. `resolved` is melder's own outcome, set only by the
+      IncidentManager: the incident's spell has nothing left to check in its Book
+      (`resolved_by` "validated"), its lineage left the Book or the frame
+      ("removed"), or its root incident resolved ("root_resolved"). `open`,
+      `acknowledged` and `suppressed` are labels an agent moves between on an
+      unresolved incident; a label changes no reason, verdict or flag, and a
+      resolved incident refuses one. Until 0.2.8335 every value described an
+      operational review lifecycle, not the runtime condition.
     - String values exactly match member names; historical numeric values 1-4
       remain readable by value, including in older pickle payloads.
-    - Status transitions are driven by `Incident` methods such as
-      `acknowledge()`, `resolve()`, and `suppress()`.
+    - Status transitions are driven by `Incident` methods: `acknowledge()` and
+      `suppress()` (the labels), and `resolve()`, which only the IncidentManager
+      calls.
 
     States:
-    - `open`: Newly created and not yet triaged.
-    - `acknowledged`: Seen/triaged but not yet resolved.
-    - `resolved`: The incident has been marked as addressed.
-    - `suppressed`: The incident is intentionally muted or accepted.
+    - `open`: Recorded and not labelled.
+    - `acknowledged`: Labelled as seen; still unresolved.
+    - `resolved`: Final - melder found nothing left to check for it, or its
+      lineage left (see Contract); until 0.2.8335, marked as addressed.
+    - `suppressed`: Labelled as intentionally muted or accepted; still
+      unresolved, so its spell's open reason still holds its Book's flag up.
 
     Threading:
         Immutable enum members; safe to read from any thread.
@@ -28,15 +38,19 @@ class IncidentStatus(StrEnum):
     Subsystem Context:
         The lifecycle axis of an `Incident`, paired with `IncidentSeverity`
         (the urgency axis). Transitions are driven by `Incident` methods -
-        `acknowledge()`, `resolve()`, `suppress()` - never by direct writes.
+        `acknowledge()`, `resolve()`, `suppress()` - never by direct writes;
+        `resolve()` only by the IncidentManager (since 0.2.8335).
 
     System Context:
-        The first contract line draws a distinction that is easy to lose:
-        status tracks the OPERATIONAL REVIEW lifecycle, not the underlying
-        runtime condition. An incident marked `resolved` means somebody
-        addressed it; it does not assert that the runtime state which caused it
-        has changed. Conflating the two would let a triage action silently
-        imply a runtime claim nobody verified.
+        The first contract line draws a distinction that is easy to lose.
+        Until 0.2.8335 status tracked the OPERATIONAL REVIEW lifecycle, not the
+        underlying runtime condition: an incident marked `resolved` meant
+        somebody addressed it, without asserting that the runtime state which
+        caused it had changed. Since 0.2.8335 melder opens and resolves the
+        incidents of a dynamic frame itself, so `resolved` does assert that: a
+        check passed, or the spell left. The labels keep the old honesty: a
+        triage action records a disposition and never resolves, so it cannot
+        silently imply a runtime claim nobody verified.
         `suppressed` exists as a first-class outcome for the same honesty
         reason - "intentionally muted or accepted" is a real and common
         disposition, and without it operators would resolve incidents they had

@@ -1,3 +1,5 @@
+from typing import Tuple
+
 import pytest
 
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
@@ -384,35 +386,81 @@ def test_validity_set_to_gated_on_error_diagnostic():
     assert result.warnings == []
 
 
-def test_set_validity_skips_missing_state_and_swallows_errors():
+def test_a_failing_spell_level_write_propagates_and_stops_the_later_recording() -> None:
     """
     Purpose:
-        Ensure per-conduit state update failures do not crash validation.
+        Ensure a per-conduit recording failure is reported, not swallowed (0.2.8335).
     Contract:
-        - Exceptions raised by resolution-state updates are swallowed.
-        - Validation still returns a successful result when no diagnostics exist.
+        - The RuntimeError raised by the spell-level write propagates out of validate.
+        - The root-level write, the diagnostics write and the dirty clear did not run.
     Returns:
         None.
     Raises:
-        AssertionError: If errors propagate or result validity is incorrect.
+        AssertionError: If the error is swallowed or a later recording call ran.
     """
     strategy = _RecordingStrategy()  # no diagnostics -> valid path
     idx = _index_with_nodes("a", "b")
     states = _States({"a": _StateStub(), "b": _StateStub()}, raise_on_spell_set=True)
     sys_val = SpellSystemValidationSystem([strategy])
-    result = sys_val.validate(
-        index=idx,
-        blueprints=_blueprint(),
-        phase4_results={},
-        broken_spell_ids=set(),
-        spell_system_states=states,
-        spell_lookup={},
-        conduit_id="cid",
-    )
+    with pytest.raises(RuntimeError, match="boom"):
+        sys_val.validate(
+            index=idx,
+            blueprints=_blueprint(),
+            phase4_results={},
+            broken_spell_ids=set(),
+            spell_system_states=states,
+            spell_lookup={},
+            conduit_id="cid",
+        )
     assert states.spell_validity_calls
+    assert states.root_validity_calls == []
     assert states.diagnostics_calls == []
     assert states.clear_dirty_calls == []
-    assert result.is_valid is True
+
+
+@pytest.mark.parametrize(
+    ("switch", "expected_calls"),
+    [
+        ("raise_on_root_set", (1, 1, 0, 0)),
+        ("raise_on_diagnostics", (1, 1, 1, 0)),
+        ("raise_on_clear", (1, 1, 1, 1)),
+    ],
+)
+def test_a_failing_later_recording_call_propagates_and_stops_the_calls_after_it(
+        switch: str, expected_calls: Tuple[int, int, int, int],
+) -> None:
+    """
+    Purpose:
+        Ensure every recording call propagates its error (0.2.8335) and nothing after it runs.
+    Contract:
+        - The calls run in order: spell-level, root-level, diagnostics, dirty clear.
+        - The raising call's RuntimeError propagates out of validate; the calls before it ran once.
+    Args:
+        switch: The `_States` error-injection flag to set.
+        expected_calls: Counts of (spell-level, root-level, diagnostics, dirty clear) calls that ran.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the error is swallowed or the call counts differ.
+    """
+    states = _States({"a": _StateStub()}, **{switch: True})
+    sys_val = SpellSystemValidationSystem([_RecordingStrategy()])
+    with pytest.raises(RuntimeError, match="boom"):
+        sys_val.validate(
+            index=_index_with_nodes("a"),
+            blueprints=_blueprint(),
+            phase4_results={},
+            broken_spell_ids=set(),
+            spell_system_states=states,
+            spell_lookup={},
+            conduit_id="cid",
+        )
+    assert (
+        len(states.spell_validity_calls),
+        len(states.root_validity_calls),
+        len(states.diagnostics_calls),
+        len(states.clear_dirty_calls),
+    ) == expected_calls
 
 
 def test_cancel_event_short_circuits_before_strategy():

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "4794f87f3dd024c7f3d34ad031416a24d04012123239e9f4bed08304dd6de04d",
+ "source_sha256": "0847ee2c166f77853afa976ae6a81943266aa364aaa8190af84763db28c0cbba",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -29,7 +29,7 @@
    "label": "Conduit",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit.py",
-   "lineno": 83,
+   "lineno": 92,
    "bases": [
     "Cleanable"
    ],
@@ -86,6 +86,7 @@
     "id",
     "inspect_spell",
     "link",
+    "list_incidents",
     "managed_spell_meld",
     "meld",
     "meld_existing_spell",
@@ -114,15 +115,16 @@
     "transfer_spell_ownership",
     "upgrade_to_normal",
     "validate_contracts_and_define",
+    "validate_pending",
     "validate_received_contracts",
     "validate_resolution"
    ],
    "shape": {
-    "method_count": 145,
+    "method_count": 152,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c90d575e1854d2244ce28da849582da9c8a7179417b5ccd7fd26a38fc35bce2f",
+   "span_sha256": "fad7777c3b08f53597ac3a8f4ba29d900a08674f81749237b1858c43963908c2",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -164,7 +166,9 @@
     "a lesser torn down for good (permanent_cleanup) leaves its parent's lesser registry through its ward's cleanup, as a pool return does through _detach_for_pool, so Aether.get_conduit_by_id stops answering it; cleanup_lesser_conduits tears every attached child down over a snapshot of that registry (#354, 0.2.8319)",
     "facades ensure_bound with bind's refusals (a cleaned conduit, a conduit that is not normal, a posture that refuses binding) and answers check_if_bound from any live conduit, a lesser included, through its Spellbook (#358, 0.2.8325)",
     "closes every creation gate it owns before a root's teardown tears anything down - its own, its lessers' and its Book's indexes' (_close_gates_for_teardown -> CreationGateController.close_for_teardown): a meld that arrives afterwards at a lesser, or through a borrower at one of the indexes, is refused, and the melds already inside get up to one second (_TEARDOWN_DRAIN_SECONDS); gates still held are logged at WARNING and the teardown goes on (C10 of #209, 0.2.8331)",
-    "names the version cleanup_spell retires by spell or by spell_id, exactly one, after its posture refusals and before anything else: _resolve_spell_to_move runs the index moves' _check_spell_argument (ValueError for both or neither, TypeError for a non-str spell_id or a str given as spell) and resolves a spell_id through _owned_spell_by_id to the version its Book owns, active or parked, refusing one it does not own; a refused argument changes nothing, and the target conduit's cleanup_spell(spell_id=...) is the repair a failed transfer's incident names for a parked version left there (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)"
+    "names the version cleanup_spell retires by spell or by spell_id, exactly one, after its posture refusals and before anything else: _resolve_spell_to_move runs the index moves' _check_spell_argument (ValueError for both or neither, TypeError for a non-str spell_id or a str given as spell) and resolves a spell_id through _owned_spell_by_id to the version its Book owns, active or parked, refusing one it does not own; a refused argument changes nothing, and the target conduit's cleanup_spell(spell_id=...) is the repair a failed transfer's incident names for a parked version left there (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)",
+    "lists the incidents pinned to its Book as detached records, open first, taking a status member or its str value (list_incidents), and runs the owed full checks of its Book's pending validation_required incidents in one call, one creation-gate ticket per check, raising one SpellbookValidationError after the batch (validate_pending); records incidents for the broken spells validate_resolution()'s structural run finds in a dynamic frame and re-raises the same error (_record_broken_spells) (0.2.8335)",
+    "routes an untyped end_transaction whose innermost session is its Book's bind session to the Book's bind end; passes the NOTCH request id to Spellbook._notch_spell as change_id and the notch's change_reason into its transaction metadata; writes cleanup_spell's own ChangeRecord (op- id, committed or failed) once the disposal was reached, reading the writer and the identity before the disposal (0.2.8335)"
    ],
    "owns_state": [
     "_meld",
@@ -181,7 +185,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c90d575e1854d2244ce28da849582da9c8a7179417b5ccd7fd26a38fc35bce2f"
+   "semantics_authored_against": "fad7777c3b08f53597ac3a8f4ba29d900a08674f81749237b1858c43963908c2"
   }
  },
  "edges_out": [
@@ -291,6 +295,18 @@
   },
   {
    "from": "melder.aether.conduit.conduit.Conduit",
+   "to_label": "ChangeRecord",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.conduit.conduit.Conduit",
+   "to_label": "SpellbookValidationError",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.conduit.conduit.Conduit",
    "to_label": "Conduit",
    "relation": "creates",
    "confidence": "candidate"
@@ -312,6 +328,7 @@
  "imports": {
   "threading": "threading",
   "time": "time",
+  "uuid": "uuid",
   "Sequence": "collections.abc.Sequence",
   "contextmanager": "contextlib.contextmanager",
   "ModuleType": "types.ModuleType",
@@ -353,6 +370,11 @@
   "Scan": "melder.aether.spellbook.bind.scan.Scan",
   "SpellbookConfiguration": "melder.aether.spellbook.configuration.spellbook_configuration.SpellbookConfiguration",
   "SpellStateChangeReason": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason.SpellStateChangeReason",
+  "ChangeRecord": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record.ChangeRecord",
+  "IncidentManager": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager.IncidentManager",
+  "IncidentStatus": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status.IncidentStatus",
+  "RiskManager": "melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager.RiskManager",
+  "SpellbookValidationError": "melder.utilities.custom_exceptions.spellbook_validation_error.SpellbookValidationError",
   "Nexus": "melder.nexus.nexus.Nexus",
   "AethericFrame": "melder.aether.aetheric_frame.aetheric_frame.AethericFrame",
   "ConduitCloud": "melder.aether.aetheric_frame.conduit_cloud.ConduitCloud",
@@ -363,6 +385,7 @@
   "Spellbook": "melder.aether.spellbook.spellbook.Spellbook",
   "DevopsInformationRegistry": "melder.aether.aetheric_frame.dev_ops.devops_information_registry.DevopsInformationRegistry",
   "ConduitResolutionState": "melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state.ConduitResolutionState",
+  "IncidentRecord": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record.IncidentRecord",
   "SafeLogger": "melder.utilities.logger.safe_logger.SafeLogger",
   "CreationGate": "melder.utilities.synchronization.creation_gate.CreationGate",
   "CreationGateController": "melder.utilities.synchronization.creation_gate_controller.CreationGateController",

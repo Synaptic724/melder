@@ -222,6 +222,12 @@ class SpellbookCreationSystem(Cleanable):
         Returns:
             Conduit: Newly created conduit.
         Raises:
+            SpellbookValidationError: If a spell is broken in the structural run
+                (Phases 1-4, `run_structural_phases`), or a from-scratch
+                resolution records an ERROR diagnostic
+                (`_enforce_conduit_resolution_valid`); the report names the
+                spells and no conduit is made, in automatic and dynamic mode
+                alike (named here since 0.2.8335; the behaviour is unchanged).
             Exception: Propagates exceptions from validation/phase/conduit flows.
         """
         self.check_cleaned()
@@ -1034,7 +1040,6 @@ class SpellbookCreationSystem(Cleanable):
         spellbook._conjured = True
         spellbook._conduit = conduit
         spellbook._refresh_devops_identity_state()
-        spellbook._pending_binding_frame_keys.clear()
 
         if hook_map:
             SpellbookCreationSystem.fire_conjure_hooks(

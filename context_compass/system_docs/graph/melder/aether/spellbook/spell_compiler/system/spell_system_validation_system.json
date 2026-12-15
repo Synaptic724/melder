@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/system/spell_system_validation_system.py",
- "source_sha256": "5ac45ef9a5023be5006684d491f3e9c0e9b635c38e31f8d3eaad38a0d37d0fdc",
+ "source_sha256": "79ccef75c1cf684e499fb9c691117775471c2d6ce17dda1abefbfb1b204b037d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.system.spell_system_validation_system": {
@@ -33,12 +33,12 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "5ac7eb44275b5ec030c9be7e4323f0896935d8933e0c060596cbaec3be65fedc",
+   "span_sha256": "5e157d84df500b60405e6a9c0a928fbd408c5646e26b163e6895c28e5bc17fae",
    "role": "System-level validation orchestrator over rooted spell graphs.",
    "responsibilities": [
     "runs configured system-validation strategies over Phase 5 artifacts and Phase 4 outcomes",
     "aggregates SystemDiagnostic results into a SpellSystemValidationState",
-    "updates per-conduit resolution validity in SpellSystemStates when a conduit scope is provided"
+    "updates per-conduit resolution validity in SpellSystemStates when a conduit scope is provided: the spell-level verdicts, the root-level verdicts, the diagnostics and, after a pass with no error, the dirty clear, in that order; the first call that raises ends the recording and its error propagates (_record_conduit_resolution_state; 0.2.8335, best-effort until then)"
    ],
    "owns_state": [
     "_strategies"
@@ -48,7 +48,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "7cca9235cd56530b264e8f11218589c7bab1ece9463922b264796d4457e2fad2"
+   "semantics_authored_against": "5e157d84df500b60405e6a9c0a928fbd408c5646e26b163e6895c28e5bc17fae"
   }
  },
  "edges_out": [

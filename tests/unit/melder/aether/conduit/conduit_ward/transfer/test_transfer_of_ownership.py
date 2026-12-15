@@ -111,6 +111,19 @@ class FakeSpellStatesSystem:
         self.mark_calls: List[Dict[str, Any]] = []
         self.unregister_calls: List[Dict[str, Any]] = []
         self.conduit_dirty_calls: List[Dict[str, Any]] = []
+        # index id -> owner Book id, as `SpellSystemStates.owner_spellbook_id` answers it; a test sets it.
+        self.owner_spellbook_ids: Dict[str, str] = {}
+
+    def owner_spellbook_id(self, index_id: str) -> Optional[str]:
+        """
+        Return the owner Book a test recorded for the index, or None (the registry has none).
+
+        Args:
+            index_id: SpellIndex id to look up.
+        Returns:
+            The recorded owner Book id, or None.
+        """
+        return self.owner_spellbook_ids.get(index_id)
 
     def get_by_index_id(self, index_id: str) -> Optional[FakeState]:
         """
@@ -229,6 +242,16 @@ class FakeChangeControlManager:
         self._revalidate_fn_by_conduit: Dict[str, Callable[[], None]] = (
             revalidate_fn_by_conduit or {}
         )
+        self.mediator = FakeTransactionMediator()
+
+    def transaction_mediator(self) -> FakeTransactionMediator:
+        """
+        Return the fake mediator whose active request the transfer reads as its change id.
+
+        Returns:
+            FakeTransactionMediator: The mediator stand-in.
+        """
+        return self.mediator
 
     def get_pending_change(self, index_id: str) -> Optional[Dict[str, Any]]:
         """
@@ -281,19 +304,84 @@ class FakeChangeControlManager:
         return bool(self._revalidate_fn_by_conduit)
 
 
-class FakeIncidentManager:
+class FakeTransactionMediator:
     """
-    Minimal incident manager that stores emitted incidents.
+    Minimal mediator answering the active root request.
 
     Contract:
-    - create_incident records inputs in a list.
+    - `get_active_request` returns what a test set in `active_request` (None: no transaction is active).
     """
 
     def __init__(self) -> None:
         """
-        Initialize the incident list.
+        Start with no active request.
+        """
+        self.active_request: Optional[SimpleNamespace] = None
+
+    def get_active_request(self) -> Optional[SimpleNamespace]:
+        """
+        Return the active request a test set, or None.
+
+        Returns:
+            The request stand-in (it carries `request_id`), or None.
+        """
+        return self.active_request
+
+
+class FakeRiskManager:
+    """
+    Minimal RiskManager answering whether a lineage has an open reason in a Book.
+
+    Contract:
+    - The two settled outcomes are the RiskManager's fixed values.
+    - `lineage_has_open_reason` answers False only for the pairs a test put in `settled_pairs`, and records every
+      question; `fail_with` makes it raise.
+    """
+
+    LINEAGE_SETTLED_VALIDATED = "validated"
+    LINEAGE_SETTLED_REMOVED = "removed"
+
+    def __init__(self) -> None:
+        """
+        Start with every lineage holding an open reason.
+        """
+        self.settled_pairs: Set[Tuple[str, str]] = set()
+        self.questions: List[Tuple[str, str]] = []
+        self.fail_with: Optional[BaseException] = None
+
+    def lineage_has_open_reason(self, spellbook_id: str, lineage_id: str) -> bool:
+        """
+        Answer whether the lineage still has an open reason in the Book.
+
+        Args:
+            spellbook_id: The Book asked about.
+            lineage_id: The lineage asked about.
+        Returns:
+            False for a settled pair, True otherwise.
+        Raises:
+            BaseException: `fail_with`, when set.
+        """
+        self.questions.append((spellbook_id, lineage_id))
+        if self.fail_with is not None:
+            raise self.fail_with
+        return (spellbook_id, lineage_id) not in self.settled_pairs
+
+
+class FakeIncidentManager:
+    """
+    Minimal incident manager that stores emitted incidents and settlements.
+
+    Contract:
+    - create_incident records inputs in a list, with the arguments of the 0.2.8335 signature.
+    - on_lineage_settled records each announcement it receives.
+    """
+
+    def __init__(self) -> None:
+        """
+        Initialize the incident and settlement lists.
         """
         self.incidents: List[Dict[str, Any]] = []
+        self.settlements: List[Tuple[Optional[str], str, str]] = []
 
     def create_incident(
         self,
@@ -301,9 +389,15 @@ class FakeIncidentManager:
         kind: str,
         severity: IncidentSeverity,
         summary: str,
+        spellbook_id: str,
         spell_index_id: str,
-        root_ids: List[str],
-        details: Dict[str, Any],
+        root_cause_code: str,
+        root_cause_details: str,
+        root_ids: Optional[List[str]] = None,
+        details: Optional[Dict[str, Any]] = None,
+        conduit_ids: Tuple[str, ...] = (),
+        change_id: Optional[str] = None,
+        found_by: Optional[str] = None,
     ) -> None:
         """
         Record an incident payload for assertions.
@@ -312,20 +406,43 @@ class FakeIncidentManager:
             kind: Incident kind identifier.
             severity: Severity enum value.
             summary: Short summary of the incident.
+            spellbook_id: Book the incident is pinned to.
             spell_index_id: SpellIndex id associated with the incident.
+            root_cause_code: The root cause's code.
+            root_cause_details: The root cause's text.
             root_ids: Root spell ids involved.
             details: Structured incident details.
+            conduit_ids: The conduits the incident names.
+            change_id: The change that surfaced it.
+            found_by: The check that found it.
         """
         self.incidents.append(
             {
                 "kind": kind,
                 "severity": severity,
                 "summary": summary,
+                "spellbook_id": spellbook_id,
                 "spell_index_id": spell_index_id,
-                "root_ids": list(root_ids),
-                "details": dict(details),
+                "root_cause_code": root_cause_code,
+                "root_cause_details": root_cause_details,
+                "root_ids": list(root_ids or []),
+                "details": dict(details or {}),
+                "conduit_ids": tuple(conduit_ids),
+                "change_id": change_id,
+                "found_by": found_by,
             }
         )
+
+    def on_lineage_settled(self, spellbook_id: Optional[str], lineage_id: str, outcome: str) -> None:
+        """
+        Record one settled announcement.
+
+        Args:
+            spellbook_id: The Book, or None for the frame.
+            lineage_id: The lineage.
+            outcome: The announced outcome.
+        """
+        self.settlements.append((spellbook_id, lineage_id, outcome))
 
 
 class FakeCreations:
@@ -513,6 +630,7 @@ class FakeAether:
         incident_manager: FakeIncidentManager,
         *,
         frame_name: str = "default",
+        risk_manager: Optional[FakeRiskManager] = None,
     ) -> None:
         """
         Initialize the Aether stub with managers and frame.
@@ -522,14 +640,27 @@ class FakeAether:
             change_control_manager: Change-control manager stub.
             incident_manager: Incident manager stub.
             frame_name: Name of the frame for registry access.
+            risk_manager: RiskManager stub the DevOps lookup answers; a fresh one when None.
         """
         self._default_frame = frame
         self._aetheric_frames = {frame_name: frame}
         self._change_control_manager = change_control_manager
         self._incident_manager = incident_manager
+        self._risk_manager = risk_manager if risk_manager is not None else FakeRiskManager()
         self.configuration = None
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
+
+    def _get_devops_manager(self, frame_name: str) -> SimpleNamespace:
+        """
+        Return the frame's DevOps plane, as far as the transfer reads it: its RiskManager.
+
+        Args:
+            frame_name: Frame name to look up.
+        Returns:
+            A namespace carrying `risk_manager`.
+        """
+        return SimpleNamespace(risk_manager=self._risk_manager)
 
     def _get_change_control_manager(self, frame_name: str) -> FakeChangeControlManager:
         """
@@ -1384,6 +1515,7 @@ def build_environment(
         spell_id_registry=spell_id_registry,
         change_control_manager=change_control_manager,
         incident_manager=incident_manager,
+        risk_manager=aether._risk_manager,
         states_system=states_system,
         source=source,
         target=target,
@@ -4434,12 +4566,14 @@ def test_record_change_intent_swallows_exceptions() -> None:
     assert called["value"] is True
 
 
-def test_record_incident_swallows_exceptions() -> None:
+def test_record_incident_notes_the_incidents_it_could_not_record() -> None:
     """
-    Verify incident reporting suppresses manager errors.
+    Verify incident reporting never replaces the transfer's error and never drops a recording failure.
 
     Contract:
-    - Exceptions from incident creation are ignored.
+    - Exceptions from incident creation do not propagate; nothing is recorded.
+    - Each failure becomes a note on the transfer's error: the failure incident's, and since 0.2.8335 the
+      revalidation reminder's too (until then the reminder's failure was swallowed).
     """
     env = build_environment()
     transfer = TransferOfOwnership(
@@ -4469,8 +4603,156 @@ def test_record_incident_swallows_exceptions() -> None:
         "op_id": "op-4",
         "options": {},
     }
-    transfer._record_incident(summary, RuntimeError("boom"))
+    error = RuntimeError("boom")
+    transfer._record_incident(summary, error)
     assert env.incident_manager.incidents == []
+    assert error.__notes__ == [
+        "The ownership_transfer_failed incident could not be recorded: RuntimeError: boom",
+        "The ownership_transfer_needs_revalidation incident could not be recorded: RuntimeError: boom",
+    ]
+
+
+def _failure_summary(env: SimpleNamespace) -> Dict[str, Any]:
+    """
+    Build the preflight summary `_record_incident` reads for the environment's transfer.
+
+    Args:
+        env: The `build_environment()` world.
+
+    Returns:
+        Dict[str, Any]: The summary.
+    """
+    return {
+        "spell_id": env.spell.spell_id,
+        "spell_index": env.spell.spell_index,
+        "source": env.source._id,
+        "target": env.target._id,
+        "borrowers": [],
+        "dependencies": [],
+        "creations": {"existence": Existence.unique},
+        "op_id": "op-5",
+        "options": {},
+    }
+
+
+def test_record_incident_pins_both_incidents_to_the_owner_book_and_the_transfer_change() -> None:
+    """
+    Verify the transfer's incidents carry the 0.2.8335 fields (lifecycle P6).
+
+    Contract:
+    - Both incidents are pinned to the lineage's owner Book as the registry reports it after the rollback.
+    - They name the lineage, the source and target conduits, the TRANSFER_OWNERSHIP request id as their change id,
+      and the error's type and text as their root cause; no check found them.
+    """
+    env = build_environment()
+    lineage_id = env.spell.spell_index.id
+    env.states_system.owner_spellbook_ids[lineage_id] = "book-owner"
+    env.change_control_manager.mediator.active_request = SimpleNamespace(request_id="tx-transfer")
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+
+    transfer._record_incident(_failure_summary(env), RuntimeError("boom"))
+
+    assert [incident["kind"] for incident in env.incident_manager.incidents] == [
+        "ownership_transfer_failed",
+        "ownership_transfer_needs_revalidation",
+    ]
+    for incident in env.incident_manager.incidents:
+        assert incident["spellbook_id"] == "book-owner"
+        assert incident["spell_index_id"] == lineage_id
+        assert incident["conduit_ids"] == (SOURCE_ID, TARGET_ID)
+        assert incident["change_id"] == "tx-transfer"
+        assert (incident["root_cause_code"], incident["root_cause_details"]) == ("RuntimeError", "boom")
+        assert incident["found_by"] is None
+
+
+def test_record_incident_falls_back_to_the_source_book_outside_a_transaction() -> None:
+    """
+    Verify the fallbacks: no owner in the registry pins to the source conduit's Book, and no active request (a
+    transfer driven directly, not through `Conduit.transfer_spell_ownership`) records no change id.
+
+    Contract:
+    - spellbook_id is the source Book's id; change_id is None.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+
+    transfer._record_incident(_failure_summary(env), RuntimeError("boom"))
+
+    failed = env.incident_manager.incidents[0]
+    assert failed["spellbook_id"] == env.source._spellbook._id
+    assert failed["change_id"] is None
+
+
+def test_record_incident_settles_a_lineage_left_with_no_open_reason() -> None:
+    """
+    Verify the post-open check (lifecycle P, step 3): a lineage with no open reason in the Book is announced settled
+    to the IncidentManager right after the open, so every open incident keeps an open reason.
+
+    Contract:
+    - A settled pair is announced (book, lineage, "validated") once.
+    - A pair with an open reason is asked about and not announced.
+    """
+    env = build_environment()
+    lineage_id = env.spell.spell_index.id
+    book_id = env.source._spellbook._id
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+    transfer._record_incident(_failure_summary(env), RuntimeError("first"))
+
+    assert env.risk_manager.questions == [(book_id, lineage_id)]
+    assert env.incident_manager.settlements == []
+
+    env.risk_manager.settled_pairs.add((book_id, lineage_id))
+    transfer._record_incident(_failure_summary(env), RuntimeError("second"))
+
+    assert env.incident_manager.settlements == [(book_id, lineage_id, FakeRiskManager.LINEAGE_SETTLED_VALIDATED)]
+
+
+def test_record_incident_notes_a_pin_it_could_not_read() -> None:
+    """
+    Verify a failure before anything is recorded - the owner Book cannot be read - is a note, never a raise.
+
+    Contract:
+    - No incident is recorded; the transfer's error carries one note naming the failure.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+
+    def refusing_owner(_index_id: str) -> Optional[str]:
+        """
+        Raise to simulate a registry torn down meanwhile.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("SpellSystemStates has already been cleaned.")
+
+    env.states_system.owner_spellbook_id = refusing_owner
+    error = RuntimeError("boom")
+    transfer._record_incident(_failure_summary(env), error)
+
+    assert env.incident_manager.incidents == []
+    assert len(error.__notes__) == 1
+    assert "could not be recorded" in error.__notes__[0]
+    assert "SpellSystemStates has already been cleaned." in error.__notes__[0]
+
+
+def test_record_incident_notes_a_post_open_check_it_could_not_run() -> None:
+    """
+    Verify a failed post-open check is a note, and the incidents it follows stay recorded.
+
+    Contract:
+    - Both incidents are recorded; the transfer's error carries one note naming the check's failure.
+    """
+    env = build_environment()
+    env.risk_manager.fail_with = RuntimeError("RiskManager has already been cleaned.")
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+    error = RuntimeError("boom")
+
+    transfer._record_incident(_failure_summary(env), error)
+
+    assert len(env.incident_manager.incidents) == 2
+    assert len(error.__notes__) == 1
+    assert "RiskManager has already been cleaned." in error.__notes__[0]
 
 
 def test_deps_resolvable_on_target_true_when_all_present() -> None:

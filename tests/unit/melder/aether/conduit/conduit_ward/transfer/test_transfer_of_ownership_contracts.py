@@ -109,6 +109,17 @@ class FakeSpellStatesSystem:
         self.unregister_calls: List[Dict[str, Any]] = []
         self.conduit_dirty_calls: List[Dict[str, Any]] = []
 
+    def owner_spellbook_id(self, index_id: str) -> Optional[str]:
+        """
+        Answer that the registry records no owner Book, so a failed transfer pins its incidents to the source Book.
+
+        Args:
+            index_id: SpellIndex id to look up.
+        Returns:
+            None.
+        """
+        return None
+
     def get_by_index_id(self, index_id: str) -> Optional[FakeState]:
         """
         Return the state for an index id, or None when absent.
@@ -214,6 +225,15 @@ class FakeChangeControlManager:
         self._cleared: List[str] = []
         self._revalidate_fn = None
 
+    def transaction_mediator(self) -> FakeTransactionMediator:
+        """
+        Return a mediator with no active request (the transfers here run outside a transaction).
+
+        Returns:
+            FakeTransactionMediator: The mediator stand-in.
+        """
+        return FakeTransactionMediator()
+
     def get_pending_change(self, index_id: str) -> Optional[Dict[str, Any]]:
         """
         Return a pending change entry by index id.
@@ -266,19 +286,60 @@ class FakeChangeControlManager:
         self._pending.pop(index_id, None)
 
 
+class FakeTransactionMediator:
+    """
+    Minimal mediator with no active root request.
+    """
+
+    def get_active_request(self) -> None:
+        """
+        Answer that no transaction is active on this thread.
+
+        Returns:
+            None.
+        """
+        return None
+
+
+class FakeRiskManager:
+    """
+    Minimal RiskManager for the transfer's post-open check.
+
+    Contract:
+    - The two settled outcomes are the RiskManager's fixed values; every lineage keeps an open reason.
+    """
+
+    LINEAGE_SETTLED_VALIDATED = "validated"
+    LINEAGE_SETTLED_REMOVED = "removed"
+
+    def lineage_has_open_reason(self, spellbook_id: str, lineage_id: str) -> bool:
+        """
+        Answer that the lineage still has an open reason (a failed transfer leaves it gated).
+
+        Args:
+            spellbook_id: The Book asked about.
+            lineage_id: The lineage asked about.
+        Returns:
+            True.
+        """
+        return True
+
+
 class FakeIncidentManager:
     """
     Minimal incident manager recording emitted incidents.
 
     Contract:
-    - create_incident records the payload for inspection.
+    - create_incident records the payload for inspection, with the arguments of the 0.2.8335 signature.
+    - on_lineage_settled records each announcement.
     """
 
     def __init__(self) -> None:
         """
-        Initialize the incident list.
+        Initialize the incident and settlement lists.
         """
         self.incidents: List[Dict[str, Any]] = []
+        self.settlements: List[Any] = []
 
     def create_incident(
         self,
@@ -286,9 +347,15 @@ class FakeIncidentManager:
         kind: str,
         severity: IncidentSeverity,
         summary: str,
+        spellbook_id: str,
         spell_index_id: str,
-        root_ids: List[str],
-        details: Dict[str, Any],
+        root_cause_code: str,
+        root_cause_details: str,
+        root_ids: Optional[List[str]] = None,
+        details: Optional[Dict[str, Any]] = None,
+        conduit_ids: Any = (),
+        change_id: Optional[str] = None,
+        found_by: Optional[str] = None,
     ) -> None:
         """
         Record an incident payload.
@@ -297,20 +364,41 @@ class FakeIncidentManager:
             kind: Incident kind identifier.
             severity: Severity of the incident.
             summary: Human-readable summary.
+            spellbook_id: Book the incident is pinned to.
             spell_index_id: SpellIndex id associated with the incident.
+            root_cause_code: The root cause's code.
+            root_cause_details: The root cause's text.
             root_ids: Root spell ids involved.
             details: Additional incident details.
+            conduit_ids: The conduits the incident names.
+            change_id: The change that surfaced it.
+            found_by: The check that found it.
         """
         self.incidents.append(
             {
                 "kind": kind,
                 "severity": severity,
                 "summary": summary,
+                "spellbook_id": spellbook_id,
                 "spell_index_id": spell_index_id,
-                "root_ids": list(root_ids),
-                "details": dict(details),
+                "root_cause_code": root_cause_code,
+                "root_ids": list(root_ids or []),
+                "details": dict(details or {}),
+                "conduit_ids": tuple(conduit_ids),
+                "change_id": change_id,
             }
         )
+
+    def on_lineage_settled(self, spellbook_id: Optional[str], lineage_id: str, outcome: str) -> None:
+        """
+        Record one settled announcement.
+
+        Args:
+            spellbook_id: The Book, or None for the frame.
+            lineage_id: The lineage.
+            outcome: The announced outcome.
+        """
+        self.settlements.append((spellbook_id, lineage_id, outcome))
 
 
 class FakeCreations:
@@ -490,9 +578,21 @@ class FakeAether:
         self._aetheric_frames = {"default": frame}
         self._change_control_manager = change_control_manager
         self._incident_manager = incident_manager
+        self._risk_manager = FakeRiskManager()
         self.configuration = None
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
+
+    def _get_devops_manager(self, frame_name: str) -> SimpleNamespace:
+        """
+        Return the frame's DevOps plane, as far as the transfer reads it: its RiskManager.
+
+        Args:
+            frame_name: Frame name requested.
+        Returns:
+            A namespace carrying `risk_manager`.
+        """
+        return SimpleNamespace(risk_manager=self._risk_manager)
 
     def get_conduit_cloud(self, frame_name: str):
         """Return the frame-local cloud service for the requested frame."""

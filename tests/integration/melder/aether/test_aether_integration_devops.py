@@ -6,6 +6,7 @@ from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity import IncidentSeverity
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
+from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 from melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder import (
     SpellSystemAdjacencyBuilder,
@@ -109,7 +110,10 @@ def test_aether_incident_manager_filters_and_transitions() -> None:
         kind="validation_failed",
         severity=IncidentSeverity.error,
         summary="validation failed",
+        spellbook_id=book._id,
         spell_index_id=spell_index.id,
+        root_cause_code="CODE",
+        root_cause_details="details",
         root_ids=[spell_id],
         details={"ticket": "INC-1"},
     )
@@ -117,6 +121,10 @@ def test_aether_incident_manager_filters_and_transitions() -> None:
         kind="slow_path",
         severity=IncidentSeverity.warning,
         summary="slow path",
+        spellbook_id=book._id,
+        spell_index_id="idx-slow-path",
+        root_cause_code="CODE",
+        root_cause_details="details",
         details={"ticket": "INC-2"},
     )
 
@@ -127,7 +135,8 @@ def test_aether_incident_manager_filters_and_transitions() -> None:
     inc_a.acknowledge()
     assert inc_a in manager.list_incidents(status=IncidentStatus.acknowledged)
 
-    inc_a.resolve()
+    # Melder resolves inc_a: its lineage leaves the Book.
+    manager.on_lineage_settled(book._id, spell_index.id, RiskManager.LINEAGE_SETTLED_REMOVED)
     assert inc_a in manager.list_incidents(status=IncidentStatus.resolved)
     assert inc_a in manager.list_incidents(spell_index_id=spell_index.id)
 

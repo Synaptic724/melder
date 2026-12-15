@@ -1,0 +1,81 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/aether/spellbook/bind_window.py",
+ "source_sha256": "9bcc47368f2bb2f71346cfb891d4d6aa6237636a96b305987a0cf2c28946b42c",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.aether.spellbook.bind_window": {
+   "id": "melder.aether.spellbook.bind_window",
+   "label": "bind_window",
+   "kind": "module",
+   "file": "src/melder/aether/spellbook/bind_window.py",
+   "lineno": 1,
+   "include": true,
+   "role": "The per-window record of a Spellbook's bind window, keyed by its root bind session's request id.",
+   "semantics_authored_against": ""
+  },
+  "melder.aether.spellbook.bind_window.BindWindow": {
+   "id": "melder.aether.spellbook.bind_window.BindWindow",
+   "label": "BindWindow",
+   "kind": "class",
+   "file": "src/melder/aether/spellbook/bind_window.py",
+   "lineno": 8,
+   "bases": [
+    "Cleanable"
+   ],
+   "markers": [],
+   "public_methods": [
+    "cleanup",
+    "late_bind_spell_ids",
+    "record_late_bind",
+    "stage",
+    "staged_spells",
+    "window_id"
+   ],
+   "shape": {
+    "method_count": 6,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "0d798e6a41d35090366be05f01198a6b1911f11c79e379eeb84cc81c37eaebe5",
+   "role": "Record of one bind window of a Spellbook: what one root bind session staged and late-bound.",
+   "responsibilities": [
+    "names its window by the root bind session's request id (window_id), the key the Book files it under and the change id its incidents carry",
+    "records, in bind order, the spells the window staged (stage; borrowed, never cleaned here) and the spell ids it late-bound after conjure (record_late_bind), so the window's end compiles exactly its late binds and clears exactly its marks",
+    "is touched only by its owner thread and returns detached tuples; cleanup is idempotent and deletes its three fields (0.2.8335, C16 of #209)"
+   ],
+   "owns_state": [
+    "_window_id",
+    "_late_bind_spell_ids",
+    "_staged_spells"
+   ],
+   "phases": [
+    "runtime",
+    "cleanup"
+   ],
+   "semantics_authored_against": "0d798e6a41d35090366be05f01198a6b1911f11c79e379eeb84cc81c37eaebe5"
+  }
+ },
+ "edges_out": [
+  {
+   "from": "melder.aether.spellbook.bind_window.BindWindow",
+   "to_label": "Cleanable",
+   "relation": "specializes",
+   "to": "melder.utilities.general_base.cleanable.Cleanable"
+  }
+ ],
+ "edge_candidates": [],
+ "published_aliases": [],
+ "imports": {
+  "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "List": "typing.List",
+  "Tuple": "typing.Tuple",
+  "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
+  "Spell": "melder.aether.spellbook.spell.Spell"
+ },
+ "collapse_candidate": {
+  "module": "melder.aether.spellbook.bind_window",
+  "class": "melder.aether.spellbook.bind_window.BindWindow",
+  "label": "BindWindow"
+ }
+}

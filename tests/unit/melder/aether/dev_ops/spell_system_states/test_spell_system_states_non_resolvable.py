@@ -57,6 +57,17 @@ class _FlagReadingRiskManager:
     ) -> None:
         """Resolution events are not part of these cases."""
 
+    def on_root_resolution_validity_change(
+            self,
+            conduit_id: str,
+            root_id: str,
+            validity: Optional[SpellValidity],
+    ) -> None:
+        """Root-level resolution events are not part of these cases."""
+
+    def on_resolution_verdicts_retired(self, lineage_id: str) -> None:
+        """Verdict retirements, which every registration now reports, are not part of these cases."""
+
 
 @pytest.fixture
 def information_registry() -> Iterator[DevopsInformationRegistry]:
@@ -324,16 +335,18 @@ def test_republish_validity_without_a_risk_manager_does_nothing() -> None:
     assert state.validity is SpellValidity.unknown
 
 
-def test_republish_validity_contains_a_failing_callback() -> None:
-    """A callback failure is contained exactly as `set_validity` contains it."""
+def test_republish_validity_propagates_a_failing_callback() -> None:
+    """A callback failure propagates to the caller, exactly as `set_validity` lets it (0.2.8335)."""
     state = SpellSystemState("lineage", "version-a")
     manager = MagicMock()
     manager.on_structural_validity_change.side_effect = RuntimeError("risk manager gone")
     state._set_risk_manager(manager)
 
-    state._republish_validity()
+    with pytest.raises(RuntimeError, match="risk manager gone"):
+        state._republish_validity()
 
     manager.on_structural_validity_change.assert_called_once_with("lineage", SpellValidity.unknown)
+    assert state.validity is SpellValidity.unknown
 
 
 def test_republish_validity_refuses_a_cleaned_state() -> None:

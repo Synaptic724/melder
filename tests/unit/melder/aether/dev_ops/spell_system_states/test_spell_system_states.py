@@ -446,11 +446,15 @@ def test_conduit_resolution_wrappers_track_state_and_cleanup(
     assert state.is_dirty() is False
     assert state.last_validated_at() == 123.0
 
+    # Spell-level verdicts reach the spell-level callback and root-level verdicts their own (0.2.8335).
     calls = risk_manager.on_resolution_validity_change.call_args_list
+    root_calls = risk_manager.on_root_resolution_validity_change.call_args_list
     assert call("conduit-1", "spell-1", SpellValidity.valid) in calls
     assert call("conduit-1", "spell-2", SpellValidity.gated) in calls
-    assert call("conduit-1", "root-1", SpellValidity.gated) in calls
-    assert call("conduit-1", "root-2", SpellValidity.valid) in calls
+    assert call("conduit-1", "root-1", SpellValidity.gated) in root_calls
+    assert call("conduit-1", "root-2", SpellValidity.valid) in root_calls
+    assert call("conduit-1", "root-1", SpellValidity.gated) not in calls
+    assert call("conduit-1", "root-2", SpellValidity.valid) not in calls
 
     states_manager.drop_conduit_resolution_state("conduit-1")
     assert states_manager.get_conduit_resolution_state("conduit-1") is None

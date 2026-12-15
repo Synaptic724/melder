@@ -290,13 +290,18 @@ class ConduitResolutionState(Cleanable):
             - Marks the conduit state dirty only when the effective verdict
               actually changes.
             - Forwards changed verdicts to the attached `RiskManager`, if any,
-              so conduit-local risk stays aligned with the published state.
+              through its spell-level callback (`on_resolution_validity_change`),
+              so conduit-local risk stays aligned with the published state. The
+              verdict is stored before the callback runs, and a callback error
+              propagates to the caller (0.2.8335).
             - If the verdict is unchanged but `change_reason` is supplied, the
               change reason is still refreshed for later introspection.
 
         Raises:
             ValueError:
                 If spell_id is empty or validity is None.
+            Exception:
+                Whatever the attached RiskManager's callback raises.
 
         Returns:
             None.
@@ -319,10 +324,7 @@ class ConduitResolutionState(Cleanable):
                 self._last_change_reason = change_reason
         callback = _get_resolution_risk_manager_callback(self._risk_manager)
         if changed and callback is not None:
-            try:
-                callback(self._conduit_id, spell_id, validity)
-            except Exception:
-                pass
+            callback(self._conduit_id, spell_id, validity)
 
     def bulk_set_spell_validity(
             self,
@@ -344,11 +346,17 @@ class ConduitResolutionState(Cleanable):
               publishing partial garbage into the registry.
             - Marks the conduit state dirty once if any effective verdict
               changes.
-            - Forwards only changed entries to the attached `RiskManager`.
+            - Forwards only changed entries to the attached `RiskManager`,
+              through its spell-level callback, after every entry is stored.
+            - The publish stops at the first entry whose callback raises, and
+              the error propagates (0.2.8335): the entries after it stay stored
+              but unpublished.
 
         Raises:
             ValueError:
                 If validity_map is None.
+            Exception:
+                Whatever the attached RiskManager's callback raises.
 
         Returns:
             None.
@@ -375,14 +383,11 @@ class ConduitResolutionState(Cleanable):
         callback = _get_resolution_risk_manager_callback(self._risk_manager)
         if changed_entries and callback is not None:
             for spell_id, validity in changed_entries:
-                try:
-                    callback(
-                        self._conduit_id,
-                        spell_id,
-                        validity,
-                    )
-                except Exception:
-                    pass
+                callback(
+                    self._conduit_id,
+                    spell_id,
+                    validity,
+                )
 
     def get_root_validity(self, root_id: str) -> Optional[SpellValidity]:
         """
@@ -447,14 +452,19 @@ class ConduitResolutionState(Cleanable):
             - Marks the conduit state dirty only when the effective verdict
               actually changes.
             - Forwards changed root verdicts to the attached `RiskManager`, if
-              any, using the same conduit-local propagation path as spell
-              verdicts.
+              any, through its root-level callback
+              (`on_root_resolution_validity_change`), so a root-level verdict
+              keeps a risk key of its own and a spell-level `valid` cannot close
+              it (0.2.8335). The verdict is stored before the callback runs, and
+              a callback error propagates to the caller.
             - If the verdict is unchanged but `change_reason` is supplied, the
               change reason is still refreshed for later introspection.
 
         Raises:
             ValueError:
                 If root_id is empty or validity is None.
+            Exception:
+                Whatever the attached RiskManager's callback raises.
 
         Returns:
             None.
@@ -475,12 +485,9 @@ class ConduitResolutionState(Cleanable):
                 changed = True
             elif change_reason is not None:
                 self._last_change_reason = change_reason
-        callback = _get_resolution_risk_manager_callback(self._risk_manager)
-        if changed and callback is not None:
-            try:
-                callback(self._conduit_id, root_id, validity)
-            except Exception:
-                pass
+        # Explicit optionality: the registry attaches the RiskManager after construction (`_set_risk_manager`).
+        if changed and self._risk_manager is not None:
+            self._risk_manager.on_root_resolution_validity_change(self._conduit_id, root_id, validity)
 
     def bulk_set_root_validity(
             self,
@@ -502,11 +509,19 @@ class ConduitResolutionState(Cleanable):
               polluting the registry with unusable keys.
             - Marks the conduit state dirty once if any effective verdict
               changes.
-            - Forwards only changed entries to the attached `RiskManager`.
+            - Forwards only changed entries to the attached `RiskManager`,
+              through its root-level callback
+              (`on_root_resolution_validity_change`), after every entry is
+              stored.
+            - The publish stops at the first entry whose callback raises, and
+              the error propagates (0.2.8335): the entries after it stay stored
+              but unpublished.
 
         Raises:
             ValueError:
                 If validity_map is None.
+            Exception:
+                Whatever the attached RiskManager's callback raises.
 
         Returns:
             None.
@@ -530,17 +545,14 @@ class ConduitResolutionState(Cleanable):
                 self.mark_dirty(change_reason=change_reason)
             elif change_reason is not None:
                 self._last_change_reason = change_reason
-        callback = _get_resolution_risk_manager_callback(self._risk_manager)
-        if changed_entries and callback is not None:
+        # Explicit optionality: the registry attaches the RiskManager after construction (`_set_risk_manager`).
+        if changed_entries and self._risk_manager is not None:
             for root_id, validity in changed_entries:
-                try:
-                    callback(
-                        self._conduit_id,
-                        root_id,
-                        validity,
-                    )
-                except Exception:
-                    pass
+                self._risk_manager.on_root_resolution_validity_change(
+                    self._conduit_id,
+                    root_id,
+                    validity,
+                )
 
     # ------------------------------------------------------------------ #
     # Verdict retirement                                                 #
@@ -574,13 +586,16 @@ class ConduitResolutionState(Cleanable):
               conduit before it builds the id again.
             - Marks the state dirty with `change_reason` only when a verdict was
               actually removed; a miss changes nothing.
-            - Does NOT notify the `RiskManager`. Forgetting is a change of
-              scope, not of verdict: SpellIndex membership in the risk model is
-              owned by `RiskManager.register_spell` / `unregister_spell`, which
-              the Spellbook calls on bind and on removal and which recompute
-              risk from the live verdict. A callback from here would leave a
-              risky key behind in every conduit that never registers the
-              SpellIndex again (a peer that resolved the id through a contract).
+            - Does NOT notify the `RiskManager` itself. Forgetting is a change
+              of scope, not of verdict, and this state knows only the version
+              id. The owning registry is the notifier: it reports the lineage
+              once per retirement (`SpellSystemStates`
+              `_forget_resolution_verdicts_locked` ->
+              `RiskManager.on_resolution_verdicts_retired`, 0.2.8335), which
+              returns every conduit tracking the lineage - a peer that resolved
+              the id through a contract included - to "waiting for a check".
+              SpellIndex membership in the risk model stays owned by
+              `RiskManager.register_spell` / `unregister_spell`.
 
         Args:
             spell_id:

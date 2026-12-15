@@ -2,6 +2,7 @@ from melder.aether.aether import Aether
 from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity import IncidentSeverity
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
+from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
 from melder.aether.spellbook.bind.spell_index import SpellIndex
 
 
@@ -23,6 +24,10 @@ def test_component_incident_manager_cleanup_through_frame_cleans_incident() -> N
         kind="validation_failed",
         severity=IncidentSeverity.error,
         summary="validation failed",
+        spellbook_id="book-1",
+        spell_index_id="idx-cleanup",
+        root_cause_code="CODE",
+        root_cause_details="details",
     )
     frame.cleanup()
     assert incident_manager.cleaned is True
@@ -49,6 +54,10 @@ def test_component_incident_manager_shared_reference_in_devops() -> None:
         kind="graph_dirty",
         severity=IncidentSeverity.warning,
         summary="graph dirty",
+        spellbook_id="book-1",
+        spell_index_id="idx-shared",
+        root_cause_code="CODE",
+        root_cause_details="details",
     )
     try:
         assert manager_a is manager_b
@@ -78,22 +87,33 @@ def test_component_incident_manager_filters_by_status_kind_and_lineage() -> None
             kind="validation_failed",
             severity=IncidentSeverity.error,
             summary="validation failed",
+            spellbook_id="book-1",
             spell_index_id=lineage.id,
+            root_cause_code="CODE",
+            root_cause_details="details",
         )
         inc_b = manager.create_incident(
             kind="graph_dirty",
             severity=IncidentSeverity.warning,
             summary="graph dirty",
+            spellbook_id="book-1",
+            spell_index_id="idx-other",
+            root_cause_code="CODE",
+            root_cause_details="details",
         )
         inc_c = manager.create_incident(
             kind="validation_failed",
             severity=IncidentSeverity.info,
             summary="validation warning",
+            spellbook_id="book-1",
             spell_index_id=lineage.id,
+            root_cause_code="CODE",
+            root_cause_details="details",
         )
 
         inc_a.acknowledge()
-        inc_b.resolve()
+        # Melder resolves inc_b: its lineage leaves the Book.
+        manager.on_lineage_settled("book-1", "idx-other", RiskManager.LINEAGE_SETTLED_REMOVED)
 
         by_kind = {inc.id for inc in manager.list_incidents(kind="validation_failed")}
         assert by_kind == {inc_a.id, inc_c.id}
@@ -125,6 +145,10 @@ def test_component_incident_manager_list_is_snapshot() -> None:
             kind="snapshot",
             severity=IncidentSeverity.info,
             summary="snapshot",
+            spellbook_id="book-1",
+            spell_index_id="idx-snapshot",
+            root_cause_code="CODE",
+            root_cause_details="details",
         )
         snapshot = manager.list_incidents()
         snapshot.clear()
@@ -171,11 +195,19 @@ def test_component_incident_manager_allocates_sequential_ids() -> None:
             kind="first",
             severity=IncidentSeverity.info,
             summary="first",
+            spellbook_id="book-1",
+            spell_index_id="idx-first",
+            root_cause_code="CODE",
+            root_cause_details="details",
         )
         inc_b = manager.create_incident(
             kind="second",
             severity=IncidentSeverity.info,
             summary="second",
+            spellbook_id="book-1",
+            spell_index_id="idx-second",
+            root_cause_code="CODE",
+            root_cause_details="details",
         )
         assert inc_a.id == "inc-1"
         assert inc_b.id == "inc-2"
@@ -204,6 +236,10 @@ def test_component_incident_manager_details_and_root_ids_are_detached_snapshots(
             kind="detached",
             severity=IncidentSeverity.warning,
             summary="detached",
+            spellbook_id="book-1",
+            spell_index_id="idx-detached",
+            root_cause_code="CODE",
+            root_cause_details="details",
             root_ids=root_ids,
             details=details,
         )
@@ -239,26 +275,44 @@ def test_component_incident_manager_status_transitions_flow_through_filters() ->
             kind="open",
             severity=IncidentSeverity.info,
             summary="open",
+            spellbook_id="book-1",
+            spell_index_id="idx-open",
+            root_cause_code="CODE",
+            root_cause_details="details",
         )
         inc_ack = manager.create_incident(
             kind="ack",
             severity=IncidentSeverity.info,
             summary="ack",
+            spellbook_id="book-1",
+            spell_index_id="idx-ack",
+            root_cause_code="CODE",
+            root_cause_details="details",
         )
         inc_resolved = manager.create_incident(
             kind="resolved",
             severity=IncidentSeverity.info,
             summary="resolved",
+            spellbook_id="book-1",
+            spell_index_id="idx-resolved",
+            root_cause_code="CODE",
+            root_cause_details="details",
         )
         inc_suppressed = manager.create_incident(
             kind="suppressed",
             severity=IncidentSeverity.info,
             summary="suppressed",
+            spellbook_id="book-1",
+            spell_index_id="idx-suppressed",
+            root_cause_code="CODE",
+            root_cause_details="details",
         )
 
         inc_ack.acknowledge()
-        inc_resolved.resolve()
+        # Melder resolves inc_resolved: its lineage leaves the Book.
+        manager.on_lineage_settled("book-1", "idx-resolved", RiskManager.LINEAGE_SETTLED_REMOVED)
         inc_suppressed.suppress()
+        assert inc_resolved.status is IncidentStatus.resolved
 
         open_ids = {
             incident.id

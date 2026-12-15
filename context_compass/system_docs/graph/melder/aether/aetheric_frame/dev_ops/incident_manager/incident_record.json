@@ -1,0 +1,96 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_record.py",
+ "source_sha256": "657e32f12107f4e02a33af4869bd3499acfed05c6762e855897fd06eba3581d7",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record": {
+   "id": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record",
+   "label": "incident_record",
+   "kind": "module",
+   "file": "src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_record.py",
+   "lineno": 1,
+   "include": true,
+   "role": "The detached, value-only incident record agents receive, and the IncidentDetail value shapes.",
+   "semantics_authored_against": ""
+  },
+  "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record.IncidentRecord": {
+   "id": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record.IncidentRecord",
+   "label": "IncidentRecord",
+   "kind": "class",
+   "file": "src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_record.py",
+   "lineno": 14,
+   "bases": [],
+   "markers": [],
+   "public_methods": [
+    "value_details"
+   ],
+   "shape": {
+    "method_count": 3,
+    "has_bases": false,
+    "trivial": false
+   },
+   "span_sha256": "8a4da2533be35f9cb87cf5d272fe99afb9b0a48301475cf4787ea023da4ee053",
+   "role": "Frozen, slotted, value-only snapshot of one incident, the form in which an incident leaves melder.",
+   "responsibilities": [
+    "carries every field an agent needs for one problem: kind, severity, status, summary, Book, lineage, root and conduit ids, change id or found_by, root cause, root and dependent incident ids, occurrence count, opened, last-seen and resolved times and why it resolved",
+    "keeps details value-only through the pure static value_details, which turns an Enum member into its value, copies lists, tuples and str-keyed dicts and refuses anything else with TypeError naming the key path",
+    "stays detached: built by Incident.to_record under the incident lock, compared and hashed without details, never read back by melder (0.2.8335)"
+   ],
+   "owns_state": [
+    "incident_id",
+    "kind",
+    "severity",
+    "status",
+    "summary",
+    "spellbook_id",
+    "spell_index_id",
+    "root_ids",
+    "conduit_ids",
+    "change_id",
+    "found_by",
+    "root_cause_code",
+    "root_cause_details",
+    "root_incident_id",
+    "dependent_incident_ids",
+    "occurrence_count",
+    "opened_at",
+    "last_seen_at",
+    "resolved_at",
+    "resolved_by",
+    "details"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "8a4da2533be35f9cb87cf5d272fe99afb9b0a48301475cf4787ea023da4ee053"
+  }
+ },
+ "edges_out": [],
+ "edge_candidates": [
+  {
+   "from": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record.IncidentRecord",
+   "to_label": "TypeError",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "dataclass": "dataclasses.dataclass",
+  "field": "dataclasses.field",
+  "Enum": "enum.Enum",
+  "Dict": "typing.Dict",
+  "Iterable": "typing.Iterable",
+  "List": "typing.List",
+  "Mapping": "typing.Mapping",
+  "Optional": "typing.Optional",
+  "Tuple": "typing.Tuple",
+  "Union": "typing.Union"
+ },
+ "collapse_candidate": {
+  "module": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record",
+  "class": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record.IncidentRecord",
+  "label": "IncidentRecord"
+ }
+}

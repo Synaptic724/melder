@@ -58,6 +58,17 @@ class _PublicationSpy:
     ) -> None:
         """Resolution events are not part of these cases."""
 
+    def on_root_resolution_validity_change(
+            self,
+            conduit_id: str,
+            root_id: str,
+            validity: Optional[SpellValidity],
+    ) -> None:
+        """Root-level resolution events are not part of these cases."""
+
+    def on_resolution_verdicts_retired(self, lineage_id: str) -> None:
+        """Verdict retirements, which every registration now reports, are not part of these cases."""
+
 
 @pytest.fixture
 def information_registry() -> Iterator[DevopsInformationRegistry]:

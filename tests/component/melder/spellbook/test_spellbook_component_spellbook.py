@@ -9,6 +9,7 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_req
 )
 from melder.nexus.nexus import Nexus
 from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.bind_window import BindWindow
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.spellbook import Spellbook
 from melder.utilities.synchronization.creation_gate_controller import CreationGateController
@@ -339,6 +340,8 @@ def test_component_spellbook_bind_existing_object_registers_to_creations() -> No
     Contract:
         - _register_to_creations is invoked for existing-object spells.
         - The bound Spell is stamped with owner metadata.
+        - The bind window is stubbed out, so a BindWindow record stands in for
+          the window's own (0.2.8335): the late bind records its spell id there.
     Returns:
         None.
     Raises:
@@ -353,6 +356,8 @@ def test_component_spellbook_bind_existing_object_registers_to_creations() -> No
     spellbook._bind_family_disabled_for_current_posture = lambda: False
     spellbook._binding_transaction_is_active = lambda: True
     spellbook.transaction = lambda *args, **kwargs: contextlib.nullcontext()
+    window = BindWindow("tx-component-existing-object")
+    spellbook._current_bind_window = lambda: window
     spellbook._run_post_conjure_structural_phases = lambda spells: None
     existing = BasicService(marker="existing")
 
@@ -373,6 +378,7 @@ def test_component_spellbook_bind_existing_object_registers_to_creations() -> No
         assert bound_spell.user_created_object is existing
         assert bound_spell._owner_conduit_id == conduit._id
         assert bound_spell._owner_conduit_name == conduit._name
+        assert window.late_bind_spell_ids == (spell_id,)
     finally:
         spellbook.cleanup()
 
@@ -1315,6 +1321,8 @@ def test_component_spellbook_bind_after_conjure_sets_owner_metadata() -> None:
     Contract:
         - New spells receive owner conduit id/name and conduit-owned creations.
         - No creation registration occurs for class-based spells.
+        - The bind window is stubbed out, so a BindWindow record stands in for
+          the window's own (0.2.8335).
     Returns:
         None.
     Raises:
@@ -1329,6 +1337,8 @@ def test_component_spellbook_bind_after_conjure_sets_owner_metadata() -> None:
     spellbook._bind_family_disabled_for_current_posture = lambda: False
     spellbook._binding_transaction_is_active = lambda: True
     spellbook.transaction = lambda *args, **kwargs: contextlib.nullcontext()
+    window = BindWindow("tx-component-owner-metadata")
+    spellbook._current_bind_window = lambda: window
     spellbook._run_post_conjure_structural_phases = lambda spells: None
 
     try:

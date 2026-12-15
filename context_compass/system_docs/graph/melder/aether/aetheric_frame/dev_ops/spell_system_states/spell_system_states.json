@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py",
- "source_sha256": "84181f4a761f028cd1bc248f51baf2cc982e74b7408d965a25d6db8f1e9e4019",
+ "source_sha256": "56f5009824f6ad28c687efe2e4c26dbafc215afc9d96e4eaacb835ad67079f4a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states": {
@@ -33,6 +33,7 @@
     "clear_late_bind_marks",
     "compute_impact_closure",
     "consume_dirty_indexes",
+    "dependents_of",
     "devops_information_registry",
     "drop_conduit_resolution_state",
     "forget_spell_resolution_verdicts",
@@ -52,6 +53,7 @@
     "mark_dependents_for_revalidation",
     "mark_structural_change",
     "non_resolvable_index_ids",
+    "owner_spellbook_id",
     "record_conduit_diagnostics",
     "register_index",
     "register_local_topology",
@@ -62,11 +64,11 @@
     "update_dependencies"
    ],
    "shape": {
-    "method_count": 46,
+    "method_count": 49,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "87595428fa6eb2b352bd21a9d370c8ead1b76e0860ff3f87aa5e018ff2aa6bc8",
+   "span_sha256": "0e0e004d3082e5961dc6ddf3dfb9bf5d2737df3257de841d897cbe4191ce9af1",
    "role": "Per-frame lineage and resolution state registry.",
    "responsibilities": [
     "owns lineage state by index id and spell id",
@@ -80,7 +82,9 @@
     "records the selected version's capability as SpellState.non_resolvable in register_index before the gate publishes - re-publishing the validity when the write changed the flag on a lineage already gated - and publishes the flagged lineages as one frozenset (non_resolvable_index_ids) that RiskManager reads without a lock (0.2.8247)",
     "records the binding key of each lineage's selected version in register_index (binding_key=..., kept when None, dropped by unregister_index and cleanup) and marks everything downstream of given lineages for revalidation - a lineage reached by a registry edge, frame-wide, as gated, impacted_by_dependency and transitively dirty; a SpellContract consumer, in any Book, of a reached lineage's binding key as gated + contract_unvalidated - visiting each lineage once and never a seed (mark_dependents_for_revalidation); mark_contract_dependents_dirty walks on the same way from the consumers it marks (0.2.8250)",
     "also watches an UNRESOLVED_INPUT socket under its hidden_frame_keys, so a change announced at a hidden candidate's address (a notch of that index, for instance) re-gates the consumer Phase 4 refused (0.2.8281)",
-    "marks a late bind (register_index(late_bind_thread_id=...)): flags the state late_bind_in_progress and publishes spell id -> binding thread id in late_bind_thread_ids, a dict replaced whole under its lock and read without it; clear_late_bind_marks and unregister_index take the mark away (#330, 0.2.8316)"
+    "marks a late bind (register_index(late_bind_thread_id=...)): flags the state late_bind_in_progress and publishes spell id -> binding thread id in late_bind_thread_ids, a dict replaced whole under its lock and read without it; clear_late_bind_marks and unregister_index take the mark away (#330, 0.2.8316)",
+    "reports every verdict retirement to the attached RiskManager with its lineage, once per call and under the registry lock, also when no conduit state held a verdict (_forget_resolution_verdicts_locked -> on_resolution_verdicts_retired, from register_index, both branches of unregister_index and forget_spell_resolution_verdicts; 0.2.8335)",
+    "answers the downstream walk read-only (dependents_of: reverse edges and contract consumers in every Book, seeds excluded, indexes with no state left out, nothing marked), sharing one traversal with the marking walk (_walk_dependents_locked), and the owner Book a lineage was registered with (owner_spellbook_id), for the incident producers (0.2.8335)"
    ],
    "owns_state": [
     "_states_by_index_id",
@@ -103,7 +107,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "87595428fa6eb2b352bd21a9d370c8ead1b76e0860ff3f87aa5e018ff2aa6bc8"
+   "semantics_authored_against": "0e0e004d3082e5961dc6ddf3dfb9bf5d2737df3257de841d897cbe4191ce9af1"
   }
  },
  "edges_out": [

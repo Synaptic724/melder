@@ -371,8 +371,8 @@ def test_bind_transaction_strategy_hooks_do_not_touch_spellbook() -> None:
         metadata={},
     )
 
-    spellbook._prepare_bind_transaction_state.assert_not_called()
-    spellbook._clear_bind_transaction_state.assert_not_called()
+    # No call of any kind: the Book's own bind methods (the window's record since 0.2.8335) included.
+    assert spellbook.mock_calls == []
 
 
 def test_link_transaction_strategy_requires_local_and_peer_participants() -> None:

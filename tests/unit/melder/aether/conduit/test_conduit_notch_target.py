@@ -6,7 +6,9 @@ The Book is the conftest's stub: `_get_owned_spell` answers from a small map of 
 runs the conduit's fan-out hook and returns no check error (since 0.2.8334 it returns the error of a failed structural
 check, the notch standing, for the conduit to raise after the commit; C15 of GitHub #209), so each test sees exactly
 what the facade resolved, which transaction it started and whether the seam ran. The fan-out's first step is patched
-where a notch succeeds.
+where a notch succeeds. The stub mediator's `start_transaction` returns a NOTCH session double whose request id
+("tx-notch-1") the conduit hands the seam as `change_id` (since 0.2.8335, patch
+incidents_and_change_records_2026_12_15).
 """
 from types import SimpleNamespace
 from typing import Dict, Iterator
@@ -53,6 +55,8 @@ class _Lineage:
         spellbook_stub._notch_spell = MagicMock(side_effect=self._notch_and_fan_out)
         conduit._conduit_ward = MagicMock()
         self.mediator: MagicMock = spellbook_stub._transaction_mediator
+        # The NOTCH session `start_transaction` returns; its request id is the notch's change id (0.2.8335).
+        self.mediator.start_transaction.return_value = SimpleNamespace(request=SimpleNamespace(request_id="tx-notch-1"))
 
     def assert_nothing_started(self) -> None:
         """Assert a refused call started no transaction and never reached the seam."""
@@ -101,6 +105,7 @@ def test_notch_by_spell_id_resolves_the_owned_version_and_notches_it(lineage: _L
         change_reason=SpellStateChangeReason.selected_different_spell,
         after_switch=ANY,
         validate=True,
+        change_id="tx-notch-1",
     )
     assert result is lineage.v2
     metadata = lineage.mediator.start_transaction.call_args.kwargs["metadata"]
@@ -134,6 +139,7 @@ def test_notch_by_spell_passes_an_owned_member_through_unchanged(lineage: _Linea
         change_reason=SpellStateChangeReason.selected_different_spell,
         after_switch=ANY,
         validate=True,
+        change_id="tx-notch-1",
     )
     assert result is lineage.v2
 
@@ -147,6 +153,35 @@ def test_notch_passes_the_change_reason_through(lineage: _Lineage) -> None:
     )
 
     assert lineage.book._notch_spell.call_args.kwargs["change_reason"] is SpellStateChangeReason.mutation_contract_set
+
+
+def test_notch_hands_the_book_the_notch_transactions_request_id_as_its_change_id(lineage: _Lineage) -> None:
+    """
+    Patch incidents_and_change_records_2026_12_15 (component_patch_conduit_runtime.md, section D): the NOTCH session
+    `start_transaction` returns is kept, and its request id reaches `_notch_spell` as `change_id`, the id the Book's
+    notch incident carries.
+    """
+    lineage.mediator.start_transaction.return_value = SimpleNamespace(request=SimpleNamespace(request_id="tx-77"))
+
+    lineage.conduit.notch_spell(spell_index=lineage.index, spell_id="v2")
+
+    assert lineage.book._notch_spell.call_args.kwargs["change_id"] == "tx-77"
+
+
+def test_notch_metadata_carries_the_change_reason_as_its_value(lineage: _Lineage) -> None:
+    """
+    The notch's transaction metadata carries `change_reason` as its str value - the change record's `why`
+    (component_patch_transaction_admission_plane.md, section "Conduit.notch_spell").
+    """
+    lineage.conduit.notch_spell(
+        spell_index=lineage.index,
+        spell_id="v2",
+        change_reason=SpellStateChangeReason.mutation_contract_set,
+    )
+
+    metadata = lineage.mediator.start_transaction.call_args.kwargs["metadata"]
+    assert metadata["change_reason"] == SpellStateChangeReason.mutation_contract_set.value
+    assert type(metadata["change_reason"]) is str
 
 
 def test_notch_passes_validate_through(lineage: _Lineage) -> None:

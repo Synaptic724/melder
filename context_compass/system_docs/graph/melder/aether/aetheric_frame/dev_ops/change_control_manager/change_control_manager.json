@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py",
- "source_sha256": "5682073897d2dd8c6d8d8a0d2fcd47090ba95537899c482a9b84a112c532de54",
+ "source_sha256": "ecb57ffcb3f570927f2aef4a5e2a33764a5dfc2e6d8777f08e541da82c3d2753",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager": {
@@ -19,7 +19,7 @@
    "label": "ChangeControlManager",
    "kind": "class",
    "file": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py",
-   "lineno": 62,
+   "lineno": 65,
    "bases": [
     "Cleanable"
    ],
@@ -41,11 +41,13 @@
     "has_revalidator_for_conduit",
     "is_change_control_enabled",
     "is_root_dirty",
+    "list_change_records",
     "list_pending_changes",
     "notify_provider_changed",
     "notify_spell_changed",
     "orchestrator",
     "rebuild_component_of",
+    "record_change",
     "register_pending_change",
     "revalidate_dirty_roots",
     "set_abort_hook",
@@ -61,11 +63,11 @@
     "upsert_component_of"
    ],
    "shape": {
-    "method_count": 44,
+    "method_count": 46,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "73b920b1e435fccacdf3b4b4f78cf7547f523afa5fa70f671efb9285bd85504c",
+   "span_sha256": "eb7d8e0d517dda9aca5ec27af71af4e8053f61f0ef0346f6a2d8217931049cbf",
    "role": "Frame-level change-control registry and admission surface.",
    "responsibilities": [
     "tracks pending changes and dirty roots by conduit",
@@ -73,7 +75,8 @@
     "coordinates revalidation hooks for dirty roots",
     "validated bind/notch structural commits for member, exact-name and legacy string forms, the enum notch keeping its compiled-member shortcut - a bind until 0.2.8328 (#362), a notch until 0.2.8334; since 0.2.8334 (C15 of #209) its default structural validator (_default_structural_validator) compiles nothing for any transaction type in any spelling: the notch entry checks the version it makes active itself (Spellbook._notch_spell with validate True, the default) and notch_spell(validate=False) runs no check; set_structural_validator still replaces it, and its resolvers (_resolve_spellbook_for_staged, _resolve_spells_for_binding_keys) serve the dirty marker's type keys",
     "announces, from its default dirty marker, the type key of each staged spell bound under a spellframe or a binding name beside the frame keys of a bind, notch or link commit, in the same single mark_collection_dependents_dirty call, so a consumer waiting under the class name is re-gated (_hidden_type_keys_for_staged, 0.2.8281, the owner's D1 = B)",
-    "compiles nothing at a bind's commit, a late bind being compiled right after its commit by the Spellbook that bound it; remembers no refused bind and installs no default abort hook (#362, 0.2.8328; the undo of #330, 0.2.8316, is retired); its structural validator served notch requests only from 0.2.8328 to 0.2.8333 and compiles nothing for a notch either since 0.2.8334 (C15 of #209)"
+    "compiles nothing at a bind's commit, a late bind being compiled right after its commit by the Spellbook that bound it; remembers no refused bind and installs no default abort hook (#362, 0.2.8328; the undo of #330, 0.2.8316, is retired); its structural validator served notch requests only from 0.2.8328 to 0.2.8333 and compiles nothing for a notch either since 0.2.8334 (C15 of #209)",
+    "keeps the frame's change records: one ChangeRecord per root transaction that ended, written by the TransactionMediator it constructs with record_change_fn=self.record_change, and one per Conduit.cleanup_spell that reached its disposal, in a deque(maxlen=CHANGE_RECORD_LIMIT, 256) under its own leaf Lock, oldest dropped; cleared and dropped after the child managers at cleanup (record_change, list_change_records; 0.2.8335)"
    ],
    "owns_state": [
     "_pending_changes",
@@ -82,14 +85,16 @@
     "_transaction_manager",
     "_conflict_manager",
     "_embargo_manager",
-    "_orchestrator"
+    "_orchestrator",
+    "_change_records",
+    "_change_records_lock"
    ],
    "phases": [
     "init",
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "73b920b1e435fccacdf3b4b4f78cf7547f523afa5fa70f671efb9285bd85504c"
+   "semantics_authored_against": "eb7d8e0d517dda9aca5ec27af71af4e8053f61f0ef0346f6a2d8217931049cbf"
   }
  },
  "edges_out": [
@@ -133,6 +138,12 @@
   },
   {
    "from": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager",
+   "to_label": "Lock",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager",
    "to_label": "TransactionMediator",
    "relation": "creates",
    "confidence": "candidate"
@@ -148,13 +159,22 @@
    "to_label": "ChangeControlAdmissionResult",
    "relation": "creates",
    "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager",
+   "to_label": "TypeError",
+   "relation": "creates",
+   "confidence": "candidate"
   }
  ],
  "published_aliases": [],
  "imports": {
+  "deque": "collections.deque",
+  "Lock": "threading.Lock",
   "RLock": "threading.RLock",
   "Any": "typing.Any",
   "Callable": "typing.Callable",
+  "Deque": "typing.Deque",
   "Dict": "typing.Dict",
   "Iterable": "typing.Iterable",
   "List": "typing.List",
@@ -163,6 +183,7 @@
   "Tuple": "typing.Tuple",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "ClassVar": "typing.ClassVar",
+  "ChangeRecord": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record.ChangeRecord",
   "ChangeControlConflictManager": "melder.aether.aetheric_frame.dev_ops.change_control_manager.conflict_manager.conflict_manager.ChangeControlConflictManager",
   "ChangeControlEmbargoManager": "melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager.ChangeControlEmbargoManager",
   "ChangeControlOrchestrator": "melder.aether.aetheric_frame.dev_ops.change_control_manager.orchestrator.orchestrator.ChangeControlOrchestrator",
@@ -256,6 +277,18 @@
    "cardinality": "one_to_one",
    "phase": [
     "runtime"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager",
+   "to": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record.ChangeRecord",
+   "relation": "holds",
+   "why": "ChangeControlManager keeps the frame's last CHANGE_RECORD_LIMIT ChangeRecord values in its bounded queue (record_change appends, list_change_records returns a detached tuple); a record is a frozen value with no lifecycle, dropped oldest first (0.2.8335).",
+   "cardinality": "one_to_many",
+   "phase": [
+    "runtime",
+    "cleanup"
    ],
    "strength": "borrowed"
   }
