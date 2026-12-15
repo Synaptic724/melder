@@ -1,0 +1,38 @@
+python 3.14.7 | GIL enabled: False
+Control: A's late bind held in its post-commit check, no other bind meanwhile
+  A reached its post-commit check: True
+  marks while A is held: ['440fa5183975']
+  A's bind returned: 440fa5183975 
+  marks after A's bind returned: []
+  Book validation flag: True
+  meld Alpha from the main thread: returned Alpha
+  meld Alpha again one second later: returned Alpha
+  meld Alpha from a fresh thread: built
+  validate_resolution(): returned ConduitResolutionState
+  marks after validate_resolution: [] | flag False
+  meld Alpha after validate_resolution: returned Alpha
+  meld Alpha from a fresh thread after it: built
+  late-bound Gamma on the main thread | marks [] | flag True
+  meld Alpha from a fresh thread after Gamma: built
+  cleanup_spell(Alpha): returned NoneType
+  marks after cleanup_spell: []
+Case: while A is held, thread B late-binds Beta on the same Book
+  A reached its post-commit check: True
+  marks while A is held: ['440fa5183975']
+  B's late bind finished while A was held: True 
+  Book's window list after B: []
+  marks after B: ['440fa5183975']
+  A's bind returned: 440fa5183975 
+  marks after A's bind returned: ['alpha']
+  Book validation flag: True
+  meld Alpha from the main thread: RAISED MeldExecutionError (is being late-bound by another thread)
+  meld Alpha again one second later: RAISED MeldExecutionError (is being late-bound by another thread)
+  meld Alpha from a fresh thread: MeldExecutionError (is being late-bound by another thread)
+  validate_resolution(): returned ConduitResolutionState
+  marks after validate_resolution: ['alpha'] | flag False
+  meld Alpha after validate_resolution: returned Alpha
+  meld Alpha from a fresh thread after it: built
+  late-bound Gamma on the main thread | marks ['alpha'] | flag True
+  meld Alpha from a fresh thread after Gamma: MeldExecutionError (is being late-bound by another thread)
+  cleanup_spell(Alpha): returned NoneType
+  marks after cleanup_spell: []
