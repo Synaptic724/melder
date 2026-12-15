@@ -115,6 +115,9 @@
    few hundred, the oldest dropped. Changes and incidents are two separate kinds of event, and an incident traces
    back to the change that caused it.
 8. Persistence, or a push to the Crystallizer, comes later.
+9. An issue that remains broken is associated with a root cause or a change.
+10. Melder itself opens an incident and resolves it.
+11. Conjure goes down the incident path in dynamic mode; incidents must not be possible in automatic mode.
 
 ## 4. Proposed design (melder_0, not decided)
 
@@ -151,10 +154,18 @@
 - A bounded queue of a few hundred, oldest dropped (`collections.deque(maxlen=N)` under its own lock), read cold,
   never by meld.
 
-### 4.5 Incidents (IncidentManager) - after the owner's directions 5 and 6
+### 4.5 Incidents (IncidentManager) - after the owner's directions 5, 6, 9, 10 and 11
+- Melder owns an incident end to end: it opens it and it resolves it (direction 10). Agents read, acknowledge and
+  suppress; they never open or resolve one.
+- Dynamic mode only (direction 11): every path that can leave something broken is dynamic-only (section 4.12).
+- Each incident names its root cause and the change that surfaced it (direction 9): the root cause is the
+  validation verdict itself - its code (SELF_DEPENDENCY, AMBIGUOUS_PROVIDER, HIDDEN_PROVIDER, an unresolved input)
+  and the spells and providers it names - and the change is the change id of what made or found it broken (a late
+  bind, a notch, a transfer, a dynamic conjure). Example: C15's TimedGreeter - change: the notch; root cause:
+  AMBIGUOUS_PROVIDER (two Clocks); resolved by: the cleanup_spell that disposed a Clock, once a check passes.
 - Opened at the source that finds the problem, which already raises the error with its cause and remedy: the late
-  bind's post-commit compile, the notch's check, the meld gate finding a broken spell; and, as today, a failed
-  transfer.
+  bind's post-commit compile, the notch's check, the meld gate finding a broken spell, a dynamic conjure
+  (section 4.12); and, as today, a failed transfer.
 - New fields: the Book it is pinned to (and the affected conduits), the cause (the change id), the reason key that
   keeps it open, opened at, resolved at and resolved by, and a count with a last-seen time.
 - Deduplicated per reason: the next meld that finds the same broken spell refreshes the incident, it does not open
@@ -194,9 +205,36 @@
 - Nothing on the warm meld path; writes happen on state changes and at a change's end. Each queue has its own lock.
   The warm meld is measured before and after against #342's numbers.
 
+### 4.12 Conjure and the two modes - after the owner's direction 11
+As-is (0.2.8334), the same in both modes:
+- Conjure runs the structural phases 1-4 and raises SpellbookValidationError if any spell is broken
+  (`SpellbookCreationSystem.run_structural_phases`, spellbook_creation_system.py:1545-1591), then the resolution
+  phases 5-11, and on a from-scratch compile raises SpellbookValidationError when the conduit's resolution has an
+  ERROR diagnostic - graph-level errors with no spell id are attributed to every scoped spell
+  (`_enforce_conduit_resolution_valid`, spellbook_creation_system.py:547-614; the call, 256-264). A full cache hit
+  replays a bundle already enforced when it was built and does not re-raise. Nothing in `conjure`
+  (spellbook_creation_system.py:211-301) branches on the mode for these failures.
+- A failed conjure leaves no conduit, so today nothing "remains broken" after conjure in either mode.
+Automatic mode - incidents impossible by construction:
+- Once a non-dynamic Book has conjured, bind and scan are refused (`_bind_family_disabled_for_current_posture`,
+  spellbook.py:4174-4196), `cleanup_spell` follows bind's refusal (spellbook.py:4198 onward), and notch,
+  bind_inactive, link, sever, transfer, upgrade and policy changes require dynamic mode (conduit.py:2716, 2862,
+  3634, 4347, 4621; the notch's check before its target is resolved). No structure changes after an automatic
+  conjure, so nothing can break and no incident can arise. Automatic conjure keeps failing hard, as today.
+Dynamic mode - the proposal (direction 11; not decided):
+- A dynamic conjure no longer raises for a broken spell. The world comes up; the broken spell stays bound and
+  broken, as a broken late bind has since #362 and a broken notch since C15; its reason holds the Book's flag up and
+  its melds raise the validation report; melder opens an incident per broken spell, pinned to the Book, with the
+  conjure's change id and the root cause from the verdict, and resolves it when the cause clears (a provider bound,
+  the spell fixed or disposed, then a passing check).
+- Open: conjure-time resolution errors. Phases 8-11 do not run when foundational resolution has errors, and a
+  graph-level error (a cycle, coverage) names no spell. Which spells stay buildable, and how such an error is pinned
+  and attributed, needs its own look before dynamic conjure stops raising for it.
+
 ## 5. Open questions
-- Who resolves an incident: only melder, when its cause clears, with agents acknowledging and suppressing (melder_0's
-  lean: an agent's "resolve" asks melder to re-check), or agents directly.
+- Settled 2026-12-15 (direction 10): melder opens and resolves incidents; agents acknowledge and suppress.
+- Whether a dynamic conjure with broken spells should come up (section 4.12) - melder_0's reading of direction 11,
+  to confirm with the owner - and how conjure-time resolution errors (cycles, coverage) are handled.
 - Retired verdicts (2.2 b): what a forgotten verdict means for each conduit that holds the lineage.
 - How the change id reaches the producers: passed explicitly, or carried per thread.
 - The initiator of a change record: melder knows Books and conduits, not agents; whether callers may attach an
@@ -210,7 +248,8 @@
 2. Patch documents under `system_docs/patches/active/` (architecture plus component patches for the RiskManager,
    the IncidentManager, the ChangeControlManager, the late bind and the meld gate) before any code.
 3. One change, failing first with the GIL off: C16's probe as a component test; a broken late bind opens one
-   incident on its Book and keeps the flag up, and fixing it resolves the incident and lowers the flag; a change
-   record per change; the warm meld measured.
+   incident on its Book and keeps the flag up, and fixing it resolves the incident and lowers the flag; a dynamic
+   conjure with a broken spell comes up with one incident while an automatic conjure still raises; a change record
+   per change; the warm meld measured.
 4. Next: the agent read surface; failed transfers moved onto the new incident fields.
 5. Later: persistence through the Crystallizer.
