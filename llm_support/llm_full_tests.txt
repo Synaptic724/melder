@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: cbe3dff0fdf25bb21ee878b129d89abedcf760555f9518d65af19f1dc6709edb
+SOURCE FINGERPRINT: 8b1dfe94101d207249fb79c693b2b5f784149bd4fdfc8f7a3cd64dffb8353f20
 FILE COUNT: 1260
 
 ================================================================================
@@ -36976,7 +36976,7 @@ END FILE: tests/component/melder/aether/dev_ops/spell_system_states/test_rebind_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/dev_ops/spell_system_states/test_spell_system_states_component.py
-CONTENT SHA256: 43b37e4c2d25d9ea64e501639ff1198e6e090999fb07413da46ee73c28a4df02
+CONTENT SHA256: 63a2a48953411c42797f94e4f66fc31a7e5977df38a59f38e275e6deb03b0f05
 SOURCE ENCODING: utf-8
 ================================================================================
 from melder.aether.aether import Aether
@@ -36985,6 +36985,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
     SpellStateChangeReason,
 )
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import SpellSystemStates
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.spellbook.bind.spell_index import SpellIndex
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
@@ -37099,6 +37100,26 @@ def _build_contract_topology(spell_id: str, frame_key: str, binding_key: str) ->
             ),
         ),
     )
+
+
+def _reset_lineages_to_compiled(states: SpellSystemStates) -> None:
+    """
+    Purpose:
+        Put every lineage the registry holds back to its compiled state, so a later mark is observable.
+    Contract:
+        - Each state runs SpellSystemState.clear_dirty, the transition a passing Phase 4 applies:
+          validity valid, the topology flags (new_index, structure_changed, dependencies_changed,
+          impacted_by_dependency) and the change reason cleared, not transitively dirty. Contract,
+          mutation and ops flags stay.
+        - A mark lives only on its lineage's own state, the record the meld reads, so a lineage
+          found gated after an action was gated by that action, and one still valid was not marked by it.
+    Args:
+        states: SpellSystemStates registry whose lineages are reset.
+    Returns:
+        None.
+    """
+    for state in states.iter_states():
+        state.clear_dirty(last_validated_at=1.0)
 
 
 def test_component_spell_system_states_registers_local_topology_round_trip() -> None:
@@ -37273,7 +37294,8 @@ def test_component_spell_system_states_impact_closure_preserves_root_state() -> 
     Contract:
         - Root remains non-transitively dirty with a structural-change reason.
         - Dependents are marked impacted_by_dependency with dependency_changed reason.
-        - Dirty lineage set includes the root and dependent.
+        - Both lineages, back at their compiled state before the marks, end gated: the root by its
+          structural change, the dependent by the closure.
     Returns:
         None.
     Raises:
@@ -37284,7 +37306,7 @@ def test_component_spell_system_states_impact_closure_preserves_root_state() -> 
     root_index = _register_index(states, "root-impact-closure")
     dep_index = _register_index(states, "dep-impact-closure")
     states.update_dependencies(dep_index, [root_index.selected_spell_id])
-    states.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states)
     states.mark_structural_change(root_index)
 
     impacted = states.compute_impact_closure([root_index.id])
@@ -37300,8 +37322,8 @@ def test_component_spell_system_states_impact_closure_preserves_root_state() -> 
         assert dep_state.transitively_dirty is True
         assert dep_state.change_reason is SpellStateChangeReason.dependency_changed
         assert SpellState.impacted_by_dependency in dep_state.flags
-        dirty = set(states.consume_dirty_indexes())
-        assert dirty == {root_index.id, dep_index.id}
+        assert root_state.validity is SpellValidity.gated
+        assert dep_state.validity is SpellValidity.gated
     finally:
         frame.cleanup()
 
@@ -37311,26 +37333,26 @@ def test_component_spell_system_states_mark_structural_change_marks_dirty() -> N
     Purpose:
         Validate mark_structural_change marks the lineage dirty with correct flags.
     Contract:
-        - Dirty list includes the lineage after structural change.
+        - The lineage, back at its compiled state, is gated again by the structural change and is
+          not transitively dirty.
         - change_reason is structure_changed and structure_changed flag is set.
     Returns:
         None.
     Raises:
-        AssertionError: If dirty tracking or flags are incorrect.
+        AssertionError: If the structural mark or its flags are incorrect.
     """
     frame = AethericFrame(Aether(), "component-states-structural-dirty")
     states = frame.spell_system_states
     index = _register_index(states, "spell-structural-dirty")
-    states.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states)
     try:
         states.mark_structural_change(index)
-        dirty = set(states.consume_dirty_indexes())
-        assert index.id in dirty
         state = states.get_by_index_id(index.id)
         assert state is not None
         assert state.change_reason is SpellStateChangeReason.structure_changed
         assert SpellState.structure_changed in state.flags
         assert state.validity is SpellValidity.gated
+        assert state.transitively_dirty is False
     finally:
         frame.cleanup()
 
@@ -37352,7 +37374,7 @@ def test_component_spell_system_states_update_dependencies_tracks_reverse_edges(
     states = frame.spell_system_states
     root_index = _register_index(states, "root-reverse-edges")
     dep_index = _register_index(states, "dep-reverse-edges")
-    states.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states)
     try:
         states.update_dependencies(root_index, [dep_index.selected_spell_id])
         root_state = states.get_by_index_id(root_index.id)
@@ -37372,27 +37394,29 @@ def test_component_spell_system_states_update_dependencies_tracks_reverse_edges(
         frame.cleanup()
 
 
-def test_component_spell_system_states_consume_dirty_indexes_clears() -> None:
+def test_component_spell_system_states_registration_leaves_each_lineage_gated() -> None:
     """
     Purpose:
-        Validate consume_dirty_indexes clears the dirty queue.
+        Validate registration marks every registered lineage on its own state.
     Contract:
-        - Registered lineages appear in the dirty list.
-        - consume_dirty_indexes clears the queue after read.
+        - Each registered lineage is gated with the structure_changed flag and the
+          register_or_rebind change reason, the mark its next meld reads.
     Returns:
         None.
     Raises:
-        AssertionError: If the dirty queue is not cleared.
+        AssertionError: If a registered lineage does not carry the registration mark.
     """
-    frame = AethericFrame(Aether(), "component-states-consume-dirty")
+    frame = AethericFrame(Aether(), "component-states-registration-gate")
     states = frame.spell_system_states
     index_a = _register_index(states, "spell-dirty-a")
     index_b = _register_index(states, "spell-dirty-b")
     try:
-        dirty = set(states.consume_dirty_indexes())
-        assert index_a.id in dirty
-        assert index_b.id in dirty
-        assert states.consume_dirty_indexes() == []
+        for index in (index_a, index_b):
+            state = states.get_by_index_id(index.id)
+            assert state is not None
+            assert state.validity is SpellValidity.gated
+            assert SpellState.structure_changed in state.flags
+            assert state.change_reason is SpellStateChangeReason.register_or_rebind
     finally:
         frame.cleanup()
 
@@ -37481,7 +37505,8 @@ def test_component_spell_system_states_update_dependencies_with_unknown_dep() ->
     Contract:
         - Unknown dependency ids appear in direct_dependencies.
         - No state is created for the unknown dependency.
-        - Root lineage is marked dirty.
+        - The root lineage, back at its compiled state, is gated with the dependencies_changed
+          flag and change reason.
     Returns:
         None.
     Raises:
@@ -37490,15 +37515,16 @@ def test_component_spell_system_states_update_dependencies_with_unknown_dep() ->
     frame = AethericFrame(Aether(), "component-states-unknown-dep")
     states = frame.spell_system_states
     root_index = _register_index(states, "root-unknown-dep")
-    states.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states)
     try:
         states.update_dependencies(root_index, ["missing-dep-id"])
         root_state = states.get_by_index_id(root_index.id)
         assert root_state is not None
         assert "missing-dep-id" in root_state.direct_dependencies
         assert states.get_by_spell_id("missing-dep-id") is None
-        dirty = set(states.consume_dirty_indexes())
-        assert root_index.id in dirty
+        assert root_state.validity is SpellValidity.gated
+        assert SpellState.dependencies_changed in root_state.flags
+        assert root_state.change_reason is SpellStateChangeReason.dependencies_changed
     finally:
         frame.cleanup()
 
@@ -37521,7 +37547,7 @@ def test_component_spell_system_states_impact_closure_handles_cycle() -> None:
     index_b = _register_index(states, "spell-cycle-b")
     states.update_dependencies(index_a, [index_b.selected_spell_id])
     states.update_dependencies(index_b, [index_a.selected_spell_id])
-    states.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states)
     states.mark_structural_change(index_a)
     impacted = states.compute_impact_closure([index_a.id])
     try:
@@ -37596,7 +37622,7 @@ def test_component_spell_system_states_register_local_topology_builds_collection
     states.register_index(index, owner_spellbook_id="spellbook-1")
     topology = _build_collection_topology("spell-collection-index", "svc")
     states.register_local_topology(index, topology)
-    states.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states)
     try:
         impacted = states.mark_collection_dependents_dirty(
             spellbook_id="spellbook-1",
@@ -37627,7 +37653,7 @@ def test_component_spell_system_states_register_local_topology_builds_contract_d
     states.register_index(index, owner_spellbook_id="spellbook-1")
     topology = _build_contract_topology("spell-contract-index", "svc", "primary")
     states.register_local_topology(index, topology)
-    states.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states)
     try:
         impacted = states.mark_contract_dependents_dirty(
             spellbook_id="spellbook-1",
@@ -37667,7 +37693,7 @@ def test_component_spell_system_states_mark_contract_dependents_dirty_without_ke
         index_b,
         _build_contract_topology("spell-contract-all-b", "svc", "secondary"),
     )
-    states.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states)
     try:
         impacted = states.mark_contract_dependents_dirty(
             spellbook_id="spellbook-1",
@@ -75068,7 +75094,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_signature_re
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spell.py
-CONTENT SHA256: 54f7d058eb8771c45bafc1ade9eff8559a62f4fcc7b44dc4224529dceb5642da
+CONTENT SHA256: b33bde1a2cac4a4cb17dd3d6a4cb5537c36f025d0d87f1c55d65a5949de1190e
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Optional
@@ -75081,6 +75107,7 @@ from melder.aether.conduit.conduit import Conduit
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
     SpellStateChangeReason,
 )
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape import (
     ParameterDIShape,
@@ -75326,7 +75353,8 @@ def test_component_spell_mutation_override_updates_real_system_state() -> None:
     Contract:
         - Applying an override updates the stored payload only.
         - Clearing the override removes the stored payload only.
-        - SpellSystemStates change reasons and dirty-lineage tracking remain unchanged.
+        - SpellSystemStates change reasons stay unchanged, and every lineage, put back to its
+          compiled state first, stays valid: neither override call marks one.
     Returns:
         None.
     Raises:
@@ -75349,7 +75377,8 @@ def test_component_spell_mutation_override_updates_real_system_state() -> None:
             caching_enabled=False,
         )
         states = spellbook._spell_system_states
-        states.consume_dirty_indexes()
+        for lineage_state in states.iter_states():
+            lineage_state.clear_dirty(last_validated_at=1.0)
         state = spell.system_state
         assert state is not None
         initial_reason = state.change_reason
@@ -75358,13 +75387,13 @@ def test_component_spell_mutation_override_updates_real_system_state() -> None:
         assert state.change_reason is initial_reason
         assert spell.has_mutation_override is True
         assert spell.mutation_override == {"mode": "overlay"}
-        assert states.consume_dirty_indexes() == []
+        assert all(lineage_state.validity is SpellValidity.valid for lineage_state in states.iter_states())
 
         spell.clear_mutation_override()
         assert state.change_reason is initial_reason
         assert spell.has_mutation_override is False
         assert spell.mutation_override is None
-        assert states.consume_dirty_indexes() == []
+        assert all(lineage_state.validity is SpellValidity.valid for lineage_state in states.iter_states())
     finally:
         spellbook.cleanup()
 
@@ -124484,7 +124513,7 @@ END FILE: tests/integration/melder/aether/test_aether_integration_core.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/aether/test_aether_integration_devops.py
-CONTENT SHA256: cecb68cfa125a7dcfb5c5713071595511f4e10d3c1be6fbb3b57faba080782a3
+CONTENT SHA256: 5d32d1a6210b89911beab3351457344aadd94e41708a375e5ee5734635f220e2
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -124496,6 +124525,11 @@ from melder.aether.conduit.conduit import Conduit
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity import IncidentSeverity
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
 from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
+    SpellStateChangeReason,
+)
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 from melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder import (
     SpellSystemAdjacencyBuilder,
@@ -124822,17 +124856,17 @@ def test_aether_spell_system_states_local_topology_round_trip() -> None:
         book.cleanup()
 
 
-def test_aether_spell_system_states_consume_dirty_indexes() -> None:
+def test_aether_spell_system_states_registration_leaves_each_lineage_gated() -> None:
     """
     Purpose:
-        Validate dirty lineage consumption clears the queue.
+        Validate binding marks each registered lineage on its own state.
     Contract:
-        - Newly registered lineages appear in the dirty list.
-        - consume_dirty_indexes clears the dirty set.
+        - Each lineage the two binds registered is gated with the structure_changed flag and the
+          register_or_rebind change reason, the mark its next meld reads.
     Returns:
         None.
     Raises:
-        AssertionError: If dirty lineage consumption is incorrect.
+        AssertionError: If a registered lineage does not carry the registration mark.
     """
     frame_name = "frame-dirty"
     book = Spellbook(
@@ -124853,9 +124887,13 @@ def test_aether_spell_system_states_consume_dirty_indexes() -> None:
     states = aether._get_spell_system_states(frame_name)
     expected_ids = {idx.id for idx in book._spells.keys()}
 
-    dirty = set(states.consume_dirty_indexes())
-    assert expected_ids.issubset(dirty)
-    assert states.consume_dirty_indexes() == []
+    assert len(expected_ids) == 2
+    for index_id in expected_ids:
+        state = states.get_by_index_id(index_id)
+        assert state is not None
+        assert state.validity is SpellValidity.gated
+        assert SpellState.structure_changed in state.flags
+        assert state.change_reason is SpellStateChangeReason.register_or_rebind
 
     book.cleanup()
 
@@ -178393,13 +178431,18 @@ END FILE: tests/integration/melder/spellbook/test_spellbook_integration_parked_b
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_spellbook_integration_post_conjure_bind_snapshot.py
-CONTENT SHA256: 52b93aa3b0f62c7ed74b70e567c38a049d34576464ecbe1e9c3ced6ef4675704
+CONTENT SHA256: 8fbaf36a358405d8f5d3655b18becb36f4b4af468187c5ea0e7cdaa905ec84e8
 SOURCE ENCODING: utf-8
 ================================================================================
 import pytest
 import tests.component.melder.spellbook.compiler_test_helpers as compiler_test_helpers
 
 from melder.aether.aether import Aether
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
+    SpellStateChangeReason,
+)
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
@@ -178471,6 +178514,8 @@ def test_post_conjure_bind_collection_dependencies_require_rerun() -> None:
     Contract:
         - Phase 3 dependencies include only spells bound at the time of the run.
         - Binding a new implementation after conjure does not update dependencies.
+        - That bind gates the consumer, back at its compiled state before it, with the
+          dependencies_changed flag and change reason, so its next meld reruns the phases.
         - Re-running phases 1-3 updates dependencies to include the new spell.
     Returns:
         None.
@@ -178565,7 +178610,8 @@ def test_post_conjure_bind_collection_dependencies_require_rerun() -> None:
         assert state.direct_dependencies == {service_a_id}
         spell_states = spellbook._spell_system_states
         assert spell_states is not None
-        spell_states.consume_dirty_indexes()
+        # Put the consumer back to its compiled state, so the gate asserted after the bind is the bind's own mark.
+        state.clear_dirty(last_validated_at=1.0)
 
         with spellbook.transaction("bind"):
             service_b_id = spellbook.bind(
@@ -178576,8 +178622,9 @@ def test_post_conjure_bind_collection_dependencies_require_rerun() -> None:
                 binding_name="b",
             )
 
-        dirty_lineages = spell_states.consume_dirty_indexes()
-        assert consumer_spell.spell_index.id in dirty_lineages
+        assert state.validity is SpellValidity.gated
+        assert SpellState.dependencies_changed in state.flags
+        assert state.change_reason is SpellStateChangeReason.dependencies_changed
 
         assert set(consumer_spell.dependencies) == {service_a_id}
         state = consumer_spell.system_state
@@ -178604,6 +178651,8 @@ def test_post_conjure_bind_collection_dependencies_isolated_by_spellbook() -> No
         - Binding a new implementation gates list[Frame] consumers in the
           local Spellbook only.
         - Unlinked Spellbooks in the same frame are not gated.
+        - Both consumers start from their compiled state: the local one ends gated with the
+          dependencies_changed mark, the other stays valid.
     Returns:
         None.
     """
@@ -178729,7 +178778,13 @@ def test_post_conjure_bind_collection_dependencies_isolated_by_spellbook() -> No
         compiler_test_helpers.run_phase_symbolic_graph(consumer_b_spell)
         compiler_test_helpers.run_phase_local_frame(consumer_b_spell)
 
-        spellbook_a._spell_system_states.consume_dirty_indexes()
+        # Put both consumers back to their compiled state, so a gate after the bind is the bind's own mark.
+        consumer_a_state = consumer_a_spell.system_state
+        consumer_b_state = consumer_b_spell.system_state
+        assert consumer_a_state is not None
+        assert consumer_b_state is not None
+        consumer_a_state.clear_dirty(last_validated_at=1.0)
+        consumer_b_state.clear_dirty(last_validated_at=1.0)
 
         with spellbook_a.transaction("bind"):
             spellbook_a.bind(
@@ -178740,9 +178795,10 @@ def test_post_conjure_bind_collection_dependencies_isolated_by_spellbook() -> No
                 binding_name="a2",
             )
 
-        dirty_lineages = spellbook_a._spell_system_states.consume_dirty_indexes()
-        assert consumer_a_spell.spell_index.id in dirty_lineages
-        assert consumer_b_spell.spell_index.id not in dirty_lineages
+        assert consumer_a_state.validity is SpellValidity.gated
+        assert SpellState.dependencies_changed in consumer_a_state.flags
+        assert consumer_a_state.change_reason is SpellStateChangeReason.dependencies_changed
+        assert consumer_b_state.validity is SpellValidity.valid
     finally:
         conduit_a.cleanup()
         conduit_b.cleanup()
@@ -178755,6 +178811,8 @@ def test_post_conjure_contract_addition_marks_local_collection_consumers() -> No
     Contract:
         - Adding a contracted spell marks borrower list consumers dirty.
         - Owner spellbook consumers are not gated by borrower contracts.
+        - Both consumers start from their compiled state: the borrower's ends gated with the
+          dependencies_changed mark, the owner's stays valid.
     Returns:
         None.
     """
@@ -178850,7 +178908,13 @@ def test_post_conjure_contract_addition_marks_local_collection_consumers() -> No
         compiler_test_helpers.run_phase_symbolic_graph(borrower_consumer_spell)
         compiler_test_helpers.run_phase_local_frame(borrower_consumer_spell)
 
-        borrower_book._spell_system_states.consume_dirty_indexes()
+        # Put both consumers back to their compiled state, so a gate after the contract addition is its own mark.
+        owner_consumer_state = owner_consumer_spell.system_state
+        borrower_consumer_state = borrower_consumer_spell.system_state
+        assert owner_consumer_state is not None
+        assert borrower_consumer_state is not None
+        owner_consumer_state.clear_dirty(last_validated_at=1.0)
+        borrower_consumer_state.clear_dirty(last_validated_at=1.0)
 
         owner.link(borrower)
         with borrower.transaction("link", conduits=[borrower, owner]):
@@ -178860,9 +178924,10 @@ def test_post_conjure_contract_addition_marks_local_collection_consumers() -> No
                 permissions="create",
             )
 
-        dirty_lineages = borrower_book._spell_system_states.consume_dirty_indexes()
-        assert borrower_consumer_spell.spell_index.id in dirty_lineages
-        assert owner_consumer_spell.spell_index.id not in dirty_lineages
+        assert borrower_consumer_state.validity is SpellValidity.gated
+        assert SpellState.dependencies_changed in borrower_consumer_state.flags
+        assert borrower_consumer_state.change_reason is SpellStateChangeReason.dependencies_changed
+        assert owner_consumer_state.validity is SpellValidity.valid
     finally:
         borrower.cleanup()
         owner.cleanup()
@@ -267373,7 +267438,7 @@ END FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states.py
-CONTENT SHA256: 8697c337e12f399a0bbd59f0570ab63d530e676a6dcb969e1e3a92a2d480ba7b
+CONTENT SHA256: 466a82810f557c2a02d14ffa764a2892c4380005c63bd24722ecc1744507fdf1
 SOURCE ENCODING: utf-8
 ================================================================================
 import pytest
@@ -267494,6 +267559,30 @@ def _build_topology(
         ),
     )
 
+
+def _reset_lineages_to_compiled(states: SpellSystemStates) -> None:
+    """
+    Put every lineage the registry holds back to its compiled state, so a later mark is observable.
+
+    Contract:
+    - Each state runs `SpellSystemState.clear_dirty`, the transition a passing
+      Phase 4 applies: validity `valid`, the topology flags (`new_index`,
+      `structure_changed`, `dependencies_changed`, `impacted_by_dependency`)
+      and the change reason cleared, not transitively dirty. Contract,
+      mutation and ops flags stay.
+    - A mark lives only on its lineage's own state, the record the meld reads,
+      so a lineage found gated after an action was gated by that action, and
+      one still `valid` was not marked by it.
+
+    Args:
+        states: The registry whose lineages are reset.
+
+    Returns:
+        None.
+    """
+    for state in states.iter_states():
+        state.clear_dirty(last_validated_at=1.0)
+
 # ----------------------------------------------------------------------
 # 1. Initialization
 # ----------------------------------------------------------------------
@@ -267510,14 +267599,20 @@ def test_init_validation(registry):
 # 2. Registration & Lookup
 # ----------------------------------------------------------------------
 
-def test_register_index_creates_new(states_manager, mock_spell_index, mock_spell):
+def test_register_index_creates_new(
+    states_manager: SpellSystemStates,
+    mock_spell_index: SpellIndex,
+    mock_spell: Spell,
+) -> None:
     """
     Verify registering a new lineage creates a `SpellSystemState`.
 
     Contract:
     - A new `SpellSystemState` object is created and returned.
     - The state is indexed by lineage ID and current spell_id.
-    - The lineage is marked dirty upon registration.
+    - Registration marks the lineage on its own state, the record the meld
+      reads: gated, with the `structure_changed` flag and the
+      `register_or_rebind` change reason.
     """
     state = states_manager.register_index(mock_spell_index)
     
@@ -267529,9 +267624,10 @@ def test_register_index_creates_new(states_manager, mock_spell_index, mock_spell
     assert states_manager.get_by_index_id("idx-1") is state
     assert states_manager.get_by_spell_id("spell-1") is state
     
-    # Check dirty tracking
-    dirty = states_manager.consume_dirty_indexes()
-    assert "idx-1" in dirty
+    # Check the registration mark on the lineage's own state
+    assert state.validity is SpellValidity.gated
+    assert SpellState.structure_changed in state.flags
+    assert state.change_reason is SpellStateChangeReason.register_or_rebind
 
 def test_register_index_updates_existing(states_manager, mock_spell_index, mock_spell):
     states_manager.register_index(mock_spell_index)
@@ -267583,7 +267679,10 @@ def test_unregister_index_marks_dependents_gated(
 
     Contract:
     - Direct dependents are marked gated/dirty when a lineage is unregistered.
-    - Impacted dependents receive the impacted_by_dependency flag.
+    - Impacted dependents receive the impacted_by_dependency flag, the
+      dependency_changed change reason and transitively_dirty.
+    - The dependent starts from its compiled state, so the gate it ends with
+      is the unregister's own mark.
     """
     idx_a = MagicMock(spec=SpellIndex, id="idx-a", selected_spell_id="spell-a")
     idx_b = MagicMock(spec=SpellIndex, id="idx-b", selected_spell_id="spell-b")
@@ -267591,27 +267690,34 @@ def test_unregister_index_marks_dependents_gated(
     states_manager.register_index(idx_a)
     states_manager.register_index(idx_b)
     states_manager.update_dependencies(idx_b, ["spell-a"])
-    states_manager.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states_manager)
 
     states_manager.unregister_index(idx_a)
 
     state_b = states_manager.get_by_index_id("idx-b")
     assert state_b.validity is SpellValidity.gated
     assert SpellState.impacted_by_dependency in state_b.flags
-    assert "idx-b" in states_manager.consume_dirty_indexes()
+    assert state_b.change_reason is SpellStateChangeReason.dependency_changed
+    assert state_b.transitively_dirty is True
 
 # ----------------------------------------------------------------------
 # 3. Dependency Wiring
 # ----------------------------------------------------------------------
 
-def test_update_dependencies(states_manager, mock_spell_index, mock_spell):
+def test_update_dependencies(
+    states_manager: SpellSystemStates,
+    mock_spell_index: SpellIndex,
+    mock_spell: Spell,
+) -> None:
     """
     Verify `update_dependencies` wires the graph correctly.
 
     Contract:
     - Direct dependencies are updated on the subject lineage.
     - Reverse edges (dependents) are updated on the referenced lineages.
-    - The subject lineage is marked dirty.
+    - The subject lineage, back at its compiled state before the update, is
+      gated on its own state with the `dependencies_changed` flag and change
+      reason.
     """
     # Register main spell
     states_manager.register_index(mock_spell_index)
@@ -267620,8 +267726,8 @@ def test_update_dependencies(states_manager, mock_spell_index, mock_spell):
     dep_index = MagicMock(spec=SpellIndex, id="idx-dep", selected_spell_id="spell-dep")
     states_manager.register_index(dep_index)
     
-    # Consume dirty to clear initial
-    states_manager.consume_dirty_indexes()
+    # Return both lineages to their compiled state, so the gate verified below is the update's own mark
+    _reset_lineages_to_compiled(states_manager)
     
     # Update dependencies: main -> dep
     states_manager.update_dependencies(mock_spell_index, ["spell-dep"])
@@ -267634,8 +267740,10 @@ def test_update_dependencies(states_manager, mock_spell_index, mock_spell):
     dep_state = states_manager.get_by_index_id("idx-dep")
     assert "idx-1" in dep_state.direct_dependents
     
-    # Verify dirty
-    assert "idx-1" in states_manager.consume_dirty_indexes()
+    # Verify the update gated main with the dependency-change mark
+    assert main_state.validity is SpellValidity.gated
+    assert SpellState.dependencies_changed in main_state.flags
+    assert main_state.change_reason is SpellStateChangeReason.dependencies_changed
 
 def test_update_dependencies_removes_old(states_manager, mock_spell_index, mock_spell):
     # Setup: Main -> Dep1
@@ -267662,7 +267770,7 @@ def test_update_dependencies_removes_old(states_manager, mock_spell_index, mock_
 # 4. Impact Closure
 # ----------------------------------------------------------------------
 
-def test_compute_impact_closure(states_manager, mock_spell):
+def test_compute_impact_closure(states_manager: SpellSystemStates, mock_spell: Spell) -> None:
     """
     Verify transitive impact calculation.
 
@@ -267670,7 +267778,10 @@ def test_compute_impact_closure(states_manager, mock_spell):
     - Starting from a root change, traverse reverse edges to find all dependents.
     - Mark all reachable nodes as `transitively_dirty` (unless they are the root itself).
     - Return the full set of impacted lineage IDs.
-    - All impacted IDs are added to the dirty list.
+    - Every impacted lineage is gated on its own state: the root keeps the
+      mark its registration left (`structure_changed`, `register_or_rebind`,
+      not transitively dirty), and each dependent carries the closure's mark
+      (`impacted_by_dependency`, `dependency_changed`).
     """
     # A -> B -> C
     # Define indexes
@@ -267695,9 +267806,17 @@ def test_compute_impact_closure(states_manager, mock_spell):
     assert "B" in impacted
     assert "C" in impacted
     
-    # Verify dirty state logic
-    dirty = states_manager.consume_dirty_indexes()
-    assert set(dirty) == {"A", "B", "C"}
+    # Verify the marks on each impacted lineage's own state
+    state_a = states_manager.get_by_index_id("A")
+    assert state_a.validity is SpellValidity.gated
+    assert SpellState.structure_changed in state_a.flags
+    assert state_a.change_reason is SpellStateChangeReason.register_or_rebind
+    assert state_a.transitively_dirty is False
+    for dependent_id in ("B", "C"):
+        dependent_state = states_manager.get_by_index_id(dependent_id)
+        assert dependent_state.validity is SpellValidity.gated
+        assert SpellState.impacted_by_dependency in dependent_state.flags
+        assert dependent_state.change_reason is SpellStateChangeReason.dependency_changed
     
     state_c = states_manager.get_by_index_id("C")
     assert state_c.transitively_dirty
@@ -267873,12 +267992,13 @@ def test_refused_consumer_is_regated_by_a_change_at_its_hidden_candidates_addres
     its spell (HIDDEN_PROVIDER) because English is bound under "greeter"; the consumer watches "greeter" beside its
     own key "english", so a change announced at that address (a notch of English's index) re-gates it and its next
     meld re-checks the refusal. A collection socket's hidden ids add no watch (the consumer is not refused), and a
-    socket of another kind never adds `hidden_frame_keys`.
+    socket of another kind never adds `hidden_frame_keys`. The lineage starts each announcement from its compiled
+    state, so the gate asserted is that announcement's own mark.
     """
     spell = _build_owned_spell("book-1")
     index = SpellIndex("spell-hidden-1")
     states_manager.register_index(index, owner_spellbook_id=spell._spellbook._id)
-    states_manager.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states_manager)
     topology = SpellLocalTopology(index.selected_spell_id, [
         SpellSocketDescriptor(
             spell_id=index.selected_spell_id, param_name="greeter", position=0,
@@ -267902,7 +268022,6 @@ def test_refused_consumer_is_regated_by_a_change_at_its_hidden_candidates_addres
     assert state.validity is SpellValidity.gated
     assert state.change_reason is SpellStateChangeReason.dependencies_changed
     state.clear_dirty(last_validated_at=1.0)
-    states_manager.consume_dirty_indexes()
     assert states_manager.mark_collection_dependents_dirty(spellbook_id="book-1", frame_keys=["english"]) == {index.id}
     assert states_manager.mark_collection_dependents_dirty(spellbook_id="book-1", frame_keys=["french"]) == {index.id}
 
@@ -267917,12 +268036,13 @@ def test_register_local_topology_builds_collection_and_contract_indexes(
     - Registering a topology stores it by current spell id.
     - Collection frame keys and contract keys are indexed under the owning
       spellbook.
-    - Dirty-mark helpers gate the indexed lineage with the expected reasons.
+    - Dirty-mark helpers gate the indexed lineage with the expected reasons
+      and flags, each from the lineage's compiled state.
     """
     spell = _build_owned_spell("book-1")
     index = SpellIndex("spell-topology-1")
     states_manager.register_index(index, owner_spellbook_id=spell._spellbook._id)
-    states_manager.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states_manager)
 
     topology = _build_topology(index.selected_spell_id)
     states_manager.register_local_topology(index, topology)
@@ -267938,10 +268058,10 @@ def test_register_local_topology_builds_collection_and_contract_indexes(
     state = states_manager.get_by_index_id(index.id)
     assert state is not None
     assert state.change_reason is SpellStateChangeReason.dependencies_changed
-    assert index.id in states_manager.consume_dirty_indexes()
+    assert state.validity is SpellValidity.gated
+    assert SpellState.dependencies_changed in state.flags
 
     state.clear_dirty(last_validated_at=1.0)
-    states_manager.consume_dirty_indexes()
 
     impacted = states_manager.mark_contract_dependents_dirty(
         spellbook_id="book-1",
@@ -267951,7 +268071,7 @@ def test_register_local_topology_builds_collection_and_contract_indexes(
     assert state.validity is SpellValidity.gated
     assert state.change_reason is SpellStateChangeReason.contract_unvalidated
     assert SpellState.contract_unvalidated in state.flags
-    assert index.id in states_manager.consume_dirty_indexes()
+    assert state.transitively_dirty is False
 
 
 def test_register_local_topology_replaces_stale_collection_and_contract_keys(
@@ -267967,7 +268087,7 @@ def test_register_local_topology_replaces_stale_collection_and_contract_keys(
     spell = _build_owned_spell("book-1")
     index = SpellIndex("spell-topology-replace")
     states_manager.register_index(index, owner_spellbook_id=spell._spellbook._id)
-    states_manager.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states_manager)
 
     topology_a = _build_topology(
         index.selected_spell_id,
@@ -268013,7 +268133,8 @@ def test_mark_contract_dependents_dirty_marks_all_keys_when_unspecified(
 
     Contract:
     - Passing `contract_keys=None` marks all contract-indexed lineages in the
-      owning spellbook dirty.
+      owning spellbook dirty: each, back at its compiled state before the
+      mark, is gated with the `contract_unvalidated` flag and change reason.
     """
     spell = _build_owned_spell("book-1")
     first_index = SpellIndex("spell-contract-a")
@@ -268021,7 +268142,7 @@ def test_mark_contract_dependents_dirty_marks_all_keys_when_unspecified(
 
     states_manager.register_index(first_index, owner_spellbook_id=spell._spellbook._id)
     states_manager.register_index(second_index, owner_spellbook_id=spell._spellbook._id)
-    states_manager.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states_manager)
 
     first_topology = _build_topology(
         first_index.selected_spell_id,
@@ -268040,8 +268161,12 @@ def test_mark_contract_dependents_dirty_marks_all_keys_when_unspecified(
     impacted = states_manager.mark_contract_dependents_dirty(spellbook_id="book-1")
 
     assert impacted == {first_index.id, second_index.id}
-    dirty = set(states_manager.consume_dirty_indexes())
-    assert dirty == {first_index.id, second_index.id}
+    for index in (first_index, second_index):
+        state = states_manager.get_by_index_id(index.id)
+        assert state is not None
+        assert state.validity is SpellValidity.gated
+        assert SpellState.contract_unvalidated in state.flags
+        assert state.change_reason is SpellStateChangeReason.contract_unvalidated
 
 
 def test_cleanup_cascades_to_resolution_states_topologies_and_indexes(
@@ -268101,7 +268226,7 @@ def test_register_index_owner_change_rebuilds_topology_indexes_under_new_book(
     states_manager.register_index(index, owner_spellbook_id=first_spell._spellbook._id)
     topology = _build_topology(index.selected_spell_id)
     states_manager.register_local_topology(index, topology)
-    states_manager.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states_manager)
 
     states_manager.register_index(index, owner_spellbook_id=second_spell._spellbook._id)
 
@@ -268120,7 +268245,7 @@ def test_register_index_owner_change_rebuilds_topology_indexes_under_new_book(
         spellbook_id="book-b",
         frame_keys=["frame-a"],
     ) == {index.id}
-    states_manager.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states_manager)
     assert states_manager.mark_contract_dependents_dirty(
         spellbook_id="book-b",
         contract_keys=[("iface", "primary")],
@@ -268136,12 +268261,14 @@ def test_update_dependencies_creates_missing_lineage_state_on_first_use(
     Contract:
     - update_dependencies creates the missing SpellSystemState on first use.
     - Reverse dependency edges are still wired for known dependencies.
+    - The created state carries the dependency-change mark: gated, with the
+      `dependencies_changed` flag and change reason.
     """
     root_index = SpellIndex("spell-late-root")
     dependency_index = SpellIndex("spell-late-dependency")
 
     states_manager.register_index(dependency_index, owner_spellbook_id="book-1")
-    states_manager.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states_manager)
 
     states_manager.update_dependencies(root_index, [dependency_index.selected_spell_id])
 
@@ -268152,7 +268279,9 @@ def test_update_dependencies_creates_missing_lineage_state_on_first_use(
     assert root_state.current_spell_id == root_index.selected_spell_id
     assert dependency_index.selected_spell_id in root_state.direct_dependencies
     assert root_index.id in dependency_state.direct_dependents
-    assert root_index.id in states_manager.consume_dirty_indexes()
+    assert root_state.validity is SpellValidity.gated
+    assert SpellState.dependencies_changed in root_state.flags
+    assert root_state.change_reason is SpellStateChangeReason.dependencies_changed
 
 
 def test_mark_structural_change_creates_missing_lineage_state_on_first_use(
@@ -268163,7 +268292,8 @@ def test_mark_structural_change_creates_missing_lineage_state_on_first_use(
 
     Contract:
     - mark_structural_change creates a missing state for the target lineage.
-    - The seeded state is gated with the requested change reason.
+    - The seeded state is gated with the requested change reason and the
+      `structure_changed` flag, and is not transitively dirty.
     """
     index = SpellIndex("spell-structural-seed")
 
@@ -268175,7 +268305,7 @@ def test_mark_structural_change_creates_missing_lineage_state_on_first_use(
     assert state.validity is SpellValidity.gated
     assert state.change_reason is SpellStateChangeReason.structure_changed
     assert SpellState.structure_changed in state.flags
-    assert index.id in states_manager.consume_dirty_indexes()
+    assert state.transitively_dirty is False
 
 
 def test_set_risk_manager_propagates_to_existing_resolution_states(
@@ -268225,7 +268355,7 @@ def test_unregister_index_removes_topology_indexes_and_reverse_edges(
     states_manager.register_index(root_index, owner_spellbook_id=spell._spellbook._id)
     states_manager.register_local_topology(root_index, _build_topology(root_index.selected_spell_id))
     states_manager.update_dependencies(root_index, [dependency_index.selected_spell_id])
-    states_manager.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states_manager)
 
     removed_state = states_manager.unregister_index(root_index)
 
@@ -268261,7 +268391,7 @@ def test_register_local_topology_ignores_irrelevant_socket_shapes(
     spell = _build_owned_spell("book-filter")
     index = SpellIndex("spell-filter")
     states_manager.register_index(index, owner_spellbook_id=spell._spellbook._id)
-    states_manager.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states_manager)
 
     topology = SpellLocalTopology(
         spell_id=index.selected_spell_id,
@@ -268319,7 +268449,7 @@ def test_register_local_topology_ignores_irrelevant_socket_shapes(
         spellbook_id="book-filter",
         frame_keys=["frame-valid"],
     ) == {index.id}
-    states_manager.consume_dirty_indexes()
+    _reset_lineages_to_compiled(states_manager)
     assert states_manager.mark_contract_dependents_dirty(
         spellbook_id="book-filter",
         contract_keys=[("iface", "mutation")],
@@ -268353,7 +268483,7 @@ def test_cleanup_tolerates_child_cleanup_failures(
     assert not hasattr(states_manager, '_local_topologies')
     assert not hasattr(states_manager, '_resolution_by_conduit_id')
     assert not hasattr(states_manager, '_states_by_index_id')
-    assert not hasattr(states_manager, '_dirty_indexes')
+    assert not hasattr(states_manager, '_states_by_spell_id')
 
 
 def test_lookup_and_topology_helpers_validate_public_inputs(
@@ -268466,7 +268596,7 @@ END FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependent_walk.py
-CONTENT SHA256: 0cfc9199f16ceeb3445c337ce90c9adce026d3f88ef8604d2b8e5beeae156415
+CONTENT SHA256: a98c714b4104644df3edaf70c461a3f502add082b80c6c77b703d47d79079187
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit coverage for the registry's downstream walk (contract_recheck_on_notch_2026_10_16, D2).
@@ -268775,15 +268905,16 @@ def test_walk_publishes_once_per_changed_validity_under_the_registry_lock(
     assert spy.published == published_first
 
 
-def test_walk_adds_every_marked_lineage_to_the_dirty_set(states: SpellSystemStates) -> None:
-    """The marked lineages join the dirty worklist; the seed is not added by the walk."""
+def test_walk_gates_every_lineage_it_marks_and_never_the_seed(states: SpellSystemStates) -> None:
+    """The walk gates each lineage it marks on its own state, which the meld reads; the seed stays `valid`."""
     d = _lineage(states, "d-v1", "book-1", key=KEY_D)
     p = _lineage(states, "p-v1", "book-1", key=KEY_P, depends_on=[d])
-    states.consume_dirty_indexes()
 
-    states.mark_dependents_for_revalidation([d.id])
+    marked = states.mark_dependents_for_revalidation([d.id])
 
-    assert states.consume_dirty_indexes() == [p.id]
+    assert marked == {p.id}
+    _assert_edge_marked(states, p)
+    _assert_valid(states, d)
 
 
 def test_register_index_with_no_key_keeps_the_recorded_key(states: SpellSystemStates) -> None:
@@ -268862,7 +268993,7 @@ END FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependents_of.py
-CONTENT SHA256: 1e937050d3d19d324fac41afa3ac50a69daefeb732705f3e463914dd7622a02a
+CONTENT SHA256: 213f13862b375106f44fe51e38a1416d9753cad32a2d14a3e5b95c7827699ef2
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit coverage for the registry's read-only downstream reads (#372, 0.2.8335).
@@ -269051,11 +269182,10 @@ def test_dependents_of_terminates_on_a_contract_cycle_across_books(states: Spell
 
 
 def test_dependents_of_marks_nothing_and_publishes_nothing(states: SpellSystemStates) -> None:
-    """Validity, reasons, flags and the dirty set are unchanged, and no RiskManager callback runs."""
+    """Validity, reasons and flags are unchanged - every lineage stays `valid` - and no RiskManager callback runs."""
     d = _lineage(states, "d-v1", "lender", key=KEY_D)
     p = _lineage(states, "p-v1", "lender", key=KEY_P, depends_on=[d])
     consumer = _lineage(states, "c-v1", "borrower", key=("consumer", "c"), consumes=[KEY_P])
-    states.consume_dirty_indexes()
     spy = _CallSpy()
     states.set_risk_manager(spy)
     before = _snapshot(states, [d, p, consumer])
@@ -269064,7 +269194,10 @@ def test_dependents_of_marks_nothing_and_publishes_nothing(states: SpellSystemSt
 
     assert named == {p.id, consumer.id}
     assert _snapshot(states, [d, p, consumer]) == before
-    assert states.consume_dirty_indexes() == []
+    for index in (d, p, consumer):
+        state = states.get_by_index_id(index.id)
+        assert state is not None
+        assert state.validity is SpellValidity.valid
     assert spy.calls == []
     for index in (p, consumer):
         state = states.get_by_index_id(index.id)
@@ -269330,7 +269463,7 @@ END FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_non_resolvable.py
-CONTENT SHA256: 2c9cbd3effaa01e4c691a1fcf25934c167215812928b549c5e51836e0bd1a620
+CONTENT SHA256: 8effa991ff389ab7b28491e5edb1b636dfd693cf8a201b2247b4ef04615a96ec
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit coverage for `SpellState.non_resolvable` in the spell-state model (meld_state_gate_2026_10_15).
@@ -269515,7 +269648,7 @@ def test_register_index_flags_a_non_resolvable_selection_before_the_gate_publish
 
 
 def test_register_index_still_gates_a_non_resolvable_selection(states: SpellSystemStates) -> None:
-    """The declaration changes nothing on the gate: the index is gated and dirty like any registration."""
+    """The declaration changes nothing on the gate: beside it, the index carries exactly a registration's mark."""
     index = SpellIndex("definition-v1")
 
     state = states.register_index(index, "book", resolvable=False)
@@ -269523,7 +269656,8 @@ def test_register_index_still_gates_a_non_resolvable_selection(states: SpellSyst
     assert state.validity is SpellValidity.gated
     assert state.change_reason is SpellStateChangeReason.register_or_rebind
     assert state.has_flag(SpellState.structure_changed) is True
-    assert states.consume_dirty_indexes() == [index.id]
+    assert state.transitively_dirty is False
+    assert state.flags == {SpellState.new_index, SpellState.structure_changed, SpellState.non_resolvable}
 
 
 def test_register_index_clears_the_flag_for_a_resolvable_selection_before_the_gate_publishes(
@@ -269589,14 +269723,14 @@ def test_register_index_refuses_a_non_bool_capability_and_registers_nothing(
         states: SpellSystemStates,
         capability: Union[int, str, list],
 ) -> None:
-    """Only None or a bool is a capability; anything else raises before the registry changes."""
+    """Only None or a bool is a capability; anything else raises before the registry changes - no state, no mark."""
     index = SpellIndex("definition-v1")
 
     with pytest.raises(TypeError, match="Spell.resolvable"):
         states.register_index(index, "book", resolvable=capability)
 
     assert states.get_by_index_id(index.id) is None
-    assert states.consume_dirty_indexes() == []
+    assert states.iter_states() == []
 
 
 def test_unregister_index_takes_the_flag_with_the_state(states: SpellSystemStates) -> None:

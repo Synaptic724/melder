@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 6505
-CONTENT_SHA256 = '59749313baab3190e88d7df7b8b045211d5ddb041b79637a5b2f03900b8cc290'
+LINE_COUNT = 6508
+CONTENT_SHA256 = 'e822827c49e34210a2e1cc5b3f57e0e25fca9d3afef9290d56071f7fe621ae76'
 
 TEXT = """# Src Architecture (C4)
 
@@ -79,7 +79,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-16T11:08:39Z
+- Updated: 2026-12-16T17:38:50Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -1081,7 +1081,7 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
      src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1156-1212 (`_apply_resolution_verdict`:
      one set per level)
    - src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:712-751 (`on_resolution_verdicts_retired`)
-     and src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1677-1732
+     and src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1639-1694
      (`_forget_resolution_verdicts_locked` reports the lineage)
    - src/melder/aether/conduit/meld/meld.py:1056-1093 (P3, in `_ensure_lineage_resolvable`),
      src/melder/aether/conduit/meld/meld.py:1801-1881 (P4, `_refresh_dependency_structure`),
@@ -1337,7 +1337,7 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
    - src/melder/aether/conduit/conduit.py:7102-7145
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
    - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2351-2417
-   - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1132-1326
+   - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1119-1312
 
 ### Sequence: Change-Control Revalidation
 1. `ChangeControlManager.revalidate_dirty_roots(conduit_id, ...)`:
@@ -1419,9 +1419,9 @@ records none, and conjure opens none in either mode: it still raises for a broke
      (`_announce`)
    - src/melder/aether/aetheric_frame/dev_ops/dev_ops_manager.py:187-197 (the listener wired before SpellSystemStates
      is attached)
-   - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:649-687
+   - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:643-681
      (`owner_spellbook_id`) and
-     src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1186-1282
+     src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1173-1269
      (`dependents_of`, `_walk_dependents_locked`)
    - src/melder/aether/spellbook/spellbook.py:6953-7162 (the Spellbook's producers' protocol),
      src/melder/aether/conduit/conduit.py:7479-7573 (P7) and src/melder/aether/conduit/conduit.py:7575-7673
@@ -4843,9 +4843,9 @@ Spellbook and binding:
 
 - path: `src/melder/aether/spellbook/spellbook.py`
   start_line: 1
-  end_line: 10503
-  loc: 10503
-  verified_at: 2026-12-16T10:59:11Z
+  end_line: 10509
+  loc: 10509
+  verified_at: 2026-12-16T17:38:12Z
   note: Spellbook core and conjure pipeline.
 - path: `src/melder/aether/spellbook/bind_window.py`
   start_line: 1
@@ -5715,9 +5715,9 @@ Control plane:
   note: frame-local topology and transaction mirror.
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
   start_line: 1
-  end_line: 2390
-  loc: 2390
-  verified_at: 2026-12-15T22:47:30Z
+  end_line: 2347
+  loc: 2347
+  verified_at: 2026-12-16T17:38:12Z
   note: lineage registry.
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py`
   start_line: 1
@@ -6454,7 +6454,7 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/utilities/ai_native_support_tools/protocol_crafter.py`
 
 ## Context / Handoff Summary
-This document states Melder's architecture as of 0.2.8336. Its change history was removed on 2026-12-11 (GitHub
+This document states Melder's architecture as of 0.2.8337. Its change history was removed on 2026-12-11 (GitHub
 #368): the per-change handoff log, the fixed-defect and breaking-change accounts, superseded and corrected notes and
 the "until 0.2.xxxx" narratives. Git keeps them - commit a8a33d17a holds this document before that trim, and commit
 9f240166f before the trim of 2026-10-24 - and the release notes under `release_docs/` record each release's changes.
@@ -6463,8 +6463,8 @@ describes (GitHub #370); the numeric `path:line` citations were remeasured on 0.
 those into the four files C10 of #209 changed, on 0.2.8331's, those into the two C11 of #209 changed, on
 0.2.8332's, those into the two C9 of #209 changed, on 0.2.8333's, those into the four C15 of #209 changed, on
 0.2.8334's, those into the sixteen source files GitHub #372 changed (incidents and change records), on 0.2.8335's,
-and those into the two C13 and C14 of #209 changed, on 0.2.8336's (the inline "remeasured" notes keep the date each
-citation was last measured by hand).
+those into the two C13 and C14 of #209 changed, on 0.2.8336's, and those into the two C4 and C7 of #209 changed, on
+0.2.8337's (the inline "remeasured" notes keep the date each citation was last measured by hand).
 
 Still unknown: see Unknowns. Known, not fixed: see Failure Modes - a parked grant in a contract listing, and Rift
 and room concurrency (GitHub #274, #284 and #285) - and the LIVE != FRESH watcher gaps named in the HIDDEN_PROVIDER
@@ -6522,4 +6522,7 @@ DECISIONS IN FORCE; the section named carries each one:
 - Every first frame seals the spell-id regime, whichever creator inserts it, and a borrowed copy made active again
   announces the keys an added copy announces (Failure Modes, the C13 entry and the borrower reactivation entry; the
   owner's go of 2026-12-16, C13 and C14 of GitHub #209, 0.2.8336).
+- Revalidation is lazy and keeps no worklist: a mark gates the lineage's own state, which the meld reads, and agents
+  read incidents; the dirty-index set every mark also wrote, which nothing read, is removed (the owner's decision of
+  2026-12-16, C4 of GitHub #209, 0.2.8337).
 """

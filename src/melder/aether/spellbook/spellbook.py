@@ -10391,7 +10391,13 @@ class Spellbook(Cleanable):
             - Applies only to the provided spell sequence.
             - Leaves already-conjured conduit state intact.
         Threading:
-            Caller must hold the Spellbook lock while mutating the bound spell state.
+            Takes no lock, and its callers hold no Spellbook lock (corrected at 0.2.8337, C7 of GitHub #209;
+            this said the caller holds it). `_check_notched_version` calls it on the notch thread inside the
+            notch's held window; `_compile_committed_late_binds` calls it on the bind window's thread after the
+            window's claims are released, while other threads' melds of those spells are refused by their
+            late-bind marks until the window ends. The phase runners beneath it
+            (`SpellbookCreationSystem.run_post_conjure_structural_phases`,
+            `SpellCompilerSystem.run_structural_phases`) take no lock either.
         Args:
             spells: Newly bound spells requiring structural validation.
         Returns:

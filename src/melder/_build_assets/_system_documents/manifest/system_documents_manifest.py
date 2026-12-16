@@ -19,8 +19,8 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8336"
-SOURCE_SHA256 = "310b2d427d080c993ccac92b72b3710c6742fdcc701c085f0e4bc870ccc54c34"
+BUILT_FOR_VERSION = "0.2.8337"
+SOURCE_SHA256 = "fc6836f8522f15020d3a23ba123480183f3cef493493d3f0040a9ef1c22b520c"
 DOCUMENT_COUNT = 4
 
 READ_ORDER = (
@@ -40,8 +40,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_architecture.md',
         'payload_module': 'src_architecture_payload',
-        'line_count': 6505,
-        'content_sha256': '59749313baab3190e88d7df7b8b045211d5ddb041b79637a5b2f03900b8cc290',
+        'line_count': 6508,
+        'content_sha256': 'e822827c49e34210a2e1cc5b3f57e0e25fca9d3afef9290d56071f7fe621ae76',
     },
     '__components__': {
         'name': '__components__',
@@ -52,8 +52,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_components.md',
         'payload_module': 'src_components_payload',
-        'line_count': 15196,
-        'content_sha256': '762e98360afd12f89b45925b546530005ec7a2da20db4a01093d618e1c8968cf',
+        'line_count': 15209,
+        'content_sha256': 'bffa3ce68f328bedeff6162d7f22b05d27cd5b06f423334f2e6a9e6da8441bb6',
     },
     '__graph_network__': {
         'name': '__graph_network__',
@@ -65,7 +65,7 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 28975,
-        'content_sha256': '5944afb5e3fe9cde6e3d2e93e69e27950319abae67af3026c5681fb808227220',
+        'content_sha256': '25fe3517e2df09fe326936effb773960f8a687d31ee2d790ce945f913d46d8ed',
     },
     '__graph_details__': {
         'name': '__graph_details__',
@@ -77,6 +77,6 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 28975,
-        'content_sha256': '5944afb5e3fe9cde6e3d2e93e69e27950319abae67af3026c5681fb808227220',
+        'content_sha256': '25fe3517e2df09fe326936effb773960f8a687d31ee2d790ce945f913d46d8ed',
     },
 }

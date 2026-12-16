@@ -48,8 +48,9 @@ class SpellSystemStates(Cleanable):
     - Owns the index: spell-index id -> SpellSystemState.
     - Keeps an auxiliary index: current_spell_id -> SpellSystemState
       (for convenience when you only know the version id).
-    - Tracks which spell indexes are currently dirty so higher-level
-      DevOps/validation flows can decide what to re-run.
+    - Marks spell indexes for revalidation on their own SpellSystemState
+      (gated, with a change reason and a flag), which the meld reads; the
+      broad marks return the spell indexes they marked.
     - Tracks collection dependency indices per Spellbook so targeted
       revalidation can gate only local list[Frame] consumers.
     - Tracks SpellContract consumer indices per Spellbook so contract
@@ -68,13 +69,14 @@ class SpellSystemStates(Cleanable):
           SpellIndex downstream of the notched one revalidates at its next meld
         * `update_dependencies(...)` after Phase 3/4 attaches dependency ids
         * `mark_structural_change(...)` when a spell index is rebound/mutated
-    - DevOps / validation flows call:
-        * `consume_dirty_indexes(...)` to get a worklist
-        * `compute_impact_closure(...)` to fan out impacted spell indexes
+    - `unregister_index` calls `compute_impact_closure(...)` to fan out
+      impacted spell indexes. Nothing drains a worklist: the meld reads each
+      lineage's state at its next meld (the dirty-index set that once
+      duplicated those marks was removed at 0.2.8337, C4 of GitHub #209).
 
     Owned State:
         The primary index (spell-index id -> `SpellSystemState`), the auxiliary
-        current-spell-id index, the dirty set, per-Spellbook collection
+        current-spell-id index, per-Spellbook collection
         dependency indices, per-Spellbook SpellContract consumer indices,
         the binding key each SpellIndex was registered under, the owner Book
         each SpellIndex was registered with (read through
@@ -89,9 +91,8 @@ class SpellSystemStates(Cleanable):
 
     Threading:
         Read on the meld hot path and written from binding, validation, and
-        change-control flows, so mutation is serialized internally. Dirty
-        consumption is drain-shaped rather than read-only: taking a worklist
-        clears it. `non_resolvable_index_ids` and `late_bind_thread_ids` are
+        change-control flows, so mutation is serialized internally.
+        `non_resolvable_index_ids` and `late_bind_thread_ids` are
         replaced whole under the lock and read without it.
 
     Lifecycle / Cleanup:
@@ -136,7 +137,7 @@ class SpellSystemStates(Cleanable):
         verdict triggers phases 5-11 for that conduit alone. Work is therefore
         paid at the first meld that actually needs it, by exactly the conduit
         that needs it.
-        The reverse edges are the reason the dirty set can stay small.
+        The reverse edges are the reason a mark can stay narrow.
         `direct_dependents` answers "what breaks if this changes", so a
         structural change fans out through `compute_impact_closure` to only the
         genuinely impacted spell indexes. The separate collection-dependency and
@@ -157,7 +158,6 @@ class SpellSystemStates(Cleanable):
         "_devops_information_registry",
         "_states_by_index_id",
         "_states_by_spell_id",
-        "_dirty_indexes",
         "_local_topologies",
         "_resolution_by_conduit_id",
         "_index_owner_spellbook_id",
@@ -201,7 +201,6 @@ class SpellSystemStates(Cleanable):
 
         self._states_by_index_id: Optional[Dict[str, SpellSystemState]] = {}
         self._states_by_spell_id: Optional[Dict[str, SpellSystemState]] = {}
-        self._dirty_indexes: Optional[Set[str]] = set()
         # Version-id keyed topologies captured during Phase 3.
         self._local_topologies: Dict[str, SpellLocalTopology] = {}
         # Per-conduit resolution state for Phases 5-7.
@@ -265,9 +264,6 @@ class SpellSystemStates(Cleanable):
             if self._states_by_spell_id is not None:
                 self._states_by_spell_id.clear()
 
-            if self._dirty_indexes is not None:
-                self._dirty_indexes.clear()
-
             if self._local_topologies is not None:
                 try:
                     for topology in list(self._local_topologies.values()):
@@ -328,7 +324,6 @@ class SpellSystemStates(Cleanable):
 
             del self._states_by_index_id
             del self._states_by_spell_id
-            del self._dirty_indexes
             del self._local_topologies
             del self._resolution_by_conduit_id
             del self._collection_dependents_by_spellbook
@@ -374,7 +369,7 @@ class SpellSystemStates(Cleanable):
         - Record the owning Spellbook id for targeted, spellbook-scoped
           collection revalidation.
         - Mark the spell index as structurally gated with reason
-          SpellStateChangeReason.register_or_rebind and add it to the dirty set.
+          SpellStateChangeReason.register_or_rebind, the mark its next meld reads.
         - Retire every per-conduit resolution verdict already held for
           `spell_index.selected_spell_id` (`_forget_resolution_verdicts_locked`),
           so a version id that re-enters the frame - a rebind of the same
@@ -488,7 +483,7 @@ class SpellSystemStates(Cleanable):
             raise RuntimeError("spell_index.selected_spell_id is unavailable during registration.")
 
         with self._lock:
-            if self._states_by_index_id is None or self._states_by_spell_id is None or self._dirty_indexes is None:
+            if self._states_by_index_id is None or self._states_by_spell_id is None:
                 raise RuntimeError("SpellSystemStates has been cleaned")
 
             state = self._states_by_index_id.get(index_id)
@@ -542,7 +537,6 @@ class SpellSystemStates(Cleanable):
 
             # Any (re)binding is treated as structural change.
             state.mark_structural_change(change_reason=SpellStateChangeReason.register_or_rebind)
-            self._dirty_indexes.add(index_id)
 
             if flag_changed and gate_was_closed:
                 # Already gated, so the gate published nothing: tell the conduits
@@ -978,8 +972,7 @@ class SpellSystemStates(Cleanable):
         - Compute the delta between previous and new dependency sets.
         - Remove reverse edges from dependencies we no longer reference.
         - Add reverse edges for new dependencies.
-        - Mark this spell index as gated due to dependency change and add to
-          `_dirty_indexes`.
+        - Mark this spell index as gated due to dependency change.
 
         Returns:
             None.
@@ -988,7 +981,7 @@ class SpellSystemStates(Cleanable):
         new_deps = {d for d in (dependency_ids or []) if d}
 
         with self._lock:
-            if self._states_by_index_id is None or self._states_by_spell_id is None or self._dirty_indexes is None:
+            if self._states_by_index_id is None or self._states_by_spell_id is None:
                 return
 
             state = self._states_by_index_id.get(index_id)
@@ -1022,10 +1015,9 @@ class SpellSystemStates(Cleanable):
 
             # Mark this spell index gated due to dependency changes
             state.mark_dependency_change()
-            self._dirty_indexes.add(index_id)
 
     # ------------------------------------------------------------------
-    # Dirty / impact queries (used by DevOps / validation governor)
+    # Structural marks and impact queries (each mark gates the lineage state the meld reads)
     # ------------------------------------------------------------------
     def mark_structural_change(
             self,
@@ -1043,14 +1035,13 @@ class SpellSystemStates(Cleanable):
         Behaviour:
         - Ensure a SpellSystemState exists for the spell index.
         - Mark it structurally gated with the provided reason.
-        - Add the spell-index id to `_dirty_indexes`.
 
         Returns:
             None.
         """
         index_id = spell_index.id
         with self._lock:
-            if self._states_by_index_id is None or self._dirty_indexes is None:
+            if self._states_by_index_id is None:
                 return
 
             state = self._states_by_index_id.get(index_id)
@@ -1066,7 +1057,6 @@ class SpellSystemStates(Cleanable):
                 self._states_by_index_id[index_id] = state
 
             state.mark_structural_change(change_reason=reason)
-            self._dirty_indexes.add(index_id)
 
     def compute_impact_closure(self, root_index_ids: Iterable[str]) -> Set[str]:
         """
@@ -1084,7 +1074,6 @@ class SpellSystemStates(Cleanable):
         - For each impacted spell index:
             * Roots: left in their existing structural state (already gated).
             * Non-roots: marked as transitively dirty (impacted_by_dependency).
-        - All impacted spell indexes are added to `_dirty_indexes`.
 
         Returns:
             A set of all impacted spell-index ids, including the roots.
@@ -1093,7 +1082,7 @@ class SpellSystemStates(Cleanable):
         worklist: List[str] = [index_id for index_id in root_index_ids if index_id]
 
         with self._lock:
-            if self._states_by_index_id is None or self._dirty_indexes is None:
+            if self._states_by_index_id is None:
                 return impacted
 
             while worklist:
@@ -1125,8 +1114,6 @@ class SpellSystemStates(Cleanable):
                 else:
                     state.mark_transitively_dirty()
 
-                self._dirty_indexes.add(index_id)
-
         return impacted
 
     def mark_dependents_for_revalidation(self, index_ids: Iterable[Optional[str]]) -> Set[str]:
@@ -1153,8 +1140,8 @@ class SpellSystemStates(Cleanable):
             - Seeds are never marked (each caller gates its seeds for their own change), and a dependent with
               no registered state is passed over. Each index is visited once, so a cycle of edges or contracts
               terminates.
-            - Every marked index joins the dirty set. `set_validity` publishes a validity only when it
-              changes, so a walk over indexes already gated publishes nothing.
+            - `set_validity` publishes a validity only when it changes, so a walk over indexes already gated
+              publishes nothing.
             - The traversal (`_walk_dependents_locked`) is shared with `dependents_of`, which answers the
               same set without marking it.
 
@@ -1198,8 +1185,7 @@ class SpellSystemStates(Cleanable):
               visited once, so a cycle terminates.
             - The answer is exactly the set the marking walk would mark: seeds excluded, and an index with no
               registered state left out.
-            - Marks nothing: no validity, flag, change reason or dirty-set entry changes, and no RiskManager
-              callback runs.
+            - Marks nothing: no validity, flag or change reason changes, and no RiskManager callback runs.
             - Empty and None ids are ignored; with no usable seed the answer is empty.
 
         Args:
@@ -1295,7 +1281,7 @@ class SpellSystemStates(Cleanable):
               traversal is `_walk_dependents_locked`, the one `dependents_of` reads.
             - Marks after the walk, so an index's mark knows every way it was reached: the contract mark
               first, then the edge mark. Seeds are never marked; indexes with no registered state are
-              skipped; every marked index joins `_dirty_indexes`.
+              skipped.
 
         Args:
             seeds:
@@ -1321,28 +1307,8 @@ class SpellSystemStates(Cleanable):
                 )
             if index_id in edge_reached:
                 state.mark_transitively_dirty()
-            self._dirty_indexes.add(index_id)
             marked.add(index_id)
         return marked
-
-    def consume_dirty_indexes(self) -> List[str]:
-        """
-        Pop and return the current set of dirty spell-index ids.
-
-        This is the handoff to whatever runs the revalidation / mutation
-        governor (your "Phase 5-7" or equivalent).
-
-        Behaviour:
-        - Snapshot all ids currently in `_dirty_indexes`.
-        - Clear `_dirty_indexes`.
-        - Return the snapshot list. Order is unspecified.
-        """
-        with self._lock:
-            if self._dirty_indexes is None or not self._dirty_indexes:
-                return []
-            pending = list(self._dirty_indexes)
-            self._dirty_indexes.clear()
-            return pending
 
     # ------------------------------------------------------------------
     # Introspection helpers
@@ -1443,7 +1409,6 @@ class SpellSystemStates(Cleanable):
           are marked as gated/dirty for revalidation.
         - Remove the spell-index entry from `_states_by_index_id`.
         - Remove the current spell id entry from `_states_by_spell_id`.
-        - Remove the spell index from `_dirty_indexes`.
         - Take the SpellIndex out of the published set of flagged spell indexes,
           and its current spell id out of the published late-bind map (#330): a
           lineage disposed while its bind window is open leaves no mark behind.
@@ -1478,8 +1443,7 @@ class SpellSystemStates(Cleanable):
         with self._lock:
             states_by_index_id = self._states_by_index_id
             states_by_spell_id = self._states_by_spell_id
-            dirty_indexes = self._dirty_indexes
-            if states_by_index_id is None or states_by_spell_id is None or dirty_indexes is None:
+            if states_by_index_id is None or states_by_spell_id is None:
                 raise RuntimeError("SpellSystemStates has been cleaned.")
 
             if index_id in states_by_index_id:
@@ -1497,7 +1461,6 @@ class SpellSystemStates(Cleanable):
                         lineage_id=index_id,
                         change_reason=SpellStateChangeReason.cleaned_up_spell,
                     )
-                dirty_indexes.discard(index_id)
                 self._binding_key_by_index.pop(index_id, None)
                 return None
 
@@ -1509,8 +1472,6 @@ class SpellSystemStates(Cleanable):
 
             if current_spell_id and states_by_spell_id.get(current_spell_id) is removed_state:
                 states_by_spell_id.pop(current_spell_id, None)
-
-            dirty_indexes.discard(index_id)
 
             if self._local_topologies is not None and current_spell_id:
                 self._local_topologies.pop(current_spell_id, None)
@@ -1920,8 +1881,8 @@ class SpellSystemStates(Cleanable):
 
         Contract:
             - Creates the conduit bucket on first use.
-            - Marks only conduit-local resolution state dirty; it does not add
-              spell-index ids to the frame-level dirty registry.
+            - Marks only conduit-local resolution state dirty; it leaves every
+              lineage's own structural state as it is.
 
         Returns:
             None.
@@ -1978,8 +1939,7 @@ class SpellSystemStates(Cleanable):
         Contract:
             - Fan-out is limited to the owning spellbook scope.
             - Each impacted spell index is marked through
-              `SpellSystemState.mark_dependency_change(...)` and added to the
-              frame-level dirty registry.
+              `SpellSystemState.mark_dependency_change(...)`.
             - Missing spellbook buckets or frame keys are treated as no-op.
         Returns:
             Set[str]: Spell-index ids marked dirty by this call.
@@ -1998,7 +1958,6 @@ class SpellSystemStates(Cleanable):
         with self._lock:
             if (
                 self._states_by_index_id is None
-                or self._dirty_indexes is None
                 or self._collection_dependents_by_spellbook is None
             ):
                 return impacted
@@ -2016,7 +1975,6 @@ class SpellSystemStates(Cleanable):
                     if state is None:
                         continue
                     state.mark_dependency_change(change_reason=change_reason)
-                    self._dirty_indexes.add(index_id)
                     impacted.add(index_id)
 
         return impacted
@@ -2072,7 +2030,6 @@ class SpellSystemStates(Cleanable):
         with self._lock:
             if (
                 self._states_by_index_id is None
-                or self._dirty_indexes is None
                 or self._contract_dependents_by_spellbook is None
             ):
                 return impacted
@@ -2105,7 +2062,6 @@ class SpellSystemStates(Cleanable):
                         flags_to_add=[SpellState.contract_unvalidated],
                         transitively_dirty=False,
                     )
-                    self._dirty_indexes.add(index_id)
                     impacted.add(index_id)
 
             if impacted:

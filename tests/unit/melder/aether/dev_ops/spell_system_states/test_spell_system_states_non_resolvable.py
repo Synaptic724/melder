@@ -180,7 +180,7 @@ def test_register_index_flags_a_non_resolvable_selection_before_the_gate_publish
 
 
 def test_register_index_still_gates_a_non_resolvable_selection(states: SpellSystemStates) -> None:
-    """The declaration changes nothing on the gate: the index is gated and dirty like any registration."""
+    """The declaration changes nothing on the gate: beside it, the index carries exactly a registration's mark."""
     index = SpellIndex("definition-v1")
 
     state = states.register_index(index, "book", resolvable=False)
@@ -188,7 +188,8 @@ def test_register_index_still_gates_a_non_resolvable_selection(states: SpellSyst
     assert state.validity is SpellValidity.gated
     assert state.change_reason is SpellStateChangeReason.register_or_rebind
     assert state.has_flag(SpellState.structure_changed) is True
-    assert states.consume_dirty_indexes() == [index.id]
+    assert state.transitively_dirty is False
+    assert state.flags == {SpellState.new_index, SpellState.structure_changed, SpellState.non_resolvable}
 
 
 def test_register_index_clears_the_flag_for_a_resolvable_selection_before_the_gate_publishes(
@@ -254,14 +255,14 @@ def test_register_index_refuses_a_non_bool_capability_and_registers_nothing(
         states: SpellSystemStates,
         capability: Union[int, str, list],
 ) -> None:
-    """Only None or a bool is a capability; anything else raises before the registry changes."""
+    """Only None or a bool is a capability; anything else raises before the registry changes - no state, no mark."""
     index = SpellIndex("definition-v1")
 
     with pytest.raises(TypeError, match="Spell.resolvable"):
         states.register_index(index, "book", resolvable=capability)
 
     assert states.get_by_index_id(index.id) is None
-    assert states.consume_dirty_indexes() == []
+    assert states.iter_states() == []
 
 
 def test_unregister_index_takes_the_flag_with_the_state(states: SpellSystemStates) -> None:

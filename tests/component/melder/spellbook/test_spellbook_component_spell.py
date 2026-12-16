@@ -8,6 +8,7 @@ from melder.aether.conduit.conduit import Conduit
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
     SpellStateChangeReason,
 )
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape import (
     ParameterDIShape,
@@ -253,7 +254,8 @@ def test_component_spell_mutation_override_updates_real_system_state() -> None:
     Contract:
         - Applying an override updates the stored payload only.
         - Clearing the override removes the stored payload only.
-        - SpellSystemStates change reasons and dirty-lineage tracking remain unchanged.
+        - SpellSystemStates change reasons stay unchanged, and every lineage, put back to its
+          compiled state first, stays valid: neither override call marks one.
     Returns:
         None.
     Raises:
@@ -276,7 +278,8 @@ def test_component_spell_mutation_override_updates_real_system_state() -> None:
             caching_enabled=False,
         )
         states = spellbook._spell_system_states
-        states.consume_dirty_indexes()
+        for lineage_state in states.iter_states():
+            lineage_state.clear_dirty(last_validated_at=1.0)
         state = spell.system_state
         assert state is not None
         initial_reason = state.change_reason
@@ -285,13 +288,13 @@ def test_component_spell_mutation_override_updates_real_system_state() -> None:
         assert state.change_reason is initial_reason
         assert spell.has_mutation_override is True
         assert spell.mutation_override == {"mode": "overlay"}
-        assert states.consume_dirty_indexes() == []
+        assert all(lineage_state.validity is SpellValidity.valid for lineage_state in states.iter_states())
 
         spell.clear_mutation_override()
         assert state.change_reason is initial_reason
         assert spell.has_mutation_override is False
         assert spell.mutation_override is None
-        assert states.consume_dirty_indexes() == []
+        assert all(lineage_state.validity is SpellValidity.valid for lineage_state in states.iter_states())
     finally:
         spellbook.cleanup()
 

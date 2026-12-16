@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-16T11:11:31Z
+- Updated: 2026-12-16T17:59:22Z
 
 ## Scope and Intent
 This document describes the tests architecture (C4) for `tests/` and how it
@@ -1438,6 +1438,14 @@ graph TD
 - `src/melder/nexus/rift/rift_gate/rift_gate.py`
 
 ## Context / Handoff Summary
+2026-12-16 the dirty-index set is removed and C7's docstring corrected (0.2.8337, C4 and C7 of GitHub #209): no
+module is added or removed; eight change, mapped in `tests_components`. No tier, conftest, marker or shared support
+module changes. One shape is worth knowing before extending them: a test that needs to see what an action marked
+now returns the lineages to their compiled state with `SpellSystemState.clear_dirty` - the transition a passing
+Phase 4 applies, which also clears the change reason and the topology flags - and then reads each lineage's
+validity, change reason and flags, or the set the mark returns; `set_validity(valid)` alone would keep the earlier
+reason and flags. The inventory is unchanged: 976 test modules. The changed tests were run, the GIL off.
+
 2026-12-16 every first frame seals the spell-id regime, and a borrowed copy made active again announces its keys
 (0.2.8336, C13 and C14 of GitHub #209; patch first_frame_seal_and_copy_reactivation_2026_12_16): one new component
 module, `test_conduit_component_reactivated_grant_wakes_refused_consumer.py`, and three changed ones - `test_aether.py`

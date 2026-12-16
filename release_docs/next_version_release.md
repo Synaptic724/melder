@@ -1,4 +1,4 @@
-# Melder 0.2.8336
+# Melder 0.2.8337
 
 **Unreleased**
 
@@ -241,7 +241,12 @@ The docstrings of the internal `Aether._create_frame`, `Aether._collapse_configu
 `Spellbook._reactivate_contracted_spell` describe the first-frame seal and the reactivated copy's announcement, and
 the source and test maps, their indexes and the source graph describe both (GitHub issue #209, C13 and C14).
 
+The internal `SpellSystemStates` no longer keeps a set of the spell-index ids every revalidation mark also
+recorded, which nothing read, nor its drain `consume_dirty_indexes()`; each mark still gates the lineage it reaches.
+The docstring of the internal `Spellbook._run_post_conjure_structural_phases` says its callers hold no Spellbook
+lock (GitHub issue #209, C4 and C7).
+
 The internal-bind guard manifest holds 642 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord` and the Spellbook's `BindWindow` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8336.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8337.

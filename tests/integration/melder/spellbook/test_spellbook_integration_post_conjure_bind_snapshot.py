@@ -2,6 +2,11 @@ import pytest
 import tests.component.melder.spellbook.compiler_test_helpers as compiler_test_helpers
 
 from melder.aether.aether import Aether
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
+    SpellStateChangeReason,
+)
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
@@ -73,6 +78,8 @@ def test_post_conjure_bind_collection_dependencies_require_rerun() -> None:
     Contract:
         - Phase 3 dependencies include only spells bound at the time of the run.
         - Binding a new implementation after conjure does not update dependencies.
+        - That bind gates the consumer, back at its compiled state before it, with the
+          dependencies_changed flag and change reason, so its next meld reruns the phases.
         - Re-running phases 1-3 updates dependencies to include the new spell.
     Returns:
         None.
@@ -167,7 +174,8 @@ def test_post_conjure_bind_collection_dependencies_require_rerun() -> None:
         assert state.direct_dependencies == {service_a_id}
         spell_states = spellbook._spell_system_states
         assert spell_states is not None
-        spell_states.consume_dirty_indexes()
+        # Put the consumer back to its compiled state, so the gate asserted after the bind is the bind's own mark.
+        state.clear_dirty(last_validated_at=1.0)
 
         with spellbook.transaction("bind"):
             service_b_id = spellbook.bind(
@@ -178,8 +186,9 @@ def test_post_conjure_bind_collection_dependencies_require_rerun() -> None:
                 binding_name="b",
             )
 
-        dirty_lineages = spell_states.consume_dirty_indexes()
-        assert consumer_spell.spell_index.id in dirty_lineages
+        assert state.validity is SpellValidity.gated
+        assert SpellState.dependencies_changed in state.flags
+        assert state.change_reason is SpellStateChangeReason.dependencies_changed
 
         assert set(consumer_spell.dependencies) == {service_a_id}
         state = consumer_spell.system_state
@@ -206,6 +215,8 @@ def test_post_conjure_bind_collection_dependencies_isolated_by_spellbook() -> No
         - Binding a new implementation gates list[Frame] consumers in the
           local Spellbook only.
         - Unlinked Spellbooks in the same frame are not gated.
+        - Both consumers start from their compiled state: the local one ends gated with the
+          dependencies_changed mark, the other stays valid.
     Returns:
         None.
     """
@@ -331,7 +342,13 @@ def test_post_conjure_bind_collection_dependencies_isolated_by_spellbook() -> No
         compiler_test_helpers.run_phase_symbolic_graph(consumer_b_spell)
         compiler_test_helpers.run_phase_local_frame(consumer_b_spell)
 
-        spellbook_a._spell_system_states.consume_dirty_indexes()
+        # Put both consumers back to their compiled state, so a gate after the bind is the bind's own mark.
+        consumer_a_state = consumer_a_spell.system_state
+        consumer_b_state = consumer_b_spell.system_state
+        assert consumer_a_state is not None
+        assert consumer_b_state is not None
+        consumer_a_state.clear_dirty(last_validated_at=1.0)
+        consumer_b_state.clear_dirty(last_validated_at=1.0)
 
         with spellbook_a.transaction("bind"):
             spellbook_a.bind(
@@ -342,9 +359,10 @@ def test_post_conjure_bind_collection_dependencies_isolated_by_spellbook() -> No
                 binding_name="a2",
             )
 
-        dirty_lineages = spellbook_a._spell_system_states.consume_dirty_indexes()
-        assert consumer_a_spell.spell_index.id in dirty_lineages
-        assert consumer_b_spell.spell_index.id not in dirty_lineages
+        assert consumer_a_state.validity is SpellValidity.gated
+        assert SpellState.dependencies_changed in consumer_a_state.flags
+        assert consumer_a_state.change_reason is SpellStateChangeReason.dependencies_changed
+        assert consumer_b_state.validity is SpellValidity.valid
     finally:
         conduit_a.cleanup()
         conduit_b.cleanup()
@@ -357,6 +375,8 @@ def test_post_conjure_contract_addition_marks_local_collection_consumers() -> No
     Contract:
         - Adding a contracted spell marks borrower list consumers dirty.
         - Owner spellbook consumers are not gated by borrower contracts.
+        - Both consumers start from their compiled state: the borrower's ends gated with the
+          dependencies_changed mark, the owner's stays valid.
     Returns:
         None.
     """
@@ -452,7 +472,13 @@ def test_post_conjure_contract_addition_marks_local_collection_consumers() -> No
         compiler_test_helpers.run_phase_symbolic_graph(borrower_consumer_spell)
         compiler_test_helpers.run_phase_local_frame(borrower_consumer_spell)
 
-        borrower_book._spell_system_states.consume_dirty_indexes()
+        # Put both consumers back to their compiled state, so a gate after the contract addition is its own mark.
+        owner_consumer_state = owner_consumer_spell.system_state
+        borrower_consumer_state = borrower_consumer_spell.system_state
+        assert owner_consumer_state is not None
+        assert borrower_consumer_state is not None
+        owner_consumer_state.clear_dirty(last_validated_at=1.0)
+        borrower_consumer_state.clear_dirty(last_validated_at=1.0)
 
         owner.link(borrower)
         with borrower.transaction("link", conduits=[borrower, owner]):
@@ -462,9 +488,10 @@ def test_post_conjure_contract_addition_marks_local_collection_consumers() -> No
                 permissions="create",
             )
 
-        dirty_lineages = borrower_book._spell_system_states.consume_dirty_indexes()
-        assert borrower_consumer_spell.spell_index.id in dirty_lineages
-        assert owner_consumer_spell.spell_index.id not in dirty_lineages
+        assert borrower_consumer_state.validity is SpellValidity.gated
+        assert SpellState.dependencies_changed in borrower_consumer_state.flags
+        assert borrower_consumer_state.change_reason is SpellStateChangeReason.dependencies_changed
+        assert owner_consumer_state.validity is SpellValidity.valid
     finally:
         borrower.cleanup()
         owner.cleanup()

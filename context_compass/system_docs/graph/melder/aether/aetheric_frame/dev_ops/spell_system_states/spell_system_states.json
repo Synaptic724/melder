@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py",
- "source_sha256": "56f5009824f6ad28c687efe2e4c26dbafc215afc9d96e4eaacb835ad67079f4a",
+ "source_sha256": "ba50c798450a03bcd802981701f8a178a00c387d06d729c08194bfc7bb66c163",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states": {
@@ -32,7 +32,6 @@
     "clear_conduit_dirty",
     "clear_late_bind_marks",
     "compute_impact_closure",
-    "consume_dirty_indexes",
     "dependents_of",
     "devops_information_registry",
     "drop_conduit_resolution_state",
@@ -64,15 +63,15 @@
     "update_dependencies"
    ],
    "shape": {
-    "method_count": 49,
+    "method_count": 48,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "0e0e004d3082e5961dc6ddf3dfb9bf5d2737df3257de841d897cbe4191ce9af1",
+   "span_sha256": "27ee4f3685cb6501b94af66086ee8500ebfd6e1eb1e17e759ee37f28552b096e",
    "role": "Per-frame lineage and resolution state registry.",
    "responsibilities": [
     "owns lineage state by index id and spell id",
-    "tracks dirty lineages and local topologies",
+    "marks lineages for revalidation on their own SpellSystemState - gated, with a change reason and a flag, which the meld reads - and tracks local topologies; it keeps no dirty-index worklist (removed at 0.2.8337, C4 of #209)",
     "owns per-conduit resolution state buckets",
     "provides targeted dependency and contract invalidation",
     "indexes OVERRIDE_REQUIRED consumers alongside collection frame watchers without adding construction edges",
@@ -89,7 +88,6 @@
    "owns_state": [
     "_states_by_index_id",
     "_states_by_spell_id",
-    "_dirty_indexes",
     "_local_topologies",
     "_resolution_by_conduit_id",
     "_index_owner_spellbook_id",
@@ -107,7 +105,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "0e0e004d3082e5961dc6ddf3dfb9bf5d2737df3257de841d897cbe4191ce9af1"
+   "semantics_authored_against": "27ee4f3685cb6501b94af66086ee8500ebfd6e1eb1e17e759ee37f28552b096e"
   }
  },
  "edges_out": [

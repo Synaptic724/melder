@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-16T11:11:31Z
+- Updated: 2026-12-16T17:59:22Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -1441,8 +1441,9 @@ Protects:
   `contract_unvalidated`) and its own dependents the edge mark; a lineage reached both ways carries both; one
   with no recorded key is followed by edge only; a contract cycle across Books ends with the other lineage
   marked once; a dependent with no registered state is passed over; empty seeds mark and publish nothing; a
-  walk publishes `gated` once per marked lineage, a second walk nothing, and adds every marked lineage to the
-  dirty worklist; `register_index` keeps the recorded key when given none and replaces it when given one, and
+  walk publishes `gated` once per marked lineage, a second walk nothing, and gates every lineage it marks and
+  never the seed (since 0.2.8337 on the lineage states: the dirty worklist is removed); `register_index` keeps
+  the recorded key when given none and replaces it when given one, and
   `unregister_index` and cleanup drop it; `mark_contract_dependents_dirty` walks on from the consumers it marks
   and returns only them; and a walk on a cleaned registry raises the use-after-clean RuntimeError
 - the late-bind marks (0.2.8316, #330; `test_spell_system_states_late_bind_marks.py`, 10 tests, 12 cases, a real
@@ -5348,9 +5349,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: static rooms treat a managed spell like `many` (0.2.8243).
 - path: `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_non_resolvable.py`
   start_line: 1
-  end_line: 497
-  loc: 497
-  verified_at: 2026-12-15T23:02:21Z
+  end_line: 498
+  loc: 498
+  verified_at: 2026-12-16T17:59:22Z
   note: the capability flag, `register_index`'s write and re-publication, the published set (0.2.8247). Since
     0.2.8335 (#372; it read 484) a failing callback propagates from the re-publication.
 - path: `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_non_resolvable.py`
@@ -5361,11 +5362,11 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: RiskManager's Book flag ignores flagged lineages, on a real registry (0.2.8247).
 - path: `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependent_walk.py`
   start_line: 1
-  end_line: 388
-  loc: 388
-  verified_at: 2026-12-15T23:02:21Z
+  end_line: 389
+  loc: 389
+  verified_at: 2026-12-16T17:59:22Z
   note: the registry's downstream walk, a binding key per lineage, the contract mark walking
-    on (0.2.8250).
+    on (0.2.8250). Since 0.2.8337 (C4 of #209; it read 388) its tests read the marks on the lineage states.
 - path: `tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py`
   start_line: 1
   end_line: 230
@@ -6180,9 +6181,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     37 tests).
 - path: `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependents_of.py`
   start_line: 1
-  end_line: 272
-  loc: 272
-  verified_at: 2026-12-15T23:02:21Z
+  end_line: 274
+  loc: 274
+  verified_at: 2026-12-16T17:59:22Z
   note: `dependents_of` and `owner_spellbook_id`, the registry's read-only reads (0.2.8335, #372; 10 tests).
 - path: `tests/unit/melder/aether/dev_ops/incident_manager/test_incident_manager_lifecycle.py`
   start_line: 1
@@ -6754,6 +6755,13 @@ graph TD
   - `tests/unit/melder/spellbook/test_spellbook.py`
   - `src/melder/aether/aether.py`
   - `src/melder/aether/spellbook/spellbook.py`
+- The dirty-index set removed, C7's docstring corrected (0.2.8337, C4 and C7 of GitHub #209): the diff of the eight
+  changed files read whole, the source they pin read in the working tree; the eight files and the DevOps test
+  trees were run, the GIL off (2026-12-16):
+  - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states.py`
+  - `tests/component/melder/aether/dev_ops/spell_system_states/test_spell_system_states_component.py`
+  - `tests/integration/melder/spellbook/test_spellbook_integration_post_conjure_bind_snapshot.py`
+  - `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
 
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
@@ -6766,6 +6774,17 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-16 the dirty-index set is removed and C7's docstring corrected (0.2.8337, C4 and C7 of GitHub #209; patch
+dirty_index_set_removal_2026_12_16): the 53 reads of `consume_dirty_indexes()` in eight files - the DevOps Control
+Plane unit and component clusters, the Spellbook runtime and binding component cluster, and the Aether and
+Spellbook integration clusters - now assert the marks themselves: the lineage's validity, change reason and flags
+after the action, each lineage first returned to its compiled state with `clear_dirty` where the drain used to
+clear earlier marks, or the set a mark returns. Three tests are renamed for what they now prove:
+`test_walk_gates_every_lineage_it_marks_and_never_the_seed`,
+`test_component_spell_system_states_registration_leaves_each_lineage_gated` and
+`test_aether_spell_system_states_registration_leaves_each_lineage_gated`. The code map remeasures three records
+(389, 274 and 498 lines; they read 388, 272 and 497). Where to start: the DevOps Control Plane unit cluster.
+
 2026-12-16 every first frame seals the spell-id regime, and a borrowed copy made active again announces its keys
 (0.2.8336, C13 and C14 of GitHub #209; patch first_frame_seal_and_copy_reactivation_2026_12_16): one new file in the
 Aether component cluster, `test_conduit_component_reactivated_grant_wakes_refused_consumer.py` (1 test: a borrower's

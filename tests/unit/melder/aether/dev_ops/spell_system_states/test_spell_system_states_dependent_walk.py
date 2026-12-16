@@ -304,15 +304,16 @@ def test_walk_publishes_once_per_changed_validity_under_the_registry_lock(
     assert spy.published == published_first
 
 
-def test_walk_adds_every_marked_lineage_to_the_dirty_set(states: SpellSystemStates) -> None:
-    """The marked lineages join the dirty worklist; the seed is not added by the walk."""
+def test_walk_gates_every_lineage_it_marks_and_never_the_seed(states: SpellSystemStates) -> None:
+    """The walk gates each lineage it marks on its own state, which the meld reads; the seed stays `valid`."""
     d = _lineage(states, "d-v1", "book-1", key=KEY_D)
     p = _lineage(states, "p-v1", "book-1", key=KEY_P, depends_on=[d])
-    states.consume_dirty_indexes()
 
-    states.mark_dependents_for_revalidation([d.id])
+    marked = states.mark_dependents_for_revalidation([d.id])
 
-    assert states.consume_dirty_indexes() == [p.id]
+    assert marked == {p.id}
+    _assert_edge_marked(states, p)
+    _assert_valid(states, d)
 
 
 def test_register_index_with_no_key_keeps_the_recorded_key(states: SpellSystemStates) -> None:

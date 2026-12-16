@@ -7,6 +7,11 @@ from melder.aether.conduit.conduit import Conduit
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity import IncidentSeverity
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
 from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
+    SpellStateChangeReason,
+)
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 from melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder import (
     SpellSystemAdjacencyBuilder,
@@ -333,17 +338,17 @@ def test_aether_spell_system_states_local_topology_round_trip() -> None:
         book.cleanup()
 
 
-def test_aether_spell_system_states_consume_dirty_indexes() -> None:
+def test_aether_spell_system_states_registration_leaves_each_lineage_gated() -> None:
     """
     Purpose:
-        Validate dirty lineage consumption clears the queue.
+        Validate binding marks each registered lineage on its own state.
     Contract:
-        - Newly registered lineages appear in the dirty list.
-        - consume_dirty_indexes clears the dirty set.
+        - Each lineage the two binds registered is gated with the structure_changed flag and the
+          register_or_rebind change reason, the mark its next meld reads.
     Returns:
         None.
     Raises:
-        AssertionError: If dirty lineage consumption is incorrect.
+        AssertionError: If a registered lineage does not carry the registration mark.
     """
     frame_name = "frame-dirty"
     book = Spellbook(
@@ -364,9 +369,13 @@ def test_aether_spell_system_states_consume_dirty_indexes() -> None:
     states = aether._get_spell_system_states(frame_name)
     expected_ids = {idx.id for idx in book._spells.keys()}
 
-    dirty = set(states.consume_dirty_indexes())
-    assert expected_ids.issubset(dirty)
-    assert states.consume_dirty_indexes() == []
+    assert len(expected_ids) == 2
+    for index_id in expected_ids:
+        state = states.get_by_index_id(index_id)
+        assert state is not None
+        assert state.validity is SpellValidity.gated
+        assert SpellState.structure_changed in state.flags
+        assert state.change_reason is SpellStateChangeReason.register_or_rebind
 
     book.cleanup()
 

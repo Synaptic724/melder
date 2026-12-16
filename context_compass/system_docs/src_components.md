@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-16T11:08:39Z
+- Updated: 2026-12-16T17:38:50Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -7385,9 +7385,9 @@ Responsibilities:
   left out - marking nothing, through the one traversal the marking walk uses (`_walk_dependents_locked`); and
   `owner_spellbook_id(index_id)`, the Book a lineage was registered with as owner, or None. Every verdict
   retirement is reported to the RiskManager with its lineage, under the registry lock. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:649-687,
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1186-1326 and
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1677-1732.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:643-681,
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1173-1312 and
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1639-1694.
 - IncidentManager keeps the incidents of a dynamic frame (0.2.8335; src_architecture, Sequence: Incident
   Lifecycle): opens, refreshes or converts in place the one unresolved `spell_broken`, `impacted_by_dependency` or
   `validation_required` incident per (Book, lineage) (`open_broken_spell_incident` with the root's dependents, each on
@@ -7459,7 +7459,8 @@ Outputs:
   change records (`ChangeControlManager.list_change_records`) (0.2.8335).
 
 Owned State:
-- `SpellSystemStates` indexes, dirty sets, and `_resolution_by_conduit_id`.
+- `SpellSystemStates` indexes and `_resolution_by_conduit_id` (no dirty-index set since 0.2.8337, C4 of GitHub
+  #209: each mark gates the lineage's own state, which the meld reads).
 - `ConduitResolutionState` validity maps, diagnostics, and dirty flags.
 - `ChangeControlManager` pending changes and dirty roots (the refused bind requests of 0.2.8316-0.2.8327 are
   retired with the undo, #362).
@@ -10264,7 +10265,7 @@ Key Files (C1):
 ### Subcomponent: SpellSystemStates Registry
 Parent Component: DevOps Control Plane
 Purpose:
-- Track lineage validity, dependencies, dirty sets, and per-conduit resolution state.
+- Track lineage validity, dependencies and per-conduit resolution state; a mark gates the lineage's own state.
 - The collection-frame sensitivity index also tracks OVERRIDE_REQUIRED consumers. Bind/notch/removal notifications
   invalidate those consumers without executable dependency IDs. False roots publish no watched constructor key;
   Optional/ForwardRef keys normalize as matching does.
@@ -10283,7 +10284,12 @@ Purpose:
   under the owner's ruling (2026-11-07): a consumer's errors after its provider is cleaned are the caller's to handle.
   EVIDENCE: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:SpellSystemStates._extract_collection_frame_keys`.
 Contract/Interface:
-- `register_index`, `update_dependencies`, `consume_dirty_indexes`.
+- `register_index`, `update_dependencies` and the marks: `mark_structural_change`,
+  `mark_dependents_for_revalidation`, `mark_collection_dependents_dirty` and `mark_contract_dependents_dirty`, each
+  gating the lineages it reaches with its change reason and flag; the last three return the indexes they marked.
+  The dirty-index set every mark also wrote, and its drain `consume_dirty_indexes()`, were removed at 0.2.8337 (C4
+  of GitHub #209; the owner's decision of 2026-12-16): nothing in src read them - the meld reads each lineage's
+  state, and agents read incidents.
 - `get_or_create_conduit_resolution_state`, `set_conduit_spell_validity`,
   `record_conduit_diagnostics`.
 - `unregister_index` removes lineage state, notifies RiskManager with SpellValidity.CLEANED (structural) and
@@ -10306,7 +10312,7 @@ Contract/Interface:
   no longer held. `RiskManager.register_spell` still recomputes risk from the live verdict on a rebind, and a
   borrower's copy that a notch makes active is registered for the same reason (0.2.8333, C9 of GitHub #209;
   Component: Spellbook Core (Binding and Conjure)). EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1617-1732
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1579-1694
   (`forget_spell_resolution_verdicts`, `_forget_resolution_verdicts_locked`).
 - `register_index(spell_index, owner_spellbook_id=None, *, resolvable=None)` also records the selected version's
   capability as `SpellState.non_resolvable` before it gates: False sets the flag, True clears it, None keeps it only
@@ -10332,7 +10338,7 @@ Contract/Interface:
   (`check_cleaned` before and under the registry lock) walks from the seeds over `direct_dependents` and, through a
   reached lineage's recorded key, over its SpellContract consumers in every Book's contract index; it marks every
   reached lineage but the seeds - edge-reached `mark_transitively_dirty()`, contract-reached `gated` +
-  `contract_unvalidated` (not transitively dirty), both when reached both ways - adds them to the dirty set, skips a
+  `contract_unvalidated` (not transitively dirty), both when reached both ways - skips a
   lineage with no state, visits each once (a cycle ends the walk) and returns the ids it marked.
   `mark_contract_dependents_dirty` walks on from the consumers it gates through the same body
   (`_mark_dependents_locked`) and still returns only those consumers, so `ConduitWard._invalidate_contract_consumers`
@@ -10341,17 +10347,17 @@ Contract/Interface:
   src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:SpellSystemStates.mark_dependents_for_revalidation.
 - `dependents_of(index_ids) -> Set[str]` (0.2.8335) is the read-only form of that walk, for the incident producers:
   the same traversal (`_walk_dependents_locked`, which `_mark_dependents_locked` also runs), the same answer - seeds
-  excluded, indexes with no state left out - and nothing marked: no validity, flag, change reason or dirty-set entry
+  excluded, indexes with no state left out - and nothing marked: no validity, flag or change reason
   changes and no RiskManager callback runs; empty ids are ignored. `owner_spellbook_id(index_id) -> Optional[str]`
   (0.2.8335) is the public read of `_index_owner_spellbook_id`: what `register_index(owner_spellbook_id=...)`
   recorded, None for an empty, unknown or ownerless index. Both run under the registry lock and raise RuntimeError
   after cleanup. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:649-687 and
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1186-1326.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:643-681 and
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1173-1312.
 Scope:
 - Per-frame structural state with per-conduit resolution state keyed by conduit_id. EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:__init__ + get_or_create_conduit_resolution_state.
 Data Structures:
-- `_states_by_index_id`, `_states_by_spell_id`, `_dirty_indexes`, `_resolution_by_conduit_id`.
+- `_states_by_index_id`, `_states_by_spell_id`, `_resolution_by_conduit_id`.
 - `_non_resolvable_index_ids`: the published frozenset of flagged lineages, replaced whole; an empty set is left
   as a tombstone at cleanup (0.2.8247).
 - `_binding_key_by_index`: lineage id -> the binding key its selected version was registered under (0.2.8250).
@@ -11885,9 +11891,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-12-06T12:28:20Z
 - path: `src/melder/aether/spellbook/spellbook.py`
   start_line: 1
-  end_line: 10503
-  loc: 10503
-  verified_at: 2026-12-16T10:59:11Z
+  end_line: 10509
+  loc: 10509
+  verified_at: 2026-12-16T17:38:12Z
 - path: `src/melder/aether/spellbook/bind_window.py`
   start_line: 1
   end_line: 197
@@ -12415,9 +12421,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
   start_line: 1
-  end_line: 2390
-  loc: 2390
-  verified_at: 2026-12-15T22:47:30Z
+  end_line: 2347
+  loc: 2347
+  verified_at: 2026-12-16T17:38:12Z
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py`
   start_line: 1
   end_line: 814
@@ -15137,7 +15143,7 @@ Companion documents:
   component and code-description patches are inputs to this document while a lane is open.
 
 ## Context / Handoff Summary
-This document maps Melder's components as of 0.2.8336. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
+This document maps Melder's components as of 0.2.8337. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
 each recording what one landing changed here - was removed on 2026-12-11 (GitHub #370) with the fixed items of
 Unknowns; no component contract changed. Git keeps them: commit c8034ebbc holds this document before that trim, and
 commit 9f240166f before the trim of 2026-10-24 (982698ecc), which had removed the entries for 0.2.8227 and earlier;
@@ -15172,6 +15178,13 @@ copy's frame key, and a framed copy's type key, to the Book's collection-depende
 as `_add_contracted_spell` does for a new copy. The citations into the two source files it changed were remapped to
 0.2.8336's tree; two that pointed at the wrong line - `_phase_run_lock`'s creation and the configuration-mismatch
 branch of `_initialize_configuration` - were corrected.
+
+0.2.8337 (C4 and C7 of GitHub #209, 2026-12-16) changed one contract and one docstring: the DevOps Control Plane's
+SpellSystemStates no longer keeps the dirty-index set every mark also wrote, nor its drain `consume_dirty_indexes()`
+- nothing in src read either; each mark still gates the lineage's own state and the broad marks return what they
+marked (Subcomponent: SpellSystemStates Registry) - and Spellbook's `_run_post_conjure_structural_phases` says its
+callers hold no Spellbook lock. The citations into the two source files it changed were remapped to 0.2.8337's
+tree.
 
 Still unknown: see Unknowns, and two points 0.2.8336 left open on #209 (Component: Aether Singleton (Global Runtime);
 Component: Spellbook Core (Binding and Conjure)): whether `_create_frame`'s missing FRAME_CREATE plane claim matters

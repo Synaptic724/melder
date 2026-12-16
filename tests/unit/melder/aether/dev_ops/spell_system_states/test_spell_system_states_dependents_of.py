@@ -184,11 +184,10 @@ def test_dependents_of_terminates_on_a_contract_cycle_across_books(states: Spell
 
 
 def test_dependents_of_marks_nothing_and_publishes_nothing(states: SpellSystemStates) -> None:
-    """Validity, reasons, flags and the dirty set are unchanged, and no RiskManager callback runs."""
+    """Validity, reasons and flags are unchanged - every lineage stays `valid` - and no RiskManager callback runs."""
     d = _lineage(states, "d-v1", "lender", key=KEY_D)
     p = _lineage(states, "p-v1", "lender", key=KEY_P, depends_on=[d])
     consumer = _lineage(states, "c-v1", "borrower", key=("consumer", "c"), consumes=[KEY_P])
-    states.consume_dirty_indexes()
     spy = _CallSpy()
     states.set_risk_manager(spy)
     before = _snapshot(states, [d, p, consumer])
@@ -197,7 +196,10 @@ def test_dependents_of_marks_nothing_and_publishes_nothing(states: SpellSystemSt
 
     assert named == {p.id, consumer.id}
     assert _snapshot(states, [d, p, consumer]) == before
-    assert states.consume_dirty_indexes() == []
+    for index in (d, p, consumer):
+        state = states.get_by_index_id(index.id)
+        assert state is not None
+        assert state.validity is SpellValidity.valid
     assert spy.calls == []
     for index in (p, consumer):
         state = states.get_by_index_id(index.id)
