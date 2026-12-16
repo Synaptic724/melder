@@ -1,0 +1,18 @@
+melder 0.2.8335  Python 3.14.7  GIL enabled: False
+[granted English] index selects: English; borrower copies active: ['English'] parked: [] (internal)
+  borrower consumer meld (Speaker): OK -> English
+  borrower consumer meld again: OK -> English
+[notch] lender -> French (the borrower holds no French; its English copy parks)
+  notch_spell -> French: OK -> Spell
+[after notch to French] index selects: French; borrower copies active: [] parked: ['English'] (internal)
+  borrower consumer meld (Speaker): RAISES UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c) at node 7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c (parameter 'greeter'): Speaker.greeter expects Greeter, but nothing registered provides it and this meld did not sup
+  borrower consumer meld again: RAISES UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c) at node 7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c (parameter 'greeter'): Speaker.greeter expects Greeter, but nothing registered provides it and this meld did not sup
+[notch] lender -> English again (the borrower's parked English copy is reactivated)
+  notch_spell -> English: OK -> Spell
+[after notch back to English] index selects: English; borrower copies active: ['English'] parked: [] (internal)
+  borrower consumer meld (Speaker): RAISES UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c) at node 7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c (parameter 'greeter'): Speaker.greeter expects Greeter, but nothing registered provides it and this meld did not sup
+  borrower consumer meld again: RAISES UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c) at node 7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f3fc71891c (parameter 'greeter'): Speaker.greeter expects Greeter, but nothing registered provides it and this meld did not sup
+  borrower fresh consumer meld (Listener): OK -> English
+[teardown]
+  borrower root teardown: OK -> NoneType
+  lender root teardown: OK -> NoneType
