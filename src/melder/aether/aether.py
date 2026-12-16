@@ -1424,6 +1424,16 @@ class Aether(Cleanable):
         Contract:
             - Raises when the requested frame already exists.
             - Creates and registers a new frame when absent.
+            - Seals the spell-id regime before it inserts the process's first
+              frame (`_collapse_configuration_on_first_frame`), in the same
+              hold of the Aether lock and after the existing-name check, as
+              `_ensure_frame_locked` does: an installed configuration is
+              frozen and its regime sealed; with none installed the defaults
+              are installed, sealed and frozen. A no-op for every later frame.
+              This is the path Nexus creates its frames through; until
+              0.2.8336 a first frame born here skipped the seal, so a
+              configured per-frame regime was reported but not applied
+              (C13 of GitHub #209).
             - Does not mutate the default frame pointer unless the name is
               `"default"`.
 
@@ -1461,6 +1471,12 @@ class Aether(Cleanable):
                 raise ValueError(
                     f"AethericFrame '{aetheric_frame_name}' already exists."
                 )
+            # Seal the regime before the process's first frame exists, as
+            # `_ensure_frame_locked` does: frames created through Nexus come
+            # here, and a first frame born here used to leave a configured
+            # regime unapplied (C13 of GitHub #209). A no-op once any frame
+            # exists.
+            self._collapse_configuration_on_first_frame()
             frame = AethericFrame(self, aetheric_frame_name)
             self._aetheric_frames[aetheric_frame_name] = frame
             if aetheric_frame_name == "default":
@@ -2615,6 +2631,9 @@ class Aether(Cleanable):
             regimes with nothing able to say which applies.
 
         Contract:
+            - Called by both frame creators - `_ensure_frame_locked` and, since
+              0.2.8336, `_create_frame` (C13 of GitHub #209) - before they
+              insert a frame.
             - Runs INSIDE the caller's `_lock` hold, so the check and the install
               are one atomic act against concurrent first-frame creation.
             - NO-OP once a configuration exists: an explicitly configured Aether

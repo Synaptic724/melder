@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 96c1ecb7a976fd5cd3717efda6bdf033f5ea479790047ca7911cee9fd28aeac8
-FILE COUNT: 1259
+SOURCE FINGERPRINT: cbe3dff0fdf25bb21ee878b129d89abedcf760555f9518d65af19f1dc6709edb
+FILE COUNT: 1260
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -21627,6 +21627,165 @@ def test_single_instance_purge_does_not_invoke_application_equality(spellspace: 
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_purge.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_reactivated_grant_wakes_refused_consumer.py
+CONTENT SHA256: a7194a09b2da62199dc79a4b13dd70022c489635b4b01bf4ba7c18d307bcf929
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a borrower's consumer that was refused for lack of a provider while its granted copy was parked resolves
+that copy again once its lender's notch makes it active (C14 of GitHub #209; the owner's go of 2026-12-16; 0.2.8336).
+
+Until 0.2.8336 the consumer kept raising UnresolvedInputError ("nothing registered provides it") after the notch back,
+while a consumer bound fresh then resolved the copy. Making a parked borrowed copy active again
+(`Spellbook._reactivate_contracted_spell`) marked only the copy's SpellContract consumers, and a consumer Phase 4 has
+refused waits under the copy's frame key instead; adding a copy announces that key, and now a reactivation does too.
+
+The world: one dynamic frame with caching off. The lender binds English under the Greeter protocol (binding "greeter")
+and stages French on the same index after conjure. A borrower root binds Speaker, a Greeter consumer, before conjure,
+links the lender and is granted English alone (a version grant), so a notch to French parks the borrower's copy.
+"""
+from typing import Iterator, Protocol
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.nexus.nexus import Nexus
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
+
+
+class Greeter(Protocol):
+    """The contract every version of the lender's index implements."""
+
+    def greet(self) -> str:
+        """Return a greeting."""
+        ...
+
+
+class English:
+    """The version the borrower is granted."""
+
+    def greet(self) -> str:
+        """Return the English greeting."""
+        return "hello"
+
+
+class French:
+    """A version the borrower is not granted."""
+
+    def greet(self) -> str:
+        """Return the French greeting."""
+        return "bonjour"
+
+
+class Speaker:
+    """The borrower's consumer of the granted version."""
+
+    def __init__(self, greeter: Greeter) -> None:
+        """
+        Keep the greeter the borrower resolves.
+
+        Args:
+            greeter: The lender's version the borrower holds active.
+        """
+        self.greeter = greeter
+
+
+class GrantWorld:
+    """A lender index with English active and French staged, and a borrower granted English that consumes it."""
+
+    def __init__(self, frame: str) -> None:
+        """
+        Build the world in `frame`.
+
+        Args:
+            frame: The frame's name; the lender's Book sets it dynamic with caching off.
+        """
+        self.lender_book = Spellbook(
+            aetheric_frame=frame, configuration=SpellbookConfiguration(frame).with_defaults(),
+        )
+        self.lender_book.configure_aether_frame(
+            system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+        )
+        self.english_id = self.lender_book.bind(
+            spell=English, spellframe=Greeter, binding_name="greeter", existence=Existence.many, permissions="create",
+        )
+        self.borrower_book = Spellbook(
+            aetheric_frame=frame, configuration=SpellbookConfiguration(frame).with_defaults(),
+        )
+        self.speaker_id = self.borrower_book.bind(spell=Speaker, existence=Existence.many, permissions="create")
+        self.lender = self.lender_book.conjure(dynamic=True, name="lender")
+        self.index = self.lender.get_spell_by_spell_id(self.english_id).spell_index
+        self.french_id = self.lender.bind_inactive(
+            spell=French, spell_index=self.index, spellframe=Greeter, binding_name="greeter",
+            existence=Existence.many, permissions="create",
+        )
+        self.borrower = self.borrower_book.conjure(dynamic=True, name="borrower")
+        self.lender.link(self.borrower)
+        self.borrower.add_spell_to_contract(spell_id=self.english_id, conduit=self.lender, permissions="create")
+
+    def speaker_greeter(self) -> object:
+        """
+        Meld the borrower's consumer and return the greeter it was built with.
+
+        Returns:
+            object: The Greeter instance the consumer received.
+        """
+        return self.borrower.meld(spell_id=self.speaker_id).greeter
+
+    def cleanup(self) -> None:
+        """Tear the borrower, then the lender, down."""
+        self.borrower.cleanup()
+        self.lender.cleanup()
+
+
+def _reset_world() -> None:
+    """Fresh utility, Nexus and Aether singletons, rebound on Spellbook and Conduit."""
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_world() -> Iterator[None]:
+    """Isolate each test behind fresh singletons."""
+    _reset_world()
+    yield
+    _reset_world()
+
+
+def test_a_refused_consumer_resolves_its_granted_copy_after_the_lenders_notch_back() -> None:
+    """
+    Regression (C14 of #209): after the lender notched away from the granted version and back, the borrower's consumer
+    kept raising UnresolvedInputError, though the borrower held the version active again.
+
+    Contract:
+        - Granted English, the borrower's consumer is built with English.
+        - The lender's notch to French parks the borrower's copy, and the consumer's meld raises UnresolvedInputError.
+        - The lender's notch back to English makes the copy active again, and the consumer's next meld builds it with
+          English.
+    """
+    world = GrantWorld("reactivated_grant_wakes_refused_consumer")
+    assert isinstance(world.speaker_greeter(), English)
+
+    world.lender.notch_spell(spell_index=world.index, spell_id=world.french_id)
+    with pytest.raises(UnresolvedInputError):
+        world.speaker_greeter()
+
+    world.lender.notch_spell(spell_index=world.index, spell_id=world.english_id)
+    assert isinstance(world.speaker_greeter(), English)
+    world.cleanup()
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_reactivated_grant_wakes_refused_consumer.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_rebind_while_old_objects_are_alive.py
 CONTENT SHA256: 114d70f5fd97e02b3ea0582b53057cf4bef7ddc3722df5599396d4e9f90ba666
 SOURCE ENCODING: utf-8
@@ -38174,7 +38333,7 @@ END FILE: tests/component/melder/aether/dev_ops/test_dev_ops_manager_component.p
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/test_aether_component_configuration_collapse_on_first_frame.py
-CONTENT SHA256: 1a52b84478cb7f44cf2678b9ef661299a108692324fb7ecdb3391a6826404b80
+CONTENT SHA256: 24e4afc51e63c369b231f57324d63e2cf976c0a7c1ef9bdcac067bf2555a65bc
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -38208,8 +38367,10 @@ import pytest
 
 from melder.aether.aether import Aether
 from melder.aether.aether_configuration import AetherConfiguration
+from melder.aether.aether_utility_system import AetherUtilitySystem
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.nexus.nexus import Nexus
 
 
 @pytest.fixture(autouse=True)
@@ -38411,6 +38572,77 @@ def test_component_collapse_never_blocks_a_frame_from_being_born() -> None:
         "a failed collapse must leave the bool at its __init__ default, not "
         "half-write it"
     )
+
+
+class _Tenant:
+    """A class bound in two frames: per-frame spell ids register it in both, process-wide ids refuse the second."""
+
+
+def _fresh_runtime() -> Aether:
+    """
+    Purpose:
+        Give the Nexus case fresh utility, Nexus and Aether singletons, in the order the Nexus component tests use:
+        Aether's boot is what initializes Nexus with the Aether it serves.
+    Returns:
+        Aether: The new Aether, also published to Spellbook and Conduit.
+    """
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+    return aether
+
+
+def _enabled_nexus() -> Nexus:
+    """
+    Purpose:
+        Activate Nexus the way the frame-authoring component tests do (indexed frames, eight at most).
+    Returns:
+        Nexus: The active Nexus singleton, bound to the current Aether.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_direct_rift_access(True)
+    configuration.with_nexus_frame_mode("indexed")
+    configuration.with_max_nexus_frame_count(8)
+    nexus.activate(configuration)
+    return nexus
+
+
+def test_component_a_first_frame_born_from_nexus_seals_the_callers_choice() -> None:
+    """
+    Purpose:
+        Regression (C13 of GitHub #209): a process's first frame created by Nexus - `Aether._create_frame`, the strict
+        path `NexusFrameManager._create_configuration` takes - skipped the collapse, so a per-frame regime configured
+        before it was reported but not applied: every frame shared the process-wide registry, and one class bound in
+        two frames was refused at the second bind.
+    Contract:
+        - After `Aether.configure` with per-frame ids and a first frame created by
+          `Nexus.frame_manager.create_dynamic_frame`, the regime in force is per-frame and the configuration is frozen.
+        - One class bound in two later frames registers in both.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the Nexus-created first frame leaves the regime unsealed.
+    """
+    aether = _fresh_runtime()
+    configuration = aether.create_configuration().with_defaults()
+    configuration.set_process_wide_unique_spell_ids(False)
+    aether.configure(configuration)
+    try:
+        _enabled_nexus().frame_manager.create_dynamic_frame("collapse-nexus-first")
+
+        assert aether.process_wide_unique_spell_ids is False, (
+            "the first frame Nexus created left the caller's per-frame regime unapplied"
+        )
+        assert configuration.frozen is True
+        Spellbook(aetheric_frame="collapse-nexus-second").bind(spell=_Tenant, existence="unique")
+        Spellbook(aetheric_frame="collapse-nexus-third").bind(spell=_Tenant, existence="unique")
+    finally:
+        _fresh_runtime()
 ================================================================================
 END FILE: tests/component/melder/aether/test_aether_component_configuration_collapse_on_first_frame.py
 ================================================================================
@@ -273288,7 +273520,7 @@ END FILE: tests/unit/melder/aether/spellbook/test_conjure_settle_or_inherit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_aether.py
-CONTENT SHA256: e3bf28ba03a9056d5b3b9195e9398e7d7715d3ded4bf825758418a1b05666728
+CONTENT SHA256: 98ef71272146e038960193a17783e781c9c79c402d5c2a01006d4ef633fe1e0f
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 import logging
@@ -273685,6 +273917,67 @@ def test_create_frame_raises_if_frame_already_exists() -> None:
 
     with pytest.raises(ValueError, match="already exists"):
         a._create_frame("custom")
+
+
+def test_create_frame_seals_an_installed_per_frame_regime_on_the_first_frame() -> None:
+    """
+    Regression (C13 of GitHub #209): `_create_frame`, the strict path Nexus takes, inserted a process's first frame
+    without the first-frame seal, so a per-frame regime installed before it was reported but not applied.
+
+    Contract:
+        - A first `_create_frame` with a per-frame configuration installed seals that regime and freezes that same
+          configuration, as `_ensure_frame` does.
+    """
+    a = Aether()
+    configuration = a.create_configuration().with_defaults()
+    configuration.set_process_wide_unique_spell_ids(False)
+    a.configure(configuration)
+
+    a._create_frame("first")
+
+    assert a.process_wide_unique_spell_ids is False
+    assert a.configuration is configuration
+    assert configuration.frozen is True
+
+
+def test_create_frame_installs_and_freezes_the_defaults_when_nothing_is_configured() -> None:
+    """
+    Regression (C13 of GitHub #209): a first frame born through `_create_frame` with nothing configured installed no
+    configuration and froze nothing.
+
+    Contract:
+        - After a first `_create_frame` on an unconfigured Aether, a configuration is installed and frozen, and the
+          regime in force is the default, process-wide ids.
+    """
+    a = Aether()
+    assert a.configuration is None
+
+    a._create_frame("first")
+
+    assert a.configuration is not None
+    assert a.configuration.frozen is True
+    assert a.process_wide_unique_spell_ids is True
+
+
+def test_create_frame_seals_only_the_first_frame() -> None:
+    """
+    A frame after the first seals nothing: the regime was fixed when the first frame was born.
+
+    Contract:
+        - A configuration placed on the Aether after the first `_create_frame` is left unfrozen by a second one, and
+          the regime in force stays the one the first frame sealed.
+    """
+    a = Aether()
+    a._create_frame("first")
+    late = AetherConfiguration().with_defaults()
+    late.set_process_wide_unique_spell_ids(False)
+    a._configuration = late
+
+    a._create_frame("second")
+
+    assert late.frozen is False
+    assert a.process_wide_unique_spell_ids is True
+
 
 def test_cleanup_unregistered_frame_is_safe() -> None:
     """A direct unregistered frame cleanup does not mutate Aether registry."""
@@ -392724,7 +393017,7 @@ END FILE: tests/unit/melder/spellbook/test_spellbinder_managed_options.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spellbook.py
-CONTENT SHA256: 25ae9a892eeac7abcd08d414cc6c008f85e989d6b528a79fb64720dc7264fe9c
+CONTENT SHA256: 41ad2e9868b73a504269e9a0544b7f78e96e3ccca1725d3cc9ce2521cbba0052
 SOURCE ENCODING: utf-8
 ================================================================================
 import ast
@@ -395292,6 +395585,54 @@ def test_contract_mark_failure_is_logged_and_propagates_after_the_map_change() -
 
     assert sb._contracted_spells["peer"][spell.spell_index] is spell
     assert any("Failed to mark contract dependents dirty" in str(message) for message, _ in sb._logger.error_calls)
+
+
+def test_reactivating_a_parked_copy_announces_the_keys_its_add_announced() -> None:
+    """
+    Regression (C14 of GitHub #209): making a parked borrowed copy active again marked only its SpellContract
+    consumers, so a consumer refused while the copy was parked - watched under the copy's frame key - kept its refusal.
+
+    Contract:
+        - Once conjured, a reactivation announces to the collection-dependent watchers exactly the keys an add of the
+          same copy announced (its frame key, and a framed copy's type key), with the Book lock released.
+    """
+    sb = _contracted_book()
+    announced: list[tuple[frozenset[str], bool]] = []
+
+    def record(frame_keys: set[str]) -> None:
+        """Record each announcement's keys and whether the Book lock is held at the call."""
+        announced.append((frozenset(frame_keys), sb._lock._is_owned()))
+
+    sb._mark_collection_dependents_dirty = record
+    spell = _contracted_copy()
+
+    sb._add_contracted_spell(spell, "peer")
+    sb._deactivate_contracted_spell("peer", spell)
+    sb._reactivate_contracted_spell("peer", spell)
+
+    assert len(announced) == 2
+    added, reactivated = announced
+    assert reactivated == added
+    assert reactivated[1] is False
+
+
+def test_reactivating_a_parked_copy_announces_nothing_before_conjure() -> None:
+    """Before conjure a reactivation announces nothing, as an add does not: conjure runs phases 1-4 for every spell."""
+    sb = _contracted_book(conjured=False)
+    announced: list[frozenset[str]] = []
+
+    def record(frame_keys: set[str]) -> None:
+        """Record each announcement's keys."""
+        announced.append(frozenset(frame_keys))
+
+    sb._mark_collection_dependents_dirty = record
+    spell = _contracted_copy()
+
+    sb._add_contracted_spell(spell, "peer")
+    sb._deactivate_contracted_spell("peer", spell)
+    sb._reactivate_contracted_spell("peer", spell)
+
+    assert announced == []
 
 
 def test_cleanup_components_swallows_clear_and_cleanup_failures() -> None:

@@ -1951,7 +1951,18 @@ class Spellbook(Cleanable):
             - Assumes the conduit's contract maps are live (park never drops the
               conduit sub-dicts); does not touch the SpellIndex or framewide
               lookup.
-            - Once the Book has conjured, marks the Book's SpellContract
+            - Once the Book has conjured, first announces the copy's frame key -
+              and, for a copy bound under a spellframe or a binding name, its
+              class's type key (`CompilerPhase3._hidden_type_key`) - to the
+              Book's collection-dependent watchers after releasing the lock
+              (`_mark_collection_dependents_dirty`), as `_add_contracted_spell`
+              does for a new copy (0.2.8336, C14 of GitHub #209). A consumer
+              that Phase 4 refused while the copy was parked waits under those
+              keys, not as a SpellContract consumer of the copy, so until
+              0.2.8336 the rule-2 mark below missed it and it kept its "nothing
+              registered provides it" refusal while a consumer bound fresh
+              resolved the copy.
+            - Once the Book has conjured, then marks the Book's SpellContract
               consumers of the copy's key for revalidation after releasing the
               lock (`_mark_contract_dependents_dirty`; rule 2): their next meld
               builds against the copy now active. Mark only.
@@ -1980,19 +1991,22 @@ class Spellbook(Cleanable):
         Raises:
             RuntimeError: If the spell is not the parked contracted spell for
                 its id under `conduit_id`.
-            Exception: Whatever the registry's mark raises, logged; the
+            Exception: Whatever a registry mark raises, logged; the
                 reactivation stays published.
 
         Threading:
             - Acquires the Spellbook lock; the admitting transaction serializes
-              the wider operation. The consumer mark runs after the lock is
-              released and takes only the registry lock; the RiskManager
-              registration runs after it and takes only the RiskManager's lock,
-              its failure logged by the helper with the reactivation kept.
+              the wider operation. The consumer marks run after the lock is
+              released and take only the registry lock; the RiskManager
+              registration runs after them and takes only the RiskManager's
+              lock, its failure logged by the helper with the reactivation kept.
         """
         spell_id = spell.spell_id
         spell_index = spell.spell_index
         binding_key = spell._key
+        frame_key = spell.key[0]
+        # A framed copy's class name: its class consumers wait under it, as for an added copy (2026-11-07).
+        type_key = CompilerPhase3._hidden_type_key(spell)
         with self._lock:
             parked_map = self._inactive_contracted_spells.get(conduit_id)
             existing = parked_map.get(spell_id) if parked_map is not None else None
@@ -2020,6 +2034,10 @@ class Spellbook(Cleanable):
             self._contracted_spells_by_id[conduit_id][spell_id] = spell
             self._spell_id_pool[spell_id] = spell
             conjured = self._conjured
+        # A consumer refused while the copy was parked waits under its frame key (and a framed copy's type key), not as
+        # a contract consumer: announce them as `_add_contracted_spell` does (C14 of GitHub #209, 0.2.8336).
+        if conjured and frame_key:
+            self._mark_collection_dependents_dirty({frame_key} if type_key is None else {frame_key, type_key})
         # Rule 2: this key's consumers resolve the reactivated copy now - they rebuild at their next meld.
         if conjured:
             self._mark_contract_dependents_dirty({binding_key})

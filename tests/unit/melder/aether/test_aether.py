@@ -393,6 +393,67 @@ def test_create_frame_raises_if_frame_already_exists() -> None:
     with pytest.raises(ValueError, match="already exists"):
         a._create_frame("custom")
 
+
+def test_create_frame_seals_an_installed_per_frame_regime_on_the_first_frame() -> None:
+    """
+    Regression (C13 of GitHub #209): `_create_frame`, the strict path Nexus takes, inserted a process's first frame
+    without the first-frame seal, so a per-frame regime installed before it was reported but not applied.
+
+    Contract:
+        - A first `_create_frame` with a per-frame configuration installed seals that regime and freezes that same
+          configuration, as `_ensure_frame` does.
+    """
+    a = Aether()
+    configuration = a.create_configuration().with_defaults()
+    configuration.set_process_wide_unique_spell_ids(False)
+    a.configure(configuration)
+
+    a._create_frame("first")
+
+    assert a.process_wide_unique_spell_ids is False
+    assert a.configuration is configuration
+    assert configuration.frozen is True
+
+
+def test_create_frame_installs_and_freezes_the_defaults_when_nothing_is_configured() -> None:
+    """
+    Regression (C13 of GitHub #209): a first frame born through `_create_frame` with nothing configured installed no
+    configuration and froze nothing.
+
+    Contract:
+        - After a first `_create_frame` on an unconfigured Aether, a configuration is installed and frozen, and the
+          regime in force is the default, process-wide ids.
+    """
+    a = Aether()
+    assert a.configuration is None
+
+    a._create_frame("first")
+
+    assert a.configuration is not None
+    assert a.configuration.frozen is True
+    assert a.process_wide_unique_spell_ids is True
+
+
+def test_create_frame_seals_only_the_first_frame() -> None:
+    """
+    A frame after the first seals nothing: the regime was fixed when the first frame was born.
+
+    Contract:
+        - A configuration placed on the Aether after the first `_create_frame` is left unfrozen by a second one, and
+          the regime in force stays the one the first frame sealed.
+    """
+    a = Aether()
+    a._create_frame("first")
+    late = AetherConfiguration().with_defaults()
+    late.set_process_wide_unique_spell_ids(False)
+    a._configuration = late
+
+    a._create_frame("second")
+
+    assert late.frozen is False
+    assert a.process_wide_unique_spell_ids is True
+
+
 def test_cleanup_unregistered_frame_is_safe() -> None:
     """A direct unregistered frame cleanup does not mutate Aether registry."""
     a = Aether()

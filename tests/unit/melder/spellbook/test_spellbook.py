@@ -2565,6 +2565,54 @@ def test_contract_mark_failure_is_logged_and_propagates_after_the_map_change() -
     assert any("Failed to mark contract dependents dirty" in str(message) for message, _ in sb._logger.error_calls)
 
 
+def test_reactivating_a_parked_copy_announces_the_keys_its_add_announced() -> None:
+    """
+    Regression (C14 of GitHub #209): making a parked borrowed copy active again marked only its SpellContract
+    consumers, so a consumer refused while the copy was parked - watched under the copy's frame key - kept its refusal.
+
+    Contract:
+        - Once conjured, a reactivation announces to the collection-dependent watchers exactly the keys an add of the
+          same copy announced (its frame key, and a framed copy's type key), with the Book lock released.
+    """
+    sb = _contracted_book()
+    announced: list[tuple[frozenset[str], bool]] = []
+
+    def record(frame_keys: set[str]) -> None:
+        """Record each announcement's keys and whether the Book lock is held at the call."""
+        announced.append((frozenset(frame_keys), sb._lock._is_owned()))
+
+    sb._mark_collection_dependents_dirty = record
+    spell = _contracted_copy()
+
+    sb._add_contracted_spell(spell, "peer")
+    sb._deactivate_contracted_spell("peer", spell)
+    sb._reactivate_contracted_spell("peer", spell)
+
+    assert len(announced) == 2
+    added, reactivated = announced
+    assert reactivated == added
+    assert reactivated[1] is False
+
+
+def test_reactivating_a_parked_copy_announces_nothing_before_conjure() -> None:
+    """Before conjure a reactivation announces nothing, as an add does not: conjure runs phases 1-4 for every spell."""
+    sb = _contracted_book(conjured=False)
+    announced: list[frozenset[str]] = []
+
+    def record(frame_keys: set[str]) -> None:
+        """Record each announcement's keys."""
+        announced.append(frozenset(frame_keys))
+
+    sb._mark_collection_dependents_dirty = record
+    spell = _contracted_copy()
+
+    sb._add_contracted_spell(spell, "peer")
+    sb._deactivate_contracted_spell("peer", spell)
+    sb._reactivate_contracted_spell("peer", spell)
+
+    assert announced == []
+
+
 def test_cleanup_components_swallows_clear_and_cleanup_failures() -> None:
     class _BadMap(dict):
         def clear(self):

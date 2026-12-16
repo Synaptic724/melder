@@ -19,8 +19,8 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8335"
-SOURCE_SHA256 = "6eab440ddd689cbe60862460413d1733d9be53a6246c74a39731998029d2331d"
+BUILT_FOR_VERSION = "0.2.8336"
+SOURCE_SHA256 = "310b2d427d080c993ccac92b72b3710c6742fdcc701c085f0e4bc870ccc54c34"
 DOCUMENT_COUNT = 4
 
 READ_ORDER = (
@@ -40,8 +40,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_architecture.md',
         'payload_module': 'src_architecture_payload',
-        'line_count': 6474,
-        'content_sha256': '265477cbd2ee05d699db93a5a9f3d2cf6ec57e107734d205a19164740a2ed374',
+        'line_count': 6505,
+        'content_sha256': '59749313baab3190e88d7df7b8b045211d5ddb041b79637a5b2f03900b8cc290',
     },
     '__components__': {
         'name': '__components__',
@@ -52,8 +52,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_components.md',
         'payload_module': 'src_components_payload',
-        'line_count': 15148,
-        'content_sha256': '497c724b16355063de5f1e395dc731d34e76a98fd7ba9b698952cc83820b2071',
+        'line_count': 15196,
+        'content_sha256': '762e98360afd12f89b45925b546530005ec7a2da20db4a01093d618e1c8968cf',
     },
     '__graph_network__': {
         'name': '__graph_network__',
@@ -65,7 +65,7 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 28975,
-        'content_sha256': 'ccb037f79b8df03c83b25056772d24f2eae44c46d83e004e8045cac42b680a84',
+        'content_sha256': '5944afb5e3fe9cde6e3d2e93e69e27950319abae67af3026c5681fb808227220',
     },
     '__graph_details__': {
         'name': '__graph_details__',
@@ -77,6 +77,6 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 28975,
-        'content_sha256': 'ccb037f79b8df03c83b25056772d24f2eae44c46d83e004e8045cac42b680a84',
+        'content_sha256': '5944afb5e3fe9cde6e3d2e93e69e27950319abae67af3026c5681fb808227220',
     },
 }

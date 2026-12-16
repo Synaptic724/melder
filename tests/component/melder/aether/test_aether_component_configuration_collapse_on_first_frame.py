@@ -29,8 +29,10 @@ import pytest
 
 from melder.aether.aether import Aether
 from melder.aether.aether_configuration import AetherConfiguration
+from melder.aether.aether_utility_system import AetherUtilitySystem
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.nexus.nexus import Nexus
 
 
 @pytest.fixture(autouse=True)
@@ -232,3 +234,74 @@ def test_component_collapse_never_blocks_a_frame_from_being_born() -> None:
         "a failed collapse must leave the bool at its __init__ default, not "
         "half-write it"
     )
+
+
+class _Tenant:
+    """A class bound in two frames: per-frame spell ids register it in both, process-wide ids refuse the second."""
+
+
+def _fresh_runtime() -> Aether:
+    """
+    Purpose:
+        Give the Nexus case fresh utility, Nexus and Aether singletons, in the order the Nexus component tests use:
+        Aether's boot is what initializes Nexus with the Aether it serves.
+    Returns:
+        Aether: The new Aether, also published to Spellbook and Conduit.
+    """
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+    return aether
+
+
+def _enabled_nexus() -> Nexus:
+    """
+    Purpose:
+        Activate Nexus the way the frame-authoring component tests do (indexed frames, eight at most).
+    Returns:
+        Nexus: The active Nexus singleton, bound to the current Aether.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_direct_rift_access(True)
+    configuration.with_nexus_frame_mode("indexed")
+    configuration.with_max_nexus_frame_count(8)
+    nexus.activate(configuration)
+    return nexus
+
+
+def test_component_a_first_frame_born_from_nexus_seals_the_callers_choice() -> None:
+    """
+    Purpose:
+        Regression (C13 of GitHub #209): a process's first frame created by Nexus - `Aether._create_frame`, the strict
+        path `NexusFrameManager._create_configuration` takes - skipped the collapse, so a per-frame regime configured
+        before it was reported but not applied: every frame shared the process-wide registry, and one class bound in
+        two frames was refused at the second bind.
+    Contract:
+        - After `Aether.configure` with per-frame ids and a first frame created by
+          `Nexus.frame_manager.create_dynamic_frame`, the regime in force is per-frame and the configuration is frozen.
+        - One class bound in two later frames registers in both.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the Nexus-created first frame leaves the regime unsealed.
+    """
+    aether = _fresh_runtime()
+    configuration = aether.create_configuration().with_defaults()
+    configuration.set_process_wide_unique_spell_ids(False)
+    aether.configure(configuration)
+    try:
+        _enabled_nexus().frame_manager.create_dynamic_frame("collapse-nexus-first")
+
+        assert aether.process_wide_unique_spell_ids is False, (
+            "the first frame Nexus created left the caller's per-frame regime unapplied"
+        )
+        assert configuration.frozen is True
+        Spellbook(aetheric_frame="collapse-nexus-second").bind(spell=_Tenant, existence="unique")
+        Spellbook(aetheric_frame="collapse-nexus-third").bind(spell=_Tenant, existence="unique")
+    finally:
+        _fresh_runtime()

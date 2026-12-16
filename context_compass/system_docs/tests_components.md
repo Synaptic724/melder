@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-15T23:02:21Z
+- Updated: 2026-12-16T11:11:31Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -1366,8 +1366,15 @@ Protects:
   one owner. `test_aether.py` and `test_aetheric_frame.py` read the registry where they read the retired frame links,
   sweeps and conjure preflight, and `test_aetheric_frame_cleanup_race.py`, which raced those reads against a frame's
   cleanup, is deleted with them
+- the first-frame seal on Nexus's path (0.2.8336, C13 of GitHub #209; `test_aether.py`, 3 tests, each on a fresh
+  Aether): a first `_create_frame` with a per-frame configuration installed seals process-wide spell ids off and
+  freezes that configuration; with nothing installed it installs and freezes the defaults; and a second
+  `_create_frame` seals nothing - a configuration placed on the Aether between the two (directly, since `configure`
+  refuses a regime change once a frame exists) stays unfrozen and the first frame's regime stays in force. The first
+  two were written failing first on 0.2.8335, the third is their guard
 Key Files (C1):
 - `tests/unit/melder/aether/test_nexus.py`
+- `tests/unit/melder/aether/test_aether.py` (the first-frame seal on `_create_frame`, C13 of #209, 0.2.8336)
 - `tests/unit/melder/aether/test_spell_id_registry.py` (the spell-id registry, 0.2.8327)
 - `tests/unit/melder/aether/test_codegen_validation_strategy_unit_matrix.py` (binding forms, GitHub #337)
 - `tests/unit/melder/aether/test_codegen_output_capture_unit.py` (captured output, GitHub #337, 2026-11-21)
@@ -1910,6 +1917,10 @@ Protects:
   automatic Meld; C4 (a failure only restating a broken dependency opens nothing, unless an error of its own names the
   target); the deferred lane's two P5 shapes (U25); and `_run_full_target_pass` running whatever the verdict reads,
   reporting both shapes and refusing a Meld with no resolution conduit
+- a reactivated borrowed copy's announcement (0.2.8336, C14 of GitHub #209; `test_spellbook.py`, 2 tests over the
+  contracted-Book stub): once conjured, a reactivation announces to the collection-dependent watchers exactly the keys
+  an add of the same copy announced, with the Book lock released (written failing first on 0.2.8335); before conjure
+  it announces nothing, as an add does not (its guard)
 Key Files (C1):
 - `tests/unit/melder/spellbook/test_spellbook.py`
 - `tests/unit/melder/spellbook/test_spell.py`
@@ -2553,6 +2564,20 @@ Protects:
   notched version's direct meld publishes its root-level verdict and settles the lineage, a gated root-level verdict
   keeps the flag up after a spell-level `valid`, and `validate_resolution()` raises a RiskManager error instead of
   returning
+- a first frame Nexus creates seals the caller's spell-id regime (0.2.8336, C13 of GitHub #209;
+  `test_aether_component_configuration_collapse_on_first_frame.py`'s
+  `test_component_a_first_frame_born_from_nexus_seals_the_callers_choice`, in fresh utility, Nexus and Aether
+  singletons; written failing first on 0.2.8335): with per-frame ids configured through `Aether.configure`, a
+  first frame created by `Nexus.frame_manager.create_dynamic_frame` leaves per-frame ids in force and the
+  configuration frozen, and one class bound in two later frames registers in both (on 0.2.8335 the regime stayed
+  process-wide)
+- a borrower's refused consumer resolves its granted version once it comes back (0.2.8336, C14 of GitHub #209;
+  `test_conduit_component_reactivated_grant_wakes_refused_consumer.py`, 1 test in fresh singletons; written
+  failing first on 0.2.8335): in one dynamic frame with caching off the lender binds English under the Greeter
+  protocol and stages French on the index after conjure; a linked borrower granted English alone
+  (`add_spell_to_contract`) builds its Speaker with English; the lender's notch to French parks the copy and the
+  Speaker's meld raises UnresolvedInputError; the notch back to English makes the copy active again and the
+  Speaker's next meld builds it with English (on 0.2.8335 it kept raising UnresolvedInputError)
 Key Files (C1):
 - `tests/component/melder/aether/test_frame_descriptor_manager_component.py`
 - `tests/component/melder/aether/test_frame_acl_component.py`
@@ -2604,6 +2629,10 @@ Key Files (C1):
 - `tests/component/melder/aether/conduit/test_conduit_component_untyped_bind_end.py` (#372, 0.2.8335)
 - `tests/component/melder/aether/dev_ops/spell_system_states/test_validation_flag_reasons_component.py` (#372,
   0.2.8335)
+- `tests/component/melder/aether/test_aether_component_configuration_collapse_on_first_frame.py`
+  (the first-frame seal; its Nexus case, C13 of #209, 0.2.8336)
+- `tests/component/melder/aether/conduit/test_conduit_component_reactivated_grant_wakes_refused_consumer.py`
+  (C14 of #209, 0.2.8336)
 
 ### Subcomponent: Crystallizer Component Cluster
 Parent Component: Component Test Suite
@@ -4445,12 +4474,13 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/spellbook/test_spellbook.py`
   start_line: 1
-  end_line: 5801
-  loc: 5801
-  verified_at: 2026-12-15T23:02:21Z
+  end_line: 5849
+  loc: 5849
+  verified_at: 2026-12-16T11:10:08Z
   note: remeasured 2026-11-08 (it read 5605): the lanes of 0.2.8276 onward added cases this map does not
     describe yet. Since 0.2.8335 (#372; it read 5668) three tests cover the bind-window record and the flag's
-    two writers (Subcomponent: Spellbook Runtime And Binding Unit Cluster).
+    two writers, and since 0.2.8336 (C14 of #209; it read 5801) two cover a reactivated copy's announcement
+    (Subcomponent: Spellbook Runtime And Binding Unit Cluster).
 - path: `tests/unit/melder/spellbook/test_spell.py`
   start_line: 1
   end_line: 1583
@@ -6134,6 +6164,13 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: a meld issued on another thread while a notch's structural check is held open waits for the notch, then
     builds the sound version or raises the broken one's report, the notch standing (0.2.8334, C15 of #209; 2
     tests; the broken case failing first).
+- path: `tests/component/melder/aether/conduit/test_conduit_component_reactivated_grant_wakes_refused_consumer.py`
+  start_line: 1
+  end_line: 151
+  loc: 151
+  verified_at: 2026-12-16T11:10:56Z
+  note: a borrower's consumer refused while its granted copy was parked by the lender's notch away builds the copy
+    again once the notch back makes it active (0.2.8336, C14 of #209; 1 test; written failing first).
 - path: `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_reasons.py`
   start_line: 1
   end_line: 980
@@ -6708,6 +6745,15 @@ graph TD
   - `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py`
   - `src/melder/aether/spellbook/bind_window.py`
   - `src/melder/aether/conduit/meld/meld.py`
+- Every first frame seals the spell-id regime, and a borrowed copy made active again announces its keys (0.2.8336,
+  C13 and C14 of GitHub #209): the new file and the six new tests of the three changed files read whole, the source
+  each pins read in the working tree; the tests were run in the change's own pass, the GIL off (2026-12-16):
+  - `tests/component/melder/aether/conduit/test_conduit_component_reactivated_grant_wakes_refused_consumer.py`
+  - `tests/component/melder/aether/test_aether_component_configuration_collapse_on_first_frame.py`
+  - `tests/unit/melder/aether/test_aether.py`
+  - `tests/unit/melder/spellbook/test_spellbook.py`
+  - `src/melder/aether/aether.py`
+  - `src/melder/aether/spellbook/spellbook.py`
 
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
@@ -6720,6 +6766,17 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-16 every first frame seals the spell-id regime, and a borrowed copy made active again announces its keys
+(0.2.8336, C13 and C14 of GitHub #209; patch first_frame_seal_and_copy_reactivation_2026_12_16): one new file in the
+Aether component cluster, `test_conduit_component_reactivated_grant_wakes_refused_consumer.py` (1 test: a borrower's
+consumer refused while its granted copy was parked builds it again after the lender's notch back); in the same
+cluster `test_aether_component_configuration_collapse_on_first_frame.py` gains its Nexus case (a first frame Nexus
+creates seals the caller's per-frame regime) and joins the cluster's Key Files; `test_aether.py` (142) in the
+Aether/Nexus/Rift unit cluster gains three `_create_frame` seal tests and `test_spellbook.py` (147) in the Spellbook
+runtime and binding unit cluster two reactivation tests. Five of the seven new tests were written failing first; the
+other two are guards. The code map adds one record and remeasures one (5849 lines; it read 5801). Where to start:
+the C13 and C14 entries of the Aether component cluster.
+
 2026-12-15 incidents, owed checks and change records; one record per bind window (0.2.8335, GitHub #372; C16 of
 #209; patch incidents_and_change_records_2026_12_15): twenty-three new files, mapped under the clusters their areas
 belong to - the DevOps Control Plane unit cluster (the RiskManager's reasons, the registry's read-only reads, the

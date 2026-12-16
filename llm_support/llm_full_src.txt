@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: e60a1b3a20e649d9e06ce03f0d1fd070ef49ced287d9b36f4554fd24befac03e
+SOURCE FINGERPRINT: bbe01b8288b2c1d4fd2917f15f5ab9204c0c73bdc53a2944e3fc3700a7f41a3d
 FILE COUNT: 594
 
 ================================================================================
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 931e4dd9141344712908acfb2535616dfd9f6dad717b4ebf847de47a85672d5b
+CONTENT SHA256: e5d0d32d3774d3d295e0e745425054399baf86cd804d34bff9006c08e79f489a
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8335"
+__version__ = "0.2.8336"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -3692,7 +3692,7 @@ END FILE: src/melder/_build_assets/_system_documents/system_documents.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aether.py
-CONTENT SHA256: f0cdb0cd3e547b8380e90649ea213abf29bc33db3bab1374b4958da7695a1d46
+CONTENT SHA256: 6d4089cbdb1990a62cc75194bda404a27c89bdd088683b689667bc6018224bcb
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -5121,6 +5121,16 @@ class Aether(Cleanable):
         Contract:
             - Raises when the requested frame already exists.
             - Creates and registers a new frame when absent.
+            - Seals the spell-id regime before it inserts the process's first
+              frame (`_collapse_configuration_on_first_frame`), in the same
+              hold of the Aether lock and after the existing-name check, as
+              `_ensure_frame_locked` does: an installed configuration is
+              frozen and its regime sealed; with none installed the defaults
+              are installed, sealed and frozen. A no-op for every later frame.
+              This is the path Nexus creates its frames through; until
+              0.2.8336 a first frame born here skipped the seal, so a
+              configured per-frame regime was reported but not applied
+              (C13 of GitHub #209).
             - Does not mutate the default frame pointer unless the name is
               `"default"`.
 
@@ -5158,6 +5168,12 @@ class Aether(Cleanable):
                 raise ValueError(
                     f"AethericFrame '{aetheric_frame_name}' already exists."
                 )
+            # Seal the regime before the process's first frame exists, as
+            # `_ensure_frame_locked` does: frames created through Nexus come
+            # here, and a first frame born here used to leave a configured
+            # regime unapplied (C13 of GitHub #209). A no-op once any frame
+            # exists.
+            self._collapse_configuration_on_first_frame()
             frame = AethericFrame(self, aetheric_frame_name)
             self._aetheric_frames[aetheric_frame_name] = frame
             if aetheric_frame_name == "default":
@@ -6312,6 +6328,9 @@ class Aether(Cleanable):
             regimes with nothing able to say which applies.
 
         Contract:
+            - Called by both frame creators - `_ensure_frame_locked` and, since
+              0.2.8336, `_create_frame` (C13 of GitHub #209) - before they
+              insert a frame.
             - Runs INSIDE the caller's `_lock` hold, so the check and the install
               are one atomic act against concurrent first-frame creation.
             - NO-OP once a configuration exists: an explicitly configured Aether
@@ -145253,7 +145272,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: 0d92af0d187cd2d1ccdb2d4176920ee927147e880670fabee693e7b1c7893aa1
+CONTENT SHA256: f3ed569353a23485ec05363fb68e8eebb25130c404205f6ec1f798e78e14adb8
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -147209,7 +147228,18 @@ class Spellbook(Cleanable):
             - Assumes the conduit's contract maps are live (park never drops the
               conduit sub-dicts); does not touch the SpellIndex or framewide
               lookup.
-            - Once the Book has conjured, marks the Book's SpellContract
+            - Once the Book has conjured, first announces the copy's frame key -
+              and, for a copy bound under a spellframe or a binding name, its
+              class's type key (`CompilerPhase3._hidden_type_key`) - to the
+              Book's collection-dependent watchers after releasing the lock
+              (`_mark_collection_dependents_dirty`), as `_add_contracted_spell`
+              does for a new copy (0.2.8336, C14 of GitHub #209). A consumer
+              that Phase 4 refused while the copy was parked waits under those
+              keys, not as a SpellContract consumer of the copy, so until
+              0.2.8336 the rule-2 mark below missed it and it kept its "nothing
+              registered provides it" refusal while a consumer bound fresh
+              resolved the copy.
+            - Once the Book has conjured, then marks the Book's SpellContract
               consumers of the copy's key for revalidation after releasing the
               lock (`_mark_contract_dependents_dirty`; rule 2): their next meld
               builds against the copy now active. Mark only.
@@ -147238,19 +147268,22 @@ class Spellbook(Cleanable):
         Raises:
             RuntimeError: If the spell is not the parked contracted spell for
                 its id under `conduit_id`.
-            Exception: Whatever the registry's mark raises, logged; the
+            Exception: Whatever a registry mark raises, logged; the
                 reactivation stays published.
 
         Threading:
             - Acquires the Spellbook lock; the admitting transaction serializes
-              the wider operation. The consumer mark runs after the lock is
-              released and takes only the registry lock; the RiskManager
-              registration runs after it and takes only the RiskManager's lock,
-              its failure logged by the helper with the reactivation kept.
+              the wider operation. The consumer marks run after the lock is
+              released and take only the registry lock; the RiskManager
+              registration runs after them and takes only the RiskManager's
+              lock, its failure logged by the helper with the reactivation kept.
         """
         spell_id = spell.spell_id
         spell_index = spell.spell_index
         binding_key = spell._key
+        frame_key = spell.key[0]
+        # A framed copy's class name: its class consumers wait under it, as for an added copy (2026-11-07).
+        type_key = CompilerPhase3._hidden_type_key(spell)
         with self._lock:
             parked_map = self._inactive_contracted_spells.get(conduit_id)
             existing = parked_map.get(spell_id) if parked_map is not None else None
@@ -147278,6 +147311,10 @@ class Spellbook(Cleanable):
             self._contracted_spells_by_id[conduit_id][spell_id] = spell
             self._spell_id_pool[spell_id] = spell
             conjured = self._conjured
+        # A consumer refused while the copy was parked waits under its frame key (and a framed copy's type key), not as
+        # a contract consumer: announce them as `_add_contracted_spell` does (C14 of GitHub #209, 0.2.8336).
+        if conjured and frame_key:
+            self._mark_collection_dependents_dirty({frame_key} if type_key is None else {frame_key, type_key})
         # Rule 2: this key's consumers resolve the reactivated copy now - they rebuild at their next meld.
         if conjured:
             self._mark_contract_dependents_dirty({binding_key})

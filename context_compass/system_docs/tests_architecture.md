@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-15T23:02:21Z
+- Updated: 2026-12-16T11:11:31Z
 
 ## Scope and Intent
 This document describes the tests architecture (C4) for `tests/` and how it
@@ -1438,6 +1438,17 @@ graph TD
 - `src/melder/nexus/rift/rift_gate/rift_gate.py`
 
 ## Context / Handoff Summary
+2026-12-16 every first frame seals the spell-id regime, and a borrowed copy made active again announces its keys
+(0.2.8336, C13 and C14 of GitHub #209; patch first_frame_seal_and_copy_reactivation_2026_12_16): one new component
+module, `test_conduit_component_reactivated_grant_wakes_refused_consumer.py`, and three changed ones - `test_aether.py`
+and `test_spellbook.py` in the unit tier, `test_aether_component_configuration_collapse_on_first_frame.py` in the
+component tier - mapped in `tests_components`. No tier, conftest, marker or shared support module changes. Both new
+component cases build fresh utility, Nexus and Aether singletons, in that order, before constructing the Aether: an
+Aether's boot initializes Nexus with the Aether it serves, and a Nexus reset after the Aether was built left Nexus
+with none ("Nexus must be initialized with an Aether instance"). The inventory, recounted from disk with the new
+module: unit 583 `.py`, 580 of them `test_*.py`; component 205, 203; integration 200, 193 - the three tiers' 976
+test modules. The new and changed tests were run in the change's own pass, the GIL off.
+
 2026-12-15 incidents, owed checks and change records; one record per bind window (0.2.8335, GitHub #372; C16 of
 #209; patch incidents_and_change_records_2026_12_15): twenty-three new test modules - fourteen unit, eight component,
 one integration - and thirty changed ones, mapped in `tests_components`. No tier, conftest, marker or shared support

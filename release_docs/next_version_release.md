@@ -1,4 +1,4 @@
-# Melder 0.2.8335
+# Melder 0.2.8336
 
 **Unreleased**
 
@@ -71,6 +71,19 @@ never told that the version now active there had not been compiled for it.
 Now the borrower's first meld of that version compiles it through the gate and builds it, as the lender's first meld
 does; the meld after it is warm. Nothing changes for a lender, for a borrower that receives a version for the first
 time, or for a version its borrower has already built.
+
+## A borrower's consumer resolves its granted version again when the lender notches back
+
+A borrower granted one version of a lender's index (`add_spell_to_contract(spell_id=...)`) holds a copy of it that
+is active only while that version is the index's active version. When the lender notched away from it, the
+borrower's consumer of that version was refused with `UnresolvedInputError` ("nothing registered provides it"), as
+it should be; but after the lender notched back, the consumer kept getting that refusal although the borrower held
+the version again, while a consumer bound fresh then resolved it. Only cleaning the consumer up and binding it again
+brought it back (GitHub issue #209, C14).
+
+Now, when a lender's notch makes a borrower's parked copy active again, the borrower's consumers waiting for it are
+told, as they are when a borrower receives a copy for the first time, and the consumer's next meld builds it with
+the version. Nothing changes while the version is away, or for a borrower receiving a version for the first time.
 
 ## A notch that fails its check stands, and the call says how to go back
 
@@ -195,6 +208,19 @@ and broken). Until 0.2.8334 an untyped end skipped the window's end: its late bi
 stayed, and other threads' melds of them were refused. An untyped end whose innermost transaction is another one ends
 that one, as before.
 
+## A first frame created through Nexus applies the spell-id regime you configured
+
+When Nexus created the process's first frame through its frame manager, the spell-id regime configured on the
+Aether beforehand was reported but not applied. With `process_wide_unique_spell_ids=False` configured, every frame
+still shared one process-wide spell-id registry, so one class bound in two frames was refused at the second bind with
+`SpellIdCollisionError`; `Aether.process_wide_unique_spell_ids` answered True while the configuration said False;
+and a later `configure` with per-frame ids was refused as a change of the sealed regime. With nothing configured,
+no configuration was installed or frozen (GitHub issue #209, C13).
+
+A first frame now seals the regime whichever way it is created, as a first frame a Spellbook creates always did:
+the configured regime applies and the configuration is frozen, and with nothing configured the defaults are
+installed and frozen. Nothing changes for later frames or for a first frame created through a Spellbook.
+
 ## Packaging and documentation
 
 The docstring of `Conduit.cleanup` describes the teardown's close and its one-second wait, and the new internal
@@ -211,7 +237,11 @@ SpellbookValidationError - describe these changes, and the new `Conduit.list_inc
 and the `IncidentRecord` value type document theirs. The source and test maps, their indexes and the source graph
 describe the incidents, the change records and the bind windows (GitHub issues #372 and #209, C16).
 
+The docstrings of the internal `Aether._create_frame`, `Aether._collapse_configuration_on_first_frame` and
+`Spellbook._reactivate_contracted_spell` describe the first-frame seal and the reactivated copy's announcement, and
+the source and test maps, their indexes and the source graph describe both (GitHub issue #209, C13 and C14).
+
 The internal-bind guard manifest holds 642 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord` and the Spellbook's `BindWindow` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8335.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8336.

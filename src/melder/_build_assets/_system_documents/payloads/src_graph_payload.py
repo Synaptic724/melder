@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_graph.md'
 LINE_COUNT = 28975
-CONTENT_SHA256 = 'ccb037f79b8df03c83b25056772d24f2eae44c46d83e004e8045cac42b680a84'
+CONTENT_SHA256 = '5944afb5e3fe9cde6e3d2e93e69e27950319abae67af3026c5681fb808227220'
 
 TEXT = """# src_graph
 
@@ -336,7 +336,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `40b090d94b766e79a810b9548c9b47a05b3c50a10cf4772d69a5c40cc22fe762`
+- source_sha256: `82075000d2ad99d7cce3093820d44131c76f6b1f0463a308e66aac1c70c36baa`
 - nodes: 1
 
 ### Nodes
@@ -415,7 +415,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `4a3ba72c31025e190ea736b597bcba89dabc6a33b87eb5d68155f38e40986e62`
+- source_sha256: `4963526b8050fa1e5f8e3ec76a76970bc7eb160da1874e578e3f971325854e9d`
 - nodes: 1
 
 ### Nodes
@@ -493,7 +493,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `755553933473c2eb8e01a5a5d36a6b8fedf660b39425a83afdb7861595652a70`
+- source_sha256: `08d7922bdae4ff650fbf73c364954e8ee04d23d92277e2af0da34001aae0a7cb`
 - nodes: 1
 
 ### Nodes
@@ -510,7 +510,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `3163f427a07136d7f5f663015ac5a6836c3948d061e3e5f48eadac39d11a4954`
+- source_sha256: `bcb88f7d4a57c6e90e8b9270bf747daeec67820b94c10cf5f1571b6099d56cae`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `0aa48b25fbd9a72ad88dbe1e00be2d4f2d45aca4e1fa7e76f8ccf69c62b6c034`
+- source_sha256: `f2d71b699f5e33b7290e001fcdbcdd08f419c72073dc758f189337c79f4b53d1`
 - nodes: 1
 
 ### Nodes
@@ -547,7 +547,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `fb8b652f7d330483472ca4debdbc1c1f5945160c181e778834370d9f114d9dee`
+- source_sha256: `d552c076be1d83e73da04254922490dabd75ed24e85aa41c2b65297165d69af5`
 - nodes: 1
 
 ### Nodes
@@ -564,7 +564,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `6c3e1626c22e74cdbd7ec68bffe6b9b816afa537f16731ea1b9bb27c610168fc`
+- source_sha256: `5a8b5ebce7d089cfb851d92ea28413546e8cdd292f9b12cc29eb1979f988d16a`
 - nodes: 1
 
 ### Nodes
@@ -581,7 +581,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `bfa47ca59e3998849d85fef0a5f1ec31df3b47cd70cd25cfe4f43e5aae8d7e15`
+- source_sha256: `40c2355f3a385a5c60bc5c43f86ae2bbabf5c34295751c31a011e5ef40f595de`
 - nodes: 1
 
 ### Nodes
@@ -625,7 +625,7 @@ descriptors and reassemble.
 
 ## src/melder/aether/aether.py
 
-- source_sha256: `f0cdb0cd3e547b8380e90649ea213abf29bc33db3bab1374b4958da7695a1d46`
+- source_sha256: `6d4089cbdb1990a62cc75194bda404a27c89bdd088683b689667bc6018224bcb`
 - nodes: 2
 
 ### Nodes
@@ -654,7 +654,7 @@ descriptors and reassemble.
   - registers conduits and spell lineage state
   - answers frame-scoped conduit lookups: root maps (*_root_*), the frame Cloud's named scopes (get_conduit_by_name) and every live conduit via root-ward lineage snapshots (get_conduit_by_id), which never answer a pooled lesser or, since 0.2.8319 (#354), one torn down with permanent_cleanup(): both have left their parent's lesser registry
   - answers non-creating frame lookups (find_frame, get_frame, list_frame_names)
-  - seals the spell-id regime at the first frame and refuses configure/activate of a configuration with a different process_wide_unique_spell_ids while frames exist
+  - seals the spell-id regime at the process's first frame, whichever creator inserts it - _ensure_frame_locked, or _create_frame, Nexus's strict path, since 0.2.8336 after its existing-name check (C13 of #209; until then a first frame born there sealed nothing) - in the Aether lock hold that inserts it, and refuses configure/activate of a configuration with a different process_wide_unique_spell_ids while frames exist
   - reports the spell-id regime in force (process_wide_unique_spell_ids, lock-free): the sealed value once a frame exists, else the installed configuration's, else True
   - owns the process-wide SpellIdRegistry every frame borrows under process-wide unique spell ids, built in __init__ and cleaned after ReleaseManagedSpell, and answers _check_for_spell as a bool from the named frame's registry, one lookup whatever the number of frames - the cross-frame sweeps, _get_all_spell_ids and the frame view they read are retired (#361, 0.2.8327)
   - hosts ReleaseManagedSpell, the class-keyed registry of managed pools: builds it last at boot (ReleaseManagedSpell(aether=self), after Nexus) and cleans it right after the frames, whose root stores unregister their pools as they are torn down (0.2.8244)
@@ -16195,7 +16195,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `0d92af0d187cd2d1ccdb2d4176920ee927147e880670fabee693e7b1c7893aa1`
+- source_sha256: `f3ed569353a23485ec05363fb68e8eebb25130c404205f6ec1f798e78e14adb8`
 - nodes: 2
 
 ### Nodes
@@ -16248,7 +16248,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - answers the version it can see under a spell_id - owned or borrowed, active or parked - with one read of its four id maps under the Book lock alone, for the doors that build nothing; a version a notch is moving is in exactly one map under that lock (_find_visible_version, 0.2.8269)
   - keeps an index's address through a notch: _apply_notch reads the address's holder and moves the claim by compare-and-set (AethericFrame.repoint_lookup) from the outgoing version before the park, refusing with nothing moved an address another spell holds (_refuse_taken_address: RuntimeError naming the index, its binding, the holder and the remedy) and putting the claim back if the park or the promotion raises; _apply_add_to_index refuses a version bound another way than the target index before the move, and _apply_remove_from_index mints the split version's index with its binding (SpellIndex.for_binding), so it goes active only once its address is free (2026-10-25)
   - runs a notch's after_switch hook after the structural check inside the guarded section, so an error from it takes the refused-notch reversal (design 2, 0.2.8275); since 0.2.8334 (C15 of #209) the hook runs whatever the check found, and with validate False after no check, so the borrowers follow a version left active and broken
-  - announces a contract grant's type key: once the Book has conjured, _add_contracted_spell marks the copy's frame key and, for a copy bound under a spellframe or a binding name (CompilerPhase3._hidden_type_key; never a Protocol's own definition), its type key in one _mark_collection_dependents_dirty call after the Book lock, so a consumer waiting under the class name is re-gated (0.2.8281)
+  - announces a contract grant's type key: once the Book has conjured, _add_contracted_spell marks the copy's frame key and, for a copy bound under a spellframe or a binding name (CompilerPhase3._hidden_type_key; never a Protocol's own definition), its type key in one _mark_collection_dependents_dirty call after the Book lock, so a consumer waiting under the class name is re-gated (0.2.8281); _reactivate_contracted_spell announces the same keys for a borrowed copy a lender's notch makes active again, after the Book lock and before its rule-2 mark, so a consumer Phase 4 refused while the copy was parked resolves it at its next meld (C14 of #209, 0.2.8336)
   - checks a notch's incoming version before anything moves: under the Book lock, after its no-op return and before the address claim moves, _apply_notch refuses a version that is not the one _inactive_spells holds under its spell_id, whose index (read through Spell._spell_index_unless_cleaned) is not the index notched, or that a cleanup_spell is disposing (its spell_id in _disposing_spell_ids: still parked while _dispose_spell releases its contracts with no Book lock held) (_refuse_unparked_incoming: RuntimeError naming the version still active, or that the index has none, and the remedy where one exists), so a cleanup_spell of the target racing the notch - it takes no transaction - leaves the index's active version, claim and routes in place, and a version parked in another index is no longer promoted under this one (0.2.8285)
   - marks a bind after conjure before publishing it: records it in this thread's window record (_current_bind_window, BindWindow.record_late_bind), opens the window's reason with the RiskManager (open_window_reason, which writes the flag up under the RiskManager's lock and raises rather than passing silently), registers the lineage with the binding thread's id, then publishes the Book maps (#330, 0.2.8316; a window record and a RiskManager reason instead of a Book-level list and a flag pin since 0.2.8335, C16 of #209)
   - compiles a late bind right after its window commits, in the call that bound it (_finish_bind_window pops the window's record -> _compile_committed_late_binds): Phases 1-4 of the window's own late-bound spells still active, every broken one raised as bound but broken and never undone, then the window's own marks come off and its reason closes (_end_bind_window) (#362, 0.2.8328; per window since 0.2.8335)
