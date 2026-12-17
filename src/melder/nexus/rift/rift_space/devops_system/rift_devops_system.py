@@ -55,9 +55,9 @@ class RiftDevOpsSystem(Cleanable):
     System Context:
         Incidents and owed checks exist only in dynamic frames, where agents change structure, so DevOps reaches
         agents in their rooms, scoped by what each room may reach, instead of on Conduit, which every user meets. The
-        codegen room serves both commands. The capability room serves the read: its commands change links and
-        clusters and its meld can meet an incident, but none of them notches or binds, so they leave no owed check.
-        The static room changes nothing and serves neither.
+        codegen room and the capability room serve both commands: notches happen in both, through room code in a
+        codegen room and through the live conduits a capability room hands out. The static room changes nothing and
+        serves neither.
 
     AGENT_ACCESS: internal
 
@@ -221,10 +221,10 @@ class RiftDevOpsSystem(Cleanable):
         Run, in one call, the full checks that notches and late binds left owed in one conduit's Spellbook.
 
         Purpose:
-            The check behind the codegen room's `devops_validate_pending`. A notch or a late bind makes a version
-            active that still owes its full check - every phase, as a meld runs them - and records it as a
-            `validation_required` incident; this runs the owed checks of a whole batch at once and settles what
-            passes.
+            The check behind `devops_validate_pending` in the capability and codegen rooms. A notch or a late bind
+            makes a version active that still owes its full check - every phase, as a meld runs them - and records
+            it as a `validation_required` incident; this runs the owed checks of a whole batch at once and settles
+            what passes.
 
         Contract:
             - Refuses a bad `spell_ids` before the conduit is touched, then returns

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/command_system/capability_command_system.py",
- "source_sha256": "534b3656650ee8ec5b18e2c49139c95464bc7c44ebdf1b84f0ae93e4e37cb479",
+ "source_sha256": "9f38cfbcc639e0d3c917a1d6706fc4014de41d026be5795a1bd07f7fb2dc3f66",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.command_system.capability_command_system": {
@@ -82,13 +82,13 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c1c16c779caea03cc77f0b8aaf38bbb0feea146d0e95b33ceb7adfa9e500cdb9",
+   "span_sha256": "8641604a2c4454672079a8f076c1afd039edd2902ba3698c31551e30bb53c1b8",
    "role": "Capability-room specialization of the shared command surface.",
    "responsibilities": [
     "preserves the shared broad runtime command behavior for CapabilityRiftSpace",
     "owns the twenty-one research_* reads only (7 record, 8 foresight, 6 composition); other verbs are codegen-only",
     "forwards optional creation names and uses lesser-aware authorized named lookup",
-    "lists the shared names, its capability-owned names, the DevOps read devops_list_incidents (GitHub #380, 0.2.8338), then describe_commands and describe_command (GitHub #339)",
+    "lists the shared names, its capability-owned names, the DevOps commands devops_list_incidents and devops_validate_pending (_DEVOPS_COMMAND_METHOD_NAMES; GitHub #380, both since 0.2.8339, the read alone at 0.2.8338), then describe_commands and describe_command (GitHub #339)",
     "documents research_heads' tip as the newest version recorded on its lane, not the active one (GitHub #339)"
    ],
    "phases": [

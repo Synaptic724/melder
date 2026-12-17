@@ -76,7 +76,7 @@
     "checks a meld that names its target by spell_index_id for the three doors that take it (_check_spell_index_id_call: another selector is a ValueError, a non-str id a TypeError) (#346, 0.2.8317)",
     "names a parked version's SpellIndex and the meld that reaches the index's active version when a spell_id meld misses a version its Book can see parked, own or borrowed (_missing_spell_id_error, built on the miss only, lock-free) (#346, 0.2.8317)",
     "records the gate's failed checks in a dynamic frame as spell_broken incidents - P3 its own structural rerun, P4 a stale dependency's refresh (the melded consumer among the dependents), P5 a full check failing at resolution in the gate, the deferred lane or a Conduit._validate_pending pass, pinned to this Meld's Book - and raises the same error with a first line naming the incident and, since 0.2.8338, devops_list_incidents in a Nexus capability or codegen room; records nothing for an automatic Meld or a P5 failure that only restates a broken dependency, and turns a recording failure into a note (_report_broken_spell, _record_broken_spell, _run_reported_target_pass; 0.2.8335)",
-    "runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit._validate_pending, the check behind a codegen room's devops_validate_pending since 0.2.8338 (_run_full_target_pass, 0.2.8335)"
+    "runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit._validate_pending, the check behind a capability or codegen room's devops_validate_pending (a codegen room's alone at 0.2.8338, the capability room's too since 0.2.8339) (_run_full_target_pass, 0.2.8335)"
    ],
    "owns_state": [
     "_input_resolution_cache",

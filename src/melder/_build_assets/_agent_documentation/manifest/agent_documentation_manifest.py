@@ -19,8 +19,8 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8338"
-SOURCE_SHA256 = "7eeb5939e88b40ef266acd5fd71d9db5c1eacab93674ffe50564b6314884ad0a"
+BUILT_FOR_VERSION = "0.2.8339"
+SOURCE_SHA256 = "6373d3244e01eb300808e099ce2409e6dff08fd2dfd86c50b2d851e16da8e5d7"
 MARKED_COUNT = 482
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
@@ -128,7 +128,7 @@ AGENT_METADATA = {
     ('melder.aether.aetheric_mediator.transaction_strategy', 'TransactionStrategy'): ('internal', 'access: internal. Dispatch contract for one transaction family. build_start_plan decides scope proportionality; the rest is lifecycle.'),
     ('melder.aether.aetheric_mediator.transaction_type', 'TransactionType'): ('internal', 'access: internal. Closed vocabulary of top-level plane transactions. Every member pairs with a registered strategy.'),
     ('melder.aether.aetheric_mediator.unwind_conflict_error', 'UnwindConflictError'): ('public', 'access: public. Raised when a failed transaction could not be unwound - the world was left as the failure found it. Read `unwound` and `failed` to see how far reversal got, then repair through an AGENT_REPAIR transaction rather than reaching in directly.'),
-    ('melder.aether.conduit.conduit', 'Conduit'): ('public', 'access: public. The runtime scope you hold after conjure. Call meld(...) to resolve instances, create_lesser_conduit(...) for child scopes, enter_spellspace() for request scope, and link(...)/sever_link(...)/transfer_spell_ownership(...) in dynamic mode only. What melder found broken or still owed in a dynamic Book is read and checked in Nexus rooms (devops_list_incidents; devops_validate_pending in a codegen room), not here.'),
+    ('melder.aether.conduit.conduit', 'Conduit'): ('public', 'access: public. The runtime scope you hold after conjure. Call meld(...) to resolve instances, create_lesser_conduit(...) for child scopes, enter_spellspace() for request scope, and link(...)/sever_link(...)/transfer_spell_ownership(...) in dynamic mode only. What melder found broken or still owed in a dynamic Book is read and checked in Nexus rooms (devops_list_incidents and devops_validate_pending in capability and codegen rooms), not here.'),
     ('melder.aether.conduit.conduit_cluster', 'ConduitCluster'): ('internal', 'access: internal. A membership group of conduits with TWO INDEPENDENT LAYERS: leaderless spell-sharing (the core, always on) and an OPTIONAL elected-leader team store (only ever needed for `unique_per_conduit_cluster` spells). Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.conduit.conduit_pool', 'ConduitPool'): ('internal', 'access: internal. Root-conduit-owned elastic pool scaffold for reusable lesser conduits. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.conduit.conduit_state.conduit_state', 'ConduitState'): ('internal', 'access: internal. Lifecycle classification for a conduit instance. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),

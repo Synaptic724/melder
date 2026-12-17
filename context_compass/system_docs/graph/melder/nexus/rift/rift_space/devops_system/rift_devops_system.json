@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py",
- "source_sha256": "15d1e709aa0e61b27efca2da4036b3426a551a0821fd3b413122fd627ffdb0c8",
+ "source_sha256": "7387bb45329f1712f21b56a84bb18cde709f8c90ca8c01010504ed21021f2ccf",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.rift_space.devops_system.rift_devops_system": {
@@ -37,13 +37,13 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9502abfaa21047b811021b461cde2cb80409d1645007984e7338efd51368b379",
+   "span_sha256": "9320cea3303c02ae238616218d9cb3b29396be568c9204e54edf2f65c2466e92",
    "include": true,
    "role": "Room-local DevOps system one capability or codegen RiftSpace owns: holds the DevOps commands' argument contracts and calls the conduit's private DevOps door.",
    "responsibilities": [
     "takes list_incidents' status as None, an IncidentStatus member or a str equal to a member's value (taken as that member), and refuses another str with ValueError and another type with TypeError, both naming devops_list_incidents(status=...), before the conduit is touched (_incident_status_of)",
     "takes validate_pending's spell_ids as None or a non-str sequence of non-empty str (a list or tuple), and refuses a str, a non-sequence or a non-str entry with TypeError and an empty id with ValueError, each naming devops_validate_pending(spell_ids=...), before the conduit is touched (_check_pending_spell_ids)",
-    "returns conduit._list_incidents(member) and conduit._validate_pending(spell_ids) unchanged - detached IncidentRecord values and passed spell-id tuples - and checks no access: the room's command resolved the conduit through its own lookup first (GitHub #380, 0.2.8338)",
+    "returns conduit._list_incidents(member) and conduit._validate_pending(spell_ids) unchanged - detached IncidentRecord values and passed spell-id tuples - and checks no access: the room's command resolved the conduit through its own lookup first (GitHub #380, 0.2.8338); it is behind both commands in the capability and codegen rooms alike, where notches happen through room code and through the live conduits a capability room hands out (0.2.8339; at 0.2.8338 the capability room served the read alone)",
     "keeps a stable id and the owning Rift and room ids (ValueError for an empty one); cleanup is idempotent and every method refuses afterwards; its RLock guards only cleanup, never a read or a check"
    ],
    "owns_state": [
@@ -57,7 +57,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "9502abfaa21047b811021b461cde2cb80409d1645007984e7338efd51368b379"
+   "semantics_authored_against": "9320cea3303c02ae238616218d9cb3b29396be568c9204e54edf2f65c2466e92"
   }
  },
  "edges_out": [

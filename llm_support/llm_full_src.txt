@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 73f0a9622cca606b3a7b302f19c65be6816687dd0586df4f22848a353eecbc13
+SOURCE FINGERPRINT: 4534ee9e12c2cd824c83d1d82f2e1ccea229f33ea72ea8bb0d783ae5594ed71a
 FILE COUNT: 595
 
 ================================================================================
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: d80d20013a7184b6e368b07fc2ae2852f9390b51ff2866dff447f8ea982c4f97
+CONTENT SHA256: 6b0e6f3a617745965454659484a01c619e0bef4422043666a56414cbb394bf52
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8338"
+__version__ = "0.2.8339"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -47900,7 +47900,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: d9b0e2ac2545883d42a80b474f0213969845b6ee847882b523be04acfa11637c
+CONTENT SHA256: 4854fc44695c6a02d4bc45f6cc64d157539e37f59dc05b682ba7f4c57367e1a4
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -48078,7 +48078,7 @@ class Conduit(Cleanable):
         instances, create_lesser_conduit(...) for child scopes, enter_spellspace() for request
         scope, and link(...)/sever_link(...)/transfer_spell_ownership(...) in dynamic mode only.
         What melder found broken or still owed in a dynamic Book is read and checked in Nexus
-        rooms (devops_list_incidents; devops_validate_pending in a codegen room), not here.
+        rooms (devops_list_incidents and devops_validate_pending in capability and codegen rooms), not here.
     """
     __slots__ = Cleanable.__slots__ + [
        "_id",
@@ -55533,7 +55533,7 @@ class Conduit(Cleanable):
         Run, in one call, the full checks that notches and late binds left owed in this conduit's Spellbook.
 
         Purpose:
-            The DevOps door behind a Nexus codegen room's `devops_validate_pending` (GitHub #380, patch
+            The DevOps door behind `devops_validate_pending` in Nexus capability and codegen rooms (GitHub #380, patch
             devops_room_commands_2026_12_17; the public `validate_pending` from 0.2.8335 until then). A notch or a
             late bind makes a version active that still owes its full check - every phase, as a meld runs them - and
             records it as a `validation_required` incident, which holds the Book's flag up (patch
@@ -145132,7 +145132,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: 72367856a8d5c386dd970567158170cfd9069f655072f35bc57b457185430307
+CONTENT SHA256: 480c0686103e48fac82135e574da5412f7db928254c852bc702d4b1b6591c2b9
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -150198,8 +150198,8 @@ class Spellbook(Cleanable):
         Contract:
             - Names the version by name and spell_id as the index's active version; says it passed its structural
               check (Phases 1-4), or, when `checked` is False (`notch_spell(validate=False)`), that no structural
-              check ran; and that it still owes its full check, which its next direct meld or a Nexus codegen room's
-              `devops_validate_pending` runs.
+              check ran; and that it still owes its full check, which its next direct meld or a Nexus capability or
+              codegen room's `devops_validate_pending` runs.
 
         Args:
             spell (Spell): The version the notch made active.
@@ -150215,7 +150215,8 @@ class Spellbook(Cleanable):
         )
         return (
             f"'{spell.spell_name}' (spell_id {spell.spell_id}) is the index's active version and {check}; it still "
-            "owes its full check, which its next direct meld or devops_validate_pending in a Nexus codegen room runs."
+            "owes its full check, which its next direct meld or devops_validate_pending in a Nexus capability or "
+            "codegen room runs."
         )
 
     @staticmethod
@@ -152012,7 +152013,8 @@ class Spellbook(Cleanable):
 
         Contract:
             - Names the spell by name and spell_id; says it passed its structural check (Phases 1-4) and still owes
-              its full check, which its next direct meld or a Nexus codegen room's `devops_validate_pending` runs.
+              its full check, which its next direct meld or a Nexus capability or codegen room's
+              `devops_validate_pending` runs.
 
         Args:
             spell (Spell): The late-bound spell that passed.
@@ -152023,7 +152025,7 @@ class Spellbook(Cleanable):
         return (
             f"'{spell.spell_name}' (spell_id {spell.spell_id}) was late-bound and passed its structural check "
             "(Phases 1-4); it still owes its full check, which its next direct meld or devops_validate_pending in a "
-            "Nexus codegen room runs."
+            "Nexus capability or codegen room runs."
         )
 
     def _record_late_bind_incidents(
@@ -245340,7 +245342,7 @@ END FILE: src/melder/nexus/rift/codegen_system/validation/strategies/codegen_ref
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/command_system/capability_command_system.py
-CONTENT SHA256: 534b3656650ee8ec5b18e2c49139c95464bc7c44ebdf1b84f0ae93e4e37cb479
+CONTENT SHA256: 9f38cfbcc639e0d3c917a1d6706fc4014de41d026be5795a1bd07f7fb2dc3f66
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Optional, Tuple, Union
@@ -247023,9 +247025,10 @@ class CapabilityCommandSystem(CommandSystem):
 
         Contract:
             - The shared command names, then the capability-owned method names,
-              then the DevOps read `devops_list_incidents` (GitHub #380), then
-              the two help commands `describe_commands` and `describe_command`
-              (GitHub #339), in stable presentation order.
+              then the DevOps commands `devops_list_incidents` and
+              `devops_validate_pending` (GitHub #380), then the two help commands
+              `describe_commands` and `describe_command` (GitHub #339), in
+              stable presentation order.
             - The single source of truth for this room's list:
               `list_supported_command_methods()` returns it inside its gate and
               `run_command` dispatches only these names.
@@ -247036,7 +247039,7 @@ class CapabilityCommandSystem(CommandSystem):
         return (
             self._SHARED_COMMAND_METHOD_NAMES
             + self._CAPABILITY_COMMAND_METHOD_NAMES
-            + self._DEVOPS_READ_COMMAND_METHOD_NAMES
+            + self._DEVOPS_COMMAND_METHOD_NAMES
             + self._HELP_COMMAND_METHOD_NAMES
         )
 
@@ -247046,8 +247049,9 @@ class CapabilityCommandSystem(CommandSystem):
 
         Returns:
             Tuple[str, ...]: Shared command names plus capability-owned method
-            names, then `devops_list_incidents`, then the two help commands, in
-            stable presentation order (`_list_supported_command_methods_tuple()`).
+            names, then `devops_list_incidents` and `devops_validate_pending`,
+            then the two help commands, in stable presentation order
+            (`_list_supported_command_methods_tuple()`).
         """
         self.check_cleaned()
         with self._entered_command_action(
@@ -250139,7 +250143,7 @@ END FILE: src/melder/nexus/rift/command_system/command_catalog.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/command_system/command_system.py
-CONTENT SHA256: e3acdb7b9c528872146df55a6f7b1e72073e095cb9441934f7bed7485ebb0e29
+CONTENT SHA256: aca17e462f6d6661223cc12bf1e40554f5d667d5a3656c4660259ba406968b44
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -250198,8 +250202,7 @@ class CommandSystem(Cleanable):
         - Serves the DevOps commands `devops_list_incidents` and
           `devops_validate_pending` through the `RiftDevOpsSystem` its room
           attaches (`attach_devops_system`; the capability and codegen rooms
-          do, the static room does not); each room's list decides which of
-          the two it serves (GitHub #380).
+          do and list both, the static room does neither) (GitHub #380).
 
     Lifecycle:
         Owned by one `RiftSpace`. Cleanup drops references to the owning room
@@ -250295,11 +250298,7 @@ class CommandSystem(Cleanable):
         "describe_commands",
         "describe_command",
     )
-    # The DevOps read, served by the capability room: its commands meet incidents but leave no owed check (GitHub #380).
-    _DEVOPS_READ_COMMAND_METHOD_NAMES: ClassVar[Tuple[str, ...]] = (
-        "devops_list_incidents",
-    )
-    # Both DevOps commands, served by the codegen room, whose code can notch and bind (GitHub #380).
+    # The DevOps commands, served by the capability and codegen rooms, where notches happen (GitHub #380).
     _DEVOPS_COMMAND_METHOD_NAMES: ClassVar[Tuple[str, ...]] = (
         "devops_list_incidents",
         "devops_validate_pending",
@@ -251511,7 +251510,7 @@ class CommandSystem(Cleanable):
             A notch or a late bind makes a version active that still owes its full check - every phase, as a meld
             runs them - and records it as a `validation_required` incident (GitHub #380). The version's next direct
             meld runs that check; this runs the owed checks of a whole batch at once, after a series of notches, and
-            settles what passes, building nothing. Served by the codegen room.
+            settles what passes, building nothing. Served by the capability and codegen rooms.
 
         Contract:
             - Resolves the conduit through the room's access checks - raw-runtime access, the frame's command
@@ -275117,7 +275116,7 @@ END FILE: src/melder/nexus/rift/rift_gate_controller/rift_gate_controller.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/rift_space/capability_rift_space.py
-CONTENT SHA256: e9d18e27874d23ef31228f3eb2e37700ac1caf71249323c7ebdbe80b439a5d51
+CONTENT SHA256: a10cfaf13ac9542397748b73c86915493a8e7d9c2ce26f989296120f71dba553
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Dict, Optional
@@ -275156,8 +275155,8 @@ class CapabilityRiftSpace(RiftSpace):
         - Keeps deeper conduit APIs object-oriented once callers obtain the
           conduit object instead of mirroring every lower method into command.
         - Owns one `RiftDevOpsSystem`, attached to its command system during
-          room init, behind the DevOps read `devops_list_incidents` (GitHub
-          #380).
+          room init, behind the DevOps commands `devops_list_incidents` and
+          `devops_validate_pending` (GitHub #380).
 
     Registration:
         MELDER KERNEL - guarded. Programmed by `Rift` from
@@ -275504,7 +275503,7 @@ END FILE: src/melder/nexus/rift/rift_space/codegen_rift_space.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py
-CONTENT SHA256: 15d1e709aa0e61b27efca2da4036b3426a551a0821fd3b413122fd627ffdb0c8
+CONTENT SHA256: 7387bb45329f1712f21b56a84bb18cde709f8c90ca8c01010504ed21021f2ccf
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -275564,9 +275563,9 @@ class RiftDevOpsSystem(Cleanable):
     System Context:
         Incidents and owed checks exist only in dynamic frames, where agents change structure, so DevOps reaches
         agents in their rooms, scoped by what each room may reach, instead of on Conduit, which every user meets. The
-        codegen room serves both commands. The capability room serves the read: its commands change links and
-        clusters and its meld can meet an incident, but none of them notches or binds, so they leave no owed check.
-        The static room changes nothing and serves neither.
+        codegen room and the capability room serve both commands: notches happen in both, through room code in a
+        codegen room and through the live conduits a capability room hands out. The static room changes nothing and
+        serves neither.
 
     AGENT_ACCESS: internal
 
@@ -275730,10 +275729,10 @@ class RiftDevOpsSystem(Cleanable):
         Run, in one call, the full checks that notches and late binds left owed in one conduit's Spellbook.
 
         Purpose:
-            The check behind the codegen room's `devops_validate_pending`. A notch or a late bind makes a version
-            active that still owes its full check - every phase, as a meld runs them - and records it as a
-            `validation_required` incident; this runs the owed checks of a whole batch at once and settles what
-            passes.
+            The check behind `devops_validate_pending` in the capability and codegen rooms. A notch or a late bind
+            makes a version active that still owes its full check - every phase, as a meld runs them - and records
+            it as a `validation_required` incident; this runs the owed checks of a whole batch at once and settles
+            what passes.
 
         Contract:
             - Refuses a bad `spell_ids` before the conduit is touched, then returns

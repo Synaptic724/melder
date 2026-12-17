@@ -1,4 +1,4 @@
-# Melder 0.2.8338
+# Melder 0.2.8339
 
 **Unreleased**
 
@@ -170,10 +170,10 @@ that owns the spell, the transfer's change id and the error as their root cause.
 
 ## `devops_validate_pending` runs the full checks notches and late binds left owed
 
-A Nexus codegen room's `devops_validate_pending(conduit_id, *, spell_ids=None, frame_name=None)` runs, in one call, the
-full check of every version in that conduit's Spellbook that a notch or a late bind left owing one - the versions with
-an unresolved `validation_required` incident - and returns the spell ids that passed. It suits a batch of notches made
-with `validate=False`:
+A Nexus capability or codegen room's `devops_validate_pending(conduit_id, *, spell_ids=None, frame_name=None)` runs, in
+one call, the full check of every version in that conduit's Spellbook that a notch or a late bind left owing one - the
+versions with an unresolved `validation_required` incident - and returns the spell ids that passed. It suits a batch of
+notches made with `validate=False`:
 
 ```python
 for spell_index, version_id in staged_versions:
@@ -186,9 +186,9 @@ after checking the rest the call raises one SpellbookValidationError naming ever
 note. Like a meld it waits while a notch holds its window, and it does not hold the room's other commands up while its
 checks run. It builds nothing and records no change. In an automatic frame it returns `()`.
 
-The capability room lists incidents but runs no checks - its commands change links and clusters but never notch or
-bind - and the static room has neither command. Conduit has neither method: agents reach both through the room
-commands.
+The capability and codegen rooms serve both commands - notches happen in both, through a codegen room's code and
+through the live conduits a capability room hands out - and the static room has neither. Conduit has neither method:
+agents reach both through the room commands.
 
 ## Melder keeps a record of every change
 
@@ -264,4 +264,4 @@ they are the commands' door. The source and test maps, their indexes and the sou
 The internal-bind guard manifest holds 643 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow` and the rooms' `RiftDevOpsSystem` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8338.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8339.

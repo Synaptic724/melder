@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/command_system/command_system.py",
- "source_sha256": "e3acdb7b9c528872146df55a6f7b1e72073e095cb9441934f7bed7485ebb0e29",
+ "source_sha256": "aca17e462f6d6661223cc12bf1e40554f5d667d5a3656c4660259ba406968b44",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.command_system.command_system": {
@@ -57,7 +57,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c3a4ad5ed6c9714f9e701eb42a1decc7b358ac94c788e54181753739238c6708",
+   "span_sha256": "36cb2ae4fdedf5ab9589f5be60ea1ade79a30b3fa326b09dc4271c5b2a50ce64",
    "role": "Room-local mediated command layer.",
    "responsibilities": [
     "resolves room-scoped records and runtime objects",
@@ -75,7 +75,7 @@
     "run_command returns the command's own value, never catches what it raises and takes no lock or gate ticket itself",
     "answers tool_definitions: one {name, description, input_schema} per listed command, outside any command action",
     "serves devops_list_incidents and devops_validate_pending through the room's attached RiftDevOpsSystem (attach_devops_system, which refuses None; _require_devops_system raises RuntimeError in a room with none), resolving the conduit through _get_conduit_by_id_locked before the DevOps system or the conduit is asked; devops_validate_pending runs the checks after releasing the command lock, its RiftGate ticket held (GitHub #380, 0.2.8338)",
-    "keeps the DevOps name groups the room lists compose - _DEVOPS_READ_COMMAND_METHOD_NAMES (the read) and _DEVOPS_COMMAND_METHOD_NAMES (both) - and drops its DevOps-system reference at cleanup without cleaning it"
+    "keeps the DevOps name group the capability and codegen room lists compose, _DEVOPS_COMMAND_METHOD_NAMES (both commands, since 0.2.8339 in both rooms; at 0.2.8338 a second group, _DEVOPS_READ_COMMAND_METHOD_NAMES, gave the capability room the read alone), and drops its DevOps-system reference at cleanup without cleaning it"
    ],
    "owns_state": [
     "_id",
@@ -86,7 +86,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c3a4ad5ed6c9714f9e701eb42a1decc7b358ac94c788e54181753739238c6708"
+   "semantics_authored_against": "36cb2ae4fdedf5ab9589f5be60ea1ade79a30b3fa326b09dc4271c5b2a50ce64"
   }
  },
  "edges_out": [

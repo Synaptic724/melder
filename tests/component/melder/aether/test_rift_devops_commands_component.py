@@ -4,8 +4,8 @@ devops_room_commands_2026_12_17, architecture_patch.md Validation; melder 0.2.83
 
 WHY THIS EXISTS. A notch or a late bind leaves a version owing its full check, recorded as a `validation_required`
 incident in its Book. Agents reach that through room commands: `devops_list_incidents` lists the incidents of one
-conduit's Book and `devops_validate_pending` runs the owed checks there. The codegen room serves both, the capability
-room only the read, and each of those rooms owns the `RiftDevOpsSystem` the commands call; the static room owns none.
+conduit's Book and `devops_validate_pending` runs the owed checks there. The capability and codegen rooms serve both,
+and each owns the `RiftDevOpsSystem` the commands call; the static room owns none.
 These tests drive the whole path in real rooms - the room's conduit lookup and ACL, its DevOps system, the conduit's
 private reads and the frame's IncidentManager - including the notch's summary naming the room command that runs its
 check.
@@ -184,7 +184,7 @@ def _owed_summary(v2_id: str) -> str:
     return (
         f"'PricingV2' (spell_id {v2_id}) is the index's active version and was not checked: no structural check ran "
         "(notch_spell(validate=False)); it still owes its full check, which its next direct meld or "
-        "devops_validate_pending in a Nexus codegen room runs."
+        "devops_validate_pending in a Nexus capability or codegen room runs."
     )
 
 
@@ -301,13 +301,14 @@ def test_a_codegen_room_serves_both_commands_through_run_command(
     assert [record.status for record in command.devops_list_incidents(world.root.id)] == ["resolved"]
 
 
-def test_a_capability_room_lists_incidents_and_refuses_to_run_owed_checks(
+def test_a_capability_room_lists_runs_and_settles_a_notchs_owed_check(
         build_world: Callable[[RiftSpaceType], DevOpsRoomWorld],
 ) -> None:
     """
-    In a capability room `devops_list_incidents` reads the reachable root's Book - the open `validation_required`
-    incident the unchecked notch left - while `run_command("devops_validate_pending", ...)` is refused as a command
-    the room does not list, and nothing runs: the incident's record is unchanged and still open.
+    In a capability room, after an unchecked notch: `devops_list_incidents` reads the reachable root's Book - the open
+    `validation_required` incident the notch left - and `devops_validate_pending`, relayed through `run_command` as a
+    harness relays it, checks PricingV2 and returns its spell id; the incident is then resolved and nothing stays
+    open. Notches happen in a capability room through the live conduits it hands out, so it runs the owed checks too.
 
     Args:
         build_world: The world builder.
@@ -323,21 +324,12 @@ def test_a_capability_room_lists_incidents_and_refuses_to_run_owed_checks(
 
     assert (owed.kind, owed.spell_index_id) == ("validation_required", world.index.id)
 
-    refusal = command.run_command("devops_validate_pending", {"conduit_id": world.root.id})
-    supported = command.list_supported_command_methods()
+    passed = command.run_command("devops_validate_pending", {"conduit_id": world.root.id})
 
-    assert refusal == {
-        "accepted": False,
-        "command": "devops_validate_pending",
-        "reason": "command_not_supported",
-        "message": (
-            "Command 'devops_validate_pending' is not in this room's command list. Supported commands: {0}.".format(
-                ", ".join(supported),
-            )
-        ),
-        "supported_commands": supported,
-    }
-    assert command.devops_list_incidents(world.root.id) == (owed,)
+    assert passed == (world.v2_id,)
+    [settled] = command.devops_list_incidents(world.root.id, status="resolved")
+    assert settled.incident_id == owed.incident_id
+    assert command.devops_list_incidents(world.root.id, status="open") == ()
 
 
 @pytest.mark.parametrize(

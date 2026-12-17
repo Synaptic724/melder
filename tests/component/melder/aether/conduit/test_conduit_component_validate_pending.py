@@ -3,7 +3,7 @@ Component tests: `Conduit._validate_pending(spell_ids)` in a real dynamic frame 
 incidents_and_change_records_2026_12_15, component_patch_conduit_runtime.md section B; architecture Scope 4 and
 Settled Choice 13; story #372, melder 0.2.8335). Until ticket #380 (patch devops_room_commands_2026_12_17, melder
 0.2.8338) it was the public `Conduit.validate_pending(*, spell_ids=None)`; it is now the check behind the
-`devops_validate_pending` command of a Nexus codegen room.
+`devops_validate_pending` command of the Nexus capability and codegen rooms.
 
 WHY THIS EXISTS. A notch or a late bind makes a version active that still owes its full check (every phase, as a meld
 runs them), recorded as a `validation_required` incident that holds its Book's flag up. The version's next direct meld

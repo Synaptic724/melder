@@ -1392,20 +1392,25 @@ Protects:
   conduit untouched; cleanup is idempotent, and afterwards the id and both methods raise "RiftDevOpsSystem has
   already been cleaned" without touching the conduit. The argument tests moved here from the tests of the former
   `Conduit.list_incidents` and `Conduit.validate_pending`, with the commands' wording
-- the room DevOps commands (0.2.8338, GitHub #380; `test_command_system_devops_commands.py`, 15 tests, 27 cases):
-  each real room command system (capability, codegen, static) is built over doubles of its Rift (one command
-  projection, default frame "ops", a Nexus-frame lookup) and its room (no gate, no memory), its class-level Aether
-  handle patched to answer the stand-in conduit, a real `RiftDevOpsSystem` attached to the capability and codegen
-  ones. It pins each room's list - the read, both, neither - right before the two help commands; the
-  `describe_commands()` rows and signatures of the listed ones; their `tool_definitions()` (`conduit_id` the only
-  required property, `status` an enum of the four values, `spell_ids` an array of strings, both defaulting to None,
-  no other property, JSON-serializable); `attach_devops_system(None)` refused with TypeError; the static room's
-  direct calls raising "This room has no DevOps system: ..."; `run_command` refusing an unlisted DevOps command with
-  `command_not_supported`; a conduit the frame's command ACL leaves out and a frame closed to commands refused with
-  the lookup's ValueError; each command's result, direct and through `run_command`; a cleaned DevOps system refusing
-  the command; `devops_validate_pending` releasing the command lock while its check runs - another thread's
-  `get_nexus_frame`, which takes the command lock, started inside the check must finish within 5 seconds; and that
-  Conduit has no `list_incidents` or `validate_pending` attribute. The conduit is untouched by every refusal
+- the room DevOps commands (0.2.8338, GitHub #380; `test_command_system_devops_commands.py`, 15 tests, 30 cases
+  since 0.2.8339, 27 at 0.2.8338): each real room command system (capability, codegen, static) is built over doubles
+  of its Rift (one command projection, default frame "ops", a Nexus-frame lookup) and its room (no gate, no memory),
+  its class-level Aether handle patched to answer the stand-in conduit, a real `RiftDevOpsSystem` attached to the
+  capability and codegen ones. It pins each room's list - both, both, neither (the capability room's was the read
+  alone at 0.2.8338) - right before the two help commands; the `describe_commands()` rows and signatures of the
+  listed ones; their `tool_definitions()` (`conduit_id` the only required property, `status` an enum of the four
+  values, `spell_ids` an array of strings, both defaulting to None, no other property, JSON-serializable);
+  `attach_devops_system(None)` refused with TypeError; the static room's direct calls raising "This room has no
+  DevOps system: ..."; `run_command` refusing an unlisted DevOps command - the static room's two, and at 0.2.8338 the
+  capability room's `devops_validate_pending` - with `command_not_supported`; a conduit the frame's command ACL
+  leaves out and a frame closed to commands refused with the lookup's ValueError, for each command in both rooms;
+  each command's result in both rooms, direct and through `run_command`
+  (`test_a_capability_room_dispatches_both_devops_commands_through_run_command`, which was
+  `test_a_capability_room_dispatches_its_devops_read_through_run_command` at 0.2.8338); a cleaned DevOps system
+  refusing the command; `devops_validate_pending` releasing the command lock while its check runs, in both rooms -
+  another thread's `get_nexus_frame`, which takes the command lock, started inside the check must finish within 5
+  seconds; and that Conduit has no `list_incidents` or `validate_pending` attribute. The conduit is untouched by
+  every refusal
 - every room's command list (GitHub #380): `test_nexus.py`'s
   `test_codegen_command_system_lists_selected_runtime_helpers_only` expects `devops_list_incidents` and
   `devops_validate_pending` between the research family and the two help commands
@@ -2610,16 +2615,20 @@ Protects:
   ends; real notches leave owed checks that one call settles
 - the DevOps room commands in real Nexus rooms (0.2.8338, GitHub #380; `test_rift_devops_commands_component.py`, 5
   tests, 8 cases, each in fresh utility, Nexus and Aether singletons): one dynamic frame open to Rift rooms (AI-native
-  for a codegen room) binds PricingV1 under "pricing", conjures its root and stages PricingV2 with `bind_inactive`;
-  an enabled Nexus creates one Rift of the room kind under test, linked to the frame. In a codegen room, after a
-  notch to PricingV2 with `validate=False`, `devops_list_incidents` shows the Book's one open `validation_required`
-  incident, its summary naming `devops_validate_pending` in a Nexus codegen room, and `devops_validate_pending`
-  checks PricingV2, after which the incident is resolved "validated"; through `run_command` both answer as the
-  direct calls, and spell ids naming the parked PricingV1 check nothing. In a capability room the read lists the
-  incident while `run_command("devops_validate_pending", ...)` is refused with `command_not_supported` and nothing
-  changes; in both rooms a conduit id the frame's command ACL does not enable is refused with ValueError; and each
-  capability and codegen room builds one `RiftDevOpsSystem` for its Rift and room ids, live until removing the Rift
-  cleans it, while the static room builds none (observed by wrapping `RiftDevOpsSystem.__init__`)
+  for a codegen room) binds PricingV1 under "pricing", conjures its root and stages PricingV2 with `bind_inactive`; an
+  enabled Nexus creates one Rift of the room kind under test, linked to the frame. In a codegen room, after a notch to
+  PricingV2 with `validate=False`, `devops_list_incidents` shows the Book's one open `validation_required` incident, its
+  summary naming `devops_validate_pending` in a Nexus capability or codegen room (a Nexus codegen room at 0.2.8338), and
+  `devops_validate_pending` checks PricingV2, after which the incident is resolved "validated"; through `run_command`
+  both answer as the direct calls, and spell ids naming the parked PricingV1 check nothing. In a capability room, after
+  the same notch, the read lists the open incident and `devops_validate_pending`, relayed through `run_command`, checks
+  PricingV2 and returns its id, after which the incident is resolved and nothing stays open (since 0.2.8339,
+  `test_a_capability_room_lists_runs_and_settles_a_notchs_owed_check`; at 0.2.8338
+  `test_a_capability_room_lists_incidents_and_refuses_to_run_owed_checks` pinned the command's refusal there, with
+  `command_not_supported` and nothing changed); in both rooms a conduit id the frame's command ACL does not enable is
+  refused with ValueError; and each capability and codegen room builds one `RiftDevOpsSystem` for its Rift and room ids,
+  live until removing the Rift cleans it, while the static room builds none (observed by wrapping
+  `RiftDevOpsSystem.__init__`)
 - the untyped bind end through a conduit (0.2.8335): `test_conduit_component_untyped_bind_end.py` (3 tests) - an
   untyped `end_transaction()` compiles a sound late bind and clears its marks, raises for a broken one that stays
   bound and broken, and opens its incident and closes the window's reason
@@ -6296,7 +6305,7 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   start_line: 1
   end_line: 290
   loc: 290
-  verified_at: 2026-12-17T13:28:08Z
+  verified_at: 2026-12-17T14:48:54Z
   note: `Conduit._validate_pending` over stubs: the batch, its one error (0.2.8335, #372; private since 0.2.8338,
   #380; 9 tests, it read 10 with the refusals now in `test_rift_devops_system.py`).
 - path: `tests/unit/melder/aether/conduit/test_conduit_untyped_end_transaction.py`
@@ -6345,7 +6354,7 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   start_line: 1
   end_line: 432
   loc: 432
-  verified_at: 2026-12-17T13:28:08Z
+  verified_at: 2026-12-17T14:48:54Z
   note: `_validate_pending` in a real dynamic frame, the direct meld's known limit included (0.2.8335, #372; 6 tests).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_untyped_bind_end.py`
   start_line: 1
@@ -6385,16 +6394,18 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: `RiftDevOpsSystem`: its ids, argument refusals, pass-through and cleanup (0.2.8338, #380; 13 tests, 37 cases).
 - path: `tests/unit/melder/aether/test_command_system_devops_commands.py`
   start_line: 1
-  end_line: 892
-  loc: 892
-  verified_at: 2026-12-17T13:28:08Z
-  note: the room DevOps commands: lists, schemas, refusals, results, the lock release (0.2.8338, #380; 15 tests).
+  end_line: 906
+  loc: 906
+  verified_at: 2026-12-17T14:48:54Z
+  note: the room DevOps commands: lists, schemas, refusals, results, the lock release (0.2.8338, #380; 15 tests,
+  30 cases since 0.2.8339, when the capability room gained `devops_validate_pending`; 27 before).
 - path: `tests/component/melder/aether/test_rift_devops_commands_component.py`
   start_line: 1
-  end_line: 428
-  loc: 428
-  verified_at: 2026-12-17T13:28:08Z
-  note: the DevOps room commands in real Nexus rooms over a dynamic frame (0.2.8338, #380; 5 tests, 8 cases).
+  end_line: 420
+  loc: 420
+  verified_at: 2026-12-17T14:48:54Z
+  note: the DevOps room commands in real Nexus rooms over a dynamic frame (0.2.8338, #380; 5 tests, 8 cases; the
+  capability room runs the owed check since 0.2.8339).
 
 ## Diagrams
 ### ASCII Component Diagram (C3/C2)
@@ -6860,6 +6871,17 @@ graph TD
   - `src/melder/nexus/rift/rift_space/capability_rift_space.py`
   - `src/melder/nexus/rift/rift_space/codegen_rift_space.py`
   - `src/melder/aether/conduit/conduit.py`
+- The capability room serves both DevOps commands (0.2.8339, GitHub #380): the diff of the four changed test files
+  read against HEAD, the changed tests read whole and every test counted from the syntax tree (HEAD's counts
+  reproduced first), and the room lists and owed-check summaries they pin read in the working tree; no test was run
+  by this documentation pass (2026-12-17):
+  - `tests/unit/melder/aether/test_command_system_devops_commands.py`
+  - `tests/component/melder/aether/test_rift_devops_commands_component.py`
+  - `tests/unit/melder/aether/conduit/test_conduit_validate_pending.py` and
+    `tests/component/melder/aether/conduit/test_conduit_component_validate_pending.py` (module docstrings only)
+  - `src/melder/nexus/rift/command_system/command_system.py`
+  - `src/melder/nexus/rift/command_system/capability_command_system.py`
+  - `src/melder/aether/spellbook/spellbook.py`
 
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
@@ -6872,6 +6894,21 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-17 the capability room serves both DevOps commands (0.2.8339, GitHub #380; the owner's decision of 2026-12-17):
+no file is added or removed; four change. In the Aether/Nexus/Rift unit cluster,
+`test_command_system_devops_commands.py` keeps 15 tests and runs 30 cases (27 at 0.2.8338): the capability room's list,
+catalog rows and tool schemas expect both commands; the refusal of an unlisted command runs for the static room's two
+only; the ACL and closed-frame refusals run for both commands in both rooms, and the `devops_validate_pending` result
+and lock-release tests in both rooms; and `test_a_capability_room_dispatches_both_devops_commands_through_run_command`
+(which was `test_a_capability_room_dispatches_its_devops_read_through_run_command`) runs both commands. In the Aether
+component cluster, `test_rift_devops_commands_component.py` keeps 5 tests and 8 cases: the notch's summary it quotes
+ends "... in a Nexus capability or codegen room runs.", and
+`test_a_capability_room_lists_runs_and_settles_a_notchs_owed_check` (which was
+`test_a_capability_room_lists_incidents_and_refuses_to_run_owed_checks`) settles a notch's owed check in a capability
+room. `test_conduit_validate_pending.py` and `test_conduit_component_validate_pending.py` change their module docstrings
+only. The code map remeasures the four (906 and 420 lines; they read 892 and 428; the other two unchanged at 290 and
+432). The tier counts are unchanged. Where to start: the DevOps entries of the Aether/Nexus/Rift unit cluster.
+
 2026-12-17 the DevOps room commands; the conduit's incident read and owed check made private (0.2.8338, GitHub #380;
 patch devops_room_commands_2026_12_17): three new files. In the Aether/Nexus/Rift unit cluster,
 `test_rift_devops_system.py` (13 tests, 37 cases) pins `RiftDevOpsSystem` - its ids, the argument refusals moved

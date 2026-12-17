@@ -4,8 +4,8 @@ component_patch_riftspace_command_surface.md; melder 0.2.8338).
 
 WHY THIS EXISTS. Agents reach DevOps through room commands, the flat verbs a harness hands them as tools. The base
 `CommandSystem` carries `devops_list_incidents` and `devops_validate_pending`, and each room lists what fits it: the
-capability room lists `devops_list_incidents` (its commands change links and clusters and its meld can meet an incident,
-but none notches or binds), the codegen room lists both, the static room neither - each right before the help commands
+capability and codegen rooms list both - notches happen in both, through a codegen room's code and through the live
+conduits a capability room hands out - and the static room neither, each right before the help commands
 `describe_commands` and `describe_command`, which stay last. A command resolves its conduit with the room's own lookup
 (raw-runtime access, the frame's command enablement, the conduit command ACL) and then calls the room's attached
 `RiftDevOpsSystem`; with none attached it raises RuntimeError. `run_command` refuses a name its room does not list.
@@ -438,7 +438,7 @@ Build one room of the given kind and patch its class's Aether handle for this te
 @pytest.mark.parametrize(
     ("kind", "devops_commands"),
     [
-        pytest.param("capability", ("devops_list_incidents",), id="capability-reads"),
+        pytest.param("capability", ("devops_list_incidents", "devops_validate_pending"), id="capability-both"),
         pytest.param("codegen", ("devops_list_incidents", "devops_validate_pending"), id="codegen-both"),
         pytest.param("static", (), id="static-neither"),
     ],
@@ -449,9 +449,9 @@ def test_each_room_lists_its_devops_commands_right_before_the_help_commands(
         devops_commands: Tuple[str, ...],
 ) -> None:
     """
-    Contract: the capability room lists `devops_list_incidents` alone, the codegen room both commands in that order,
-    the static room neither; the listed ones come right before `describe_commands` and `describe_command`, which stay
-    last.
+    Contract: the capability and codegen rooms list both commands, `devops_list_incidents` then
+    `devops_validate_pending`, and the static room neither; the listed ones come right before `describe_commands` and
+    `describe_command`, which stay last.
 
     Args:
         build_room: The room builder.
@@ -472,7 +472,7 @@ def test_each_room_lists_its_devops_commands_right_before_the_help_commands(
 @pytest.mark.parametrize(
     ("kind", "devops_commands"),
     [
-        pytest.param("capability", ("devops_list_incidents",), id="capability"),
+        pytest.param("capability", ("devops_list_incidents", "devops_validate_pending"), id="capability"),
         pytest.param("codegen", ("devops_list_incidents", "devops_validate_pending"), id="codegen"),
     ],
 )
@@ -508,7 +508,7 @@ def test_describe_commands_shows_each_listed_devops_command_with_its_signature(
 @pytest.mark.parametrize(
     ("kind", "devops_commands"),
     [
-        pytest.param("capability", ("devops_list_incidents",), id="capability"),
+        pytest.param("capability", ("devops_list_incidents", "devops_validate_pending"), id="capability"),
         pytest.param("codegen", ("devops_list_incidents", "devops_validate_pending"), id="codegen"),
     ],
 )
@@ -607,7 +607,6 @@ def test_a_static_rooms_command_system_has_no_devops_system_so_a_direct_call_rai
 @pytest.mark.parametrize(
     ("kind", "command_name"),
     [
-        pytest.param("capability", "devops_validate_pending", id="capability-validate"),
         pytest.param("static", "devops_list_incidents", id="static-list"),
         pytest.param("static", "devops_validate_pending", id="static-validate"),
     ],
@@ -651,6 +650,7 @@ def test_run_command_refuses_a_devops_command_the_room_does_not_list(
     ("kind", "command_name"),
     [
         pytest.param("capability", "devops_list_incidents", id="capability-list"),
+        pytest.param("capability", "devops_validate_pending", id="capability-validate"),
         pytest.param("codegen", "devops_list_incidents", id="codegen-list"),
         pytest.param("codegen", "devops_validate_pending", id="codegen-validate"),
     ],
@@ -685,6 +685,7 @@ def test_a_conduit_the_frames_command_acl_leaves_out_is_refused_before_the_devop
     ("kind", "command_name"),
     [
         pytest.param("capability", "devops_list_incidents", id="capability-list"),
+        pytest.param("capability", "devops_validate_pending", id="capability-validate"),
         pytest.param("codegen", "devops_list_incidents", id="codegen-list"),
         pytest.param("codegen", "devops_validate_pending", id="codegen-validate"),
     ],
@@ -744,21 +745,24 @@ def test_devops_list_incidents_returns_what_the_conduit_listed_for_the_status_as
     assert acknowledged == room.conduit.records
 
 
+@pytest.mark.parametrize("kind", ["capability", "codegen"])
 def test_devops_validate_pending_returns_the_spell_ids_the_conduits_check_passed(
         build_room: Callable[..., _Room],
+        kind: str,
 ) -> None:
     """
-    Contract: in a codegen room `devops_validate_pending` resolves the conduit on the room's default frame or the
-    frame named, has the room's DevOps system run its owed checks - every pending lineage with no `spell_ids`, the
-    lineages of the given ids otherwise - and returns the spell ids that passed.
+    Contract: in a capability or codegen room `devops_validate_pending` resolves the conduit on the room's default
+    frame or the frame named, has the room's DevOps system run its owed checks - every pending lineage with no
+    `spell_ids`, the lineages of the given ids otherwise - and returns the spell ids that passed.
 
     Args:
         build_room: The room builder.
+        kind: A room kind that lists the command.
 
     Returns:
         None.
     """
-    room = build_room("codegen")
+    room = build_room(kind)
 
     every_pending = room.command_system.devops_validate_pending("ops-conduit")
     narrowed = room.command_system.devops_validate_pending("ops-conduit", spell_ids=["spell-a"], frame_name="ops")
@@ -794,9 +798,12 @@ def test_run_command_dispatches_the_devops_commands_a_room_lists(build_room: Cal
     assert room.conduit.calls == [("_list_incidents", IncidentStatus.suppressed), ("_validate_pending", ["spell-a"])]
 
 
-def test_a_capability_room_dispatches_its_devops_read_through_run_command(build_room: Callable[..., _Room]) -> None:
+def test_a_capability_room_dispatches_both_devops_commands_through_run_command(
+        build_room: Callable[..., _Room],
+) -> None:
     """
-    Contract: the capability room's one DevOps command runs through `run_command` as a direct call does.
+    Contract: the capability room's two DevOps commands run through `run_command` as direct calls do - the read with
+    a status value, the check with spell ids.
 
     Args:
         build_room: The room builder.
@@ -807,9 +814,13 @@ def test_a_capability_room_dispatches_its_devops_read_through_run_command(build_
     room = build_room("capability")
 
     listed = room.command_system.run_command("devops_list_incidents", {"conduit_id": "ops-conduit", "status": "open"})
+    passed = room.command_system.run_command(
+        "devops_validate_pending", {"conduit_id": "ops-conduit", "spell_ids": ["spell-a"]},
+    )
 
     assert listed == room.conduit.records
-    assert room.conduit.calls == [("_list_incidents", IncidentStatus.open)]
+    assert passed == room.conduit.passed
+    assert room.conduit.calls == [("_list_incidents", IncidentStatus.open), ("_validate_pending", ["spell-a"])]
 
 
 @pytest.mark.parametrize("kind", ["capability", "codegen"])
@@ -836,8 +847,10 @@ def test_a_cleaned_devops_system_refuses_the_rooms_command(build_room: Callable[
     assert room.conduit.calls == []
 
 
+@pytest.mark.parametrize("kind", ["capability", "codegen"])
 def test_devops_validate_pending_runs_the_check_with_the_command_lock_released(
         build_room: Callable[..., _Room],
+        kind: str,
 ) -> None:
     """
     Contract (the code description patch): `devops_validate_pending` holds the command lock only for the conduit
@@ -847,11 +860,12 @@ def test_devops_validate_pending_runs_the_check_with_the_command_lock_released(
 
     Args:
         build_room: The room builder.
+        kind: A room kind that lists the command.
 
     Returns:
         None.
     """
-    room = build_room("codegen")
+    room = build_room(kind)
     other_command_results: List[object] = []
     finished_inside_the_check: List[bool] = []
 

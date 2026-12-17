@@ -173,7 +173,7 @@ class Conduit(Cleanable):
         instances, create_lesser_conduit(...) for child scopes, enter_spellspace() for request
         scope, and link(...)/sever_link(...)/transfer_spell_ownership(...) in dynamic mode only.
         What melder found broken or still owed in a dynamic Book is read and checked in Nexus
-        rooms (devops_list_incidents; devops_validate_pending in a codegen room), not here.
+        rooms (devops_list_incidents and devops_validate_pending in capability and codegen rooms), not here.
     """
     __slots__ = Cleanable.__slots__ + [
        "_id",
@@ -7628,7 +7628,7 @@ class Conduit(Cleanable):
         Run, in one call, the full checks that notches and late binds left owed in this conduit's Spellbook.
 
         Purpose:
-            The DevOps door behind a Nexus codegen room's `devops_validate_pending` (GitHub #380, patch
+            The DevOps door behind `devops_validate_pending` in Nexus capability and codegen rooms (GitHub #380, patch
             devops_room_commands_2026_12_17; the public `validate_pending` from 0.2.8335 until then). A notch or a
             late bind makes a version active that still owes its full check - every phase, as a meld runs them - and
             records it as a `validation_required` incident, which holds the Book's flag up (patch

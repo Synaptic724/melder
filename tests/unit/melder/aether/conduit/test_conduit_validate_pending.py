@@ -2,8 +2,8 @@
 Unit tests: `Conduit._validate_pending(spell_ids)` (patch incidents_and_change_records_2026_12_15,
 component_patch_conduit_runtime.md section B; architecture Scope 4; story #372, melder 0.2.8335). Until ticket #380
 (patch devops_room_commands_2026_12_17, melder 0.2.8338) it was the public
-`Conduit.validate_pending(*, spell_ids=None)`; agents now reach it as the `devops_validate_pending` command of a Nexus
-codegen room.
+`Conduit.validate_pending(*, spell_ids=None)`; agents now reach it as the `devops_validate_pending` command of the
+Nexus capability and codegen rooms.
 
 WHY THIS EXISTS. A notch or a late bind leaves a version owing its full check, recorded as a `validation_required`
 incident; its next direct meld runs that check, and `_validate_pending` runs the owed checks of a whole batch in one

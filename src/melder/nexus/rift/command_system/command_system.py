@@ -54,8 +54,7 @@ class CommandSystem(Cleanable):
         - Serves the DevOps commands `devops_list_incidents` and
           `devops_validate_pending` through the `RiftDevOpsSystem` its room
           attaches (`attach_devops_system`; the capability and codegen rooms
-          do, the static room does not); each room's list decides which of
-          the two it serves (GitHub #380).
+          do and list both, the static room does neither) (GitHub #380).
 
     Lifecycle:
         Owned by one `RiftSpace`. Cleanup drops references to the owning room
@@ -151,11 +150,7 @@ class CommandSystem(Cleanable):
         "describe_commands",
         "describe_command",
     )
-    # The DevOps read, served by the capability room: its commands meet incidents but leave no owed check (GitHub #380).
-    _DEVOPS_READ_COMMAND_METHOD_NAMES: ClassVar[Tuple[str, ...]] = (
-        "devops_list_incidents",
-    )
-    # Both DevOps commands, served by the codegen room, whose code can notch and bind (GitHub #380).
+    # The DevOps commands, served by the capability and codegen rooms, where notches happen (GitHub #380).
     _DEVOPS_COMMAND_METHOD_NAMES: ClassVar[Tuple[str, ...]] = (
         "devops_list_incidents",
         "devops_validate_pending",
@@ -1367,7 +1362,7 @@ class CommandSystem(Cleanable):
             A notch or a late bind makes a version active that still owes its full check - every phase, as a meld
             runs them - and records it as a `validation_required` incident (GitHub #380). The version's next direct
             meld runs that check; this runs the owed checks of a whole batch at once, after a series of notches, and
-            settles what passes, building nothing. Served by the codegen room.
+            settles what passes, building nothing. Served by the capability and codegen rooms.
 
         Contract:
             - Resolves the conduit through the room's access checks - raw-runtime access, the frame's command

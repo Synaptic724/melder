@@ -34,8 +34,8 @@ class CapabilityRiftSpace(RiftSpace):
         - Keeps deeper conduit APIs object-oriented once callers obtain the
           conduit object instead of mirroring every lower method into command.
         - Owns one `RiftDevOpsSystem`, attached to its command system during
-          room init, behind the DevOps read `devops_list_incidents` (GitHub
-          #380).
+          room init, behind the DevOps commands `devops_list_incidents` and
+          `devops_validate_pending` (GitHub #380).
 
     Registration:
         MELDER KERNEL - guarded. Programmed by `Rift` from

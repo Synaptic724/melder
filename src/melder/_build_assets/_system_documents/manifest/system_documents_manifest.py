@@ -19,8 +19,8 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8338"
-SOURCE_SHA256 = "2e5acf6dfe17171876f8f28d586d1a3612ca47cf9d3cf6b2172789893ede8042"
+BUILT_FOR_VERSION = "0.2.8339"
+SOURCE_SHA256 = "c58ee7770ec63341d6426ca0c331a13c2370f58997fbf021be38ef23bcfd5f7a"
 DOCUMENT_COUNT = 4
 
 READ_ORDER = (
@@ -40,8 +40,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_architecture.md',
         'payload_module': 'src_architecture_payload',
-        'line_count': 6653,
-        'content_sha256': 'c5c0823d4d5a18fefa9781dc280666289a63cb45be54c2d948af38c2e1b68d8e',
+        'line_count': 6684,
+        'content_sha256': '5dee98691be643ea7046f15ce7bc5d76f3ad816a2cdf8c1e0a7a6288dc9efc9a',
     },
     '__components__': {
         'name': '__components__',
@@ -52,8 +52,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_components.md',
         'payload_module': 'src_components_payload',
-        'line_count': 15431,
-        'content_sha256': '4c9e318c483b6775daf100b1fd06d6f1a9e6ec4408bbea15722a8c47ccbed081',
+        'line_count': 15466,
+        'content_sha256': 'f5aa26309413d8efbc79258c99f9b8895fab5a94cd5b6c8efc8f2fbd1f95b8ed',
     },
     '__graph_network__': {
         'name': '__graph_network__',
@@ -65,7 +65,7 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 29039,
-        'content_sha256': '8e9c993f4c4ff6fb1844e693ad322de21af9dff52e806d4162c628e9b6520021',
+        'content_sha256': '88530f0a0b8eda624e62a9fc7f37ecb658fca7969717e19587fd23a145d54117',
     },
     '__graph_details__': {
         'name': '__graph_details__',
@@ -77,6 +77,6 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 29039,
-        'content_sha256': '8e9c993f4c4ff6fb1844e693ad322de21af9dff52e806d4162c628e9b6520021',
+        'content_sha256': '88530f0a0b8eda624e62a9fc7f37ecb658fca7969717e19587fd23a145d54117',
     },
 }

@@ -1450,8 +1450,21 @@ graph TD
 - `tests/unit/melder/aether/test_command_system_devops_commands.py`
 - `tests/component/melder/aether/test_rift_devops_commands_component.py`
 - `src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py`
+- the diff of the four changed modules read against HEAD and their tests counted from the syntax tree, not run by
+  this pass; the room lists and the owed-check summaries they pin read in src; no module added or removed (2026-12-17,
+  GitHub #380, 0.2.8339)
+- `tests/unit/melder/aether/test_command_system_devops_commands.py`
+- `tests/component/melder/aether/test_rift_devops_commands_component.py`
+- `src/melder/nexus/rift/command_system/capability_command_system.py`
 
 ## Context / Handoff Summary
+2026-12-17 the capability room serves both DevOps commands (0.2.8339, GitHub #380; the owner's decision of
+2026-12-17): no module is added or removed; four change, mapped in `tests_components`. No tier, conftest, marker or
+shared support module changes, and no new shape: the command-system unit module's capability parameters expect both
+commands and its `devops_validate_pending` result and lock-release tests run in both rooms, and the component
+module's capability test settles a notch's owed check through `run_command`, as its codegen tests do. The inventory
+is unchanged: 979 test modules. No test was run by this documentation pass.
+
 2026-12-17 the DevOps room commands; the conduit's incident read and owed check made private (0.2.8338, GitHub #380;
 patch devops_room_commands_2026_12_17): three new modules - two unit, one component - and thirteen changed ones,
 mapped in `tests_components`. No tier, conftest, marker or shared support module changes. Two shapes in the new

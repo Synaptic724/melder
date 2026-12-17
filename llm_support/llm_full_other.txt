@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 9f6ffff01ebd49fc34a40fd051b88c5a0f29cfef81c9cbd0012cad6b0f012d12
+SOURCE FINGERPRINT: 8bff14ad582c1abb4217721cb645e58df0c6cafba1bf055ad58a675dfe36ff11
 FILE COUNT: 446
 
 ================================================================================
@@ -85254,10 +85254,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 1ec18b725f1bf620b11fd877b922fbe2128775e27f7b89d7e58adf8671e5724e
+CONTENT SHA256: d4cc6e75a851b5b2d375c6929c997247ca8385cd95c14f8e418737a5e834f102
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8338
+# Melder 0.2.8339
 
 **Unreleased**
 
@@ -85429,10 +85429,10 @@ that owns the spell, the transfer's change id and the error as their root cause.
 
 ## `devops_validate_pending` runs the full checks notches and late binds left owed
 
-A Nexus codegen room's `devops_validate_pending(conduit_id, *, spell_ids=None, frame_name=None)` runs, in one call, the
-full check of every version in that conduit's Spellbook that a notch or a late bind left owing one - the versions with
-an unresolved `validation_required` incident - and returns the spell ids that passed. It suits a batch of notches made
-with `validate=False`:
+A Nexus capability or codegen room's `devops_validate_pending(conduit_id, *, spell_ids=None, frame_name=None)` runs, in
+one call, the full check of every version in that conduit's Spellbook that a notch or a late bind left owing one - the
+versions with an unresolved `validation_required` incident - and returns the spell ids that passed. It suits a batch of
+notches made with `validate=False`:
 
 ```python
 for spell_index, version_id in staged_versions:
@@ -85445,9 +85445,9 @@ after checking the rest the call raises one SpellbookValidationError naming ever
 note. Like a meld it waits while a notch holds its window, and it does not hold the room's other commands up while its
 checks run. It builds nothing and records no change. In an automatic frame it returns `()`.
 
-The capability room lists incidents but runs no checks - its commands change links and clusters but never notch or
-bind - and the static room has neither command. Conduit has neither method: agents reach both through the room
-commands.
+The capability and codegen rooms serve both commands - notches happen in both, through a codegen room's code and
+through the live conduits a capability room hands out - and the static room has neither. Conduit has neither method:
+agents reach both through the room commands.
 
 ## Melder keeps a record of every change
 
@@ -85523,7 +85523,7 @@ they are the commands' door. The source and test maps, their indexes and the sou
 The internal-bind guard manifest holds 643 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow` and the rooms' `RiftDevOpsSystem` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8338.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8339.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================
