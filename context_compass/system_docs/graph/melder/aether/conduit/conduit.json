@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "0847ee2c166f77853afa976ae6a81943266aa364aaa8190af84763db28c0cbba",
+ "source_sha256": "d9b0e2ac2545883d42a80b474f0213969845b6ee847882b523be04acfa11637c",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -86,7 +86,6 @@
     "id",
     "inspect_spell",
     "link",
-    "list_incidents",
     "managed_spell_meld",
     "meld",
     "meld_existing_spell",
@@ -115,16 +114,15 @@
     "transfer_spell_ownership",
     "upgrade_to_normal",
     "validate_contracts_and_define",
-    "validate_pending",
     "validate_received_contracts",
     "validate_resolution"
    ],
    "shape": {
-    "method_count": 152,
+    "method_count": 150,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "fad7777c3b08f53597ac3a8f4ba29d900a08674f81749237b1858c43963908c2",
+   "span_sha256": "5f7f63e307e0c792fb9c62d172e204496c8dfe5aa4428998817e3124c8ec85f1",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -167,7 +165,7 @@
     "facades ensure_bound with bind's refusals (a cleaned conduit, a conduit that is not normal, a posture that refuses binding) and answers check_if_bound from any live conduit, a lesser included, through its Spellbook (#358, 0.2.8325)",
     "closes every creation gate it owns before a root's teardown tears anything down - its own, its lessers' and its Book's indexes' (_close_gates_for_teardown -> CreationGateController.close_for_teardown): a meld that arrives afterwards at a lesser, or through a borrower at one of the indexes, is refused, and the melds already inside get up to one second (_TEARDOWN_DRAIN_SECONDS); gates still held are logged at WARNING and the teardown goes on (C10 of #209, 0.2.8331)",
     "names the version cleanup_spell retires by spell or by spell_id, exactly one, after its posture refusals and before anything else: _resolve_spell_to_move runs the index moves' _check_spell_argument (ValueError for both or neither, TypeError for a non-str spell_id or a str given as spell) and resolves a spell_id through _owned_spell_by_id to the version its Book owns, active or parked, refusing one it does not own; a refused argument changes nothing, and the target conduit's cleanup_spell(spell_id=...) is the repair a failed transfer's incident names for a parked version left there (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)",
-    "lists the incidents pinned to its Book as detached records, open first, taking a status member or its str value (list_incidents), and runs the owed full checks of its Book's pending validation_required incidents in one call, one creation-gate ticket per check, raising one SpellbookValidationError after the batch (validate_pending); records incidents for the broken spells validate_resolution()'s structural run finds in a dynamic frame and re-raises the same error (_record_broken_spells) (0.2.8335)",
+    "keeps the incident read and the owed check beside its Meld and creation gate as private methods a Nexus room's RiftDevOpsSystem calls (GitHub #380, 0.2.8338; the public list_incidents and validate_pending from 0.2.8335): _list_incidents(status) lists the incidents pinned to its Book as detached records, open first, status already a member or None, and _validate_pending(spell_ids) runs the owed full checks of its Book's pending validation_required incidents in one call, one creation-gate ticket per check, raising one SpellbookValidationError after the batch whose first line names devops_validate_pending; records incidents for the broken spells validate_resolution()'s structural run finds in a dynamic frame and re-raises the same error (_record_broken_spells) (0.2.8335)",
     "routes an untyped end_transaction whose innermost session is its Book's bind session to the Book's bind end; passes the NOTCH request id to Spellbook._notch_spell as change_id and the notch's change_reason into its transaction metadata; writes cleanup_spell's own ChangeRecord (op- id, committed or failed) once the disposal was reached, reading the writer and the identity before the disposal (0.2.8335)"
    ],
    "owns_state": [

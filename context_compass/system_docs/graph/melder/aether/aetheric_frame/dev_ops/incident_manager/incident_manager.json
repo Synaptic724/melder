@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py",
- "source_sha256": "20194f6f8361bbfb14042894722564b41f8ff2e040d4fef1981596ebf7f08b05",
+ "source_sha256": "acbda9b197f08352ffb85c649826fe12d68f9f194d57bab8dea5a5e60baae711",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager": {
@@ -41,7 +41,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "cec60d50f93145e5761e0e72ea7e591500dd41276ca6097931355652f5725bd7",
+   "span_sha256": "ed8d4d71bdda11af682d5519cd4d7765d70456b5ba556365b7ff7a5906ad1838",
    "role": "Frame-local incident registry.",
    "responsibilities": [
     "creates and owns incident records",
@@ -62,7 +62,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "cec60d50f93145e5761e0e72ea7e591500dd41276ca6097931355652f5725bd7"
+   "semantics_authored_against": "ed8d4d71bdda11af682d5519cd4d7765d70456b5ba556365b7ff7a5906ad1838"
   }
  },
  "edges_out": [

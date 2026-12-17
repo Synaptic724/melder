@@ -2045,9 +2045,10 @@ def test_all_room_viewers_expose_frame_navigation_name_queries() -> None:
 def test_codegen_command_system_lists_selected_runtime_helpers_only() -> None:
     """
     Verify codegen command discovery exposes the selected helper set, the
-    codegen execution seams, and the FULL research command family
+    codegen execution seams, the FULL research command family
     (discoverability law 2026-07-11: an agent asking the room "what can you
-    do" must learn the research surface exists).
+    do" must learn the research surface exists) and the two DevOps commands
+    (GitHub #380), ahead of the help commands.
 
     Returns:
         None.
@@ -2115,6 +2116,8 @@ def test_codegen_command_system_lists_selected_runtime_helpers_only() -> None:
         "research_group_footprint",
         "research_group_drift",
         "research_group_history",
+        "devops_list_incidents",
+        "devops_validate_pending",
         "describe_commands",
         "describe_command",
     )

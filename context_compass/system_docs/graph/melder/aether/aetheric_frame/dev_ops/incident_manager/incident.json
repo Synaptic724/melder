@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident.py",
- "source_sha256": "f07a4b492976bb21c14d11148cfc166249b4ddd3a72d44c4ad4ee2549fb90f45",
+ "source_sha256": "ea9f8a77e9b5a4f63eb84a029c2b1290f45de8bad1c25a81a6319c331b2fa17e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.incident_manager.incident": {
@@ -57,7 +57,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "bd65673788c8bf5f4083eac861b8e443551b54f8048217e072e15d6c812034c8",
+   "span_sha256": "f53233239881117b9c6e1026f074c27531bbaf46790afaf53126df985d8e19ac",
    "role": "Mutable incident record owned by IncidentManager.",
    "responsibilities": [
     "stores one incident payload plus controlled lifecycle status",
@@ -90,7 +90,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "bd65673788c8bf5f4083eac861b8e443551b54f8048217e072e15d6c812034c8"
+   "semantics_authored_against": "f53233239881117b9c6e1026f074c27531bbaf46790afaf53126df985d8e19ac"
   }
  },
  "edges_out": [

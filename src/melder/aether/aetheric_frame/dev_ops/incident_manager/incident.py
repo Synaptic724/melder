@@ -762,8 +762,8 @@ class Incident(Cleanable):
 
         Purpose:
             The only form in which an incident leaves melder: agents receive
-            records (`IncidentManager.list_records`, `Conduit.list_incidents`),
-            never the live `Incident`.
+            records (`IncidentManager.list_records`, a Nexus room's
+            `devops_list_incidents`), never the live `Incident`.
 
         Contract:
         - Built under the incident lock, so it never shows a partially applied

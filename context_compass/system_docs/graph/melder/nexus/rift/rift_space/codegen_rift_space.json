@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/rift_space/codegen_rift_space.py",
- "source_sha256": "7bcc37dfc9c948deb8b2865de473008b11f2d9065478f14b4e66f4d61b2636a4",
+ "source_sha256": "a3a0f6cf641046c2091b66b6bb64e2698572576a53e6a5c1d9ea4641f60b678f",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.rift_space.codegen_rift_space": {
@@ -19,7 +19,7 @@
    "label": "CodegenRiftSpace",
    "kind": "class",
    "file": "src/melder/nexus/rift/rift_space/codegen_rift_space.py",
-   "lineno": 17,
+   "lineno": 18,
    "bases": [
     "RiftSpace"
    ],
@@ -34,22 +34,24 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "6dc5d9f21ea8ea03d2c2c8858126654508c01e8f26167db8e3bc9e2390d4a276",
+   "span_sha256": "85513f68675ac052a328544429718b2b13f644949e608ca9ff0f76a8d4a73655",
    "role": "Codegen-oriented room specialization.",
    "responsibilities": [
     "fixes room kind to codegen",
     "owns the internal codegen engine for the room",
-    "attaches the internal engine to the codegen command facade"
+    "attaches the internal engine to the codegen command facade",
+    "builds one RiftDevOpsSystem for its Rift and room ids right after the base room initialization, after its CodegenSystem, attaches it to its command system (attach_devops_system), and cleans it and deletes its reference before RiftSpace.cleanup cleans the command system (GitHub #380, 0.2.8338)"
    ],
    "owns_state": [
-    "_codegen_system"
+    "_codegen_system",
+    "_devops_system"
    ],
    "phases": [
     "init",
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "98e2e885e5dd2913e9d7c93a1cb3dbf51317747a6df08d3d63c31cd2557c9c3a"
+   "semantics_authored_against": "85513f68675ac052a328544429718b2b13f644949e608ca9ff0f76a8d4a73655"
   }
  },
  "edges_out": [
@@ -69,6 +71,12 @@
   },
   {
    "from": "melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace",
+   "to_label": "RiftDevOpsSystem",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace",
    "to_label": "CodegenCommandSystem",
    "relation": "creates",
    "confidence": "candidate"
@@ -81,6 +89,7 @@
   "Optional": "typing.Optional",
   "CodegenCommandSystem": "melder.nexus.rift.command_system.codegen_command_system.CodegenCommandSystem",
   "CodegenSystem": "melder.nexus.rift.codegen_system.codegen_system.CodegenSystem",
+  "RiftDevOpsSystem": "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem",
   "RiftSpace": "melder.nexus.rift.rift_space.rift_space.RiftSpace",
   "RiftGate": "melder.nexus.rift.rift_gate.rift_gate.RiftGate",
   "Rift": "melder.nexus.rift.rift.Rift",
@@ -126,6 +135,19 @@
    "phase": [
     "init",
     "runtime"
+   ],
+   "strength": "hard"
+  },
+  {
+   "from": "melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace",
+   "to": "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem",
+   "relation": "owns_lifecycle_of",
+   "why": "The room builds its RiftDevOpsSystem in __init__, attaches it to its command system, and cleans it and deletes its reference in its own cleanup before the base teardown; the command system only borrows it.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "init",
+    "runtime",
+    "cleanup"
    ],
    "strength": "hard"
   }

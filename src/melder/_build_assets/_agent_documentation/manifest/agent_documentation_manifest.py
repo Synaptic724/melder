@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8337"
-SOURCE_SHA256 = "fa4fe4317ed49c7b099aacef22bc4a105c546adc3bc2c1742476a62613eaf6ae"
-MARKED_COUNT = 481
+BUILT_FOR_VERSION = "0.2.8338"
+SOURCE_SHA256 = "7eeb5939e88b40ef266acd5fd71d9db5c1eacab93674ffe50564b6314884ad0a"
+MARKED_COUNT = 482
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
 
@@ -74,7 +74,7 @@ AGENT_METADATA = {
     ('melder.aether.aetheric_frame.dev_ops.devops_information_strategy_builder', 'DevopsInformationStrategyBuilder'): ('internal', 'access: internal. Registry-backed resolver for DevOps information strategies. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident', 'Incident'): ('internal', 'access: internal. Mutable incident record with controlled status transitions. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager', 'IncidentManager'): ('internal', 'access: internal. Frame-local registry of `Incident` records. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
-    ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record', 'IncidentRecord'): ('public', 'access: public. A read-only snapshot of one incident from Conduit.list_incidents(): read kind, status and summary for what is wrong, root_cause_code/root_cause_details for why, change_id or found_by for what surfaced it, and root_incident_id to find the spell a dependent waits on. Melder opens and resolves incidents; fixing the spell is how one ends.'),
+    ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record', 'IncidentRecord'): ('public', "access: public. A read-only snapshot of one incident from a room's devops_list_incidents: read kind, status and summary for what is wrong, root_cause_code/root_cause_details for why, change_id or found_by for what surfaced it, and root_incident_id to find the spell a dependent waits on. Melder opens and resolves incidents; fixing the spell is how one ends."),
     ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity', 'IncidentSeverity'): ('internal', 'access: internal. Severity classification for incidents recorded by `IncidentManager`. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status', 'IncidentStatus'): ('internal', 'access: internal. Lifecycle status for an `Incident`. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.information_strategies.cluster_fanout_strategy', 'ClusterFanoutStrategy'): ('internal', 'access: internal. Registry-backed cluster fan-out view for one conduit or one cluster. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
@@ -128,7 +128,7 @@ AGENT_METADATA = {
     ('melder.aether.aetheric_mediator.transaction_strategy', 'TransactionStrategy'): ('internal', 'access: internal. Dispatch contract for one transaction family. build_start_plan decides scope proportionality; the rest is lifecycle.'),
     ('melder.aether.aetheric_mediator.transaction_type', 'TransactionType'): ('internal', 'access: internal. Closed vocabulary of top-level plane transactions. Every member pairs with a registered strategy.'),
     ('melder.aether.aetheric_mediator.unwind_conflict_error', 'UnwindConflictError'): ('public', 'access: public. Raised when a failed transaction could not be unwound - the world was left as the failure found it. Read `unwound` and `failed` to see how far reversal got, then repair through an AGENT_REPAIR transaction rather than reaching in directly.'),
-    ('melder.aether.conduit.conduit', 'Conduit'): ('public', "access: public. The runtime scope you hold after conjure. Call meld(...) to resolve instances, create_lesser_conduit(...) for child scopes, enter_spellspace() for request scope, and link(...)/sever_link(...)/transfer_spell_ownership(...) in dynamic mode only. list_incidents() reads what melder found broken or still owed in this conduit's Book; validate_pending() runs, in one call, the full checks notches and late binds left owed."),
+    ('melder.aether.conduit.conduit', 'Conduit'): ('public', 'access: public. The runtime scope you hold after conjure. Call meld(...) to resolve instances, create_lesser_conduit(...) for child scopes, enter_spellspace() for request scope, and link(...)/sever_link(...)/transfer_spell_ownership(...) in dynamic mode only. What melder found broken or still owed in a dynamic Book is read and checked in Nexus rooms (devops_list_incidents; devops_validate_pending in a codegen room), not here.'),
     ('melder.aether.conduit.conduit_cluster', 'ConduitCluster'): ('internal', 'access: internal. A membership group of conduits with TWO INDEPENDENT LAYERS: leaderless spell-sharing (the core, always on) and an OPTIONAL elected-leader team store (only ever needed for `unique_per_conduit_cluster` spells). Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.conduit.conduit_pool', 'ConduitPool'): ('internal', 'access: internal. Root-conduit-owned elastic pool scaffold for reusable lesser conduits. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.conduit.conduit_state.conduit_state', 'ConduitState'): ('internal', 'access: internal. Lifecycle classification for a conduit instance. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
@@ -444,6 +444,7 @@ AGENT_METADATA = {
     ('melder.nexus.rift.rift_gate_controller.rift_gate_controller', 'RiftGateController'): ('internal', 'access: internal. Central registry and control plane for `RiftGate` instances. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.rift.rift_space.capability_rift_space', 'CapabilityRiftSpace'): ('internal', 'access: internal. CapabilityRiftSpace runtime object. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.rift.rift_space.codegen_rift_space', 'CodegenRiftSpace'): ('public', "access: public. The codegen room type - a room that owns an internal CodegenSystem for validate/execute-code workflows plus a slim runtime-helper surface and the full research command family. You get it as a Rift's space when space_type=codegen."),
+    ('melder.nexus.rift.rift_space.devops_system.rift_devops_system', 'RiftDevOpsSystem'): ('internal', 'access: internal. The room-owned DevOps system behind the room commands `devops_list_incidents` and `devops_validate_pending`. Agents reach it through those commands; do not drive it directly.'),
     ('melder.nexus.rift.rift_space.event_system.rift_event', 'RiftEvent'): ('public', 'access: public. One immutable room event - type, ids, payload, and timestamp fixed at creation - delivered to the RiftSpace callbacks you register; you receive and read it, you do not construct it.'),
     ('melder.nexus.rift.rift_space.event_system.rift_event_system', 'RiftEventSystem'): ('internal', 'access: internal. The room-local event publisher a RiftSpace owns: it registers callbacks and builds/emits RiftEvent objects synchronously. Read it to understand room eventing; do not drive it directly.'),
     ('melder.nexus.rift.rift_space.memory_system.rift_memory', 'RiftMemory'): ('public', "access: public. One immutable executed-step record of a room action - frame, action, step/epoch counters, metadata - emitted through RiftMemorySystem; you receive it from the room's memory stream and read it, you do not construct it."),
@@ -1149,6 +1150,7 @@ CLASS_BASES = {
     ('melder.nexus.rift.rift_gate_controller.rift_gate_controller', 'RiftGateController'): ('Cleanable',),
     ('melder.nexus.rift.rift_space.capability_rift_space', 'CapabilityRiftSpace'): ('RiftSpace',),
     ('melder.nexus.rift.rift_space.codegen_rift_space', 'CodegenRiftSpace'): ('RiftSpace',),
+    ('melder.nexus.rift.rift_space.devops_system.rift_devops_system', 'RiftDevOpsSystem'): ('Cleanable',),
     ('melder.nexus.rift.rift_space.event_system.rift_event_system', 'RiftEventSystem'): ('Cleanable',),
     ('melder.nexus.rift.rift_space.memory_system.rift_memory_system', 'RiftMemorySystem'): ('Cleanable',),
     ('melder.nexus.rift.rift_space.rift_space', 'RiftSpace'): ('Cleanable',),

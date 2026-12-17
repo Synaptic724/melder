@@ -2198,8 +2198,10 @@ class CodegenCommandSystem(CommandSystem):
             - The two shared frame-navigation names (`link_frame`,
               `get_nexus_frame`), then the selected codegen runtime helpers,
               then the codegen execution seams and research commands, then the
-              two help commands `describe_commands` and `describe_command`
-              (GitHub #339), in stable presentation order.
+              DevOps commands `devops_list_incidents` and
+              `devops_validate_pending` (GitHub #380), then the two help
+              commands `describe_commands` and `describe_command` (GitHub
+              #339), in stable presentation order.
             - The single source of truth for this room's list:
               `list_supported_command_methods()` returns it inside its gate and
               `run_command` dispatches only these names.
@@ -2211,6 +2213,7 @@ class CodegenCommandSystem(CommandSystem):
             ("link_frame", "get_nexus_frame")
             + self._CODEGEN_RUNTIME_HELPER_METHOD_NAMES
             + self._CODEGEN_COMMAND_METHOD_NAMES
+            + self._DEVOPS_COMMAND_METHOD_NAMES
             + self._HELP_COMMAND_METHOD_NAMES
         )
 
@@ -2221,11 +2224,13 @@ class CodegenCommandSystem(CommandSystem):
         Purpose:
             Preserve the explicitly approved shared frame-navigation surface,
             append the selected codegen runtime helpers, then the codegen
-            execution seams, and then the two help commands.
+            execution seams, then the two DevOps commands, and then the two
+            help commands.
 
         Returns:
             Tuple[str, ...]: Shared frame-navigation names plus selected
                 codegen helper and execution method names, then
+                `devops_list_incidents` and `devops_validate_pending`, then
                 `describe_commands` and `describe_command`
                 (`_list_supported_command_methods_tuple()`).
         """

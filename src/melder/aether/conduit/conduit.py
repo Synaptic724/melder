@@ -172,8 +172,8 @@ class Conduit(Cleanable):
         access: public. The runtime scope you hold after conjure. Call meld(...) to resolve
         instances, create_lesser_conduit(...) for child scopes, enter_spellspace() for request
         scope, and link(...)/sever_link(...)/transfer_spell_ownership(...) in dynamic mode only.
-        list_incidents() reads what melder found broken or still owed in this conduit's Book;
-        validate_pending() runs, in one call, the full checks notches and late binds left owed.
+        What melder found broken or still owed in a dynamic Book is read and checked in Nexus
+        rooms (devops_list_incidents; devops_validate_pending in a codegen room), not here.
     """
     __slots__ = Cleanable.__slots__ + [
        "_id",
@@ -6194,7 +6194,7 @@ class Conduit(Cleanable):
               notch's change record keeps as `why`, and the NOTCH request id is handed to
               the Spellbook as the notch's change id, which the incident it opens carries -
               `validation_required` for a version that passed its check or ran none,
-              `spell_broken` for one that failed it (`list_incidents()`).
+              `spell_broken` for one that failed it (a Nexus room's `devops_list_incidents`).
 
         Args:
             spell_index: The SpellIndex whose active member is switched.
@@ -7572,23 +7572,20 @@ class Conduit(Cleanable):
                     f"{type(recording_error).__name__}: {recording_error}"
                 )
 
-    def list_incidents(
-            self,
-            *,
-            status: Optional[Union[IncidentStatus, str]] = None,
-    ) -> Tuple[IncidentRecord, ...]:
+    def _list_incidents(self, status: Optional[IncidentStatus]) -> Tuple[IncidentRecord, ...]:
         """
-        Public API
+        Internal
 
         Return the incidents melder recorded for this conduit's Spellbook, as detached, read-only records.
 
         Purpose:
-            The agent's view of what is wrong or still owed in a Book (patch incidents_and_change_records_2026_12_15,
-            Settled Choice 1). In a dynamic frame melder records an incident when a check finds a spell broken
-            (`spell_broken`), when a spell is broken only because one it depends on is (`impacted_by_dependency`,
-            pointing at its root through `root_incident_id`), and when a notch or a late bind made a version active
-            that still owes its full check (`validation_required`), plus a failed ownership transfer's incidents.
-            Melder opens and resolves them; fixing the spell - and the check that then passes - is how one ends.
+            The DevOps door behind a Nexus room's `devops_list_incidents` (GitHub #380, patch
+            devops_room_commands_2026_12_17; the public `list_incidents` from 0.2.8335 until then). In a dynamic
+            frame melder records an incident when a check finds a spell broken (`spell_broken`), when a spell is
+            broken only because one it depends on is (`impacted_by_dependency`, pointing at its root through
+            `root_incident_id`), and when a notch or a late bind made a version active that still owes its full
+            check (`validation_required`), plus a failed ownership transfer's incidents. Melder opens and resolves
+            them.
 
         Contract:
             - The records of the incidents pinned to this conduit's Book (`self._spellbook._id`, read at the call),
@@ -7603,93 +7600,49 @@ class Conduit(Cleanable):
               does not reach a record already returned.
             - Only the latest 256 resolved incidents of the frame are kept; unresolved ones are always listed.
             - A read with no dynamic check: an automatic frame records no incident, so it lists none.
-            - `status` filters: None for every status; an `IncidentStatus` member (module
-              `melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status`, not exported from `melder`);
-              or a str equal to a member's value - "open", "acknowledged", "resolved" or "suppressed" - taken as that
-              member. A bad `status` is refused before anything is read.
+            - `status` is already checked by the caller (`RiftDevOpsSystem.list_incidents`): None for every status,
+              or the one `IncidentStatus` member to list.
 
         Args:
-            status: The one status to list, as a member or its value; None (the default) for all.
+            status: The one status to list, or None for all.
 
         Returns:
             Tuple[IncidentRecord, ...]: The Book's incident records, in the order above; empty when it has none.
 
         Raises:
             RuntimeError: If the conduit has been cleaned - before anything is read - or its frame has.
-            ValueError: If `status` is a str other than the four values; the message names them.
-            TypeError: If `status` is neither None, an `IncidentStatus` member nor a str.
 
         Threading:
             Takes the IncidentManager's lock alone, for one consistent read; no conduit lock.
-
-        Example:
-            open_records = conduit.list_incidents(status="open")
-            broken = [record for record in open_records if record.kind == "spell_broken"]
         """
         self.check_cleaned()
-        chosen = self._incident_status_of(status)
         return self._aetheric_frame.dev_ops_manager.incident_manager.list_records(
             spellbook_id=self._spellbook._id,
-            status=chosen,
+            status=status,
         )
 
-    @staticmethod
-    def _incident_status_of(status: object) -> Optional[IncidentStatus]:
+    def _validate_pending(self, spell_ids: Optional[Sequence[str]]) -> Tuple[str, ...]:
         """
         Internal
-
-        Take `list_incidents`' `status` argument as an `IncidentStatus` member, or refuse it.
-
-        Contract:
-            - None and a member are returned as they are - the member test first, because a StrEnum member is also a
-              str.
-            - A str equal to a member's value is that member; another str raises ValueError naming the four values.
-            - Anything else raises TypeError naming its type. Reads the argument only.
-
-        Args:
-            status: The value the caller passed, read as `object`: the public annotation states the contract, this
-                enforces it.
-
-        Returns:
-            Optional[IncidentStatus]: The member, or None for every status.
-
-        Raises:
-            ValueError: A str that is not one of the four values.
-            TypeError: A value that is neither None, a member nor a str.
-        """
-        if status is None or isinstance(status, IncidentStatus):
-            return status
-        if isinstance(status, str):
-            for member in IncidentStatus:
-                if member.value == status:
-                    return member
-            raise ValueError(
-                "list_incidents(status=...) takes None, an IncidentStatus member or one of 'open', 'acknowledged', "
-                f"'resolved', 'suppressed'; got {status!r}."
-            )
-        raise TypeError(
-            "list_incidents(status=...) takes None, an IncidentStatus member or its value as a str; got "
-            f"{type(status).__name__}."
-        )
-
-    def validate_pending(self, *, spell_ids: Optional[Sequence[str]] = None) -> Tuple[str, ...]:
-        """
-        Public API
 
         Run, in one call, the full checks that notches and late binds left owed in this conduit's Spellbook.
 
         Purpose:
-            A notch or a late bind makes a version active that still owes its full check - every phase, as a meld
-            runs them - and records it as a `validation_required` incident, which holds the Book's flag up (patch
+            The DevOps door behind a Nexus codegen room's `devops_validate_pending` (GitHub #380, patch
+            devops_room_commands_2026_12_17; the public `validate_pending` from 0.2.8335 until then). A notch or a
+            late bind makes a version active that still owes its full check - every phase, as a meld runs them - and
+            records it as a `validation_required` incident, which holds the Book's flag up (patch
             incidents_and_change_records_2026_12_15, Scope 4 and Settled Choice 13). The version's next direct meld
             runs that check; this runs the owed checks of a whole batch at once - after 7 to 10 notches, or a group
-            notch - and settles what passes.
+            notch - and settles what passes. The check stays here, beside this conduit's Meld and creation gate.
 
         Contract:
+            - `spell_ids` is already checked by the caller (`RiftDevOpsSystem.validate_pending`): None, or a sequence
+              (a list or tuple) of non-empty spell ids.
             - The batch: the active version of each lineage with an unresolved `validation_required` incident pinned
-              to this conduit's Book, in `list_incidents()` order - open, acknowledged and suppressed alike. A lineage
-              that left the Book is skipped, and so is a resolvable=False version: every meld door refuses it first
-              and it owes no full check.
+              to this conduit's Book, in record order - open, acknowledged and suppressed alike. A lineage that left
+              the Book is skipped, and so is a resolvable=False version: every meld door refuses it first and it owes
+              no full check.
             - `spell_ids` narrows the batch to the lineages whose active version in the Book one of the ids names; an
               id not active here, or whose lineage has nothing pending, is neither checked nor returned.
             - Each check, one at a time, through this conduit's own Meld: the gate as a meld calls it
@@ -7714,17 +7667,13 @@ class Conduit(Cleanable):
             - An automatic frame records no incident: returns () without reading anything.
 
         Args:
-            spell_ids: The spell ids whose lineages to check - a list or tuple of non-empty str - or None (the
-                default) for every pending lineage.
+            spell_ids: The spell ids whose lineages to check, or None for every pending lineage.
 
         Returns:
             Tuple[str, ...]: The spell ids of the versions whose full check passed, in check order.
 
         Raises:
             RuntimeError: If the conduit has been cleaned, or its creation gate is closed (the meld's refusal).
-            TypeError: If `spell_ids` is a str, not a sequence, or holds a value that is not a str - before anything
-                is read.
-            ValueError: If `spell_ids` holds an empty id - before anything is read.
             SpellbookValidationError: After the whole batch, when at least one full check failed.
             MeldExecutionError: At once, when a check meets a late bind of another thread or a dirty root.
 
@@ -7732,14 +7681,8 @@ class Conduit(Cleanable):
             Holds no conduit lock. Each check holds one ticket of this conduit's creation gate, as a meld does: a
             notch's window, which freezes the gate, waits for it, and it waits out a freeze. Concurrent checks of
             one spell serialize on its rebuild window and lock.
-
-        Example:
-            for spell_index, version_id in staged_versions:
-                conduit.notch_spell(spell_index=spell_index, spell_id=version_id, validate=False)
-            passed = conduit.validate_pending()    # raises once, naming every version that failed
         """
         self.check_cleaned()
-        self._check_pending_spell_ids(spell_ids)
         if not self.__dynamic_environment__:
             return ()
         targets = self._pending_validation_targets(spell_ids)
@@ -7765,8 +7708,8 @@ class Conduit(Cleanable):
             batch_error = SpellbookValidationError(
                 [spell for spell, _error in failed],
                 preface=(
-                    f"validate_pending: {len(failed)} of {len(targets)} pending spells failed their full check; "
-                    "each failure's own error is a note below, and Conduit.list_incidents() shows what melder "
+                    f"devops_validate_pending: {len(failed)} of {len(targets)} pending spells failed their full "
+                    "check; each failure's own error is a note below, and devops_list_incidents shows what melder "
                     "recorded for it."
                 ),
             )
@@ -7775,53 +7718,11 @@ class Conduit(Cleanable):
             raise batch_error
         return tuple(passed)
 
-    @staticmethod
-    def _check_pending_spell_ids(spell_ids: object) -> None:
-        """
-        Internal
-
-        Refuse a `validate_pending` `spell_ids` argument that is not None or a sequence of non-empty str.
-
-        Contract:
-            - None passes. A str (a single id is a common slip), and anything that is not a
-              `collections.abc.Sequence`, raise TypeError; an entry that is not a str raises TypeError and an empty
-              one ValueError. Reads the argument only, before `validate_pending` reads anything else.
-
-        Args:
-            spell_ids: The value the caller passed, read as `object`: the public annotation states the contract,
-                this enforces it.
-
-        Returns:
-            None.
-
-        Raises:
-            TypeError: A str, a non-sequence, or a non-str entry.
-            ValueError: An empty entry.
-        """
-        if spell_ids is None:
-            return
-        if isinstance(spell_ids, str) or not isinstance(spell_ids, Sequence):
-            raise TypeError(
-                "validate_pending(spell_ids=...) takes None or a sequence of spell ids (a list or tuple of str); got "
-                f"{type(spell_ids).__name__}."
-            )
-        for spell_id in spell_ids:
-            if not isinstance(spell_id, str):
-                raise TypeError(
-                    f"validate_pending(spell_ids=...) takes spell ids as str; got {type(spell_id).__name__} "
-                    f"({spell_id!r})."
-                )
-            if not spell_id:
-                raise ValueError(
-                    "validate_pending(spell_ids=...) got an empty spell id; pass the spell_id bind, bind_inactive or "
-                    "notch_spell named."
-                )
-
     def _pending_validation_targets(self, spell_ids: Optional[Sequence[str]]) -> List[Spell]:
         """
         Internal
 
-        Return the versions `validate_pending` checks: the active version of each lineage with an unresolved
+        Return the versions `_validate_pending` checks: the active version of each lineage with an unresolved
         `validation_required` incident pinned to this conduit's Book.
 
         Contract:
@@ -7834,7 +7735,7 @@ class Conduit(Cleanable):
             - Reads only.
 
         Args:
-            spell_ids: The checked argument of `validate_pending`, or None.
+            spell_ids: The checked argument of `_validate_pending`, or None.
 
         Returns:
             List[Spell]: The versions to check, in record order.

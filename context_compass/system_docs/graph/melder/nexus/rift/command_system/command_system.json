@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/command_system/command_system.py",
- "source_sha256": "52422c9cbcf60ee790c46c4ecec0e6ebdce738cd9db5e8a1305c89d52aacd246",
+ "source_sha256": "e3acdb7b9c528872146df55a6f7b1e72073e095cb9441934f7bed7485ebb0e29",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.command_system.command_system": {
@@ -19,17 +19,20 @@
    "label": "CommandSystem",
    "kind": "class",
    "file": "src/melder/nexus/rift/command_system/command_system.py",
-   "lineno": 21,
+   "lineno": 23,
    "bases": [
     "Cleanable"
    ],
    "markers": [],
    "public_methods": [
+    "attach_devops_system",
     "cleanup",
     "command_system_id",
     "describe_command",
     "describe_commands",
     "describe_spells_in_conduit",
+    "devops_list_incidents",
+    "devops_validate_pending",
     "execute_target_method",
     "find_spell_id",
     "find_spell_key",
@@ -50,11 +53,11 @@
     "tool_definitions"
    ],
    "shape": {
-    "method_count": 49,
+    "method_count": 53,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "8109ce552af553993e0da1a88d8c061a57039540ecffcea3e0fdc5ade781d308",
+   "span_sha256": "c3a4ad5ed6c9714f9e701eb42a1decc7b358ac94c788e54181753739238c6708",
    "role": "Room-local mediated command layer.",
    "responsibilities": [
     "resolves room-scoped records and runtime objects",
@@ -70,7 +73,9 @@
     "ends every room's command list with describe_commands and describe_command (GitHub #339, 0.2.8314)",
     "run_command dispatches only a listed name and answers a refusal for an unlisted name or unbound arguments",
     "run_command returns the command's own value, never catches what it raises and takes no lock or gate ticket itself",
-    "answers tool_definitions: one {name, description, input_schema} per listed command, outside any command action"
+    "answers tool_definitions: one {name, description, input_schema} per listed command, outside any command action",
+    "serves devops_list_incidents and devops_validate_pending through the room's attached RiftDevOpsSystem (attach_devops_system, which refuses None; _require_devops_system raises RuntimeError in a room with none), resolving the conduit through _get_conduit_by_id_locked before the DevOps system or the conduit is asked; devops_validate_pending runs the checks after releasing the command lock, its RiftGate ticket held (GitHub #380, 0.2.8338)",
+    "keeps the DevOps name groups the room lists compose - _DEVOPS_READ_COMMAND_METHOD_NAMES (the read) and _DEVOPS_COMMAND_METHOD_NAMES (both) - and drops its DevOps-system reference at cleanup without cleaning it"
    ],
    "owns_state": [
     "_id",
@@ -81,7 +86,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "8109ce552af553993e0da1a88d8c061a57039540ecffcea3e0fdc5ade781d308"
+   "semantics_authored_against": "c3a4ad5ed6c9714f9e701eb42a1decc7b358ac94c788e54181753739238c6708"
   }
  },
  "edges_out": [
@@ -134,6 +139,7 @@
   "ClassVar": "typing.ClassVar",
   "Dict": "typing.Dict",
   "List": "typing.List",
+  "Literal": "typing.Literal",
   "Mapping": "typing.Mapping",
   "Optional": "typing.Optional",
   "Tuple": "typing.Tuple",
@@ -141,11 +147,13 @@
   "CommandCatalog": "melder.nexus.rift.command_system.command_catalog.CommandCatalog",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
   "IDBuilder": "melder.utilities.helpers.id_builder.IDBuilder",
+  "IncidentRecord": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record.IncidentRecord",
   "Conduit": "melder.aether.conduit.conduit.Conduit",
   "Spell": "melder.aether.spellbook.spell.Spell",
   "CompiledFrameACLAccessSurface": "melder.nexus.acl.frame_acl_compiled_access_surface.CompiledFrameACLAccessSurface",
   "SpellRecord": "melder.nexus.frame_descriptor.spell_record.SpellRecord",
   "Rift": "melder.nexus.rift.rift.Rift",
+  "RiftDevOpsSystem": "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem",
   "RiftSpace": "melder.nexus.rift.rift_space.rift_space.RiftSpace",
   "Workstation": "melder.nexus.rift.rift_space.workstation.Workstation"
  },
@@ -196,6 +204,18 @@
    "cardinality": "many_to_one",
    "phase": [
     "runtime"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.nexus.rift.command_system.command_system.CommandSystem",
+   "to": "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem",
+   "relation": "borrows",
+   "why": "The room attaches its RiftDevOpsSystem through attach_devops_system; the two DevOps commands delegate to it, and cleanup deletes the reference without cleaning it, since the room owns it.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "runtime",
+    "cleanup"
    ],
    "strength": "borrowed"
   }

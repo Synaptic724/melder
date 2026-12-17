@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 6508
-CONTENT_SHA256 = 'e822827c49e34210a2e1cc5b3f57e0e25fca9d3afef9290d56071f7fe621ae76'
+LINE_COUNT = 6653
+CONTENT_SHA256 = 'c5c0823d4d5a18fefa9781dc280666289a63cb45be54c2d948af38c2e1b68d8e'
 
 TEXT = """# Src Architecture (C4)
 
@@ -79,7 +79,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-16T17:38:50Z
+- Updated: 2026-12-17T13:30:00Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -243,8 +243,9 @@ Each item must include:
 - Whether a real notch reaches the direct meld's known limit (0.2.8335, GitHub #372): a notched version with no
   Phase-5 root blueprint of its own, whose spell-level verdict a consumer's target pass already stamped `valid` and
   which `flag_dependencies_without_own_plan` skipped, so its direct meld runs no pass and never publishes the
-  root-level verdict its notch gated; its `validation_required` incident then stays open until
-  `Conduit.validate_pending()` (Sequence: Incident Lifecycle, step 5). The component test that pins it writes the
+  root-level verdict its notch gated; its `validation_required` incident then stays open until a Nexus codegen room's
+  `devops_validate_pending` runs its full check (`Conduit._validate_pending`; the public `Conduit.validate_pending()`
+  from 0.2.8335 to 0.2.8337; Sequence: Incident Lifecycle, step 5). The component test that pins it writes the
   notch's root-level mark itself. Why it matters: an incident that a meld never resolves holds the Book's flag up.
   Where to investigate: `src/melder/aether/conduit/meld/meld.py:Meld._ensure_resolution_resolvable` and
   `Meld._ensure_runtime_resolution_ready`,
@@ -320,8 +321,8 @@ Dependencies include:
   announces when a lineage has nothing left to check in a Book, or left it (0.2.8335).
 - IncidentManager: DevOps registry of a dynamic frame's incidents - `spell_broken`, `impacted_by_dependency`,
   `validation_required` and the ownership transfer's kinds - opened by melder's producers and resolved on the
-  RiskManager's announcement; agents read them through `Conduit.list_incidents` (0.2.8335; Sequence: Incident
-  Lifecycle).
+  RiskManager's announcement; agents read them through a Nexus room's `devops_list_incidents` command (0.2.8338,
+  GitHub #380; the public `Conduit.list_incidents` from 0.2.8335 to 0.2.8337; Sequence: Incident Lifecycle).
 - Bind window: one root bind session of a Spellbook on one thread, from `begin_transaction("bind")` to its
   outermost end; its record (`BindWindow`) holds what it staged and late-bound, and its late binds hold the Book's
   flag up through the window's reason (0.2.8335).
@@ -354,6 +355,9 @@ Dependencies include:
 - CodegenSystem: room-owned internal codegen engine that builds transaction
   contexts, validates code, builds namespaces, compiles/executes code, and
   publishes codegen lifecycle events for one `CodegenRiftSpace`.
+- RiftDevOpsSystem: the room-owned DevOps object of one capability or codegen room (0.2.8338, GitHub #380): it holds
+  the argument contracts of the room's DevOps commands and calls the conduit's private DevOps door
+  (`Conduit._list_incidents`, `Conduit._validate_pending`); the static room builds none.
 - StaticFrameViewer: Static-room viewer overlay that filters spell-facing
   query/projection paths down to already-live spell surfaces.
 - SpellExaminer profile layer: registry-backed `general` and `detailed`
@@ -531,21 +535,35 @@ External interfaces are Python APIs:
   - src/melder/aether/conduit/conduit.py:6693, 6768 (`remove_from_spell_index`; starts it)
   - src/melder/aether/spellbook/spellbook.py:5379 (`_add_to_spell_index` entry)
   - src/melder/aether/spellbook/spellbook.py:5417 (`_apply_add_to_index` seam)
-- `Conduit.list_incidents(*, status=None)` and `Conduit.validate_pending(*, spell_ids=None)` (0.2.8335, GitHub #372):
-  the agent's side of incidents. `list_incidents` returns the incidents melder recorded for the conduit's Book as
-  detached, frozen `IncidentRecord` values, open first; `status` is None, an `IncidentStatus` member or its str value
-  ("open", "acknowledged", "resolved", "suppressed"), anything else refused before anything is read. Neither type
-  is exported from the `melder` root. `validate_pending` runs the owed full checks of the Book's pending
-  `validation_required` incidents in one call and returns the spell ids that passed, raising one
-  SpellbookValidationError after the batch when any failed (Sequence: Incident Lifecycle; Sequence: Validate
-  Pending). A notch, a late bind, a meld, a transfer and `validate_resolution()` keep their calls, returns and
-  error types; in a dynamic frame they record incidents, and the meld's validation errors gain a first line naming
-  one. An untyped `end_transaction()` - on the Conduit or the Spellbook - whose innermost session is the Book's bind
-  window ends it as `end_transaction("bind")` does, so it can raise SpellbookValidationError for a broken late bind.
-  The frame's change records (`ChangeRecord`, Sequence: Change Records) have no public reader yet.
+- The Nexus rooms' DevOps commands (0.2.8338, GitHub #380): the agent's side of incidents, reached in a room rather
+  than on Conduit. `devops_list_incidents(conduit_id, *, status=None, frame_name=None)`, listed by the capability and
+  codegen rooms, returns the incidents melder recorded for one reachable conduit's Book as detached, frozen
+  `IncidentRecord` values, open first; `status` is None, an `IncidentStatus` member or its str value ("open",
+  "acknowledged", "resolved", "suppressed"), anything else refused before the conduit is read.
+  `devops_validate_pending(conduit_id, *, spell_ids=None, frame_name=None)`, listed by the codegen room only, runs the
+  owed full checks of the Book's pending `validation_required` incidents in one call and returns the spell ids that
+  passed, raising one SpellbookValidationError after the batch when any failed (Sequence: Incident Lifecycle;
+  Sequence: Validate Pending). The static room lists neither. A command reaches only a conduit its room's lookup
+  admits - raw-runtime access, the frame's command enablement and the conduit's command ACL - and a listed one is
+  served by `describe_commands()`, `tool_definitions()` (`status` an enum of the four values, `spell_ids` an array of
+  strings) and `run_command`. From 0.2.8335 to 0.2.8337 (GitHub #372, never released) the two were the public
+  `Conduit.list_incidents(*, status=None)` and `Conduit.validate_pending(*, spell_ids=None)`; Conduit keeps their
+  logic as the private `_list_incidents(status)` and `_validate_pending(spell_ids)`, which the room's
+  `RiftDevOpsSystem` calls after its argument checks. Neither `IncidentRecord` nor `IncidentStatus` is exported from
+  the `melder` root. A notch, a late bind, a meld, a transfer and `validate_resolution()` keep their calls, returns
+  and error types; in a dynamic frame they record incidents, and the meld's validation errors gain a first line
+  naming one. An untyped `end_transaction()` - on the Conduit or the Spellbook - whose innermost session is the
+  Book's bind window ends it as `end_transaction("bind")` does, so it can raise SpellbookValidationError for a broken
+  late bind. The frame's change records (`ChangeRecord`, Sequence: Change Records) have no public reader yet.
   EVIDENCE:
-  - src/melder/aether/conduit/conduit.py:7575-7673 (`list_incidents`, `_incident_status_of`)
-  - src/melder/aether/conduit/conduit.py:7675-7865 (`validate_pending` and its helpers)
+  - src/melder/nexus/rift/command_system/command_system.py:1294-1422 (`devops_list_incidents`,
+    `devops_validate_pending`) and src/melder/nexus/rift/command_system/command_system.py:154-162 (the two DevOps
+    name groups); src/melder/nexus/rift/command_system/capability_command_system.py:1674-1696 and
+    src/melder/nexus/rift/command_system/codegen_command_system.py:2192-2218 (each room's list)
+  - src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:174-334 (`list_incidents`,
+    `validate_pending` and their argument checks)
+  - src/melder/aether/conduit/conduit.py:7575-7622 (`_list_incidents`) and
+    src/melder/aether/conduit/conduit.py:7624-7766 (`_validate_pending`, `_pending_validation_targets`)
   - src/melder/aether/conduit/conduit.py:3818-3835 and src/melder/aether/spellbook/spellbook.py:6358-6381 (the
     untyped end's routing)
 - `Spellbook.find_spell_by_spell_id(spell_id)` and `Conduit.get_spell_by_spell_id(spell_id,
@@ -671,7 +689,12 @@ used by Meld to gate execution and trigger revalidation. The RiskManager folds e
 validation-required flag per Book, which it alone writes, under its lock (0.2.8335). In a dynamic frame the
 IncidentManager records what is broken, or still owes its full check, as incidents that melder's producers open and
 that resolve when the RiskManager announces a lineage settled; the ChangeControlManager keeps one change record per
-change that ended (0.2.8335, GitHub #372; Sequences: Incident Lifecycle, Change Records).
+change that ended (0.2.8335, GitHub #372; Sequences: Incident Lifecycle, Change Records). Agents reach those
+incidents and the owed checks through Nexus room commands, not through Conduit (0.2.8338, GitHub #380): each
+capability and codegen room owns one `RiftDevOpsSystem`, which its `devops_list_incidents` command - and, in a codegen
+room, `devops_validate_pending` - hand a conduit the room's lookup admitted; the DevOps system checks the arguments
+and calls the conduit's private `_list_incidents` or `_validate_pending`, so the read and the check stay beside the
+conduit's Meld and creation gate. The static room owns none and serves neither.
 SpellIndex member mutation is transaction-backed at the public CONDUIT surface
 (not the Spellbook surface - the Conduit opens and closes the transaction) and
 the member-store work is IMPLEMENTED behind the `_apply_notch`,
@@ -893,8 +916,9 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
    reported the same way. The compile reads only its own window's record. In a dynamic frame it then records the
    window's incidents (0.2.8335; Sequence: Incident Lifecycle): `spell_broken` for each broken spell, with the
    window's request id as change id and its dependents, and `validation_required` for each clean spell bound
-   resolvable, which still owes its full check; a failure to record one is a note on the raised error, or an ERROR
-   log line when nothing is raised.
+   resolvable, which still owes its full check - its summary names the spell's next direct meld or a Nexus codegen
+   room's `devops_validate_pending` as what runs it (0.2.8338; `Conduit.validate_pending()` until then); a failure to
+   record one is a note on the raised error, or an ERROR log line when nothing is raised.
    A window body that raises aborts the window and compiles nothing.
 3. The window's end, committed or not and after that compile, pops the window's record, clears exactly its own
    late-bind marks and closes its own reason (`close_window_reason`), each failure logged at ERROR and never raised
@@ -1063,7 +1087,8 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
 11. Incidents (0.2.8335; Sequence: Incident Lifecycle). In a dynamic Meld each failed check of this gate is recorded
    as its lineage's `spell_broken` incident, and the SpellbookValidationError the gate raises gains a first line
    naming it - "'<name>' (spell_id <id>) failed its structural check at this meld; incident inc-<n> is open for it
-   on Spellbook <id> (Conduit.list_incidents())." - with the report after it unchanged. The producers: P3, step 2's
+   on Spellbook <id> (devops_list_incidents in a Nexus capability or codegen room)." (it ended
+   "(Conduit.list_incidents())." until 0.2.8338) - with the report after it unchanged. The producers: P3, step 2's
    rerun pinning the spell invalid; P4, step 9's refresh pinning a dependency invalid, the melded consumer among the
    dependents; P5, a full check failing at resolution - step 3's target pass raising or leaving the verdict not
    valid, and the deferred lane's own pass. P3 and P4 are pinned to the lineage's owner Book, or to the reported
@@ -1088,8 +1113,8 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
      src/melder/aether/conduit/meld/meld.py:1381-1458 (P5 in the gate) and
      src/melder/aether/conduit/meld/meld.py:1170-1183 (P5 in the deferred lane)
    - src/melder/aether/conduit/meld/meld.py:1883-1931 (`_run_reported_target_pass`),
-     src/melder/aether/conduit/meld/meld.py:1981-2157 (`_report_broken_spell`, `_record_broken_spell`: the pin, the
-     dependents, the post-open check) and src/melder/aether/conduit/meld/meld.py:2207-2266
+     src/melder/aether/conduit/meld/meld.py:1981-2159 (`_report_broken_spell`, `_record_broken_spell`: the pin, the
+     dependents, the post-open check) and src/melder/aether/conduit/meld/meld.py:2209-2268
      (`_restates_broken_dependency`, `_recorded_diagnostics`)
 
 ### Sequence: Create Lesser Conduit
@@ -1284,10 +1309,11 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
    session's request id as `_notch_spell`'s required keyword `change_id`, refused before anything moves when it is
    not a non-empty str. Both of the promoted id's verdict marks stay (`gated` at the spell and the root level): the
    root-level reason is what the version's `validation_required` incident waits on, closed by its full check at its
-   next direct meld or through `Conduit.validate_pending()`. A recording failure is a note on the report step 8
-   raises, or an ERROR log line when there is none; a no-op notch and an aborted window record nothing. The notch's
-   transaction metadata also carries the caller's `change_reason` as its str value, the `why` of the notch's
-   change record (Sequence: Change Records).
+   next direct meld or through a Nexus codegen room's `devops_validate_pending` (`Conduit._validate_pending`; the
+   public `Conduit.validate_pending()` until 0.2.8338), which the incident's summary names. A recording failure is a
+   note on the report step 8 raises, or an ERROR log line when there is none; a no-op notch and an aborted window
+   record nothing. The notch's transaction metadata also carries the caller's `change_reason` as its str value, the
+   `why` of the notch's change record (Sequence: Change Records).
    EVIDENCE: src/melder/aether/spellbook/spellbook.py:4464-4552 (`_notch_spell`: `change_id` checked first, the
    marked set kept, the recording after the journal), src/melder/aether/spellbook/spellbook.py:5117-5175
    (`_record_notch_incident`), src/melder/aether/spellbook/spellbook.py:4732 and
@@ -1389,9 +1415,14 @@ records none, and conjure opens none in either mode: it still raises for a broke
    Book's, or with no Book every Book's, of every kind; then each `spell_broken` root resolved takes its unresolved
    dependents with it (`resolved_by` "root_resolved"). The first resolution is final; a new failure opens a new
    incident. A listener's error is logged at ERROR by the RiskManager, and the Book's flag was written before.
-4. Agents read incidents through `Conduit.list_incidents(status=None)`: detached, frozen `IncidentRecord` values of
-   the conduit's Book, open first, then acknowledged, suppressed and resolved, in opening order within each; a status
-   is a member of `IncidentStatus` or its str value. The labels acknowledge and suppress live on the internal
+4. Agents read incidents through a Nexus room's `devops_list_incidents(conduit_id, *, status=None, frame_name=None)`
+   (capability and codegen rooms; 0.2.8338, GitHub #380). The command enters its command action and, under the
+   command lock, requires the room's `RiftDevOpsSystem`, resolves the frame and the conduit through the room's lookup
+   and hands the conduit to `RiftDevOpsSystem.list_incidents`, which takes a status as None, a member of
+   `IncidentStatus` or its str value - refusing any other before the conduit is read - and returns the conduit's
+   `_list_incidents(member)`: detached, frozen `IncidentRecord` values of the conduit's Book, open first, then
+   acknowledged, suppressed and resolved, in opening order within each. From 0.2.8335 to 0.2.8337 the read was the
+   public `Conduit.list_incidents(status=None)`. The labels acknowledge and suppress live on the internal
    `Incident`, refuse a resolved incident and change no reason, verdict or flag. The latest 256 resolved incidents
    of a frame are kept (`IncidentManager.RESOLVED_RETENTION`); an unresolved one is never dropped. Meld never reads
    an incident, and the warm meld path writes nothing.
@@ -1400,14 +1431,14 @@ records none, and conjure opens none in either mode: it still raises for a broke
    #209 follow-up); a dependent opened while its lineage had an open reason stays open after its own reasons close,
    until its root resolves or its lineage leaves its Book; and a notched version with no Phase-5 root blueprint of
    its own, whose spell-level verdict a consumer's target pass stamped `valid`, never publishes again at a direct
-   meld the root-level verdict its notch gated, so its `validation_required` incident stays open until
-   `Conduit.validate_pending()` (Sequence: Validate Pending). The last is pinned by a test that writes the notch's
-   mark itself; that a real notch reaches it is UNKNOWN (Unknowns).
+   meld the root-level verdict its notch gated, so its `validation_required` incident stays open until a codegen
+   room's `devops_validate_pending` runs its full check (Sequence: Validate Pending). The last is pinned by a test
+   that writes the notch's mark itself; that a real notch reaches it is UNKNOWN (Unknowns).
    EVIDENCE:
    - src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:416-668
      (`open_broken_spell_incident`, `open_validation_required_incident`, `on_lineage_settled`),
-     src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:670-796 (`list_records`,
-     `root_cause_of`) and src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:798-1049
+     src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:670-797 (`list_records`,
+     `root_cause_of`) and src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:799-1050
      (open, convert, link, resolve and retention helpers)
    - src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident.py:495-575 (the labels refuse a resolved
      incident; `resolve` is final) and
@@ -1424,8 +1455,11 @@ records none, and conjure opens none in either mode: it still raises for a broke
      src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1173-1269
      (`dependents_of`, `_walk_dependents_locked`)
    - src/melder/aether/spellbook/spellbook.py:6953-7162 (the Spellbook's producers' protocol),
-     src/melder/aether/conduit/conduit.py:7479-7573 (P7) and src/melder/aether/conduit/conduit.py:7575-7673
-     (`list_incidents`)
+     src/melder/aether/conduit/conduit.py:7479-7573 (P7) and src/melder/aether/conduit/conduit.py:7575-7622
+     (`_list_incidents`)
+   - src/melder/nexus/rift/command_system/command_system.py:1294-1354 (`devops_list_incidents`),
+     src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:174-212 (`RiftDevOpsSystem.list_incidents`)
+     and src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:260-294 (`_incident_status_of`)
    - `tests/component/melder/aether/conduit/test_conduit_component_validate_pending.py`
      (`test_the_full_pass_clears_the_case_a_direct_meld_leaves_open`, the known limit)
 
@@ -1448,8 +1482,9 @@ the frame's ChangeControlManager.
    but the outcome and the index id, the writer included, is read before the disposal, so a root teardown that lands
    meanwhile cannot stop the record. A call refused before its target resolved writes none.
 3. No record: a refused admission (no session exists), a nested leave, a session that never ends, and the checks - a
-   meld, `validate_resolution()`, `validate_pending()` - which run no transaction. A late bind's post-commit compile
-   and window end run after their session ended and belong to its record.
+   meld, `validate_resolution()`, the owed checks a codegen room's `devops_validate_pending` runs
+   (`Conduit._validate_pending`) - which run no transaction. A late bind's post-commit compile and window end run
+   after their session ended and belong to its record.
 4. The ChangeControlManager keeps the last 256 records per frame (`CHANGE_RECORD_LIMIT`) in a deque under its own
    leaf lock, oldest dropped; `list_change_records()` returns them oldest first as a detached tuple. Records live in
    memory only; neither writer reads the frame's mode; meld never reads them. A record-write failure propagates -
@@ -1466,14 +1501,26 @@ the frame's ChangeControlManager.
    - src/melder/aether/conduit/conduit.py:6932-7039 (`cleanup_spell`'s record and `_record_cleanup_change`)
 
 ### Sequence: Validate Pending
-`Conduit.validate_pending(*, spell_ids=None)` (0.2.8335) runs, in one call, the full checks that notches and late
-binds left owed in the conduit's Book - after a batch of notches, or a group notch.
-1. `spell_ids` is None or a sequence of non-empty str, refused before anything is read (TypeError for a str, a
-   non-sequence or a non-str entry; ValueError for an empty one). An automatic frame returns `()` and reads nothing.
+`devops_validate_pending(conduit_id, *, spell_ids=None, frame_name=None)`, a command of the Nexus codegen room
+(0.2.8338, GitHub #380), runs in one call the full checks that notches and late binds left owed in one reachable
+conduit's Book - after a batch of notches, or a group notch. The check landed at 0.2.8335 as the public
+`Conduit.validate_pending(*, spell_ids=None)`; it is unchanged and stays on the conduit as the private
+`Conduit._validate_pending(spell_ids)`. The capability and static rooms do not list the command.
+1. The command enters its command action (the room's Rift gate ticket, its hooks, and a memory record on success
+   when room memory is on) and, under the command lock, requires the room's `RiftDevOpsSystem` (RuntimeError in a
+   room with none), resolves the frame - the room's default runtime frame when `frame_name` is omitted - and the
+   conduit through `_get_conduit_by_id_locked` (raw-runtime access, the frame's command enablement, the conduit's
+   command ACL: ValueError). It then releases the command lock, keeping its gate ticket, so the room's other commands
+   do not wait behind a batch, and hands the conduit to `RiftDevOpsSystem.validate_pending`. That refuses a bad
+   `spell_ids` before the conduit is touched (it takes None or a non-str sequence of non-empty str; TypeError for a str,
+   a non-sequence or a non-str entry, ValueError for an empty one, each naming
+   `devops_validate_pending(spell_ids=...)`) and calls `Conduit._validate_pending(spell_ids)`, which refuses a cleaned
+   conduit; an automatic frame returns `()` and reads nothing.
 2. The batch: the active version of each lineage with an unresolved `validation_required` incident pinned to the
-   conduit's Book, in `list_incidents()` order; a lineage that left the Book and a resolvable=False version are
-   skipped. `spell_ids` narrows it to the lineages whose active version the ids name; an id not active in the Book,
-   or with nothing pending, is neither checked nor returned.
+   conduit's Book, in the order `IncidentManager.list_records` returns them (open, then acknowledged and suppressed,
+   each in opening order); a lineage that left the Book and a resolvable=False version are skipped. `spell_ids`
+   narrows it to the lineages whose active version the ids name; an id not active in the Book, or with nothing
+   pending, is neither checked nor returned.
 3. Each check, one at a time, holds one ticket of the conduit's creation gate, as a meld does (it waits out a
    notch's frozen gate and is refused at a closed one): the meld gate (`Meld._ensure_lineage_resolvable`), the
    deferred lane when the spell is flagged `resolution_required`, then `Meld._run_full_target_pass` - the full
@@ -1485,9 +1532,13 @@ binds left owed in the conduit's Book - after a batch of notches, or a group not
    in place, keeping its change id), and the batch goes on; after it one SpellbookValidationError names every
    failed spell, its first line counts them, and each failure's own message is one note on it. Any other error
    propagates at once, after its ticket is released, leaving the rest pending. The call returns the passed spell
-   ids, runs no transaction and writes no change record.
-   EVIDENCE: src/melder/aether/conduit/conduit.py:7675-7865 (`validate_pending`, `_check_pending_spell_ids`,
-   `_pending_validation_targets`) and src/melder/aether/conduit/meld/meld.py:1933-1979 (`_run_full_target_pass`)
+   ids, runs no transaction and writes no change record. The batch error's first line is "devops_validate_pending:
+   <n> of <m> pending spells failed their full check; ..." (Failure Modes and Error Paths).
+   EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:1356-1422 (`devops_validate_pending`),
+   src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:214-257 (`validate_pending`),
+   src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:297-334 (`_check_pending_spell_ids`),
+   src/melder/aether/conduit/conduit.py:7624-7766 (`_validate_pending`, `_pending_validation_targets`) and
+   src/melder/aether/conduit/meld/meld.py:1933-1979 (`_run_full_target_pass`)
 
 ### Sequence: SpellSpace Usage
 1. `conduit.enter_spellspace()` takes a pooled space, clears its released flag and pushes it on the
@@ -1657,7 +1708,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   with one exception: an `impacted_by_dependency` incident whose own reasons close before its root resolves stays
   open with its Book's flag down, since "validated" passes dependents over and a dependent resolves with its root
   (Sequence: Incident Lifecycle, steps 3 and 5; `_settled_incidents_locked`,
-  src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:935-957); only melder opens and
+  src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:936-958); only melder opens and
   resolves them, and an agent's labels change no reason, verdict or flag; at most one
   unresolved `spell_broken`, `impacted_by_dependency` or `validation_required` incident per (Book, lineage); no
   incident opens in an automatic frame, and conjure still raises in both modes; meld never reads an incident or a
@@ -1665,11 +1716,12 @@ each entry in `src_components.md`; this list is the set that crosses components.
   producer may call it under a spell's window and lock and the RiskManager's announcement can never deadlock.
   EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:24-125 (the contract and
   threading), src/melder/aether/spellbook/spellbook.py:7092-7124 (`_settle_incident_if_nothing_left_to_check`) and
-  src/melder/aether/conduit/meld/meld.py:2121-2157 (the meld's pin, dependents filter and post-open check).
+  src/melder/aether/conduit/meld/meld.py:2123-2159 (the meld's pin, dependents filter and post-open check).
 - Every change that ends leaves exactly one change record, and a check leaves none (0.2.8335, GitHub #372; Sequence:
   Change Records): the TransactionMediator writes one at every root end, on every exit path, after the strategy's
-  `on_end`; `cleanup_spell` writes its own once its target resolved; a meld, `validate_resolution()` and
-  `validate_pending()` run no transaction and write none. The frame keeps the last 256.
+  `on_end`; `cleanup_spell` writes its own once its target resolved; a meld, `validate_resolution()` and the owed
+  checks of a codegen room's `devops_validate_pending` (`Conduit._validate_pending`; `validate_pending()` until
+  0.2.8338) run no transaction and write none. The frame keeps the last 256.
   EVIDENCE:
   src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py:1069-1137
   and `tests/integration/melder/aether/test_aether_integration_change_records.py`.
@@ -2379,6 +2431,42 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `CommandSystem.tool_definitions`, `src/melder/nexus/rift/command_system/command_catalog.py:CommandCatalog`,
   `src/melder/nexus/rift/codegen_system/codegen_system.py:CodegenSystem.execute_codegen_request` and
   `src/melder/nexus/rift/codegen_system/execution/codegen_executor.py:CodegenExecutor._locate_room_code_failure`.
+- A room's DevOps commands (0.2.8338, GitHub #380; patch devops_room_commands_2026_12_17). The base `CommandSystem`
+  carries `devops_list_incidents` and `devops_validate_pending` and two name groups,
+  `_DEVOPS_READ_COMMAND_METHOD_NAMES` (the read) and `_DEVOPS_COMMAND_METHOD_NAMES` (both). The capability room's list
+  adds the read, the codegen room's both, each right before `describe_commands` and `describe_command`, which stay
+  last; the static room's list and the base list add neither, and `run_command` refuses an unlisted one
+  (`command_not_supported`) as it refuses any unlisted name. Each capability and codegen room builds one
+  `RiftDevOpsSystem` for its Rift and room ids after its base initialization, attaches it to its command system
+  (`attach_devops_system`, which refuses None with TypeError) and cleans it before its base teardown cleans the
+  command system, which only drops its reference. The static room builds none, so either command called directly on
+  its command system raises RuntimeError "This room has no DevOps system: DevOps commands are served by capability
+  and codegen rooms." A command runs its command action - the Rift gate ticket first, the hooks, a memory record on
+  success when room memory is on - and, under the command lock, requires the DevOps system, resolves the frame and
+  resolves the conduit through `_get_conduit_by_id_locked` (raw-runtime access, the frame's command enablement, the
+  conduit's command ACL) before the DevOps system or the conduit is asked. `devops_list_incidents` reads under the
+  command lock; `devops_validate_pending` releases it before the checks run, its gate ticket still held, so another
+  command of the room can run meanwhile and a removal of the Rift waits for the batch; each check holds one
+  creation-gate ticket of the conduit, as before, and no lock is added. `RiftDevOpsSystem` checks no access: it holds
+  the argument contracts (`status` None, an `IncidentStatus` member or its str value; `spell_ids` None or a non-str
+  sequence of non-empty str), refuses a bad argument before the conduit is touched, in the command's words, and returns
+  what the conduit's `_list_incidents` or `_validate_pending` returns - detached `IncidentRecord` values, spell-id
+  tuples. Its own `RLock` guards only its idempotent cleanup, after which every method refuses. The annotations give
+  the tool schema: `status: Optional[Literal["open", "acknowledged", "resolved", "suppressed"]]` is an enum,
+  `spell_ids: Optional[List[str]]` an array of strings, and `conduit_id` the one required property.
+  EVIDENCE:
+  - `src/melder/nexus/rift/command_system/command_system.py:154-162` (the name groups), `:214-243` (`cleanup`),
+    `:269-320` (`attach_devops_system`, `_require_devops_system`), `:1294-1422` (`devops_list_incidents`,
+    `devops_validate_pending`)
+  - `src/melder/nexus/rift/command_system/capability_command_system.py:1674-1696`,
+    `src/melder/nexus/rift/command_system/codegen_command_system.py:2192-2218` and
+    `src/melder/nexus/rift/command_system/static_command_system.py:774-794` (the three lists)
+  - `src/melder/nexus/rift/rift_space/capability_rift_space.py:129-133`, `:135-154` and
+    `src/melder/nexus/rift/rift_space/codegen_rift_space.py:129-133`, `:171-188` (built, attached, cleaned)
+  - `src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:14-334` (`RiftDevOpsSystem`)
+  - `tests/unit/melder/aether/test_command_system_devops_commands.py`,
+    `tests/unit/melder/aether/test_rift_devops_system.py` and
+    `tests/component/melder/aether/test_rift_devops_commands_component.py`
 - A lender's notch moves its borrowers inside its frozen window (0.2.8275; the owner's design 2, undo on failure).
   `Conduit.notch_spell` passes the lineage roots of its ward links as `linked_root_conduit_ids`;
   `NotchTransactionStrategy.build_start_plan` adds them to the conduits it seals EXCLUSIVE and quiesces, so every
@@ -3556,7 +3644,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - `src/melder/nexus/rift/rift.py:79-125` (the class Threading), `:1436-1462` (`_entered_door`)
   - `src/melder/nexus/nexus.py:306-473` (`cleanup`, `_drain_rift_gates_before_cleanup`), `:1358-1530`
     (`remove_rift`, `_drain_rift_gate_for_removal`)
-  - `src/melder/nexus/rift/command_system/command_system.py:1437-1571` (`_entered_command_action`,
+  - `src/melder/nexus/rift/command_system/command_system.py:1647-1781` (`_entered_command_action`,
     `_begin_command_action`, `_finish_command_action`)
   - `src/melder/nexus/rift/frame_viewer/frame_viewer.py:6669-6716` (`_entered_view_action`)
   - `src/melder/nexus/rift/rift_space/workstation.py:763-793` (`_entered_door`)
@@ -3568,10 +3656,12 @@ each entry in `src_components.md`; this list is the set that crosses components.
   store and target under the lock, runs the cleanup methods without it, returns when the workstation was cleaned
   meanwhile, and clears the selection only while it still names the binding it cleaned; the three target commands
   (`get_target_attribute`, `get_target_method`, `execute_target_method`) keep the room's action-hook scope and their
-  `RiftGate` ticket but take no command lock; and `CodegenCommandSystem.execute_codegen` reads the attached engine
-  under the command lock and runs the request after releasing it. One workstation serves its room's agents, who
-  coordinate the shared target and names themselves; whether a target's methods are safe from several threads is
-  the target's business (the owner, 2026-11-08). A teardown marks, then cleans unlocked: `RiftSpace.cleanup` sets
+  `RiftGate` ticket but take no command lock; `CodegenCommandSystem.execute_codegen` reads the attached engine
+  under the command lock and runs the request after releasing it; and `devops_validate_pending` resolves its
+  conduit under the command lock and runs the owed checks after releasing it (0.2.8338, GitHub #380). One
+  workstation serves its room's agents, who coordinate the shared target and names themselves; whether a target's
+  methods are safe from several threads is the target's business (the owner, 2026-11-08). A teardown marks, then
+  cleans unlocked: `RiftSpace.cleanup` sets
   `_cleaned` under the room lock and cleans its children after releasing it; `Rift.cleanup` is `_mark_cleaned` (the
   Rift lock, once; the caller that marks owns the teardown) followed by `_clean_owned_state` with no Rift lock held:
   the room, the configuration snapshot, the gate, the metadata, the projection sets and the frame-link contracts,
@@ -3593,7 +3683,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
     `Workstation._bind`
   - `src/melder/nexus/rift/command_system/command_system.py:CommandSystem.get_target_attribute`,
     `CommandSystem.execute_target_method`
-  - `src/melder/nexus/rift/command_system/codegen_command_system.py:CodegenCommandSystem.execute_codegen`
+  - `src/melder/nexus/rift/command_system/codegen_command_system.py:CodegenCommandSystem.execute_codegen` and
+    `src/melder/nexus/rift/command_system/command_system.py:CommandSystem.devops_validate_pending`
   - `src/melder/nexus/rift/rift_space/rift_space.py:RiftSpace.cleanup`
   - `src/melder/nexus/rift/rift.py:Rift.cleanup`, `Rift._mark_cleaned_for_removal`, `Rift._clean_owned_state`,
     `Rift.create_frame_link`, `Rift._apply_projection_sets`
@@ -3626,19 +3717,21 @@ each entry in `src_components.md`; this list is the set that crosses components.
   raises SpellIdCollisionError and `ensure_bound` answers it found, and every other spell of the window stays bound.
   Remedy: fix the cause the report names (the spell's next meld checks it again), or `cleanup_spell` it and bind the
   corrected class. Since 0.2.8335 an untyped `end_transaction()` of the window raises it too, and in a dynamic frame
-  the spell's `spell_broken` incident is open, its change id the window's request id (`Conduit.list_incidents()`).
+  the spell's `spell_broken` incident is open, its change id the window's request id (a room's
+  `devops_list_incidents`; `Conduit.list_incidents()` until 0.2.8338).
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._compile_committed_late_binds` and
   `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_stays_bound.py`.
 - A failed check of the meld gate names its incident (0.2.8335, GitHub #372): in a dynamic frame the meld's
   SpellbookValidationError gains a first line before the report - "'<Name>' (spell_id <id>) failed its structural
-  check at this meld; incident inc-<n> is open for it on Spellbook <id> (Conduit.list_incidents())."; for a
-  dependency the catch-up refreshed, "Cannot meld '<Consumer>': its dependency '<Name>' (spell_id <id>) failed its
-  structural check; incident ..."; for a full check that failed at resolution, "'<Name>' (spell_id <id>) failed its
-  full check at this meld; incident ...". The incident's summary names the way out: fix the cause and meld again, and
-  after a fix that does not re-gate the spell (such as disposing one of two competing providers) run
-  `validate_resolution()`. Exception types are unchanged, and an automatic frame's errors carry no such line.
-  EVIDENCE: src/melder/aether/conduit/meld/meld.py:2159-2205 (`_broken_spell_texts`) and
-  src/melder/aether/conduit/meld/meld.py:1981-2063 (`_report_broken_spell`).
+  check at this meld; incident inc-<n> is open for it on Spellbook <id> (devops_list_incidents in a Nexus capability
+  or codegen room)." (it ended "(Conduit.list_incidents())." until 0.2.8338); for a dependency the catch-up
+  refreshed, "Cannot meld '<Consumer>': its dependency '<Name>' (spell_id <id>) failed its structural check; incident
+  ..."; for a full check that failed at resolution, "'<Name>' (spell_id <id>) failed its full check at this meld;
+  incident ...". The incident's summary names the way out: fix the cause and meld again, and after a fix that does
+  not re-gate the spell (such as disposing one of two competing providers) run `validate_resolution()`. Exception
+  types are unchanged, and an automatic frame's errors carry no such line.
+  EVIDENCE: src/melder/aether/conduit/meld/meld.py:2161-2207 (`_broken_spell_texts`) and
+  src/melder/aether/conduit/meld/meld.py:1981-2065 (`_report_broken_spell`).
 - An incident that cannot be recorded never replaces the producer's own error (0.2.8335, GitHub #372): the late bind,
   the notch, the meld gate and `validate_resolution()` add the note "The incident for '<Name>' (spell_id <id>) could
   not be recorded: <ErrorType>: <message>" to the error they raise, and raise it as before; a late bind or notch that
@@ -3648,11 +3741,12 @@ each entry in `src_components.md`; this list is the set that crosses components.
   "Lineage-settled listener <listener> failed for lineage <id> in Book <id> (<outcome>); the Book's validation flag is
   unaffected." - and the next listener runs.
   EVIDENCE: src/melder/aether/spellbook/spellbook.py:7126-7162 (`_report_incident_failure`),
-  src/melder/aether/conduit/meld/meld.py:2039-2054, src/melder/aether/conduit/conduit.py:7569-7573 and
+  src/melder/aether/conduit/meld/meld.py:2040-2055, src/melder/aether/conduit/conduit.py:7569-7573 and
   src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1393-1424 (`_announce`).
 - Verdict-recording and seeding errors propagate (0.2.8335, GitHub #372): an error a verdict publisher's RiskManager
   callback raises, or a cleaned registry or conduit state that Phase 6's recorder meets, now raises out of the check
-  that published it - conjure, `validate_resolution()`, the meld's target pass, `validate_pending()` - where until
+  that published it - conjure, `validate_resolution()`, the meld's target pass, the owed checks of
+  `devops_validate_pending` (`validate_pending()` until 0.2.8338) - where until
   0.2.8334 it was swallowed and the verdict silently lost; a bulk publish stops at the entry that raised. A seeding
   error in `RiskManager.register_conduit` removes the new bucket, writes the Book's flag True and propagates; the
   Spellbook's registration wrapper logs it at ERROR ("RiskManager registration failed: ...") and every meld of the
@@ -3668,15 +3762,35 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE:
   src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py:1130-1173
   and src/melder/aether/conduit/conduit.py:6976-7039.
-- `validate_pending()` raises once for the batch (0.2.8335, GitHub #372): after checking every pending spell it
-  raises SpellbookValidationError naming each that failed, its first line "validate_pending: <n> of <m> pending spells
-  failed their full check; each failure's own error is a note below, and Conduit.list_incidents() shows what melder
-  recorded for it.", each failure's message one note. Another error - MeldExecutionError for another thread's late
-  bind or a dirty root, RuntimeError for a cleaned object or a closed creation gate - propagates at once and leaves the
-  spells after it pending. `spell_ids` that is a str, not a sequence or holds a non-str raises TypeError, and an
-  empty id ValueError, before anything is read. `list_incidents(status=...)` refuses a str other than the four values
-  (ValueError naming them) and another type (TypeError) before anything is read.
-  EVIDENCE: src/melder/aether/conduit/conduit.py:7741-7818 and src/melder/aether/conduit/conduit.py:7660-7673.
+- `devops_validate_pending` raises once for the batch (0.2.8335 as `Conduit.validate_pending()`, GitHub #372; a
+  codegen room command since 0.2.8338, GitHub #380): after checking every pending spell it raises
+  SpellbookValidationError naming each that failed, its first line "devops_validate_pending: <n> of <m> pending spells
+  failed their full check; each failure's own error is a note below, and devops_list_incidents shows what melder
+  recorded for it.", each failure's message one note (until 0.2.8338 the line began "validate_pending:" and named
+  `Conduit.list_incidents()`). Another error - MeldExecutionError for another thread's late bind or a dirty root,
+  RuntimeError for a cleaned object or a closed creation gate - propagates at once and leaves the spells after it
+  pending. The argument refusals come from the room's `RiftDevOpsSystem`, before the conduit is touched, in the
+  command's words: `spell_ids` that is a str or not a sequence raises TypeError "devops_validate_pending(spell_ids=...)
+  takes None or a sequence of spell ids (a list or tuple of str); got <type>.", one holding a non-str TypeError
+  "... takes spell ids as str; got <type> (<value>).", and an empty id ValueError "... got an empty spell id; pass the
+  spell_id bind, bind_inactive or notch_spell named."; `devops_list_incidents(status=...)` refuses a str other than the
+  four values (ValueError naming them and the value) and another type (TypeError naming it). Until 0.2.8338 the same
+  refusals came from the Conduit methods, worded `validate_pending(spell_ids=...)` and `list_incidents(status=...)`.
+  EVIDENCE: src/melder/aether/conduit/conduit.py:7685-7719 (the batch and its error) and
+  src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:260-334 (`_incident_status_of`,
+  `_check_pending_spell_ids`).
+- A DevOps command its room does not serve, or a conduit outside the room's reach, is refused before the DevOps system
+  or the conduit is asked (0.2.8338, GitHub #380): either command called directly on the static room's command system
+  raises RuntimeError "This room has no DevOps system: DevOps commands are served by capability and codegen rooms.";
+  `run_command` answers a DevOps command the room does not list - `devops_validate_pending` in a capability room,
+  either in a static room - with its refusal payload (`accepted` False, `reason` `command_not_supported`); a conduit
+  id the frame's command ACL does not enable raises ValueError "Command access to conduit '<id>' is disabled in frame
+  '<frame>'.", a frame closed to commands ValueError "Command access is disabled for frame '<frame>'.", and an id not
+  live in the frame ValueError "Conduit id '<id>' was not found in frame '<frame>'."; a cleaned DevOps system raises
+  RuntimeError "RiftDevOpsSystem has already been cleaned. ".
+  EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:301-376 (`_require_devops_system`,
+  `_get_conduit_by_id_locked`), src/melder/nexus/rift/command_system/command_system.py:1928-1980 (the frame and
+  conduit ACL checks) and `tests/unit/melder/aether/test_command_system_devops_commands.py`.
 - A Book that binds an object another Book of its uniqueness scope already holds - in the same frame, or in any frame
   under process-wide unique spell ids - is refused at that bind, conjured or not (0.2.8327): `bind` and
   `bind_inactive` raise `SpellIdCollisionError` (a RuntimeError carrying `spell_id`) "Spell ID collision detected:
@@ -4845,7 +4959,7 @@ Spellbook and binding:
   start_line: 1
   end_line: 10509
   loc: 10509
-  verified_at: 2026-12-16T17:38:12Z
+  verified_at: 2026-12-17T13:28:08Z
   note: Spellbook core and conjure pipeline.
 - path: `src/melder/aether/spellbook/bind_window.py`
   start_line: 1
@@ -5399,16 +5513,22 @@ Aetheric mediator plane (WIRED - FRAME_CREATE LIVE, held by Aether):
   note: static room type.
 - path: `src/melder/nexus/rift/rift_space/codegen_rift_space.py`
   start_line: 1
-  end_line: 176
-  loc: 176
-  verified_at: 2026-10-24T22:31:53Z
-  note: codegen room type.
+  end_line: 189
+  loc: 189
+  verified_at: 2026-12-17T13:28:08Z
+  note: codegen room type; owns its CodegenSystem and, since 0.2.8338, its RiftDevOpsSystem.
 - path: `src/melder/nexus/rift/rift_space/capability_rift_space.py`
   start_line: 1
-  end_line: 148
-  loc: 148
-  verified_at: 2026-10-24T22:31:53Z
-  note: broad manual non-codegen room type.
+  end_line: 182
+  loc: 182
+  verified_at: 2026-12-17T13:28:08Z
+  note: broad manual non-codegen room type; owns its RiftDevOpsSystem since 0.2.8338.
+- path: `src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py`
+  start_line: 1
+  end_line: 334
+  loc: 334
+  verified_at: 2026-12-17T13:28:08Z
+  note: the room-owned DevOps system behind the DevOps commands (0.2.8338, GitHub #380).
 - path: `src/melder/nexus/rift/rift_space/workstation.py`
   start_line: 1
   end_line: 1134
@@ -5429,10 +5549,10 @@ Aetheric mediator plane (WIRED - FRAME_CREATE LIVE, held by Aether):
   note: immutable room-memory record object.
 - path: `src/melder/nexus/rift/command_system/command_system.py`
   start_line: 1
-  end_line: 2115
-  loc: 2115
-  verified_at: 2026-12-11T12:26:29Z
-  note: shared room-local command surface.
+  end_line: 2325
+  loc: 2325
+  verified_at: 2026-12-17T13:28:08Z
+  note: shared room-local command surface; the two DevOps commands since 0.2.8338.
 - path: `src/melder/nexus/rift/command_system/static_command_system.py`
   start_line: 1
   end_line: 810
@@ -5441,15 +5561,15 @@ Aetheric mediator plane (WIRED - FRAME_CREATE LIVE, held by Aether):
   note: static command posture.
 - path: `src/melder/nexus/rift/command_system/capability_command_system.py`
   start_line: 1
-  end_line: 1710
-  loc: 1710
-  verified_at: 2026-12-11T12:26:29Z
+  end_line: 1712
+  loc: 1712
+  verified_at: 2026-12-17T13:28:08Z
   note: capability command posture.
 - path: `src/melder/nexus/rift/command_system/codegen_command_system.py`
   start_line: 1
-  end_line: 2238
-  loc: 2238
-  verified_at: 2026-12-11T12:26:29Z
+  end_line: 2243
+  loc: 2243
+  verified_at: 2026-12-17T13:28:08Z
   note: codegen command posture.
 - path: `src/melder/nexus/acl/builder/frame_acl_builder.py`
   start_line: 1
@@ -5580,9 +5700,9 @@ Conduit runtime:
 
 - path: `src/melder/aether/conduit/conduit.py`
   start_line: 1
-  end_line: 9067
-  loc: 9067
-  verified_at: 2026-12-15T22:47:30Z
+  end_line: 8968
+  loc: 8968
+  verified_at: 2026-12-17T13:28:08Z
   note: conduit lifecycle and meld facade.
 - path: `src/melder/aether/conduit/conduit_pool.py`
   start_line: 1
@@ -5646,9 +5766,9 @@ Resolution and creations:
   note: one leased managed object and its pool.
 - path: `src/melder/aether/conduit/meld/meld.py`
   start_line: 1
-  end_line: 3225
-  loc: 3225
-  verified_at: 2026-12-15T22:47:30Z
+  end_line: 3227
+  loc: 3227
+  verified_at: 2026-12-17T13:28:08Z
   note: meld orchestration.
 - path: `src/melder/aether/conduit/meld/creation_context/creation_context.py`
   start_line: 1
@@ -5751,27 +5871,27 @@ Control plane:
   note: risk gating - open reasons per conduit, the Book flag written under its lock, the lineage-settled announcement.
 - path: `src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py`
   start_line: 1
-  end_line: 1171
-  loc: 1171
-  verified_at: 2026-12-15T22:47:30Z
+  end_line: 1172
+  loc: 1172
+  verified_at: 2026-12-17T13:28:08Z
   note: the frame's incidents - keyed open, refresh and conversion, resolution on the RiskManager's announcement.
 - path: `src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident.py`
   start_line: 1
   end_line: 851
   loc: 851
-  verified_at: 2026-12-15T22:47:30Z
+  verified_at: 2026-12-17T13:28:08Z
   note: one live incident; labels refuse a resolved one.
 - path: `src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_record.py`
   start_line: 1
   end_line: 198
   loc: 198
-  verified_at: 2026-12-15T22:47:30Z
+  verified_at: 2026-12-17T13:28:08Z
   note: the detached, value-only incident record agents receive (0.2.8335).
 - path: `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_record/change_record.py`
   start_line: 1
   end_line: 121
   loc: 121
-  verified_at: 2026-12-15T22:47:30Z
+  verified_at: 2026-12-17T13:28:08Z
   note: the frozen record of one change that ended (0.2.8335).
 - path: `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py`
   start_line: 1
@@ -5929,8 +6049,9 @@ flowchart LR
 
 ### Incident Lifecycle Diagram
 The 0.2.8335 incident path (Sequence: Incident Lifecycle). Producers open; only the RiskManager's announcement
-resolves; agents read records. Dashed: the post-open check, which hands the IncidentManager an announcement the
-producer's open may have missed.
+resolves; agents read records through a Nexus room's `devops_list_incidents` and run owed checks through a codegen
+room's `devops_validate_pending` (0.2.8338). Dashed: the post-open check, which hands the IncidentManager an
+announcement the producer's open may have missed.
 ```text
 producer (late bind | notch | meld gate | validate_resolution | transfer)
    | 1. Book pin, dependents (dependents_of, kept with an open reason), root cause
@@ -5939,9 +6060,10 @@ IncidentManager.open_broken_spell_incident / open_validation_required_incident /
    |                                   (leaf lock; one keyed incident per (Book, lineage))
    +.. 3. lineage_has_open_reason(Book, lineage)? no -> on_lineage_settled(Book, lineage, "validated")
    v
-open / acknowledged / suppressed  --- agents: Conduit.list_incidents() -> IncidentRecord (detached)
-   |
-   | check passes -> verdict published -> RiskManager reason closes -> flag written under its lock
+open / acknowledged / suppressed  --- agents: a room's devops_list_incidents -> Conduit._list_incidents
+   |                                          -> IncidentRecord (detached)
+   | check passes (a meld, or a codegen room's devops_validate_pending -> Conduit._validate_pending)
+   |   -> verdict published -> RiskManager reason closes -> flag written under its lock
    v
 RiskManager._announce (lock released) -> IncidentManager.on_lineage_settled
    | "validated": the Book's incidents of the lineage, dependents excepted
@@ -5957,8 +6079,9 @@ flowchart TD
   P -->|pin, dependents, root cause| O
   O -.->|post-open check: no open reason| S[IncidentManager.on_lineage_settled]
   O --> U[Unresolved incident]
-  U -->|list_incidents| R[IncidentRecord, detached]
-  C[Check passes: verdict published] --> K[RiskManager: reason closes, flag written under its lock]
+  U -->|room command devops_list_incidents| R[IncidentRecord, detached]
+  C[Check passes - a meld or devops_validate_pending: verdict published]
+  C --> K[RiskManager: reason closes, flag written under its lock]
   K -->|announce with lock released| S
   S --> D[Resolved: validated, removed or root_resolved]
 ```
@@ -6396,6 +6519,7 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/nexus/rift/rift_space/static_rift_space.py`
 - `src/melder/nexus/rift/rift_space/codegen_rift_space.py`
 - `src/melder/nexus/rift/rift_space/capability_rift_space.py`
+- `src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py` (0.2.8338)
 - `src/melder/nexus/rift/rift_space/workstation.py`
 - `src/melder/nexus/rift/command_system/command_system.py`
 - `src/melder/nexus/rift/command_system/static_command_system.py`
@@ -6454,7 +6578,7 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/utilities/ai_native_support_tools/protocol_crafter.py`
 
 ## Context / Handoff Summary
-This document states Melder's architecture as of 0.2.8337. Its change history was removed on 2026-12-11 (GitHub
+This document states Melder's architecture as of 0.2.8338. Its change history was removed on 2026-12-11 (GitHub
 #368): the per-change handoff log, the fixed-defect and breaking-change accounts, superseded and corrected notes and
 the "until 0.2.xxxx" narratives. Git keeps them - commit a8a33d17a holds this document before that trim, and commit
 9f240166f before the trim of 2026-10-24 - and the release notes under `release_docs/` record each release's changes.
@@ -6463,8 +6587,19 @@ describes (GitHub #370); the numeric `path:line` citations were remeasured on 0.
 those into the four files C10 of #209 changed, on 0.2.8331's, those into the two C11 of #209 changed, on
 0.2.8332's, those into the two C9 of #209 changed, on 0.2.8333's, those into the four C15 of #209 changed, on
 0.2.8334's, those into the sixteen source files GitHub #372 changed (incidents and change records), on 0.2.8335's,
-those into the two C13 and C14 of #209 changed, on 0.2.8336's, and those into the two C4 and C7 of #209 changed, on
-0.2.8337's (the inline "remeasured" notes keep the date each citation was last measured by hand).
+those into the two C13 and C14 of #209 changed, on 0.2.8336's, those into the two C4 and C7 of #209 changed, on
+0.2.8337's, and those into the twelve source files GitHub #380 changed (the DevOps room commands), on 0.2.8338's
+(the inline "remeasured" notes keep the date each citation was last measured by hand).
+
+0.2.8338 (GitHub #380, 2026-12-17; patch devops_room_commands_2026_12_17) moved the agent's side of incidents from
+Conduit into the Nexus rooms: `devops_list_incidents` (capability and codegen rooms) and `devops_validate_pending`
+(codegen room) are room commands served by each room's new `RiftDevOpsSystem`, and `Conduit.list_incidents` and
+`Conduit.validate_pending` (0.2.8335, never released) became the private `_list_incidents` and `_validate_pending`.
+The sections that named the two Conduit methods now describe the commands: System Boundary and External
+Interfaces, the Glossary, the Architecture Summary, Sequences: Incident Lifecycle (steps 4-5), Validate Pending and
+Change Records, the gate's, the late bind's and the notch's incident texts, the change-record and room-sharing
+invariants and a new room DevOps commands invariant, the Failure Modes (the batch error and a new room refusals
+entry), the Incident Lifecycle Diagram and the C1 Code Map, which gains `rift_devops_system.py`.
 
 Still unknown: see Unknowns. Known, not fixed: see Failure Modes - a parked grant in a contract listing, and Rift
 and room concurrency (GitHub #274, #284 and #285) - and the LIVE != FRESH watcher gaps named in the HIDDEN_PROVIDER
@@ -6507,8 +6642,9 @@ DECISIONS IN FORCE; the section named carries each one:
   the version it makes active, fresh, unless `notch_spell(validate=False)` leaves the check to the version's first
   meld, and a notch's commit compiles nothing (Operational Invariants, the notch entry; Data Flows and Sequences,
   steps 6-8 of the SpellIndex mutation entry; 2026-12-13 and 2026-12-14, C15 of GitHub #209, 0.2.8334).
-- Melder opens and resolves the incidents of a dynamic frame itself and agents read them
-  (`Conduit.list_incidents`) and run the owed full checks of a batch (`Conduit.validate_pending`); a Book's flag is
+- Melder opens and resolves the incidents of a dynamic frame itself and agents read them and run the owed full
+  checks of a batch - through the Nexus room commands `devops_list_incidents` and `devops_validate_pending` since
+  0.2.8338, through `Conduit.list_incidents` and `Conduit.validate_pending` at 0.2.8335-0.2.8337; a Book's flag is
   off only when it has no open incident and nothing waiting for a check, and it stays one Book-wide router, with no
   per-spell fast path while it is up (Sequence: Incident Lifecycle; Operational Invariants, the flag and incident
   entries; the owner's decisions of 2026-12-15, GitHub #372, 0.2.8335).
@@ -6525,4 +6661,13 @@ DECISIONS IN FORCE; the section named carries each one:
 - Revalidation is lazy and keeps no worklist: a mark gates the lineage's own state, which the meld reads, and agents
   read incidents; the dirty-index set every mark also wrote, which nothing read, is removed (the owner's decision of
   2026-12-16, C4 of GitHub #209, 0.2.8337).
+- Agents reach DevOps through room commands, the flat verbs a harness hands them as tools, and Conduit offers none:
+  the codegen room serves `devops_list_incidents` and `devops_validate_pending`, the capability room - whose commands
+  change links and clusters and whose `meld` can meet an incident, but none of whose commands notches or binds -
+  serves the read only, and the static room serves neither. Each capability and codegen room owns one
+  `RiftDevOpsSystem`, the home of what DevOps offers agents there; the incident read and the owed check stay on
+  Conduit as private methods, beside its Meld and creation gate. Host code outside a room keeps no batch check - a
+  meld still runs a version's owed check - and whether it gets one again is not decided; nor is the conduit split by
+  `SystemState` (backlog story #381) (Operational Invariants, the room DevOps commands entry; the owner's decisions
+  of 2026-12-16 and 2026-12-17, GitHub #380, 0.2.8338).
 """

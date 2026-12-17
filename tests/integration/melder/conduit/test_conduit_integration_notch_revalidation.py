@@ -664,7 +664,8 @@ def test_c4_a_class_annotation_of_a_framed_index_is_refused_until_a_notch_to_ano
                     f"'PClass' (spell_id {pclass_id}) failed its structural check at this meld; incident inc-"
                 ), incident_line
                 assert incident_line.endswith(
-                    f" is open for it on Spellbook {book._id} (Conduit.list_incidents())."
+                    f" is open for it on Spellbook {book._id} "
+                    "(devops_list_incidents in a Nexus capability or codegen room)."
                 ), incident_line
             assert message == report
 

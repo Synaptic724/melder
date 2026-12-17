@@ -1678,8 +1678,9 @@ class CapabilityCommandSystem(CommandSystem):
 
         Contract:
             - The shared command names, then the capability-owned method names,
-              then the two help commands `describe_commands` and
-              `describe_command` (GitHub #339), in stable presentation order.
+              then the DevOps read `devops_list_incidents` (GitHub #380), then
+              the two help commands `describe_commands` and `describe_command`
+              (GitHub #339), in stable presentation order.
             - The single source of truth for this room's list:
               `list_supported_command_methods()` returns it inside its gate and
               `run_command` dispatches only these names.
@@ -1690,6 +1691,7 @@ class CapabilityCommandSystem(CommandSystem):
         return (
             self._SHARED_COMMAND_METHOD_NAMES
             + self._CAPABILITY_COMMAND_METHOD_NAMES
+            + self._DEVOPS_READ_COMMAND_METHOD_NAMES
             + self._HELP_COMMAND_METHOD_NAMES
         )
 
@@ -1699,8 +1701,8 @@ class CapabilityCommandSystem(CommandSystem):
 
         Returns:
             Tuple[str, ...]: Shared command names plus capability-owned method
-            names, then the two help commands, in stable presentation order
-            (`_list_supported_command_methods_tuple()`).
+            names, then `devops_list_incidents`, then the two help commands, in
+            stable presentation order (`_list_supported_command_methods_tuple()`).
         """
         self.check_cleaned()
         with self._entered_command_action(

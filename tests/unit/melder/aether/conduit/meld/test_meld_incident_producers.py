@@ -395,7 +395,10 @@ def _incident_line(incident_id: str, spellbook_id: str) -> str:
     Returns:
         str: The tail every preface ends with.
     """
-    return f"incident {incident_id} is open for it on Spellbook {spellbook_id} (Conduit.list_incidents())."
+    return (
+        f"incident {incident_id} is open for it on Spellbook {spellbook_id} "
+        "(devops_list_incidents in a Nexus capability or codegen room)."
+    )
 
 
 def _notes(error: BaseException) -> List[str]:
@@ -917,7 +920,7 @@ def test_u25_the_deferred_lanes_verdict_left_not_valid_is_reported() -> None:
 
 def test_the_full_target_pass_runs_whatever_the_verdict_reads_and_changes_no_flag() -> None:
     """
-    `_run_full_target_pass` (for `Conduit.validate_pending`) runs the target pass even over a valid verdict - the
+    `_run_full_target_pass` (for `Conduit._validate_pending`) runs the target pass even over a valid verdict - the
     narrow case a meld cannot clear - and changes neither deferred-lane flag.
     """
     state = _ResolutionStateDouble(verdict=SpellValidity.valid)

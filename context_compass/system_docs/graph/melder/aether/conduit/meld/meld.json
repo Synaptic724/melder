@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/meld/meld.py",
- "source_sha256": "1c913a6a4d32bdc5315a028037bea7101314254b428389ccf05fc6c89881537a",
+ "source_sha256": "05151894b620563086d5e61a3fc6936da5927a1f4446e4b694f5a52d9ef6154f",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.meld.meld": {
@@ -53,7 +53,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "e695786869484956b86f196f3c7c89d65fb4140d48d2acce95992bc61f126ad2",
+   "span_sha256": "a08a2eaf13231173d81dbca93ff76cbc3ddb76a9f153d7a2f22be1fb51d69527",
    "role": "Resolution runtime orchestrator.",
    "responsibilities": [
     "resolves target spells",
@@ -75,8 +75,8 @@
     "refuses a meld on another thread that reaches a spell an open late bind marked (_refuse_open_late_bind, one lock-free read of SpellSystemStates.late_bind_thread_ids): at both gate entries, per catch-up dependency, and per planned dependency when a compile follows the structural branch (_refuse_planned_late_binds); the binding thread passes, and the caller retries (#330, 0.2.8316)",
     "checks a meld that names its target by spell_index_id for the three doors that take it (_check_spell_index_id_call: another selector is a ValueError, a non-str id a TypeError) (#346, 0.2.8317)",
     "names a parked version's SpellIndex and the meld that reaches the index's active version when a spell_id meld misses a version its Book can see parked, own or borrowed (_missing_spell_id_error, built on the miss only, lock-free) (#346, 0.2.8317)",
-    "records the gate's failed checks in a dynamic frame as spell_broken incidents - P3 its own structural rerun, P4 a stale dependency's refresh (the melded consumer among the dependents), P5 a full check failing at resolution in the gate, the deferred lane or a validate_pending pass, pinned to this Meld's Book - and raises the same error with a first line naming the incident; records nothing for an automatic Meld or a P5 failure that only restates a broken dependency, and turns a recording failure into a note (_report_broken_spell, _record_broken_spell, _run_reported_target_pass; 0.2.8335)",
-    "runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit.validate_pending (_run_full_target_pass, 0.2.8335)"
+    "records the gate's failed checks in a dynamic frame as spell_broken incidents - P3 its own structural rerun, P4 a stale dependency's refresh (the melded consumer among the dependents), P5 a full check failing at resolution in the gate, the deferred lane or a Conduit._validate_pending pass, pinned to this Meld's Book - and raises the same error with a first line naming the incident and, since 0.2.8338, devops_list_incidents in a Nexus capability or codegen room; records nothing for an automatic Meld or a P5 failure that only restates a broken dependency, and turns a recording failure into a note (_report_broken_spell, _record_broken_spell, _run_reported_target_pass; 0.2.8335)",
+    "runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit._validate_pending, the check behind a codegen room's devops_validate_pending since 0.2.8338 (_run_full_target_pass, 0.2.8335)"
    ],
    "owns_state": [
     "_input_resolution_cache",

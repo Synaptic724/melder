@@ -18,8 +18,8 @@ class IncidentRecord:
     Purpose:
         Give agents a snapshot of an incident they can keep, compare and pass around without holding the live
         `Incident` the IncidentManager owns. Melder opens and resolves incidents; agents read them through records
-        (`Conduit.list_incidents`), so a record carries every field an agent needs to understand one problem: what
-        broke, where, what surfaced it, how often it was seen, and how and when it ended.
+        (a Nexus room's `devops_list_incidents`), so a record carries every field an agent needs to understand one
+        problem: what broke, where, what surfaced it, how often it was seen, and how and when it ended.
 
     Contract:
         - Frozen and slotted: assigning a field raises `dataclasses.FrozenInstanceError`.
@@ -74,7 +74,7 @@ class IncidentRecord:
     AGENT_ACCESS: public
 
     AGENT_PURPOSE:
-        access: public. A read-only snapshot of one incident from Conduit.list_incidents(): read
+        access: public. A read-only snapshot of one incident from a room's devops_list_incidents: read
         kind, status and summary for what is wrong, root_cause_code/root_cause_details for why,
         change_id or found_by for what surfaced it, and root_incident_id to find the spell a
         dependent waits on. Melder opens and resolves incidents; fixing the spell is how one ends.

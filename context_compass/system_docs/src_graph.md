@@ -228,7 +228,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `240482c3ffd9424854b305b7f22b3bfeb7d276f60627f47f37297fc71000611a`
+- source_sha256: `d80d20013a7184b6e368b07fc2ae2852f9390b51ff2866dff447f8ea982c4f97`
 - nodes: 1
 
 ### Nodes
@@ -317,7 +317,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `0ed35517b2075dbf00db17e248c77ce5a29ce5711dce67f8dc5f11d7c690bbe5`
+- source_sha256: `473d31efd03c59d4713bf8c2098a02df57263c516f7e16ba6f0c7a75cd4ac17a`
 - nodes: 1
 
 ### Nodes
@@ -396,7 +396,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `febf20894f700d857c71c42a3a28e59c3490a42cc2ee9e11b31f13dd21f3dbaf`
+- source_sha256: `3e26d56cfd9efa974d8b104e9e3f18a45df4a4d2c6a079220ac9bbbbab3f36ad`
 - nodes: 1
 
 ### Nodes
@@ -474,7 +474,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `5aebebd74e9d8f021ae32f76af5f0daffbce557d07ce923a0d88fbb91361e7b8`
+- source_sha256: `f71952219d7c557c94b9d939c882be0863749b332bcb7776c1aae09582f47c86`
 - nodes: 1
 
 ### Nodes
@@ -491,7 +491,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `4e938caccf9ba7070564c9b29ea4c94ed356ba7c098eea23ea8e085cd6e11bcb`
+- source_sha256: `75e92299dd9edd400fda607520589552ec605e73a115dcbe77b4430ad23cdaeb`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `16caa55c098098a820ca401b68cdaf2d8f9a753a74d55e3311ffa1e6866ad6ed`
+- source_sha256: `6151df4cc2326b0e015f29dea8a236e64de15e19ad53cca5faf09e65bb6c1c09`
 - nodes: 1
 
 ### Nodes
@@ -528,7 +528,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `2ba4eec191eb988e033eeb60224770e4731f33729d5be1f2494e65641d28dd12`
+- source_sha256: `7e6866c476256cb0b48f79bda0e59b447f9897b4644fa3ffca4879a777efe9ba`
 - nodes: 1
 
 ### Nodes
@@ -545,7 +545,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `08a5579c39fedeb39d90da6e368e862377fb1b116fb591ea0deba645a96ee84b`
+- source_sha256: `61db4f35dba990f5583bfa474d14e995716f6c7a031208a3cd0a3daada248c73`
 - nodes: 1
 
 ### Nodes
@@ -562,7 +562,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `c27b5baed580675d0d84777b3d5ba26aebcfd71795c1a3f988e7b680d88995fa`
+- source_sha256: `a551af18af9e6798a2f1dbce7b3542015dd4773a408119b779de1b8d108ee6de`
 - nodes: 1
 
 ### Nodes
@@ -1126,7 +1126,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_record/change_record.py
 
-- source_sha256: `2526f04eb04f7f308bb0e8b35b9183cb0ae1405c4ca237c4a463100eacab929f`
+- source_sha256: `3ec0323742874e968112a2143909f27bbc3fdef2592f353bbb1b7d03ecc14fd2`
 - nodes: 2
 
 ### Nodes
@@ -2626,7 +2626,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident.py
 
-- source_sha256: `f07a4b492976bb21c14d11148cfc166249b4ddd3a72d44c4ad4ee2549fb90f45`
+- source_sha256: `ea9f8a77e9b5a4f63eb84a029c2b1290f45de8bad1c25a81a6319c331b2fa17e`
 - nodes: 2
 
 ### Nodes
@@ -2679,7 +2679,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py
 
-- source_sha256: `20194f6f8361bbfb14042894722564b41f8ff2e040d4fef1981596ebf7f08b05`
+- source_sha256: `acbda9b197f08352ffb85c649826fe12d68f9f194d57bab8dea5a5e60baae711`
 - nodes: 2
 
 ### Nodes
@@ -2733,7 +2733,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_record.py
 
-- source_sha256: `657e32f12107f4e02a33af4869bd3499acfed05c6762e855897fd06eba3581d7`
+- source_sha256: `71f352b1a5f2970999e7837a7a14b740099f3d5e7a05e3e7164e51c20f9b57b4`
 - nodes: 2
 
 ### Nodes
@@ -4610,7 +4610,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `0847ee2c166f77853afa976ae6a81943266aa364aaa8190af84763db28c0cbba`
+- source_sha256: `d9b0e2ac2545883d42a80b474f0213969845b6ee847882b523be04acfa11637c`
 - nodes: 2
 
 ### Nodes
@@ -4673,11 +4673,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - facades ensure_bound with bind's refusals (a cleaned conduit, a conduit that is not normal, a posture that refuses binding) and answers check_if_bound from any live conduit, a lesser included, through its Spellbook (#358, 0.2.8325)
   - closes every creation gate it owns before a root's teardown tears anything down - its own, its lessers' and its Book's indexes' (_close_gates_for_teardown -> CreationGateController.close_for_teardown): a meld that arrives afterwards at a lesser, or through a borrower at one of the indexes, is refused, and the melds already inside get up to one second (_TEARDOWN_DRAIN_SECONDS); gates still held are logged at WARNING and the teardown goes on (C10 of #209, 0.2.8331)
   - names the version cleanup_spell retires by spell or by spell_id, exactly one, after its posture refusals and before anything else: _resolve_spell_to_move runs the index moves' _check_spell_argument (ValueError for both or neither, TypeError for a non-str spell_id or a str given as spell) and resolves a spell_id through _owned_spell_by_id to the version its Book owns, active or parked, refusing one it does not own; a refused argument changes nothing, and the target conduit's cleanup_spell(spell_id=...) is the repair a failed transfer's incident names for a parked version left there (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)
-  - lists the incidents pinned to its Book as detached records, open first, taking a status member or its str value (list_incidents), and runs the owed full checks of its Book's pending validation_required incidents in one call, one creation-gate ticket per check, raising one SpellbookValidationError after the batch (validate_pending); records incidents for the broken spells validate_resolution()'s structural run finds in a dynamic frame and re-raises the same error (_record_broken_spells) (0.2.8335)
+  - keeps the incident read and the owed check beside its Meld and creation gate as private methods a Nexus room's RiftDevOpsSystem calls (GitHub #380, 0.2.8338; the public list_incidents and validate_pending from 0.2.8335): _list_incidents(status) lists the incidents pinned to its Book as detached records, open first, status already a member or None, and _validate_pending(spell_ids) runs the owed full checks of its Book's pending validation_required incidents in one call, one creation-gate ticket per check, raising one SpellbookValidationError after the batch whose first line names devops_validate_pending; records incidents for the broken spells validate_resolution()'s structural run finds in a dynamic frame and re-raises the same error (_record_broken_spells) (0.2.8335)
   - routes an untyped end_transaction whose innermost session is its Book's bind session to the Book's bind end; passes the NOTCH request id to Spellbook._notch_spell as change_id and the notch's change_reason into its transaction metadata; writes cleanup_spell's own ChangeRecord (op- id, committed or failed) once the disposal was reached, reading the writer and the identity before the disposal (0.2.8335)
 - owns_state: `_meld`, `_creations`, `_conduit_ward`, `_creation_gate`, `_spellspace_stack`, `_spellspace_pool`, `_conduit_pool`, `_transaction_identity`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `add_bind_hooks`, `add_index_to_contract`, `add_spell_to_contract`, `add_spell_to_contract_with_dependencies`, `add_spells_to_contract`, `add_to_spell_index`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `check_spell_id`, `cleanup` (+71 more)
+- public methods: `add_bind_hooks`, `add_index_to_contract`, `add_spell_to_contract`, `add_spell_to_contract_with_dependencies`, `add_spells_to_contract`, `add_to_spell_index`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `check_spell_id`, `cleanup` (+69 more)
 
 ### Edges out
 
@@ -5990,7 +5990,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/meld.py
 
-- source_sha256: `1c913a6a4d32bdc5315a028037bea7101314254b428389ccf05fc6c89881537a`
+- source_sha256: `05151894b620563086d5e61a3fc6936da5927a1f4446e4b694f5a52d9ef6154f`
 - nodes: 2
 
 ### Nodes
@@ -6035,8 +6035,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - refuses a meld on another thread that reaches a spell an open late bind marked (_refuse_open_late_bind, one lock-free read of SpellSystemStates.late_bind_thread_ids): at both gate entries, per catch-up dependency, and per planned dependency when a compile follows the structural branch (_refuse_planned_late_binds); the binding thread passes, and the caller retries (#330, 0.2.8316)
   - checks a meld that names its target by spell_index_id for the three doors that take it (_check_spell_index_id_call: another selector is a ValueError, a non-str id a TypeError) (#346, 0.2.8317)
   - names a parked version's SpellIndex and the meld that reaches the index's active version when a spell_id meld misses a version its Book can see parked, own or borrowed (_missing_spell_id_error, built on the miss only, lock-free) (#346, 0.2.8317)
-  - records the gate's failed checks in a dynamic frame as spell_broken incidents - P3 its own structural rerun, P4 a stale dependency's refresh (the melded consumer among the dependents), P5 a full check failing at resolution in the gate, the deferred lane or a validate_pending pass, pinned to this Meld's Book - and raises the same error with a first line naming the incident; records nothing for an automatic Meld or a P5 failure that only restates a broken dependency, and turns a recording failure into a note (_report_broken_spell, _record_broken_spell, _run_reported_target_pass; 0.2.8335)
-  - runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit.validate_pending (_run_full_target_pass, 0.2.8335)
+  - records the gate's failed checks in a dynamic frame as spell_broken incidents - P3 its own structural rerun, P4 a stale dependency's refresh (the melded consumer among the dependents), P5 a full check failing at resolution in the gate, the deferred lane or a Conduit._validate_pending pass, pinned to this Meld's Book - and raises the same error with a first line naming the incident and, since 0.2.8338, devops_list_incidents in a Nexus capability or codegen room; records nothing for an automatic Meld or a P5 failure that only restates a broken dependency, and turns a recording failure into a note (_report_broken_spell, _record_broken_spell, _run_reported_target_pass; 0.2.8335)
+  - runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit._validate_pending, the check behind a codegen room's devops_validate_pending since 0.2.8338 (_run_full_target_pass, 0.2.8335)
 - owns_state: `_input_resolution_cache`, `_change_control_manager_by_frame`, `_spell_compiler_system`, `_fast_meld_doors`, `_meld_hooks`, `_baseline_meld_hooks`, `_meld_hooks_modified`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `describe_live_creation_status`, `has_live_creation`, `hooks_modified`, `meld`, `meld_existing_spell`, `purge`, `register_meld_hooks`, `set_meld_hooks`
@@ -16176,7 +16176,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `84e037f89a5bd63731033a029a6c9f161a6a22a29825ac5bf3bd80667e7bdc55`
+- source_sha256: `72367856a8d5c386dd970567158170cfd9069f655072f35bc57b457185430307`
 - nodes: 2
 
 ### Nodes
@@ -16245,7 +16245,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - claims each spell_id it binds in its uniqueness scope's SpellIdRegistry at the duplicate guard of bind and bind_inactive, before conjure too (_claim_spell_id_or_refuse: another holder refuses the bind with SpellIdCollisionError), gives back the claim of a bind that failed before the id joined _spell_ids (_release_claim_not_yet_owned) and releases every id it drops - _unregister_owned_spell_id, the parked disposal, _refresh_local_spell_ids, its teardown - so the registry names it exactly for its _spell_ids; conjure runs no duplicate preflight (#361, 0.2.8327)
   - releases the creation gate of every index its teardown ends - each active index after its lineage unregistration, each parked-only index before its cleanup (_release_index_gate_for_teardown -> _release_unwound_gate, best-effort and logged) - and names its own versions' indexes, contracted copies excluded, for the root's teardown to close first (_own_spell_index_ids) (C10 of #209, 0.2.8331)
   - registers a borrowed copy it makes active again with the RiskManager for its root conduit, as a first copy is: _reactivate_contracted_spell - reached from _activate_contract_spell and _ensure_contracted_active, a lender's notch fan-out and its undo after a failed notch - ends, once conjured and after its rule-2 mark, outside the Book lock, with _register_spell_with_risk_manager (best-effort, logged), so that conduit's verdict for the version now active - unknown for one it never compiled - raises the Book's validation flag and its next meld compiles the version through the meld-time gate (C9 of #209, 0.2.8333)
-  - records incidents for its late binds and notches in a dynamic frame (0.2.8335): spell_broken for each broken late-bound spell, with the window's request id and the dependents_of pairs, and validation_required for each clean resolvable one (_record_late_bind_incidents); spell_broken for a notched version that failed its check, with the NOTCH request id and the dependents the seam's marking returned, else validation_required (_record_notch_incident); each pinned to the lineage's owner Book or this Book, dependents kept only with an open reason in their own Book, then the post-open check; a recording failure is a note on the producer's error or an ERROR log line (_report_incident_failure)
+  - records incidents for its late binds and notches in a dynamic frame (0.2.8335): spell_broken for each broken late-bound spell, with the window's request id and the dependents_of pairs, and validation_required for each clean resolvable one (_record_late_bind_incidents); spell_broken for a notched version that failed its check, with the NOTCH request id and the dependents the seam's marking returned, else validation_required (_record_notch_incident); each pinned to the lineage's owner Book or this Book, dependents kept only with an open reason in their own Book, then the post-open check; a recording failure is a note on the producer's error or an ERROR log line (_report_incident_failure); a validation_required summary names what runs the owed check - the version's next direct meld or devops_validate_pending in a Nexus codegen room (_notch_pending_summary, _late_bind_passed_summary; GitHub #380, 0.2.8338)
 - owns_state: `_bind`, `_spells`, `_spells_by_id`, `_lookup_spells`, `_contracted_spells`, `_configuration`, `_conduit`, `_spell_indexes_by_id`, `_spell_id_registry`, `_bind_windows`
 - phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells` (+20 more)
@@ -25027,7 +25027,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/command_system/capability_command_system.py
 
-- source_sha256: `5449b45a806f0732a15f72ceccd62d19042b2be84420da08abe8a6f3e2ff0852`
+- source_sha256: `534b3656650ee8ec5b18e2c49139c95464bc7c44ebdf1b84f0ae93e4e37cb479`
 - nodes: 2
 
 ### Nodes
@@ -25048,7 +25048,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - preserves the shared broad runtime command behavior for CapabilityRiftSpace
   - owns the twenty-one research_* reads only (7 record, 8 foresight, 6 composition); other verbs are codegen-only
   - forwards optional creation names and uses lesser-aware authorized named lookup
-  - lists the shared names, its capability-owned names, then describe_commands and describe_command (GitHub #339)
+  - lists the shared names, its capability-owned names, the DevOps read devops_list_incidents (GitHub #380, 0.2.8338), then describe_commands and describe_command (GitHub #339)
   - documents research_heads' tip as the newest version recorded on its lane, not the active one (GitHub #339)
 - phases: `runtime`
 - public methods: `count_conduits`, `create_cluster`, `create_lesser_conduit`, `delete_cluster`, `find_conduit_id_by_name`, `get_conduit_by_id`, `get_conduit_by_name`, `get_conduit_cloud`, `get_contracted_conduits`, `get_initiated_conduit`, `get_initiated_conduits`, `get_lesser_conduit` (+39 more)
@@ -25076,7 +25076,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/command_system/codegen_command_system.py
 
-- source_sha256: `cc1a89a89893e4b020c4d0d15f8f2037f21408874166cada52cfec11e88c35d1`
+- source_sha256: `1f4d933d59b3a8de444968007064d13c07be1a4a93c63437cd0622ceb629e1e3`
 - nodes: 2
 
 ### Nodes
@@ -25104,7 +25104,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - takes the RiftGate ticket of validate_codegen, execute_codegen and materialize_codegen before their action-hook scope and releases it after the codegen memory record and the post-hooks, skipping the record on a command system cleaned meanwhile
   - states in execute_codegen's docstring how room code returns a value (`result`) and every payload key, `output` included (GitHub #337)
   - resolves an omitted frame_name on its three codegen commands to the room's default runtime frame (0.2.8314)
-  - lists link_frame, get_nexus_frame, its helpers, codegen and research commands, then the two help commands
+  - lists link_frame, get_nexus_frame, its helpers, codegen and research commands, devops_list_incidents and devops_validate_pending (GitHub #380, 0.2.8338), then the two help commands
   - documents execute_codegen's run_id, failure-location keys and keeping state on the workstation (0.2.8315)
   - documents research_heads' tip as the newest version recorded on its lane, not the active one (GitHub #339)
 - owns_state: `_codegen_system`
@@ -25181,7 +25181,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/command_system/command_system.py
 
-- source_sha256: `52422c9cbcf60ee790c46c4ecec0e6ebdce738cd9db5e8a1305c89d52aacd246`
+- source_sha256: `e3acdb7b9c528872146df55a6f7b1e72073e095cb9441934f7bed7485ebb0e29`
 - nodes: 2
 
 ### Nodes
@@ -25195,7 +25195,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CommandSystem` (class)
 
 - id: `melder.nexus.rift.command_system.command_system.CommandSystem`
-- defined at: `src/melder/nexus/rift/command_system/command_system.py:21`
+- defined at: `src/melder/nexus/rift/command_system/command_system.py:23`
 - extends: `Cleanable`
 - role: Room-local mediated command layer.
 - responsibilities:
@@ -25213,9 +25213,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - run_command dispatches only a listed name and answers a refusal for an unlisted name or unbound arguments
   - run_command returns the command's own value, never catches what it raises and takes no lock or gate ticket itself
   - answers tool_definitions: one {name, description, input_schema} per listed command, outside any command action
+  - serves devops_list_incidents and devops_validate_pending through the room's attached RiftDevOpsSystem (attach_devops_system, which refuses None; _require_devops_system raises RuntimeError in a room with none), resolving the conduit through _get_conduit_by_id_locked before the DevOps system or the conduit is asked; devops_validate_pending runs the checks after releasing the command lock, its RiftGate ticket held (GitHub #380, 0.2.8338)
+  - keeps the DevOps name groups the room lists compose - _DEVOPS_READ_COMMAND_METHOD_NAMES (the read) and _DEVOPS_COMMAND_METHOD_NAMES (both) - and drops its DevOps-system reference at cleanup without cleaning it
 - owns_state: `_id`, `_space`, `_workstation`
 - phases: `runtime`, `cleanup`
-- public methods: `cleanup`, `command_system_id`, `describe_command`, `describe_commands`, `describe_spells_in_conduit`, `execute_target_method`, `find_spell_id`, `find_spell_key`, `get_active_spellspace`, `get_nexus_frame`, `get_resolution_state`, `get_spell_by_index_id` (+11 more)
+- public methods: `attach_devops_system`, `cleanup`, `command_system_id`, `describe_command`, `describe_commands`, `describe_spells_in_conduit`, `devops_list_incidents`, `devops_validate_pending`, `execute_target_method`, `find_spell_id`, `find_spell_key`, `get_active_spellspace` (+14 more)
 
 ### Edges out
 
@@ -25226,11 +25228,13 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.nexus.rift.command_system.command_system.CommandSystem` | borrows | `melder.nexus.rift.rift_space.workstation.Workstation` | one_to_one | runtime | authored |
 | `melder.nexus.rift.command_system.command_system.CommandSystem` | borrows | `melder.nexus.rift.rift_gate.rift_gate.RiftGate` | many_to_one | runtime | authored |
 | `melder.nexus.rift.command_system.command_system.CommandSystem` | uses | `melder.nexus.rift.command_system.command_catalog.CommandCatalog` | many_to_one | runtime | authored |
+| `melder.nexus.rift.command_system.command_system.CommandSystem` | borrows | `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem` | one_to_one | runtime,cleanup | authored |
 
 - `melder.nexus.rift.command_system.command_system.CommandSystem` -> `melder.nexus.rift.rift_space.rift_space.RiftSpace`: CommandSystem is room-local and depends on the owning RiftSpace for room posture and supporting systems.
 - `melder.nexus.rift.command_system.command_system.CommandSystem` -> `melder.nexus.rift.rift_space.workstation.Workstation`: CommandSystem uses the workstation for bindings and result storage but does not own its lifecycle.
 - `melder.nexus.rift.command_system.command_system.CommandSystem` -> `melder.nexus.rift.rift_gate.rift_gate.RiftGate`: Every command takes and releases a ticket on the room's Rift gate (space.rift_gate), which the Rift owns; the command never closes or cleans it.
 - `melder.nexus.rift.command_system.command_system.CommandSystem` -> `melder.nexus.rift.command_system.command_catalog.CommandCatalog`: The four command-line methods read help, refusals and schemas through CommandCatalog's static methods.
+- `melder.nexus.rift.command_system.command_system.CommandSystem` -> `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem`: The room attaches its RiftDevOpsSystem through attach_devops_system; the two DevOps commands delegate to it, and cleanup deletes the reference without cleaning it, since the room owns it.
 
 ### Edge candidates (5, unconfirmed)
 
@@ -26109,7 +26113,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/rift_space/capability_rift_space.py
 
-- source_sha256: `576ae462c8564d3c3b59c014ed8ce3d8b2c4878611f73c7d44888be47fdb593d`
+- source_sha256: `e9d18e27874d23ef31228f3eb2e37700ac1caf71249323c7ebdbe80b439a5d51`
 - nodes: 2
 
 ### Nodes
@@ -26123,15 +26127,17 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CapabilityRiftSpace` (class)
 
 - id: `melder.nexus.rift.rift_space.capability_rift_space.CapabilityRiftSpace`
-- defined at: `src/melder/nexus/rift/rift_space/capability_rift_space.py:15`
+- defined at: `src/melder/nexus/rift/rift_space/capability_rift_space.py:16`
 - extends: `RiftSpace`
 - role: Broad manual non-codegen room specialization.
 - responsibilities:
   - fixes room kind to capability
   - composes the capability command posture
   - preserves the generic viewer posture and strong-default workstation mode
+  - builds one RiftDevOpsSystem for its Rift and room ids right after the base room initialization, attaches it to its command system (attach_devops_system), and cleans it and deletes its reference before RiftSpace.cleanup cleans the command system (GitHub #380, 0.2.8338)
+- owns_state: `_devops_system`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `command_system`
+- public methods: `cleanup`, `command_system`
 
 ### Edges out
 
@@ -26140,14 +26146,17 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.nexus.rift.rift_space.capability_rift_space.CapabilityRiftSpace` | specializes | `melder.nexus.rift.rift_space.rift_space.RiftSpace` | - | - | derived |
 | `melder.nexus.rift.rift_space.capability_rift_space.CapabilityRiftSpace` | owns_lifecycle_of | `melder.nexus.rift.command_system.capability_command_system.CapabilityCommandSystem` | one_to_one | runtime,cleanup | authored |
 | `melder.nexus.rift.rift_space.capability_rift_space.CapabilityRiftSpace` | specializes | `melder.nexus.rift.rift_space.rift_space.RiftSpace` | many_to_one | init,runtime | authored |
+| `melder.nexus.rift.rift_space.capability_rift_space.CapabilityRiftSpace` | owns_lifecycle_of | `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem` | one_to_one | init,runtime,cleanup | authored |
 
 - `melder.nexus.rift.rift_space.capability_rift_space.CapabilityRiftSpace` -> `melder.nexus.rift.command_system.capability_command_system.CapabilityCommandSystem`: CapabilityRiftSpace owns the capability-room specialization of the command surface.
 - `melder.nexus.rift.rift_space.capability_rift_space.CapabilityRiftSpace` -> `melder.nexus.rift.rift_space.rift_space.RiftSpace`: CapabilityRiftSpace is the capability-mode specialization of the base room.
+- `melder.nexus.rift.rift_space.capability_rift_space.CapabilityRiftSpace` -> `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem`: The room builds its RiftDevOpsSystem in __init__, attaches it to its command system, and cleans it and deletes its reference in its own cleanup before the base teardown; the command system only borrows it.
 
-### Edge candidates (1, unconfirmed)
+### Edge candidates (2, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
+- `melder.nexus.rift.rift_space.capability_rift_space.CapabilityRiftSpace` creates `RiftDevOpsSystem`
 - `melder.nexus.rift.rift_space.capability_rift_space.CapabilityRiftSpace` creates `CapabilityCommandSystem`
 
 <!-- END FILE: src/melder/nexus/rift/rift_space/capability_rift_space.py -->
@@ -26156,7 +26165,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/rift_space/codegen_rift_space.py
 
-- source_sha256: `7bcc37dfc9c948deb8b2865de473008b11f2d9065478f14b4e66f4d61b2636a4`
+- source_sha256: `a3a0f6cf641046c2091b66b6bb64e2698572576a53e6a5c1d9ea4641f60b678f`
 - nodes: 2
 
 ### Nodes
@@ -26170,14 +26179,15 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CodegenRiftSpace` (class)
 
 - id: `melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace`
-- defined at: `src/melder/nexus/rift/rift_space/codegen_rift_space.py:17`
+- defined at: `src/melder/nexus/rift/rift_space/codegen_rift_space.py:18`
 - extends: `RiftSpace`
 - role: Codegen-oriented room specialization.
 - responsibilities:
   - fixes room kind to codegen
   - owns the internal codegen engine for the room
   - attaches the internal engine to the codegen command facade
-- owns_state: `_codegen_system`
+  - builds one RiftDevOpsSystem for its Rift and room ids right after the base room initialization, after its CodegenSystem, attaches it to its command system (attach_devops_system), and cleans it and deletes its reference before RiftSpace.cleanup cleans the command system (GitHub #380, 0.2.8338)
+- owns_state: `_codegen_system`, `_devops_system`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `codegen_system`, `command_system`
 
@@ -26189,19 +26199,73 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace` | owns_lifecycle_of | `melder.nexus.rift.codegen_system.codegen_system.CodegenSystem` | one_to_one | init,runtime,cleanup | authored |
 | `melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace` | owns_lifecycle_of | `melder.nexus.rift.command_system.codegen_command_system.CodegenCommandSystem` | one_to_one | runtime,cleanup | authored |
 | `melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace` | specializes | `melder.nexus.rift.rift_space.rift_space.RiftSpace` | many_to_one | init,runtime | authored |
+| `melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace` | owns_lifecycle_of | `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem` | one_to_one | init,runtime,cleanup | authored |
 
 - `melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace` -> `melder.nexus.rift.codegen_system.codegen_system.CodegenSystem`: CodegenRiftSpace owns the internal codegen engine for the room.
 - `melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace` -> `melder.nexus.rift.command_system.codegen_command_system.CodegenCommandSystem`: CodegenRiftSpace owns the codegen-room specialization of the command surface.
 - `melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace` -> `melder.nexus.rift.rift_space.rift_space.RiftSpace`: CodegenRiftSpace is the codegen-mode specialization of the base room.
+- `melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace` -> `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem`: The room builds its RiftDevOpsSystem in __init__, attaches it to its command system, and cleans it and deletes its reference in its own cleanup before the base teardown; the command system only borrows it.
 
-### Edge candidates (2, unconfirmed)
+### Edge candidates (3, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace` creates `CodegenSystem`
+- `melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace` creates `RiftDevOpsSystem`
 - `melder.nexus.rift.rift_space.codegen_rift_space.CodegenRiftSpace` creates `CodegenCommandSystem`
 
 <!-- END FILE: src/melder/nexus/rift/rift_space/codegen_rift_space.py -->
+
+<!-- BEGIN FILE: src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py -->
+
+## src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py
+
+- source_sha256: `15d1e709aa0e61b27efca2da4036b3426a551a0821fd3b413122fd627ffdb0c8`
+- nodes: 2
+
+### Nodes
+
+#### `rift_devops_system` (module)
+
+- id: `melder.nexus.rift.rift_space.devops_system.rift_devops_system`
+- defined at: `src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:1`
+- role: The room-owned DevOps system of a Nexus capability or codegen room - the object behind the room's DevOps commands.
+
+#### `RiftDevOpsSystem` (class)
+
+- id: `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem`
+- defined at: `src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:14`
+- extends: `Cleanable`
+- role: Room-local DevOps system one capability or codegen RiftSpace owns: holds the DevOps commands' argument contracts and calls the conduit's private DevOps door.
+- responsibilities:
+  - takes list_incidents' status as None, an IncidentStatus member or a str equal to a member's value (taken as that member), and refuses another str with ValueError and another type with TypeError, both naming devops_list_incidents(status=...), before the conduit is touched (_incident_status_of)
+  - takes validate_pending's spell_ids as None or a non-str sequence of non-empty str (a list or tuple), and refuses a str, a non-sequence or a non-str entry with TypeError and an empty id with ValueError, each naming devops_validate_pending(spell_ids=...), before the conduit is touched (_check_pending_spell_ids)
+  - returns conduit._list_incidents(member) and conduit._validate_pending(spell_ids) unchanged - detached IncidentRecord values and passed spell-id tuples - and checks no access: the room's command resolved the conduit through its own lookup first (GitHub #380, 0.2.8338)
+  - keeps a stable id and the owning Rift and room ids (ValueError for an empty one); cleanup is idempotent and every method refuses afterwards; its RLock guards only cleanup, never a read or a check
+- owns_state: `_id`, `_rift_id`, `_space_id`, `_lock`
+- phases: `init`, `runtime`, `cleanup`
+- public methods: `cleanup`, `devops_system_id`, `list_incidents`, `rift_id`, `space_id`, `validate_pending`
+
+### Edges out
+
+| from | relation | to | cardinality | phase | origin |
+| --- | --- | --- | --- | --- | --- |
+| `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
+| `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem` | uses | `melder.aether.conduit.conduit.Conduit` | one_to_many | runtime | authored |
+| `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem` | uses | `melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status.IncidentStatus` | many_to_one | runtime | authored |
+
+- `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem` -> `melder.aether.conduit.conduit.Conduit`: After its argument checks it calls the conduit's private _list_incidents and _validate_pending and returns what they return; it keeps no conduit reference, and the conduit belongs to its Spellbook.
+- `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem` -> `melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status.IncidentStatus`: _incident_status_of takes a status str as the IncidentStatus member with that value, the member test first because a StrEnum member is also a str.
+
+### Edge candidates (3, unconfirmed)
+
+Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
+
+- `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem` creates `RLock`
+- `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem` creates `TypeError`
+- `melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem` creates `ValueError`
+
+<!-- END FILE: src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py -->
 
 <!-- BEGIN FILE: src/melder/nexus/rift/rift_space/event_system/rift_event.py -->
 

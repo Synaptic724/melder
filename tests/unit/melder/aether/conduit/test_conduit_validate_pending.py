@@ -1,15 +1,19 @@
 """
-Unit tests: `Conduit.validate_pending(*, spell_ids=None)` (patch incidents_and_change_records_2026_12_15,
-component_patch_conduit_runtime.md section B; architecture Scope 4; story #372, melder 0.2.8335).
+Unit tests: `Conduit._validate_pending(spell_ids)` (patch incidents_and_change_records_2026_12_15,
+component_patch_conduit_runtime.md section B; architecture Scope 4; story #372, melder 0.2.8335). Until ticket #380
+(patch devops_room_commands_2026_12_17, melder 0.2.8338) it was the public
+`Conduit.validate_pending(*, spell_ids=None)`; agents now reach it as the `devops_validate_pending` command of a Nexus
+codegen room.
 
 WHY THIS EXISTS. A notch or a late bind leaves a version owing its full check, recorded as a `validation_required`
-incident; its next direct meld runs that check, and `validate_pending()` runs the owed checks of a whole batch in one
+incident; its next direct meld runs that check, and `_validate_pending` runs the owed checks of a whole batch in one
 call. It checks the active version of each lineage with an unresolved `validation_required` incident in the conduit's
 Book, in list order, through the conduit's own Meld - the gate, the deferred lane when the spell is flagged, then the
 full target pass whatever the verdicts read - each under one creation-gate ticket, as a meld holds one. It returns the
 passing spell ids; failed checks are collected and raised as one SpellbookValidationError after the rest were checked;
-any other error stops the batch at once. Arguments are refused before anything is read; an automatic frame has no
-incident and returns ().
+any other error stops the batch at once. Its argument arrives already checked: the room's `RiftDevOpsSystem` refuses a
+bad `spell_ids` before the conduit is touched, and those refusals are tested in
+tests/unit/melder/aether/test_rift_devops_system.py. An automatic frame has no incident and returns ().
 
 The conduits are the conftest's, over a stub Book and a stub frame. The incident records are real `IncidentRecord`
 values; the spells are doubles the stub Book answers by lineage; the Meld's three checks are patched on `ConduitMeld`
@@ -145,43 +149,14 @@ def batch(conduit_dynamic_normal: Conduit, monkeypatch: pytest.MonkeyPatch) -> I
     yield _Batch(conduit_dynamic_normal, monkeypatch)
 
 
-@pytest.mark.parametrize(
-    ("given", "error", "match"),
-    [
-        ("lin-a-1", TypeError, "a sequence of spell ids"),
-        ({"lin-a-1"}, TypeError, "set"),
-        (["lin-a-1", 7], TypeError, "int"),
-        (["lin-a-1", ""], ValueError, "empty"),
-    ],
-)
-def test_validate_pending_refuses_bad_spell_ids_before_anything_is_read(
-        batch: _Batch,
-        given: object,
-        error: type,
-        match: str,
-) -> None:
-    """
-    `spell_ids` is None or a sequence of non-empty str: a str, a set or a non-str entry raises TypeError and an empty
-    id ValueError, before any record is read or any check runs.
-    """
-    batch.add("lin-a")
-    reader = batch.conduit._aetheric_frame.dev_ops_manager.incident_manager.list_records
-
-    with pytest.raises(error, match=match):
-        batch.conduit.validate_pending(spell_ids=given)
-
-    reader.assert_not_called()
-    assert batch.checks == []
-
-
 def test_validate_pending_in_an_automatic_frame_returns_an_empty_tuple_and_reads_nothing(
         conduit_normal: Conduit,
 ) -> None:
     """No incident can exist in an automatic frame (Invariant 7): () comes back and nothing is read."""
     reader = conduit_normal._aetheric_frame.dev_ops_manager.incident_manager.list_records
 
-    assert conduit_normal.validate_pending() == ()
-    assert conduit_normal.validate_pending(spell_ids=["x"]) == ()
+    assert conduit_normal._validate_pending(None) == ()
+    assert conduit_normal._validate_pending(["x"]) == ()
     reader.assert_not_called()
 
 
@@ -190,7 +165,7 @@ def test_validate_pending_on_a_cleaned_conduit_raises(batch: _Batch) -> None:
     batch.conduit._cleaned = True
     try:
         with pytest.raises(RuntimeError):
-            batch.conduit.validate_pending()
+            batch.conduit._validate_pending(None)
     finally:
         batch.conduit._cleaned = False
     assert batch.checks == []
@@ -208,7 +183,7 @@ def test_validate_pending_checks_every_unresolved_validation_required_lineage_in
     batch.add("lin-d", record=_record("lin-d", status="acknowledged"))
     batch.add("lin-e", record=_record("lin-e", status="suppressed"))
 
-    result = batch.conduit.validate_pending()
+    result = batch.conduit._validate_pending(None)
 
     assert result == ("lin-a-1", "lin-d-1", "lin-e-1")
     assert batch.checks == [
@@ -226,7 +201,7 @@ def test_validate_pending_runs_the_deferred_lane_for_a_flagged_spell_only(batch:
     batch.add("lin-a", resolution_required=True)
     batch.add("lin-b")
 
-    batch.conduit.validate_pending()
+    batch.conduit._validate_pending(None)
 
     assert [(stage, spell_id) for stage, spell_id, _tickets in batch.checks] == [
         ("gate", "lin-a-1"), ("deferred", "lin-a-1"), ("full", "lin-a-1"),
@@ -240,7 +215,7 @@ def test_validate_pending_skips_a_lineage_that_left_the_book_and_a_non_resolvabl
     batch.add("lin-dead", resolvable=False)
     batch.add("lin-a")
 
-    assert batch.conduit.validate_pending() == ("lin-a-1",)
+    assert batch.conduit._validate_pending(None) == ("lin-a-1",)
     assert batch.checked("gate") == ["lin-a-1"]
 
 
@@ -255,7 +230,7 @@ def test_validate_pending_narrows_the_batch_to_the_lineages_of_the_given_ids(bat
     idle = SimpleNamespace(spell_id="lin-idle-1", spell_index=SimpleNamespace(id="lin-idle"))
     batch.conduit._spellbook._spells_by_id[idle.spell_id] = idle
 
-    result = batch.conduit.validate_pending(spell_ids=["lin-c-1", "unknown-1", "lin-idle-1", "lin-a-1"])
+    result = batch.conduit._validate_pending(["lin-c-1", "unknown-1", "lin-idle-1", "lin-a-1"])
 
     assert result == ("lin-a-1", "lin-c-1")
     assert batch.checked("gate") == ["lin-a-1", "lin-c-1"]
@@ -265,7 +240,7 @@ def test_validate_pending_with_an_empty_list_checks_nothing(batch: _Batch) -> No
     """An empty `spell_ids` narrows the batch to nothing: () and no check."""
     batch.add("lin-a")
 
-    assert batch.conduit.validate_pending(spell_ids=[]) == ()
+    assert batch.conduit._validate_pending([]) == ()
     assert batch.checks == []
 
 
@@ -284,12 +259,12 @@ def test_validate_pending_raises_one_error_for_the_failed_checks_after_checking_
     batch.failures["lin-b-1"] = own_error
 
     with pytest.raises(SpellbookValidationError) as raised:
-        batch.conduit.validate_pending()
+        batch.conduit._validate_pending(None)
 
     assert raised.value.broken_spells == [second]
     assert str(raised.value).splitlines()[0] == (
-        "validate_pending: 1 of 3 pending spells failed their full check; each failure's own error is a note "
-        "below, and Conduit.list_incidents() shows what melder recorded for it."
+        "devops_validate_pending: 1 of 3 pending spells failed their full check; each failure's own error is a note "
+        "below, and devops_list_incidents shows what melder recorded for it."
     )
     assert raised.value.__notes__ == [str(own_error)]
     assert batch.checked("full") == ["lin-a-1", "lin-b-1", "lin-c-1"]
@@ -308,7 +283,7 @@ def test_validate_pending_stops_at_an_error_that_is_not_a_failed_check(batch: _B
     batch.failures["lin-b-1"] = refusal
 
     with pytest.raises(MeldExecutionError) as raised:
-        batch.conduit.validate_pending()
+        batch.conduit._validate_pending(None)
 
     assert raised.value is refusal
     assert batch.checked("full") == ["lin-a-1", "lin-b-1"]

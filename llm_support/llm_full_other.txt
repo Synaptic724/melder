@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: b0ba477a216e3367a8bbf297d5216720c922f77c2077f19e74626c9017c138ff
+SOURCE FINGERPRINT: 9f6ffff01ebd49fc34a40fd051b88c5a0f29cfef81c9cbd0012cad6b0f012d12
 FILE COUNT: 446
 
 ================================================================================
@@ -85254,10 +85254,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: f7b369fade8259752231b4b203faddcd183564973c762d4c61810199f550ca9d
+CONTENT SHA256: 1ec18b725f1bf620b11fd877b922fbe2128775e27f7b89d7e58adf8671e5724e
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8337
+# Melder 0.2.8338
 
 **Unreleased**
 
@@ -85387,35 +85387,39 @@ refusals of a version that is not parked in the index or of an address another s
 
 **Breaking change:** in a dynamic frame, the SpellbookValidationError a meld raises when its check finds a spell broken
 now opens with a line naming the incident melder recorded for it - "'Mid' (spell_id <id>) failed its structural check at
-this meld; incident inc-3 is open for it on Spellbook <id> (Conduit.list_incidents())." - and the report it always
-carried follows from the second line on. The exception types are unchanged. Code that matches the first line of
-these errors reads the report from the second line on; an automatic frame's errors are unchanged.
+this meld; incident inc-3 is open for it on Spellbook <id> (devops_list_incidents in a Nexus capability or codegen
+room)." - and the report it always carried follows from the second line on. The exception types are unchanged. Code
+that matches the first line of these errors reads the report from the second line on; an automatic frame's errors are
+unchanged.
 
 Until 0.2.8334 a Book's validation flag went up when something needed a check, and nothing said why. Now, in a dynamic
 frame, melder records an incident in the frame's IncidentManager whenever a check finds a spell broken - a late bind's
 check after its window commits, a notch's check, a meld's check, `validate_resolution()`'s structural run - and when a
-late bind or a notch makes a version active that passed its structural check but still owes its full check. Read them
-through the conduit:
+late bind or a notch makes a version active that passed its structural check but still owes its full check. Agents
+read them in a Nexus room - a capability or a codegen room - through the room command `devops_list_incidents`:
 
 ```python
-for record in root.list_incidents(status="open"):
+command = rift.space.command_system
+for record in command.devops_list_incidents(root.id, status="open"):
     print(record.kind, record.spell_index_id, record.summary)
 ```
 
-`Conduit.list_incidents(*, status=None)` returns the incidents of the conduit's Spellbook as frozen `IncidentRecord`
-values, open ones first; `status` takes "open", "acknowledged", "suppressed" or "resolved" (or an `IncidentStatus`
-member). The kinds:
+`devops_list_incidents(conduit_id, *, status=None, frame_name=None)` returns the incidents of that conduit's
+Spellbook as frozen `IncidentRecord` values, open ones first, for a conduit the room may reach; `status` takes
+"open", "acknowledged", "suppressed" or "resolved". A harness gets it, like every room command, from
+`tool_definitions()` and calls it through `run_command`. The kinds:
 - `spell_broken`: a spell whose own check failed, with the root cause (its validation code and message) and the change
   that surfaced it (`change_id`, the request id of the bind window or notch) or the check that found it (`found_by`:
   "meld" or "validate_resolution").
 - `impacted_by_dependency`: a spell broken only because a spell it depends on is; it points at that root incident and
   resolves with it.
 - `validation_required`: a version a notch or a late bind made active that still owes its full check (every phase, as
-  a meld runs them). Its next direct meld runs that check, or `validate_pending()` (below) runs a batch of them.
+  a meld runs them). Its next direct meld runs that check, or `devops_validate_pending` (below) runs a batch of them.
 
 Melder opens and resolves incidents itself: an incident resolves when its spell has nothing left to check in its Book
-- a meld, `validate_resolution()` or `validate_pending()` passed - or when its spell leaves the Book. Acknowledging or
-suppressing one is a label and changes nothing else. While any incident of a Book is open its validation flag stays up,
+- a meld, `validate_resolution()` or `devops_validate_pending` passed - or when its spell leaves the Book.
+Acknowledging or suppressing one is a label and changes nothing else. While any incident of a Book is open its
+validation flag stays up,
 so its melds take the checked path. A broken spell whose fix does not re-check it - disposing one of two competing
 providers, for one - keeps its incident open until `validate_resolution()`; the incident's summary says so. The last 256
 resolved incidents of a frame are kept; open ones are never dropped. An automatic frame records no incident. A failure
@@ -85423,22 +85427,27 @@ to record an incident never replaces the error of the operation that found the p
 note, or logged at ERROR when the operation raises nothing. A failed ownership transfer's incidents now name the Book
 that owns the spell, the transfer's change id and the error as their root cause.
 
-## `validate_pending()` runs the full checks notches and late binds left owed
+## `devops_validate_pending` runs the full checks notches and late binds left owed
 
-`Conduit.validate_pending(*, spell_ids=None)` runs, in one call, the full check of every version in the conduit's
-Spellbook that a notch or a late bind left owing one - the versions with an unresolved `validation_required` incident -
-and returns the spell ids that passed. It suits a batch of notches made with `validate=False`:
+A Nexus codegen room's `devops_validate_pending(conduit_id, *, spell_ids=None, frame_name=None)` runs, in one call, the
+full check of every version in that conduit's Spellbook that a notch or a late bind left owing one - the versions with
+an unresolved `validation_required` incident - and returns the spell ids that passed. It suits a batch of notches made
+with `validate=False`:
 
 ```python
 for spell_index, version_id in staged_versions:
     root.notch_spell(spell_index=spell_index, spell_id=version_id, validate=False)
-passed = root.validate_pending()  # raises once, after checking them all, if any failed
+passed = command.devops_validate_pending(root.id)  # raises once, after checking them all, if any failed
 ```
 
 `spell_ids` narrows the batch to the given versions' lineages. A version that fails is recorded as `spell_broken`, and
 after checking the rest the call raises one SpellbookValidationError naming every failure, each failure's own error as a
-note. Like a meld it waits while a notch holds its window. It builds nothing and records no change. In an automatic
-frame it returns `()`.
+note. Like a meld it waits while a notch holds its window, and it does not hold the room's other commands up while its
+checks run. It builds nothing and records no change. In an automatic frame it returns `()`.
+
+The capability room lists incidents but runs no checks - its commands change links and clusters but never notch or
+bind - and the static room has neither command. Conduit has neither method: agents reach both through the room
+commands.
 
 ## Melder keeps a record of every change
 
@@ -85446,8 +85455,8 @@ Each frame's change control now keeps the last 256 change records: one per chang
 bind window, a conjure, a notch, a link, a transfer - with its request id, type, who started it, the Spellbook,
 conduits and spell it touched, and whether it committed, was aborted or failed; `cleanup_spell`, which runs no
 transaction, records itself (an id starting "op-"). A notch's `change_reason` is kept as the record's `why`. Checks - a
-meld, `validate_resolution()`, `validate_pending()` - record nothing. An incident's `change_id` is the request id of the
-change that surfaced it. Nothing about the changes themselves is different.
+meld, `validate_resolution()`, `devops_validate_pending` - record nothing. An incident's `change_id` is the request id
+of the change that surfaced it. Nothing about the changes themselves is different.
 
 ## A late bind no longer leaves its window's mark behind
 
@@ -85492,9 +85501,9 @@ and the source graph describe these changes (GitHub issue #209, C9, C10, C11 and
 
 The docstrings of `Spellbook.end_transaction`, `Conduit.end_transaction`, `Conduit.notch_spell`,
 `Conduit.validate_resolution`, `Conduit.cleanup_spell` and `Spellbook.conjure` - whose Raises now name
-SpellbookValidationError - describe these changes, and the new `Conduit.list_incidents`, `Conduit.validate_pending`
-and the `IncidentRecord` value type document theirs. The source and test maps, their indexes and the source graph
-describe the incidents, the change records and the bind windows (GitHub issues #372 and #209, C16).
+SpellbookValidationError - describe these changes, and the `IncidentRecord` value type documents its own. The source
+and test maps, their indexes and the source graph describe the incidents, the change records and the bind windows
+(GitHub issues #372 and #209, C16).
 
 The docstrings of the internal `Aether._create_frame`, `Aether._collapse_configuration_on_first_frame` and
 `Spellbook._reactivate_contracted_spell` describe the first-frame seal and the reactivated copy's announcement, and
@@ -85505,10 +85514,16 @@ recorded, which nothing read, nor its drain `consume_dirty_indexes()`; each mark
 The docstring of the internal `Spellbook._run_post_conjure_structural_phases` says its callers hold no Spellbook
 lock (GitHub issue #209, C4 and C7).
 
-The internal-bind guard manifest holds 642 entries (639 at 0.2.8330): the new value records `ChangeRecord`
-and `IncidentRecord` and the Spellbook's `BindWindow` joined it.
+The room command lists of the capability and codegen rooms, and the docstrings of `devops_list_incidents`,
+`devops_validate_pending` and the internal `RiftDevOpsSystem` and `CommandSystem.attach_devops_system`, describe the
+DevOps room commands; the docstrings of the internal `Conduit._list_incidents` and `Conduit._validate_pending` say
+they are the commands' door. The source and test maps, their indexes and the source graph describe them (GitHub issue
+#380).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8337.
+The internal-bind guard manifest holds 643 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+and `IncidentRecord`, the Spellbook's `BindWindow` and the rooms' `RiftDevOpsSystem` joined it.
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8338.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

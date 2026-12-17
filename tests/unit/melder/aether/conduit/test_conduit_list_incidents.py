@@ -1,18 +1,21 @@
 """
-Unit tests: `Conduit.list_incidents(*, status=None)` (patch incidents_and_change_records_2026_12_15,
-component_patch_conduit_runtime.md section A; Settled Choice 1; story #372, melder 0.2.8335).
+Unit tests: `Conduit._list_incidents(status)` (patch incidents_and_change_records_2026_12_15,
+component_patch_conduit_runtime.md section A; Settled Choice 1; story #372, melder 0.2.8335). Until ticket #380 (patch
+devops_room_commands_2026_12_17, melder 0.2.8338) it was the public `Conduit.list_incidents(*, status=None)`; agents
+now reach it as the `devops_list_incidents` command of a Nexus capability or codegen room.
 
-WHY THIS EXISTS. Agents read the incidents melder records for a Book through its conduit: detached, read-only
-`IncidentRecord`s of the incidents pinned to the conduit's Book, open first. `status` takes None, an `IncidentStatus`
-member, or the member's value as a plain str ("open", "acknowledged", "resolved", "suppressed"); another string raises
-ValueError naming the four and another type TypeError, both before anything is read. A cleaned conduit raises
-RuntimeError first. The read has no dynamic check: an automatic frame has no incident and returns what its manager
-holds, nothing.
+WHY THIS EXISTS. Agents read the incidents melder records for a Book through a room command that reads its conduit:
+detached, read-only `IncidentRecord`s of the incidents pinned to the conduit's Book, open first. `status` reaches the
+conduit as None or an `IncidentStatus` member: the room's `RiftDevOpsSystem` takes the member's value as a plain str
+("open", "acknowledged", "resolved", "suppressed") and refuses another string or another type before the conduit is
+touched, and those refusals are tested in tests/unit/melder/aether/test_rift_devops_system.py. A cleaned conduit
+raises RuntimeError first. The read has no dynamic check: an automatic frame has no incident and returns what its
+manager holds, nothing.
 
 The conduits are the conftest's, over a stub Book (`_id` "spellbook-1") and a stub frame whose DevOps plane is a
 MagicMock, so each test sees exactly the call `list_records` received.
 """
-from typing import Tuple, Union
+from typing import Tuple
 from unittest.mock import MagicMock
 
 import pytest
@@ -45,79 +48,41 @@ def test_list_incidents_returns_the_books_records_from_the_frames_incident_manag
     """
     reader = _records_reader(conduit_dynamic_normal)
 
-    result = conduit_dynamic_normal.list_incidents()
+    result = conduit_dynamic_normal._list_incidents(None)
 
     assert result == ("record-1", "record-2")
     reader.assert_called_once_with(spellbook_id="spellbook-1", status=None)
 
 
 @pytest.mark.parametrize(
-    ("given", "expected"),
-    [
-        ("open", IncidentStatus.open),
-        ("acknowledged", IncidentStatus.acknowledged),
-        ("resolved", IncidentStatus.resolved),
-        ("suppressed", IncidentStatus.suppressed),
-        (IncidentStatus.open, IncidentStatus.open),
-        (IncidentStatus.acknowledged, IncidentStatus.acknowledged),
-        (IncidentStatus.resolved, IncidentStatus.resolved),
-        (IncidentStatus.suppressed, IncidentStatus.suppressed),
-    ],
+    "status",
+    [IncidentStatus.open, IncidentStatus.acknowledged, IncidentStatus.resolved, IncidentStatus.suppressed],
 )
-def test_list_incidents_filters_by_a_status_given_as_a_member_or_as_its_string(
+def test_list_incidents_filters_by_a_status_member(
         conduit_dynamic_normal: Conduit,
-        given: Union[str, IncidentStatus],
-        expected: IncidentStatus,
+        status: IncidentStatus,
 ) -> None:
-    """The four strings and the four members filter alike: the manager receives the member."""
+    """
+    Each of the four members filters: the manager receives that member. (A status given as its str value is taken as
+    the member by the room's DevOps system, before the conduit: tests/unit/melder/aether/test_rift_devops_system.py.)
+    """
     reader = _records_reader(conduit_dynamic_normal)
 
-    conduit_dynamic_normal.list_incidents(status=given)
+    conduit_dynamic_normal._list_incidents(status)
 
-    reader.assert_called_once_with(spellbook_id="spellbook-1", status=expected)
-    assert reader.call_args.kwargs["status"] is expected
-
-
-@pytest.mark.parametrize("given", ["OPEN", "closed", "", "open "])
-def test_list_incidents_refuses_another_string_before_anything_is_read(
-        conduit_dynamic_normal: Conduit,
-        given: str,
-) -> None:
-    """A string that is not one of the four raises ValueError naming them; the manager is never asked."""
-    reader = _records_reader(conduit_dynamic_normal)
-
-    with pytest.raises(ValueError) as raised:
-        conduit_dynamic_normal.list_incidents(status=given)
-
-    message = str(raised.value)
-    for value in ("'open'", "'acknowledged'", "'resolved'", "'suppressed'"):
-        assert value in message
-    reader.assert_not_called()
-
-
-@pytest.mark.parametrize("given", [1, 3.0, True, b"open", ("open",)])
-def test_list_incidents_refuses_a_status_of_another_type_before_anything_is_read(
-        conduit_dynamic_normal: Conduit,
-        given: object,
-) -> None:
-    """A status that is neither None, a member nor a str raises TypeError naming its type; nothing is read."""
-    reader = _records_reader(conduit_dynamic_normal)
-
-    with pytest.raises(TypeError, match=type(given).__name__):
-        conduit_dynamic_normal.list_incidents(status=given)
-
-    reader.assert_not_called()
+    reader.assert_called_once_with(spellbook_id="spellbook-1", status=status)
+    assert reader.call_args.kwargs["status"] is status
 
 
 def test_list_incidents_on_a_cleaned_conduit_raises_before_anything_is_read(
         conduit_dynamic_normal: Conduit,
 ) -> None:
-    """A cleaned conduit raises RuntimeError at once, even for a bad status; the manager is never asked."""
+    """A cleaned conduit raises RuntimeError at once; the manager is never asked."""
     reader = _records_reader(conduit_dynamic_normal)
     conduit_dynamic_normal._cleaned = True
     try:
         with pytest.raises(RuntimeError):
-            conduit_dynamic_normal.list_incidents(status="bogus")
+            conduit_dynamic_normal._list_incidents(IncidentStatus.open)
     finally:
         conduit_dynamic_normal._cleaned = False
 
@@ -130,7 +95,7 @@ def test_list_incidents_reads_in_an_automatic_frame_too(conduit_normal: Conduit)
     empty: Tuple[object, ...] = ()
     reader.return_value = empty
 
-    assert conduit_normal.list_incidents() == ()
+    assert conduit_normal._list_incidents(None) == ()
     reader.assert_called_once_with(spellbook_id="spellbook-1", status=None)
 
 
@@ -138,5 +103,5 @@ def test_a_lesser_conduit_lists_its_roots_book(conduit_lesser: Conduit) -> None:
     """A lesser conduit shares its root's Book, so it lists that Book's records."""
     reader = _records_reader(conduit_lesser)
 
-    assert conduit_lesser.list_incidents(status="open") == ("record-1", "record-2")
+    assert conduit_lesser._list_incidents(IncidentStatus.open) == ("record-1", "record-2")
     reader.assert_called_once_with(spellbook_id="spellbook-1", status=IncidentStatus.open)

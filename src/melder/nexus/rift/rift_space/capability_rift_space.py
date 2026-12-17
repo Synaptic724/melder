@@ -8,6 +8,7 @@ if TYPE_CHECKING:
 from melder.nexus.rift.command_system.capability_command_system import (
     CapabilityCommandSystem,
 )
+from melder.nexus.rift.rift_space.devops_system.rift_devops_system import RiftDevOpsSystem
 from melder.nexus.rift.rift_space.rift_space import RiftSpace
 from melder.nexus.rift.rift_gate.rift_gate import RiftGate
 
@@ -32,6 +33,9 @@ class CapabilityRiftSpace(RiftSpace):
         - Workstation defaults strong when binds omit `weak_ref`.
         - Keeps deeper conduit APIs object-oriented once callers obtain the
           conduit object instead of mirroring every lower method into command.
+        - Owns one `RiftDevOpsSystem`, attached to its command system during
+          room init, behind the DevOps read `devops_list_incidents` (GitHub
+          #380).
 
     Registration:
         MELDER KERNEL - guarded. Programmed by `Rift` from
@@ -64,6 +68,10 @@ class CapabilityRiftSpace(RiftSpace):
         access: internal. CapabilityRiftSpace runtime object. Melder kernel machinery: read it
         to understand the runtime, do not drive it directly.
     """
+
+    __slots__ = [
+        "_devops_system",
+    ]
 
     def __init__(
             self,
@@ -107,7 +115,7 @@ class CapabilityRiftSpace(RiftSpace):
               selection and serialization can distinguish it from `static` and
               `codegen` rooms.
             - Composes the broad manual capability command surface for this
-              room.
+              room, and builds and attaches the room's `RiftDevOpsSystem`.
         """
         super().__init__(
             owner_rift_id,
@@ -118,6 +126,32 @@ class CapabilityRiftSpace(RiftSpace):
             rift_gate=rift_gate,
             space_id=space_id,
         )
+        self._devops_system: RiftDevOpsSystem = RiftDevOpsSystem(
+            rift_id=owner_rift_id,
+            space_id=self.space_id,
+        )
+        self.command_system.attach_devops_system(self._devops_system)
+
+    def cleanup(self) -> None:
+        """
+        Internal
+
+        Idempotently clean the owned DevOps system, then the base room.
+
+        Contract:
+            - Cleans the room's `RiftDevOpsSystem` before the base teardown
+              cleans the command system that references it, as the codegen
+              room does with its `CodegenSystem`.
+            - Safe to call more than once.
+
+        Returns:
+            None.
+        """
+        if self._cleaned:
+            return
+        self._devops_system.cleanup()
+        del self._devops_system
+        super().cleanup()
 
     def _create_command_system(self, rift: object) -> CommandSystem:
         """

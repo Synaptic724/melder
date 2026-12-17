@@ -5061,8 +5061,8 @@ class Spellbook(Cleanable):
         Contract:
             - Names the version by name and spell_id as the index's active version; says it passed its structural
               check (Phases 1-4), or, when `checked` is False (`notch_spell(validate=False)`), that no structural
-              check ran; and that it still owes its full check, which its next direct meld or
-              `Conduit.validate_pending()` runs.
+              check ran; and that it still owes its full check, which its next direct meld or a Nexus codegen room's
+              `devops_validate_pending` runs.
 
         Args:
             spell (Spell): The version the notch made active.
@@ -5078,7 +5078,7 @@ class Spellbook(Cleanable):
         )
         return (
             f"'{spell.spell_name}' (spell_id {spell.spell_id}) is the index's active version and {check}; it still "
-            "owes its full check, which its next direct meld or Conduit.validate_pending() runs."
+            "owes its full check, which its next direct meld or devops_validate_pending in a Nexus codegen room runs."
         )
 
     @staticmethod
@@ -6875,7 +6875,7 @@ class Spellbook(Cleanable):
 
         Contract:
             - Names the spell by name and spell_id; says it passed its structural check (Phases 1-4) and still owes
-              its full check, which its next direct meld or `Conduit.validate_pending()` runs.
+              its full check, which its next direct meld or a Nexus codegen room's `devops_validate_pending` runs.
 
         Args:
             spell (Spell): The late-bound spell that passed.
@@ -6885,8 +6885,8 @@ class Spellbook(Cleanable):
         """
         return (
             f"'{spell.spell_name}' (spell_id {spell.spell_id}) was late-bound and passed its structural check "
-            "(Phases 1-4); it still owes its full check, which its next direct meld or Conduit.validate_pending() "
-            "runs."
+            "(Phases 1-4); it still owes its full check, which its next direct meld or devops_validate_pending in a "
+            "Nexus codegen room runs."
         )
 
     def _record_late_bind_incidents(

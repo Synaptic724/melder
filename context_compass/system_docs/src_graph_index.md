@@ -11,11 +11,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_graph.md` |
 | index_version | 1.0.0 |
-| generated_at | 2026-12-16T17:59:59Z |
-| line_count | 28975 |
+| generated_at | 2026-12-17T13:59:38Z |
+| line_count | 29039 |
 | line_ending | lf |
-| content_sha256 | `25fe3517e2df09fe326936effb773960f8a687d31ee2d790ce945f913d46d8ed` |
-| sections | 602 |
+| content_sha256 | `8e9c993f4c4ff6fb1844e693ad322de21af9dff52e806d4162c628e9b6520021` |
+| sections | 603 |
 
 Recompute `line_count` and `content_sha256` before slicing. On any
 mismatch the document was hand-edited: STOP, do not slice, reassemble.
@@ -550,79 +550,80 @@ mismatch the document was hand-edited: STOP, do not slice, reassemble.
 | 25026-25073 | `src/melder/nexus/rift/command_system/capability_command_system.py` | 2 | 3 |
 | 25075-25138 | `src/melder/nexus/rift/command_system/codegen_command_system.py` | 2 | 5 |
 | 25140-25178 | `src/melder/nexus/rift/command_system/command_catalog.py` | 2 | 0 |
-| 25180-25245 | `src/melder/nexus/rift/command_system/command_system.py` | 2 | 5 |
-| 25247-25294 | `src/melder/nexus/rift/command_system/static_command_system.py` | 2 | 2 |
-| 25296-25339 | `src/melder/nexus/rift/frame_link/frame_link.py` | 2 | 1 |
-| 25341-25384 | `src/melder/nexus/rift/frame_link/frame_link_contract.py` | 2 | 1 |
-| 25386-25454 | `src/melder/nexus/rift/frame_viewer/frame_viewer.py` | 2 | 8 |
-| 25456-25503 | `src/melder/nexus/rift/frame_viewer/static_frame_viewer.py` | 2 | 2 |
-| 25505-25524 | `src/melder/nexus/rift/frame_viewer/view_action_hooks.py` | 1 | 0 |
-| 25526-25573 | `src/melder/nexus/rift/frame_viewer/view_conduit.py` | 2 | 3 |
-| 25575-25622 | `src/melder/nexus/rift/frame_viewer/view_frame.py` | 2 | 3 |
-| 25624-25670 | `src/melder/nexus/rift/frame_viewer/view_multiframe.py` | 2 | 3 |
-| 25672-25725 | `src/melder/nexus/rift/frame_viewer/view_spell.py` | 2 | 4 |
-| 25727-25771 | `src/melder/nexus/rift/projection/codegen_projection.py` | 2 | 2 |
-| 25773-25817 | `src/melder/nexus/rift/projection/command_projection.py` | 2 | 2 |
-| 25819-25867 | `src/melder/nexus/rift/projection/frame_projection_set.py` | 2 | 4 |
-| 25869-25913 | `src/melder/nexus/rift/projection/view_projection.py` | 2 | 2 |
-| 25915-25982 | `src/melder/nexus/rift/rift.py` | 2 | 7 |
-| 25984-26060 | `src/melder/nexus/rift/rift_gate/rift_gate.py` | 4 | 3 |
-| 26062-26106 | `src/melder/nexus/rift/rift_gate_controller/rift_gate_controller.py` | 2 | 1 |
-| 26108-26153 | `src/melder/nexus/rift/rift_space/capability_rift_space.py` | 2 | 3 |
-| 26155-26204 | `src/melder/nexus/rift/rift_space/codegen_rift_space.py` | 2 | 4 |
-| 26206-26239 | `src/melder/nexus/rift/rift_space/event_system/rift_event.py` | 2 | 0 |
-| 26241-26287 | `src/melder/nexus/rift/rift_space/event_system/rift_event_system.py` | 2 | 2 |
-| 26289-26321 | `src/melder/nexus/rift/rift_space/memory_system/rift_memory.py` | 2 | 0 |
-| 26323-26369 | `src/melder/nexus/rift/rift_space/memory_system/rift_memory_system.py` | 2 | 2 |
-| 26371-26437 | `src/melder/nexus/rift/rift_space/rift_space.py` | 2 | 7 |
-| 26439-26482 | `src/melder/nexus/rift/rift_space/static_rift_space.py` | 2 | 2 |
-| 26484-26533 | `src/melder/nexus/rift/rift_space/workstation.py` | 2 | 2 |
-| 26535-26573 | `src/melder/system_document.py` | 2 | 0 |
-| 26575-26649 | `src/melder/utilities/ai_native_support_tools/agent_text_reader.py` | 5 | 0 |
-| 26651-26711 | `src/melder/utilities/ai_native_support_tools/protocol_crafter.py` | 2 | 3 |
-| 26713-26836 | `src/melder/utilities/ai_native_support_tools/system_document_view.py` | 9 | 1 |
-| 26838-26865 | `src/melder/utilities/caching_system/asset_cache.py` | 2 | 0 |
-| 26867-26937 | `src/melder/utilities/caching_system/caching_system.py` | 2 | 5 |
-| 26939-26973 | `src/melder/utilities/custom_exceptions/dead_reference_error.py` | 2 | 1 |
-| 26975-27003 | `src/melder/utilities/custom_exceptions/empty_error.py` | 2 | 0 |
-| 27005-27035 | `src/melder/utilities/custom_exceptions/hook_execution_error.py` | 2 | 0 |
-| 27037-27065 | `src/melder/utilities/custom_exceptions/internal_registration_error.py` | 2 | 0 |
-| 27067-27105 | `src/melder/utilities/custom_exceptions/managed_spell_exhausted_error.py` | 2 | 1 |
-| 27107-27136 | `src/melder/utilities/custom_exceptions/meld_execution_error.py` | 2 | 0 |
-| 27138-27166 | `src/melder/utilities/custom_exceptions/operation_cancelled_error.py` | 2 | 0 |
-| 27168-27203 | `src/melder/utilities/custom_exceptions/phase_execution_error.py` | 2 | 1 |
-| 27205-27233 | `src/melder/utilities/custom_exceptions/phase_scheduler_error.py` | 2 | 0 |
-| 27235-27269 | `src/melder/utilities/custom_exceptions/phase_timeout_error.py` | 2 | 1 |
-| 27271-27302 | `src/melder/utilities/custom_exceptions/spell_id_collision_error.py` | 2 | 0 |
-| 27304-27333 | `src/melder/utilities/custom_exceptions/spell_space_scope_error.py` | 2 | 0 |
-| 27335-27376 | `src/melder/utilities/custom_exceptions/spellbook_validation_error.py` | 2 | 0 |
-| 27378-27434 | `src/melder/utilities/custom_exceptions/unresolved_input_error.py` | 2 | 4 |
-| 27436-27519 | `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py` | 5 | 5 |
-| 27521-27571 | `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py` | 2 | 2 |
-| 27573-27622 | `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py` | 2 | 2 |
-| 27624-27672 | `src/melder/utilities/data_structures/weak_data_structures/weak_ref_node.py` | 2 | 2 |
-| 27674-27725 | `src/melder/utilities/general_base/abstract_elastic_pool.py` | 2 | 2 |
-| 27727-27799 | `src/melder/utilities/general_base/cleanable.py` | 4 | 1 |
-| 27801-27840 | `src/melder/utilities/general_base/sync.py` | 2 | 0 |
-| 27842-27916 | `src/melder/utilities/helpers/class_surface_ast_describer.py` | 5 | 1 |
-| 27918-27936 | `src/melder/utilities/helpers/class_wraps.py` | 1 | 0 |
-| 27938-28002 | `src/melder/utilities/helpers/general_helpers.py` | 3 | 3 |
-| 28004-28055 | `src/melder/utilities/helpers/id_builder.py` | 2 | 5 |
-| 28057-28110 | `src/melder/utilities/helpers/init_helpers.py` | 2 | 5 |
-| 28112-28140 | `src/melder/utilities/helpers/signature_reflection.py` | 2 | 0 |
-| 28142-28191 | `src/melder/utilities/helpers/ulid_factory.py` | 3 | 0 |
-| 28193-28223 | `src/melder/utilities/interfaces/ichannellogger.py` | 2 | 0 |
-| 28225-28255 | `src/melder/utilities/interfaces/icleanable.py` | 2 | 0 |
-| 28257-28309 | `src/melder/utilities/logger/safe_logger.py` | 2 | 3 |
-| 28311-28386 | `src/melder/utilities/synchronization/cancellation_event_signal.py` | 3 | 6 |
-| 28388-28440 | `src/melder/utilities/synchronization/counter_switch.py` | 2 | 2 |
-| 28442-28495 | `src/melder/utilities/synchronization/creation_gate.py` | 2 | 2 |
-| 28497-28552 | `src/melder/utilities/synchronization/creation_gate_controller.py` | 2 | 3 |
-| 28554-28595 | `src/melder/utilities/synchronization/fast_switch.py` | 2 | 2 |
-| 28597-28646 | `src/melder/utilities/synchronization/load_gate.py` | 2 | 1 |
-| 28648-28691 | `src/melder/utilities/synchronization/phase_latch.py` | 2 | 0 |
-| 28693-28767 | `src/melder/utilities/synchronization/phase_scheduler.py` | 2 | 8 |
-| 28769-28818 | `src/melder/utilities/synchronization/safeguard.py` | 2 | 2 |
-| 28820-28873 | `src/melder/utilities/synchronization/sync_weak_ref.py` | 2 | 3 |
-| 28875-28916 | `src/melder/utilities/synchronization/ticket_flag.py` | 2 | 2 |
-| 28918-28974 | `src/melder/utilities/synchronization/unit_of_work.py` | 2 | 4 |
+| 25180-25249 | `src/melder/nexus/rift/command_system/command_system.py` | 2 | 6 |
+| 25251-25298 | `src/melder/nexus/rift/command_system/static_command_system.py` | 2 | 2 |
+| 25300-25343 | `src/melder/nexus/rift/frame_link/frame_link.py` | 2 | 1 |
+| 25345-25388 | `src/melder/nexus/rift/frame_link/frame_link_contract.py` | 2 | 1 |
+| 25390-25458 | `src/melder/nexus/rift/frame_viewer/frame_viewer.py` | 2 | 8 |
+| 25460-25507 | `src/melder/nexus/rift/frame_viewer/static_frame_viewer.py` | 2 | 2 |
+| 25509-25528 | `src/melder/nexus/rift/frame_viewer/view_action_hooks.py` | 1 | 0 |
+| 25530-25577 | `src/melder/nexus/rift/frame_viewer/view_conduit.py` | 2 | 3 |
+| 25579-25626 | `src/melder/nexus/rift/frame_viewer/view_frame.py` | 2 | 3 |
+| 25628-25674 | `src/melder/nexus/rift/frame_viewer/view_multiframe.py` | 2 | 3 |
+| 25676-25729 | `src/melder/nexus/rift/frame_viewer/view_spell.py` | 2 | 4 |
+| 25731-25775 | `src/melder/nexus/rift/projection/codegen_projection.py` | 2 | 2 |
+| 25777-25821 | `src/melder/nexus/rift/projection/command_projection.py` | 2 | 2 |
+| 25823-25871 | `src/melder/nexus/rift/projection/frame_projection_set.py` | 2 | 4 |
+| 25873-25917 | `src/melder/nexus/rift/projection/view_projection.py` | 2 | 2 |
+| 25919-25986 | `src/melder/nexus/rift/rift.py` | 2 | 7 |
+| 25988-26064 | `src/melder/nexus/rift/rift_gate/rift_gate.py` | 4 | 3 |
+| 26066-26110 | `src/melder/nexus/rift/rift_gate_controller/rift_gate_controller.py` | 2 | 1 |
+| 26112-26162 | `src/melder/nexus/rift/rift_space/capability_rift_space.py` | 2 | 4 |
+| 26164-26217 | `src/melder/nexus/rift/rift_space/codegen_rift_space.py` | 2 | 5 |
+| 26219-26268 | `src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py` | 2 | 3 |
+| 26270-26303 | `src/melder/nexus/rift/rift_space/event_system/rift_event.py` | 2 | 0 |
+| 26305-26351 | `src/melder/nexus/rift/rift_space/event_system/rift_event_system.py` | 2 | 2 |
+| 26353-26385 | `src/melder/nexus/rift/rift_space/memory_system/rift_memory.py` | 2 | 0 |
+| 26387-26433 | `src/melder/nexus/rift/rift_space/memory_system/rift_memory_system.py` | 2 | 2 |
+| 26435-26501 | `src/melder/nexus/rift/rift_space/rift_space.py` | 2 | 7 |
+| 26503-26546 | `src/melder/nexus/rift/rift_space/static_rift_space.py` | 2 | 2 |
+| 26548-26597 | `src/melder/nexus/rift/rift_space/workstation.py` | 2 | 2 |
+| 26599-26637 | `src/melder/system_document.py` | 2 | 0 |
+| 26639-26713 | `src/melder/utilities/ai_native_support_tools/agent_text_reader.py` | 5 | 0 |
+| 26715-26775 | `src/melder/utilities/ai_native_support_tools/protocol_crafter.py` | 2 | 3 |
+| 26777-26900 | `src/melder/utilities/ai_native_support_tools/system_document_view.py` | 9 | 1 |
+| 26902-26929 | `src/melder/utilities/caching_system/asset_cache.py` | 2 | 0 |
+| 26931-27001 | `src/melder/utilities/caching_system/caching_system.py` | 2 | 5 |
+| 27003-27037 | `src/melder/utilities/custom_exceptions/dead_reference_error.py` | 2 | 1 |
+| 27039-27067 | `src/melder/utilities/custom_exceptions/empty_error.py` | 2 | 0 |
+| 27069-27099 | `src/melder/utilities/custom_exceptions/hook_execution_error.py` | 2 | 0 |
+| 27101-27129 | `src/melder/utilities/custom_exceptions/internal_registration_error.py` | 2 | 0 |
+| 27131-27169 | `src/melder/utilities/custom_exceptions/managed_spell_exhausted_error.py` | 2 | 1 |
+| 27171-27200 | `src/melder/utilities/custom_exceptions/meld_execution_error.py` | 2 | 0 |
+| 27202-27230 | `src/melder/utilities/custom_exceptions/operation_cancelled_error.py` | 2 | 0 |
+| 27232-27267 | `src/melder/utilities/custom_exceptions/phase_execution_error.py` | 2 | 1 |
+| 27269-27297 | `src/melder/utilities/custom_exceptions/phase_scheduler_error.py` | 2 | 0 |
+| 27299-27333 | `src/melder/utilities/custom_exceptions/phase_timeout_error.py` | 2 | 1 |
+| 27335-27366 | `src/melder/utilities/custom_exceptions/spell_id_collision_error.py` | 2 | 0 |
+| 27368-27397 | `src/melder/utilities/custom_exceptions/spell_space_scope_error.py` | 2 | 0 |
+| 27399-27440 | `src/melder/utilities/custom_exceptions/spellbook_validation_error.py` | 2 | 0 |
+| 27442-27498 | `src/melder/utilities/custom_exceptions/unresolved_input_error.py` | 2 | 4 |
+| 27500-27583 | `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py` | 5 | 5 |
+| 27585-27635 | `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py` | 2 | 2 |
+| 27637-27686 | `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py` | 2 | 2 |
+| 27688-27736 | `src/melder/utilities/data_structures/weak_data_structures/weak_ref_node.py` | 2 | 2 |
+| 27738-27789 | `src/melder/utilities/general_base/abstract_elastic_pool.py` | 2 | 2 |
+| 27791-27863 | `src/melder/utilities/general_base/cleanable.py` | 4 | 1 |
+| 27865-27904 | `src/melder/utilities/general_base/sync.py` | 2 | 0 |
+| 27906-27980 | `src/melder/utilities/helpers/class_surface_ast_describer.py` | 5 | 1 |
+| 27982-28000 | `src/melder/utilities/helpers/class_wraps.py` | 1 | 0 |
+| 28002-28066 | `src/melder/utilities/helpers/general_helpers.py` | 3 | 3 |
+| 28068-28119 | `src/melder/utilities/helpers/id_builder.py` | 2 | 5 |
+| 28121-28174 | `src/melder/utilities/helpers/init_helpers.py` | 2 | 5 |
+| 28176-28204 | `src/melder/utilities/helpers/signature_reflection.py` | 2 | 0 |
+| 28206-28255 | `src/melder/utilities/helpers/ulid_factory.py` | 3 | 0 |
+| 28257-28287 | `src/melder/utilities/interfaces/ichannellogger.py` | 2 | 0 |
+| 28289-28319 | `src/melder/utilities/interfaces/icleanable.py` | 2 | 0 |
+| 28321-28373 | `src/melder/utilities/logger/safe_logger.py` | 2 | 3 |
+| 28375-28450 | `src/melder/utilities/synchronization/cancellation_event_signal.py` | 3 | 6 |
+| 28452-28504 | `src/melder/utilities/synchronization/counter_switch.py` | 2 | 2 |
+| 28506-28559 | `src/melder/utilities/synchronization/creation_gate.py` | 2 | 2 |
+| 28561-28616 | `src/melder/utilities/synchronization/creation_gate_controller.py` | 2 | 3 |
+| 28618-28659 | `src/melder/utilities/synchronization/fast_switch.py` | 2 | 2 |
+| 28661-28710 | `src/melder/utilities/synchronization/load_gate.py` | 2 | 1 |
+| 28712-28755 | `src/melder/utilities/synchronization/phase_latch.py` | 2 | 0 |
+| 28757-28831 | `src/melder/utilities/synchronization/phase_scheduler.py` | 2 | 8 |
+| 28833-28882 | `src/melder/utilities/synchronization/safeguard.py` | 2 | 2 |
+| 28884-28937 | `src/melder/utilities/synchronization/sync_weak_ref.py` | 2 | 3 |
+| 28939-28980 | `src/melder/utilities/synchronization/ticket_flag.py` | 2 | 2 |
+| 28982-29038 | `src/melder/utilities/synchronization/unit_of_work.py` | 2 | 4 |

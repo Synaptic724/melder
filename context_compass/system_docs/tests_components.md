@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-16T17:59:22Z
+- Updated: 2026-12-17T13:30:00Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -490,7 +490,9 @@ Concurrency/Threading:
 
 Invariants/Guarantees:
 - unit tests stay close to class/method behavior
-- the densest tier: 567 `test_*.py` modules among 570 `.py` files (recounted 2026-12-06 for 0.2.8325, which added
+- the densest tier: 582 `test_*.py` modules among 585 `.py` files (recounted 2026-12-17 for 0.2.8338, which added
+  the two DevOps unit modules; the modules landed between 0.2.8325 and 0.2.8337 were not counted here; it read 567
+  among 570, recounted 2026-12-06 for 0.2.8325, which added
   the `spell_id_for` module; 566 among 569 for 0.2.8324, which added the spell-ID collision error's module; 565
   among 568 for 0.2.8323, which added the source-rules module; 564
   among 567 for 0.2.8319-0.2.8322, which removed the eight `Pack`/`Package`
@@ -513,7 +515,8 @@ Extension Points:
 
 Key Files (C1):
 - `tests/unit/melder/aether/conduit/conftest.py`
-- The aether tree carries 233 `test_*.py` modules beneath these (recounted 2026-12-06, one of them the elastic
+- The aether tree carries 247 `test_*.py` modules beneath these (recounted 2026-12-17 for 0.2.8338, with its two
+  DevOps modules; it read 233, recounted 2026-12-06, one of them the elastic
   retention pool module of 0.2.8322; it read 225 from 2026-11-09, 224 before the Rift gate thread-tickets
   module); they are the CONTENT of this component rather than its key surfaces, and are counted here
   rather than cited so the core set stays a set an agent can verify.
@@ -628,7 +631,9 @@ Concurrency/Threading:
 Invariants/Guarantees:
 - tier intent is explicitly documented in `tests/component/INFO.MD`: real core
   objects, stubbed external boundaries, deterministic, contract-level assertions
-- 189 `test_*.py` modules among 191 `.py` files (recounted 2026-12-06 for 0.2.8325, which added the two
+- 204 `test_*.py` modules among 206 `.py` files (recounted 2026-12-17 for 0.2.8338, which added the DevOps
+  commands' component module; the modules landed between 0.2.8325 and 0.2.8337 were not counted here; it read 189
+  among 191, recounted 2026-12-06 for 0.2.8325, which added the two
   `ensure_bound` modules; 187 among 189 for 0.2.8324, which added the spell-ID collision module; 186 among 188 for
   0.2.8319-0.2.8322, which added two; it
   read 180 among 182 at 0.2.8301 with the Rift gate-drain module, and four modules landed between that recount and
@@ -646,8 +651,9 @@ Extension Points:
 
 Key Files (C1):
 - `tests/component/INFO.MD`
-- No harness or support module of its own; the 90 test_*.py modules in
-  tests/component/melder/aether/ (recounted 2026-12-06, with the two component modules of #354 and #351; 86 from
+- No harness or support module of its own; the 103 test_*.py modules in
+  tests/component/melder/aether/ (recounted 2026-12-17 for 0.2.8338, with the DevOps commands' component module; 90
+  recounted 2026-12-06, with the two component modules of #354 and #351; 86 from
   2026-11-09, 85 before the Rift gate-drain module; 84 before the Rift
   agents-and-teardown module, 2026-11-08) depend only on the shared surfaces at tests/ and the scoped conftests
   named in `tests_architecture.md`; the module-local thread and lock stand-ins of the three Rift race modules are
@@ -1372,6 +1378,37 @@ Protects:
   `_create_frame` seals nothing - a configuration placed on the Aether between the two (directly, since `configure`
   refuses a regime change once a frame exists) stays unfrozen and the first frame's regime stays in force. The first
   two were written failing first on 0.2.8335, the third is their guard
+- the room's DevOps object (0.2.8338, GitHub #380; `test_rift_devops_system.py`, 13 tests, 37 cases, over
+  `_RecordingConduit`, a stand-in conduit at the collaborator boundary that records each call to its two private
+  reads and answers fixed values - real `IncidentRecord`s for the read): `RiftDevOpsSystem` refuses an empty Rift or
+  room id; its id is a stable non-empty str of its own and its Rift and room ids are the ones given, all refused
+  after cleanup; `list_incidents` hands `_list_incidents` None for no status and the member itself for each of the
+  four values and members (8 cases), returning the records unchanged; another str ("OPEN", "closed", "", "open ")
+  raises ValueError and another type (int, float, bool, bytes, tuple) TypeError, each with its exact
+  `devops_list_incidents(status=...)` message and the conduit untouched; `validate_pending` hands
+  `_validate_pending` None, an empty list, a list and a tuple as the very object given, returning the passed ids
+  unchanged; a str, a set, a dict or an int raises TypeError naming the type, a non-str entry TypeError naming its
+  type and value, an empty id ValueError, each with its exact `devops_validate_pending(spell_ids=...)` message and the
+  conduit untouched; cleanup is idempotent, and afterwards the id and both methods raise "RiftDevOpsSystem has
+  already been cleaned" without touching the conduit. The argument tests moved here from the tests of the former
+  `Conduit.list_incidents` and `Conduit.validate_pending`, with the commands' wording
+- the room DevOps commands (0.2.8338, GitHub #380; `test_command_system_devops_commands.py`, 15 tests, 27 cases):
+  each real room command system (capability, codegen, static) is built over doubles of its Rift (one command
+  projection, default frame "ops", a Nexus-frame lookup) and its room (no gate, no memory), its class-level Aether
+  handle patched to answer the stand-in conduit, a real `RiftDevOpsSystem` attached to the capability and codegen
+  ones. It pins each room's list - the read, both, neither - right before the two help commands; the
+  `describe_commands()` rows and signatures of the listed ones; their `tool_definitions()` (`conduit_id` the only
+  required property, `status` an enum of the four values, `spell_ids` an array of strings, both defaulting to None,
+  no other property, JSON-serializable); `attach_devops_system(None)` refused with TypeError; the static room's
+  direct calls raising "This room has no DevOps system: ..."; `run_command` refusing an unlisted DevOps command with
+  `command_not_supported`; a conduit the frame's command ACL leaves out and a frame closed to commands refused with
+  the lookup's ValueError; each command's result, direct and through `run_command`; a cleaned DevOps system refusing
+  the command; `devops_validate_pending` releasing the command lock while its check runs - another thread's
+  `get_nexus_frame`, which takes the command lock, started inside the check must finish within 5 seconds; and that
+  Conduit has no `list_incidents` or `validate_pending` attribute. The conduit is untouched by every refusal
+- every room's command list (GitHub #380): `test_nexus.py`'s
+  `test_codegen_command_system_lists_selected_runtime_helpers_only` expects `devops_list_incidents` and
+  `devops_validate_pending` between the research family and the two help commands
 Key Files (C1):
 - `tests/unit/melder/aether/test_nexus.py`
 - `tests/unit/melder/aether/test_aether.py` (the first-frame seal on `_create_frame`, C13 of #209, 0.2.8336)
@@ -1396,6 +1433,8 @@ Key Files (C1):
 - `tests/unit/melder/aether/test_nexus_orchestration_and_lifecycle.py` (`remove_rift`'s order, catalogued 2026-11-08)
 - `tests/unit/melder/aether/test_rift_gate.py` (the gate and its controller, catalogued 2026-11-09)
 - `tests/unit/melder/aether/test_rift_gate_thread_tickets.py` (the gate's ticket model, 2026-11-09)
+- `tests/unit/melder/aether/test_rift_devops_system.py` (the room's DevOps object, GitHub #380, 0.2.8338)
+- `tests/unit/melder/aether/test_command_system_devops_commands.py` (the room DevOps commands, GitHub #380, 0.2.8338)
 
 ### Subcomponent: Aetheric Mediator Lifecycle Unit Cluster
 Parent Component: Unit Test Suite
@@ -1895,13 +1934,17 @@ Protects:
   afterwards; in `test_spellbook.py` (145 tests; 3 new, 1 retired) a window record is created, joined, staged and
   popped per request id, a missing record raises RuntimeError naming its request id, and only construction and the
   setter assign the Book's validation flag - replacing the test of the Book-level window helpers
-- the conduit's 0.2.8335 verbs over stubs (GitHub #372): `test_conduit_list_incidents.py` (7 tests, 3 parametrized -
-  the Book's records from the frame's IncidentManager, a status as a member or its str, another str or type and a
-  cleaned conduit refused before anything is read, a read in an automatic frame, a lesser listing its root's Book);
-  `test_conduit_validate_pending.py` (10 tests - bad `spell_ids` refused first, an automatic frame returning `()`, a
-  cleaned conduit refused, every unresolved `validation_required` lineage checked in list order, the deferred lane
-  for a flagged spell only, a lineage gone or a resolvable=False version skipped, `spell_ids` narrowing, one error
-  after the batch, a non-verdict error stopping it); `test_conduit_untyped_end_transaction.py` (6 tests - the Book's
+- the conduit's 0.2.8335 verbs over stubs (GitHub #372), private since 0.2.8338 (GitHub #380), so these test the
+  private `Conduit._list_incidents(status)` and `Conduit._validate_pending(spell_ids)`: `test_conduit_list_incidents.py`
+  (5 tests, 1 parametrized, 8 cases - the Book's records from the frame's IncidentManager, each of the four status
+  members handed to `list_records` as itself, a cleaned conduit refused before anything is read, a read in an
+  automatic frame, a lesser listing its root's Book; it read 7 tests, 3 parametrized, until its status-as-str and
+  refusal tests moved to `test_rift_devops_system.py` at 0.2.8338); `test_conduit_validate_pending.py` (9 tests - an
+  automatic frame returning `()`, a cleaned conduit refused, every unresolved `validation_required` lineage checked in
+  list order, the deferred lane for a flagged spell only, a lineage gone or a resolvable=False version skipped,
+  `spell_ids` narrowing, one error after the batch whose first line begins "devops_validate_pending:", a non-verdict
+  error stopping it; it read 10 tests until its bad-`spell_ids` test moved to `test_rift_devops_system.py`);
+  `test_conduit_untyped_end_transaction.py` (6 tests - the Book's
   bind end when the innermost session is its bind session, the mediator's frame otherwise, the typed ends unchanged);
   `test_conduit_change_records.py` (10 tests, 1 parametrized - `cleanup_spell`'s one record: committed with its
   targets, no index when the disposal kept it, `failed` for a refused disposal or a failed destroy emission with the
@@ -1917,7 +1960,9 @@ Protects:
   by a visibility failure), its pin to the Meld's Book, a failed diagnostics read becoming a note, nothing for an
   automatic Meld; C4 (a failure only restating a broken dependency opens nothing, unless an error of its own names the
   target); the deferred lane's two P5 shapes (U25); and `_run_full_target_pass` running whatever the verdict reads,
-  reporting both shapes and refusing a Meld with no resolution conduit
+  reporting both shapes and refusing a Meld with no resolution conduit. Since 0.2.8338 (GitHub #380) the incident
+  line every preface ends with (`_incident_line`) reads "(devops_list_incidents in a Nexus capability or codegen
+  room)." where it read "(Conduit.list_incidents())."
 - a reactivated borrowed copy's announcement (0.2.8336, C14 of GitHub #209; `test_spellbook.py`, 2 tests over the
   contracted-Book stub): once conjured, a reactivation announces to the collection-dependent watchers exactly the keys
   an add of the same copy announced, with the Book lock released (written failing first on 0.2.8335); before conjure
@@ -2544,20 +2589,37 @@ Protects:
   raises SpellbookValidationError whose first line says it stays active and broken, the index selecting it, while
   the waiting meld raises the report naming SelfMade (on 0.2.8333 the notch was refused and the meld found SelfMade
   parked)
-- incidents in a real dynamic frame (0.2.8335, GitHub #372): `test_conduit_component_list_incidents.py` (6 tests -
-  a Book's conduit lists its incidents open first in opening order, another Book's conduit only its own, a lesser
-  its root's Book, a status as a member or its str alike, records frozen and detached, an automatic frame nothing);
+- incidents in a real dynamic frame (0.2.8335, GitHub #372), read through the conduit's private `_list_incidents`
+  since 0.2.8338 (GitHub #380): `test_conduit_component_list_incidents.py` (6 tests - a Book's conduit lists its
+  incidents open first in opening order, another Book's conduit only its own, a lesser its root's Book, each status
+  member filtering alone - `test_each_status_member_filters_alone`, which read
+  `test_the_status_filter_takes_a_member_or_its_string_alike` until a status's str form moved to the room's DevOps
+  system - records frozen and detached, an automatic frame nothing);
   `test_conduit_component_meld_gate_incidents.py` (6 tests - P3 opens the spell's root and the meld's error names
-  it, counts re-detections and resolves `validated` after a fix; P4 names the melded consumer and leaves out one with
+  it, its incident line ending "(devops_list_incidents in a Nexus capability or codegen room)." since 0.2.8338,
+  counts re-detections and resolves `validated` after a fix; P4 names the melded consumer and leaves out one with
   no open reason; a recording failure leaves today's error with a note; the warm meld path makes no incident or
   reason call); `test_conduit_component_validate_resolution_incidents.py` (4 tests - `spell_broken` for the spell
   the run finds broken, only the dependents waiting for a check named, a lesser's check recording its root conduit,
   a passing run after the fix resolving it `validated`)
-- owed checks in one call (0.2.8335): `test_conduit_component_validate_pending.py` (6 tests) - a batch is checked in
-  one call and its incidents resolve `validated`; a broken version converts and one error is raised after the rest
-  are checked; `spell_ids` narrows the batch; the full pass clears the case a direct meld leaves open (the test
-  writes the notch's root-level mark itself); a notch in its window holds `validate_pending` until it ends; real
-  notches leave owed checks that one call settles
+- owed checks in one call (0.2.8335), through the conduit's private `_validate_pending` since 0.2.8338:
+  `test_conduit_component_validate_pending.py` (6 tests) - a batch is checked in one call and its incidents resolve
+  `validated`; a broken version converts and one error is raised after the rest are checked, its first line
+  beginning "devops_validate_pending:"; `spell_ids` narrows the batch; the full pass clears the case a direct meld
+  leaves open (the test writes the notch's root-level mark itself); a notch in its window holds the check until it
+  ends; real notches leave owed checks that one call settles
+- the DevOps room commands in real Nexus rooms (0.2.8338, GitHub #380; `test_rift_devops_commands_component.py`, 5
+  tests, 8 cases, each in fresh utility, Nexus and Aether singletons): one dynamic frame open to Rift rooms (AI-native
+  for a codegen room) binds PricingV1 under "pricing", conjures its root and stages PricingV2 with `bind_inactive`;
+  an enabled Nexus creates one Rift of the room kind under test, linked to the frame. In a codegen room, after a
+  notch to PricingV2 with `validate=False`, `devops_list_incidents` shows the Book's one open `validation_required`
+  incident, its summary naming `devops_validate_pending` in a Nexus codegen room, and `devops_validate_pending`
+  checks PricingV2, after which the incident is resolved "validated"; through `run_command` both answer as the
+  direct calls, and spell ids naming the parked PricingV1 check nothing. In a capability room the read lists the
+  incident while `run_command("devops_validate_pending", ...)` is refused with `command_not_supported` and nothing
+  changes; in both rooms a conduit id the frame's command ACL does not enable is refused with ValueError; and each
+  capability and codegen room builds one `RiftDevOpsSystem` for its Rift and room ids, live until removing the Rift
+  cleans it, while the static room builds none (observed by wrapping `RiftDevOpsSystem.__init__`)
 - the untyped bind end through a conduit (0.2.8335): `test_conduit_component_untyped_bind_end.py` (3 tests) - an
   untyped `end_transaction()` compiles a sound late bind and clears its marks, raises for a broken one that stays
   bound and broken, and opens its incident and closes the window's reason
@@ -2634,6 +2696,7 @@ Key Files (C1):
   (the first-frame seal; its Nexus case, C13 of #209, 0.2.8336)
 - `tests/component/melder/aether/conduit/test_conduit_component_reactivated_grant_wakes_refused_consumer.py`
   (C14 of #209, 0.2.8336)
+- `tests/component/melder/aether/test_rift_devops_commands_component.py` (the DevOps room commands, #380, 0.2.8338)
 
 ### Subcomponent: Crystallizer Component Cluster
 Parent Component: Component Test Suite
@@ -2929,8 +2992,9 @@ Protects:
   dynamic frame's changes - three binds, the conjure, a bind window with two late binds, a parked version's bind, a
   notch with a reason (its `why`, its conduit initiator), a notch rolled back inside its window (`aborted`) and a
   `cleanup_spell` (an `op-` id) - leave one record each, in order, while its checks (a meld, `validate_resolution()`,
-  `validate_pending()`) leave none; an automatic frame records only its binds and its conjure; and three hundred
-  changes keep the last 256
+  `_validate_pending(None)`, the check behind the `devops_validate_pending` room command since 0.2.8338, which read
+  `validate_pending()` until then) leave none; an automatic frame records only its binds and its conjure; and three
+  hundred changes keep the last 256
 Key Files (C1):
 - `tests/integration/melder/aether/test_nexus_frame_surface_projection_integration.py`
 - `tests/integration/melder/aether/test_aether_integration_cluster_transactions_concurrency.py`
@@ -4008,8 +4072,9 @@ this section is wrong, not the catalog.
 
 WHAT COUNTS AS A KEY FILE ON THIS SIDE. A test component's key files are its
 HARNESS AND SUPPORT SURFACES - conftests, benches, mock packages, shared
-builders - not every `test_*.py` module beneath it. The 924 test modules of the
-three CI tiers (recounted 2026-11-09 at 0.2.8301; 922 before the two Rift gate modules, 921 before the Rift
+builders - not every `test_*.py` module beneath it. The 979 test modules of the
+three CI tiers (recounted 2026-12-17 at 0.2.8338, with its three new modules; 924 recounted 2026-11-09 at 0.2.8301;
+922 before the two Rift gate modules, 921 before the Rift
 agents-and-teardown module, 920 before the Rift race module; 880 on 2026-11-01) and the 33
 experimentation modules are
 the component's CONTENT;
@@ -4373,9 +4438,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/aether/test_nexus.py`
   start_line: 1
-  end_line: 6420
-  loc: 6420
-  verified_at: 2026-11-22T16:11:43Z
+  end_line: 6423
+  loc: 6423
+  verified_at: 2026-12-17T13:28:08Z
 - path: `tests/unit/melder/aether/test_root_configuration_value_snapshots.py`
   start_line: 1
   end_line: 197
@@ -5519,9 +5584,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     (0.2.8254).
 - path: `tests/integration/melder/conduit/test_conduit_integration_notch_revalidation.py`
   start_line: 1
-  end_line: 903
-  loc: 903
-  verified_at: 2026-12-15T23:02:21Z
+  end_line: 904
+  loc: 904
+  verified_at: 2026-12-17T13:28:08Z
   note: contract consumers and dependents following notches, grants and uncontracts; the
     meld-vs-notch race as a non-strict xfail (0.2.8250). Rewritten for S1 and S2 (0.2.8257-0.2.8258).
     Rewritten for one binding per index (0.2.8273). Remeasured 2026-11-08 (it read 778): the race test carries
@@ -5866,9 +5931,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     and links across frames are refused (0.2.8279-0.2.8280).
 - path: `tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py`
   start_line: 1
-  end_line: 927
-  loc: 927
-  verified_at: 2026-12-15T23:02:21Z
+  end_line: 930
+  loc: 930
+  verified_at: 2026-12-17T13:28:08Z
   note: the hidden-provider probe matrix as whole-text regressions, its controls and re-gate paths, and five
     strict xfails on GitHub #210 (0.2.8281).
 - path: `tests/integration/melder/spellbook/test_spellmap_consumer_waits_for_its_provider_integration.py`
@@ -6223,16 +6288,17 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: `BindWindow`, the record of one bind window (0.2.8335, #372, C16 of #209; 6 tests).
 - path: `tests/unit/melder/aether/conduit/test_conduit_list_incidents.py`
   start_line: 1
-  end_line: 142
-  loc: 142
-  verified_at: 2026-12-15T23:02:21Z
-  note: `Conduit.list_incidents` over a stub frame (0.2.8335, #372; 7 tests).
+  end_line: 107
+  loc: 107
+  verified_at: 2026-12-17T13:28:08Z
+  note: `Conduit._list_incidents` over a stub frame (0.2.8335, #372; private since 0.2.8338, #380; 5 tests, it read 7).
 - path: `tests/unit/melder/aether/conduit/test_conduit_validate_pending.py`
   start_line: 1
-  end_line: 315
-  loc: 315
-  verified_at: 2026-12-15T23:02:21Z
-  note: `Conduit.validate_pending` over stubs: refusals, the batch, its one error (0.2.8335, #372; 10 tests).
+  end_line: 290
+  loc: 290
+  verified_at: 2026-12-17T13:28:08Z
+  note: `Conduit._validate_pending` over stubs: the batch, its one error (0.2.8335, #372; private since 0.2.8338,
+  #380; 9 tests, it read 10 with the refusals now in `test_rift_devops_system.py`).
 - path: `tests/unit/melder/aether/conduit/test_conduit_untyped_end_transaction.py`
   start_line: 1
   end_line: 134
@@ -6253,39 +6319,39 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: `validate_resolution()` recording its broken spells, producer P7 (0.2.8335, #372; 6 tests).
 - path: `tests/unit/melder/aether/conduit/meld/test_meld_incident_producers.py`
   start_line: 1
-  end_line: 971
-  loc: 971
-  verified_at: 2026-12-15T23:02:21Z
+  end_line: 974
+  loc: 974
+  verified_at: 2026-12-17T13:28:08Z
   note: the meld gate's producers P3-P5, C4, U25 and the full target pass (0.2.8335, #372; 21 tests).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_list_incidents.py`
   start_line: 1
-  end_line: 226
-  loc: 226
-  verified_at: 2026-12-15T23:02:21Z
-  note: `list_incidents` in a real frame: order, Book scope, a lesser, status, records (0.2.8335, #372; 6 tests).
+  end_line: 234
+  loc: 234
+  verified_at: 2026-12-17T13:28:08Z
+  note: `_list_incidents` in a real frame: order, Book scope, a lesser, status, records (0.2.8335, #372; 6 tests).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_meld_gate_incidents.py`
   start_line: 1
-  end_line: 450
-  loc: 450
-  verified_at: 2026-12-15T23:02:21Z
+  end_line: 452
+  loc: 452
+  verified_at: 2026-12-17T13:28:08Z
   note: the meld gate's incidents in a real dynamic frame, the warm path untouched (0.2.8335, #372; 6 tests).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_validate_resolution_incidents.py`
   start_line: 1
   end_line: 249
   loc: 249
-  verified_at: 2026-12-15T23:02:21Z
+  verified_at: 2026-12-17T13:28:08Z
   note: `validate_resolution()`'s incidents in a real dynamic frame (0.2.8335, #372; 4 tests).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_validate_pending.py`
   start_line: 1
-  end_line: 427
-  loc: 427
-  verified_at: 2026-12-15T23:02:21Z
-  note: `validate_pending` in a real dynamic frame, the direct meld's known limit included (0.2.8335, #372; 6 tests).
+  end_line: 432
+  loc: 432
+  verified_at: 2026-12-17T13:28:08Z
+  note: `_validate_pending` in a real dynamic frame, the direct meld's known limit included (0.2.8335, #372; 6 tests).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_untyped_bind_end.py`
   start_line: 1
   end_line: 207
   loc: 207
-  verified_at: 2026-12-15T23:02:21Z
+  verified_at: 2026-12-17T13:28:08Z
   note: a conduit's bind window ended untyped, as the typed end (0.2.8335, #372; 3 tests).
 - path: `tests/component/melder/aether/dev_ops/spell_system_states/test_validation_flag_reasons_component.py`
   start_line: 1
@@ -6307,10 +6373,28 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: the late bind's and the notch's incidents, pinned to the owning Book (0.2.8335, #372; 16 tests).
 - path: `tests/integration/melder/aether/test_aether_integration_change_records.py`
   start_line: 1
-  end_line: 262
-  loc: 262
-  verified_at: 2026-12-15T23:02:21Z
+  end_line: 263
+  loc: 263
+  verified_at: 2026-12-17T13:28:08Z
   note: a real frame's change records in order, checks leaving none, the 256 bound (0.2.8335, #372; 3 tests).
+- path: `tests/unit/melder/aether/test_rift_devops_system.py`
+  start_line: 1
+  end_line: 530
+  loc: 530
+  verified_at: 2026-12-17T13:28:08Z
+  note: `RiftDevOpsSystem`: its ids, argument refusals, pass-through and cleanup (0.2.8338, #380; 13 tests, 37 cases).
+- path: `tests/unit/melder/aether/test_command_system_devops_commands.py`
+  start_line: 1
+  end_line: 892
+  loc: 892
+  verified_at: 2026-12-17T13:28:08Z
+  note: the room DevOps commands: lists, schemas, refusals, results, the lock release (0.2.8338, #380; 15 tests).
+- path: `tests/component/melder/aether/test_rift_devops_commands_component.py`
+  start_line: 1
+  end_line: 428
+  loc: 428
+  verified_at: 2026-12-17T13:28:08Z
+  note: the DevOps room commands in real Nexus rooms over a dynamic frame (0.2.8338, #380; 5 tests, 8 cases).
 
 ## Diagrams
 ### ASCII Component Diagram (C3/C2)
@@ -6762,6 +6846,20 @@ graph TD
   - `tests/component/melder/aether/dev_ops/spell_system_states/test_spell_system_states_component.py`
   - `tests/integration/melder/spellbook/test_spellbook_integration_post_conjure_bind_snapshot.py`
   - `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
+- The DevOps room commands; the conduit's incident read and owed check made private (0.2.8338, GitHub #380): the
+  three new files read whole, the diff of the thirteen changed files read against HEAD and their tests counted from
+  the syntax tree, the source each pins read in the working tree; no test was run by this documentation pass
+  (2026-12-17):
+  - `tests/unit/melder/aether/test_rift_devops_system.py`
+  - `tests/unit/melder/aether/test_command_system_devops_commands.py`
+  - `tests/component/melder/aether/test_rift_devops_commands_component.py`
+  - the changed files, listed under their clusters and in the code map, and
+    `tests/integration/melder/aether/conduit/test_annotation_category_collision_integration.py`
+  - `src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py`
+  - `src/melder/nexus/rift/command_system/command_system.py`
+  - `src/melder/nexus/rift/rift_space/capability_rift_space.py`
+  - `src/melder/nexus/rift/rift_space/codegen_rift_space.py`
+  - `src/melder/aether/conduit/conduit.py`
 
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
@@ -6774,6 +6872,24 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-17 the DevOps room commands; the conduit's incident read and owed check made private (0.2.8338, GitHub #380;
+patch devops_room_commands_2026_12_17): three new files. In the Aether/Nexus/Rift unit cluster,
+`test_rift_devops_system.py` (13 tests, 37 cases) pins `RiftDevOpsSystem` - its ids, the argument refusals moved
+from the conduit's tests with the commands' wording, the member and spell-id pass-through and cleanup - and
+`test_command_system_devops_commands.py` (15 tests, 27 cases) pins the room commands on the three real command
+systems over doubles: each room's list, the catalog rows and tool schemas, the refusals, the results, the command
+lock released during a check, and Conduit's lost attributes. In the Aether component cluster,
+`test_rift_devops_commands_component.py` (5 tests, 8 cases) drives a notch's owed check through real Nexus rooms.
+Changed, thirteen files: the conduit's incident tests call the private `_list_incidents(status)` and
+`_validate_pending(spell_ids)` - `test_conduit_list_incidents.py` keeps 5 tests (it read 7) and
+`test_conduit_validate_pending.py` 9 (it read 10), their refusal tests moved - as do five Aether component files and
+the change-records integration file; the tests that quote the meld gate's incident line or the batch error's first
+line expect the new wording (`test_meld_incident_producers.py`, two of those component files, and three integration
+files, one of them `test_annotation_category_collision_integration.py`, a file this map does not list); and
+`test_nexus.py`'s codegen list pin expects the two DevOps commands. The code map adds three records and remeasures
+twelve; the unit and component tier counts and their aether trees are recounted. Where to start: the DevOps entries
+of the Aether/Nexus/Rift unit cluster.
+
 2026-12-16 the dirty-index set is removed and C7's docstring corrected (0.2.8337, C4 and C7 of GitHub #209; patch
 dirty_index_set_removal_2026_12_16): the 53 reads of `consume_dirty_indexes()` in eight files - the DevOps Control
 Plane unit and component clusters, the Spellbook runtime and binding component cluster, and the Aether and

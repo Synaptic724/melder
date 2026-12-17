@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/rift_space/capability_rift_space.py",
- "source_sha256": "576ae462c8564d3c3b59c014ed8ce3d8b2c4878611f73c7d44888be47fdb593d",
+ "source_sha256": "e9d18e27874d23ef31228f3eb2e37700ac1caf71249323c7ebdbe80b439a5d51",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.rift_space.capability_rift_space": {
@@ -19,32 +19,37 @@
    "label": "CapabilityRiftSpace",
    "kind": "class",
    "file": "src/melder/nexus/rift/rift_space/capability_rift_space.py",
-   "lineno": 15,
+   "lineno": 16,
    "bases": [
     "RiftSpace"
    ],
    "markers": [],
    "public_methods": [
+    "cleanup",
     "command_system"
    ],
    "shape": {
-    "method_count": 2,
+    "method_count": 3,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "4e6acd8380961c1e0a91ec5580abbb0ef95d4a193269661162f03d49929261c2",
+   "span_sha256": "8480c70600c4e15c7d7b4ac5c0172e46afa17c50f12276a03b6531386e2997e2",
    "role": "Broad manual non-codegen room specialization.",
    "responsibilities": [
     "fixes room kind to capability",
     "composes the capability command posture",
-    "preserves the generic viewer posture and strong-default workstation mode"
+    "preserves the generic viewer posture and strong-default workstation mode",
+    "builds one RiftDevOpsSystem for its Rift and room ids right after the base room initialization, attaches it to its command system (attach_devops_system), and cleans it and deletes its reference before RiftSpace.cleanup cleans the command system (GitHub #380, 0.2.8338)"
+   ],
+   "owns_state": [
+    "_devops_system"
    ],
    "phases": [
     "init",
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "4e6acd8380961c1e0a91ec5580abbb0ef95d4a193269661162f03d49929261c2"
+   "semantics_authored_against": "8480c70600c4e15c7d7b4ac5c0172e46afa17c50f12276a03b6531386e2997e2"
   }
  },
  "edges_out": [
@@ -58,6 +63,12 @@
  "edge_candidates": [
   {
    "from": "melder.nexus.rift.rift_space.capability_rift_space.CapabilityRiftSpace",
+   "to_label": "RiftDevOpsSystem",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.nexus.rift.rift_space.capability_rift_space.CapabilityRiftSpace",
    "to_label": "CapabilityCommandSystem",
    "relation": "creates",
    "confidence": "candidate"
@@ -69,6 +80,7 @@
   "Dict": "typing.Dict",
   "Optional": "typing.Optional",
   "CapabilityCommandSystem": "melder.nexus.rift.command_system.capability_command_system.CapabilityCommandSystem",
+  "RiftDevOpsSystem": "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem",
   "RiftSpace": "melder.nexus.rift.rift_space.rift_space.RiftSpace",
   "RiftGate": "melder.nexus.rift.rift_gate.rift_gate.RiftGate",
   "CommandSystem": "melder.nexus.rift.command_system.command_system.CommandSystem"
@@ -100,6 +112,19 @@
    "phase": [
     "init",
     "runtime"
+   ],
+   "strength": "hard"
+  },
+  {
+   "from": "melder.nexus.rift.rift_space.capability_rift_space.CapabilityRiftSpace",
+   "to": "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem",
+   "relation": "owns_lifecycle_of",
+   "why": "The room builds its RiftDevOpsSystem in __init__, attaches it to its command system, and cleans it and deletes its reference in its own cleanup before the base teardown; the command system only borrows it.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "init",
+    "runtime",
+    "cleanup"
    ],
    "strength": "hard"
   }

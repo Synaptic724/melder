@@ -305,8 +305,9 @@ def _incident_refusal(action: Callable[[], Any], consumer: type) -> str:
     Since 0.2.8335 (patch incidents_and_change_records_2026_12_15, producer P3) a dynamic meld whose own structural
     rerun finds its spell broken records the lineage's `spell_broken` incident, and its SpellbookValidationError opens
     with a line naming it: "'<Name>' (spell_id <id>) failed its structural check at this meld; incident inc-<n> is open
-    for it on Spellbook <id> (Conduit.list_incidents())." This checks that line and returns the report after it, so a
-    cell compares with the report a late bind's refusal carries. A meld that meets the pin a failed check left reruns
+    for it on Spellbook <id> (devops_list_incidents in a Nexus capability or codegen room)." (Until ticket #380 the
+    line ended "(Conduit.list_incidents()).") This checks that line and returns the report after it, so a cell
+    compares with the report a late bind's refusal carries. A meld that meets the pin a failed check left reruns
     nothing and raises the report alone: those cells keep `_refusal`.
 
     Args:
@@ -322,7 +323,9 @@ def _incident_refusal(action: Callable[[], Any], consumer: type) -> str:
         f"'{consumer.__name__}' (spell_id {Bind.spell_id_inspector(consumer)}) failed its structural check at this "
         "meld; incident inc-"
     )
-    if not first.startswith(head) or not first.endswith(" (Conduit.list_incidents())."):
+    if not first.startswith(head) or not first.endswith(
+            " (devops_list_incidents in a Nexus capability or codegen room)."
+    ):
         return message
     return report
 

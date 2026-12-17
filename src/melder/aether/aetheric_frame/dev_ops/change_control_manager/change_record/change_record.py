@@ -11,7 +11,7 @@ class ChangeRecord:
         The frame's change history (#371 P3). The TransactionMediator writes one record at every root transaction end,
         whatever the exit, and `Conduit.cleanup_spell` - which stays outside the mediator - writes its own; the
         ChangeControlManager keeps them in a bounded queue (`record_change`, `list_change_records`). Checks (a meld,
-        `validate_resolution()`, `validate_pending()`) write none.
+        `validate_resolution()`, a room's `devops_validate_pending`) write none.
 
     Contract:
         - Frozen, slotted and value-only: every field is a str, a float, None or a tuple of str. Assigning a field

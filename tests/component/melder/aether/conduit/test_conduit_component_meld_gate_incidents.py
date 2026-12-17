@@ -8,8 +8,9 @@ SpellbookValidationError, and nothing recorded it: the next meld met the pin, an
 broken, since when, or what it took down with it. Since 0.2.8335 a dynamic frame's gate opens - or refreshes - the
 lineage's `spell_broken` incident on its owner Book, found by "meld", naming as `impacted_by_dependency` incidents the
 spells downstream of it that are waiting for a check in their own Book; the meld's error gains a first line naming the
-incident, which `Conduit.list_incidents()` returns. A meld that passes after a fix settles the lineage, and the
-incident resolves "validated", its dependents with it ("root_resolved").
+incident, which `devops_list_incidents` in a Nexus capability or codegen room returns (through
+`Conduit._list_incidents`; until ticket #380 the public `Conduit.list_incidents()`). A meld that passes after a fix
+settles the lineage, and the incident resolves "validated", its dependents with it ("root_resolved").
 
 THE WORLD. One dynamic Book, caching off: English provides Greeter ("english"); Mid(greeter: Greeter); Top(mid: Mid)
 and Side(mid: Mid). All are melded once. Then a committed bind window late-binds Spanish under Greeter ("spanish"):
@@ -27,6 +28,7 @@ import pytest
 from melder.aether.aether import Aether
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager import IncidentManager
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record import IncidentRecord
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
 from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import SpellSystemStates
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
@@ -107,8 +109,8 @@ class GateWorld:
     Contract:
         - `ids` maps each class name to its spell id; `lineage(name)` gives its SpellIndex id.
         - `regate()` runs the registry's marking walk from English's lineage (Mid, Top and Side become gated).
-        - `records()` reads the root conduit's `list_incidents()`; `record_of(name)` the one unresolved record of a
-          lineage.
+        - `records()` reads the root conduit's `_list_incidents(None)`; `record_of(name)` the one unresolved record of
+          a lineage.
     """
 
     SUMMARY_TAIL: ClassVar[str] = (
@@ -166,9 +168,9 @@ class GateWorld:
     def records(self) -> Tuple[IncidentRecord, ...]:
         """
         Returns:
-            Tuple[IncidentRecord, ...]: The root conduit's `list_incidents()`.
+            Tuple[IncidentRecord, ...]: The root conduit's `_list_incidents(None)`.
         """
-        return self.root.list_incidents()
+        return self.root._list_incidents(None)
 
     def record_of(self, name: str) -> IncidentRecord:
         """
@@ -196,7 +198,7 @@ class GateWorld:
         """
         return (
             f"incident {record.incident_id} is open for it on Spellbook {self.book._id} "
-            "(Conduit.list_incidents())."
+            "(devops_list_incidents in a Nexus capability or codegen room)."
         )
 
 
@@ -235,7 +237,7 @@ def world(request: pytest.FixtureRequest) -> Iterator[GateWorld]:
 def test_p3_a_spells_failed_rerun_opens_its_root_and_the_melds_error_names_it(world: GateWorld) -> None:
     """
     P3: a meld of re-gated Mid reruns its structure, which fails: the error's first line names the `spell_broken`
-    incident `list_incidents()` returns - found by "meld", no change id, the root conduit, the AMBIGUOUS_PROVIDER root
+    incident `_list_incidents` returns - found by "meld", no change id, the root conduit, the AMBIGUOUS_PROVIDER root
     cause - and the report follows; Top and Side, gated downstream, are its dependents.
     """
     world.regate()
@@ -306,7 +308,7 @@ def test_p3_the_incident_counts_redetections_and_resolves_validated_after_a_fix(
     for name in ("Top", "Side"):
         dependent = world.record_of(name)
         assert (dependent.status, dependent.resolved_by) == ("resolved", IncidentManager.RESOLVED_WITH_ROOT)
-    assert [record.status for record in world.root.list_incidents(status="open")] == []
+    assert [record.status for record in world.root._list_incidents(IncidentStatus.open)] == []
 
 
 def test_p4_a_dependencys_failed_refresh_opens_its_root_and_names_the_melded_consumer(world: GateWorld) -> None:

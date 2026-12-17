@@ -199,7 +199,7 @@ def test_an_untyped_end_of_a_broken_late_bind_opens_its_incident_and_closes_its_
         world.root.end_transaction()
 
     lineage = world.book.find_spell_by_spell_id(selfish_id).spell_index.id
-    records = [record for record in world.root.list_incidents() if record.spell_index_id == lineage]
+    records = [record for record in world.root._list_incidents(None) if record.spell_index_id == lineage]
     kinds: List[str] = [record.kind for record in records]
     assert kinds == ["spell_broken"]
     assert records[0].change_id is not None and records[0].found_by is None

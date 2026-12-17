@@ -1,0 +1,129 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py",
+ "source_sha256": "15d1e709aa0e61b27efca2da4036b3426a551a0821fd3b413122fd627ffdb0c8",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.nexus.rift.rift_space.devops_system.rift_devops_system": {
+   "id": "melder.nexus.rift.rift_space.devops_system.rift_devops_system",
+   "label": "rift_devops_system",
+   "kind": "module",
+   "file": "src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py",
+   "lineno": 1,
+   "include": true,
+   "role": "The room-owned DevOps system of a Nexus capability or codegen room - the object behind the room's DevOps commands.",
+   "semantics_authored_against": ""
+  },
+  "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem": {
+   "id": "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem",
+   "label": "RiftDevOpsSystem",
+   "kind": "class",
+   "file": "src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py",
+   "lineno": 14,
+   "bases": [
+    "Cleanable"
+   ],
+   "markers": [],
+   "public_methods": [
+    "cleanup",
+    "devops_system_id",
+    "list_incidents",
+    "rift_id",
+    "space_id",
+    "validate_pending"
+   ],
+   "shape": {
+    "method_count": 8,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "9502abfaa21047b811021b461cde2cb80409d1645007984e7338efd51368b379",
+   "include": true,
+   "role": "Room-local DevOps system one capability or codegen RiftSpace owns: holds the DevOps commands' argument contracts and calls the conduit's private DevOps door.",
+   "responsibilities": [
+    "takes list_incidents' status as None, an IncidentStatus member or a str equal to a member's value (taken as that member), and refuses another str with ValueError and another type with TypeError, both naming devops_list_incidents(status=...), before the conduit is touched (_incident_status_of)",
+    "takes validate_pending's spell_ids as None or a non-str sequence of non-empty str (a list or tuple), and refuses a str, a non-sequence or a non-str entry with TypeError and an empty id with ValueError, each naming devops_validate_pending(spell_ids=...), before the conduit is touched (_check_pending_spell_ids)",
+    "returns conduit._list_incidents(member) and conduit._validate_pending(spell_ids) unchanged - detached IncidentRecord values and passed spell-id tuples - and checks no access: the room's command resolved the conduit through its own lookup first (GitHub #380, 0.2.8338)",
+    "keeps a stable id and the owning Rift and room ids (ValueError for an empty one); cleanup is idempotent and every method refuses afterwards; its RLock guards only cleanup, never a read or a check"
+   ],
+   "owns_state": [
+    "_id",
+    "_rift_id",
+    "_space_id",
+    "_lock"
+   ],
+   "phases": [
+    "init",
+    "runtime",
+    "cleanup"
+   ],
+   "semantics_authored_against": "9502abfaa21047b811021b461cde2cb80409d1645007984e7338efd51368b379"
+  }
+ },
+ "edges_out": [
+  {
+   "from": "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem",
+   "to_label": "Cleanable",
+   "relation": "specializes",
+   "to": "melder.utilities.general_base.cleanable.Cleanable"
+  }
+ ],
+ "edge_candidates": [
+  {
+   "from": "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem",
+   "to_label": "RLock",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem",
+   "to_label": "TypeError",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem",
+   "to_label": "ValueError",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "threading": "threading",
+  "Sequence": "collections.abc.Sequence",
+  "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "Optional": "typing.Optional",
+  "Tuple": "typing.Tuple",
+  "IncidentStatus": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status.IncidentStatus",
+  "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
+  "IDBuilder": "melder.utilities.helpers.id_builder.IDBuilder",
+  "IncidentRecord": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record.IncidentRecord",
+  "Conduit": "melder.aether.conduit.conduit.Conduit"
+ },
+ "collapse_candidate": null,
+ "edges_authored": [
+  {
+   "from": "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem",
+   "to": "melder.aether.conduit.conduit.Conduit",
+   "relation": "uses",
+   "why": "After its argument checks it calls the conduit's private _list_incidents and _validate_pending and returns what they return; it keeps no conduit reference, and the conduit belongs to its Spellbook.",
+   "cardinality": "one_to_many",
+   "phase": [
+    "runtime"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.nexus.rift.rift_space.devops_system.rift_devops_system.RiftDevOpsSystem",
+   "to": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status.IncidentStatus",
+   "relation": "uses",
+   "why": "_incident_status_of takes a status str as the IncidentStatus member with that value, the member test first because a StrEnum member is also a str.",
+   "cardinality": "many_to_one",
+   "phase": [
+    "runtime"
+   ],
+   "strength": "borrowed"
+  }
+ ]
+}

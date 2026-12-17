@@ -1,12 +1,13 @@
 """
-Component tests: `Conduit.list_incidents(*, status=None)` over a real frame's IncidentManager (patch
+Component tests: `Conduit._list_incidents(status)` over a real frame's IncidentManager (patch
 incidents_and_change_records_2026_12_15, component_patch_conduit_runtime.md section A; Settled Choice 1; story #372,
-melder 0.2.8335).
+melder 0.2.8335). Until ticket #380 (patch devops_room_commands_2026_12_17, melder 0.2.8338) it was the public
+`Conduit.list_incidents(*, status=None)`; it is now the read behind the `devops_list_incidents` room command.
 
-WHY THIS EXISTS. Agents read melder's incidents through the conduit they hold: the records of the incidents pinned to
-that conduit's Book - open, then acknowledged, then suppressed, then resolved, in opening order within each - as frozen
-values a later change cannot reach. A lesser conduit lists its root's Book; another Book's conduit lists only its own;
-an automatic frame has none.
+WHY THIS EXISTS. Agents read melder's incidents through a Nexus room's `devops_list_incidents` command, which reads the
+conduit it names: the records of the incidents pinned to that conduit's Book - open, then acknowledged, then
+suppressed, then resolved, in opening order within each - as frozen values a later change cannot reach. A lesser
+conduit lists its root's Book; another Book's conduit lists only its own; an automatic frame has none.
 
 THE WORLD. One dynamic frame, caching off, with two Books: Book A binds Alpha, Beta, Gamma, Delta and Epsilon (no
 dependencies) and Book B binds Other; both are conjured. The incidents are opened through the frame's own
@@ -161,7 +162,7 @@ def test_a_books_conduit_lists_its_incidents_open_first_in_opening_order(books: 
     Book A's root lists its five incidents: the open ones (Alpha, then Epsilon), then acknowledged (Beta),
     suppressed (Gamma), resolved (Delta); Book B's incident is not among them.
     """
-    records = books.root_a.list_incidents()
+    records = books.root_a._list_incidents(None)
 
     assert [record.incident_id for record in records] == [
         books.incident_ids[name] for name in ("Alpha", "Epsilon", "Beta", "Gamma", "Delta")
@@ -173,28 +174,35 @@ def test_a_books_conduit_lists_its_incidents_open_first_in_opening_order(books: 
 
 def test_another_books_conduit_lists_only_its_own_incident(books: TwoBooks) -> None:
     """Book B's root sees Other's incident and none of Book A's."""
-    assert [record.incident_id for record in books.root_b.list_incidents()] == [books.incident_ids["Other"]]
+    assert [record.incident_id for record in books.root_b._list_incidents(None)] == [books.incident_ids["Other"]]
 
 
 def test_a_lesser_conduit_lists_its_roots_book(books: TwoBooks) -> None:
     """A lesser conduit of Book A's root lists exactly what the root lists."""
     lesser = books.root_a.create_lesser_conduit(name="list-incidents-lesser")
 
-    assert lesser.list_incidents() == books.root_a.list_incidents()
+    assert lesser._list_incidents(None) == books.root_a._list_incidents(None)
 
 
-def test_the_status_filter_takes_a_member_or_its_string_alike(books: TwoBooks) -> None:
-    """`status="open"` and `status=IncidentStatus.open` return the same two records; each status filters alone."""
-    by_string = books.root_a.list_incidents(status="open")
+def test_each_status_member_filters_alone(books: TwoBooks) -> None:
+    """
+    `IncidentStatus.open` returns the two open records - exactly the open ones of the unfiltered list, in its order -
+    and each other status filters alone. (A status given as its str value is taken as the member by the room's DevOps
+    system before the conduit is read: tests/unit/melder/aether/test_rift_devops_system.py, and through a real room in
+    tests/component/melder/aether/test_rift_devops_commands_component.py.)
+    """
+    open_records = books.root_a._list_incidents(IncidentStatus.open)
 
-    assert by_string == books.root_a.list_incidents(status=IncidentStatus.open)
-    assert [record.incident_id for record in by_string] == [
+    assert open_records == tuple(
+        record for record in books.root_a._list_incidents(None) if record.status == IncidentStatus.open
+    )
+    assert [record.incident_id for record in open_records] == [
         books.incident_ids["Alpha"], books.incident_ids["Epsilon"],
     ]
-    assert [record.incident_id for record in books.root_a.list_incidents(status="suppressed")] == [
+    assert [record.incident_id for record in books.root_a._list_incidents(IncidentStatus.suppressed)] == [
         books.incident_ids["Gamma"],
     ]
-    assert [record.incident_id for record in books.root_a.list_incidents(status="resolved")] == [
+    assert [record.incident_id for record in books.root_a._list_incidents(IncidentStatus.resolved)] == [
         books.incident_ids["Delta"],
     ]
 
@@ -204,14 +212,14 @@ def test_records_are_frozen_and_detached(books: TwoBooks) -> None:
     A record refuses assignment, and a later change to its incident - a label here - does not reach a record already
     returned; the next read shows it.
     """
-    [alpha, *_rest] = books.root_a.list_incidents()
+    [alpha, *_rest] = books.root_a._list_incidents(None)
 
     with pytest.raises(FrozenInstanceError):
         alpha.status = "resolved"
     books.incidents.get_incident(alpha.incident_id).acknowledge()
 
     assert alpha.status == "open"
-    latest = [record for record in books.root_a.list_incidents() if record.incident_id == alpha.incident_id]
+    latest = [record for record in books.root_a._list_incidents(None) if record.incident_id == alpha.incident_id]
     assert [record.status for record in latest] == ["acknowledged"]
 
 
@@ -221,6 +229,6 @@ def test_an_automatic_frame_lists_nothing() -> None:
     book.bind(spell=Alpha, existence=Existence.many)
     root = book.conjure(name="list-incidents-automatic-root")
     try:
-        assert root.list_incidents() == ()
+        assert root._list_incidents(None) == ()
     finally:
         root.cleanup()

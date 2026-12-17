@@ -138,7 +138,7 @@ class ResolutionWorld:
         Returns:
             List[IncidentRecord]: The root conduit's records of the named spell's lineage.
         """
-        return [record for record in self.root.list_incidents() if record.spell_index_id == self.lineage(name)]
+        return [record for record in self.root._list_incidents(None) if record.spell_index_id == self.lineage(name)]
 
 
 @pytest.fixture(autouse=True)
@@ -228,8 +228,8 @@ def test_a_lesser_conduits_check_records_its_root_conduit(world: ResolutionWorld
 
     [record] = world.records_of("Mid")
     assert record.conduit_ids == (world.root._id,)
-    assert record in lesser.list_incidents()
-    assert lesser.list_incidents() == world.root.list_incidents()
+    assert record in lesser._list_incidents(None)
+    assert lesser._list_incidents(None) == world.root._list_incidents(None)
 
 
 def test_a_run_that_passes_after_the_fix_resolves_the_incident_validated(world: ResolutionWorld) -> None:

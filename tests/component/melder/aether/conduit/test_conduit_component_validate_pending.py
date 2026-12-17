@@ -1,11 +1,13 @@
 """
-Component tests: `Conduit.validate_pending(*, spell_ids=None)` in a real dynamic frame (patch
+Component tests: `Conduit._validate_pending(spell_ids)` in a real dynamic frame (patch
 incidents_and_change_records_2026_12_15, component_patch_conduit_runtime.md section B; architecture Scope 4 and
-Settled Choice 13; story #372, melder 0.2.8335).
+Settled Choice 13; story #372, melder 0.2.8335). Until ticket #380 (patch devops_room_commands_2026_12_17, melder
+0.2.8338) it was the public `Conduit.validate_pending(*, spell_ids=None)`; it is now the check behind the
+`devops_validate_pending` command of a Nexus codegen room.
 
 WHY THIS EXISTS. A notch or a late bind makes a version active that still owes its full check (every phase, as a meld
 runs them), recorded as a `validation_required` incident that holds its Book's flag up. The version's next direct meld
-runs that check; `validate_pending()` runs the owed checks of a whole batch in one call - 7 to 10 notches, a group
+runs that check; `_validate_pending` runs the owed checks of a whole batch in one call - 7 to 10 notches, a group
 notch - through the conduit's own Meld: the gate, the deferred lane, and the full target pass whatever the verdicts
 read, which also clears the one case a direct meld cannot (a version with no Phase-5 root blueprint of its own whose
 spell-level verdict a consumer's pass already stamped valid). A passing check settles its lineage and the incident
@@ -191,7 +193,9 @@ class PendingWorld:
         Returns:
             IncidentRecord: The root conduit's one record of the named lineage.
         """
-        [record] = [record for record in self.root.list_incidents() if record.spell_index_id == self.lineage(name)]
+        [record] = [
+            record for record in self.root._list_incidents(None) if record.spell_index_id == self.lineage(name)
+        ]
         return record
 
 
@@ -230,7 +234,7 @@ def world(request: pytest.FixtureRequest) -> Iterator[PendingWorld]:
 def test_a_batch_is_checked_in_one_call_and_its_incidents_resolve_validated(world: PendingWorld) -> None:
     """
     Four versions owe their full check - Solo and Lone gated, Mid and Top re-gated by the marking walk from English's
-    lineage. One `validate_pending()` checks them in list order and returns their ids; each incident resolves
+    lineage. One `_validate_pending(None)` checks them in list order and returns their ids; each incident resolves
     "validated"; with nothing else holding it the Book's flag drops; no change record is written.
     """
     world.states.mark_dependents_for_revalidation({world.lineage("English")})
@@ -241,7 +245,7 @@ def test_a_batch_is_checked_in_one_call_and_its_incidents_resolve_validated(worl
     assert world.book._spellbook_validation_required is True
     records_before = world.change_records.list_change_records()
 
-    passed = world.root.validate_pending()
+    passed = world.root._validate_pending(None)
 
     assert passed == tuple(world.ids[name] for name in ("Solo", "Mid", "Lone", "Top"))
     for name in ("Solo", "Mid", "Lone", "Top"):
@@ -260,24 +264,25 @@ def test_a_broken_version_converts_and_one_error_is_raised_after_the_rest_are_ch
     with world.book.transaction("bind"):
         world.book.bind(spell=Spanish, spellframe=Greeter, binding_name="spanish", existence=Existence.many)
     # Settle whatever the late bind itself left owed, so the batch below is exactly the three.
-    world.root.validate_pending()
+    world.root._validate_pending(None)
     world.states.mark_dependents_for_revalidation({world.lineage("English")})
     for name in ("Solo", "Lone"):
         world.gate_structure(name)
     owed = {name: world.owe(name, f"tx-{name.lower()}") for name in ("Solo", "Mid", "Lone")}
 
     with pytest.raises(SpellbookValidationError) as raised:
-        world.root.validate_pending()
+        world.root._validate_pending(None)
 
     assert [spell.spell_name for spell in raised.value.broken_spells] == ["Mid"]
     assert str(raised.value).splitlines()[0] == (
-        "validate_pending: 1 of 3 pending spells failed their full check; each failure's own error is a note "
-        "below, and Conduit.list_incidents() shows what melder recorded for it."
+        "devops_validate_pending: 1 of 3 pending spells failed their full check; each failure's own error is a note "
+        "below, and devops_list_incidents shows what melder recorded for it."
     )
     [note] = raised.value.__notes__
     mid = world.record_of("Mid")
     assert note.splitlines()[0].endswith(
-        f"incident {mid.incident_id} is open for it on Spellbook {world.book._id} (Conduit.list_incidents())."
+        f"incident {mid.incident_id} is open for it on Spellbook {world.book._id} "
+        "(devops_list_incidents in a Nexus capability or codegen room)."
     )
     assert (mid.incident_id, mid.kind, mid.status) == (owed["Mid"], "spell_broken", "open")
     assert (mid.change_id, mid.found_by) == ("tx-mid", IncidentManager.FOUND_BY_MELD)
@@ -295,7 +300,7 @@ def test_spell_ids_narrow_the_batch(world: PendingWorld) -> None:
         world.gate_structure(name)
         world.owe(name, f"tx-{name.lower()}")
 
-    passed = world.root.validate_pending(spell_ids=[world.ids["Lone"], world.ids["Top"], "0" * 64])
+    passed = world.root._validate_pending([world.ids["Lone"], world.ids["Top"], "0" * 64])
 
     assert passed == (world.ids["Lone"],)
     assert world.record_of("Lone").status == "resolved"
@@ -307,7 +312,7 @@ def test_the_full_pass_clears_the_case_a_direct_meld_leaves_open(world: PendingW
     The known limit (component_patch_meld_resolution_runtime.md): Cfg, an existing object, has no Phase-5 root
     blueprint of its own and Service's pass stamped its spell-level verdict valid. A notch gates its root-level verdict
     (simulated here as `_apply_notch` writes it); its direct meld reads the valid spell-level verdict and runs no pass,
-    so the root-level reason stays open and so does the incident. `validate_pending()` runs the full target pass
+    so the root-level reason stays open and so does the incident. `_validate_pending` runs the full target pass
     whatever the verdicts read: the root-level verdict is published and the incident resolves.
     """
     resolution_state = world.states.get_conduit_resolution_state(world.root._id)
@@ -319,7 +324,7 @@ def test_the_full_pass_clears_the_case_a_direct_meld_leaves_open(world: PendingW
     assert built.value() == "cfg"
     assert world.record_of("Cfg").status == "open"
 
-    assert world.root.validate_pending() == (world.ids["Cfg"],)
+    assert world.root._validate_pending(None) == (world.ids["Cfg"],)
     record = world.record_of("Cfg")
     assert (record.status, record.resolved_by) == ("resolved", RiskManager.LINEAGE_SETTLED_VALIDATED)
 
@@ -360,7 +365,7 @@ def test_a_notch_in_its_window_holds_validate_pending_until_it_ends(
 ) -> None:
     """
     The checks take a creation-gate ticket as a meld does: while a notch holds its window - the root's gate frozen -
-    `validate_pending()` on another thread waits and checks nothing; once the notch ends it runs and returns.
+    `_validate_pending` on another thread waits and checks nothing; once the notch ends it runs and returns.
     """
     world.gate_structure("Solo")
     world.owe("Solo", "tx-solo")
@@ -379,7 +384,7 @@ def test_a_notch_in_its_window_holds_validate_pending_until_it_ends(
 
     def _validate() -> None:
         """The batch check, on its own thread."""
-        outcome.append(("returned", world.root.validate_pending()))
+        outcome.append(("returned", world.root._validate_pending(None)))
 
     notch = threading.Thread(target=_notch, name="held-notch", daemon=True)
     check = threading.Thread(target=_validate, name="validate-pending", daemon=True)
@@ -393,7 +398,7 @@ def test_a_notch_in_its_window_holds_validate_pending_until_it_ends(
     notch.join(PendingWorld.JOIN_TIMEOUT_SECONDS)
     check.join(PendingWorld.JOIN_TIMEOUT_SECONDS)
 
-    assert held, f"validate_pending finished inside the notch's window: {outcome}"
+    assert held, f"_validate_pending finished inside the notch's window: {outcome}"
     assert status_while_held == "open"
     assert not notch.is_alive() and not check.is_alive()
     assert outcome == [("returned", (world.ids["Solo"],))]
@@ -404,7 +409,7 @@ def test_real_notches_leave_owed_checks_that_one_call_settles(world: PendingWorl
     """
     End to end with the Book's notch producer (needs that part of the change): two notches with `validate=False` -
     English's index to Spanish, and back - each leave the lineage's `validation_required` incident with the NOTCH
-    change id (the latest wins); one `validate_pending()` checks the version and the incident resolves "validated".
+    change id (the latest wins); one `_validate_pending(None)` checks the version and the incident resolves "validated".
     """
     english_index = world.book.find_spell_by_spell_id(world.ids["English"]).spell_index
     spanish_id = world.root.bind_inactive(
@@ -423,5 +428,5 @@ def test_real_notches_leave_owed_checks_that_one_call_settles(world: PendingWorl
     # The notch's metadata carries its `change_reason`; its record keeps it as `why`.
     assert notch_records[-1].why == SpellStateChangeReason.selected_different_spell.value
 
-    assert world.root.validate_pending() == (world.ids["English"],)
+    assert world.root._validate_pending(None) == (world.ids["English"],)
     assert world.record_of("English").status == "resolved"

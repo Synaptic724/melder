@@ -1932,14 +1932,14 @@ class Meld(Cleanable, ABC):
 
     def _run_full_target_pass(self, spell: Spell) -> None:
         """
-        Run the spell's full check - its full target pass - whatever verdicts it reads, for `Conduit.validate_pending`.
+        Run the spell's full check - its full target pass - whatever verdicts it reads, for `Conduit._validate_pending`.
 
         Purpose:
             A meld runs the target pass only when the verdict it reads is `unknown` or `gated`. A notched version
             with no Phase-5 root blueprint of its own, whose spell-level verdict a consumer's pass already stamped
             valid, therefore never publishes again the root-level verdict its notch gated: its lineage never settles
             and its `validation_required` incident stays open (the known limit of
-            component_patch_meld_resolution_runtime.md). `Conduit.validate_pending()` calls this after the gate's
+            component_patch_meld_resolution_runtime.md). `Conduit._validate_pending()` calls this after the gate's
             own calls, so the owed check runs and publishes every verdict it decides.
 
         Contract:
@@ -2003,8 +2003,9 @@ class Meld(Cleanable, ABC):
               failure that only restates a broken dependency (C4) - today's error is returned unchanged.
             - Recorded: returns a new error whose first line (`preface`) names the incident and its Book, for
               example "'Mid' (spell_id ...) failed its structural check at this meld; incident inc-3 is open for it
-              on Spellbook <id> (Conduit.list_incidents())."; the report follows unchanged, its own first line
-              second: `SpellbookValidationError([broken], preface=...)` without `error`, or with it rebuilt from
+              on Spellbook <id> (devops_list_incidents in a Nexus capability or codegen room)."; the report follows
+              unchanged, its own first line second: `SpellbookValidationError([broken], preface=...)` without
+              `error`, or with it rebuilt from
               `error.broken_spells` with the diagnostics it read (as the notch rebuilds its report), for the site to
               raise chained from `error`.
             - P5's diagnostics are read here, inside the best-effort block (`_recorded_diagnostics`), never by the
@@ -2056,7 +2057,8 @@ class Meld(Cleanable, ABC):
             return error if error is not None else SpellbookValidationError([broken])
         incident_id, spellbook_id = recorded
         preface = (
-            f"{head}; incident {incident_id} is open for it on Spellbook {spellbook_id} (Conduit.list_incidents())."
+            f"{head}; incident {incident_id} is open for it on Spellbook {spellbook_id} (devops_list_incidents in a "
+            "Nexus capability or codegen room)."
         )
         if error is None:
             return SpellbookValidationError([broken], preface=preface)

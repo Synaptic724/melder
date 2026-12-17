@@ -677,8 +677,9 @@ class IncidentManager(Cleanable):
         Return one Book's incidents as detached records, open first.
 
         Purpose:
-            The read behind `Conduit.list_incidents`: agents receive
-            `IncidentRecord`s, never the live incidents.
+            The read behind a Nexus room's `devops_list_incidents` (through
+            `Conduit._list_incidents`): agents receive `IncidentRecord`s, never
+            the live incidents.
 
         Contract (lifecycle Q):
             - Every retained incident pinned to the Book, optionally only those

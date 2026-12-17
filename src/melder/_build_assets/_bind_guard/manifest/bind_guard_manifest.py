@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8337"
-SOURCE_SHA256 = "fa4fe4317ed49c7b099aacef22bc4a105c546adc3bc2c1742476a62613eaf6ae"
-ENTRY_COUNT = 642
+BUILT_FOR_VERSION = "0.2.8338"
+SOURCE_SHA256 = "7eeb5939e88b40ef266acd5fd71d9db5c1eacab93674ffe50564b6314884ad0a"
+ENTRY_COUNT = 643
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -585,6 +585,7 @@ ENTRIES = (
     ('melder.nexus.rift.rift_gate_controller.rift_gate_controller', 'RiftGateController'),
     ('melder.nexus.rift.rift_space.capability_rift_space', 'CapabilityRiftSpace'),
     ('melder.nexus.rift.rift_space.codegen_rift_space', 'CodegenRiftSpace'),
+    ('melder.nexus.rift.rift_space.devops_system.rift_devops_system', 'RiftDevOpsSystem'),
     ('melder.nexus.rift.rift_space.event_system.rift_event', 'RiftEvent'),
     ('melder.nexus.rift.rift_space.event_system.rift_event_system', 'RiftEventSystem'),
     ('melder.nexus.rift.rift_space.memory_system.rift_memory', 'RiftMemory'),

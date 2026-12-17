@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-16T17:59:22Z
+- Updated: 2026-12-17T13:30:00Z
 
 ## Scope and Intent
 This document describes the tests architecture (C4) for `tests/` and how it
@@ -676,13 +676,20 @@ Direct evidence used in this pass:
 - direct filesystem inventory over `tests/`
 
 Current Python test inventory from direct filesystem count:
-- `unit/`: 570 `.py` files, 567 of them `test_*.py` (569 and 566 at 0.2.8324, 568 and 565 at 0.2.8323, 558 and 555
-  at 0.2.8301, 557 and 554 on 2026-11-08, 465 on 2026-09-26, 334 on 2026-06-13)
-- `component/`: 191 `.py` files, 189 of them `test_*.py` (189 and 187 at 0.2.8324, 188 and 186 at 0.2.8323, 182 and
-  180 at 0.2.8301, 181 and 179 on 2026-11-08 at 0.2.8292, 178 and 177 earlier that day, 143, 81)
-- `integration/`: 199 `.py` files, 192 of them `test_*.py` (196 and 189 on 2026-11-08, 149, 88)
+- `unit/`: 585 `.py` files, 582 of them `test_*.py` (583 and 580 at 0.2.8335-0.2.8337, 570 and 567 at 0.2.8325, 569
+  and 566 at 0.2.8324, 568 and 565 at 0.2.8323, 558 and 555 at 0.2.8301, 557 and 554 on 2026-11-08, 465 on
+  2026-09-26, 334 on 2026-06-13)
+- `component/`: 206 `.py` files, 204 of them `test_*.py` (205 and 203 at 0.2.8336-0.2.8337, 204 and 202 at
+  0.2.8335, 191 and 189 at 0.2.8325, 189 and 187 at 0.2.8324, 188 and 186 at 0.2.8323, 182 and 180 at 0.2.8301, 181
+  and 179 on 2026-11-08 at 0.2.8292, 178 and 177 earlier that day, 143, 81)
+- `integration/`: 200 `.py` files, 193 of them `test_*.py` (199 and 192 at 0.2.8325, 196 and 189 on 2026-11-08, 149,
+  88)
 - `mocks/`: 44 `.py` files (44, 42)
 - `experimentation/`: 204 `.py` files, 33 of them `test_*.py` (196 on 2026-09-26)
+Recounted 2026-12-17 at 0.2.8338 with `find tests/<tier> -name '*.py'` (pycache excluded), the three untracked
+DevOps modules among them; the three tiers' 979 `test_*.py` modules (976 at 0.2.8336-0.2.8337, 975 at 0.2.8335, 948
+at 0.2.8325) are the count `tests_components` states. The counts in parentheses for 0.2.8335-0.2.8337 are the
+Context / Handoff Summary's records of those passes, which did not update this list.
 Recounted 2026-11-08 with `find tests/<tier> -name '*.py'` (pycache excluded), every module on disk counted,
 the day's three untracked test modules among them, then again at 0.2.8289 with the untracked Rift race module,
 at 0.2.8292 with the untracked Rift agents-and-teardown module, and on 2026-11-09 at 0.2.8301 with the two untracked
@@ -850,17 +857,17 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   `test_conduit_integration_notch_revalidation.py` held `xfail(strict=False)` naming
   TASK-2026-10-16-order_inflight_borrower_melds_against_notch_fanout from 0.2.8250; design 2
   closed the race and the marker is deleted. The test passed 40 of 40 GIL-off runs at the fix.
-  EVIDENCE: tests/integration/melder/conduit/test_conduit_integration_notch_revalidation.py:713-740
+  EVIDENCE: tests/integration/melder/conduit/test_conduit_integration_notch_revalidation.py:714-741
 - KNOWN GAPS HELD (integration spellbook, 0.2.8281): the class-lookup module holds five strict xfail cases
   (`raises=AssertionError`) on GitHub #210 - a consumer waiting in the root a transfer brings its framed class
   into, a dependent melded while its dependency was refused, and three contract and link departures - where a
   refused consumer keeps a refusal its fresh twin no longer gives; each becomes an unexpected pass, a failure
   under strict, the day its path re-gates the consumer.
   EVIDENCE:
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:644-662
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:665-699
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:702-706
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:791-811
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:647-665
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:668-702
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:705-709
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:794-814
 
 ## C1 Code Map (Core Only)
 - path: `tests/unit/melder/spellbook/bind/test_lifetime_enums_strenum_657.py`
@@ -1144,9 +1151,9 @@ constituent files.
   verified_at: 2026-09-26T21:51:55Z
 - path: `tests/unit/melder/aether/test_nexus.py`
   start_line: 1
-  end_line: 6420
-  loc: 6420
-  verified_at: 2026-11-22T16:11:43Z
+  end_line: 6423
+  loc: 6423
+  verified_at: 2026-12-17T13:28:08Z
 - path: `tests/unit/melder/aether/test_rift_runtime_contracts.py`
   start_line: 1
   end_line: 458
@@ -1436,8 +1443,29 @@ graph TD
 - `tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py`
 - `tests/unit/melder/aether/test_rift_gate_thread_tickets.py`
 - `src/melder/nexus/rift/rift_gate/rift_gate.py`
+- the three DevOps modules read whole and their tests counted from the syntax tree, not run by this pass; the room
+  commands, the room-owned DevOps system and the conduit's private methods they pin read in src; every tier
+  recounted from disk (2026-12-17, GitHub #380, 0.2.8338)
+- `tests/unit/melder/aether/test_rift_devops_system.py`
+- `tests/unit/melder/aether/test_command_system_devops_commands.py`
+- `tests/component/melder/aether/test_rift_devops_commands_component.py`
+- `src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py`
 
 ## Context / Handoff Summary
+2026-12-17 the DevOps room commands; the conduit's incident read and owed check made private (0.2.8338, GitHub #380;
+patch devops_room_commands_2026_12_17): three new modules - two unit, one component - and thirteen changed ones,
+mapped in `tests_components`. No tier, conftest, marker or shared support module changes. Two shapes in the new
+modules are worth knowing before extending them: the unit modules stand in for the conduit with `_RecordingConduit`,
+a double at the collaborator boundary that records each call to its two private reads, so a refusal test asserts
+the conduit was never asked; and the command-system module builds each real room command system over doubles of its
+Rift and room and patches the class-level Aether handle for the test only, one room per kind in a test, because a
+command system's construction resets its class's handle. Its lock-release test runs another command of the room on
+its own thread from inside the check and joins it within 5 seconds. The citations into the two changed integration
+modules this document cites were remapped (they shifted by one and three lines). The inventory,
+recounted from disk with the new modules: unit 585 `.py`, 582 of them `test_*.py`; component 206, 204; integration
+200, 193 - the three tiers' 979 test modules; Source Coverage and Evidence carries it. No test was run by this
+documentation pass.
+
 2026-12-16 the dirty-index set is removed and C7's docstring corrected (0.2.8337, C4 and C7 of GitHub #209): no
 module is added or removed; eight change, mapped in `tests_components`. No tier, conftest, marker or shared support
 module changes. One shape is worth knowing before extending them: a test that needs to see what an action marked

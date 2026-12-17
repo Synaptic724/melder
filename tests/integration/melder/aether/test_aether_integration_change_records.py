@@ -6,9 +6,10 @@ component_patch_transaction_admission_plane.md, Validation Expectations; archite
 WHY THIS EXISTS. Every root change-control transaction that ends leaves one value record in its frame's
 ChangeControlManager - its request id, type, initiator, targets, the caller's reason where the verb takes one, the
 outcome and the time - written by the TransactionMediator on every exit path; `cleanup_spell`, which runs no
-transaction, writes its own; a check (a meld, `validate_resolution()`, `validate_pending()`) writes none. The queue
-keeps the last 256 records per frame, oldest dropped. Until 0.2.8335 nothing recorded who changed what. These tests
-drive the verbs on real frames, with creation caching off, and read the queue in order.
+transaction, writes its own; a check (a meld, `validate_resolution()`, `Conduit._validate_pending` - the check behind
+the `devops_validate_pending` room command since ticket #380) writes none. The queue keeps the last 256 records per
+frame, oldest dropped. Until 0.2.8335 nothing recorded who changed what. These tests drive the verbs on real frames,
+with creation caching off, and read the queue in order.
 """
 from collections.abc import Iterator
 from typing import List, Protocol, Sequence, Tuple
@@ -146,7 +147,7 @@ def test_a_dynamic_frames_changes_leave_their_records_in_order_and_its_checks_no
     """
     The verbs of a dynamic frame, each leaving one record in order: three binds, the conjure, one bind window with two
     late binds, a parked version's bind, a notch with a reason, a notch whose switch fails and is rolled back, and a
-    `cleanup_spell`; then a meld, `validate_resolution()` and `validate_pending()` leave none.
+    `cleanup_spell`; then a meld, `validate_resolution()` and `_validate_pending(None)` leave none.
 
     Contract:
         - The records, oldest first: bind x3, conjure, bind (the window), bind (the parked version), notch committed,
@@ -208,7 +209,7 @@ def test_a_dynamic_frames_changes_leave_their_records_in_order_and_its_checks_no
         checked = len(_records(book))
         root.meld(spell_id=listener_id)
         root.validate_resolution()
-        root.validate_pending()
+        root._validate_pending(None)
         assert len(_records(book)) == checked, "a check wrote a change record"
     finally:
         root.cleanup()

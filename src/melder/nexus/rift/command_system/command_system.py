@@ -1,7 +1,8 @@
 import threading
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, Callable, ClassVar, Dict, List, Mapping, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, ClassVar, Dict, List, Literal, Mapping, Optional, Tuple
 if TYPE_CHECKING:
+    from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record import IncidentRecord
     from melder.aether.conduit.conduit import Conduit
     from melder.aether.spellbook.spell import Spell
     from melder.nexus.acl.frame_acl_compiled_access_surface import (
@@ -9,6 +10,7 @@ if TYPE_CHECKING:
     )
     from melder.nexus.frame_descriptor.spell_record import SpellRecord
     from melder.nexus.rift.rift import Rift
+    from melder.nexus.rift.rift_space.devops_system.rift_devops_system import RiftDevOpsSystem
     from melder.nexus.rift.rift_space.rift_space import RiftSpace
     from melder.nexus.rift.rift_space.workstation import Workstation
 
@@ -49,6 +51,11 @@ class CommandSystem(Cleanable):
           `tool_definitions()`. The list itself is
           `_list_supported_command_methods_tuple()`, which each room
           subclass overrides.
+        - Serves the DevOps commands `devops_list_incidents` and
+          `devops_validate_pending` through the `RiftDevOpsSystem` its room
+          attaches (`attach_devops_system`; the capability and codegen rooms
+          do, the static room does not); each room's list decides which of
+          the two it serves (GitHub #380).
 
     Lifecycle:
         Owned by one `RiftSpace`. Cleanup drops references to the owning room
@@ -115,6 +122,7 @@ class CommandSystem(Cleanable):
         "_rift",
         "_space",
         "_workstation",
+        "_devops_system",
     ]
     _DENIED_RAW_RUNTIME_OBJECT_ACCESS_METHOD_NAMES: frozenset[str] = frozenset()
     _RAW_RUNTIME_OBJECT_ACCESS_DENIED_MESSAGE_TEMPLATE: str = (
@@ -143,6 +151,15 @@ class CommandSystem(Cleanable):
         "describe_commands",
         "describe_command",
     )
+    # The DevOps read, served by the capability room: its commands meet incidents but leave no owed check (GitHub #380).
+    _DEVOPS_READ_COMMAND_METHOD_NAMES: ClassVar[Tuple[str, ...]] = (
+        "devops_list_incidents",
+    )
+    # Both DevOps commands, served by the codegen room, whose code can notch and bind (GitHub #380).
+    _DEVOPS_COMMAND_METHOD_NAMES: ClassVar[Tuple[str, ...]] = (
+        "devops_list_incidents",
+        "devops_validate_pending",
+    )
     _aether = Aether()
 
     def __init__(
@@ -156,6 +173,11 @@ class CommandSystem(Cleanable):
         Internal
 
         Initialize one room-local command system.
+
+        Contract:
+            - Starts with no DevOps system: the capability and codegen rooms
+              attach theirs after their own initialization
+              (`attach_devops_system`); the static room attaches none.
 
         Args:
             rift:
@@ -186,6 +208,8 @@ class CommandSystem(Cleanable):
         self._rift: Rift = rift
         self._space: RiftSpace = space
         self._workstation: Workstation = workstation
+        # The room's DevOps system; None until the room attaches one (the static room never does).
+        self._devops_system: Optional[RiftDevOpsSystem] = None
 
     def cleanup(self) -> None:
         """
@@ -198,6 +222,8 @@ class CommandSystem(Cleanable):
             - Clears only command-system-owned references.
             - Does not cleanup the owning `RiftSpace` or its workstation,
               because those remain owned by the room itself.
+            - Drops the reference to the room's DevOps system without
+              cleaning it; the room owns and cleans it.
 
         Returns:
             None.
@@ -212,6 +238,7 @@ class CommandSystem(Cleanable):
             del self._rift
             del self._space
             del self._workstation
+            del self._devops_system
             del self._id
         del self._lock
 
@@ -238,6 +265,59 @@ class CommandSystem(Cleanable):
         self.check_cleaned()
         with self._lock:
             return self._owner_space_id
+
+    def attach_devops_system(self, devops_system: RiftDevOpsSystem) -> None:
+        """
+        Internal
+
+        Attach the room-owned `RiftDevOpsSystem` after room initialization.
+
+        Contract:
+            - The capability and codegen rooms attach theirs once, right after
+              their base initialization; the static room attaches none, so its
+              DevOps commands - which it does not list - refuse.
+            - The room keeps ownership: this command system never cleans the
+              DevOps system and only drops its reference at cleanup.
+
+        Args:
+            devops_system:
+                The DevOps system owned by the same room.
+
+        Returns:
+            None.
+
+        Raises:
+            TypeError:
+                If `devops_system` is None.
+            RuntimeError:
+                If this command system has been cleaned.
+        """
+        self.check_cleaned()
+        if devops_system is None:
+            raise TypeError("devops_system cannot be None.")
+        with self._lock:
+            self._devops_system = devops_system
+
+    def _require_devops_system(self) -> RiftDevOpsSystem:
+        """
+        Return the room's attached `RiftDevOpsSystem`, or refuse.
+
+        Contract:
+            - Reads the attached system; the caller holds the command lock.
+
+        Returns:
+            RiftDevOpsSystem: The room-owned DevOps system.
+
+        Raises:
+            RuntimeError:
+                If no DevOps system is attached - the static room, which serves
+                no DevOps command.
+        """
+        if self._devops_system is None:
+            raise RuntimeError(
+                "This room has no DevOps system: DevOps commands are served by capability and codegen rooms."
+            )
+        return self._devops_system
 
     def _get_conduit_by_id_locked(
             self,
@@ -1210,6 +1290,136 @@ class CommandSystem(Cleanable):
                 frame_name=frame_name,
         ), self._lock:
             return self._rift.get_nexus_frame(frame_name=frame_name)
+
+    def devops_list_incidents(
+            self,
+            conduit_id: str,
+            *,
+            status: Optional[Literal["open", "acknowledged", "resolved", "suppressed"]] = None,
+            frame_name: Optional[str] = None,
+    ) -> Tuple[IncidentRecord, ...]:
+        """
+        List what melder found broken or still owed in one reachable conduit's Spellbook, as detached records.
+
+        Purpose:
+            The agent's view of a dynamic Book's incidents (GitHub #380): a spell whose check failed
+            (`spell_broken`), a spell broken only because one it depends on is (`impacted_by_dependency`, pointing
+            at its root through `root_incident_id`), a version a notch or a late bind made active that still owes its
+            full check (`validation_required`), and a failed ownership transfer's incidents. Melder opens and
+            resolves them; fixing the spell, and the check that then passes, is how one ends. Served by the
+            capability and codegen rooms.
+
+        Contract:
+            - Resolves the conduit through the room's access checks - raw-runtime access, the frame's command
+              enablement and the conduit's command ACL - before reading anything.
+            - Returns the room DevOps system's read: the incidents pinned to the conduit's Book, open first, then
+              acknowledged, suppressed and resolved, in opening order within each; each a frozen `IncidentRecord`
+              copy. A lesser conduit lists its root's Book. An automatic frame records none.
+            - Uses one top-level command action for gate admission and memory emission, and reads under the
+              command lock.
+
+        Args:
+            conduit_id:
+                Id of the conduit whose Book to read.
+            status:
+                The one status to list - "open", "acknowledged", "resolved" or "suppressed"; None (the default) for
+                every status.
+            frame_name:
+                Optional frame name; the room's default runtime frame when omitted.
+
+        Returns:
+            Tuple[IncidentRecord, ...]: The Book's incident records; empty when it has none.
+
+        Raises:
+            ValueError:
+                If the conduit is outside the room's reach or not in the frame, or `status` is a str other than the
+                four values.
+            TypeError:
+                If `status` is neither None nor a str.
+            RuntimeError:
+                If the room's gate refuses the command, the room has no DevOps system, or the conduit or its frame
+                has been cleaned.
+        """
+        self.check_cleaned()
+        with self._entered_command_action(
+                action_name="devops_list_incidents",
+                frame_name=frame_name,
+        ), self._lock:
+            devops_system = self._require_devops_system()
+            resolved_frame_name = self._resolve_runtime_frame_name(frame_name)
+            conduit = self._get_conduit_by_id_locked(
+                conduit_id,
+                frame_name=resolved_frame_name,
+            )
+            return devops_system.list_incidents(conduit, status=status)
+
+    def devops_validate_pending(
+            self,
+            conduit_id: str,
+            *,
+            spell_ids: Optional[List[str]] = None,
+            frame_name: Optional[str] = None,
+    ) -> Tuple[str, ...]:
+        """
+        Run, in one call, the full checks that notches and late binds left owed in one reachable conduit's Spellbook.
+
+        Purpose:
+            A notch or a late bind makes a version active that still owes its full check - every phase, as a meld
+            runs them - and records it as a `validation_required` incident (GitHub #380). The version's next direct
+            meld runs that check; this runs the owed checks of a whole batch at once, after a series of notches, and
+            settles what passes, building nothing. Served by the codegen room.
+
+        Contract:
+            - Resolves the conduit through the room's access checks - raw-runtime access, the frame's command
+              enablement and the conduit's command ACL - under the command lock, then runs the checks after
+              releasing it, still inside the command action, so the room's other commands are not held up behind a
+              batch; the room's gate ticket spans the whole command.
+            - The batch is the active version of each lineage with an unresolved `validation_required` incident in
+              the conduit's Book, narrowed to the lineages `spell_ids` names; the checks run one at a time, each
+              holding one ticket of the conduit's creation gate. A passing check resolves its incident; a failing
+              one converts it into `spell_broken`, and the batch goes on.
+            - Returns the passed spell ids, in check order; raises one SpellbookValidationError after the batch when
+              any check failed, naming every failed spell. An automatic frame returns ().
+
+        Args:
+            conduit_id:
+                Id of the conduit whose Book to check.
+            spell_ids:
+                The spell ids whose lineages to check; None (the default) for every pending lineage.
+            frame_name:
+                Optional frame name; the room's default runtime frame when omitted.
+
+        Returns:
+            Tuple[str, ...]: The spell ids of the versions whose full check passed, in check order.
+
+        Raises:
+            ValueError:
+                If the conduit is outside the room's reach or not in the frame, or `spell_ids` holds an empty id.
+            TypeError:
+                If `spell_ids` is a str, not a sequence, or holds a value that is not a str.
+            RuntimeError:
+                If the room's gate refuses the command, the room has no DevOps system, the conduit has been
+                cleaned, or its creation gate is closed.
+            SpellbookValidationError:
+                After the whole batch, when at least one full check failed.
+            MeldExecutionError:
+                At once, when a check meets a late bind of another thread or a dirty root.
+        """
+        self.check_cleaned()
+        with self._entered_command_action(
+                action_name="devops_validate_pending",
+                frame_name=frame_name,
+        ):
+            with self._lock:
+                devops_system = self._require_devops_system()
+                resolved_frame_name = self._resolve_runtime_frame_name(frame_name)
+                conduit = self._get_conduit_by_id_locked(
+                    conduit_id,
+                    frame_name=resolved_frame_name,
+                )
+            # Outside the command lock on purpose: the checks can run long, build nothing and run no agent code,
+            # and each holds its own creation-gate ticket (patch devops_room_commands_2026_12_17, code description).
+            return devops_system.validate_pending(conduit, spell_ids=spell_ids)
 
     def list_supported_command_methods(self) -> Tuple[str, ...]:
         """
