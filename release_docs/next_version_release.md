@@ -1,4 +1,4 @@
-# Melder 0.2.8340
+# Melder 0.2.8341
 
 **Unreleased**
 
@@ -290,7 +290,15 @@ holds back, and the Aetheric Mediator's notes name the loads that now use it; it
 model the plane rests on: an identity is one actor on one thread. The source and test maps, their indexes and the
 source graph describe them (GitHub issue #209).
 
+The internal Aetheric Mediator plane now handles a transaction begun inside another on the same thread, modelled on
+the frame-level mediator: the same identity on the same thread joins its open session, `Mediator.begin`'s new
+`existing_request_id` nests another identity's call under an open session on that thread, and a joined call's scopes
+are added to its session's claims - or refused at once, never waiting, when another holder has them. A new internal
+`NestedTransactionJoiner` holds those rules; `Mediator.get_active_session()` replaces `has_any_active_session`, and
+Aether's frame creation on a crystallizer load's thread nests under the load's session instead of skipping the plane
+(GitHub issue #382).
+
 The internal-bind guard manifest holds 643 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow` and the rooms' `RiftDevOpsSystem` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8340.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8341.

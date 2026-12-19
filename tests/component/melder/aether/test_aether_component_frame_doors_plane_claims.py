@@ -254,3 +254,51 @@ def test_an_enrolled_worker_births_a_frame_under_its_loads_world_claim_without_w
     foreign.join(10.0)
     assert "error" not in foreign_outcome
     assert {"worker_born", "foreign_born"} <= set(aether.list_frame_names())
+
+
+def test_a_birth_on_the_thread_holding_a_world_claim_nests_its_frame_scope_into_that_session() -> None:
+    """
+    Contract (GitHub #382, 0.2.8341): a birth on a thread that holds an open plane session - a crystallizer load's
+    thread - begins FRAME_CREATE within that session instead of skipping the plane, so its `frame:<name>` claim joins
+    the outer identity's claims until that session ends; the birth's own end never ends the outer session.
+    """
+    aether = Aether()
+
+    with _held_world_claim(aether):
+        aether._ensure_frame("nested_birth")
+        scopes = aether.aetheric_mediator.describe()["claims"]["scopes"]
+        assert [mode for _, mode in scopes.get("frame:nested_birth", [])] == ["x"]
+        assert all("crystallizer" in holder for holder, _ in scopes["frame:nested_birth"])
+        assert [mode for _, mode in scopes["world"]] == ["x"]
+
+    assert aether.aetheric_mediator.describe()["claims"]["scope_count"] == 0
+    assert "nested_birth" in aether.list_frame_names()
+
+
+def test_a_refused_birth_still_cleans_its_frame_creation_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Contract (0.2.8341): the identity a frame birth builds is cleaned on every path, a refused `begin` included -
+    until then `begin` ran outside the try that cleans it, so a refused birth left its identity uncleaned.
+    """
+    aether = Aether()
+    cleaned: List[str] = []
+    original_cleanup = Identity.cleanup
+
+    def recording_cleanup(self: Identity) -> None:
+        """Record an Aether frame-creation identity being cleaned, then clean it."""
+        if not self.cleaned and self.kind == "aether":
+            cleaned.append(self.identity_id)
+        original_cleanup(self)
+
+    def refusing_begin(self: Mediator, **arguments: object) -> object:
+        """Refuse every transaction, as the plane does past its wait."""
+        raise RuntimeError("refused for the test")
+
+    monkeypatch.setattr(Identity, "cleanup", recording_cleanup)
+    monkeypatch.setattr(Mediator, "begin", refusing_begin)
+
+    with pytest.raises(RuntimeError, match="refused for the test"):
+        aether._ensure_frame("never_born")
+
+    assert len(cleaned) == 1
+    assert "never_born" not in aether.list_frame_names()

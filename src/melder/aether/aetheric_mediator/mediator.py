@@ -30,6 +30,7 @@ from melder.aether.aetheric_mediator.identity import Identity
 from melder.aether.aetheric_mediator.information_registry import (
     InformationRegistry,
 )
+from melder.aether.aetheric_mediator.nested_transaction_joiner import NestedTransactionJoiner
 from melder.aether.aetheric_mediator.participation import ParticipationState
 from melder.aether.aetheric_mediator.staged_transaction import StagedTransaction
 from melder.aether.aetheric_mediator.strategy_builder import StrategyBuilder
@@ -112,6 +113,7 @@ class Mediator(Cleanable):
         "_max_wait_seconds",
         "_thread_local",
         "_sessions_by_request_id",
+        "_nested_joiner",
     ]
 
     # Longest single park in the admission retry loop, and therefore the worst
@@ -152,6 +154,13 @@ class Mediator(Cleanable):
         self._max_wait_seconds: float = max_wait_seconds
         self._thread_local: threading.local = threading.local()
         self._sessions_by_request_id: Dict[str, TransactionSession] = {}
+        # The nesting rules (GitHub #382, 0.2.8341). It borrows the registry,
+        # the orchestrator and the claim table above, so cleanup drops it first.
+        self._nested_joiner: NestedTransactionJoiner = NestedTransactionJoiner(
+            strategy_builder=self._strategy_builder,
+            orchestrator=self._orchestrator,
+            claim_table=self._claim_table,
+        )
 
     def cleanup(self) -> None:
         """
@@ -169,6 +178,10 @@ class Mediator(Cleanable):
             would raise from inside reporting instead of reporting an empty
             plane. Dropping the borrowed references first makes that window
             impossible rather than unlikely.
+
+            THE NESTED-TRANSACTION JOINER IS FIRST of all (GitHub #382,
+            0.2.8341): it borrows the strategy registry, the orchestrator
+            and the claim table, so it drops them before any is cleaned.
 
             THE CLAIM TABLE IS LAST, because its cleanup is what wakes any
             thread still parked in `wait_for_change`. Cleaning it first would
@@ -191,6 +204,7 @@ class Mediator(Cleanable):
             sessions = list(self._sessions_by_request_id.values())
             self._sessions_by_request_id.clear()
         # Borrowers first - see the contract above.
+        self._nested_joiner.cleanup()
         self._strategy_builder.cleanup()
         self._information_registry.cleanup()
         self._orchestrator.cleanup()
@@ -203,6 +217,7 @@ class Mediator(Cleanable):
         # has finished dying rather than one mid-teardown.
         self._claim_table.cleanup()
         del self._sessions_by_request_id
+        del self._nested_joiner
         del self._thread_local
         del self._max_wait_seconds
         del self._strategy_builder
@@ -451,6 +466,7 @@ class Mediator(Cleanable):
             submitter: Identity,
             metadata: Optional[Mapping[str, Any]] = None,
             outcome_policy: OutcomePolicy = OutcomePolicy.UNWIND,
+            existing_request_id: Optional[str] = None,
     ) -> TransactionSession:
         """
         Open or join a transaction session for one structural operation.
@@ -458,29 +474,63 @@ class Mediator(Cleanable):
         Contract:
             Same identity on the same thread JOINS the live session. An
             identity is one actor on one thread (`Identity`), so a call from
-            another thread is another actor and never joins. Otherwise
-            resolves the strategy, computes the claim plan, admits with
-            bounded waiting, and opens a root session with claims held.
+            another thread is another actor and never joins on its own.
+            NESTING (GitHub #382, 0.2.8341, modelled on the frame-level
+            mediator): with `existing_request_id`, the call joins that
+            request's open session on the calling thread, whatever its
+            identity - the way a seam such as Aether's frame doors works under
+            the transaction its thread is already inside instead of opening a
+            root that would wait on its own caller, and the way the frame-level
+            mediator's `begin_transaction(existing_request_id=)` nests. A
+            joined call's plan is claimed INTO the session it joins
+            (`NestedTransactionJoiner`): covered scopes are skipped, free scopes
+            added, and another holder's claim or an upgrade refuses the call
+            AT ONCE - it never waits while its session holds claims. Until
+            0.2.8341 a join claimed nothing. Otherwise resolves the strategy,
+            computes the claim plan, admits with bounded waiting, and opens a
+            root session with claims held.
 
         Args:
             transaction_type: The vocabulary member being performed.
             submitter: The claiming identity.
             metadata: Strategy inputs.
-            outcome_policy: What happens to the world if this fails.
+            outcome_policy: What happens to the world if this fails. A
+                joined call keeps the session's own policy.
+            existing_request_id: The request id of an open session on the
+                calling thread to nest this call under - `get_active_session()`
+                answers the thread's newest - as the frame-level mediator's
+                `begin_transaction` takes it; None to join this identity's own
+                session on this thread, or open a root.
 
         Returns:
-            TransactionSession: A joined or newly opened session.
+            TransactionSession: A joined or newly opened session. A caller
+                ends its part with `leave()` and commits or fails only when
+                that returns 0.
 
         Raises:
-            RuntimeError: If the plane is cleaned, or admission is refused.
-                The refusal message carries the blocking evidence.
+            RuntimeError: If the plane is cleaned, admission is refused, a
+                nested extension is refused, or `existing_request_id` names
+                no open session or one owned by another thread. A refusal
+                message carries the blocking evidence.
             KeyError: If no strategy is registered for `transaction_type`.
         """
         self.check_cleaned()
-        existing = self._current_session(submitter)
-        if existing is not None:
-            existing.join()
-            return existing
+        if existing_request_id is not None:
+            outer = self.get_session_by_request_id(existing_request_id)
+            if outer is None:
+                raise RuntimeError(
+                    "no open session for request {0!r} to nest {1} under: it has "
+                    "ended or never began.".format(existing_request_id, transaction_type.value)
+                )
+        else:
+            outer = self._current_session(submitter)
+        if outer is not None:
+            return self._nested_joiner.join(
+                outer=outer,
+                transaction_type=transaction_type,
+                submitter=submitter,
+                metadata=metadata,
+            )
         strategy = self._strategy_builder.resolve(transaction_type)
         # ONE defensive copy, used for both the planning call and the record.
         # This previously built two independent dicts from the same input,
@@ -794,60 +844,46 @@ class Mediator(Cleanable):
         self.check_cleaned()
         return self._current_session(submitter)
 
-    def has_any_active_session(self) -> bool:
+    def get_active_session(self) -> Optional[TransactionSession]:
         """
-        Report whether the CALLING THREAD is inside any plane session at all.
+        Public API
+
+        Return the calling thread's newest open session, of any identity, or None.
 
         Purpose:
-            Let a low-level seam that many callers reach - `Aether._ensure_frame`
-            is the one this was built for - decide whether it needs to open a
-            transaction of its own, without knowing WHICH identity is above it.
-
-        WHY THIS IS IDENTITY-AGNOSTIC AND `has_active_session` IS NOT:
-            The question being asked is different. `has_active_session(who)` asks
-            "does THIS actor hold a session", which is what a caller managing its
-            own transaction needs. This asks "is this thread already inside
-            SOMEBODY's transaction", which is what a shared seam needs in order
-            not to open a nested root underneath a caller it cannot see.
-
-            That distinction is load-bearing rather than stylistic. The
-            crystallizer restore engine calls `_ensure_frame` mid-replay while
-            its load holds `world` EXCLUSIVE (since 0.2.8340, when
-            `CrystalLoaderSystem` took the claim). If the frame seam opened a
-            `FRAME_CREATE` root under its own identity, that root would request
-            `world` INTENT and block on a claim its OWN CALLER is holding - a
-            self-deadlock, not a refusal, because the holder is never coming back
-            to release it. Asking per-identity cannot detect this: the identities
-            genuinely differ. This answers for the loading thread only: the
-            parallel restore driver's workers hold no session of their own, and
-            Aether - which owns this plane and the LoadGate - covers them
-            through the gate's enrolment, so the plane stays thread-local.
+            Let a seam that many callers reach - `Aether`'s frame doors are the one this was built for - nest its
+            own transaction under whatever transaction its thread is already inside, by passing the answer's
+            request id to `begin(existing_request_id=...)` (GitHub #382, 0.2.8341). Named, and answering, as the
+            frame-level mediator's `TransactionMediator.get_active_session` does: the top of the thread's
+            sessions. It replaces `has_any_active_session`, which only said
+            whether such a session existed, so the seam could skip the plane: a thread inside a crystallizer
+            load's session would otherwise open a root that waits on its own load's claim - a self-deadlock.
 
         Contract:
-            - Reads the CALLING THREAD's session map only, like every other
-              per-thread lookup here. A session held by this identity on another
-              thread is correctly invisible.
-            - Counts a session in ANY status the thread-local map still holds; a
-              terminal session is removed by `_forget_session` at finalisation,
-              so a live hit means a transaction genuinely has not ended.
-            - Read-only. Opens nothing, joins nothing, mutates no depth.
+            - Reads the CALLING THREAD's session map only; a session held on another thread is invisible, as a
+              session belongs to its thread.
+            - Newest first: the session most recently opened on this thread that is still OPEN; sessions are
+              removed from the map when they end, so an older open one is returned once a newer one has ended.
+            - Read-only. Opens nothing, joins nothing, changes no depth.
 
         Returns:
-            bool: True when at least one session is open on the calling thread.
+            Optional[TransactionSession]: The newest open session on this thread, or None.
 
         Raises:
             RuntimeError: If the plane has been cleaned.
         """
         self.check_cleaned()
+        # The thread-local attribute exists only once this thread has opened a
+        # session, which is why it is read with a default.
         sessions = getattr(self._thread_local, "sessions", None)
         if not sessions:
-            return False
-        for session in sessions.values():
+            return None
+        for session in reversed(list(sessions.values())):
             if session is None or session.cleaned:
                 continue
             if session.status is SessionStatus.OPEN:
-                return True
-        return False
+                return session
+        return None
 
     def has_active_session(self, submitter: Identity) -> bool:
         """

@@ -423,6 +423,67 @@ class ClaimTable(Cleanable):
             self._grant(holder, requested)
             return ()
 
+    def try_extend(
+            self,
+            holder: Identity,
+            requested: Mapping[str, ClaimMode],
+    ) -> Tuple[ClaimBlock, ...]:
+        """
+        Public API
+
+        Claim a joined call's plan into its session's identity, all or nothing, never waiting.
+
+        Purpose:
+            A call that joins an open session (`Mediator.begin`'s nested path) runs under that session's
+            identity, so the scopes its own plan needs are claimed into that identity here - the plane's form of
+            the frame-level mediator's `extend_embargoes` (GitHub #382, 0.2.8341).
+
+        Contract:
+            - One hold of the table's condition: every requested scope the holder does not already cover is
+              granted, or none is.
+            - A scope the holder already holds in EXCLUSIVE, or in the requested mode, is covered and skipped.
+            - A scope the holder holds in another mode is an UPGRADE, which the plane does not support: it yields
+              a block naming the holder's own claim.
+            - Another holder's claim incompatible with the requested mode yields a block, as in `try_acquire`.
+            - Any block: every block is returned and nothing is granted. NEVER WAITS - a refused extension is the
+              caller's to report, not to retry, so a session holding claims never parks while asking for more.
+
+        Args:
+            holder:
+                The identity of the session being extended.
+            requested:
+                Scope key -> requested mode. An empty mapping is a successful no-op.
+
+        Returns:
+            Tuple[ClaimBlock, ...]:
+                Empty on success, otherwise every block that refused it.
+
+        Raises:
+            RuntimeError: If the table has been cleaned.
+        """
+        self.check_cleaned()
+        with self._condition:
+            uncovered: Dict[str, ClaimMode] = {}
+            blocks: List[ClaimBlock] = []
+            for scope_key, requested_mode in requested.items():
+                own_modes = [claim.mode for claim in self._claims.get(scope_key, ()) if claim.holder == holder]
+                if not own_modes:
+                    uncovered[scope_key] = requested_mode
+                elif own_modes[0] is not ClaimMode.EXCLUSIVE and own_modes[0] is not requested_mode:
+                    blocks.append(
+                        ClaimBlock(
+                            scope_key=scope_key,
+                            holder=holder,
+                            held_mode=own_modes[0],
+                            requested_mode=requested_mode,
+                        )
+                    )
+            blocks.extend(self._collect_blocks(holder, uncovered))
+            if blocks:
+                return tuple(blocks)
+            self._grant(holder, uncovered)
+            return ()
+
     def acquire(
             self,
             holder: Identity,

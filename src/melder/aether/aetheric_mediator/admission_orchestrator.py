@@ -11,12 +11,13 @@ in-flight registry and the claim table completely untouched.
 """
 
 import threading
-from typing import Dict, Optional, Tuple
+from typing import Dict, Mapping, Optional, Tuple
 
 from melder.aether.aetheric_mediator.admission_result import (
     AdmissionReason,
     AdmissionResult,
 )
+from melder.aether.aetheric_mediator.claim_mode import ClaimMode
 from melder.aether.aetheric_mediator.claim_table import ClaimTable
 from melder.aether.aetheric_mediator.identity import Identity
 from melder.aether.aetheric_mediator.transaction_request import TransactionRequest
@@ -222,6 +223,53 @@ class AdmissionOrchestrator(Cleanable):
                 return verdict
             self._in_flight[request.request_id] = request
             return AdmissionResult.granted()
+
+    def extend(
+            self,
+            *,
+            holder: Identity,
+            requested: Mapping[str, ClaimMode],
+            claim_table: ClaimTable,
+    ) -> AdmissionResult:
+        """
+        Public API
+
+        Extend an open session's claims with a joined call's plan, under the admission lock, never waiting.
+
+        Purpose:
+            The admission-side half of nesting (GitHub #382, 0.2.8341): `Mediator.begin`'s nested path asks here
+            for the scopes a call that joined a session needs, and renders a refusal the way `admit` does.
+
+        Contract:
+            - Takes the admission lock, then `ClaimTable.try_extend` - the plane's one lock order, orchestrator
+              then table - and returns at once: granted, or refused with SCOPE_CONTENDED, the blocked scopes and
+              one evidence string per block. The blocks are cleaned once rendered.
+            - Registers nothing in flight: the extension belongs to the session's existing request.
+
+        Args:
+            holder: The identity of the session being extended.
+            requested: Scope key -> requested mode, from the joined call's strategy plan.
+            claim_table: The plane's claim table, borrowed.
+
+        Returns:
+            AdmissionResult: The verdict; the caller cleans it once read.
+
+        Raises:
+            RuntimeError: If the orchestrator or the table has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            blocks = claim_table.try_extend(holder, requested)
+            if not blocks:
+                return AdmissionResult.granted()
+            verdict = AdmissionResult.refused(
+                reasons=(AdmissionReason.SCOPE_CONTENDED,),
+                blocked_scopes=tuple(sorted({block.scope_key for block in blocks})),
+                evidence=tuple(block.describe() for block in blocks),
+            )
+            for block in blocks:
+                block.cleanup()
+            return verdict
 
     def release(
             self,

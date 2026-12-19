@@ -1233,9 +1233,12 @@ class Aether(Cleanable):
               Aetheric Mediator claim (since 0.2.8340, patch
               plane_load_claims_2026_12_17).
             - Creates and registers a new frame when absent, under the plane's
-              FRAME_CREATE claim (`world` INTENT plus `frame:<name>` EXCLUSIVE)
-              unless the calling thread is already covered by a plane transaction
-              or by the active load (`_frame_creation_is_already_admitted`).
+              FRAME_CREATE claim (`world` INTENT plus `frame:<name>` EXCLUSIVE).
+              On a thread already inside a plane session - a crystallizer load's
+              own thread - the birth nests under that session and its claim
+              joins the session's (since 0.2.8341, GitHub #382); a restore worker
+              the active load admits through the LoadGate is covered by the load's
+              claim and takes none (`_frame_creation_is_already_admitted`).
             - Does not mutate the default frame pointer unless the name is "default".
 
         Args:
@@ -1303,9 +1306,12 @@ class Aether(Cleanable):
         # thread or on a restore worker the load enrolled. Opening a second root
         # here would request `world` INTENT and block on a claim its own load
         # holds and will never release while blocked. That is a self-deadlock,
-        # not a refusal. A thread with a session already open, or one the active
-        # load admits through the LoadGate, is covered by the outer claim
-        # (`_frame_creation_is_already_admitted`).
+        # not a refusal. Until 0.2.8341 a thread with a session already open was
+        # therefore skipped; since then (GitHub #382) its birth nests under that
+        # session (`_frame_creation_transaction`, `existing_request_id`), so the
+        # plane holds the birth's claim inside the load's. A restore worker the
+        # active load admits through the LoadGate holds no session and is
+        # covered by the load's claim (`_frame_creation_is_already_admitted`).
         if not self._frame_creation_is_already_admitted():
             with self._frame_creation_transaction(aetheric_frame_name):
                 return self._ensure_frame_locked(aetheric_frame_name)
@@ -1391,14 +1397,16 @@ class Aether(Cleanable):
         """
         Internal
 
-        Report whether a frame birth on this thread is already covered by a plane claim.
+        Report whether a frame birth on this thread takes no plane claim of its own.
 
         Contract:
-            - True when the calling thread holds ANY open plane session, in
-              which case frame creation is already covered by that outer
-              transaction and must NOT open a nested root - see `_ensure_frame`
-              for the self-deadlock this prevents.
-            - True ALSO when the active load admits the calling thread through
+            - False when the calling thread holds an open plane session: since
+              0.2.8341 (GitHub #382) the birth NESTS under that session
+              (`_frame_creation_transaction`) instead of skipping the plane, so
+              it never opens a root that would wait on its own caller - see
+              `_ensure_frame` for that self-deadlock. Until 0.2.8341 this case
+              answered True and the birth took no claim.
+            - True when the active load admits the calling thread through
               the LoadGate - its holder, or a restore worker it enrolled
               (`LoadGate.admits_calling_thread`; since 0.2.8340, patch
               plane_load_claims_2026_12_17). A plane session belongs to the
@@ -1419,8 +1427,8 @@ class Aether(Cleanable):
         mediator = getattr(self, "_aetheric_mediator", None)
         if mediator is None or mediator.cleaned:
             return True
-        if mediator.has_any_active_session():
-            return True
+        if mediator.get_active_session() is not None:
+            return False
         # The gate is constructed before the plane and deleted beside it, so a
         # live plane implies the gate attribute exists.
         return self._load_gate is not None and self._load_gate.admits_calling_thread()
@@ -1441,11 +1449,21 @@ class Aether(Cleanable):
               formation load, `frame:<target>`) for its span, since 0.2.8340;
               past the plane's wait limit `begin` raises its refusal and no
               frame is created.
-            - Commits on success, fails on exception, and RE-RAISES either way -
-              the plane records the outcome, it does not swallow the error.
+            - NESTS under the calling thread's open plane session when there is
+              one (`Mediator.get_active_session`, passed as
+              `begin(existing_request_id=...)`; since 0.2.8341, GitHub #382): a
+              crystallizer load's own thread then claims the birth's scopes into
+              the load's session - covered ones skipped, a free `frame:<name>`
+              added - or is refused at once, never waiting on its own load.
+            - Ends its part with `leave()` and commits on success, or fails on an
+              exception, only when that brings the session to depth 0 - a nested
+              birth never ends the outer session - and RE-RAISES either way: the
+              plane records the outcome, it does not swallow the error.
             - The identity is Aether's own. Frame creation is Aether's act
               regardless of which subsystem asked for it, and attributing it to
               the caller would require this seam to know callers it cannot see.
+              It is cleaned on every path, a refused `begin` included (until
+              0.2.8341 `begin` ran outside the try that cleans it).
 
         Args:
             aetheric_frame_name: The frame being created.
@@ -1459,20 +1477,23 @@ class Aether(Cleanable):
             identity_id=self._id,
             label="aether:frame_create",
         )
-        session = mediator.begin(
-            transaction_type=TransactionType.FRAME_CREATE,
-            submitter=identity,
-            metadata={"frame_name": aetheric_frame_name},
-        )
         try:
-            yield
-        except BaseException as error:
-            session.leave()
-            mediator.fail(session, reason=str(error) or type(error).__name__)
-            raise
-        else:
-            session.leave()
-            mediator.commit(session)
+            outer = mediator.get_active_session()
+            session = mediator.begin(
+                transaction_type=TransactionType.FRAME_CREATE,
+                submitter=identity,
+                metadata={"frame_name": aetheric_frame_name},
+                existing_request_id=None if outer is None else outer.request.request_id,
+            )
+            try:
+                yield
+            except BaseException as error:
+                if session.leave() == 0:
+                    mediator.fail(session, reason=str(error) or type(error).__name__)
+                raise
+            else:
+                if session.leave() == 0:
+                    mediator.commit(session)
         finally:
             identity.cleanup()
 
@@ -1553,7 +1574,8 @@ class Aether(Cleanable):
         # frames through this door, and until then one created on another
         # thread during a crystallizer load froze Nexus's posture on a recorded
         # frame before the load's frames stage (GitHub #209); now it waits for
-        # the load and then meets the restored frame ("already exists").
+        # the load and then meets the restored frame ("already exists"). On a
+        # thread inside a plane session the birth nests under it (GitHub #382).
         if not self._frame_creation_is_already_admitted():
             with self._frame_creation_transaction(aetheric_frame_name):
                 return self._create_frame_locked(aetheric_frame_name)
