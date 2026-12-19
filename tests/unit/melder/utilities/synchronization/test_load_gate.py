@@ -628,3 +628,84 @@ def test_acquire_label_and_held_truth_lifecycle():
         assert gate.is_held() is False
     finally:
         gate.cleanup()
+
+
+def _answer_on_another_thread(gate: LoadGate, enroll: bool) -> bool:
+    """
+    Purpose:
+        Ask `admits_calling_thread` from a thread of its own, optionally enrolled in the span by the holder first.
+
+    Args:
+        gate: The gate under test; the calling (holder) thread enrolls the helper when `enroll` is True.
+        enroll: Whether the holder enrolls the helper thread before it asks.
+
+    Returns:
+        bool: The helper thread's answer.
+    """
+    answers: list[bool] = []
+    ready = threading.Event()
+
+    def ask() -> None:
+        """Wait for the go, then record what the gate answers this thread."""
+        ready.wait(2.0)
+        answers.append(gate.admits_calling_thread())
+
+    thread = threading.Thread(target=ask, daemon=True)
+    thread.start()
+    if enroll:
+        gate.enroll_worker(thread.ident)
+    ready.set()
+    thread.join(3.0)
+    assert answers, "the helper thread did not answer"
+    return answers[0]
+
+
+def test_admits_calling_thread_is_false_while_the_gate_is_open() -> None:
+    """
+    Purpose:
+        With no load span, the gate admits nobody to a load: `admits_calling_thread` is False for every thread
+        (patch plane_load_claims_2026_12_17).
+    Contract:
+        - False on the calling thread and on another thread; it never waits.
+    """
+    gate = LoadGate()
+    try:
+        assert gate.admits_calling_thread() is False
+        assert _answer_on_another_thread(gate, enroll=False) is False
+    finally:
+        gate.cleanup()
+
+
+def test_admits_calling_thread_is_true_for_the_holder_and_an_enrolled_worker_only() -> None:
+    """
+    Purpose:
+        During a span the gate admits exactly the two threads `wait_for_passage` passes at once: the holder and an
+        enrolled worker. Aether asks this before a frame birth, so the load's own threads are covered by its claim.
+    Contract:
+        - The holder: True. An enrolled worker: True. A foreign thread: False - and the query never waits.
+    """
+    gate = LoadGate()
+    gate.acquire("checkpoint_load:admits")
+    try:
+        assert gate.admits_calling_thread() is True
+        assert _answer_on_another_thread(gate, enroll=True) is True
+        assert _answer_on_another_thread(gate, enroll=False) is False
+    finally:
+        gate.release()
+        gate.cleanup()
+
+
+def test_admits_calling_thread_is_false_after_release_and_after_cleanup() -> None:
+    """
+    Purpose:
+        No membership outlives a span: after release the former holder is not admitted, and after cleanup (the
+        terminally open gate with its None tombstone) the query still answers - False - without raising.
+    Contract:
+        - False for the former holder after `release()`; False after `cleanup()`.
+    """
+    gate = LoadGate()
+    gate.acquire("checkpoint_load:after")
+    gate.release()
+    assert gate.admits_calling_thread() is False
+    gate.cleanup()
+    assert gate.admits_calling_thread() is False

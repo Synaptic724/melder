@@ -1,0 +1,11 @@
+A (control): one frame creation in progress, then a load asks for the world
+  claims while 'slow_a' is mid-creation: {'frame:slow_a': [['aether:01MA82FFBVB6DAHHSN0D9FZ65X (aether:frame_create)', 'x']], 'world': [['aether:01MA82FFBVB6DAHHSN0D9FZ65X (aether:frame_create)', 'ix']]}
+  load admitted within 1s while 'slow_a' is mid-creation: False
+  after 'slow_a' finished, load admitted: True | frames when the load got in: ['slow_a']
+B (gap): a second frame creation finishes while the first is still in progress
+  claims while 'slow_b' is mid-creation: {'frame:slow_b': [['aether:01MA82FFBVB6DAHHSN0D9FZ65X (aether:frame_create)', 'x']], 'world': [['aether:01MA82FFBVB6DAHHSN0D9FZ65X (aether:frame_create)', 'ix']]}
+  'fast_b' created and finished: True | 'slow_b' still mid-creation: True
+  claims now, 'slow_b' still mid-creation: {}
+  load admitted within 1s while 'slow_b' is mid-creation: True | frames when the load got in: ['fast_b', 'slow_a']
+  claims with the load in: {'world': [['crystallizer:probe-load-b', 'x']]}
+  'slow_b' inserted while the load holds world EXCLUSIVE: True | load still holding: True

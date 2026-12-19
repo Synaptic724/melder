@@ -36,6 +36,12 @@ class LoadGate(Cleanable):
           caller is an enrolled cohort member; otherwise it blocks on the
           internal condition until release, raising RuntimeError at the
           deadline. Foreign-thread park semantics are unchanged.
+        - "admits_calling_thread()" answers, never waiting, whether the caller
+          is the holder or an enrolled member of the active span. Aether asks
+          it before a frame birth: a crystallizer load also holds its Aetheric
+          Mediator claim for the span, which makes frame births on every other
+          thread wait, and the load's own threads are covered by that claim
+          (patch plane_load_claims_2026_12_17).
 
     Threading:
         - All state transitions are guarded by one "Lock" wrapped in a
@@ -475,6 +481,41 @@ class LoadGate(Cleanable):
                         "authority."
                     )
                 self._condition.wait(remaining)
+
+    def admits_calling_thread(self) -> bool:
+        """
+        Public API
+
+        Report, without waiting, whether the active load span admits the calling thread.
+
+        Purpose:
+            Let the gate's host ask "is this thread part of the load?" without parking. Aether asks it before a frame
+            birth: the load's holder and the restore workers it enrolled are covered by the load's Aetheric Mediator
+            claim, so they must not open a FRAME_CREATE claim of their own that would wait on their own load (patch
+            plane_load_claims_2026_12_17, GitHub #209).
+
+        Contract:
+            - True only while a load holds the gate AND the caller is its holder or an enrolled cohort member - the
+              two cases `wait_for_passage` returns at once for during a span.
+            - False while the gate is open (there is no load to belong to), and for every other thread during a span.
+            - Never waits and never mutates. Like `is_held` and `describe` it skips the cleaned check: after cleanup
+              the holder is the None tombstone, so it answers False.
+
+        Threading:
+            Reads the holder and the cohort under the gate's one condition lock, so it never pairs a holder with
+            another span's cohort.
+
+        Returns:
+            bool: True when the calling thread belongs to the active load span.
+        """
+        caller_ident = threading.get_ident()
+        with self._condition:
+            if self._holder_thread_id is None:
+                return False
+            return (
+                self._holder_thread_id == caller_ident
+                or caller_ident in self._cohort_thread_ids
+            )
 
     def is_held(self) -> bool:
         """

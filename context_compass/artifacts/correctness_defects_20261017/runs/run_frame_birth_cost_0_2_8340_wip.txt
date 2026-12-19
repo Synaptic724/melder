@@ -1,0 +1,3 @@
+frame birth (claim + seal + AethericFrame + insert): median 64.3 us, p90 76.9 us, n=280
+lookup of an existing frame (no claim): median 0.5 us, p90 0.7 us, n=280
+plane FRAME_CREATE begin+leave+commit alone: median 20.8 us, p90 22.2 us, n=280

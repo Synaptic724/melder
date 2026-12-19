@@ -456,7 +456,9 @@ class Mediator(Cleanable):
         Open or join a transaction session for one structural operation.
 
         Contract:
-            Same identity on the same thread JOINS the live session. Otherwise
+            Same identity on the same thread JOINS the live session. An
+            identity is one actor on one thread (`Identity`), so a call from
+            another thread is another actor and never joins. Otherwise
             resolves the strategy, computes the claim plan, admits with
             bounded waiting, and opens a root session with claims held.
 
@@ -810,12 +812,16 @@ class Mediator(Cleanable):
 
             That distinction is load-bearing rather than stylistic. The
             crystallizer restore engine calls `_ensure_frame` mid-replay while
-            its load holds `world` EXCLUSIVE. If the frame seam opened a
+            its load holds `world` EXCLUSIVE (since 0.2.8340, when
+            `CrystalLoaderSystem` took the claim). If the frame seam opened a
             `FRAME_CREATE` root under its own identity, that root would request
-            `frame:<name>` and block on a claim its OWN CALLER is holding - a
+            `world` INTENT and block on a claim its OWN CALLER is holding - a
             self-deadlock, not a refusal, because the holder is never coming back
             to release it. Asking per-identity cannot detect this: the identities
-            genuinely differ.
+            genuinely differ. This answers for the loading thread only: the
+            parallel restore driver's workers hold no session of their own, and
+            Aether - which owns this plane and the LoadGate - covers them
+            through the gate's enrolment, so the plane stays thread-local.
 
         Contract:
             - Reads the CALLING THREAD's session map only, like every other

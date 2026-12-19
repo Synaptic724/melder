@@ -1,0 +1,7 @@
+loads per mode: 60 (first round dropped as warm-up)
+median load, with the load transaction:    111.021 ms
+median load, without the load transaction: 117.066 ms
+  with the load transaction: quartiles 104.975 / 111.021 / 118.793 ms
+  without the load transaction: quartiles 109.058 / 117.066 / 132.092 ms
+difference: -6045.1 us (-5.16%)
+1 passed in 30.13s

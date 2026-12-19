@@ -45,7 +45,9 @@ class TransactionType(StrEnum):
         rather than a silent one.
 
     Member provenance:
-        - FRAME_CREATE: `Aether._ensure_frame(...)`. THE FOUNDING CASE. The
+        - FRAME_CREATE: `Aether._ensure_frame(...)` for a birth, and since
+          0.2.8340 `Aether._create_frame(...)` (Nexus's door) too. THE FOUNDING
+          CASE. The
           epic exists because this could not be admitted by anything that
           existed: the only admission authority was the frame-local
           `TransactionMediator`, which is owned BY the frame being created, so
@@ -53,8 +55,12 @@ class TransactionType(StrEnum):
           transaction in the vocabulary that could not have been written before
           the plane existed.
         - CHECKPOINT_LOAD: `CrystalLoaderSystem.load_checkpoint(...)`, which
-          today takes whole-world exclusivity through the `LoadGate`.
-        - FORMATION_LOAD: `restore_formation_record(...)`. Formations are
+          holds this claim for its whole span since 0.2.8340 (patch
+          plane_load_claims_2026_12_17) and still takes the `LoadGate` beside
+          it, for the transactions inside frames the plane does not see.
+        - FORMATION_LOAD: `restore_formation_record(...)`, which holds this
+          claim for its span since 0.2.8340, with its target frame as
+          metadata, beside the `LoadGate`. Formations are
           SINGLE-FRAME by law ("multi-frame windows refuse"), which makes this
           the primary case for frame-scoped parallelism.
         - INDEX_GRAFT: the `GraftRunner` lane. Explicitly user-verb activity

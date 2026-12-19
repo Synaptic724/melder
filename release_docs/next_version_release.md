@@ -1,4 +1,4 @@
-# Melder 0.2.8339
+# Melder 0.2.8340
 
 **Unreleased**
 
@@ -230,6 +230,29 @@ A first frame now seals the regime whichever way it is created, as a first frame
 the configured regime applies and the configuration is frozen, and with nothing configured the defaults are
 installed and frozen. Nothing changes for later frames or for a first frame created through a Spellbook.
 
+## A checkpoint or formation load holds its claim for the whole load
+
+`Crystallizer.load_checkpoint` and `Crystallizer.restore_formation` now hold the Aetheric Mediator's claim for the
+whole load: the whole world for a checkpoint load, the target frame for a formation load (the whole world when no
+`target_frame_name` is given). A frame created on another thread while a load runs - `Spellbook(aetheric_frame=...)`
+for a new frame, Nexus's frame creation - waits for the load to finish. Until now a load held only the load gate,
+which holds back other threads' transactions but not the creation of frames, so a frame created during a load could
+decide what the load restored (GitHub issue #209):
+- a first frame fixed the spell-id regime before the load could install the one it recorded, so a checkpoint recorded
+  with `process_wide_unique_spell_ids=False` that binds one class in two frames failed with "This record binds one
+  spell id in two frames", where the same load alone completes;
+- a frame Nexus created under a recorded frame's name kept Nexus's posture over the recorded one, and gained Nexus's
+  root conduit beside the restored one.
+
+The waiting thread goes on once the load ends. Nexus's create of a frame the load restored raises `ValueError`
+("... already exists"), as a strict create of any existing frame does. A frame creation that waits longer than the
+plane's limit (30 seconds) raises `RuntimeError` naming the load's claim. Getting a frame that already exists never
+waits, and a load that nothing races restores what it always did.
+
+When a frame of a recorded name already exists with a settled posture other than the recorded one, the load keeps the
+live posture, as before, and its report now says so: the shortfall `live_frame_posture_kept_recorded_posture_skipped`
+for that frame.
+
 ## Packaging and documentation
 
 The docstring of `Conduit.cleanup` describes the teardown's close and its one-second wait, and the new internal
@@ -261,7 +284,12 @@ DevOps room commands; the docstrings of the internal `Conduit._list_incidents` a
 they are the commands' door. The source and test maps, their indexes and the source graph describe them (GitHub issue
 #380).
 
+The docstrings of the internal `Aether._ensure_frame`, `Aether._create_frame`, the new
+`LoadGate.admits_calling_thread` and the crystallizer's load verbs describe the load's claim and the frame births it
+holds back, and the Aetheric Mediator's notes name the loads that now use it. The source and test maps, their indexes
+and the source graph describe them (GitHub issue #209).
+
 The internal-bind guard manifest holds 643 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow` and the rooms' `RiftDevOpsSystem` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8339.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8340.

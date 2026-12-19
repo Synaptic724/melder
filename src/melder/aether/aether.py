@@ -1229,8 +1229,13 @@ class Aether(Cleanable):
             Spellbooks can initialize against a new frame without raising.
 
         Contract:
-            - Returns the existing frame when it already exists.
-            - Creates and registers a new frame when absent.
+            - Returns the existing frame when it already exists, without taking an
+              Aetheric Mediator claim (since 0.2.8340, patch
+              plane_load_claims_2026_12_17).
+            - Creates and registers a new frame when absent, under the plane's
+              FRAME_CREATE claim (`world` INTENT plus `frame:<name>` EXCLUSIVE)
+              unless the calling thread is already covered by a plane transaction
+              or by the active load (`_frame_creation_is_already_admitted`).
             - Does not mutate the default frame pointer unless the name is "default".
 
         Args:
@@ -1240,11 +1245,16 @@ class Aether(Cleanable):
             AethericFrame: The existing or newly created frame.
 
         Raises:
-            RuntimeError: If the Aether is cleaned or its frame registry is unavailable.
+            RuntimeError: If the Aether is cleaned or its frame registry is
+                unavailable, or the plane refused the birth after its wait limit
+                (the message names the blocking scope and holder).
             ValueError: If the frame name is invalid for frame construction.
 
         Threading:
-            Acquires the Aether lock to serialize frame creation.
+            Acquires the Aether lock to look the name up and, for a birth, again
+            to serialize the creation; it never waits on the plane while holding
+            it. A birth on a thread outside an active crystallizer load waits for
+            the load's claim, up to the plane's wait limit (30 s).
 
         Lifecycle:
             The created frame is owned by Aether and will be cleaned by Aether.cleanup().
@@ -1256,27 +1266,46 @@ class Aether(Cleanable):
         if self._aetheric_frames is None:
             raise RuntimeError("Aether frame registry is unavailable.")
 
-        # PLANE ADMISSION. This is the founding case of
+        # LOOKUP FIRST, AND WITHOUT A CLAIM. Returning a frame that already
+        # exists births nothing, so it takes no plane claim and never waits -
+        # not even while a crystallizer load holds `world` EXCLUSIVE (patch
+        # plane_load_claims_2026_12_17, GitHub #209). Spellbook construction in
+        # an existing frame, Nexus's descriptor refresh (made under its own
+        # lock) and the restore's cluster stage fetch frames this way; until
+        # 0.2.8340 each fetch opened a FRAME_CREATE session of its own.
+        with self._lock:
+            if self._aetheric_frames is None:
+                raise RuntimeError("Aether frame registry is unavailable.")
+            existing = self._existing_frame_locked(aetheric_frame_name)
+        if existing is not None:
+            return existing
+
+        # PLANE ADMISSION, FOR A BIRTH. This is the founding case of
         # EPIC-2026-07-31-aetheric-mediator-subsystem: frame creation could not
         # be admitted by anything that existed, because the only admission
         # authority was the frame-local `TransactionMediator` and that object is
         # owned BY the frame being created. The plane outranks frames, so it can.
         #
-        # What this buys concretely: a checkpoint load holds `world` EXCLUSIVE
-        # for its whole replay. Before this, a `Spellbook` constructed on another
-        # thread reached here and birthed a frame straight through that replay.
-        # Now it waits.
+        # What this buys concretely: a crystallizer load holds `world` EXCLUSIVE
+        # (a formation load its target frame) for its whole span - since 0.2.8340,
+        # when `CrystalLoaderSystem` took the claim; until then no load held one,
+        # and this comment described wiring that did not exist. A `Spellbook`
+        # constructed on another thread for a new frame now waits here for the
+        # load instead of birthing a frame inside its replay, where a first frame
+        # sealed the spell-id regime before the load could install the recorded
+        # one (GitHub #209).
         #
         # RE-ENTRANCY IS THE HAZARD, NOT CONTENTION, and it is why this is
         # conditional rather than unconditional. `_ensure_frame` is reached from
         # six call sites across four subsystems, and some of them are ALREADY
-        # inside a plane transaction - the crystallizer restore engine calls it
-        # mid-replay while its own load holds `world`. Opening a second root here
-        # would request `frame:<name>` and block on a claim its own caller holds
-        # and will never release while blocked. That is a self-deadlock, not a
-        # refusal. When a session is already open on this thread the outer
-        # transaction has, by construction, already claimed what this work
-        # touches.
+        # covered by a plane transaction - the crystallizer restore engine births
+        # frames mid-replay while its own load holds `world`, on the loading
+        # thread or on a restore worker the load enrolled. Opening a second root
+        # here would request `world` INTENT and block on a claim its own load
+        # holds and will never release while blocked. That is a self-deadlock,
+        # not a refusal. A thread with a session already open, or one the active
+        # load admits through the LoadGate, is covered by the outer claim
+        # (`_frame_creation_is_already_admitted`).
         if not self._frame_creation_is_already_admitted():
             with self._frame_creation_transaction(aetheric_frame_name):
                 return self._ensure_frame_locked(aetheric_frame_name)
@@ -1315,17 +1344,10 @@ class Aether(Cleanable):
             # have one - and the last moment a change is still safe.
             self._collapse_configuration_on_first_frame()
 
-            frame = self._aetheric_frames.get(aetheric_frame_name)
+            # Re-check after admission: another thread may have born the frame
+            # while this one waited for its claim.
+            frame = self._existing_frame_locked(aetheric_frame_name)
             if frame is not None:
-                # Lazy frames: the default pointer is set on CREATE, so a
-                # pointer that drifted from a live registry entry (e.g.
-                # manually cleared) heals on the next ensure instead of
-                # leaving default-frame verbs pointerless.
-                if (
-                    aetheric_frame_name == "default"
-                    and self._default_frame is not frame
-                ):
-                    self._default_frame = frame
                 return frame
 
             frame = AethericFrame(self, aetheric_frame_name)
@@ -1335,17 +1357,54 @@ class Aether(Cleanable):
 
             return frame
 
+    def _existing_frame_locked(
+            self,
+            aetheric_frame_name: str,
+    ) -> Optional[AethericFrame]:
+        """
+        Internal
+
+        Return the registered frame of one name, or None; the caller holds `_lock` and has checked the registry.
+
+        Contract:
+            - The one lookup `_ensure_frame`'s claim-free fast path and `_ensure_frame_locked`'s post-admission
+              re-check share (patch plane_load_claims_2026_12_17).
+            - For "default", re-points `_default_frame` at the registered frame when the pointer drifted, as
+              `_ensure_frame` always has.
+
+        Args:
+            aetheric_frame_name: The frame name to look up.
+
+        Returns:
+            Optional[AethericFrame]: The registered frame, or None when no frame has that name.
+        """
+        frame = self._aetheric_frames.get(aetheric_frame_name)
+        if frame is not None and aetheric_frame_name == "default" and self._default_frame is not frame:
+            # Lazy frames: the default pointer is set on CREATE, so a
+            # pointer that drifted from a live registry entry (e.g.
+            # manually cleared) heals on the next ensure instead of
+            # leaving default-frame verbs pointerless.
+            self._default_frame = frame
+        return frame
+
     def _frame_creation_is_already_admitted(self) -> bool:
         """
         Internal
 
-        Report whether this thread is already inside a plane transaction.
+        Report whether a frame birth on this thread is already covered by a plane claim.
 
         Contract:
             - True when the calling thread holds ANY open plane session, in
               which case frame creation is already covered by that outer
               transaction and must NOT open a nested root - see `_ensure_frame`
               for the self-deadlock this prevents.
+            - True ALSO when the active load admits the calling thread through
+              the LoadGate - its holder, or a restore worker it enrolled
+              (`LoadGate.admits_calling_thread`; since 0.2.8340, patch
+              plane_load_claims_2026_12_17). A plane session belongs to the
+              thread that opened it, so the parallel restore driver's workers,
+              which birth recorded frames, hold none; the load's `world` claim
+              covers them, and a claim of their own would wait on it.
             - True ALSO when the plane is absent or cleaned. That is deliberate
               and is the safe direction: frame creation predates the plane in
               this method's own history, and refusing to create a frame because
@@ -1360,7 +1419,11 @@ class Aether(Cleanable):
         mediator = getattr(self, "_aetheric_mediator", None)
         if mediator is None or mediator.cleaned:
             return True
-        return mediator.has_any_active_session()
+        if mediator.has_any_active_session():
+            return True
+        # The gate is constructed before the plane and deleted beside it, so a
+        # live plane implies the gate attribute exists.
+        return self._load_gate is not None and self._load_gate.admits_calling_thread()
 
     @contextmanager
     def _frame_creation_transaction(self, aetheric_frame_name: str):
@@ -1374,6 +1437,10 @@ class Aether(Cleanable):
               plane, so a whole-world operation cannot run while a frame is
               being born and two threads racing for the SAME frame serialise.
               Different frames still proceed in parallel.
+            - Waits while a crystallizer load holds `world` EXCLUSIVE (a
+              formation load, `frame:<target>`) for its span, since 0.2.8340;
+              past the plane's wait limit `begin` raises its refusal and no
+              frame is created.
             - Commits on success, fails on exception, and RE-RAISES either way -
               the plane records the outcome, it does not swallow the error.
             - The identity is Aether's own. Frame creation is Aether's act
@@ -1436,6 +1503,10 @@ class Aether(Cleanable):
               (C13 of GitHub #209).
             - Does not mutate the default frame pointer unless the name is
               `"default"`.
+            - Takes the plane's FRAME_CREATE claim for the birth, as
+              `_ensure_frame` does, unless the calling thread is already
+              covered (since 0.2.8340, patch plane_load_claims_2026_12_17); a
+              live name is refused before any claim.
 
         Args:
             aetheric_frame_name:
@@ -1447,11 +1518,16 @@ class Aether(Cleanable):
         Raises:
             TypeError: If the frame name is not a string.
             RuntimeError: If the Aether is cleaned or the frame registry is
-                unavailable.
-            ValueError: If the frame already exists.
+                unavailable, or the plane refused the birth after its wait
+                limit (the message names the blocking scope and holder).
+            ValueError: If the frame already exists - at once, or after the
+                wait when the load or another creator made it meanwhile.
 
         Threading:
-            Acquires the Aether lock to serialize frame creation.
+            Acquires the Aether lock to check the name and, after admission,
+            again to create the frame; it never waits on the plane while
+            holding it. A birth on a thread outside an active crystallizer
+            load waits for the load's claim, up to the plane's wait limit.
 
         Lifecycle:
             The created frame is owned by Aether and will be cleaned by
@@ -1464,6 +1540,47 @@ class Aether(Cleanable):
         if self._aetheric_frames is None:
             raise RuntimeError("Aether frame registry is unavailable.")
 
+        # A strict create of a live name is refused at once: it waits on nothing.
+        with self._lock:
+            if self._aetheric_frames is None:
+                raise RuntimeError("Aether frame registry is unavailable.")
+            if aetheric_frame_name in self._aetheric_frames:
+                raise ValueError(
+                    f"AethericFrame '{aetheric_frame_name}' already exists."
+                )
+        # PLANE ADMISSION, as `_ensure_frame` takes it for a birth (since
+        # 0.2.8340, patch plane_load_claims_2026_12_17). Nexus creates its
+        # frames through this door, and until then one created on another
+        # thread during a crystallizer load froze Nexus's posture on a recorded
+        # frame before the load's frames stage (GitHub #209); now it waits for
+        # the load and then meets the restored frame ("already exists").
+        if not self._frame_creation_is_already_admitted():
+            with self._frame_creation_transaction(aetheric_frame_name):
+                return self._create_frame_locked(aetheric_frame_name)
+        return self._create_frame_locked(aetheric_frame_name)
+
+    def _create_frame_locked(self, aetheric_frame_name: str) -> AethericFrame:
+        """
+        Internal
+
+        The strict create's registry half: refuse a live name, seal the first frame's regime, construct and insert.
+
+        Contract:
+            - Split out of `_create_frame` (patch plane_load_claims_2026_12_17) so plane admission can wrap it, as
+              `_ensure_frame_locked` is for `_ensure_frame`; the check, the seal and the insert run under ONE
+              acquisition of the Aether lock.
+            - Re-checks the name: the load, or another creator, may have made the frame while the caller waited.
+
+        Args:
+            aetheric_frame_name: The frame name to create.
+
+        Returns:
+            AethericFrame: Newly created frame.
+
+        Raises:
+            RuntimeError: If the frame registry is unavailable.
+            ValueError: If the frame already exists.
+        """
         with self._lock:
             if self._aetheric_frames is None:
                 raise RuntimeError("Aether frame registry is unavailable.")
@@ -1504,7 +1621,11 @@ class Aether(Cleanable):
             - Claims the gate FIRST (barring new roots), then polls every
               live frame's TransactionMediator active-session count to zero.
             - Frames are re-snapshotted each poll slice: frames born mid-
-              drain (e.g. by a Spellbook on another thread) are counted.
+              drain are counted. The crystallizer's load verbs take their
+              Aetheric Mediator claim before this call (since 0.2.8340, patch
+              plane_load_claims_2026_12_17), so under them no thread outside
+              the load births a frame during the drain; a caller holding only
+              the gate still gets the re-snapshot.
             - On drain timeout the gate is RELEASED before raising - a failed
               acquisition never leaves the system barred.
 

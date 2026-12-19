@@ -11,9 +11,16 @@ Lane: EPIC-2026-07-09-crystallizer-subsystem-decomposition, story S4.
 """
 
 import threading
-from typing import Dict, Optional, TYPE_CHECKING
+from contextlib import contextmanager
+from typing import Dict, Iterator, Optional, TYPE_CHECKING
 
+from melder.aether.aetheric_mediator.identity import Identity
+from melder.aether.aetheric_mediator.strategies.formation_load_transaction_strategy import (
+    FormationLoadTransactionStrategy,
+)
+from melder.aether.aetheric_mediator.transaction_type import TransactionType
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.utilities.helpers.id_builder import IDBuilder
 from melder.crystallizer.crystal_loader_system.load_admission import (
     LoadAdmission,
 )
@@ -90,6 +97,7 @@ class CrystalLoaderSystem(Cleanable):
         "_last_load",
         "_aether",
         "_restore_scheduler",
+        "_plane_identity",
     ]
 
     def __init__(
@@ -109,7 +117,10 @@ class CrystalLoaderSystem(Cleanable):
                 load verb claims system-wide load authority through
                 `acquire_load_authority` for its span ("the loading
                 thread has all control"): foreign root transactions park
-                at the LoadGate until release. None runs loads ungated
+                at the LoadGate until release. Since 0.2.8340 each verb
+                also holds its Aetheric Mediator claim for the span, so a
+                frame birth on another thread waits for the load (patch
+                plane_load_claims_2026_12_17). None runs loads ungated
                 (unit-test posture over bare records).
 
         Returns:
@@ -136,6 +147,16 @@ class CrystalLoaderSystem(Cleanable):
         # fallback selected by configuration). Worker threads stay lazy
         # inside the scheduler until the first load runs.
         self._restore_scheduler: Optional[PhaseScheduler] = None
+        # OWNED plane identity (patch plane_load_claims_2026_12_17, GitHub
+        # #209): every load verb holds its Aetheric Mediator claim under this
+        # one identity, so a nested load on the holding thread JOINS the open
+        # session - and the LoadGate refuses it - instead of waiting on its own
+        # claim. The plane borrows it and never cleans it; this loader does.
+        self._plane_identity: Identity = Identity(
+            kind="crystallizer",
+            identity_id=IDBuilder.create_id(),
+            label="crystallizer:load",
+        )
 
     def cleanup(self) -> None:
         """
@@ -175,8 +196,12 @@ class CrystalLoaderSystem(Cleanable):
                     and not self._restore_scheduler.cleaned
             ):
                 self._restore_scheduler.cleanup()
+            # The owned plane identity (no load may be in flight here).
+            if not self._plane_identity.cleaned:
+                self._plane_identity.cleanup()
         del self._load_admission
         del self._restore_scheduler
+        del self._plane_identity
         del self._last_load
         del self._persistence_system
         del self._aether
@@ -270,6 +295,78 @@ class CrystalLoaderSystem(Cleanable):
         for ident in self._restore_scheduler.worker_thread_idents():
             self._aether.enroll_load_worker(ident)
 
+    @contextmanager
+    def _held_plane_claim(
+            self,
+            transaction_type: TransactionType,
+            metadata: Dict[str, object],
+    ) -> Iterator[None]:
+        """
+        Internal
+
+        Hold this loader's Aetheric Mediator claim for one load span.
+
+        Purpose:
+            A load holds the plane's claim for its whole span - CHECKPOINT_LOAD
+            (`world` EXCLUSIVE), or FORMATION_LOAD (`world` INTENT plus
+            `frame:<target>` EXCLUSIVE, `world` EXCLUSIVE with no target) - so a
+            frame birth on a thread outside the load waits for it instead of
+            landing inside the replay (patch plane_load_claims_2026_12_17,
+            GitHub #209). Until 0.2.8340 a load held only the LoadGate, which
+            parks transactions inside frames but not frame births: a first frame
+            born there could seal the spell-id regime before the load installed
+            the recorded one, and a Nexus frame of a recorded name could keep
+            Nexus's posture over the recorded one.
+
+        Contract:
+            - Without an Aether host it yields with no claim (the bare-record
+              posture takes no gate either).
+            - Otherwise it begins the session BEFORE the body - the caller takes
+              load authority inside it - and ends it after the body: `leave`,
+              then `commit` on success or `fail` with the error on any
+              exception, only when the leave returns depth 0. A nested load on
+              the holding thread joins the open session (same identity, same
+              thread); its leave returns 1, so the outer load's claim stays.
+            - A refused admission (a scope held past the plane's wait limit)
+              raises from `begin` before the body: nothing is taken or built.
+
+        Args:
+            transaction_type: CHECKPOINT_LOAD or FORMATION_LOAD.
+            metadata: The family's inputs (`target_frame_name` for a formation
+                load); the plane copies them.
+
+        Yields:
+            None: While the claim is held.
+
+        Raises:
+            RuntimeError: If the plane refuses the admission or has been cleaned.
+            BaseException: Whatever the body raised, after the session failed
+                and released its claims.
+
+        Threading:
+            The session belongs to the calling thread. The restore workers the
+            body enrolls in the LoadGate are covered by this claim through the
+            gate (`Aether._frame_creation_is_already_admitted`), so they never
+            open a claim of their own.
+        """
+        if self._aether is None:
+            yield
+            return
+        mediator = self._aether.aetheric_mediator
+        session = mediator.begin(
+            transaction_type=transaction_type,
+            submitter=self._plane_identity,
+            metadata=metadata,
+        )
+        try:
+            yield
+        except BaseException as error:
+            if session.leave() == 0:
+                mediator.fail(session, reason=str(error) or type(error).__name__)
+            raise
+        if session.leave() == 0:
+            mediator.commit(session)
+
     def load_checkpoint(self, checkpoint_id: str) -> Dict[str, object]:
         """
         Unfold one checkpoint's world through the admission pipeline.
@@ -282,6 +379,10 @@ class CrystalLoaderSystem(Cleanable):
         Threading:
             Caller quiesces ordinary lesser/SpellSpace lifecycle work during live
             replay. The load gate drains transactions, not untracked pooled cycles.
+            The verb holds the plane's CHECKPOINT_LOAD claim (`world` EXCLUSIVE)
+            for its whole span, from before load authority to after its release,
+            so no thread outside the load births a frame meanwhile (since
+            0.2.8340, patch plane_load_claims_2026_12_17).
 
         Args:
             checkpoint_id:
@@ -295,39 +396,47 @@ class CrystalLoaderSystem(Cleanable):
         Raises:
             RuntimeError:
                 If the loader has been cleaned, admission refused the
-                load, or a replay stage failed (after teardown; cause
-                chained).
+                load, the Aetheric Mediator refused its claim (a scope held
+                past the plane's wait limit), or a replay stage failed (after
+                teardown; cause chained).
             KeyError:
                 If no checkpoint exists under `checkpoint_id`.
         """
         self.check_cleaned()
         with self._lock:
-            # Load authority span: claim the Aether LoadGate (drain first)
-            # so this thread holds the whole system for the replay; always
-            # released, success or failure.
-            if self._aether is not None:
-                self._aether.acquire_load_authority(
-                    f"checkpoint_load:{checkpoint_id}"
-                )
-            try:
-                # S4: the span holder names its pool threads so restore
-                # units pass the gate; release clears the cohort.
-                self._enroll_restore_cohort()
-                plan = self._load_admission.plan_checkpoint_load(
-                    checkpoint_id
-                )
-                try:
-                    payload = self._load_admission.execute_plan(
-                        plan, scheduler=self._restore_scheduler
-                    )
-                finally:
-                    if not plan.cleaned:
-                        plan.cleanup()
-                self._last_load = dict(payload)
-                return payload
-            finally:
+            # The plane claim first, for the whole span: `world` EXCLUSIVE, so
+            # no thread outside this load births a frame - during the drain or
+            # the replay (patch plane_load_claims_2026_12_17).
+            with self._held_plane_claim(
+                    TransactionType.CHECKPOINT_LOAD,
+                    {"checkpoint_id": checkpoint_id},
+            ):
+                # Load authority span: claim the Aether LoadGate (drain first)
+                # so this thread holds the whole system for the replay; always
+                # released, success or failure.
                 if self._aether is not None:
-                    self._aether.release_load_authority()
+                    self._aether.acquire_load_authority(
+                        f"checkpoint_load:{checkpoint_id}"
+                    )
+                try:
+                    # S4: the span holder names its pool threads so restore
+                    # units pass the gate; release clears the cohort.
+                    self._enroll_restore_cohort()
+                    plan = self._load_admission.plan_checkpoint_load(
+                        checkpoint_id
+                    )
+                    try:
+                        payload = self._load_admission.execute_plan(
+                            plan, scheduler=self._restore_scheduler
+                        )
+                    finally:
+                        if not plan.cleaned:
+                            plan.cleanup()
+                    self._last_load = dict(payload)
+                    return payload
+                finally:
+                    if self._aether is not None:
+                        self._aether.release_load_authority()
 
     def restore_formation_record(
             self,
@@ -349,6 +458,10 @@ class CrystalLoaderSystem(Cleanable):
         Threading:
             Caller quiesces ordinary lesser/SpellSpace lifecycle work during live
             replay. The load gate drains transactions, not untracked pooled cycles.
+            The verb holds the plane's FORMATION_LOAD claim for its span - `world`
+            INTENT plus its target frame EXCLUSIVE, or `world` EXCLUSIVE with no
+            `target_frame_name` - so no thread outside the load births that frame
+            meanwhile (since 0.2.8340, patch plane_load_claims_2026_12_17).
 
         Args:
             formation_record:
@@ -371,39 +484,50 @@ class CrystalLoaderSystem(Cleanable):
         Raises:
             RuntimeError:
                 If the loader has been cleaned, admission refused the
-                load, or a replay stage failed (after teardown; cause
-                chained).
+                load, the Aetheric Mediator refused its claim (a scope held
+                past the plane's wait limit), or a replay stage failed (after
+                teardown; cause chained).
             KeyError:
                 If the record lacks its required keys.
         """
         self.check_cleaned()
         with self._lock:
-            # Load authority span: claim the Aether LoadGate (drain first)
-            # so this thread holds the whole system for the replay; always
-            # released, success or failure.
-            if self._aether is not None:
-                self._aether.acquire_load_authority("formation_load")
-            try:
-                # S4: the span holder names its pool threads so restore
-                # units pass the gate; release clears the cohort.
-                self._enroll_restore_cohort()
-                plan = self._load_admission.plan_formation_load(
-                    formation_record,
-                    target_frame_name=target_frame_name,
-                    skip_existing=skip_existing,
-                )
-                try:
-                    payload = self._load_admission.execute_plan(
-                        plan, scheduler=self._restore_scheduler
-                    )
-                finally:
-                    if not plan.cleaned:
-                        plan.cleanup()
-                self._last_load = dict(payload)
-                return payload
-            finally:
+            # The plane claim first, for the whole span: the target frame
+            # (`world` EXCLUSIVE when none is given), so no thread outside this
+            # load births it (patch plane_load_claims_2026_12_17).
+            with self._held_plane_claim(
+                    TransactionType.FORMATION_LOAD,
+                    {
+                        FormationLoadTransactionStrategy.METADATA_TARGET_FRAME_NAME:
+                            target_frame_name,
+                    },
+            ):
+                # Load authority span: claim the Aether LoadGate (drain first)
+                # so this thread holds the whole system for the replay; always
+                # released, success or failure.
                 if self._aether is not None:
-                    self._aether.release_load_authority()
+                    self._aether.acquire_load_authority("formation_load")
+                try:
+                    # S4: the span holder names its pool threads so restore
+                    # units pass the gate; release clears the cohort.
+                    self._enroll_restore_cohort()
+                    plan = self._load_admission.plan_formation_load(
+                        formation_record,
+                        target_frame_name=target_frame_name,
+                        skip_existing=skip_existing,
+                    )
+                    try:
+                        payload = self._load_admission.execute_plan(
+                            plan, scheduler=self._restore_scheduler
+                        )
+                    finally:
+                        if not plan.cleaned:
+                            plan.cleanup()
+                    self._last_load = dict(payload)
+                    return payload
+                finally:
+                    if self._aether is not None:
+                        self._aether.release_load_authority()
 
     def describe_last_load(self) -> Dict[str, object]:
         """

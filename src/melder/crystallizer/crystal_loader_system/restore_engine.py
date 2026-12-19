@@ -1915,7 +1915,14 @@ class RestoreEngine(Cleanable):
               (the rebuilt world re-records its frames).
             - Idempotent against an already-frozen MATCHING posture; a
               frozen conflicting posture keeps the canonical frame truth
-              (the frame logs the conflict).
+              (the frame logs the conflict), and since 0.2.8340 the run
+              reports it: the shortfall
+              `live_frame_posture_kept_recorded_posture_skipped` for the frame
+              (patch plane_load_claims_2026_12_17), as the Aether stage
+              reports a configured root whose recorded payload it skipped.
+            - The frame is fetched or born through `Aether._ensure_frame` on
+              the loading thread or an enrolled restore worker, both covered
+              by the load's Aetheric Mediator claim, so it never waits on it.
             - Posture construction belongs to the callers: the frames
               stage RELOADS recorded twins via
               AethericFrameConfiguration.from_recorded_posture; the
@@ -1937,6 +1944,15 @@ class RestoreEngine(Cleanable):
         # the cluster stage): Aether exposes no public frame accessor yet;
         # the public-accessor follow-up is tracked in the story ticket.
         frame = Aether()._ensure_frame(frame_name)
+        # Checked BEFORE the bind, which cleans the attempted posture when it
+        # conflicts: a live frame of this name frozen under another posture
+        # keeps it, and the record's posture is reported as not applied.
+        live = frame.frame_configuration
+        if live is not None and live.frozen and not live.matches_posture(posture):
+            self._report.add_shortfall(
+                "frame", frame_name,
+                "live_frame_posture_kept_recorded_posture_skipped",
+            )
         frame.bind_frame_configuration(posture)
         self._postured_frames.add(frame_name)
 
