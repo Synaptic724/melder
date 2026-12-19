@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_mediator/identity.py",
- "source_sha256": "a707185ae61684a24e855e786b880cc78f8c4def8f011d77976cdeae1306a7e5",
+ "source_sha256": "e7f0070e899ab70c14d7c44cd9e4984794c90b6525cef7af1fd2b2a58f4fe0be",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_mediator.identity": {
@@ -19,7 +19,7 @@
    "label": "Identity",
    "kind": "class",
    "file": "src/melder/aether/aetheric_mediator/identity.py",
-   "lineno": 18,
+   "lineno": 21,
    "bases": [
     "Cleanable"
    ],
@@ -38,7 +38,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "34e37b0937139fa65b2af8bb8af7296e84517886dde35705318fe70149205881",
+   "span_sha256": "2930d1867369cf615c342dc8aae2614b63a4d7e7a8f6ec8e724838d3d12af65d",
    "include": true,
    "role": "The immutable identity of one claimant - the pivot the whole plane turns on, since sessions are keyed per identity.",
    "responsibilities": [

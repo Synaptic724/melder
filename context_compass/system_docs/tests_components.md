@@ -631,7 +631,8 @@ Concurrency/Threading:
 Invariants/Guarantees:
 - tier intent is explicitly documented in `tests/component/INFO.MD`: real core
   objects, stubbed external boundaries, deterministic, contract-level assertions
-- 204 `test_*.py` modules among 206 `.py` files (recounted 2026-12-17 for 0.2.8338, which added the DevOps
+- 205 `test_*.py` modules among 207 `.py` files (recounted 2026-12-19 for 0.2.8340, which added the frame doors'
+  plane-claims module; it read 204 among 206, recounted 2026-12-17 for 0.2.8338, which added the DevOps
   commands' component module; the modules landed between 0.2.8325 and 0.2.8337 were not counted here; it read 189
   among 191, recounted 2026-12-06 for 0.2.8325, which added the two
   `ensure_bound` modules; 187 among 189 for 0.2.8324, which added the spell-ID collision module; 186 among 188 for
@@ -651,8 +652,9 @@ Extension Points:
 
 Key Files (C1):
 - `tests/component/INFO.MD`
-- No harness or support module of its own; the 103 test_*.py modules in
-  tests/component/melder/aether/ (recounted 2026-12-17 for 0.2.8338, with the DevOps commands' component module; 90
+- No harness or support module of its own; the 104 test_*.py modules in
+  tests/component/melder/aether/ (recounted 2026-12-19 for 0.2.8340, with the frame doors' plane-claims module; 103
+  recounted 2026-12-17 for 0.2.8338, with the DevOps commands' component module; 90
   recounted 2026-12-06, with the two component modules of #354 and #351; 86 from
   2026-11-09, 85 before the Rift gate-drain module; 84 before the Rift
   agents-and-teardown module, 2026-11-08) depend only on the shared surfaces at tests/ and the scoped conftests
@@ -754,7 +756,9 @@ Concurrency/Threading:
 
 Invariants/Guarantees:
 - integration tests use real runtime stacks rather than hand-built shallow mocks
-- 192 `test_*.py` modules among 199 `.py` files (recounted 2026-12-06 for 0.2.8323; 189 among 196 on
+- 194 `test_*.py` modules among 201 `.py` files (recounted 2026-12-19 for 0.2.8340, with its load plane-claims module
+  and 0.2.8335's `test_aether_integration_change_records.py` counted here for the first time; 192 among 199
+  recounted 2026-12-06 for 0.2.8323; 189 among 196 on
   2026-11-08, three modules landed since uncounted); the others are benches and the live-sim application
 
 Failure Modes:
@@ -2238,6 +2242,11 @@ Protects:
   `close_for_teardown` closes the lineage's gates and the named index gates only, skips an unknown id, waits for
   work already inside, returns what is still inside at its deadline without raising, and refuses after the
   controller's cleanup
+- the LoadGate's admission answer (0.2.8340, C17 of GitHub #209; patch plane_load_claims_2026_12_17; three tests in
+  `test_load_gate.py`, 27 in the file, written failing first - #209 note 7873057813): `admits_calling_thread()` is
+  False on the calling thread and on another while the gate is open; during a span it is True for the holder and
+  for a worker the holder enrolled and False for a foreign thread, without waiting; after `release()` the former
+  holder is not admitted, and after `cleanup()` (the None tombstone) it still answers False without raising
 Key Files (C1):
 - `tests/unit/melder/utilities/synchronization/test_creation_gate.py`
 - `tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py`
@@ -2650,6 +2659,17 @@ Protects:
   (`add_spell_to_contract`) builds its Speaker with English; the lender's notch to French parks the copy and the
   Speaker's meld raises UnresolvedInputError; the notch back to English makes the copy active again and the
   Speaker's next meld builds it with English (on 0.2.8335 it kept raising UnresolvedInputError)
+- a frame birth meets the Aetheric Mediator plane and a load's own threads are covered (0.2.8340, C17 of GitHub #209;
+  patch plane_load_claims_2026_12_17; `test_aether_component_frame_doors_plane_claims.py`, 7 tests in fresh utility,
+  Nexus and Aether singletons; written first - #209 note 7873057813): with `world` held EXCLUSIVE through the plane
+  as a checkpoint load holds it (a CHECKPOINT_LOAD under a crystallizer identity, no crystallizer), another
+  thread's `_ensure_frame` of an existing frame returns it at once, while its `_ensure_frame` of a new name and its
+  `_create_frame` - Nexus's door - wait and create the frame once the claim is released; `_ensure_frame` of an
+  existing frame begins no plane transaction and a birth begins one FRAME_CREATE (counted by wrapping
+  `Mediator.begin`); `_create_frame` of an existing name raises ValueError ("already exists") at once, even with
+  `world` held; `_frame_creation_is_already_admitted` is True for the LoadGate holder, which holds no plane session,
+  and for a worker it enrolled, False for a foreign thread and once the span ends; and with `world` held and load
+  authority taken, an enrolled worker births a frame at once while a foreign thread's birth waits for the claim
 Key Files (C1):
 - `tests/component/melder/aether/test_frame_descriptor_manager_component.py`
 - `tests/component/melder/aether/test_frame_acl_component.py`
@@ -2706,6 +2726,8 @@ Key Files (C1):
 - `tests/component/melder/aether/conduit/test_conduit_component_reactivated_grant_wakes_refused_consumer.py`
   (C14 of #209, 0.2.8336)
 - `tests/component/melder/aether/test_rift_devops_commands_component.py` (the DevOps room commands, #380, 0.2.8338)
+- `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py` (the frame doors' plane claims,
+  C17 of #209, 0.2.8340)
 
 ### Subcomponent: Crystallizer Component Cluster
 Parent Component: Component Test Suite
@@ -3096,6 +3118,23 @@ Protects:
   stages custody in the inactive location and a notch moves it both ways; Nexus and MutationResearch flip the
   recorded state through enabled, disabled and CLEANED with their twins kept; a MutationResearch composition
   survives in the record and rebuilds in a reborn root; a frame's cleanup evicts the frame and its subtree
+- a load holds its Aetheric Mediator claim for its span (0.2.8340, C17 of GitHub #209; patch
+  plane_load_claims_2026_12_17; `test_load_plane_claims_integration.py`, 9 tests in fresh Aether, Nexus and
+  Crystallizer singletons with a per-test cache root; written first - #209 note 7873057813). Each load but one runs
+  on its own thread and is paused right after load authority by wrapping `CrystalLoaderSystem._enroll_restore_cohort`,
+  which runs after both claims: a checkpoint load holds `world` EXCLUSIVE for a crystallizer holder and no scope
+  after it; another thread's `_ensure_frame` of a new name and `_create_frame` wait while no frame exists, then
+  create their frames; a per-frame-id record binding one class in two frames loads complete although another thread
+  births a frame during it - the birth waits and the load installs per-frame ids (the regime race of #209); Nexus's
+  `create_dynamic_frame` of a recorded frame waits, then raises ValueError ("already exists"), the frame keeping the
+  recorded posture (AI-native, rift and caching off) and only the restored root; a live frame of a recorded name
+  frozen under another posture keeps it and the report carries `live_frame_posture_kept_recorded_posture_skipped`
+  (that load unpaused); a load failing at `aether_configuration` (a per-frame record on a process-wide host)
+  releases its claim, the waiting birth proceeds and no scope stays held; a formation restored into a target frame
+  claims `frame:<target>` EXCLUSIVE - a create of the target waits, then meets "already exists", while an unrelated
+  frame is created during the load - and one with no target claims `world` EXCLUSIVE, a birth of any frame waiting;
+  and a nested load on the loading thread is refused by the LoadGate ("already held") with the outer `world` claim
+  still held and the outer load complete
 Key Files (C1):
 - `tests/integration/melder/crystallizer/test_spell_crystal_integration.py`
 - `tests/integration/melder/crystallizer/test_synthetic_module_integration.py`
@@ -3110,6 +3149,8 @@ Key Files (C1):
 - `tests/integration/melder/crystallizer/test_graft_refuses_an_address_the_host_frame_serves_integration.py`
   (2026-11-07)
 - `tests/integration/melder/crystallizer/test_crystallizer_lifecycle_integration.py` (catalogued 2026-11-08)
+- `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py` (the loads' plane claims, C17 of #209,
+  0.2.8340)
 
 ### Subcomponent: MutationResearch Integration Cluster
 Parent Component: Integration Runtime Suite
@@ -4081,8 +4122,9 @@ this section is wrong, not the catalog.
 
 WHAT COUNTS AS A KEY FILE ON THIS SIDE. A test component's key files are its
 HARNESS AND SUPPORT SURFACES - conftests, benches, mock packages, shared
-builders - not every `test_*.py` module beneath it. The 979 test modules of the
-three CI tiers (recounted 2026-12-17 at 0.2.8338, with its three new modules; 924 recounted 2026-11-09 at 0.2.8301;
+builders - not every `test_*.py` module beneath it. The 981 test modules of the
+three CI tiers (recounted 2026-12-19 at 0.2.8340, with its two new modules; 979 recounted 2026-12-17 at 0.2.8338,
+with its three new modules; 924 recounted 2026-11-09 at 0.2.8301;
 922 before the two Rift gate modules, 921 before the Rift
 agents-and-teardown module, 920 before the Rift race module; 880 on 2026-11-01) and the 33
 experimentation modules are
@@ -5062,9 +5104,10 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-12-12T12:36:52Z
 - path: `tests/unit/melder/utilities/synchronization/test_load_gate.py`
   start_line: 1
-  end_line: 630
-  loc: 630
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 711
+  loc: 711
+  verified_at: 2026-12-19T22:08:40Z
+  note: the LoadGate's units (27 tests; three for `admits_calling_thread` since 0.2.8340, C17 of #209).
 - path: `tests/unit/melder/utilities/synchronization/test_phase_scheduler.py`
   start_line: 1
   end_line: 629
@@ -6406,6 +6449,20 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-12-17T14:48:54Z
   note: the DevOps room commands in real Nexus rooms over a dynamic frame (0.2.8338, #380; 5 tests, 8 cases; the
   capability room runs the owed check since 0.2.8339).
+- path: `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py`
+  start_line: 1
+  end_line: 256
+  loc: 256
+  verified_at: 2026-12-19T22:08:40Z
+  note: Aether's two frame doors against a held `world` claim and a load's admitted threads (0.2.8340, C17 of #209;
+  7 tests).
+- path: `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
+  start_line: 1
+  end_line: 501
+  loc: 501
+  verified_at: 2026-12-19T22:08:40Z
+  note: real checkpoint and formation loads holding their plane claims, paused after load authority (0.2.8340, C17
+  of #209; 9 tests).
 
 ## Diagrams
 ### ASCII Component Diagram (C3/C2)
@@ -6882,6 +6939,17 @@ graph TD
   - `src/melder/nexus/rift/command_system/command_system.py`
   - `src/melder/nexus/rift/command_system/capability_command_system.py`
   - `src/melder/aether/spellbook/spellbook.py`
+- A crystallizer load holds the Aetheric Mediator plane and frame births wait for it (0.2.8340, C17 of GitHub
+  #209): the two new files read whole, the three tests `test_load_gate.py` gained read against 0.2.8339, every test
+  counted from the files, the tier counts recounted from disk, and the source each pins read in the working tree;
+  no test was run by this documentation pass (2026-12-19):
+  - `tests/unit/melder/utilities/synchronization/test_load_gate.py`
+  - `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py`
+  - `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
+  - `src/melder/utilities/synchronization/load_gate.py`
+  - `src/melder/aether/aether.py`
+  - `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py`
+  - `src/melder/crystallizer/crystal_loader_system/restore_engine.py`
 
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
@@ -6894,6 +6962,20 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-19 a crystallizer load holds the Aetheric Mediator plane and frame births wait for it (0.2.8340, C17 of GitHub
+#209; patch plane_load_claims_2026_12_17): two new files. In the Aether component cluster,
+`test_aether_component_frame_doors_plane_claims.py` (7 tests) holds `world` through the plane as a checkpoint load
+does and drives Aether's two frame doors and the load's admitted threads against it; in the crystallizer
+integration cluster, `test_load_plane_claims_integration.py` (9 tests) pauses real checkpoint and formation loads
+after load authority and acts on other threads - the claims each load holds, the births that wait, the regime and
+same-name races of #209 closed, the unapplied posture reported, a failed load's claim released, a nested load
+refused. In the utilities unit cluster `test_load_gate.py` gains three `admits_calling_thread` tests (27; it held
+24). The 19 new tests were written first: on 0.2.8339, 17 failed for their expected reasons (#209 note 7873057813).
+The code map adds two records and remeasures one (711 lines; it read 630). The component and integration tiers, the
+component aether tree and the three-tier total are recounted from disk (205 among 207, 194 among 201, 104 and 981;
+the integration tier also counts 0.2.8335's change-records module for the first time). No test was run by this
+documentation pass. Where to start: the C17 entries of the Aether component and crystallizer integration clusters.
+
 2026-12-17 the capability room serves both DevOps commands (0.2.8339, GitHub #380; the owner's decision of 2026-12-17):
 no file is added or removed; four change. In the Aether/Nexus/Rift unit cluster,
 `test_command_system_devops_commands.py` keeps 15 tests and runs 30 cases (27 at 0.2.8338): the capability room's list,

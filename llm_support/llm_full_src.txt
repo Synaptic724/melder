@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 4534ee9e12c2cd824c83d1d82f2e1ccea229f33ea72ea8bb0d783ae5594ed71a
+SOURCE FINGERPRINT: 452ed1a7584e6b5f4e0915fdb7000b64a53b007eca00b92df5bab477d1bda1d8
 FILE COUNT: 595
 
 ================================================================================
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 6b0e6f3a617745965454659484a01c619e0bef4422043666a56414cbb394bf52
+CONTENT SHA256: 1a1b7c2a211698c801eca1b542d21cfd6ae50699ec102f6608048577592f772c
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8339"
+__version__ = "0.2.8340"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -3692,7 +3692,7 @@ END FILE: src/melder/_build_assets/_system_documents/system_documents.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aether.py
-CONTENT SHA256: 6d4089cbdb1990a62cc75194bda404a27c89bdd088683b689667bc6018224bcb
+CONTENT SHA256: 214f312aafee778aa7477fe72ce217c446799c649867e2dabba80ce6b6390b6d
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -4926,8 +4926,13 @@ class Aether(Cleanable):
             Spellbooks can initialize against a new frame without raising.
 
         Contract:
-            - Returns the existing frame when it already exists.
-            - Creates and registers a new frame when absent.
+            - Returns the existing frame when it already exists, without taking an
+              Aetheric Mediator claim (since 0.2.8340, patch
+              plane_load_claims_2026_12_17).
+            - Creates and registers a new frame when absent, under the plane's
+              FRAME_CREATE claim (`world` INTENT plus `frame:<name>` EXCLUSIVE)
+              unless the calling thread is already covered by a plane transaction
+              or by the active load (`_frame_creation_is_already_admitted`).
             - Does not mutate the default frame pointer unless the name is "default".
 
         Args:
@@ -4937,11 +4942,16 @@ class Aether(Cleanable):
             AethericFrame: The existing or newly created frame.
 
         Raises:
-            RuntimeError: If the Aether is cleaned or its frame registry is unavailable.
+            RuntimeError: If the Aether is cleaned or its frame registry is
+                unavailable, or the plane refused the birth after its wait limit
+                (the message names the blocking scope and holder).
             ValueError: If the frame name is invalid for frame construction.
 
         Threading:
-            Acquires the Aether lock to serialize frame creation.
+            Acquires the Aether lock to look the name up and, for a birth, again
+            to serialize the creation; it never waits on the plane while holding
+            it. A birth on a thread outside an active crystallizer load waits for
+            the load's claim, up to the plane's wait limit (30 s).
 
         Lifecycle:
             The created frame is owned by Aether and will be cleaned by Aether.cleanup().
@@ -4953,27 +4963,46 @@ class Aether(Cleanable):
         if self._aetheric_frames is None:
             raise RuntimeError("Aether frame registry is unavailable.")
 
-        # PLANE ADMISSION. This is the founding case of
+        # LOOKUP FIRST, AND WITHOUT A CLAIM. Returning a frame that already
+        # exists births nothing, so it takes no plane claim and never waits -
+        # not even while a crystallizer load holds `world` EXCLUSIVE (patch
+        # plane_load_claims_2026_12_17, GitHub #209). Spellbook construction in
+        # an existing frame, Nexus's descriptor refresh (made under its own
+        # lock) and the restore's cluster stage fetch frames this way; until
+        # 0.2.8340 each fetch opened a FRAME_CREATE session of its own.
+        with self._lock:
+            if self._aetheric_frames is None:
+                raise RuntimeError("Aether frame registry is unavailable.")
+            existing = self._existing_frame_locked(aetheric_frame_name)
+        if existing is not None:
+            return existing
+
+        # PLANE ADMISSION, FOR A BIRTH. This is the founding case of
         # EPIC-2026-07-31-aetheric-mediator-subsystem: frame creation could not
         # be admitted by anything that existed, because the only admission
         # authority was the frame-local `TransactionMediator` and that object is
         # owned BY the frame being created. The plane outranks frames, so it can.
         #
-        # What this buys concretely: a checkpoint load holds `world` EXCLUSIVE
-        # for its whole replay. Before this, a `Spellbook` constructed on another
-        # thread reached here and birthed a frame straight through that replay.
-        # Now it waits.
+        # What this buys concretely: a crystallizer load holds `world` EXCLUSIVE
+        # (a formation load its target frame) for its whole span - since 0.2.8340,
+        # when `CrystalLoaderSystem` took the claim; until then no load held one,
+        # and this comment described wiring that did not exist. A `Spellbook`
+        # constructed on another thread for a new frame now waits here for the
+        # load instead of birthing a frame inside its replay, where a first frame
+        # sealed the spell-id regime before the load could install the recorded
+        # one (GitHub #209).
         #
         # RE-ENTRANCY IS THE HAZARD, NOT CONTENTION, and it is why this is
         # conditional rather than unconditional. `_ensure_frame` is reached from
         # six call sites across four subsystems, and some of them are ALREADY
-        # inside a plane transaction - the crystallizer restore engine calls it
-        # mid-replay while its own load holds `world`. Opening a second root here
-        # would request `frame:<name>` and block on a claim its own caller holds
-        # and will never release while blocked. That is a self-deadlock, not a
-        # refusal. When a session is already open on this thread the outer
-        # transaction has, by construction, already claimed what this work
-        # touches.
+        # covered by a plane transaction - the crystallizer restore engine births
+        # frames mid-replay while its own load holds `world`, on the loading
+        # thread or on a restore worker the load enrolled. Opening a second root
+        # here would request `world` INTENT and block on a claim its own load
+        # holds and will never release while blocked. That is a self-deadlock,
+        # not a refusal. A thread with a session already open, or one the active
+        # load admits through the LoadGate, is covered by the outer claim
+        # (`_frame_creation_is_already_admitted`).
         if not self._frame_creation_is_already_admitted():
             with self._frame_creation_transaction(aetheric_frame_name):
                 return self._ensure_frame_locked(aetheric_frame_name)
@@ -5012,17 +5041,10 @@ class Aether(Cleanable):
             # have one - and the last moment a change is still safe.
             self._collapse_configuration_on_first_frame()
 
-            frame = self._aetheric_frames.get(aetheric_frame_name)
+            # Re-check after admission: another thread may have born the frame
+            # while this one waited for its claim.
+            frame = self._existing_frame_locked(aetheric_frame_name)
             if frame is not None:
-                # Lazy frames: the default pointer is set on CREATE, so a
-                # pointer that drifted from a live registry entry (e.g.
-                # manually cleared) heals on the next ensure instead of
-                # leaving default-frame verbs pointerless.
-                if (
-                    aetheric_frame_name == "default"
-                    and self._default_frame is not frame
-                ):
-                    self._default_frame = frame
                 return frame
 
             frame = AethericFrame(self, aetheric_frame_name)
@@ -5032,17 +5054,54 @@ class Aether(Cleanable):
 
             return frame
 
+    def _existing_frame_locked(
+            self,
+            aetheric_frame_name: str,
+    ) -> Optional[AethericFrame]:
+        """
+        Internal
+
+        Return the registered frame of one name, or None; the caller holds `_lock` and has checked the registry.
+
+        Contract:
+            - The one lookup `_ensure_frame`'s claim-free fast path and `_ensure_frame_locked`'s post-admission
+              re-check share (patch plane_load_claims_2026_12_17).
+            - For "default", re-points `_default_frame` at the registered frame when the pointer drifted, as
+              `_ensure_frame` always has.
+
+        Args:
+            aetheric_frame_name: The frame name to look up.
+
+        Returns:
+            Optional[AethericFrame]: The registered frame, or None when no frame has that name.
+        """
+        frame = self._aetheric_frames.get(aetheric_frame_name)
+        if frame is not None and aetheric_frame_name == "default" and self._default_frame is not frame:
+            # Lazy frames: the default pointer is set on CREATE, so a
+            # pointer that drifted from a live registry entry (e.g.
+            # manually cleared) heals on the next ensure instead of
+            # leaving default-frame verbs pointerless.
+            self._default_frame = frame
+        return frame
+
     def _frame_creation_is_already_admitted(self) -> bool:
         """
         Internal
 
-        Report whether this thread is already inside a plane transaction.
+        Report whether a frame birth on this thread is already covered by a plane claim.
 
         Contract:
             - True when the calling thread holds ANY open plane session, in
               which case frame creation is already covered by that outer
               transaction and must NOT open a nested root - see `_ensure_frame`
               for the self-deadlock this prevents.
+            - True ALSO when the active load admits the calling thread through
+              the LoadGate - its holder, or a restore worker it enrolled
+              (`LoadGate.admits_calling_thread`; since 0.2.8340, patch
+              plane_load_claims_2026_12_17). A plane session belongs to the
+              thread that opened it, so the parallel restore driver's workers,
+              which birth recorded frames, hold none; the load's `world` claim
+              covers them, and a claim of their own would wait on it.
             - True ALSO when the plane is absent or cleaned. That is deliberate
               and is the safe direction: frame creation predates the plane in
               this method's own history, and refusing to create a frame because
@@ -5057,7 +5116,11 @@ class Aether(Cleanable):
         mediator = getattr(self, "_aetheric_mediator", None)
         if mediator is None or mediator.cleaned:
             return True
-        return mediator.has_any_active_session()
+        if mediator.has_any_active_session():
+            return True
+        # The gate is constructed before the plane and deleted beside it, so a
+        # live plane implies the gate attribute exists.
+        return self._load_gate is not None and self._load_gate.admits_calling_thread()
 
     @contextmanager
     def _frame_creation_transaction(self, aetheric_frame_name: str):
@@ -5071,6 +5134,10 @@ class Aether(Cleanable):
               plane, so a whole-world operation cannot run while a frame is
               being born and two threads racing for the SAME frame serialise.
               Different frames still proceed in parallel.
+            - Waits while a crystallizer load holds `world` EXCLUSIVE (a
+              formation load, `frame:<target>`) for its span, since 0.2.8340;
+              past the plane's wait limit `begin` raises its refusal and no
+              frame is created.
             - Commits on success, fails on exception, and RE-RAISES either way -
               the plane records the outcome, it does not swallow the error.
             - The identity is Aether's own. Frame creation is Aether's act
@@ -5133,6 +5200,10 @@ class Aether(Cleanable):
               (C13 of GitHub #209).
             - Does not mutate the default frame pointer unless the name is
               `"default"`.
+            - Takes the plane's FRAME_CREATE claim for the birth, as
+              `_ensure_frame` does, unless the calling thread is already
+              covered (since 0.2.8340, patch plane_load_claims_2026_12_17); a
+              live name is refused before any claim.
 
         Args:
             aetheric_frame_name:
@@ -5144,11 +5215,16 @@ class Aether(Cleanable):
         Raises:
             TypeError: If the frame name is not a string.
             RuntimeError: If the Aether is cleaned or the frame registry is
-                unavailable.
-            ValueError: If the frame already exists.
+                unavailable, or the plane refused the birth after its wait
+                limit (the message names the blocking scope and holder).
+            ValueError: If the frame already exists - at once, or after the
+                wait when the load or another creator made it meanwhile.
 
         Threading:
-            Acquires the Aether lock to serialize frame creation.
+            Acquires the Aether lock to check the name and, after admission,
+            again to create the frame; it never waits on the plane while
+            holding it. A birth on a thread outside an active crystallizer
+            load waits for the load's claim, up to the plane's wait limit.
 
         Lifecycle:
             The created frame is owned by Aether and will be cleaned by
@@ -5161,6 +5237,47 @@ class Aether(Cleanable):
         if self._aetheric_frames is None:
             raise RuntimeError("Aether frame registry is unavailable.")
 
+        # A strict create of a live name is refused at once: it waits on nothing.
+        with self._lock:
+            if self._aetheric_frames is None:
+                raise RuntimeError("Aether frame registry is unavailable.")
+            if aetheric_frame_name in self._aetheric_frames:
+                raise ValueError(
+                    f"AethericFrame '{aetheric_frame_name}' already exists."
+                )
+        # PLANE ADMISSION, as `_ensure_frame` takes it for a birth (since
+        # 0.2.8340, patch plane_load_claims_2026_12_17). Nexus creates its
+        # frames through this door, and until then one created on another
+        # thread during a crystallizer load froze Nexus's posture on a recorded
+        # frame before the load's frames stage (GitHub #209); now it waits for
+        # the load and then meets the restored frame ("already exists").
+        if not self._frame_creation_is_already_admitted():
+            with self._frame_creation_transaction(aetheric_frame_name):
+                return self._create_frame_locked(aetheric_frame_name)
+        return self._create_frame_locked(aetheric_frame_name)
+
+    def _create_frame_locked(self, aetheric_frame_name: str) -> AethericFrame:
+        """
+        Internal
+
+        The strict create's registry half: refuse a live name, seal the first frame's regime, construct and insert.
+
+        Contract:
+            - Split out of `_create_frame` (patch plane_load_claims_2026_12_17) so plane admission can wrap it, as
+              `_ensure_frame_locked` is for `_ensure_frame`; the check, the seal and the insert run under ONE
+              acquisition of the Aether lock.
+            - Re-checks the name: the load, or another creator, may have made the frame while the caller waited.
+
+        Args:
+            aetheric_frame_name: The frame name to create.
+
+        Returns:
+            AethericFrame: Newly created frame.
+
+        Raises:
+            RuntimeError: If the frame registry is unavailable.
+            ValueError: If the frame already exists.
+        """
         with self._lock:
             if self._aetheric_frames is None:
                 raise RuntimeError("Aether frame registry is unavailable.")
@@ -5201,7 +5318,11 @@ class Aether(Cleanable):
             - Claims the gate FIRST (barring new roots), then polls every
               live frame's TransactionMediator active-session count to zero.
             - Frames are re-snapshotted each poll slice: frames born mid-
-              drain (e.g. by a Spellbook on another thread) are counted.
+              drain are counted. The crystallizer's load verbs take their
+              Aetheric Mediator claim before this call (since 0.2.8340, patch
+              plane_load_claims_2026_12_17), so under them no thread outside
+              the load births a frame during the drain; a caller holding only
+              the gate still gets the re-snapshot.
             - On drain timeout the gate is RELEASED before raising - a failed
               acquisition never leaves the system barred.
 
@@ -40336,7 +40457,7 @@ END FILE: src/melder/aether/aetheric_mediator/claim_table.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_mediator/identity.py
-CONTENT SHA256: a707185ae61684a24e855e786b880cc78f8c4def8f011d77976cdeae1306a7e5
+CONTENT SHA256: e7f0070e899ab70c14d7c44cd9e4984794c90b6525cef7af1fd2b2a58f4fe0be
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -40349,6 +40470,9 @@ Identity is the pivot the whole plane turns on. Sessions are keyed per identity,
 which is what allows a holder to re-enter its own span (a join) instead of
 deadlocking against itself, and what lets blocking evidence name a real culprit
 rather than a bare thread id.
+
+AN IDENTITY IS ONE ACTOR ON ONE THREAD. Two threads never share one; see
+`Identity`'s contract for the model and why the claim table depends on it.
 """
 
 from typing import Optional
@@ -40373,10 +40497,21 @@ class Identity(Cleanable):
           `label` is presentation and is deliberately excluded, so two
           references to the same claimant compare equal even when one was
           constructed with a friendlier label.
-        - `thread_ident` is CARRIED, NOT COMPARED. A span may legitimately
-          be entered from more than one thread (an enrolled worker cohort),
-          so thread identity is diagnostic evidence rather than part of the
-          identity itself.
+        - ONE ACTOR, ONE THREAD. An identity names one actor, and an actor
+          works on one thread: two threads never share an identity (the
+          owner's model, 2026-12-19, and the plane's design of 2026-07-31 -
+          per-identity root sessions, same-thread joins; "the plane
+          organises threads, it does not unify transactions"). A second call
+          by the same identity on its own thread JOINS its open session;
+          work on another thread is another actor with its own identity.
+          The claim table depends on this: when a session ends, every claim
+          its identity holds is released (`ClaimTable.release_holder`).
+        - `thread_ident` is CARRIED, NOT COMPARED. Equality is the
+          `(kind, identity_id)` pair alone; the thread is diagnostic
+          evidence, recorded so blocking evidence can say where a holder
+          runs. (Until 0.2.8340 this bullet said a span may be entered from
+          more than one thread, an enrolled worker cohort; the plane never
+          had a cohort, and the model above replaces that line.)
 
     Lifecycle / Cleanup:
         `Cleanable`, and CALLER-OWNED. This is the one type here the plane
@@ -41748,7 +41883,7 @@ END FILE: src/melder/aether/aetheric_mediator/information_registry.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_mediator/mediator.py
-CONTENT SHA256: 71e1f741c1cb5d53c1313b80616fc5116e300ab11dc41efee97f3dfa502c3106
+CONTENT SHA256: a4b417820cc695745dc65a4b7970c61dd331e1e3481ec6e1cd9d8a9a4aaebcb8
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -42209,7 +42344,9 @@ class Mediator(Cleanable):
         Open or join a transaction session for one structural operation.
 
         Contract:
-            Same identity on the same thread JOINS the live session. Otherwise
+            Same identity on the same thread JOINS the live session. An
+            identity is one actor on one thread (`Identity`), so a call from
+            another thread is another actor and never joins. Otherwise
             resolves the strategy, computes the claim plan, admits with
             bounded waiting, and opens a root session with claims held.
 
@@ -42563,12 +42700,16 @@ class Mediator(Cleanable):
 
             That distinction is load-bearing rather than stylistic. The
             crystallizer restore engine calls `_ensure_frame` mid-replay while
-            its load holds `world` EXCLUSIVE. If the frame seam opened a
+            its load holds `world` EXCLUSIVE (since 0.2.8340, when
+            `CrystalLoaderSystem` took the claim). If the frame seam opened a
             `FRAME_CREATE` root under its own identity, that root would request
-            `frame:<name>` and block on a claim its OWN CALLER is holding - a
+            `world` INTENT and block on a claim its OWN CALLER is holding - a
             self-deadlock, not a refusal, because the holder is never coming back
             to release it. Asking per-identity cannot detect this: the identities
-            genuinely differ.
+            genuinely differ. This answers for the loading thread only: the
+            parallel restore driver's workers hold no session of their own, and
+            Aether - which owns this plane and the LoadGate - covers them
+            through the gate's enrolment, so the plane stays thread-local.
 
         Contract:
             - Reads the CALLING THREAD's session map only, like every other
@@ -47599,7 +47740,7 @@ END FILE: src/melder/aether/aetheric_mediator/transaction_strategy.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_mediator/transaction_type.py
-CONTENT SHA256: e67117c87ca4c410b5ebb4dee7b0ad0e7ea1793d55efde7f29d89731a51980e5
+CONTENT SHA256: a530bff37967f64a74ed58afaab4fa16ad07f69501fa08ab7c95b48684166950
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -47649,7 +47790,9 @@ class TransactionType(StrEnum):
         rather than a silent one.
 
     Member provenance:
-        - FRAME_CREATE: `Aether._ensure_frame(...)`. THE FOUNDING CASE. The
+        - FRAME_CREATE: `Aether._ensure_frame(...)` for a birth, and since
+          0.2.8340 `Aether._create_frame(...)` (Nexus's door) too. THE FOUNDING
+          CASE. The
           epic exists because this could not be admitted by anything that
           existed: the only admission authority was the frame-local
           `TransactionMediator`, which is owned BY the frame being created, so
@@ -47657,8 +47800,12 @@ class TransactionType(StrEnum):
           transaction in the vocabulary that could not have been written before
           the plane existed.
         - CHECKPOINT_LOAD: `CrystalLoaderSystem.load_checkpoint(...)`, which
-          today takes whole-world exclusivity through the `LoadGate`.
-        - FORMATION_LOAD: `restore_formation_record(...)`. Formations are
+          holds this claim for its whole span since 0.2.8340 (patch
+          plane_load_claims_2026_12_17) and still takes the `LoadGate` beside
+          it, for the transactions inside frames the plane does not see.
+        - FORMATION_LOAD: `restore_formation_record(...)`, which holds this
+          claim for its span since 0.2.8340, with its target frame as
+          metadata, beside the `LoadGate`. Formations are
           SINGLE-FRAME by law ("multi-frame windows refuse"), which makes this
           the primary case for frame-scoped parallelism.
         - INDEX_GRAFT: the `GraftRunner` lane. Explicitly user-verb activity
@@ -175150,7 +175297,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py
-CONTENT SHA256: 6e62fb2f938d7f030415a461aebbff499ee7fdf5c6ecccb9ca4028932736c3b0
+CONTENT SHA256: 66a3bffca05fc9ee9f9c08a6414420a8640475e9fac035d6c166a6a2a417b59c
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -175166,9 +175313,16 @@ Lane: EPIC-2026-07-09-crystallizer-subsystem-decomposition, story S4.
 """
 
 import threading
-from typing import Dict, Optional, TYPE_CHECKING
+from contextlib import contextmanager
+from typing import Dict, Iterator, Optional, TYPE_CHECKING
 
+from melder.aether.aetheric_mediator.identity import Identity
+from melder.aether.aetheric_mediator.strategies.formation_load_transaction_strategy import (
+    FormationLoadTransactionStrategy,
+)
+from melder.aether.aetheric_mediator.transaction_type import TransactionType
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.utilities.helpers.id_builder import IDBuilder
 from melder.crystallizer.crystal_loader_system.load_admission import (
     LoadAdmission,
 )
@@ -175245,6 +175399,7 @@ class CrystalLoaderSystem(Cleanable):
         "_last_load",
         "_aether",
         "_restore_scheduler",
+        "_plane_identity",
     ]
 
     def __init__(
@@ -175264,7 +175419,10 @@ class CrystalLoaderSystem(Cleanable):
                 load verb claims system-wide load authority through
                 `acquire_load_authority` for its span ("the loading
                 thread has all control"): foreign root transactions park
-                at the LoadGate until release. None runs loads ungated
+                at the LoadGate until release. Since 0.2.8340 each verb
+                also holds its Aetheric Mediator claim for the span, so a
+                frame birth on another thread waits for the load (patch
+                plane_load_claims_2026_12_17). None runs loads ungated
                 (unit-test posture over bare records).
 
         Returns:
@@ -175291,6 +175449,16 @@ class CrystalLoaderSystem(Cleanable):
         # fallback selected by configuration). Worker threads stay lazy
         # inside the scheduler until the first load runs.
         self._restore_scheduler: Optional[PhaseScheduler] = None
+        # OWNED plane identity (patch plane_load_claims_2026_12_17, GitHub
+        # #209): every load verb holds its Aetheric Mediator claim under this
+        # one identity, so a nested load on the holding thread JOINS the open
+        # session - and the LoadGate refuses it - instead of waiting on its own
+        # claim. The plane borrows it and never cleans it; this loader does.
+        self._plane_identity: Identity = Identity(
+            kind="crystallizer",
+            identity_id=IDBuilder.create_id(),
+            label="crystallizer:load",
+        )
 
     def cleanup(self) -> None:
         """
@@ -175330,8 +175498,12 @@ class CrystalLoaderSystem(Cleanable):
                     and not self._restore_scheduler.cleaned
             ):
                 self._restore_scheduler.cleanup()
+            # The owned plane identity (no load may be in flight here).
+            if not self._plane_identity.cleaned:
+                self._plane_identity.cleanup()
         del self._load_admission
         del self._restore_scheduler
+        del self._plane_identity
         del self._last_load
         del self._persistence_system
         del self._aether
@@ -175425,6 +175597,78 @@ class CrystalLoaderSystem(Cleanable):
         for ident in self._restore_scheduler.worker_thread_idents():
             self._aether.enroll_load_worker(ident)
 
+    @contextmanager
+    def _held_plane_claim(
+            self,
+            transaction_type: TransactionType,
+            metadata: Dict[str, object],
+    ) -> Iterator[None]:
+        """
+        Internal
+
+        Hold this loader's Aetheric Mediator claim for one load span.
+
+        Purpose:
+            A load holds the plane's claim for its whole span - CHECKPOINT_LOAD
+            (`world` EXCLUSIVE), or FORMATION_LOAD (`world` INTENT plus
+            `frame:<target>` EXCLUSIVE, `world` EXCLUSIVE with no target) - so a
+            frame birth on a thread outside the load waits for it instead of
+            landing inside the replay (patch plane_load_claims_2026_12_17,
+            GitHub #209). Until 0.2.8340 a load held only the LoadGate, which
+            parks transactions inside frames but not frame births: a first frame
+            born there could seal the spell-id regime before the load installed
+            the recorded one, and a Nexus frame of a recorded name could keep
+            Nexus's posture over the recorded one.
+
+        Contract:
+            - Without an Aether host it yields with no claim (the bare-record
+              posture takes no gate either).
+            - Otherwise it begins the session BEFORE the body - the caller takes
+              load authority inside it - and ends it after the body: `leave`,
+              then `commit` on success or `fail` with the error on any
+              exception, only when the leave returns depth 0. A nested load on
+              the holding thread joins the open session (same identity, same
+              thread); its leave returns 1, so the outer load's claim stays.
+            - A refused admission (a scope held past the plane's wait limit)
+              raises from `begin` before the body: nothing is taken or built.
+
+        Args:
+            transaction_type: CHECKPOINT_LOAD or FORMATION_LOAD.
+            metadata: The family's inputs (`target_frame_name` for a formation
+                load); the plane copies them.
+
+        Yields:
+            None: While the claim is held.
+
+        Raises:
+            RuntimeError: If the plane refuses the admission or has been cleaned.
+            BaseException: Whatever the body raised, after the session failed
+                and released its claims.
+
+        Threading:
+            The session belongs to the calling thread. The restore workers the
+            body enrolls in the LoadGate are covered by this claim through the
+            gate (`Aether._frame_creation_is_already_admitted`), so they never
+            open a claim of their own.
+        """
+        if self._aether is None:
+            yield
+            return
+        mediator = self._aether.aetheric_mediator
+        session = mediator.begin(
+            transaction_type=transaction_type,
+            submitter=self._plane_identity,
+            metadata=metadata,
+        )
+        try:
+            yield
+        except BaseException as error:
+            if session.leave() == 0:
+                mediator.fail(session, reason=str(error) or type(error).__name__)
+            raise
+        if session.leave() == 0:
+            mediator.commit(session)
+
     def load_checkpoint(self, checkpoint_id: str) -> Dict[str, object]:
         """
         Unfold one checkpoint's world through the admission pipeline.
@@ -175437,6 +175681,10 @@ class CrystalLoaderSystem(Cleanable):
         Threading:
             Caller quiesces ordinary lesser/SpellSpace lifecycle work during live
             replay. The load gate drains transactions, not untracked pooled cycles.
+            The verb holds the plane's CHECKPOINT_LOAD claim (`world` EXCLUSIVE)
+            for its whole span, from before load authority to after its release,
+            so no thread outside the load births a frame meanwhile (since
+            0.2.8340, patch plane_load_claims_2026_12_17).
 
         Args:
             checkpoint_id:
@@ -175450,39 +175698,47 @@ class CrystalLoaderSystem(Cleanable):
         Raises:
             RuntimeError:
                 If the loader has been cleaned, admission refused the
-                load, or a replay stage failed (after teardown; cause
-                chained).
+                load, the Aetheric Mediator refused its claim (a scope held
+                past the plane's wait limit), or a replay stage failed (after
+                teardown; cause chained).
             KeyError:
                 If no checkpoint exists under `checkpoint_id`.
         """
         self.check_cleaned()
         with self._lock:
-            # Load authority span: claim the Aether LoadGate (drain first)
-            # so this thread holds the whole system for the replay; always
-            # released, success or failure.
-            if self._aether is not None:
-                self._aether.acquire_load_authority(
-                    f"checkpoint_load:{checkpoint_id}"
-                )
-            try:
-                # S4: the span holder names its pool threads so restore
-                # units pass the gate; release clears the cohort.
-                self._enroll_restore_cohort()
-                plan = self._load_admission.plan_checkpoint_load(
-                    checkpoint_id
-                )
-                try:
-                    payload = self._load_admission.execute_plan(
-                        plan, scheduler=self._restore_scheduler
-                    )
-                finally:
-                    if not plan.cleaned:
-                        plan.cleanup()
-                self._last_load = dict(payload)
-                return payload
-            finally:
+            # The plane claim first, for the whole span: `world` EXCLUSIVE, so
+            # no thread outside this load births a frame - during the drain or
+            # the replay (patch plane_load_claims_2026_12_17).
+            with self._held_plane_claim(
+                    TransactionType.CHECKPOINT_LOAD,
+                    {"checkpoint_id": checkpoint_id},
+            ):
+                # Load authority span: claim the Aether LoadGate (drain first)
+                # so this thread holds the whole system for the replay; always
+                # released, success or failure.
                 if self._aether is not None:
-                    self._aether.release_load_authority()
+                    self._aether.acquire_load_authority(
+                        f"checkpoint_load:{checkpoint_id}"
+                    )
+                try:
+                    # S4: the span holder names its pool threads so restore
+                    # units pass the gate; release clears the cohort.
+                    self._enroll_restore_cohort()
+                    plan = self._load_admission.plan_checkpoint_load(
+                        checkpoint_id
+                    )
+                    try:
+                        payload = self._load_admission.execute_plan(
+                            plan, scheduler=self._restore_scheduler
+                        )
+                    finally:
+                        if not plan.cleaned:
+                            plan.cleanup()
+                    self._last_load = dict(payload)
+                    return payload
+                finally:
+                    if self._aether is not None:
+                        self._aether.release_load_authority()
 
     def restore_formation_record(
             self,
@@ -175504,6 +175760,10 @@ class CrystalLoaderSystem(Cleanable):
         Threading:
             Caller quiesces ordinary lesser/SpellSpace lifecycle work during live
             replay. The load gate drains transactions, not untracked pooled cycles.
+            The verb holds the plane's FORMATION_LOAD claim for its span - `world`
+            INTENT plus its target frame EXCLUSIVE, or `world` EXCLUSIVE with no
+            `target_frame_name` - so no thread outside the load births that frame
+            meanwhile (since 0.2.8340, patch plane_load_claims_2026_12_17).
 
         Args:
             formation_record:
@@ -175526,39 +175786,50 @@ class CrystalLoaderSystem(Cleanable):
         Raises:
             RuntimeError:
                 If the loader has been cleaned, admission refused the
-                load, or a replay stage failed (after teardown; cause
-                chained).
+                load, the Aetheric Mediator refused its claim (a scope held
+                past the plane's wait limit), or a replay stage failed (after
+                teardown; cause chained).
             KeyError:
                 If the record lacks its required keys.
         """
         self.check_cleaned()
         with self._lock:
-            # Load authority span: claim the Aether LoadGate (drain first)
-            # so this thread holds the whole system for the replay; always
-            # released, success or failure.
-            if self._aether is not None:
-                self._aether.acquire_load_authority("formation_load")
-            try:
-                # S4: the span holder names its pool threads so restore
-                # units pass the gate; release clears the cohort.
-                self._enroll_restore_cohort()
-                plan = self._load_admission.plan_formation_load(
-                    formation_record,
-                    target_frame_name=target_frame_name,
-                    skip_existing=skip_existing,
-                )
-                try:
-                    payload = self._load_admission.execute_plan(
-                        plan, scheduler=self._restore_scheduler
-                    )
-                finally:
-                    if not plan.cleaned:
-                        plan.cleanup()
-                self._last_load = dict(payload)
-                return payload
-            finally:
+            # The plane claim first, for the whole span: the target frame
+            # (`world` EXCLUSIVE when none is given), so no thread outside this
+            # load births it (patch plane_load_claims_2026_12_17).
+            with self._held_plane_claim(
+                    TransactionType.FORMATION_LOAD,
+                    {
+                        FormationLoadTransactionStrategy.METADATA_TARGET_FRAME_NAME:
+                            target_frame_name,
+                    },
+            ):
+                # Load authority span: claim the Aether LoadGate (drain first)
+                # so this thread holds the whole system for the replay; always
+                # released, success or failure.
                 if self._aether is not None:
-                    self._aether.release_load_authority()
+                    self._aether.acquire_load_authority("formation_load")
+                try:
+                    # S4: the span holder names its pool threads so restore
+                    # units pass the gate; release clears the cohort.
+                    self._enroll_restore_cohort()
+                    plan = self._load_admission.plan_formation_load(
+                        formation_record,
+                        target_frame_name=target_frame_name,
+                        skip_existing=skip_existing,
+                    )
+                    try:
+                        payload = self._load_admission.execute_plan(
+                            plan, scheduler=self._restore_scheduler
+                        )
+                    finally:
+                        if not plan.cleaned:
+                            plan.cleanup()
+                    self._last_load = dict(payload)
+                    return payload
+                finally:
+                    if self._aether is not None:
+                        self._aether.release_load_authority()
 
     def describe_last_load(self) -> Dict[str, object]:
         """
@@ -177309,7 +177580,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/load_plan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/restore_engine.py
-CONTENT SHA256: 1fad2f0a1998a02c5f41ba5fbc9e0c5c77565b43915afe506212276ed194d3d1
+CONTENT SHA256: 19d5a082fb634ded5884d5c6552fbebad9a336d265bb7cc115704d7e9d6301f0
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -179229,7 +179500,14 @@ class RestoreEngine(Cleanable):
               (the rebuilt world re-records its frames).
             - Idempotent against an already-frozen MATCHING posture; a
               frozen conflicting posture keeps the canonical frame truth
-              (the frame logs the conflict).
+              (the frame logs the conflict), and since 0.2.8340 the run
+              reports it: the shortfall
+              `live_frame_posture_kept_recorded_posture_skipped` for the frame
+              (patch plane_load_claims_2026_12_17), as the Aether stage
+              reports a configured root whose recorded payload it skipped.
+            - The frame is fetched or born through `Aether._ensure_frame` on
+              the loading thread or an enrolled restore worker, both covered
+              by the load's Aetheric Mediator claim, so it never waits on it.
             - Posture construction belongs to the callers: the frames
               stage RELOADS recorded twins via
               AethericFrameConfiguration.from_recorded_posture; the
@@ -179251,6 +179529,15 @@ class RestoreEngine(Cleanable):
         # the cluster stage): Aether exposes no public frame accessor yet;
         # the public-accessor follow-up is tracked in the story ticket.
         frame = Aether()._ensure_frame(frame_name)
+        # Checked BEFORE the bind, which cleans the attempted posture when it
+        # conflicts: a live frame of this name frozen under another posture
+        # keeps it, and the record's posture is reported as not applied.
+        live = frame.frame_configuration
+        if live is not None and live.frozen and not live.matches_posture(posture):
+            self._report.add_shortfall(
+                "frame", frame_name,
+                "live_frame_posture_kept_recorded_posture_skipped",
+            )
         frame.bind_frame_configuration(posture)
         self._postured_frames.add(frame_name)
 
@@ -302002,7 +302289,7 @@ END FILE: src/melder/utilities/synchronization/fast_switch.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/synchronization/load_gate.py
-CONTENT SHA256: ea90bdbf2b6c2d1062dfa240f621442f1bfffdc945195c17963f81076e5222e4
+CONTENT SHA256: 17e2f00219bb047c99a21ff31137ddf37058a8c82f493271a38324863a21f93d
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -302043,6 +302330,12 @@ class LoadGate(Cleanable):
           caller is an enrolled cohort member; otherwise it blocks on the
           internal condition until release, raising RuntimeError at the
           deadline. Foreign-thread park semantics are unchanged.
+        - "admits_calling_thread()" answers, never waiting, whether the caller
+          is the holder or an enrolled member of the active span. Aether asks
+          it before a frame birth: a crystallizer load also holds its Aetheric
+          Mediator claim for the span, which makes frame births on every other
+          thread wait, and the load's own threads are covered by that claim
+          (patch plane_load_claims_2026_12_17).
 
     Threading:
         - All state transitions are guarded by one "Lock" wrapped in a
@@ -302088,14 +302381,14 @@ class LoadGate(Cleanable):
           exist, so frames born mid-load inherit coverage unconditionally.
         - Guarding is split by role. The four MUTATING verbs - `acquire`,
           `release`, `enroll_worker`, `withdraw_worker` - all call
-          `check_cleaned()` and refuse on a torn-down gate. The three READ
-          paths - `wait_for_passage`, `is_held`, `describe` - deliberately do
-          not.
+          `check_cleaned()` and refuse on a torn-down gate. The four READ paths -
+          `wait_for_passage`, `is_held`, `admits_calling_thread` and `describe` -
+          deliberately do not.
         - `wait_for_passage` skipping the guard is the load-bearing case: after
           cleanup the gate is terminally OPEN, so a late mediator call must PASS
           rather than raise. Teardown must never turn into a spurious admission
-          failure. `is_held` and `describe` skip it for the milder reason that a
-          probe should stay answerable during teardown.
+          failure. `is_held`, `admits_calling_thread` and `describe` skip it for
+          the milder reason that a probe should stay answerable during teardown.
 
     Lifecycle / Cleanup:
         - "cleanup()" terminally opens the gate and wakes all waiters. Holder
@@ -302482,6 +302775,41 @@ class LoadGate(Cleanable):
                         "authority."
                     )
                 self._condition.wait(remaining)
+
+    def admits_calling_thread(self) -> bool:
+        """
+        Public API
+
+        Report, without waiting, whether the active load span admits the calling thread.
+
+        Purpose:
+            Let the gate's host ask "is this thread part of the load?" without parking. Aether asks it before a frame
+            birth: the load's holder and the restore workers it enrolled are covered by the load's Aetheric Mediator
+            claim, so they must not open a FRAME_CREATE claim of their own that would wait on their own load (patch
+            plane_load_claims_2026_12_17, GitHub #209).
+
+        Contract:
+            - True only while a load holds the gate AND the caller is its holder or an enrolled cohort member - the
+              two cases `wait_for_passage` returns at once for during a span.
+            - False while the gate is open (there is no load to belong to), and for every other thread during a span.
+            - Never waits and never mutates. Like `is_held` and `describe` it skips the cleaned check: after cleanup
+              the holder is the None tombstone, so it answers False.
+
+        Threading:
+            Reads the holder and the cohort under the gate's one condition lock, so it never pairs a holder with
+            another span's cohort.
+
+        Returns:
+            bool: True when the calling thread belongs to the active load span.
+        """
+        caller_ident = threading.get_ident()
+        with self._condition:
+            if self._holder_thread_id is None:
+                return False
+            return (
+                self._holder_thread_id == caller_ident
+                or caller_ident in self._cohort_thread_ids
+            )
 
     def is_held(self) -> bool:
         """

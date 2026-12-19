@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/__version__.py",
- "source_sha256": "6b0e6f3a617745965454659484a01c619e0bef4422043666a56414cbb394bf52",
+ "source_sha256": "1a1b7c2a211698c801eca1b542d21cfd6ae50699ec102f6608048577592f772c",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.__version__": {

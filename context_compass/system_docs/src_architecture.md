@@ -248,16 +248,41 @@ Each item must include:
   reads a spell or index id only under the metadata keys `spell_id`, `spell_index_id` and `index_id`, so a verb that
   names them under other keys records None (`TransactionMediator._change_record_for`). Current status:
   uninvestigated.
-- Two points the 0.2.8336 fixes of C13 and C14 (GitHub #209) left out, read but not probed. (1) `Aether._create_frame`
-  inserts its frame with no FRAME_CREATE plane claim, which `Aether._ensure_frame` takes so that no frame is born
-  during a checkpoint load's replay; nothing in `src/melder/nexus` opens one. (2) Parking a borrowed copy
-  (`Spellbook._deactivate_contracted_spell`) marks only the copy's SpellContract consumers; whether a collection
-  consumer (`list[Frame]`) keeps the parked copy in its plan is not known. Why it matters: a frame Nexus creates
-  during a load, and a collection that still gathers a version its lender notched away. Where to investigate:
-  `src/melder/aether/aether.py:Aether._create_frame` and `Aether._frame_creation_transaction` with a probe that
-  creates a Nexus frame while a load holds the plane, and
-  `src/melder/aether/spellbook/spellbook.py:Spellbook._deactivate_contracted_spell` with a probe whose borrower melds
-  a `list[...]` consumer across a lender's notch away. Current status: uninvestigated.
+- RESOLVED at 0.2.8340 (GitHub #209; patch plane_load_claims_2026_12_17): the two points the 0.2.8336 fixes of C13
+  and C14 left out, read but not probed until 2026-12-17. (1) `Aether._create_frame` inserted its frame with no
+  FRAME_CREATE plane claim, and no load held a plane claim at all: `Aether._ensure_frame` opened FRAME_CREATE on every
+  call not already inside a plane session, existing frame or not, but nothing outside the plane began CHECKPOINT_LOAD
+  or FORMATION_LOAD, so a frame born on another thread inside a load's span could decide the restored world. Probed
+  on 0.2.8339 (#209 notes 7816235598 and 7822155699): a first frame born there sealed the spell-id regime before the
+  load's `aether_configuration` stage, so a record binding one spell id in two frames under per-frame ids failed
+  ("binds one spell id in two frames"); Nexus's `create_dynamic_frame` of a recorded name froze Nexus's posture on the
+  frame before the frames stage, so the restored root ran under it and Nexus's root joined the frame; and a frame
+  frozen under another posture before the load kept it with no report. Since 0.2.8340 a load holds its plane claim
+  for its whole span, a frame birth that starts on another thread takes FRAME_CREATE through either of Aether's doors
+  and waits for it, and the restore reports a recorded posture it did not apply (Operational Invariants and Failure
+  Modes, the plane load claims entries). One gap stays known and not fixed: frame births share their claims, so a
+  birth whose claims a sibling birth's end released can still land inside a load (Failure Modes, the shared
+  frame-birth claims entry). (2) Probed on 0.2.8339, no defect (#209 note 7816242425): a borrowed copy is parked only
+  inside a lender's notch - its borrower fan-out or that fan-out's undo - and the notch's dependent walk (D2) is
+  seeded with the notched index; Phase 3 records each gathered collection member as a dependency, which files a
+  `list[...]` consumer as a reverse dependent of the member's lineage - the lender's index for a borrowed copy, as
+  the probe measured - so the walk marks every list consumer that gathered the copy (`gated`,
+  `impacted_by_dependency`) and its next meld re-plans without it. Making the copy active again announces its frame
+  key (a framed copy's type key too) to the Book's collection watchers, under which every list consumer registers,
+  so all of them re-plan with it (C14). An instance already built keeps the list it was built with.
+  EVIDENCE:
+  - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368
+    (`CrystalLoaderSystem._held_plane_claim`)
+  - src/melder/aether/aether.py:1221-1312 (`Aether._ensure_frame`) and :1479-1560 (`Aether._create_frame`)
+  - `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
+  - src/melder/aether/conduit/conduit.py:6108-6350 (`Conduit.notch_spell`) and :7041-7069
+    (`Conduit._undo_borrower_fan_out`), the only paths to the park (`Spellbook._inactivate_contract_spell`, through
+    `Conduit._deactivate_borrowed_spell` and `ConduitWard._emit_index_notch`)
+  - src/melder/aether/spellbook/spellbook.py:4554-4802 (`Spellbook._apply_notch`; the D2 seed at :4732)
+  - src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py:1670-1705 (the dependency ids) and
+    src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:962-1017
+    (`SpellSystemStates.update_dependencies`, the reverse edges)
+  - src/melder/aether/spellbook/spellbook.py:1937-2048 (`Spellbook._reactivate_contracted_spell`)
 
 ## System Context (C4)
 Melder is a Dependency Graph Runtime embedded into user systems. User code
@@ -346,9 +371,14 @@ Dependencies include:
   examination profiles used for richer inspection over raw candidates and live
   spells.
 - Aetheric Mediator Plane: Aether-held top-level transaction plane under
-  `aether/aetheric_mediator/`; frame creation submits through it today.
+  `aether/aetheric_mediator/`; three of its eight transaction families are live since 0.2.8340 - a frame birth
+  through either of Aether's frame doors submits FRAME_CREATE, and a crystallizer load holds CHECKPOINT_LOAD or
+  FORMATION_LOAD for its span (until 0.2.8340 one: FRAME_CREATE through `_ensure_frame`).
   Serializes above-frame structural work by scope. Imports
-  `melder.utilities` only, never `melder.aether`.
+  `melder.utilities` only, never `melder.aether`. A claimant is an `Identity`, one actor on one thread (its
+  contract since 0.2.8340): the same identity on the same thread joins its open session, and a session's end
+  releases every claim its identity holds. Aether's frame births all claim under Aether's one identity, on whatever
+  thread runs them (Failure Modes, the shared frame-birth claims entry).
 - Mediator: the aetheric plane's root - admission, per-identity sessions,
   strategy dispatch, outcome policy, and reporting in one object.
 - ClaimTable: atomic all-or-nothing, mode-aware scope-claim table. A LEAF -
@@ -781,7 +811,8 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
      but that path is disabled by default.
 2) User constructs a `Spellbook` or explicitly engages `Nexus`.
 3) `Spellbook.__init__`:
-   - Ensures the Aether frame exists (`Aether._ensure_frame`).
+   - Ensures the Aether frame exists (`Aether._ensure_frame`; since 0.2.8340 a birth on a thread outside an active
+     crystallizer load waits for the load, and an existing frame is returned with no plane claim).
    - Initializes `SpellbookConfiguration`:
       - If Aether already has a frame-owned shared `SpellbookConfiguration`,
         adopts it.
@@ -853,7 +884,10 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
 
 ### Sequence: Spellbook Initialization
 1. `Spellbook.__init__`:
-   - `Aether._ensure_frame(aetheric_frame)`.
+   - `Aether._ensure_frame(aetheric_frame)`: an existing frame is looked up under the Aether lock and returned with
+     no plane claim; a birth takes the plane's FRAME_CREATE claim unless the thread is already covered, so on a
+     thread outside an active crystallizer load it waits for the load, up to the plane's 30 s wait (0.2.8340;
+     Operational Invariants, the plane load claims entry).
    - `_initialize_configuration` (adopt or create `SpellbookConfiguration`).
    - `_initialize_logging` (SafeLogger and optional factory).
    - Initialize registries, validators, and SpellSystemStates.
@@ -3356,6 +3390,59 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `Aether._find_registered_frame`, `Aether.get_conduit_cloud`, `Aether._collapse_configuration_on_first_frame`,
   `Aether._detach_cleaned_frame` and
   `src/melder/aether/aetheric_frame/aetheric_frame.py:AethericFrame.shared_spellbook_configuration`.
+- A crystallizer load holds its Aetheric Mediator claim for its whole span, and a frame birth through either of
+  Aether's doors takes FRAME_CREATE unless its thread is already covered (0.2.8340, GitHub #209; patch
+  plane_load_claims_2026_12_17; the owner's decisions of 2026-12-19). Inside the loader lock,
+  `CrystalLoaderSystem._held_plane_claim` opens the load's plane session before `acquire_load_authority` (the
+  LoadGate, then the drain) and ends it after `release_load_authority`: `leave()`, then at depth 0 `commit` on
+  success or `fail` with the error on any exception, so the claim is released on every path. `load_checkpoint`
+  holds CHECKPOINT_LOAD (`world` EXCLUSIVE); `restore_formation_record` holds FORMATION_LOAD with its
+  `target_frame_name` as metadata - `world` INTENT plus `frame:<target>` EXCLUSIVE, or `world` EXCLUSIVE when no
+  target is given, so a formation restored into its recorded frame claims the whole world. Every load submits under
+  the loader's one owned `Identity` (`_plane_identity`, created in `__init__`, cleaned in `cleanup`), so a nested
+  load on the holding thread joins the open session, the LoadGate refuses it as before ("LoadGate is already held
+  ..."), and its `leave()` returns 1, leaving the outer claim in place. Without an Aether host a load takes neither
+  claim. On the frame side, `Aether._ensure_frame` looks the name up under the Aether lock first
+  (`_existing_frame_locked`) and returns an existing frame with no claim - a lookup never waits on the plane; a birth
+  opens FRAME_CREATE (`world` INTENT plus `frame:<name>` EXCLUSIVE) with the Aether lock released, and
+  `_ensure_frame_locked` re-checks the name after admission. `Aether._create_frame`, Nexus's door, refuses a live
+  name at once (ValueError), then takes FRAME_CREATE the same way and runs `_create_frame_locked`, which re-checks.
+  Neither door opens a claim on a thread that
+  `_frame_creation_is_already_admitted` covers: with the plane absent or cleaned, with a plane session already open
+  on the thread, or - since 0.2.8340 - on a thread the active load admits, its LoadGate holder or a restore worker it
+  enrolled (`LoadGate.admits_calling_thread()`, which reads the holder and the cohort under the gate's lock and never
+  waits). Plane sessions belong to one thread, so the parallel restore driver's workers, which birth the recorded
+  frames, hold none; the load's claim covers them, and a claim of their own would wait on it. So a frame birth that
+  starts on any other thread while a load holds its claim waits for it - for a formation load with a target, only a
+  birth of that frame - up to the plane's wait limit (30 s, the `Mediator` default Aether constructs it with); the
+  load's own births never wait; and a load asking for its claim waits, up to the same limit, for the frame births
+  whose claims are held. Every FRAME_CREATE claims under Aether's one identity, whatever its thread, so concurrent
+  births share their claims and the first to end releases them all: a birth still inserting then holds none, and a
+  load can be admitted beside it (Failure Modes, the shared frame-birth claims entry; known, not fixed). Until
+  0.2.8340 a load held only the LoadGate, which parks root transactions inside frames but not frame births;
+  `_ensure_frame` opened FRAME_CREATE on every call not already inside a plane session, existing frame or not, and
+  `_create_frame` took no claim (Failure Modes, the plane load claims entries).
+  EVIDENCE:
+  - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368
+    (`CrystalLoaderSystem._held_plane_claim`), :370-439 (`load_checkpoint`), :441-530 (`restore_formation_record`),
+    :150-159 and :199-204 (the owned identity's construction and cleanup)
+  - src/melder/aether/aether.py:1221-1312 (`Aether._ensure_frame`)
+  - src/melder/aether/aether.py:1360-1388 (`Aether._existing_frame_locked`)
+  - src/melder/aether/aether.py:1390-1426 (`Aether._frame_creation_is_already_admitted`)
+  - src/melder/aether/aether.py:1428-1477 (`Aether._frame_creation_transaction`: Aether's identity, built per birth)
+  - src/melder/aether/aether.py:1479-1601 (`Aether._create_frame` and `Aether._create_frame_locked`)
+  - src/melder/utilities/synchronization/load_gate.py:485-518 (`LoadGate.admits_calling_thread`)
+  - src/melder/aether/aetheric_mediator/strategies/checkpoint_load_transaction_strategy.py:95-120,
+    src/melder/aether/aetheric_mediator/strategies/formation_load_transaction_strategy.py:103-139 and
+    src/melder/aether/aetheric_mediator/strategies/frame_create_transaction_strategy.py:117-151 (the claim sets)
+  - src/melder/aether/aetheric_mediator/mediator.py:447-591 (`Mediator.begin`: the same-thread join, the bounded
+    admission), :593-759 (`commit` and `fail` release the claims on every path), :797-850
+    (`has_any_active_session`, the calling thread's sessions only) and :125 (`max_wait_seconds`, 30.0, the default
+    src/melder/aether/aether.py:237 constructs the plane with)
+  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:1019-1112 (`RestoreEngine._level_factory`: the
+    parallel driver's frame units run on the pool's workers)
+  - `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py` and
+    `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
 - Qualified spell identity (2026-09-28): Phase 4 checks the normalized `(frame_key, binding_key)` that
   registration and Meld use. Same-named classes at distinct frames or bindings can coexist, including
   discoverable and contracted registrations. Case/default normalization and frame-wide address ownership
@@ -3813,14 +3900,104 @@ each entry in `src_components.md`; this list is the set that crosses components.
   the second bind with `SpellIdCollisionError`; and `configure` with per-frame ids was then refused as a change of the
   sealed regime. With nothing installed no configuration was installed or frozen. Since 0.2.8336 `_create_frame` runs
   the seal in its lock hold, after its existing-name check and before the insert, so the first frame seals whichever
-  creator inserts it and later frames seal nothing. `_create_frame` still takes no FRAME_CREATE plane claim, which
-  `_ensure_frame` takes; whether that matters during a checkpoint load is UNKNOWN (not probed; GitHub #209).
-  EVIDENCE: src/melder/aether/aether.py:1412-1484 (`Aether._create_frame`), `Aether._ensure_frame_locked`,
-  `Aether._collapse_configuration_on_first_frame`,
+  creator inserts it and later frames seal nothing. Until 0.2.8340 `_create_frame` took no FRAME_CREATE plane claim,
+  which `_ensure_frame` took, and whether that mattered during a checkpoint load was UNKNOWN until it was probed on
+  0.2.8339 - it did (the next entry); since 0.2.8340 its birth takes one, and its check, seal and insert run in
+  `_create_frame_locked` (the plane load claims entries below).
+  EVIDENCE: src/melder/aether/aether.py:1479-1601 (`Aether._create_frame` and `Aether._create_frame_locked`),
+  `Aether._ensure_frame_locked`, `Aether._collapse_configuration_on_first_frame`,
   `src/melder/nexus/nexus_frame_manager.py:NexusFrameManager._create_configuration`,
   `src/melder/aether/aetheric_frame/aetheric_frame.py:AethericFrame.__init__` and
   `tests/component/melder/aether/test_aether_component_configuration_collapse_on_first_frame.py`
   (`test_component_a_first_frame_born_from_nexus_seals_the_callers_choice`).
+- Fixed at 0.2.8340 (point 1 of the two the C13 and C14 fixes left out, GitHub #209; the owner's decisions of
+  2026-12-19): a frame born on another thread inside a crystallizer load's span could decide the restored world,
+  because a load held only the LoadGate, which parks root transactions inside frames but not frame births. Probed on
+  0.2.8339 (#209 notes 7816235598 and 7822155699): a first frame born right after the load took authority sealed the
+  default, process-wide spell-id regime before the load's `aether_configuration` stage - the first stage in both
+  restore drivers - so a record binding one class in two frames under per-frame ids refused ("binds one spell id in
+  two frames") where the same load alone completes; and Nexus's `create_dynamic_frame` of a recorded frame name,
+  called on another thread right after the load took authority, created the frame and froze Nexus's posture on it
+  before the frames stage, so the restored root was built under Nexus's posture (AI-native, rift and caching on) and
+  Nexus then added its own root to the frame. A frame frozen under another posture before the load was kept
+  silently: `AethericFrame.bind_frame_configuration` keeps a frozen conflicting posture and only logs it, and the
+  report said complete. Since 0.2.8340 the load holds its plane claim for its span and both frame doors take
+  FRAME_CREATE (Operational Invariants, the plane load claims entry), so such a birth, started on another thread
+  while the load holds its claim, waits for the load: the load installs the recorded regime and completes, and
+  Nexus's create then meets the restored frame ("already exists"); the restore reports the frozen case (the next
+  entry). A birth already admitted before the load whose claims a sibling birth's end released can still land inside
+  the span (the shared frame-birth claims entry below; known, not fixed).
+  EVIDENCE:
+  - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368
+    (`CrystalLoaderSystem._held_plane_claim`)
+  - src/melder/aether/aether.py:1221-1312 (`Aether._ensure_frame`) and :1479-1560 (`Aether._create_frame`)
+  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:791-838 and :950-1017 (both drivers run
+    `aether_configuration` first) and :1402-1489 (`RestoreEngine._replay_aether_configuration`, the refusal)
+  - src/melder/aether/aetheric_frame/aetheric_frame.py:830-846 (a frozen conflicting posture kept and logged)
+  - `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
+    (`test_a_per_frame_record_loads_complete_although_another_thread_births_a_frame_during_it`,
+    `test_nexus_creating_a_recorded_frame_during_a_load_waits_then_finds_it_restored`)
+- A recorded frame posture a load does not apply is reported, and the live one is kept (0.2.8340, GitHub #209; the
+  owner's decision of 2026-12-19): when the live frame of a recorded name already holds a frozen posture that does not
+  match the recorded one (`AethericFrameConfiguration.matches_posture`), `RestoreEngine._posture_frame` files the
+  shortfall `{"kind": "frame", "key": <frame name>, "reason": "live_frame_posture_kept_recorded_posture_skipped"}`
+  before the bind, which keeps the live posture and cleans the attempted one; the load still completes, as the Aether
+  stage reports a configured root whose recorded payload it skipped
+  (`live_aether_already_configured_recorded_payload_skipped`).
+  EVIDENCE: src/melder/crystallizer/crystal_loader_system/restore_engine.py:1903-1957 (`RestoreEngine._posture_frame`)
+  and :1402-1489 (`RestoreEngine._replay_aether_configuration`),
+  src/melder/aether/aetheric_frame/aetheric_frame.py:830-846 (`AethericFrame.bind_frame_configuration`'s conflicting
+  branch) and `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
+  (`test_a_recorded_frame_posture_the_load_cannot_apply_is_reported`).
+- A frame birth that starts on a thread outside an active crystallizer load waits for the load (0.2.8340, GitHub
+  #209; the owner's decision of 2026-12-19): `_ensure_frame` of a new name - a Spellbook built for a new frame, for
+  one - and `_create_frame` - Nexus's `create`, `create_dynamic_frame` and `create_frame_for_rift` - wait for the
+  load's claim up to the plane's wait limit (30 s), then raise the plane's RuntimeError "transaction <request> was
+  refused: refused [scope_contended, wait_timeout]: <evidence>", the evidence naming each blocking scope, its holder
+  and both modes, and create nothing. A `_create_frame` that waited and is then admitted raises ValueError
+  "AethericFrame '<name>' already exists." when the load (or another creator) made the frame meanwhile; one called
+  for a live name raises it at once, with no wait. A lookup of an existing frame never waits on the plane. A load
+  whose own admission is refused - a scope another transaction holds past the plane's wait - raises that RuntimeError
+  from `load_checkpoint` or `restore_formation_record` before load authority is taken, so nothing is built. A load
+  that fails ends its session through `fail`, so a birth that waited on it proceeds at once. A nested load on the
+  holding thread raises the LoadGate's RuntimeError ("LoadGate is already held by load ...") and leaves the outer
+  load's claim in place.
+  EVIDENCE:
+  - src/melder/aether/aether.py:1428-1477 (`Aether._frame_creation_transaction`) and :1479-1601 (`_create_frame`,
+    `_create_frame_locked`: the check before the claim and the re-check after it)
+  - src/melder/aether/aetheric_mediator/mediator.py:447-591 (`Mediator.begin`: the refusal message) and :1019-1096
+    (`Mediator._admit_with_wait`: the timeout verdict),
+    src/melder/aether/aetheric_mediator/admission_result.py:324-340 (`AdmissionResult.describe`) and
+    src/melder/aether/aetheric_mediator/claim_table.py:189-210 (`ClaimBlock.describe`)
+  - src/melder/utilities/synchronization/load_gate.py:222-266 (`LoadGate.acquire`: the nested load's refusal)
+  - src/melder/nexus/nexus_frame_manager.py:278-361 (`NexusFrameManager._create_configuration`, Nexus's three
+    creates' path to `_create_frame`)
+  - `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py` and
+    `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
+    (`test_a_failed_load_releases_its_plane_claim`,
+    `test_a_nested_load_on_the_holding_thread_is_refused_and_leaves_the_outer_claim`)
+- Known, not fixed: concurrent frame births share their plane claims, so a birth can land inside a load's span
+  (0.2.8340, GitHub #209 notes 7873616043 and 7874824768; the owner's decision of 2026-12-19, note 7875102239,
+  keeps the frame-creation identity as it is). `Aether._frame_creation_transaction` claims every FRAME_CREATE under
+  Aether's own identity (kind `aether`, Aether's id), built afresh per birth on whatever thread runs it, and
+  identities compare on kind and id alone. The claim table never blocks a holder on its own claims
+  (`ClaimTable._collect_blocks`), and a session's end releases every claim its identity holds
+  (`AdmissionOrchestrator.release` -> `ClaimTable.release_holder`). So two births on two threads are not serialized
+  against each other on the plane - for one name only the Aether lock's re-check keeps a single frame - and the
+  first to end frees the other's claims while it is still in progress. A crystallizer load asking for `world`
+  EXCLUSIVE in that window is admitted, and the birth still in progress inserts its frame inside the load's span:
+  the race the plane load claims close for every birth that starts while the load holds its claim. Measured on
+  0.2.8340 (note 7874824768; re-run 2026-12-19): with one birth paused before its insert and a second birth on
+  another thread ended, the claim table was empty, a CHECKPOINT_LOAD was admitted at once and the paused frame was
+  inserted while the load held `world` EXCLUSIVE; with the paused birth alone, the load waited for it. The
+  `Identity` contract says two threads never share an identity (0.2.8340); Aether's frame doors do. Story #382
+  (nested transactions on the plane) leaves claim ownership and the frame-creation identity out of its scope.
+  EVIDENCE:
+  - src/melder/aether/aether.py:1428-1477 (`Aether._frame_creation_transaction`)
+  - src/melder/aether/aetheric_mediator/identity.py:31-52 (the contract) and :292-336 (`__eq__`, `__hash__`)
+  - src/melder/aether/aetheric_mediator/claim_table.py:650-687 (`ClaimTable._collect_blocks`) and :512-546
+    (`ClaimTable.release_holder`)
+  - src/melder/aether/aetheric_mediator/admission_orchestrator.py:226-261 (`AdmissionOrchestrator.release`)
 - An elastic retention setting a binding cannot take is refused before anything is registered (0.2.8322, GitHub
   #351): on `limited_quantity` and `queue` ValueError "<names> only apply to managed_spell_mode 'elastic'; '<mode>'
   keeps every idle object up to its limit and never stretches or decays. Remove it, or bind '<Name>' with
@@ -4717,7 +4894,13 @@ honesty, R-A covenant) hold.
   reaches mediators via an additive ctor kwarg threaded frame ->
   DevOpsManager -> CCM -> TransactionMediator. Recorded frame postures
   now PROPAGATE their transaction wait bound into the live mediator at
-  bind (the disable_* gates were already live-reads).
+  bind (the disable_* gates were already live-reads). Since 0.2.8340 each
+  load verb also holds its Aetheric Mediator claim around that span, so
+  a frame birth that starts on another thread waits for the load instead
+  of being born inside it, and Aether's frame doors ask the gate (its
+  read-only `admits_calling_thread()`) whether a birth's thread belongs to
+  the load (Operational Invariants, the plane load claims entry). The gate
+  still parks root transactions inside frames, which the plane does not see.
 - LOAD SCOPES MATURE: formations COMPOSE into live worlds - detached-
   window retargeting (copy-on-write; single-frame law), host preflight
   in LoadAdmission (registry reads only; collisions are blockers that
@@ -5166,10 +5349,11 @@ Aether and frames:
 
 - path: `src/melder/aether/aether.py`
   start_line: 1
-  end_line: 2966
-  loc: 2966
-  verified_at: 2026-12-16T10:59:11Z
-  note: global singleton, frame registry and the noncreating frame lookups (0.2.8208).
+  end_line: 3087
+  loc: 3087
+  verified_at: 2026-12-19T22:08:40Z
+  note: global singleton, frame registry and the noncreating frame lookups (0.2.8208); the two frame doors' plane
+    claims, births only (0.2.8340).
 - path: `src/melder/aether/aether_utility_system.py`
   start_line: 1
   end_line: 495
@@ -5199,10 +5383,22 @@ Aether and frames:
     0.2.8214), journal and checkpoint capture.
 - path: `src/melder/crystallizer/crystal_loader_system/restore_engine.py`
   start_line: 1
-  end_line: 3178
-  loc: 3178
-  verified_at: 2026-11-01T13:44:23Z
-  note: staged restore driver.
+  end_line: 3194
+  loc: 3194
+  verified_at: 2026-12-19T22:08:40Z
+  note: staged restore driver; reports a recorded frame posture it did not apply (0.2.8340).
+- path: `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py`
+  start_line: 1
+  end_line: 548
+  loc: 548
+  verified_at: 2026-12-19T22:08:40Z
+  note: the two load verbs; each holds its Aetheric Mediator claim around its LoadGate span (0.2.8340).
+- path: `src/melder/utilities/synchronization/load_gate.py`
+  start_line: 1
+  end_line: 558
+  loc: 558
+  verified_at: 2026-12-19T22:08:40Z
+  note: the LoadGate: one load's span, its worker cohort, and the read-only admission query (0.2.8340).
 - path: `src/melder/crystallizer/crystal_loader_system/graft_runner.py`
   start_line: 1
   end_line: 763
@@ -5298,15 +5494,16 @@ Aether and frames:
   verified_at: 2026-12-09T22:33:48Z
   note: `SpellIdRegistry`: which Spellbook owns each spell_id in one uniqueness scope (0.2.8327).
 
-Aetheric mediator plane (WIRED - FRAME_CREATE LIVE, held by Aether):
+Aetheric mediator plane (WIRED - FRAME_CREATE LIVE until 0.2.8340; since 0.2.8340 FRAME_CREATE, CHECKPOINT_LOAD and
+FORMATION_LOAD LIVE; held by Aether):
 
 - path: `src/melder/aether/aetheric_mediator/mediator.py`
   start_line: 1
-  end_line: 1217
-  loc: 1217
-  verified_at: 2026-10-24T22:31:53Z
+  end_line: 1223
+  loc: 1223
+  verified_at: 2026-12-19T22:08:40Z
   note: plane root; constructed, owned, and cleaned by Aether and live for
-    frame creation.
+    frame births and, since 0.2.8340, the crystallizer's two load verbs.
 - path: `src/melder/aether/aetheric_mediator/claim_table.py`
   start_line: 1
   end_line: 714
@@ -5345,10 +5542,11 @@ Aetheric mediator plane (WIRED - FRAME_CREATE LIVE, held by Aether):
   note: the per-family dispatch ABC; owns scope proportionality.
 - path: `src/melder/aether/aetheric_mediator/identity.py`
   start_line: 1
-  end_line: 333
-  loc: 333
-  verified_at: 2026-10-24T22:31:53Z
-  note: claimant identity; caller-owned, borrowed by the plane.
+  end_line: 347
+  loc: 347
+  verified_at: 2026-12-19T22:08:40Z
+  note: claimant identity; caller-owned, borrowed by the plane; one actor on one thread (its contract since
+    0.2.8340).
 - path: `src/melder/aether/aetheric_mediator/claim_mode.py`
   start_line: 1
   end_line: 206
@@ -5363,10 +5561,10 @@ Aetheric mediator plane (WIRED - FRAME_CREATE LIVE, held by Aether):
   note: canonical scope-key builders over the `ScopePrefix` vocabulary.
 - path: `src/melder/aether/aetheric_mediator/transaction_type.py`
   start_line: 1
-  end_line: 124
-  loc: 124
-  verified_at: 2026-11-02T12:02:57Z
-  note: closed transaction vocabulary (PROVISIONAL membership).
+  end_line: 130
+  loc: 130
+  verified_at: 2026-12-19T22:08:40Z
+  note: closed transaction vocabulary (PROVISIONAL membership); three members have live submitters since 0.2.8340.
 - path: `src/melder/aether/aetheric_mediator/transaction_request.py`
   start_line: 1
   end_line: 576
@@ -6186,6 +6384,11 @@ list_frame_names() -> registry dict.copy() -> live names, creation order
 (no lock, no plane claim, no frame created, no regime sealed)
 Spellbook(aetheric_frame=F) -> _ensure_frame(F) -> creates F when absent
 conduit lookups, get_conduit_cloud -> _get_existing_frame -> creates "default" when absent; others must exist
+_ensure_frame(F), F live -> F under the Aether lock (no plane claim, never waits on the plane; 0.2.8340)
+_ensure_frame(F), F absent | _create_frame(F) (Nexus; a live F -> ValueError at once)
+    -> FRAME_CREATE unless the thread is covered (open plane session, or the load's holder or enrolled worker)
+    -> waits while a crystallizer load holds its claim, up to 30 s
+    -> re-checks F under the Aether lock -> creates F (_create_frame: ValueError if F now exists)
 ```
 
 ```mermaid
@@ -6199,6 +6402,9 @@ flowchart LR
   O[Spellbook construction] --> E[_ensure_frame: creates its frame when absent]
   D --> E
   E -.->|first frame only| S[Seals the regime, freezes the Aether configuration]
+  E -->|frame is live| R[Returned with no plane claim, never waits on the plane]
+  E -->|birth| C[FRAME_CREATE claim unless the thread is covered: waits while a crystallizer load holds its claim]
+  X[Nexus: _create_frame] -->|birth| C
 ```
 
 ### Scope Exit and Pool Return
@@ -6425,6 +6631,8 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/crystallizer/persistence/record_version.py`
 - `src/melder/utilities/helpers/ulid_factory.py`
 - `src/melder/crystallizer/crystal_loader_system/load_admission.py`
+- `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py` (0.2.8340)
+- `src/melder/utilities/synchronization/load_gate.py` (0.2.8340)
 - `src/melder/aether/aether_utility_system.py`
 - `src/melder/aether/aether_configuration_builder.py`
 - `src/melder/aether/spellbook/spellbook.py`
@@ -6474,6 +6682,9 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/aether/aetheric_mediator/transaction_session.py`
 - `src/melder/aether/aetheric_mediator/transaction_strategy.py`
 - `src/melder/aether/aetheric_mediator/transaction_type.py`
+- `src/melder/aether/aetheric_mediator/strategies/frame_create_transaction_strategy.py` (0.2.8340)
+- `src/melder/aether/aetheric_mediator/strategies/checkpoint_load_transaction_strategy.py` (0.2.8340)
+- `src/melder/aether/aetheric_mediator/strategies/formation_load_transaction_strategy.py` (0.2.8340)
 - `src/melder/nexus/nexus.py`
 - `src/melder/nexus/frame_descriptor_manager.py`
 - `src/melder/nexus/frame_acl_manager.py`
@@ -6572,7 +6783,7 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/utilities/ai_native_support_tools/protocol_crafter.py`
 
 ## Context / Handoff Summary
-This document states Melder's architecture as of 0.2.8339. Its change history was removed on 2026-12-11 (GitHub
+This document states Melder's architecture as of 0.2.8340. Its change history was removed on 2026-12-11 (GitHub
 #368): the per-change handoff log, the fixed-defect and breaking-change accounts, superseded and corrected notes and
 the "until 0.2.xxxx" narratives. Git keeps them - commit a8a33d17a holds this document before that trim, and commit
 9f240166f before the trim of 2026-10-24 - and the release notes under `release_docs/` record each release's changes.
@@ -6582,9 +6793,10 @@ those into the four files C10 of #209 changed, on 0.2.8331's, those into the two
 0.2.8332's, those into the two C9 of #209 changed, on 0.2.8333's, those into the four C15 of #209 changed, on
 0.2.8334's, those into the sixteen source files GitHub #372 changed (incidents and change records), on 0.2.8335's,
 those into the two C13 and C14 of #209 changed, on 0.2.8336's, those into the two C4 and C7 of #209 changed, on
-0.2.8337's, those into the twelve source files GitHub #380 changed (the DevOps room commands), on 0.2.8338's, and
-those into the six source files 0.2.8339 changed (GitHub #380, the capability room's DevOps commands), on 0.2.8339's
-(the inline "remeasured" notes keep the date each citation was last measured by hand).
+0.2.8337's, those into the twelve source files GitHub #380 changed (the DevOps room commands), on 0.2.8338's,
+those into the six source files 0.2.8339 changed (GitHub #380, the capability room's DevOps commands), on 0.2.8339's,
+and those into the seven source files 0.2.8340 changed (GitHub #209, the loads' plane claims), on 0.2.8340's (the
+inline "remeasured" notes keep the date each citation was last measured by hand).
 
 0.2.8338 (GitHub #380, 2026-12-17; patch devops_room_commands_2026_12_17) moved the agent's side of incidents from
 Conduit into the Nexus rooms: `devops_list_incidents` (capability and codegen rooms) and `devops_validate_pending`
@@ -6610,13 +6822,40 @@ Entry (the notch's incident), Incident Lifecycle (step 5), Change Records and Va
 room DevOps commands invariants, the Failure Modes (the batch error and the room refusals) and the Incident Lifecycle
 Diagram.
 
-Still unknown: see Unknowns. Known, not fixed: see Failure Modes - a parked grant in a contract listing, and Rift
-and room concurrency (GitHub #274, #284 and #285) - and the LIVE != FRESH watcher gaps named in the HIDDEN_PROVIDER
-invariant (GitHub #210). Fixed at 0.2.8336: C13 of #209, a first frame Nexus creates sealing nothing, and C14 of
+0.2.8340 (GitHub #209, 2026-12-19; patch plane_load_claims_2026_12_17; the owner's decisions of 2026-12-19) closed
+the first of the two points the C13 and C14 fixes left out, through the Aetheric Mediator plane: a crystallizer load
+holds its plane claim for its whole span - `CrystalLoaderSystem.load_checkpoint` CHECKPOINT_LOAD (`world`
+EXCLUSIVE), `restore_formation_record` FORMATION_LOAD (`world` INTENT plus `frame:<target>` EXCLUSIVE, or `world`
+EXCLUSIVE with no target) - taken before load authority and ended after its release, under one loader-owned
+identity; `Aether._ensure_frame` returns an existing frame with no claim and takes FRAME_CREATE for a birth only;
+`Aether._create_frame`, Nexus's door, refuses a live name at once and then takes FRAME_CREATE too; and a thread the
+active load admits - its holder or an enrolled restore worker, through the new read-only
+`LoadGate.admits_calling_thread()` - is covered by the load's claim. A frame birth that starts on another thread
+now waits for the load (30 s at most, then the plane's refusal), Nexus's create of a frame the load restored raises
+"already exists" after it, and the restore reports a recorded frame posture it did not apply
+(`live_frame_posture_kept_recorded_posture_skipped`). `Identity`'s contract now states the plane's model - one
+actor on one thread; `Mediator.begin`'s docstring says a call from another thread never joins,
+`has_any_active_session`'s that the load's restore workers are covered through the LoadGate, and `TransactionType`'s
+member notes name the live submitters. One gap is recorded, not fixed: frame births all claim under Aether's one
+identity, so the first of two concurrent births to end releases the other's claims, and a load admitted then can
+meet that birth's frame inside its span (Failure Modes, the shared frame-birth claims entry; the owner kept the
+frame-creation identity, #209 note 7875102239). The second point was probed with no defect (Unknowns, the entry
+RESOLVED at 0.2.8340). The sections that described the plane, frame creation and the loads now say this, keeping
+what was true before: Unknowns, the Glossary, the Boot and Configuration Sequence (step 3) and Sequence: Spellbook
+Initialization, a new plane load claims invariant, the Failure Modes (the C13 entry, and four new entries: the races
+fixed, the unapplied posture reported, the births that wait, the shared frame-birth claims), the V3 Horizon decision
+on the LoadGate, the C1 Code Map, which gains `crystal_loader_system.py` and `load_gate.py` and remeasures the other
+five, Information Sources and Diagrams > Frame Lookups.
+
+Still unknown: see Unknowns. Known, not fixed: see Failure Modes - a parked grant in a contract listing, Rift and
+room concurrency (GitHub #274, #284 and #285), and since 0.2.8340 the frame births' shared plane claims (GitHub #209
+notes 7874824768 and 7875102239) - and the LIVE != FRESH watcher gaps named in the HIDDEN_PROVIDER invariant (GitHub
+#210). Fixed at 0.2.8336: C13 of #209, a first frame Nexus creates sealing nothing, and C14 of
 #209, a borrower's consumer kept on a stale refusal after a lender's notch made its copy active again (Failure
-Modes); the two points those fixes left out are Unknowns. From 0.2.8335 (GitHub #372): whether a real notch reaches
-the direct meld's known limit, whether a verdict can still be published for an old spell id of a removed lineage,
-and two smaller points (Unknowns).
+Modes); of the two points those fixes left out, 0.2.8340 fixed the first - a frame born inside a load's span - and
+the second, a list consumer across a lender's notch, was probed with no defect (Unknowns, RESOLVED at 0.2.8340).
+From 0.2.8335 (GitHub #372): whether a real notch reaches the direct meld's known limit, whether a verdict can still
+be published for an old spell id of a removed lineage, and two smaller points (Unknowns).
 
 Where to start: What Melder Is (Read This First), then the Architecture Summary; for a component, src_components by
 component name; for a behaviour, its Operational Invariants and Failure Modes entries, then the code their evidence
@@ -6682,3 +6921,16 @@ DECISIONS IN FORCE; the section named carries each one:
   `devops_validate_pending` too: notches happen there through the live conduits it hands out, so it serves both
   commands, as the codegen room does, and the static room still serves neither (Operational Invariants, the room
   DevOps commands entry; the owner's decision of 2026-12-17, GitHub #380, 0.2.8339).
+- A crystallizer load holds its Aetheric Mediator claim for its whole span, and only a frame birth takes
+  FRAME_CREATE: a lookup of an existing frame takes no claim and never waits on the plane; the load's restore
+  workers are covered through their LoadGate enrolment, which Aether - owner of both the plane and the gate - asks,
+  not by a cohort in the plane, whose sessions stay per thread; a formation load with no target frame claims `world`
+  EXCLUSIVE, its family's fallback; a recorded frame posture the load cannot apply is reported and the live posture
+  kept, not refused; and a frame birth on another thread during a load longer than the plane's 30 s wait fails with
+  the plane's refusal (Operational Invariants, the plane load claims entry; Failure Modes; the owner's decisions of
+  2026-12-19, GitHub #209, 0.2.8340).
+- Melder is identity-first: a plane claim belongs to the claimant's `Identity`, one actor on one thread, and the same
+  identity on the same thread joins its open session; frame creation keeps Aether's one identity on every thread (a
+  frame has one initiator), so the frame births' shared claims stay recorded, not fixed; nested transactions on the
+  plane are story #382, after this landing (Glossary, the Aetheric Mediator Plane; Failure Modes, the shared
+  frame-birth claims entry; the owner's decisions of 2026-12-19, #209 notes 7875045657, 7875102239 and 7875327240).

@@ -87,14 +87,14 @@ class LoadGate(Cleanable):
           exist, so frames born mid-load inherit coverage unconditionally.
         - Guarding is split by role. The four MUTATING verbs - `acquire`,
           `release`, `enroll_worker`, `withdraw_worker` - all call
-          `check_cleaned()` and refuse on a torn-down gate. The three READ
-          paths - `wait_for_passage`, `is_held`, `describe` - deliberately do
-          not.
+          `check_cleaned()` and refuse on a torn-down gate. The four READ paths -
+          `wait_for_passage`, `is_held`, `admits_calling_thread` and `describe` -
+          deliberately do not.
         - `wait_for_passage` skipping the guard is the load-bearing case: after
           cleanup the gate is terminally OPEN, so a late mediator call must PASS
           rather than raise. Teardown must never turn into a spurious admission
-          failure. `is_held` and `describe` skip it for the milder reason that a
-          probe should stay answerable during teardown.
+          failure. `is_held`, `admits_calling_thread` and `describe` skip it for
+          the milder reason that a probe should stay answerable during teardown.
 
     Lifecycle / Cleanup:
         - "cleanup()" terminally opens the gate and wakes all waiters. Holder

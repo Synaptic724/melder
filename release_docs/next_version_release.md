@@ -286,8 +286,9 @@ they are the commands' door. The source and test maps, their indexes and the sou
 
 The docstrings of the internal `Aether._ensure_frame`, `Aether._create_frame`, the new
 `LoadGate.admits_calling_thread` and the crystallizer's load verbs describe the load's claim and the frame births it
-holds back, and the Aetheric Mediator's notes name the loads that now use it. The source and test maps, their indexes
-and the source graph describe them (GitHub issue #209).
+holds back, and the Aetheric Mediator's notes name the loads that now use it; its `Identity` contract states the
+model the plane rests on: an identity is one actor on one thread. The source and test maps, their indexes and the
+source graph describe them (GitHub issue #209).
 
 The internal-bind guard manifest holds 643 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow` and the rooms' `RiftDevOpsSystem` joined it.

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aether.py",
- "source_sha256": "6d4089cbdb1990a62cc75194bda404a27c89bdd088683b689667bc6018224bcb",
+ "source_sha256": "214f312aafee778aa7477fe72ce217c446799c649867e2dabba80ce6b6390b6d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aether": {
@@ -73,11 +73,11 @@
     "withdraw_load_worker"
    ],
    "shape": {
-    "method_count": 68,
+    "method_count": 70,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2fcd26a38d7e8a50f200497637cc9c7ccd1d7c06d207d2bed2258ae6544817aa",
+   "span_sha256": "248ac204cb0ed394fe3a44f7ea391d795ebc28b3f5e4411272a773392226e37b",
    "role": "Global Melder substrate root.",
    "responsibilities": [
     "owns frames and frame registries",

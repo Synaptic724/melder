@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py",
- "source_sha256": "6e62fb2f938d7f030415a461aebbff499ee7fdf5c6ecccb9ca4028932736c3b0",
+ "source_sha256": "66a3bffca05fc9ee9f9c08a6414420a8640475e9fac035d6c166a6a2a417b59c",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.crystal_loader_system": {
@@ -28,7 +28,7 @@
    "label": "CrystalLoaderSystem",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py",
-   "lineno": 31,
+   "lineno": 38,
    "bases": [
     "Cleanable"
    ],
@@ -41,11 +41,11 @@
     "restore_formation_record"
    ],
    "shape": {
-    "method_count": 6,
+    "method_count": 7,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c8b1797cb8d821f859920592ee35d97f4ec97c85a6ce6994ddfc31e1754f95b5",
+   "span_sha256": "250239000e88117d842ac969b55515ca6bac06f3b2213cccaa2a9c47728e1483",
    "role": "The unfold owner (S4): mediated load verbs + durable last-load state over a borrowed record.",
    "responsibilities": [
     "load_checkpoint / restore_formation_record through the BootMediator admission pipeline",
@@ -85,6 +85,12 @@
   },
   {
    "from": "melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem",
+   "to_label": "Identity",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem",
    "to_label": "TypeError",
    "relation": "creates",
    "confidence": "candidate"
@@ -99,10 +105,16 @@
  "published_aliases": [],
  "imports": {
   "threading": "threading",
+  "contextmanager": "contextlib.contextmanager",
   "Dict": "typing.Dict",
+  "Iterator": "typing.Iterator",
   "Optional": "typing.Optional",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "Identity": "melder.aether.aetheric_mediator.identity.Identity",
+  "FormationLoadTransactionStrategy": "melder.aether.aetheric_mediator.strategies.formation_load_transaction_strategy.FormationLoadTransactionStrategy",
+  "TransactionType": "melder.aether.aetheric_mediator.transaction_type.TransactionType",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
+  "IDBuilder": "melder.utilities.helpers.id_builder.IDBuilder",
   "LoadAdmission": "melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission",
   "Aether": "melder.aether.aether.Aether",
   "PersistenceSystem": "melder.crystallizer.persistence.persistence_system.PersistenceSystem",

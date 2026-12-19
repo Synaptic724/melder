@@ -13,7 +13,7 @@ Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
-BUILT_FOR_VERSION = "0.2.8339"
+BUILT_FOR_VERSION = "0.2.8340"
 NODE_COUNT = 1254
 EDGE_COUNT = 1468
 WHY_COUNT = 1002
@@ -194,7 +194,7 @@ NODES = {
     'melder.aether.aetheric_mediator.claim_table.ClaimTable': ('src/melder/aether/aetheric_mediator/claim_table.py', 'ClaimTable', 'class', 285, False),
     'melder.aether.aetheric_mediator.claim_table._GrantedClaim': ('src/melder/aether/aetheric_mediator/claim_table.py', '_GrantedClaim', 'class', 213, False),
     'melder.aether.aetheric_mediator.identity': ('src/melder/aether/aetheric_mediator/identity.py', 'identity', 'module', 1, False),
-    'melder.aether.aetheric_mediator.identity.Identity': ('src/melder/aether/aetheric_mediator/identity.py', 'Identity', 'class', 18, False),
+    'melder.aether.aetheric_mediator.identity.Identity': ('src/melder/aether/aetheric_mediator/identity.py', 'Identity', 'class', 21, False),
     'melder.aether.aetheric_mediator.information_registry': ('src/melder/aether/aetheric_mediator/information_registry.py', 'information_registry', 'module', 1, False),
     'melder.aether.aetheric_mediator.information_registry.FactRecord': ('src/melder/aether/aetheric_mediator/information_registry.py', 'FactRecord', 'class', 28, False),
     'melder.aether.aetheric_mediator.information_registry.InformationRegistry': ('src/melder/aether/aetheric_mediator/information_registry.py', 'InformationRegistry', 'class', 158, False),
@@ -817,7 +817,7 @@ NODES = {
     'melder.crystallizer.crystal_loader_system.bootstrap_loader': ('src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py', 'bootstrap_loader', 'module', 1, False),
     'melder.crystallizer.crystal_loader_system.bootstrap_loader.CrystallizerBootstrap': ('src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py', 'CrystallizerBootstrap', 'class', 14, False),
     'melder.crystallizer.crystal_loader_system.crystal_loader_system': ('src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py', 'crystal_loader_system', 'module', 1, False),
-    'melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem': ('src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py', 'CrystalLoaderSystem', 'class', 31, False),
+    'melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem': ('src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py', 'CrystalLoaderSystem', 'class', 38, False),
     'melder.crystallizer.crystal_loader_system.graft_runner': ('src/melder/crystallizer/crystal_loader_system/graft_runner.py', 'graft_runner', 'module', 1, False),
     'melder.crystallizer.crystal_loader_system.graft_runner.GraftRunner': ('src/melder/crystallizer/crystal_loader_system/graft_runner.py', 'GraftRunner', 'class', 32, False),
     'melder.crystallizer.crystal_loader_system.load_admission': ('src/melder/crystallizer/crystal_loader_system/load_admission.py', 'load_admission', 'module', 1, False),

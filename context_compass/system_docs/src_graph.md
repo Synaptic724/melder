@@ -228,7 +228,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `6b0e6f3a617745965454659484a01c619e0bef4422043666a56414cbb394bf52`
+- source_sha256: `1a1b7c2a211698c801eca1b542d21cfd6ae50699ec102f6608048577592f772c`
 - nodes: 1
 
 ### Nodes
@@ -317,7 +317,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `52093dddb0ac1ccb8192bb026d0803d1483a7e63b7582a63a61df5024f036719`
+- source_sha256: `a240471d1aec08d87ff7d60f3e732d22aa704c949e348214aad9eccd4f090c4a`
 - nodes: 1
 
 ### Nodes
@@ -396,7 +396,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `44a6822151cf902749eec3987cccc34656c67fd40b3a0a0541128343214d1bae`
+- source_sha256: `294eb7f80abbffbc9be7a22ac7a9cd603cce6dee25c8fcb6335e007ec40e01ac`
 - nodes: 1
 
 ### Nodes
@@ -474,7 +474,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `efeabcfb4b791c24869955526ceb1db364e7bc167067cca68065127377ffe02a`
+- source_sha256: `80e3061b262b253309845c455892658cd78569d1fe847e039ac6998d2b71e30d`
 - nodes: 1
 
 ### Nodes
@@ -491,7 +491,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `e8790602d12916067765022496ad16e4a897c87f6bc1f7db613f8b5c64bdfd28`
+- source_sha256: `4f4085da8bc1d6d51b3ab08fa2b549b15fed0b6a7a2af4bacb5ca39aa485febe`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `0d86b7212f2be9e80113f618efd3983e51eebbae62c8199b84d260b2a2ddc8eb`
+- source_sha256: `017a8dbcd9f85398051924c42b1bdd8b5e122a5867666796837570a10de527d0`
 - nodes: 1
 
 ### Nodes
@@ -528,7 +528,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `1d960e8e74d12ea6ba53d0e808bfe97382542ee143e25cb2f658ccb30ca35352`
+- source_sha256: `3a34a481eb2bf783e594b91f851ec8540d3dd2902d8d4ce1ba671fea68c5eb94`
 - nodes: 1
 
 ### Nodes
@@ -545,7 +545,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `83bff58ba7a4b57040451f0af08c009230ccceece62cf6d9ce85f30016c4b893`
+- source_sha256: `9fb9f30c3fd3156064daaa28acd88e92e2940bd9af09c6a54239b0052f9c5476`
 - nodes: 1
 
 ### Nodes
@@ -562,7 +562,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `521abf23e142dc9f21e1d650594c57d6b64c62f1b4226fb0fcd732510064ea32`
+- source_sha256: `92163dafe1cf8b9a67040d4cd9532609def8acc3d494f82a1275c66b9cb509ea`
 - nodes: 1
 
 ### Nodes
@@ -606,7 +606,7 @@ descriptors and reassemble.
 
 ## src/melder/aether/aether.py
 
-- source_sha256: `6d4089cbdb1990a62cc75194bda404a27c89bdd088683b689667bc6018224bcb`
+- source_sha256: `214f312aafee778aa7477fe72ce217c446799c649867e2dabba80ce6b6390b6d`
 - nodes: 2
 
 ### Nodes
@@ -3728,7 +3728,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_mediator/identity.py
 
-- source_sha256: `a707185ae61684a24e855e786b880cc78f8c4def8f011d77976cdeae1306a7e5`
+- source_sha256: `e7f0070e899ab70c14d7c44cd9e4984794c90b6525cef7af1fd2b2a58f4fe0be`
 - nodes: 2
 
 ### Nodes
@@ -3742,7 +3742,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `Identity` (class)
 
 - id: `melder.aether.aetheric_mediator.identity.Identity`
-- defined at: `src/melder/aether/aetheric_mediator/identity.py:18`
+- defined at: `src/melder/aether/aetheric_mediator/identity.py:21`
 - extends: `Cleanable`
 - role: The immutable identity of one claimant - the pivot the whole plane turns on, since sessions are keyed per identity.
 - responsibilities:
@@ -3833,7 +3833,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_mediator/mediator.py
 
-- source_sha256: `71e1f741c1cb5d53c1313b80616fc5116e300ab11dc41efee97f3dfa502c3106`
+- source_sha256: `a4b417820cc695745dc65a4b7970c61dd331e1e3481ec6e1cd9d8a9a4aaebcb8`
 - nodes: 2
 
 ### Nodes
@@ -4549,7 +4549,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_mediator/transaction_type.py
 
-- source_sha256: `e67117c87ca4c410b5ebb4dee7b0ad0e7ea1793d55efde7f29d89731a51980e5`
+- source_sha256: `a530bff37967f64a74ed58afaab4fa16ad07f69501fa08ab7c95b48684166950`
 - nodes: 2
 
 ### Nodes
@@ -18060,7 +18060,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py
 
-- source_sha256: `6e62fb2f938d7f030415a461aebbff499ee7fdf5c6ecccb9ca4028932736c3b0`
+- source_sha256: `66a3bffca05fc9ee9f9c08a6414420a8640475e9fac035d6c166a6a2a417b59c`
 - nodes: 2
 
 ### Nodes
@@ -18078,7 +18078,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CrystalLoaderSystem` (class)
 
 - id: `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem`
-- defined at: `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:31`
+- defined at: `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:38`
 - extends: `Cleanable`
 - role: The unfold owner (S4): mediated load verbs + durable last-load state over a borrowed record.
 - responsibilities:
@@ -18102,12 +18102,13 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem` -> `melder.crystallizer.persistence.persistence_system.PersistenceSystem`: Chain detachment through detach_profile_chain (public verb).
 - `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem` -> `melder.aether.aether.Aether`: Load verbs wrap plan+execute in acquire_load_authority/release_load_authority spans (borrowed aether; None = ungated unit posture).
 
-### Edge candidates (4, unconfirmed)
+### Edge candidates (5, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem` creates `RLock`
 - `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem` creates `LoadAdmission`
+- `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem` creates `Identity`
 - `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem` creates `TypeError`
 - `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem` creates `PhaseScheduler`
 
@@ -18287,7 +18288,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `1fad2f0a1998a02c5f41ba5fbc9e0c5c77565b43915afe506212276ed194d3d1`
+- source_sha256: `19d5a082fb634ded5884d5c6552fbebad9a336d265bb7cc115704d7e9d6301f0`
 - nodes: 3
 
 ### Nodes
@@ -28662,7 +28663,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/synchronization/load_gate.py
 
-- source_sha256: `ea90bdbf2b6c2d1062dfa240f621442f1bfffdc945195c17963f81076e5222e4`
+- source_sha256: `17e2f00219bb047c99a21ff31137ddf37058a8c82f493271a38324863a21f93d`
 - nodes: 2
 
 ### Nodes
@@ -28691,7 +28692,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - parks foreign new-root transaction starts until release
 - owns_state: `_condition`, `_holder_thread_id`, `_holder_label`
 - phases: `runtime`
-- public methods: `acquire`, `cleanup`, `describe`, `enroll_worker`, `is_held`, `release`, `wait_for_passage`, `withdraw_worker`
+- public methods: `acquire`, `admits_calling_thread`, `cleanup`, `describe`, `enroll_worker`, `is_held`, `release`, `wait_for_passage`, `withdraw_worker`
 
 ### Edges out
 

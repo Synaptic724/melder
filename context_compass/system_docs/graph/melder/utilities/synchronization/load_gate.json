@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/synchronization/load_gate.py",
- "source_sha256": "ea90bdbf2b6c2d1062dfa240f621442f1bfffdc945195c17963f81076e5222e4",
+ "source_sha256": "17e2f00219bb047c99a21ff31137ddf37058a8c82f493271a38324863a21f93d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.synchronization.load_gate": {
@@ -43,6 +43,7 @@
    "markers": [],
    "public_methods": [
     "acquire",
+    "admits_calling_thread",
     "cleanup",
     "describe",
     "enroll_worker",
@@ -52,11 +53,11 @@
     "withdraw_worker"
    ],
    "shape": {
-    "method_count": 8,
+    "method_count": 9,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "38972b6dce6d9b9c29a5072b366965e9b27793ae8f34a4ca0c4eeb841b992170",
+   "span_sha256": "2833738392eb5bf217f839f8c7da8da2e48c4f8dcf49c7b2257110ce12761ba0",
    "role": "Exclusive system-wide load-authority gate (holder-thread passthrough; teach-grade timeout; tombstoned teardown).",
    "responsibilities": [
     "grants one crystallizer load exclusive authority",
