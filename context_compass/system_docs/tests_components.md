@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-20T07:39:29Z
+- Updated: 2026-12-20T08:32:58Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -7045,6 +7045,12 @@ adds two records and remeasures one (304 lines; it read 256). The unit and compo
 the three-tier total are recounted from disk (583 among 586, 206 among 208, 248 and 105, and 983). No test was run
 by this documentation pass. Where to start: the #382 entries of the Aetheric Mediator Lifecycle Unit Cluster and
 the Aether component cluster.
+
+2026-12-20 `test_aether.py` loses three tests (0.2.8342, GitHub #209; patch aether_always_present_fields_2026_12_20):
+the two that set `_aetheric_frames = None` before `_ensure_frame` or inside its lock and expected "Aether frame
+registry is unavailable.", and the one that expected `_detach_cleaned_frame` to no-op on a None registry. No live
+Aether holds a None registry - `__init__` builds it and `cleanup` deletes it last - and the guards those tests
+pinned are gone; the module holds 139 tests (it held 142). No module was added or removed, so no tier count moves.
 
 2026-12-19 a crystallizer load holds the Aetheric Mediator plane and frame births wait for it (0.2.8340, C17 of GitHub
 #209; patch plane_load_claims_2026_12_17): two new files. In the Aether component cluster,

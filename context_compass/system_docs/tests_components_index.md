@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_components.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-20T07:43:39Z |
-| line_count | 7918 |
+| generated_at | 2026-12-20T08:33:09Z |
+| line_count | 7924 |
 | line_ending | lf |
-| content_sha256 | `100f4790c0c04493b7059d49eec5895172dc95df8957b2eb64fd1f2de7873eca` |
+| content_sha256 | `1e07000881cd9869f822e0722c511c3db22247ed6eb094f7a41c545d4f4d83eb` |
 | sections | 82 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -108,4 +108,4 @@ which you did.
 | 6549-6571 | 3 | Diagrams > Mermaid Component Diagram (C3/C2) |
 | 6572-7023 | 2 | Information Sources |
 | 7024-7033 | 2 | Open Questions |
-| 7034-7918 | 2 | Context / Handoff Summary |
+| 7034-7924 | 2 | Context / Handoff Summary |

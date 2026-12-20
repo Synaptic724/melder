@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aether.py",
- "source_sha256": "0ac7bfd39abc2b2f5ac66d78e7190b2291e9c0fca19803b171fb8cb78a412b9d",
+ "source_sha256": "55e071c6eb8ee9978f35293169a22114dc116c75a7b1b39db826f719f53561f7",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aether": {
@@ -77,7 +77,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2775b1a50f062dd23ca29d1a158da56b5b3570f24f181f8a14445aa7e0403bdf",
+   "span_sha256": "2af1484b1bdf6f3e85ada76fd4a434452ec266574dcc6f734136780e19874158",
    "role": "Global Melder substrate root.",
    "responsibilities": [
     "owns frames and frame registries",
@@ -222,6 +222,7 @@
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Any": "typing.Any",
   "ClassVar": "typing.ClassVar",
+  "Iterator": "typing.Iterator",
   "Optional": "typing.Optional",
   "Union": "typing.Union",
   "AetherConfiguration": "melder.aether.aether_configuration.AetherConfiguration",

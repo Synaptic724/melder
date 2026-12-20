@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_graph.md'
 LINE_COUNT = 29098
-CONTENT_SHA256 = '6a8a7aad32f747e8a034bced8df0b452b2da33b46a0532f08ddf434435d4b4e2'
+CONTENT_SHA256 = '34c40c8d205042b9ef0fa08d51626271e5e5bde1b59b8890b0efd78b79dbe65e'
 
 TEXT = """# src_graph
 
@@ -247,7 +247,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `e0751a53bba1f9cb999c08f1bd571ae42fdf402a86127bab029ad32acc43f8b5`
+- source_sha256: `73f3ff42c537392f0906f51b143acaebfba0451ffd60fd2c6b23e37941553a7f`
 - nodes: 1
 
 ### Nodes
@@ -336,7 +336,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `4ea9ef4f4edbdefe415085010b46a830dd8d31d0114a0d216900e6fc7a3f03ab`
+- source_sha256: `b8c497620a93865a6fc2cded11e7c436c828d6725e85436643885001c2be53cd`
 - nodes: 1
 
 ### Nodes
@@ -415,7 +415,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `adb00432b267d1bd4fe3985a79462a03760b507259d8c84b0c5cefcfc52aa149`
+- source_sha256: `1d2e1559a17ce361d56a19e9bab9ac477b50faefba3da95cce86dcba8389714d`
 - nodes: 1
 
 ### Nodes
@@ -493,7 +493,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `f3ace0925a4c1576c80f028122137b00a2ff86e1e0b505bac13d9c7f9dced641`
+- source_sha256: `2559f93c891b5f78be9d9eaee1a7eebf32bbfb6c9c354fe3bde3416d332b88c6`
 - nodes: 1
 
 ### Nodes
@@ -510,7 +510,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `320a21b6c0ab5d494cd7975c4ddaa413deedbed2a82b53c3fab7ac46ee73fa8c`
+- source_sha256: `a5f829f7f5726f8b60147f8458dd9677f6aa351976e03a37b90b5676699ebfa0`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `484efd12d90df2abfcabe8a006f75b42c9e80bc93504dbf66a9235695b4ff900`
+- source_sha256: `7d47980684d4e449ee7eb422c1ffbc8b06a9272e2f9aadce326df50834ba6599`
 - nodes: 1
 
 ### Nodes
@@ -547,7 +547,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `4cde2832e8ecb9e8488ba224020193982fd44d0ebd009dccae760c68a16623b3`
+- source_sha256: `b3e1ab83c03fc38282674a1b3219f9b234a2d019fbbc913f3ce3fb1c71f59a74`
 - nodes: 1
 
 ### Nodes
@@ -564,7 +564,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `8bf72ee9c67b37cc92fb3bd2cf22d4936f94f996207dc0c4282e5cedbee68d89`
+- source_sha256: `c9570c39b8220dc18e6ac2c49af31f73648d61fceae0baf5840d68397e7cf9ea`
 - nodes: 1
 
 ### Nodes
@@ -581,7 +581,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `0698007a14dbca2d20a4f6d18d8c16f408d64cd35f4c5d2d2b7e10bcc9e0e312`
+- source_sha256: `a2e11cbca2fb2d57bb885d7157eb07233f4c91706dd5c8ea996cc78f94843969`
 - nodes: 1
 
 ### Nodes
@@ -625,7 +625,7 @@ descriptors and reassemble.
 
 ## src/melder/aether/aether.py
 
-- source_sha256: `0ac7bfd39abc2b2f5ac66d78e7190b2291e9c0fca19803b171fb8cb78a412b9d`
+- source_sha256: `55e071c6eb8ee9978f35293169a22114dc116c75a7b1b39db826f719f53561f7`
 - nodes: 2
 
 ### Nodes
@@ -3907,7 +3907,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_mediator/nested_transaction_joiner.py
 
-- source_sha256: `6f8b684cd47029e44e392901d078e89c2e6467d9420a028ec25b27feeecf1fab`
+- source_sha256: `d92d7462c9755b78b2040ab9de12f27ec5f028a1568545e80679f59e7da018e5`
 - nodes: 2
 
 ### Nodes
@@ -3921,7 +3921,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `NestedTransactionJoiner` (class)
 
 - id: `melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner`
-- defined at: `src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:19`
+- defined at: `src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:21`
 - extends: `Cleanable`
 - role: Joins one call to an open session on its thread and claims the call's plan into that session's identity, all or nothing and never waiting; Mediator.begin decides which session, this class applies the rules.
 - responsibilities:
@@ -18137,7 +18137,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py
 
-- source_sha256: `c0223b2b5bb20b0eb3caba108cfb589afba3baee993f8e42a586e6f9f9cba88e`
+- source_sha256: `9dee942a1d9cd6cf526ad4fdeaedce8db7e6e06398d5b160e0771c26e1f5ca3e`
 - nodes: 2
 
 ### Nodes
@@ -18365,7 +18365,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `449058a0ad9801fe2bbc43d2d2b801048e6715b4b64dc4f2015d6345b1716ab4`
+- source_sha256: `001d4ebf025d3128cc8bfaa918ec4d760adf80895738bba215c2c46fd383544b`
 - nodes: 3
 
 ### Nodes
@@ -18385,7 +18385,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `RestoreReport` (class)
 
 - id: `melder.crystallizer.crystal_loader_system.restore_engine.RestoreReport`
-- defined at: `src/melder/crystallizer/crystal_loader_system/restore_engine.py:29`
+- defined at: `src/melder/crystallizer/crystal_loader_system/restore_engine.py:30`
 - extends: `Cleanable`
 - role: Detached outcome record for one restore run, built to be judged honestly rather than trusted.
 - responsibilities:
@@ -18400,7 +18400,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `RestoreEngine` (class)
 
 - id: `melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine`
-- defined at: `src/melder/crystallizer/crystal_loader_system/restore_engine.py:436`
+- defined at: `src/melder/crystallizer/crystal_loader_system/restore_engine.py:437`
 - extends: `Cleanable`
 - role: Single-use all-or-nothing world restorer: folds a checkpoint chain and replays it through PUBLIC runtime verbs.
 - responsibilities:

@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 2b16e9e5405df4e96a3b103078106af505739b506cb1694ef8c7ac4332033cfc
+SOURCE FINGERPRINT: d5a1988d8563c47ebb6f93c52377ac0a234e40f967d970641b6a8fada8cfd749
 FILE COUNT: 1267
 
 ================================================================================
@@ -275351,7 +275351,7 @@ END FILE: tests/unit/melder/aether/spellbook/test_conjure_settle_or_inherit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_aether.py
-CONTENT SHA256: 98ef71272146e038960193a17783e781c9c79c402d5c2a01006d4ef633fe1e0f
+CONTENT SHA256: 0c25ca8ee9b9546f3b6122111956892f80b14733cbbb9f616eb8dacae0657016
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 import logging
@@ -275831,20 +275831,6 @@ def test_detach_cleaned_frame_ignores_empty_frame_name() -> None:
 
     assert a._default_frame is before_default
     assert a._aetheric_frames == before_frames
-
-
-def test_detach_cleaned_frame_ignores_missing_registry() -> None:
-    """_detach_cleaned_frame should no-op when the frame registry is unavailable."""
-    a = Aether()
-    # Frames are lazy: materialize the default frame before simulating
-    # the missing registry so the no-op is proven against a real frame.
-    frame = a._ensure_default_frame()
-    a._aetheric_frames = None
-    a._default_frame = frame
-
-    a._detach_cleaned_frame("default", frame)
-
-    assert a._default_frame is frame
 
 
 def test_detach_cleaned_frame_logs_nexus_error_but_removes_frame() -> None:
@@ -276824,36 +276810,6 @@ def test_ensure_default_frame_recovers_if_missing(aether_with_mocks):
     assert recovered is not None
     assert a._default_frame is recovered
     assert a._aetheric_frames["default"] is recovered
-
-
-def test_ensure_frame_raises_when_registry_unavailable_before_lock() -> None:
-    """_ensure_frame should fail clearly when the frame registry is unavailable."""
-    a = Aether()
-    a._aetheric_frames = None
-
-    with pytest.raises(RuntimeError, match="unavailable"):
-        a._ensure_frame("custom")
-
-
-def test_ensure_frame_raises_when_registry_becomes_unavailable_inside_lock() -> None:
-    """_ensure_frame should fail if the registry disappears after the initial check."""
-    a = Aether()
-    original_lock = Aether._lock
-
-    class _LockThatDropsRegistry:
-        def __enter__(self_inner):
-            a._aetheric_frames = None
-            return self_inner
-
-        def __exit__(self_inner, exc_type, exc_value, traceback):
-            return False
-
-    try:
-        Aether._lock = _LockThatDropsRegistry()
-        with pytest.raises(RuntimeError, match="unavailable"):
-            a._ensure_frame("custom")
-    finally:
-        Aether._lock = original_lock
 
 
 def test_ensure_frame_recreates_default_and_updates_default_pointer() -> None:

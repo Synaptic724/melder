@@ -5,15 +5,17 @@ Dependency-free beyond the standard library and this package by design: the plan
 `AethericFrame` exists, so nothing here may import `melder.aether` outside `aetheric_mediator`.
 """
 
-from typing import Any, Mapping, Optional
+from typing import TYPE_CHECKING, Any, Mapping, Optional
 
-from melder.aether.aetheric_mediator.admission_orchestrator import AdmissionOrchestrator
-from melder.aether.aetheric_mediator.claim_table import ClaimTable
-from melder.aether.aetheric_mediator.identity import Identity
-from melder.aether.aetheric_mediator.strategy_builder import StrategyBuilder
-from melder.aether.aetheric_mediator.transaction_session import TransactionSession
-from melder.aether.aetheric_mediator.transaction_type import TransactionType
 from melder.utilities.general_base.cleanable import Cleanable
+
+if TYPE_CHECKING:
+    from melder.aether.aetheric_mediator.admission_orchestrator import AdmissionOrchestrator
+    from melder.aether.aetheric_mediator.claim_table import ClaimTable
+    from melder.aether.aetheric_mediator.identity import Identity
+    from melder.aether.aetheric_mediator.strategy_builder import StrategyBuilder
+    from melder.aether.aetheric_mediator.transaction_session import TransactionSession
+    from melder.aether.aetheric_mediator.transaction_type import TransactionType
 
 
 class NestedTransactionJoiner(Cleanable):

@@ -3,7 +3,7 @@ import time
 from contextlib import contextmanager
 from threading import RLock
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, ClassVar, Optional, Union
+from typing import TYPE_CHECKING, Any, ClassVar, Iterator, Optional, Union
 
 from melder.aether.aether_configuration import AetherConfiguration
 from melder.aether.aether_configuration_builder import AetherConfigurationBuilder
@@ -282,7 +282,7 @@ class Aether(Cleanable):
         Contract:
             - Idempotent.
             - Cleans owned frames before dropping singleton-level references.
-            - Cleans the hosted Nexus singleton and utility system when they exist.
+            - Cleans the hosted Nexus singleton and utility system.
             - Cleans `ReleaseManagedSpell` right after the frames: their root
               stores unregister their pools as they are torn down, so the
               registry is empty when it is retired.
@@ -311,34 +311,28 @@ class Aether(Cleanable):
                 self._cleaned = True
                 # Gate first: cleanup opens it and wakes any parked waiters so
                 # teardown never deadlocks behind threads waiting for passage.
-                if self._load_gate is not None:
-                    self._load_gate.cleanup()
+                self._load_gate.cleanup()
                 # Plane next, and for the same reason the gate goes first:
                 # `ClaimTable.cleanup` wakes every thread parked in
                 # `wait_for_change` before dropping state, so tearing it down
                 # early releases waiters rather than stranding them behind a
                 # world that is already going away.
-                if self._aetheric_mediator is not None:
-                    self._aetheric_mediator.cleanup()
-                if self._aetheric_frames is not None:
-                    self.cleanup_aetheric_frames() # This will clean each individual frame
-                    self._aetheric_frames.clear() # This cleans the ConcurrentDictionary
+                self._aetheric_mediator.cleanup()
+                self.cleanup_aetheric_frames() # This will clean each individual frame
+                self._aetheric_frames.clear() # This empties the frame registry (a plain dict)
                 # The frames' root stores unregistered their pools while they were torn down; nothing can register
                 # one any more, so the release registry is retired here, before the other hosted roots.
                 self._release_managed_spell.cleanup()
                 # The frames' Books released their spell_ids as they were torn down (GitHub #361).
                 self._spell_id_registry.cleanup()
-                if self._crystallizer is not None:
-                    self._crystallizer.cleanup()
+                self._crystallizer.cleanup()
                 self._mutation_research.cleanup()
                 if self._configuration is not None:
                     self._configuration.cleanup()
                 self._configured = False
                 self._activated = False
-                if self._nexus is not None:
-                    self._nexus.cleanup()
-                if self._aether_utility_system is not None:
-                    self._aether_utility_system.cleanup()
+                self._nexus.cleanup()
+                self._aether_utility_system.cleanup()
 
                 del self._aether_utility_system
                 del self._aetheric_frames
@@ -365,9 +359,7 @@ class Aether(Cleanable):
                 Aether._instance = None
                 Aether._initialized = False
 
-        if self._logger is not None:
-            if hasattr(self._logger, 'cleanup'):
-                self._logger.cleanup()
+        self._logger.cleanup()
         del self._logger
 
     @classmethod
@@ -456,6 +448,8 @@ class Aether(Cleanable):
             - Notifies `Nexus` before the registry entry is removed so any
               manager-owned frame state, descriptor cache state, and ACL state
               can be detached consistently.
+            - The Nexus notification is best-effort: a failure is logged and
+              the registry entry is still removed.
 
         Args:
             frame_name:
@@ -470,22 +464,18 @@ class Aether(Cleanable):
             return
 
         with self._lock:
-            if self._aetheric_frames is None:
-                return
-
             registered_frame = self._aetheric_frames.get(frame_name)
             if registered_frame is None or registered_frame is not frame:
                 return
 
-            if self._nexus is not None:
-                try:
-                    self._nexus.check_for_aetheric_frame(frame_name)
-                except Exception as e:
-                    self._logger.error(
-                        f"Error detaching Nexus frame state for '{frame_name}': {e}",
-                        "_detach_cleaned_frame",
-                        exc_info=True,
-                    )
+            try:
+                self._nexus.check_for_aetheric_frame(frame_name)
+            except Exception as e:
+                self._logger.error(
+                    f"Error detaching Nexus frame state for '{frame_name}': {e}",
+                    "_detach_cleaned_frame",
+                    exc_info=True,
+                )
 
             self._aetheric_frames.pop(frame_name, None)
             if self._default_frame is frame:
@@ -510,8 +500,6 @@ class Aether(Cleanable):
         Returns:
             None.
         """
-        if self._aetheric_frames is None:
-            return
         for frame_name, frame in list(self._aetheric_frames.items()):
             try:
                 frame.cleanup()
@@ -1248,9 +1236,9 @@ class Aether(Cleanable):
             AethericFrame: The existing or newly created frame.
 
         Raises:
-            RuntimeError: If the Aether is cleaned or its frame registry is
-                unavailable, or the plane refused the birth after its wait limit
-                (the message names the blocking scope and holder).
+            RuntimeError: If the Aether is cleaned, or the plane refused the
+                birth after its wait limit (the message names the blocking scope
+                and holder).
             ValueError: If the frame name is invalid for frame construction.
 
         Threading:
@@ -1266,9 +1254,6 @@ class Aether(Cleanable):
         if not isinstance(aetheric_frame_name, str):
             raise TypeError("aetheric_frame_name must be a string.")
 
-        if self._aetheric_frames is None:
-            raise RuntimeError("Aether frame registry is unavailable.")
-
         # LOOKUP FIRST, AND WITHOUT A CLAIM. Returning a frame that already
         # exists births nothing, so it takes no plane claim and never waits -
         # not even while a crystallizer load holds `world` EXCLUSIVE (patch
@@ -1277,8 +1262,6 @@ class Aether(Cleanable):
         # lock) and the restore's cluster stage fetch frames this way; until
         # 0.2.8340 each fetch opened a FRAME_CREATE session of its own.
         with self._lock:
-            if self._aetheric_frames is None:
-                raise RuntimeError("Aether frame registry is unavailable.")
             existing = self._existing_frame_locked(aetheric_frame_name)
         if existing is not None:
             return existing
@@ -1340,11 +1323,9 @@ class Aether(Cleanable):
             AethericFrame: The existing or newly created frame.
 
         Raises:
-            RuntimeError: If the frame registry is unavailable.
+            ValueError: If the frame name is empty (`AethericFrame` construction).
         """
         with self._lock:
-            if self._aetheric_frames is None:
-                raise RuntimeError("Aether frame registry is unavailable.")
             # Seal the regime before any frame can exist under it. Frames are
             # lazy, so this is the first moment the process is guaranteed to
             # have one - and the last moment a change is still safe.
@@ -1370,7 +1351,7 @@ class Aether(Cleanable):
         """
         Internal
 
-        Return the registered frame of one name, or None; the caller holds `_lock` and has checked the registry.
+        Return the registered frame of one name, or None; the caller holds `_lock`.
 
         Contract:
             - The one lookup `_ensure_frame`'s claim-free fast path and `_ensure_frame_locked`'s post-admission
@@ -1413,28 +1394,28 @@ class Aether(Cleanable):
               thread that opened it, so the parallel restore driver's workers,
               which birth recorded frames, hold none; the load's `world` claim
               covers them, and a claim of their own would wait on it.
-            - True ALSO when the plane is absent or cleaned. That is deliberate
-              and is the safe direction: frame creation predates the plane in
-              this method's own history, and refusing to create a frame because
-              the admission layer is unavailable would turn a coordination
-              improvement into a hard dependency. Teardown is the concrete case
-              - `Aether.cleanup` cleans the plane before frames, so any frame
-              work during teardown finds a cleaned plane and must still work.
+            - True ALSO when the plane is cleaned: a birth that passed
+              `check_cleaned` just before `Aether.cleanup` began finds the plane
+              cleaned (cleanup cleans it before the frames) and completes
+              without a claim. The plane and the LoadGate themselves are never
+              absent on a live Aether - `__init__` builds both before any frame
+              can exist and `cleanup` deletes them last - so they are read
+              directly (0.2.8342, GitHub #209).
 
         Returns:
             bool: True when no plane transaction should be opened here.
         """
-        mediator = getattr(self, "_aetheric_mediator", None)
-        if mediator is None or mediator.cleaned:
+        mediator = self._aetheric_mediator
+        if mediator.cleaned:
             return True
         if mediator.get_active_session() is not None:
             return False
-        # The gate is constructed before the plane and deleted beside it, so a
-        # live plane implies the gate attribute exists.
-        return self._load_gate is not None and self._load_gate.admits_calling_thread()
+        # The gate, like the plane, lives as long as this Aether: built in
+        # `__init__`, deleted only at the end of `cleanup`.
+        return self._load_gate.admits_calling_thread()
 
     @contextmanager
-    def _frame_creation_transaction(self, aetheric_frame_name: str):
+    def _frame_creation_transaction(self, aetheric_frame_name: str) -> Iterator[None]:
         """
         Internal
 
@@ -1538,9 +1519,9 @@ class Aether(Cleanable):
 
         Raises:
             TypeError: If the frame name is not a string.
-            RuntimeError: If the Aether is cleaned or the frame registry is
-                unavailable, or the plane refused the birth after its wait
-                limit (the message names the blocking scope and holder).
+            RuntimeError: If the Aether is cleaned, or the plane refused the
+                birth after its wait limit (the message names the blocking scope
+                and holder).
             ValueError: If the frame already exists - at once, or after the
                 wait when the load or another creator made it meanwhile.
 
@@ -1558,13 +1539,8 @@ class Aether(Cleanable):
         if not isinstance(aetheric_frame_name, str):
             raise TypeError("aetheric_frame_name must be a string.")
 
-        if self._aetheric_frames is None:
-            raise RuntimeError("Aether frame registry is unavailable.")
-
         # A strict create of a live name is refused at once: it waits on nothing.
         with self._lock:
-            if self._aetheric_frames is None:
-                raise RuntimeError("Aether frame registry is unavailable.")
             if aetheric_frame_name in self._aetheric_frames:
                 raise ValueError(
                     f"AethericFrame '{aetheric_frame_name}' already exists."
@@ -1600,12 +1576,9 @@ class Aether(Cleanable):
             AethericFrame: Newly created frame.
 
         Raises:
-            RuntimeError: If the frame registry is unavailable.
             ValueError: If the frame already exists.
         """
         with self._lock:
-            if self._aetheric_frames is None:
-                raise RuntimeError("Aether frame registry is unavailable.")
             if aetheric_frame_name in self._aetheric_frames:
                 raise ValueError(
                     f"AethericFrame '{aetheric_frame_name}' already exists."
@@ -1674,19 +1647,13 @@ class Aether(Cleanable):
             None.
         """
         self.check_cleaned()
-        if self._load_gate is None:
-            raise RuntimeError("Aether LoadGate is unavailable.")
         self._load_gate.acquire(label)
         try:
             deadline = time.monotonic() + drain_timeout
             while True:
                 active = 0
                 with self._lock:
-                    frames = (
-                        list(self._aetheric_frames.values())
-                        if self._aetheric_frames is not None
-                        else []
-                    )
+                    frames = list(self._aetheric_frames.values())
                 for frame in frames:
                     # transaction_mediator is an accessor METHOD on the
                     # CCM (not a property) - it must be called.
@@ -1730,8 +1697,6 @@ class Aether(Cleanable):
         Returns:
             None.
         """
-        if self._load_gate is None:
-            raise RuntimeError("Aether LoadGate is unavailable.")
         self._load_gate.release()
 
     def enroll_load_worker(self, thread_ident: int) -> None:
@@ -1758,16 +1723,14 @@ class Aether(Cleanable):
 
         Raises:
             RuntimeError:
-                If the LoadGate is unavailable or cleaned, no load span is
-                active, or the caller is not the span holder.
+                If the LoadGate is cleaned, no load span is active, or the
+                caller is not the span holder.
             ValueError:
                 If thread_ident is not a positive int.
 
         Returns:
             None.
         """
-        if self._load_gate is None:
-            raise RuntimeError("Aether LoadGate is unavailable.")
         self._load_gate.enroll_worker(thread_ident)
 
     def withdraw_load_worker(self, thread_ident: int) -> None:
@@ -1792,16 +1755,14 @@ class Aether(Cleanable):
 
         Raises:
             RuntimeError:
-                If the LoadGate is unavailable or cleaned, no load span is
-                active, or the caller is not the span holder.
+                If the LoadGate is cleaned, no load span is active, or the
+                caller is not the span holder.
             ValueError:
                 If thread_ident is not a positive int.
 
         Returns:
             None.
         """
-        if self._load_gate is None:
-            raise RuntimeError("Aether LoadGate is unavailable.")
         self._load_gate.withdraw_worker(thread_ident)
 
 

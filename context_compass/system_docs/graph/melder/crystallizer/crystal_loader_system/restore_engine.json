@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
- "source_sha256": "449058a0ad9801fe2bbc43d2d2b801048e6715b4b64dc4f2015d6345b1716ab4",
+ "source_sha256": "001d4ebf025d3128cc8bfaa918ec4d760adf80895738bba215c2c46fd383544b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.restore_engine": {
@@ -29,7 +29,7 @@
    "label": "RestoreReport",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
-   "lineno": 29,
+   "lineno": 30,
    "bases": [
     "Cleanable"
    ],
@@ -84,7 +84,7 @@
    "label": "RestoreEngine",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
-   "lineno": 436,
+   "lineno": 437,
    "bases": [
     "Cleanable"
    ],
@@ -98,7 +98,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "73f7726055934bdbbdc807fcbdce73a670271f0281092893fddec02222c28a1f",
+   "span_sha256": "3f5b151f2a2677e137efedb88f1fcb7069f25c204e278a0712a00ba23f88f7d3",
    "role": "Single-use all-or-nothing world restorer: folds a checkpoint chain and replays it through PUBLIC runtime verbs.",
    "responsibilities": [
     "fold: oldest-first later-wins with tombstones and custody routing; journal-without-payload is an honesty shortfall",
@@ -259,6 +259,7 @@
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
   "PhaseExecutionError": "melder.utilities.custom_exceptions.phase_execution_error.PhaseExecutionError",
   "PhaseTimeoutError": "melder.utilities.custom_exceptions.phase_timeout_error.PhaseTimeoutError",
+  "AethericFrameConfiguration": "melder.aether.aetheric_frame.aetheric_frame_configuration.AethericFrameConfiguration",
   "Conduit": "melder.aether.conduit.conduit.Conduit",
   "Spell": "melder.aether.spellbook.spell.Spell",
   "Spellbook": "melder.aether.spellbook.spellbook.Spellbook",
@@ -270,7 +271,6 @@
   "MutationResearchConfiguration": "melder.mutation_research.mutation_configuration.MutationResearchConfiguration",
   "NexusConfiguration": "melder.nexus.configuration.nexus_configuration.NexusConfiguration",
   "Nexus": "melder.nexus.nexus.Nexus",
-  "AethericFrameConfiguration": "melder.aether.aetheric_frame.aetheric_frame_configuration.AethericFrameConfiguration",
   "SpellbookConfiguration": "melder.aether.spellbook.configuration.spellbook_configuration.SpellbookConfiguration",
   "SyntheticModule": "melder.crystallizer.synthetic_module.SyntheticModule",
   "rebuild_absent_user_modules": "melder.crystallizer.crystal_loader_system.user_world_rebuild.rebuild_absent_user_modules",

@@ -18,6 +18,7 @@ from melder.utilities.custom_exceptions.phase_timeout_error import (
 )
 
 if TYPE_CHECKING:
+    from melder.aether.aetheric_frame.aetheric_frame_configuration import AethericFrameConfiguration
     from melder.aether.conduit.conduit import Conduit
     from melder.aether.spellbook.spell import Spell
     from melder.aether.spellbook.spellbook import Spellbook
@@ -1903,7 +1904,7 @@ class RestoreEngine(Cleanable):
     def _posture_frame(
             self,
             frame_name: str,
-            posture: Any,
+            posture: AethericFrameConfiguration,
     ) -> None:
         """
         Bind one built posture object onto the live frame (then freeze).
@@ -1932,8 +1933,8 @@ class RestoreEngine(Cleanable):
             frame_name:
                 Canonical frame name (twin anchor + live frame key).
             posture:
-                The built, unfrozen AethericFrameConfiguration to bind
-                (typed Any: the engine lazy-imports runtime surfaces).
+                The built, unfrozen AethericFrameConfiguration to bind; its
+                type is a TYPE_CHECKING import, the runtime import stays lazy.
 
         Returns:
             None.

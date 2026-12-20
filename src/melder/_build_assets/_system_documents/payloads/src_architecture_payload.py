@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7094
-CONTENT_SHA256 = '0599e62c0b06c684c34de2b136ac626bdc32d4763457c7c4ea4e2bb2e5b5f88e'
+LINE_COUNT = 7119
+CONTENT_SHA256 = '51220f3904ca3e1be51372d2df77eecbddb9038e57841865a4676daed67b9af4'
 
 TEXT = """# Src Architecture (C4)
 
@@ -79,7 +79,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-20T07:39:29Z
+- Updated: 2026-12-20T08:32:58Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -292,7 +292,7 @@ Each item must include:
   EVIDENCE:
   - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368
     (`CrystalLoaderSystem._held_plane_claim`)
-  - src/melder/aether/aether.py:1221-1318 (`Aether._ensure_frame`) and :1500-1582 (`Aether._create_frame`)
+  - src/melder/aether/aether.py:1209-1301 (`Aether._ensure_frame`) and :1481-1558 (`Aether._create_frame`)
   - `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
   - src/melder/aether/conduit/conduit.py:6108-6350 (`Conduit.notch_spell`) and :7041-7069
     (`Conduit._undo_borrower_fan_out`), the only paths to the park (`Spellbook._inactivate_contract_spell`, through
@@ -829,6 +829,10 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
      process-wide `SpellIdRegistry` (0.2.8327), which every frame borrows
      under process-wide unique spell ids; under per-frame ones each frame
      builds its own when it is born.
+     Every root lives as long as the Aether: a failed construction raises
+     and discards the instance, and `cleanup` deletes them last, so Aether
+     reads them - with its frame registry and logger - unguarded: no
+     `getattr`, `hasattr` or `None` test (0.2.8342, GitHub #209).
      EVIDENCE: src/melder/aether/aether.py:191-271
    - Starts with a null `SafeLogger` wrapper and no attached raw logger.
    - Requires a later explicit `attach_logger(...)` call to attach a real
@@ -3446,7 +3450,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `_ensure_frame_locked` re-checks the name after admission. `Aether._create_frame`, Nexus's door, refuses a live
   name at once (ValueError), then takes FRAME_CREATE the same way and runs `_create_frame_locked`, which re-checks.
   Neither door opens a claim on a thread that
-  `_frame_creation_is_already_admitted` covers: with the plane absent or cleaned, or - since 0.2.8340 - on a thread
+  `_frame_creation_is_already_admitted` covers: with the plane cleaned, or - since 0.2.8340 - on a thread
   the active load admits and that holds no plane session, a restore worker it enrolled
   (`LoadGate.admits_calling_thread()`, which reads the holder and the cohort under the gate's lock and never
   waits). At 0.2.8340 a thread with a plane session already open - the loading thread, which also holds the gate -
@@ -3471,12 +3475,12 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368
     (`CrystalLoaderSystem._held_plane_claim`), :370-439 (`load_checkpoint`), :441-530 (`restore_formation_record`),
     :150-159 and :199-204 (the owned identity's construction and cleanup)
-  - src/melder/aether/aether.py:1221-1318 (`Aether._ensure_frame`)
-  - src/melder/aether/aether.py:1366-1394 (`Aether._existing_frame_locked`)
-  - src/melder/aether/aether.py:1396-1434 (`Aether._frame_creation_is_already_admitted`)
-  - src/melder/aether/aether.py:1436-1498 (`Aether._frame_creation_transaction`: Aether's identity, built per birth,
+  - src/melder/aether/aether.py:1209-1301 (`Aether._ensure_frame`)
+  - src/melder/aether/aether.py:1347-1375 (`Aether._existing_frame_locked`)
+  - src/melder/aether/aether.py:1377-1415 (`Aether._frame_creation_is_already_admitted`)
+  - src/melder/aether/aether.py:1417-1479 (`Aether._frame_creation_transaction`: Aether's identity, built per birth,
     and the nested `begin`)
-  - src/melder/aether/aether.py:1500-1623 (`Aether._create_frame` and `Aether._create_frame_locked`)
+  - src/melder/aether/aether.py:1481-1596 (`Aether._create_frame` and `Aether._create_frame_locked`)
   - src/melder/utilities/synchronization/load_gate.py:485-518 (`LoadGate.admits_calling_thread`)
   - src/melder/aether/aetheric_mediator/strategies/checkpoint_load_transaction_strategy.py:95-120,
     src/melder/aether/aetheric_mediator/strategies/formation_load_transaction_strategy.py:103-139 and
@@ -3485,9 +3489,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
     since 0.2.8341, the bounded admission), :643-809 (`commit` and `fail` release the claims on every path),
     :847-886 (`get_active_session`, the calling thread's sessions only; `has_any_active_session` until 0.2.8341)
     and :127 (`max_wait_seconds`, 30.0, the default src/melder/aether/aether.py:237 constructs the plane with)
-  - src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:114-166 (`NestedTransactionJoiner.join`) and
+  - src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:116-168 (`NestedTransactionJoiner.join`) and
     src/melder/aether/aetheric_mediator/claim_table.py:426-485 (`ClaimTable.try_extend`)
-  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:1019-1112 (`RestoreEngine._level_factory`: the
+  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:1020-1113 (`RestoreEngine._level_factory`: the
     parallel driver's frame units run on the pool's workers)
   - `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py` and
     `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
@@ -3520,7 +3524,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE:
   - src/melder/aether/aetheric_mediator/mediator.py:462-533 (`Mediator.begin`), :697-702 (`commit` refuses a depth
     above 0) and :847-886 (`get_active_session`)
-  - src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:19-166 (`NestedTransactionJoiner`)
+  - src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:21-168 (`NestedTransactionJoiner`)
   - src/melder/aether/aetheric_mediator/transaction_session.py:644-701 (`join`, `leave`)
   - src/melder/aether/aetheric_mediator/admission_orchestrator.py:227-272 (`extend`) and
     src/melder/aether/aetheric_mediator/claim_table.py:426-485 (`try_extend`)
@@ -3991,7 +3995,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   which `_ensure_frame` took, and whether that mattered during a checkpoint load was UNKNOWN until it was probed on
   0.2.8339 - it did (the next entry); since 0.2.8340 its birth takes one, and its check, seal and insert run in
   `_create_frame_locked` (the plane load claims entries below).
-  EVIDENCE: src/melder/aether/aether.py:1500-1623 (`Aether._create_frame` and `Aether._create_frame_locked`),
+  EVIDENCE: src/melder/aether/aether.py:1481-1596 (`Aether._create_frame` and `Aether._create_frame_locked`),
   `Aether._ensure_frame_locked`, `Aether._collapse_configuration_on_first_frame`,
   `src/melder/nexus/nexus_frame_manager.py:NexusFrameManager._create_configuration`,
   `src/melder/aether/aetheric_frame/aetheric_frame.py:AethericFrame.__init__` and
@@ -4017,9 +4021,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE:
   - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368
     (`CrystalLoaderSystem._held_plane_claim`)
-  - src/melder/aether/aether.py:1221-1318 (`Aether._ensure_frame`) and :1500-1582 (`Aether._create_frame`)
-  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:791-838 and :950-1017 (both drivers run
-    `aether_configuration` first) and :1402-1489 (`RestoreEngine._replay_aether_configuration`, the refusal)
+  - src/melder/aether/aether.py:1209-1301 (`Aether._ensure_frame`) and :1481-1558 (`Aether._create_frame`)
+  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:792-839 and :951-1018 (both drivers run
+    `aether_configuration` first) and :1403-1490 (`RestoreEngine._replay_aether_configuration`, the refusal)
   - src/melder/aether/aetheric_frame/aetheric_frame.py:830-846 (a frozen conflicting posture kept and logged)
   - `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
     (`test_a_per_frame_record_loads_complete_although_another_thread_births_a_frame_during_it`,
@@ -4031,8 +4035,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   before the bind, which keeps the live posture and cleans the attempted one; the load still completes, as the Aether
   stage reports a configured root whose recorded payload it skipped
   (`live_aether_already_configured_recorded_payload_skipped`).
-  EVIDENCE: src/melder/crystallizer/crystal_loader_system/restore_engine.py:1903-1957 (`RestoreEngine._posture_frame`)
-  and :1402-1489 (`RestoreEngine._replay_aether_configuration`),
+  EVIDENCE: src/melder/crystallizer/crystal_loader_system/restore_engine.py:1904-1958 (`RestoreEngine._posture_frame`)
+  and :1403-1490 (`RestoreEngine._replay_aether_configuration`),
   src/melder/aether/aetheric_frame/aetheric_frame.py:830-846 (`AethericFrame.bind_frame_configuration`'s conflicting
   branch) and `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
   (`test_a_recorded_frame_posture_the_load_cannot_apply_is_reported`).
@@ -4058,13 +4062,13 @@ each entry in `src_components.md`; this list is the set that crosses components.
   ("nested FRAME_CREATE by aether:<id> (aether:frame_create) inside request <id> was refused: refused
   [scope_contended]: frame:<name> held x by <holder> (requested x)") and creates nothing.
   EVIDENCE:
-  - src/melder/aether/aether.py:1436-1498 (`Aether._frame_creation_transaction`) and :1500-1623 (`_create_frame`,
+  - src/melder/aether/aether.py:1417-1479 (`Aether._frame_creation_transaction`) and :1481-1596 (`_create_frame`,
     `_create_frame_locked`: the check before the claim and the re-check after it)
   - src/melder/aether/aetheric_mediator/mediator.py:462-641 (`Mediator.begin`: the refusal message) and :1055-1132
     (`Mediator._admit_with_wait`: the timeout verdict),
     src/melder/aether/aetheric_mediator/admission_result.py:324-340 (`AdmissionResult.describe`) and
     src/melder/aether/aetheric_mediator/claim_table.py:189-210 (`ClaimBlock.describe`)
-  - src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:142-166 (the nested refusal, since 0.2.8341)
+  - src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:144-168 (the nested refusal, since 0.2.8341)
     and src/melder/aether/aetheric_mediator/claim_table.py:464-485 (`ClaimTable.try_extend`'s blocks)
   - src/melder/utilities/synchronization/load_gate.py:222-266 (`LoadGate.acquire`: the nested load's refusal)
   - src/melder/nexus/nexus_frame_manager.py:278-361 (`NexusFrameManager._create_configuration`, Nexus's three
@@ -4092,7 +4096,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   its scope; a birth it nests under a plane session - a load's own thread - claims under that session's identity
   instead, so the race concerns root births only.
   EVIDENCE:
-  - src/melder/aether/aether.py:1436-1498 (`Aether._frame_creation_transaction`)
+  - src/melder/aether/aether.py:1417-1479 (`Aether._frame_creation_transaction`)
   - src/melder/aether/aetheric_mediator/identity.py:31-52 (the contract) and :292-336 (`__eq__`, `__hash__`)
   - src/melder/aether/aetheric_mediator/claim_table.py:711-748 (`ClaimTable._collect_blocks`) and :573-607
     (`ClaimTable.release_holder`)
@@ -4101,7 +4105,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   refused, its `begin` raising after the plane's wait, left its frame-creation `Identity` uncleaned, because
   `Aether._frame_creation_transaction` called `begin` before the `try` whose `finally` cleans it (since 2026-08-03).
   `begin` now runs inside that `try`, so the identity is cleaned on every path.
-  EVIDENCE: src/melder/aether/aether.py:1474-1498 (`Aether._frame_creation_transaction`) and
+  EVIDENCE: src/melder/aether/aether.py:1455-1479 (`Aether._frame_creation_transaction`) and
   `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py`
   (`test_a_refused_birth_still_cleans_its_frame_creation_identity`).
 - A nested call on the Aetheric Mediator plane is refused at once, never waiting (0.2.8341, GitHub #382): a joined
@@ -4116,7 +4120,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   depth changes.
   EVIDENCE:
   - src/melder/aether/aetheric_mediator/mediator.py:510-515 (`begin`'s Raises), :517-533 and :974-976
-  - src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:142-166
+  - src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:144-168
   - src/melder/aether/aetheric_mediator/transaction_session.py:660-677
   - src/melder/aether/aetheric_mediator/claim_table.py:464-485 and :189-210 (`ClaimBlock.describe`)
   - `tests/unit/melder/aether/aetheric_mediator/test_claim_table_extend_unit.py` and
@@ -5475,11 +5479,12 @@ Aether and frames:
 
 - path: `src/melder/aether/aether.py`
   start_line: 1
-  end_line: 3109
-  loc: 3109
-  verified_at: 2026-12-19T23:39:29Z
+  end_line: 3070
+  loc: 3070
+  verified_at: 2026-12-20T08:32:58Z
   note: global singleton, frame registry and the noncreating frame lookups (0.2.8208); the two frame doors' plane
-    claims, births only (0.2.8340), a birth inside a plane session nested under it (0.2.8341; it read 3087).
+    claims, births only (0.2.8340), a birth inside a plane session nested under it (0.2.8341); its always-present
+    fields read with no guard (0.2.8342; it read 3109).
 - path: `src/melder/aether/aether_utility_system.py`
   start_line: 1
   end_line: 495
@@ -5509,10 +5514,11 @@ Aether and frames:
     0.2.8214), journal and checkpoint capture.
 - path: `src/melder/crystallizer/crystal_loader_system/restore_engine.py`
   start_line: 1
-  end_line: 3194
-  loc: 3194
-  verified_at: 2026-12-19T22:08:40Z
-  note: staged restore driver; reports a recorded frame posture it did not apply (0.2.8340).
+  end_line: 3195
+  loc: 3195
+  verified_at: 2026-12-20T08:32:58Z
+  note: staged restore driver; reports a recorded frame posture it did not apply (0.2.8340); `_posture_frame` types
+    its posture (0.2.8342; it read 3194).
 - path: `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py`
   start_line: 1
   end_line: 548
@@ -5633,11 +5639,11 @@ FORMATION_LOAD LIVE; nesting since 0.2.8341; held by Aether):
     nests a call under an open session and `get_active_session` replaces `has_any_active_session` (it read 1223).
 - path: `src/melder/aether/aetheric_mediator/nested_transaction_joiner.py`
   start_line: 1
-  end_line: 166
-  loc: 166
-  verified_at: 2026-12-20T07:39:29Z
+  end_line: 168
+  loc: 168
+  verified_at: 2026-12-20T08:32:58Z
   note: `NestedTransactionJoiner`, the plane's nesting rules: a joined call's plan claimed into its session, never
-    waiting (new at 0.2.8341, GitHub #382; remeasured after its extension-raises depth restore, it read 157).
+    waiting (new at 0.2.8341, GitHub #382; its typing-only imports under TYPE_CHECKING at 0.2.8342, it read 166).
 - path: `src/melder/aether/aetheric_mediator/claim_table.py`
   start_line: 1
   end_line: 775
@@ -6926,7 +6932,7 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/utilities/ai_native_support_tools/protocol_crafter.py`
 
 ## Context / Handoff Summary
-This document states Melder's architecture as of 0.2.8341. Its change history was removed on 2026-12-11 (GitHub
+This document states Melder's architecture as of 0.2.8342. Its change history was removed on 2026-12-11 (GitHub
 #368): the per-change handoff log, the fixed-defect and breaking-change accounts, superseded and corrected notes and
 the "until 0.2.xxxx" narratives. Git keeps them - commit a8a33d17a holds this document before that trim, and commit
 9f240166f before the trim of 2026-10-24 - and the release notes under `release_docs/` record each release's changes.
@@ -6938,9 +6944,10 @@ those into the four files C10 of #209 changed, on 0.2.8331's, those into the two
 those into the two C13 and C14 of #209 changed, on 0.2.8336's, those into the two C4 and C7 of #209 changed, on
 0.2.8337's, those into the twelve source files GitHub #380 changed (the DevOps room commands), on 0.2.8338's,
 those into the six source files 0.2.8339 changed (GitHub #380, the capability room's DevOps commands), on 0.2.8339's,
-those into the seven source files 0.2.8340 changed (GitHub #209, the loads' plane claims), on 0.2.8340's, and those
-into the four source files 0.2.8341 changed (GitHub #382, nesting on the plane), on 0.2.8341's (the inline
-"remeasured" notes keep the date each citation was last measured by hand).
+those into the seven source files 0.2.8340 changed (GitHub #209, the loads' plane claims), on 0.2.8340's, those
+into the four source files 0.2.8341 changed (GitHub #382, nesting on the plane), on 0.2.8341's, and those into the
+three source files whose lines 0.2.8342 moved (GitHub #209, Aether's always-present fields), on 0.2.8342's (the
+inline "remeasured" notes keep the date each citation was last measured by hand).
 
 0.2.8338 (GitHub #380, 2026-12-17; patch devops_room_commands_2026_12_17) moved the agent's side of incidents from
 Conduit into the Nexus rooms: `devops_list_incidents` (capability and codegen rooms) and `devops_validate_pending`
@@ -7014,6 +7021,20 @@ births that wait and the nested load, the shared frame-birth claims, and three n
 cleanup fixed, a nested call refused at once, and the C13 and races-fixed entries' citations), the V3 Horizon
 decision on the LoadGate, the C1 Code Map, which gains `nested_transaction_joiner.py` and remeasures the four files
 0.2.8341 changed, Information Sources and Diagrams > Frame Lookups.
+
+0.2.8342 (GitHub #209, 2026-12-20; patch aether_always_present_fields_2026_12_20; the owner's direction of that
+day) made Aether read the objects it builds in `__init__` - the plane, the LoadGate, the frame registry, the
+Crystallizer, Nexus, the utility system and its logger - directly: every `getattr`, `hasattr` and `None` guard on
+them went, with the two RuntimeErrors only those guards raised ("Aether frame registry is unavailable.", "Aether
+LoadGate is unavailable."). None of them can be missing on a live Aether: `__init__` builds them all or raises and
+discards the instance, and `cleanup` deletes them last. `_frame_creation_is_already_admitted` keeps its
+cleaned-plane answer for a birth racing teardown. The same landing held the Python of 0.2.8340 and 0.2.8341 to the
+synaptic code rules: `NestedTransactionJoiner`'s typing-only imports moved under `TYPE_CHECKING`,
+`RestoreEngine._posture_frame` types its posture, `CrystalLoaderSystem`'s Aether annotations are unquoted, and
+`_frame_creation_transaction` is annotated. Nothing reachable changed. The Boot and Configuration Sequence (step 1)
+states the invariant, the plane load claims invariant no longer names an absent plane, the citations into
+`aether.py`, `restore_engine.py` and `nested_transaction_joiner.py` follow 0.2.8342's lines, and the C1 Code Map
+remeasures them.
 
 Still unknown: see Unknowns. Known, not fixed: see Failure Modes - a parked grant in a contract listing, Rift and
 room concurrency (GitHub #274, #284 and #285), and since 0.2.8340 the frame births' shared plane claims (GitHub #209
@@ -7111,4 +7132,8 @@ DECISIONS IN FORCE; the section named carries each one:
   the frame-creation identity stays as it is, and a birth on a thread inside a plane session nests under it
   (Operational Invariants, the plane nesting entry; the owner's direction of 2026-12-19, #382 notes 7875737514 and
   7875819966, GitHub #382, 0.2.8341).
+- Aether reads the objects it builds in `__init__` - the plane, the LoadGate, the frame registry, the Crystallizer,
+  Nexus, the utility system and its logger - directly, with no `getattr`, `hasattr` or `None` guard: a live Aether
+  always holds them (Boot and Configuration Sequence, step 1; the owner's direction of 2026-12-20, #209 note
+  7883332007, 0.2.8342).
 """

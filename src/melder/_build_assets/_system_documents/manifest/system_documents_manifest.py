@@ -19,8 +19,8 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8341"
-SOURCE_SHA256 = "980c1bf76c078caf16fa2149d55b718b5e6ac91241fa7f408c3a1343977db966"
+BUILT_FOR_VERSION = "0.2.8342"
+SOURCE_SHA256 = "0e2884b57a741856c4c2d7407e1537fc78e0f302c02c375d5d32c009485b505b"
 DOCUMENT_COUNT = 4
 
 READ_ORDER = (
@@ -40,8 +40,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_architecture.md',
         'payload_module': 'src_architecture_payload',
-        'line_count': 7094,
-        'content_sha256': '0599e62c0b06c684c34de2b136ac626bdc32d4763457c7c4ea4e2bb2e5b5f88e',
+        'line_count': 7119,
+        'content_sha256': '51220f3904ca3e1be51372d2df77eecbddb9038e57841865a4676daed67b9af4',
     },
     '__components__': {
         'name': '__components__',
@@ -52,8 +52,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_components.md',
         'payload_module': 'src_components_payload',
-        'line_count': 16028,
-        'content_sha256': 'bba5df687b1c839a637edfaf4920e4e090fda14a57de79dfb90182058b23aa9c',
+        'line_count': 16038,
+        'content_sha256': '02eceefcc37ad0695c9cf8a3c7f825b7e8754529a464eadbc1ccf00639b4af3f',
     },
     '__graph_network__': {
         'name': '__graph_network__',
@@ -65,7 +65,7 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 29098,
-        'content_sha256': '6a8a7aad32f747e8a034bced8df0b452b2da33b46a0532f08ddf434435d4b4e2',
+        'content_sha256': '34c40c8d205042b9ef0fa08d51626271e5e5bde1b59b8890b0efd78b79dbe65e',
     },
     '__graph_details__': {
         'name': '__graph_details__',
@@ -77,6 +77,6 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 29098,
-        'content_sha256': '6a8a7aad32f747e8a034bced8df0b452b2da33b46a0532f08ddf434435d4b4e2',
+        'content_sha256': '34c40c8d205042b9ef0fa08d51626271e5e5bde1b59b8890b0efd78b79dbe65e',
     },
 }

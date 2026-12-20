@@ -13,7 +13,7 @@ Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
-BUILT_FOR_VERSION = "0.2.8341"
+BUILT_FOR_VERSION = "0.2.8342"
 NODE_COUNT = 1256
 EDGE_COUNT = 1473
 WHY_COUNT = 1006
@@ -201,7 +201,7 @@ NODES = {
     'melder.aether.aetheric_mediator.mediator': ('src/melder/aether/aetheric_mediator/mediator.py', 'mediator', 'module', 1, False),
     'melder.aether.aetheric_mediator.mediator.Mediator': ('src/melder/aether/aetheric_mediator/mediator.py', 'Mediator', 'class', 47, False),
     'melder.aether.aetheric_mediator.nested_transaction_joiner': ('src/melder/aether/aetheric_mediator/nested_transaction_joiner.py', 'nested_transaction_joiner', 'module', 1, False),
-    'melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner': ('src/melder/aether/aetheric_mediator/nested_transaction_joiner.py', 'NestedTransactionJoiner', 'class', 19, False),
+    'melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner': ('src/melder/aether/aetheric_mediator/nested_transaction_joiner.py', 'NestedTransactionJoiner', 'class', 21, False),
     'melder.aether.aetheric_mediator.participation': ('src/melder/aether/aetheric_mediator/participation.py', 'participation', 'module', 1, False),
     'melder.aether.aetheric_mediator.participation.ParticipationConditions': ('src/melder/aether/aetheric_mediator/participation.py', 'ParticipationConditions', 'class', 161, False),
     'melder.aether.aetheric_mediator.participation.ParticipationState': ('src/melder/aether/aetheric_mediator/participation.py', 'ParticipationState', 'enum', 29, False),
@@ -827,8 +827,8 @@ NODES = {
     'melder.crystallizer.crystal_loader_system.load_plan': ('src/melder/crystallizer/crystal_loader_system/load_plan.py', 'load_plan', 'module', 1, False),
     'melder.crystallizer.crystal_loader_system.load_plan.LoadPlan': ('src/melder/crystallizer/crystal_loader_system/load_plan.py', 'LoadPlan', 'class', 17, False),
     'melder.crystallizer.crystal_loader_system.restore_engine': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'restore_engine', 'module', 1, False),
-    'melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'RestoreEngine', 'class', 436, False),
-    'melder.crystallizer.crystal_loader_system.restore_engine.RestoreReport': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'RestoreReport', 'class', 29, False),
+    'melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'RestoreEngine', 'class', 437, False),
+    'melder.crystallizer.crystal_loader_system.restore_engine.RestoreReport': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'RestoreReport', 'class', 30, False),
     'melder.crystallizer.crystal_loader_system.user_world_rebuild': ('src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py', 'user_world_rebuild', 'module', 1, False),
     'melder.crystallizer.crystallizer': ('src/melder/crystallizer/crystallizer.py', 'crystallizer', 'module', 1, False),
     'melder.crystallizer.crystallizer.Crystallizer': ('src/melder/crystallizer/crystallizer.py', 'Crystallizer', 'class', 44, False),

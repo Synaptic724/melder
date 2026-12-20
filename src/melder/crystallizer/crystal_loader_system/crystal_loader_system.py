@@ -103,7 +103,7 @@ class CrystalLoaderSystem(Cleanable):
     def __init__(
             self,
             persistence_system: PersistenceSystem,
-            aether: Optional["Aether"] = None,
+            aether: Optional[Aether] = None,
     ) -> None:
         """
         Initialize the loader over one borrowed record.
@@ -134,7 +134,7 @@ class CrystalLoaderSystem(Cleanable):
             raise TypeError("persistence_system cannot be None.")
         self._lock: threading.RLock = threading.RLock()
         self._persistence_system: PersistenceSystem = persistence_system
-        self._aether: Optional["Aether"] = aether
+        self._aether: Optional[Aether] = aether
         self._load_admission: LoadAdmission = LoadAdmission(
             persistence_system, aether=aether
         )

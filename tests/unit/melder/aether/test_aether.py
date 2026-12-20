@@ -477,20 +477,6 @@ def test_detach_cleaned_frame_ignores_empty_frame_name() -> None:
     assert a._aetheric_frames == before_frames
 
 
-def test_detach_cleaned_frame_ignores_missing_registry() -> None:
-    """_detach_cleaned_frame should no-op when the frame registry is unavailable."""
-    a = Aether()
-    # Frames are lazy: materialize the default frame before simulating
-    # the missing registry so the no-op is proven against a real frame.
-    frame = a._ensure_default_frame()
-    a._aetheric_frames = None
-    a._default_frame = frame
-
-    a._detach_cleaned_frame("default", frame)
-
-    assert a._default_frame is frame
-
-
 def test_detach_cleaned_frame_logs_nexus_error_but_removes_frame() -> None:
     """_detach_cleaned_frame should tolerate Nexus record cleanup failures."""
     a = Aether()
@@ -1468,36 +1454,6 @@ def test_ensure_default_frame_recovers_if_missing(aether_with_mocks):
     assert recovered is not None
     assert a._default_frame is recovered
     assert a._aetheric_frames["default"] is recovered
-
-
-def test_ensure_frame_raises_when_registry_unavailable_before_lock() -> None:
-    """_ensure_frame should fail clearly when the frame registry is unavailable."""
-    a = Aether()
-    a._aetheric_frames = None
-
-    with pytest.raises(RuntimeError, match="unavailable"):
-        a._ensure_frame("custom")
-
-
-def test_ensure_frame_raises_when_registry_becomes_unavailable_inside_lock() -> None:
-    """_ensure_frame should fail if the registry disappears after the initial check."""
-    a = Aether()
-    original_lock = Aether._lock
-
-    class _LockThatDropsRegistry:
-        def __enter__(self_inner):
-            a._aetheric_frames = None
-            return self_inner
-
-        def __exit__(self_inner, exc_type, exc_value, traceback):
-            return False
-
-    try:
-        Aether._lock = _LockThatDropsRegistry()
-        with pytest.raises(RuntimeError, match="unavailable"):
-            a._ensure_frame("custom")
-    finally:
-        Aether._lock = original_lock
 
 
 def test_ensure_frame_recreates_default_and_updates_default_pointer() -> None:
