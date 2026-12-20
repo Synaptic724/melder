@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 444a828011438ce7970355fe0ad3cca7ba4c094aa973e5fd64219c147a30508f
+SOURCE FINGERPRINT: b2fdaf6c1d6ca26169c9040ca00ab18219eb8e106a6c1a8a38f7c55bc2948228
 FILE COUNT: 596
 
 ================================================================================
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: eb438e85a122e80aa45f066c098a5e3367f283cdc602f65f20f830f65f5ac34e
+CONTENT SHA256: d91344b76aa798979ca27869b692b4940b4a5f680a9c9daef0a7b9d4c9eb619f
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8344"
+__version__ = "0.2.8345"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -35782,7 +35782,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_sys
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
-CONTENT SHA256: 970db86dca108c70a9134e644c118407d6086e0a8df1e99c55900ebbfc223dcc
+CONTENT SHA256: da93f0fcc49187329f05216cdf39f7216a72f81054c2a8eb136be4b44451668a
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -37257,7 +37257,9 @@ class SpellSystemStates(Cleanable):
         - Take the SpellIndex out of the published set of flagged spell indexes,
           and its current spell id out of the published late-bind map (#330): a
           lineage disposed while its bind window is open leaves no mark behind.
-        - Remove the local topology entry for the current spell id.
+        - Remove the local topology entry for the current spell id. The topology itself is not cleaned:
+          a reader that took it from `get_local_topology` may still be reading it, with no lock, so
+          dropping it leaves it to that reader (see `register_local_topology`).
         - Remove collection/contract indices for the owning spellbook, and
           forget the SpellIndex's binding key.
         - Detach this spell index from reverse-dependency edges.
@@ -37926,8 +37928,16 @@ class SpellSystemStates(Cleanable):
                 The index whose selected version the topology describes: its `selected_spell_id` keys the
                 topology, and its `id` keys the reverse indexes and the owner lookup.
             topology:
-                The Phase 3 local topology. cleanup() cleans every topology still in the map; one replaced
-                here, or popped by `unregister_index`, is dropped without being cleaned.
+                The Phase 3 local topology. The registry owns its map entry, not the object's lifetime:
+                `get_local_topology` and `get_local_topology_by_id` hand the object out by reference, and
+                their readers - the meld's planned-dependency walk, the site-graph build, Phase 5-6
+                strategies, Nexus publication, error rendering - read it after the lock is released. So a
+                topology replaced here, or popped by `unregister_index`, is dropped without being
+                cleaned, by design: cleaning it could hand such a reader a cleaned object, and the notch
+                revert even registers back the very object it saved (`Spellbook._revert_refused_notch`).
+                It holds only a tuple and a dict, so its readers release it. cleanup() cleans every
+                topology still in the map, when no reader is left (the owner's decision of 2026-12-20,
+                GitHub #209).
 
         Returns:
             None.
@@ -37981,7 +37991,23 @@ class SpellSystemStates(Cleanable):
               `spell_index.selected_spell_id`.
             - Returns None if Phase 3 has not published a topology for that
               promoted spell id.
-            - Does not clone the topology object.
+            - Does not clone the topology object: the caller shares it, and may
+              read it after the lock is released. A later registration that
+              replaces it does not clean it (see `register_local_topology`).
+
+        Args:
+            spell_index:
+                The index whose selected version's topology is wanted.
+
+        Returns:
+            Optional[SpellLocalTopology]: The registered topology, or None.
+
+        Raises:
+            AttributeError:
+                If the registry has been cleaned: cleanup deletes the lock and the maps.
+
+        Threading:
+            Reads under the registry lock.
         """
         with self._lock:
             spell_id = spell_index.selected_spell_id
@@ -38003,10 +38029,94 @@ class SpellSystemStates(Cleanable):
             - Returns the live topology object currently stored for the spell id.
             - Returns None if no topology has been registered for that promoted
               version id.
-            - Does not clone the topology object.
+            - Does not clone the topology object: the caller shares it, and may
+              read it after the lock is released. A later registration that
+              replaces it does not clean it (see `register_local_topology`).
+
+        Args:
+            spell_id:
+                The version id the topology was registered under.
+
+        Returns:
+            Optional[SpellLocalTopology]: The registered topology, or None.
+
+        Raises:
+            AttributeError:
+                If the registry has been cleaned: cleanup deletes the lock and the maps.
+
+        Threading:
+            Reads under the registry lock.
         """
         with self._lock:
             return self._local_topologies.get(spell_id)
+
+    def local_topologies_by_spell_id(self) -> Dict[str, SpellLocalTopology]:
+        """
+        Return every registered local topology, keyed by the version id it was registered under.
+
+        Purpose:
+            The public read of the whole topology map, for callers that walk every topology - the
+            occurrence-graph analyzer's graph-shape rows (since 0.2.8345, GitHub #209; until then it read
+            the private map with no lock).
+
+        Contract:
+            - A copy of the map, taken under the registry lock: the caller may change it without touching
+              the registry, and a later registration does not change it.
+            - The topologies themselves are shared, not cloned (see `register_local_topology`).
+            - Includes the topology of every version Phase 3 registered and nothing removed, parked
+              versions' included.
+
+        Returns:
+            Dict[str, SpellLocalTopology]: Version id -> topology.
+
+        Raises:
+            RuntimeError:
+                If the registry has been cleaned (`check_cleaned`), before or while waiting for its lock.
+
+        Threading:
+            Reads under the registry lock; calls out to nothing.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self.check_cleaned()
+            return dict(self._local_topologies)
+
+    def adjacency_rows(self) -> List[Tuple[str, Set[str], Optional[SpellLocalTopology]]]:
+        """
+        Return one row per registered lineage: its current spell id, its direct dependencies and its topology.
+
+        Purpose:
+            The read `SpellSystemAdjacencyBuilder` builds the frame-wide adjacency snapshot from (since
+            0.2.8345, GitHub #209; until then the builder took this registry's private lock and read its
+            private maps and each state's private fields).
+
+        Contract:
+            - One row per lineage in the state map, in its order: `(spell_id, dependencies, topology)`.
+            - `spell_id` is the lineage's current spell id; `dependencies` is a copy of its direct
+              dependency ids, the caller's to change; `topology` is the topology registered for that
+              spell id, shared, not cloned, or None when none is registered.
+            - Every writer of a lineage's spell id and dependencies (`register_index`,
+              `update_dependencies`) holds the registry lock, so no row mixes two states of a lineage.
+
+        Returns:
+            List[Tuple[str, Set[str], Optional[SpellLocalTopology]]]: The rows.
+
+        Raises:
+            RuntimeError:
+                If the registry has been cleaned (`check_cleaned`), before or while waiting for its lock.
+
+        Threading:
+            Reads under the registry lock; each state read takes that state's lock inside it (registry ->
+            state). It calls out to nothing else.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self.check_cleaned()
+            rows: List[Tuple[str, Set[str], Optional[SpellLocalTopology]]] = []
+            for state in self._states_by_index_id.values():
+                spell_id = state.current_spell_id
+                rows.append((spell_id, state.direct_dependencies, self._local_topologies.get(spell_id)))
+            return rows
 
     def _extract_collection_frame_keys(
             self,
@@ -124259,7 +124369,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_analyzer/spell_analyz
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_analyzer/strategies/spell_occurrence_graph_analyzer_strategy.py
-CONTENT SHA256: 8eb3d0333d520bc731ff971c5117bde0cec1779878553308c8989eb1f74f43f8
+CONTENT SHA256: 652fdf73d542f7a6b6c379d1d19ba9a5388c883fffb47522cd5ae66a4b776d39
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -124691,8 +124801,8 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
     def _build_graph_shape_rows(
             self,
             *,
-            spellbook: "Spellbook",
-            spell_system_states: Optional["SpellSystemStates"],
+            spellbook: Spellbook,
+            spell_system_states: Optional[SpellSystemStates],
             analysis_pass_cache: Optional[Dict[str, Any]] = None,
     ) -> Optional[Tuple[Any, ...]]:
         """
@@ -124707,48 +124817,65 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
 
         Contract:
             - Returns `(topology_rows, contracted_rows, system_state)` or
-              `None` on failure (callers force the rebuild path).
+              `None` when the Book's contracted maps or frame configuration
+              cannot be read (callers force the rebuild path).
+            - The topology rows come from a copy of the registry's topology
+              map taken under its lock (`local_topologies_by_spell_id`), so
+              no concurrent registration changes them mid-walk; they no
+              longer fall back to `None` - a cleaned registry raises (since
+              0.2.8345, GitHub #209; until then the private map was read with
+              no lock and any error returned `None`).
             - Topology rows include resolved socket policy and descriptive references,
               so required-input changes cannot reuse a stale occurrence/model signature.
             - Failures are never cached; every spell retries the build.
             - The cached tuple is immutable; concurrent unit workers may race
               to build it, which is benign (identical values, last write
               wins).
+
+        Args:
+            spellbook: The Book whose contracted maps and frame configuration the rows read.
+            spell_system_states: The frame's lineage registry, or None when the spell has none; with
+                None the topology rows are empty.
+            analysis_pass_cache: The pass's shared cache, or None; a hit is returned as it is.
+
+        Returns:
+            Optional[Tuple[Any, ...]]: The rows, or None when the contracted maps or the frame
+            configuration could not be read.
+
+        Raises:
+            RuntimeError: The registry has been cleaned (`local_topologies_by_spell_id`).
         """
         if analysis_pass_cache is not None:
-            shared = analysis_pass_cache.get("phase8_graph_shape_rows")
-            if shared is not None:
-                return shared
+            cached: Optional[Tuple[Any, ...]] = analysis_pass_cache.get("phase8_graph_shape_rows")
+            if cached is not None:
+                return cached
 
         topology_rows: Tuple[Any, ...] = ()
-        local_topologies = None
         if spell_system_states is not None:
-            local_topologies = spell_system_states._local_topologies
-        if local_topologies is not None:
-            try:
-                topology_rows_list: List[Tuple[Any, ...]] = []
-                for spell_id in sorted(local_topologies.keys()):
-                    topology = local_topologies.get(spell_id)
-                    if topology is None:
-                        continue
-                    socket_rows = tuple(
-                        (
-                            socket.param_name,
-                            tuple(sorted(socket.target_spell_ids)),
-                            SocketKind._legacy_code(socket.socket_kind),
-                            socket.position,
-                            socket.parameter_kind,
-                            socket.is_collection,
-                            socket.is_optional,
-                            socket.referenced_spell_ids,
-                        )
-                        for socket in topology.sockets
+            # A copy taken under the registry's lock: nothing changes it mid-walk.
+            local_topologies = spell_system_states.local_topologies_by_spell_id()
+            topology_rows_list: List[Tuple[Any, ...]] = []
+            for spell_id in sorted(local_topologies):
+                topology = local_topologies[spell_id]
+                socket_rows = tuple(
+                    (
+                        socket.param_name,
+                        tuple(sorted(socket.target_spell_ids)),
+                        SocketKind._legacy_code(socket.socket_kind),
+                        socket.position,
+                        socket.parameter_kind,
+                        socket.is_collection,
+                        socket.is_optional,
+                        socket.referenced_spell_ids,
                     )
-                    topology_rows_list.append((spell_id, socket_rows))
-                topology_rows = tuple(topology_rows_list)
-            except Exception:
-                return None
+                    for socket in topology.sockets
+                )
+                topology_rows_list.append((spell_id, socket_rows))
+            topology_rows = tuple(topology_rows_list)
 
+        # The two `except Exception: return None` fallbacks below break the synaptic no-broad-except rule
+        # and are kept on the owner's decision of 2026-12-20 (GitHub #209): they may be catching a contract
+        # change racing these reads of the Book's maps, which needs a probe before they go.
         try:
             contracted_lookup = spellbook._lookup_contracted_spells
             contracted_maps = spellbook._contracted_spells
@@ -125231,7 +125358,7 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
             dependencies: Dict[str, List[OccurrenceKey]],
             spell_id: str,
             path_id: int,
-            spell_system_states: "SpellSystemStates",
+            spell_system_states: SpellSystemStates,
             path_registry: Any,
     ) -> bool:
         """
@@ -125246,8 +125373,24 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
               own `Existence.many` objects. Phase 5 mints the same ids.
             - Returns False when the spell has no local topology (the caller then
               falls back to DAG metadata).
+            - Reads the topology through `get_local_topology_by_id`, under the
+              registry's lock (since 0.2.8345, GitHub #209; until then it read
+              the private map with no lock).
+
+        Args:
+            dependencies: Parameter name -> child occurrences; appended to in place.
+            spell_id: The spell whose topology is expanded.
+            path_id: The occurrence path the spell sits on.
+            spell_system_states: The frame's lineage registry.
+            path_registry: The blueprint's path registry, which mints the child path ids.
+
+        Returns:
+            bool: True when a topology was found and expanded, False otherwise.
+
+        Raises:
+            AttributeError: The registry has been cleaned.
         """
-        topology = spell_system_states._local_topologies.get(spell_id)
+        topology = spell_system_states.get_local_topology_by_id(spell_id)
         if topology is None:
             return False
 
@@ -125519,15 +125662,26 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
     @staticmethod
     def _count_topology_dependencies(
             *,
-            spell_system_states: "SpellSystemStates",
+            spell_system_states: SpellSystemStates,
             occurrence_graph: Dict[Tuple[str, int], Dict[str, List[Tuple[str, int]]]],
     ) -> int:
         """
         Count edges whose spell ids have topology entries.
+
+        Args:
+            spell_system_states: The frame's lineage registry, read through `get_local_topology_by_id`
+                (since 0.2.8345, GitHub #209; until then its private map, with no lock).
+            occurrence_graph: Occurrence -> parameter name -> child occurrences.
+
+        Returns:
+            int: The child occurrences under occurrences whose spell has a topology.
+
+        Raises:
+            AttributeError: The registry has been cleaned.
         """
         topology_dependency_count = 0
         for occurrence, dependency_map in occurrence_graph.items():
-            if spell_system_states._local_topologies.get(occurrence[0]) is None:
+            if spell_system_states.get_local_topology_by_id(occurrence[0]) is None:
                 continue
             for dependency_occurrences in dependency_map.values():
                 topology_dependency_count += len(dependency_occurrences)
@@ -125536,15 +125690,26 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
     @staticmethod
     def _count_dag_fallback_dependencies(
             *,
-            spell_system_states: "SpellSystemStates",
+            spell_system_states: SpellSystemStates,
             occurrence_graph: Dict[Tuple[str, int], Dict[str, List[Tuple[str, int]]]],
     ) -> int:
         """
         Count edges whose spell ids had to fall back to DAG metadata.
+
+        Args:
+            spell_system_states: The frame's lineage registry, read through `get_local_topology_by_id`
+                (since 0.2.8345, GitHub #209; until then its private map, with no lock).
+            occurrence_graph: Occurrence -> parameter name -> child occurrences.
+
+        Returns:
+            int: The child occurrences under occurrences whose spell has no topology.
+
+        Raises:
+            AttributeError: The registry has been cleaned.
         """
         fallback_count = 0
         for occurrence, dependency_map in occurrence_graph.items():
-            if spell_system_states._local_topologies.get(occurrence[0]) is not None:
+            if spell_system_states.get_local_topology_by_id(occurrence[0]) is not None:
                 continue
             for dependency_occurrences in dependency_map.values():
                 fallback_count += len(dependency_occurrences)
@@ -134409,7 +134574,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/symbolic_graph/spell_symbol
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_builder.py
-CONTENT SHA256: bb521104a66192e38e118729f3b09ea4b3213a5bd87601b5b5564eaff399ed05
+CONTENT SHA256: b63c5f51ed5404a944dc7df44761090ef7eb48dcd9e2aa4804761eb5a43e5623
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Dict, Optional, Set, ClassVar
@@ -134459,7 +134624,23 @@ class SpellSystemAdjacencyBuilder:
         -------
         SpellSystemAdjacencySnapshot
             A structural view over all known spell_ids and their
-            direct dependencies.
+            direct dependencies. Each dependency set is a copy, so the
+            snapshot does not change when a lineage's dependencies are
+            replaced or its state is cleaned later.
+
+        Raises
+        ------
+        RuntimeError
+            If `spell_system_states` has been cleaned (raised by
+            `SpellSystemStates.adjacency_rows`).
+
+        Threading
+        ---------
+        Reads the registry once, through `adjacency_rows()`, which takes its
+        lock for the read (since 0.2.8345, GitHub #209; until then this
+        builder took the registry's private lock and read its private maps
+        and each state's private fields). The snapshot is built from the
+        rows after that lock is released.
         """
         # Outgoing edges: spell_id -> { dependency_id, ... }
         dependencies: Dict[str, Set[str]] = {}
@@ -134476,25 +134657,16 @@ class SpellSystemAdjacencyBuilder:
         # Optional per-spell constructor topologies keyed by spell_id.
         topologies: Dict[str, Optional[SpellLocalTopology]] = {}
 
-        with spell_system_states._lock:
-            states_by_index_id = spell_system_states._states_by_index_id
-            if states_by_index_id is None:
-                raise RuntimeError("SpellSystemStates has been cleaned.")
-            local_topologies = spell_system_states._local_topologies
+        # One row per registered lineage, read under the registry's lock: (spell_id, dependencies, topology).
+        for spell_id, direct_dep_set, topology in spell_system_states.adjacency_rows():
+            all_spell_ids.add(spell_id)
+            dependencies[spell_id] = direct_dep_set
 
-            for state in states_by_index_id.values():
-                with state._lock:
-                    spell_id = state._current_spell_id
-                    direct_dep_set: Set[str] = state._direct_dependencies
+            for dep_id in direct_dep_set:
+                all_dependency_ids.add(dep_id)
+                reverse_dependencies.setdefault(dep_id, set()).add(spell_id)
 
-                all_spell_ids.add(spell_id)
-                dependencies[spell_id] = direct_dep_set
-
-                for dep_id in direct_dep_set:
-                    all_dependency_ids.add(dep_id)
-                    reverse_dependencies.setdefault(dep_id, set()).add(spell_id)
-
-                topologies[spell_id] = local_topologies.get(spell_id)
+            topologies[spell_id] = topology
 
         # Structural roots are spells that **never appear as a dependency**
         # of any other spell in the frame.
@@ -134512,7 +134684,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacen
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_snapshot.py
-CONTENT SHA256: 677772de158130f645a791de2c48f21bc07b1813f1d38a9967f5ffab859934a5
+CONTENT SHA256: 461f81e279b6024b8ccaf62ef5aa502018151a753843d05e818236157c9898ed
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Collection, Dict, Optional, Set, TYPE_CHECKING, ClassVar
@@ -134537,8 +134709,13 @@ class SpellSystemAdjacencySnapshot(Cleanable):
     Notes
     -----
     * All spell_ids are the selected spell_ids of their indexes (spell.spell_index.selected_spell_id).
-    * This view holds live references to SpellSystemStates data and does not
-      copy or own the underlying collections.
+    * This view holds the collections its builder made, and does not copy or
+      own them. Since 0.2.8345 (GitHub #209) the builder reads the registry
+      through `SpellSystemStates.adjacency_rows()`, so each dependency set is
+      a copy taken under the registry's lock, not a state's live set (which a
+      lineage's cleanup clears). The topologies are shared: the registry owns
+      their map entries, readers share the objects, and this view never
+      cleans them.
     """
     __slots__ = Cleanable.__slots__ + [
         "_dependencies",
@@ -134564,13 +134741,25 @@ class SpellSystemAdjacencySnapshot(Cleanable):
             - Treats the topologies mapping as optional snapshot context owned
               elsewhere.
             - Does not copy or normalize the supplied graph structures.
+
+        Args:
+            dependencies: Spell id -> the spell ids it depends on.
+            reverse_dependencies: Spell id -> the spell ids that depend on it.
+            all_spell_ids: Every spell id the snapshot covers.
+            root_spell_ids: The spell ids nothing depends on.
+            topologies: Spell id -> its shared local topology (None where none is registered), or None
+                when the builder supplies no topology context.
+
+        Returns:
+            None.
         """
         super().__init__()
         self._dependencies: Dict[str, Set[str]] = dependencies
         self._reverse_dependencies: Dict[str, Set[str]] = reverse_dependencies
         self._all_spell_ids: Collection[str] = all_spell_ids
         self._root_spell_ids: Set[str] = root_spell_ids
-        # SpellLocalTopology references (owned by SpellSystemStates).
+        # SpellLocalTopology references, shared with SpellSystemStates, which owns their map entries; never
+        # cleaned here.
         self._topologies: Optional[Dict[str, Optional[SpellLocalTopology]]] = topologies
 
 
@@ -134649,8 +134838,9 @@ class SpellSystemAdjacencySnapshot(Cleanable):
         """
         Snapshot of local constructor topologies keyed by spell_id.
 
-        The contained topologies are owned by SpellSystemStates; callers
-        must not mutate or cleanup them from this snapshot.
+        The contained topologies are shared with SpellSystemStates, which
+        owns their map entries; callers must not mutate or cleanup them from
+        this snapshot.
         """
         return self._topologies
 
@@ -139474,7 +139664,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/system/validation/visibilit
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/topology/spell_local_topology.py
-CONTENT SHA256: 9176fd03cff0eda6833045ccddae2c32dc95db62880e1546bfa2d7c74d6d26b8
+CONTENT SHA256: 195583e55b2794a39008f052a87ed96be94f128db0db57c50e7ab9fb971720cd
 SOURCE ENCODING: utf-8
 ================================================================================
 from dataclasses import dataclass
@@ -139616,6 +139806,12 @@ class SpellLocalTopology(Cleanable):
     - Owns the socket tuple and the parameter-name index derived from it.
     - Is effectively immutable after construction; callers read from it but do
       not mutate it in place.
+    - Is shared by reference. `SpellSystemStates` owns its map entry, not the
+      object's lifetime: its lookups hand the object out, and readers read it
+      after the registry's lock is released. So a topology the registry
+      replaces or drops is not cleaned, by design, and only the registry's own
+      cleanup cleans the topologies still in its map (the owner's decision of
+      2026-12-20, GitHub #209).
 
     Subsystem Context:
         The per-spell view of the `topology` package: it owns the
@@ -139683,7 +139879,13 @@ class SpellLocalTopology(Cleanable):
         Contract:
             - Safe to call more than once.
             - Clears the parameter-name index before dropping references.
-            - Leaves future callers to fail through `check_cleaned()`.
+            - The accessors do not call `check_cleaned()`: after cleanup, a read of
+              `sockets`, `iter_sockets()` or `get_sockets_for_param()` raises
+              AttributeError on the deleted field, which is why a topology a reader
+              may still hold is never cleaned on replace (see the class docstring).
+
+        Returns:
+            None.
         """
         if self._cleaned:
             return
@@ -289464,7 +289666,7 @@ END FILE: src/melder/utilities/custom_exceptions/unresolved_input_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py
-CONTENT SHA256: 4a5710bca298f880ffe39e6bb88e8c66ec27d04515327b98b1f16227eb8e8285
+CONTENT SHA256: d4c7a8c211a35c5e5a11720b5ab536b87bbf889ff17dcc6d5af40ae9cbfad631
 SOURCE ENCODING: utf-8
 ================================================================================
 import functools
@@ -289787,9 +289989,9 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             - `__len__()`
             - `keys()`, `values()`, `items()`
             - `__iter__()`, `to_dict()`, `map()`, `filter()`, `reduce()`
-    * If `auto_prune=False`, the container will keep dead nodes until:
-        - `prune()` is called explicitly, or
-        - GC callback happens to remove them (if the dict is still alive).
+    * If `auto_prune=False`, the container will keep dead nodes until
+      `prune()` is called explicitly; the GC callback removes nothing then
+      (`_on_node_collected` returns at once).
 
     Cleanable Contract
     ------------------
@@ -289797,6 +289999,17 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
       - Idempotent.
       - Calls `node.fire_callbacks()` and then `node.cleanup()` for all nodes.
       - Clears the internal dict and releases the lock.
+      - A node callback that fails does not stop it: the failures are raised as
+        one ExceptionGroup once the teardown is complete (since 0.2.8345).
+
+    Node callback failures (since 0.2.8345, GitHub #209)
+    ---------------------------------------------------
+    * `WeakRefNode` runs every callback and then raises their errors as one
+      ExceptionGroup. Each method here that fires nodes - `__setitem__`,
+      `__delitem__`, `pop`, `popitem`, `setdefault`, `update`, `clear`,
+      `batch_update`, `cleanup` - finishes its own work first, then raises: one
+      node's group, or one group holding each failing node's group. On the GC
+      path Python reports a failure through `sys.unraisablehook`.
 
     Responsibilities:
         - Hold values weakly while holding keys strongly.
@@ -289849,7 +290062,8 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
     Lifecycle / Cleanup:
         - Idempotent. Fires each node's callbacks BEFORE cleaning it, so any
           registered on-collect handler still runs during teardown rather than
-          being silently dropped.
+          being silently dropped; a handler's failure is raised after the
+          teardown (0.2.8345).
         - Clears the mapping and releases the lock.
 
     Registration:
@@ -289932,7 +290146,7 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
 
         # Wrap all values in WeakRefNode
         self._dict: Dict[_K, WeakRefNode[_V]] = {
-            k: self._make_node(v) for k, v in raw.items()
+            k: self._make_node(k, v) for k, v in raw.items()
         }
 
     @staticmethod
@@ -289986,7 +290200,11 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         """
         return key in mapping
 
-    def _update_keyword_pairs(self, kwargs: Mapping[str, _V]) -> None:
+    def _update_keyword_pairs(
+            self,
+            kwargs: Mapping[str, _V],
+            failures: List[ExceptionGroup[Exception]],
+    ) -> None:
         """
         Apply Python ``**kwargs`` updates through the dict's real string-key seam.
 
@@ -290005,6 +290223,10 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             kwargs:
                 String-keyed pairs supplied through Python's keyword-argument
                 channel.
+            failures:
+                The caller's list of node callback failures: the group each replaced
+                node's callbacks raise is appended, not raised, so `update()` raises
+                them once every pair is stored (since 0.2.8345, GitHub #209).
 
         Returns:
             None.
@@ -290031,11 +290253,10 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         for kw_key, value in kwargs.items():
             old = self._dict.get(kw_key)
             if old is not None:
-                try:
-                    old.fire_callbacks()
-                finally:
-                    old.cleanup()
-            self._dict[kw_key] = self._make_node(value)
+                failure = self._fire_and_clean(old)
+                if failure is not None:
+                    failures.append(failure)
+            self._dict[kw_key] = self._make_node(kw_key, value)
 
     # -------------------------------------------------------------------------
     # Alt constructors
@@ -290077,11 +290298,18 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
     # -------------------------------------------------------------------------
     # Internal node helpers
     # -------------------------------------------------------------------------
-    def _make_node(self, value: _V) -> WeakRefNode[_V]:
+    def _make_node(self, key: _K, value: _V) -> WeakRefNode[_V]:
         """
-        Create a WeakRefNode for this dict, wiring the GC callback.
+        Create a WeakRefNode for this dict, wiring the GC callback with the key it is stored under.
+
+        Contract:
+            - Every caller stores the node under `key` at once, and no node ever moves to another key, so
+              the key its collect callback carries stays right for the node's life. The callback finds
+              its entry with one lookup instead of scanning the map (since 0.2.8345, GitHub #209).
 
         Args:
+            key:
+                The key the caller stores the node under.
             value:
                 The value to weak-reference. Must support weak references.
 
@@ -290092,9 +290320,9 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             TypeError:
                 If the object cannot be weak-referenced.
         """
-        return WeakRefNode(value, on_collect=self._on_node_collected)
+        return WeakRefNode(value, on_collect=functools.partial(self._on_node_collected, key))
 
-    def _on_node_collected(self, node: WeakRefNode[_V]) -> None:
+    def _on_node_collected(self, key: _K, node: WeakRefNode[_V]) -> None:
         """
         GC-path callback invoked when a value referent is collected.
 
@@ -290104,10 +290332,12 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
 
         Behavior:
             * If this dict is already cleaned or `auto_prune` is False -> no-op.
-            * Otherwise, best-effort:
+            * Otherwise:
               - Acquire the dict lock.
-              - Scan for the key mapping to `node`.
-              - Remove the entry and `cleanup()` the node.
+              - Look the node's entry up by the key `_make_node` bound in: one lookup, where until
+                0.2.8345 it scanned a copy of the map, so a `clear()` of n auto-pruned nodes cost O(n^2).
+              - If `key` still maps to `node`, remove the entry and `cleanup()` the node; a newer node
+                under the key, or none, is left alone.
 
         IMPORTANT:
             This runs on the **GC/finalizer path**, not on a normal app thread.
@@ -290118,13 +290348,15 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             One error is handled here: a collection racing cleanup, where
             cleanup on another thread deleted the lock after the `_cleaned`
             check passed, makes the lock read raise AttributeError, and the
-            callback returns. Any other error propagates to the caller -
-            `WeakRefNode._weakref_callback` on the GC path,
-            `WeakRefNode.fire_callbacks` on a removal path - and both swallow
-            every `Exception` a parent callback raises, so it reaches neither
-            this dict's caller nor Python's weakref error reporting.
+            callback returns. Any other error propagates to the calling
+            `WeakRefNode`, which raises it once its other callbacks ran: on a
+            removal path to this dict's method, which finishes its work and
+            raises it; on the GC path through `sys.unraisablehook` (since
+            0.2.8345, GitHub #209; until then the node swallowed it).
 
         Args:
+            key:
+                The key `_make_node` bound in: the key the node was stored under.
             node:
                 The node whose referent was collected, or that a removal path fires.
 
@@ -290133,7 +290365,7 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
 
         Raises:
             Exception: Any error other than the race above, raised to the calling `WeakRefNode`, which
-                swallows it; none reaches this dict's caller.
+                raises it on, as said above; only a defect raises here.
 
         Threading:
             Takes the instance lock (reentrant, so a removal path already holding it re-enters). The lock
@@ -290156,20 +290388,87 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             if self._cleaned:
                 return
 
-            target_key: Optional[_K] = None
-            # Snapshot items to avoid "dict changed size" while scanning.
-            for k, stored_node in list(self._dict.items()):
-                if stored_node is node:
-                    target_key = k
-                    break
-
-            if target_key is not None:
+            # One lookup by the bound key; no snapshot or scan of the map ("dict changed size" cannot arise).
+            if self._dict.get(key) is node:
                 try:
                     node.cleanup()
                 finally:
-                    self._dict.pop(target_key, None)
+                    self._dict.pop(key, None)
         finally:
             lock.release()
+
+    def _fire_and_clean(self, node: WeakRefNode[_V]) -> Optional[ExceptionGroup[Exception]]:
+        """
+        Fire the callbacks of a node this dict is removing or replacing, then clean the node.
+
+        Contract:
+            - The node is cleaned whatever its callbacks raise.
+            - The group its callbacks raised is returned, not raised, so the calling method finishes its
+              own work before it raises it (since 0.2.8345, GitHub #209); None when every callback
+              succeeded.
+
+        Args:
+            node:
+                The node taken out of, or about to be replaced in, this dict.
+
+        Returns:
+            Optional[ExceptionGroup[Exception]]: The node's callback failures, or None.
+
+        Threading:
+            The caller holds the instance lock. With `auto_prune` on, the node's collect callback re-enters
+            it on this thread.
+        """
+        try:
+            node.fire_callbacks()
+        except ExceptionGroup as failure:
+            return failure
+        finally:
+            node.cleanup()
+        return None
+
+    @staticmethod
+    def _raise_callback_failures(
+            method: str,
+            failures: List[ExceptionGroup[Exception]],
+            error: Optional[Exception] = None,
+    ) -> None:
+        """
+        Raise what a method that fired several nodes kept, once its work is done.
+
+        Contract:
+            - No failures and no error: returns.
+            - Failures only: raises one ExceptionGroup holding each failing node's group.
+            - An error the method raised itself: re-raised alone when nothing failed before it, else raised
+              in one ExceptionGroup with the failures kept before it, so neither is dropped (as a lesser
+              conduit's pool return does).
+
+        Args:
+            method:
+                The method's name, for the group's message.
+            failures:
+                The groups the fired nodes' callbacks raised, in firing order.
+            error:
+                The method's own error, when it failed after firing some nodes; None otherwise.
+
+        Returns:
+            None, when there is nothing to raise.
+
+        Raises:
+            ExceptionGroup: Callbacks of one or more nodes failed, with the method's own error last if it
+                failed too.
+            Exception: The method's own error, when no callback failed before it.
+        """
+        if error is not None:
+            if not failures:
+                raise error
+            raise ExceptionGroup(
+                f"WeakConcurrentDict.{method}() failed after callbacks of {len(failures)} node(s) failed",
+                [*failures, error],
+            ) from None
+        if failures:
+            raise ExceptionGroup(
+                f"WeakConcurrentDict.{method}(): callbacks of {len(failures)} node(s) failed", failures
+            )
 
     # -------------------------------------------------------------------------
     # Cleanup
@@ -290194,13 +290493,18 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         collect callback each `fire_callbacks()` runs is this dict's `_on_node_collected`, which returns at
         once because `_cleaned` is set before the loop, so no entry is removed while the loop walks.
 
+        A node callback that fails does not stop the teardown: every node is fired and cleaned, the map
+        and the lock are deleted, and only then are the failures raised (since 0.2.8345, GitHub #209).
+
         Raises:
             AttributeError:
                 If this call overlaps another cleanup() on another thread and reads the lock after that
                 call deleted it; cleaning one dict from two threads at once is the caller's mistake, as
                 `Cleanable` documents. A call that starts after cleanup finished returns at once, and one
-                already waiting on the lock returns once it gets it. Each node's `fire_callbacks()` swallows
-                its callbacks' errors, so nothing else propagates.
+                already waiting on the lock returns once it gets it.
+            ExceptionGroup:
+                Callbacks of one or more nodes failed: one group holding each failing node's group, raised
+                with the dict fully cleaned.
 
         Threading:
             Checks `_cleaned`, takes the instance lock and checks again; the whole teardown runs under the
@@ -290217,15 +290521,16 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
 
             self._cleaned = True
 
+            failures: List[ExceptionGroup[Exception]] = []
             for node in self._dict.values():
-                try:
-                    node.fire_callbacks()
-                finally:
-                    node.cleanup()
+                failure = self._fire_and_clean(node)
+                if failure is not None:
+                    failures.append(failure)
             self._dict.clear()
 
             del self._dict
         del self._lock
+        self._raise_callback_failures("cleanup", failures)
 
     # -------------------------------------------------------------------------
     # Configuration / state
@@ -290444,22 +290749,46 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             value:
                 The new value to store (wrapped in a `WeakRefNode`).
 
+        Contract:
+            - A replaced value's node is fired and cleaned first, then the new node is stored. A failure of
+              the replaced node's callbacks is raised once the new value is stored (since 0.2.8345, GitHub
+              #209).
+
+        Returns:
+            None.
+
         Raises:
             TypeError:
                 If the dict is frozen, or if the value is not compatible with
-                `WeakRefNode` (e.g., cannot be weak-referenced).
+                `WeakRefNode` (e.g., cannot be weak-referenced). In that case a
+                replaced node has already been fired and cleaned, and if its
+                callbacks failed, both errors are raised in one ExceptionGroup.
+            RuntimeError:
+                If the dict has been cleaned (`check_cleaned`).
+            ExceptionGroup:
+                The replaced node's callbacks failed; the new value is stored.
+
+        Threading:
+            Runs under the instance lock; with `auto_prune` on, the replaced node's collect callback
+            re-enters it on this thread and removes the old entry before the new one is stored.
         """
         self.check_cleaned()
         self._ensure_mutable()
 
         with self._lock:
             old = self._dict.get(key)
+            failures: List[ExceptionGroup[Exception]] = []
             if old is not None:
-                try:
-                    old.fire_callbacks()
-                finally:
-                    old.cleanup()
-            self._dict[key] = self._make_node(value)
+                failure = self._fire_and_clean(old)
+                if failure is not None:
+                    failures.append(failure)
+            try:
+                self._dict[key] = self._make_node(key, value)
+            except TypeError as error:
+                self._raise_callback_failures("__setitem__", failures, error)
+            if failures:
+                # One node fired: its own group is raised, as a single-node removal raises it.
+                raise failures[0]
 
     def __delitem__(self, key: _K) -> None:
         """
@@ -290469,11 +290798,25 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             key:
                 The key to delete.
 
+        Contract:
+            - The entry is removed, then its node is fired and cleaned. A failure of the node's callbacks
+              is raised after that, the key gone (since 0.2.8345, GitHub #209).
+
+        Returns:
+            None.
+
         Raises:
             TypeError:
                 If the dict is frozen.
             KeyError:
                 If the key is not present.
+            RuntimeError:
+                If the dict has been cleaned (`check_cleaned`).
+            ExceptionGroup:
+                The removed node's callbacks failed; the key is gone.
+
+        Threading:
+            Runs under the instance lock.
         """
         self.check_cleaned()
         self._ensure_mutable()
@@ -290482,10 +290825,9 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             if key not in self._dict:
                 raise KeyError(key)
             node = self._dict.pop(key)
-            try:
-                node.fire_callbacks()
-            finally:
-                node.cleanup()
+            failure = self._fire_and_clean(node)
+            if failure is not None:
+                raise failure
 
     def __contains__(self, key: object) -> bool:
         """
@@ -290539,13 +290881,18 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
               dict's own collect callback (`_on_node_collected`), which removes the node's entry while the
               walk is under way; a walk over the live map raised "dictionary changed size during
               iteration" (GitHub #209).
-            - The dict is empty when it returns.
+            - The dict is empty when it returns or raises.
+            - A node callback that fails does not stop the walk: every node is fired and cleaned and the
+              dict emptied, then the failures are raised (since 0.2.8345, GitHub #209).
 
         Raises:
             TypeError:
                 If the dict is frozen.
             RuntimeError:
                 If the dict has been cleaned (`check_cleaned`).
+            ExceptionGroup:
+                Callbacks of one or more nodes failed: one group holding each failing node's group, raised
+                with the dict empty.
 
         Threading:
             Runs under the instance lock. The collect callback a node fires re-enters that lock on this
@@ -290557,13 +290904,14 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         self.check_cleaned()
         self._ensure_mutable()
         with self._lock:
+            failures: List[ExceptionGroup[Exception]] = []
             # A copy: a node's collect callback removes its entry from this dict, on this thread, mid-walk.
             for node in list(self._dict.values()):
-                try:
-                    node.fire_callbacks()
-                finally:
-                    node.cleanup()
+                failure = self._fire_and_clean(node)
+                if failure is not None:
+                    failures.append(failure)
             self._dict.clear()
+        self._raise_callback_failures("clear", failures)
 
     def get(self, key: _K, default: Optional[_V] = None) -> Optional[_V]:
         """
@@ -290618,14 +290966,28 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             _V: The live value associated with the key, or `default` if
             provided and the key is absent.
 
+        Contract:
+            - A present key's entry is removed and its node fired and cleaned before this returns or
+              raises. A failure of the node's callbacks is raised instead of returning the value (since
+              0.2.8345, GitHub #209).
+
         Raises:
             TypeError:
                 If the dict is frozen.
             KeyError:
                 If the key is not found and `default` is not provided.
             DeadReferenceError:
-                If the value exists but has been collected and `default` is
-                not provided.
+                If the key is present but its value has been collected (not yet
+                pruned); `default` is returned only for an absent key. The entry
+                is removed either way.
+            RuntimeError:
+                If the dict has been cleaned (`check_cleaned`).
+            ExceptionGroup:
+                The removed node's callbacks failed: their group, or, when the value
+                had also been collected, one group holding both errors.
+
+        Threading:
+            Runs under the instance lock.
         """
         self.check_cleaned()
         self._ensure_mutable()
@@ -290639,14 +291001,53 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
                 raise KeyError(key)
 
             node = self._dict.pop(key)
-            try:
-                value = node.deref(strict=True)
-            finally:
-                try:
-                    node.fire_callbacks()
-                finally:
-                    node.cleanup()
-            return value
+            # Read before the node is fired and cleaned: a cleaned node no longer holds its value.
+            value = node.try_get()
+            failure = self._fire_and_clean(node)
+            return self._value_or_raise("pop", value, failure)
+
+    def _value_or_raise(
+            self,
+            method: str,
+            value: Optional[_V],
+            failure: Optional[ExceptionGroup[Exception]],
+    ) -> _V:
+        """
+        Return the value a single-entry removal read, or raise what the removal met.
+
+        Contract:
+            - Called after the entry is removed and its node fired and cleaned.
+            - A live value and no failure: returned.
+            - A collected value (None; this dict stores no None values): DeadReferenceError, or, when the
+              node's callbacks failed too, one ExceptionGroup holding both, so neither is dropped.
+            - A live value and a failure: the node's group is raised instead of returning the value.
+
+        Args:
+            method:
+                The removing method's name, for the combined group's message.
+            value:
+                The value read before the node was cleaned, or None when it had been collected.
+            failure:
+                The group the node's callbacks raised, or None.
+
+        Returns:
+            _V: The live value.
+
+        Raises:
+            DeadReferenceError: The value had been collected.
+            ExceptionGroup: The node's callbacks failed, alone or with the collected value's error.
+        """
+        if value is None:
+            dead = DeadReferenceError("WeakRefNode target has already been collected.")
+            if failure is None:
+                raise dead
+            raise ExceptionGroup(
+                f"WeakConcurrentDict.{method}(): the value was collected and the node's callbacks failed",
+                [dead, failure],
+            )
+        if failure is not None:
+            raise failure
+        return value
 
     def popitem(self) -> Tuple[_K, _V]:
         """
@@ -290655,6 +291056,11 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         Returns:
             tuple[_K, _V]: The key and live value removed.
 
+        Contract:
+            - The chosen entry is removed and its node fired and cleaned before this returns or raises. A
+              failure of the node's callbacks is raised instead of returning the pair (since 0.2.8345,
+              GitHub #209).
+
         Raises:
             TypeError:
                 If the dict is frozen.
@@ -290662,7 +291068,15 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
                 If the dict is empty.
             DeadReferenceError:
                 If the chosen entry's value has been collected and not yet
-                pruned.
+                pruned; the entry is removed.
+            RuntimeError:
+                If the dict has been cleaned (`check_cleaned`).
+            ExceptionGroup:
+                The removed node's callbacks failed: their group, or, when the value
+                had also been collected, one group holding both errors.
+
+        Threading:
+            Runs under the instance lock.
         """
         self.check_cleaned()
         self._ensure_mutable()
@@ -290674,14 +291088,10 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
                 raise KeyError("popitem(): dictionary is empty")
 
             key, node = self._dict.popitem()
-            try:
-                value = node.deref(strict=True)
-            finally:
-                try:
-                    node.fire_callbacks()
-                finally:
-                    node.cleanup()
-            return key, value
+            # Read before the node is fired and cleaned: a cleaned node no longer holds its value.
+            value = node.try_get()
+            failure = self._fire_and_clean(node)
+            return key, self._value_or_raise("popitem", value, failure)
 
     def setdefault(self, key: _K, default: Optional[_V] = None) -> Optional[_V]:
         """
@@ -290699,12 +291109,27 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         Returns:
             Optional[_V]: The existing or newly set live value.
 
+        Contract:
+            - A dead entry is overwritten the way `__setitem__` replaces one: its node is fired and
+              cleaned, then the default is stored; a failure of that node's callbacks is raised once the
+              default is stored (since 0.2.8345, GitHub #209; until then the dead node was dropped
+              uncleaned).
+
         Raises:
             TypeError:
-                If the dict is frozen.
+                If the dict is frozen, or if `default` is None.
             TypeError:
                 If the `default` cannot be weak-referenced (raised by
-                `WeakRefNode`).
+                `WeakRefNode`). A dead node it would replace has been fired and
+                cleaned by then; if its callbacks failed, both errors are raised in
+                one ExceptionGroup.
+            RuntimeError:
+                If the dict has been cleaned (`check_cleaned`).
+            ExceptionGroup:
+                The dead node's callbacks failed; the default is stored.
+
+        Threading:
+            Runs under the instance lock.
         """
         self.check_cleaned()
         self._ensure_mutable()
@@ -290715,16 +291140,24 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
 
         with self._lock:
             node = self._dict.get(key)
-            if node is not None and not node.dead:
-                try:
-                    return node.deref(strict=True)
-                except DeadReferenceError:
-                    # fall through to reset default
-                    pass
+            failures: List[ExceptionGroup[Exception]] = []
+            if node is not None:
+                # A non-raising read: a value collected since the lookup reads as None and falls through.
+                live = node.try_get()
+                if live is not None:
+                    return live
+                failure = self._fire_and_clean(node)
+                if failure is not None:
+                    failures.append(failure)
 
             # Either missing, or dead; overwrite with default
-            new_node = self._make_node(default)
-            self._dict[key] = new_node
+            try:
+                self._dict[key] = self._make_node(key, default)
+            except TypeError as error:
+                self._raise_callback_failures("setdefault", failures, error)
+            if failures:
+                # One node fired: its own group is raised, as a single-node removal raises it.
+                raise failures[0]
             return default
 
     def update(
@@ -290755,9 +291188,22 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             TypeError:
                 If keyword arguments are supplied to a weak dict whose current
                 key surface is not string-keyed.
+            RuntimeError:
+                If the dict has been cleaned (`check_cleaned`).
+            ExceptionGroup:
+                Callbacks of one or more replaced nodes failed: one group holding
+                each failing node's group, raised once every pair is stored (since
+                0.2.8345, GitHub #209). When the update itself fails after such a
+                failure - a value that cannot be weak-referenced, a malformed pair -
+                its error is raised in that group too, with the pairs before it
+                stored.
 
         Returns:
             None.
+
+        Threading:
+            Runs under the instance lock; with `auto_prune` on, a replaced node's collect callback re-enters
+            it on this thread.
         """
         self.check_cleaned()
         self._ensure_mutable()
@@ -290766,15 +291212,20 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             other = {}
 
         with self._lock:
-            for k, v in self._iter_initial_pairs(other):
-                old = self._dict.get(k)
-                if old is not None:
-                    try:
-                        old.fire_callbacks()
-                    finally:
-                        old.cleanup()
-                self._dict[k] = self._make_node(v)
-            self._update_keyword_pairs(kwargs)
+            failures: List[ExceptionGroup[Exception]] = []
+            try:
+                for k, v in self._iter_initial_pairs(other):
+                    old = self._dict.get(k)
+                    if old is not None:
+                        failure = self._fire_and_clean(old)
+                        if failure is not None:
+                            failures.append(failure)
+                    self._dict[k] = self._make_node(k, v)
+                self._update_keyword_pairs(kwargs, failures)
+            except Exception as error:
+                # Re-raised, with any callback failures kept before it: nothing is dropped.
+                self._raise_callback_failures("update", failures, error)
+        self._raise_callback_failures("update", failures)
 
     # -------------------------------------------------------------------------
     # Introspection / views
@@ -291033,9 +291484,13 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
                 If the dict has been cleaned (`check_cleaned`).
             TypeError:
                 If a value `func` leaves in the snapshot cannot be weak-referenced (raised by `WeakRefNode`).
-                The old entries are torn down by then, so the dict keeps only the entries rebuilt before it.
+                The old entries are torn down by then, so the dict keeps only the entries rebuilt before it;
+                if old nodes' callbacks failed, it is raised in one ExceptionGroup with their groups.
             Exception:
                 Whatever `func` raises, with the live entries unchanged.
+            ExceptionGroup:
+                Callbacks of one or more old nodes failed: one group holding each failing node's group,
+                raised once every entry is rebuilt (since 0.2.8345, GitHub #209).
 
         Threading:
             One acquisition of the instance lock covers the whole call: `func` runs under it, and the collect
@@ -291057,16 +291512,20 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
 
             # Tear down old nodes. A copy: a node's collect callback removes its entry from this dict, on this
             # thread, mid-walk.
+            failures: List[ExceptionGroup[Exception]] = []
             for node in list(self._dict.values()):
-                try:
-                    node.fire_callbacks()
-                finally:
-                    node.cleanup()
+                failure = self._fire_and_clean(node)
+                if failure is not None:
+                    failures.append(failure)
             self._dict.clear()
 
             # Rebuild from mutated values.
-            for k, v in strong.items():
-                self._dict[k] = self._make_node(v)
+            try:
+                for k, v in strong.items():
+                    self._dict[k] = self._make_node(k, v)
+            except TypeError as error:
+                self._raise_callback_failures("batch_update", failures, error)
+        self._raise_callback_failures("batch_update", failures)
 
     # -------------------------------------------------------------------------
     # Copying
@@ -291346,7 +291805,7 @@ END FILE: src/melder/utilities/data_structures/weak_data_structures/weak_concurr
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py
-CONTENT SHA256: 22fbb0f43de29fa82bb8c1c0bc7c0eeea989bf55378570f87bbef22aa0d42d89
+CONTENT SHA256: 727fb9e00e6a765174bd68957d0c1e76c729d046dcd246cd04290f6b40751845
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -291416,6 +291875,22 @@ class WeakConcurrentList(Generic[_T], Cleanable):
     Lifecycle / Cleanup:
         - Fires node callbacks before cleaning nodes, so registered handlers
           still run at teardown instead of being dropped.
+
+    Callback Errors:
+        - A method that fires node callbacks - `__delitem__`, `remove`, `pop`,
+          `clear`, `cleanup` - finishes its own work first (the removal or
+          teardown done, every node it took out cleaned), then raises the
+          callbacks' failures as an `ExceptionGroup` (since 0.2.8345, GitHub
+          #209; until then the node swallowed each error).
+        - Every removal path - `__delitem__`, `remove`, `pop`, `clear` - takes
+          its node or nodes out of the list before firing them (since
+          0.2.8345), so a hook no longer finds its element in the list, and
+          with `auto_prune` on the list's own collect callback, which also runs
+          on an explicit firing, finds nothing to remove: no element is removed
+          twice, and every hook meets its node uncleaned. `cleanup` instead
+          marks the list cleaned before its walk.
+        - On the GC path no caller exists, so Python reports a failure through
+          `sys.unraisablehook`.
 
     Registration:
         Exported for direct construction and use (owner ruling 2026-07-19).
@@ -291497,40 +291972,66 @@ class WeakConcurrentList(Generic[_T], Cleanable):
         """
         Internal
 
-        Parent/container callback invoked from the node's weakref GC path.
+        Parent/container callback invoked from the node's weakref GC path, and from an explicit `fire_callbacks()`.
 
-        If `auto_prune` is enabled, this method attempts to acquire the lock and remove the node by identity. This is acceptable only because the node's callbacks have already fired.
+        If `auto_prune` is enabled, this method acquires the lock and removes the node by identity. Cleaning the node
+        here drops none of its callbacks: the firing took them all out before running this one, and the node's added
+        hooks run after it returns.
+
+        Contract:
+            - A no-op when the list is cleaned or `auto_prune` is off.
+            - Otherwise, under the lock, removes the node and cleans it when it is still in the list; a node no
+              longer in the list is left alone. Every removal path takes its node out of the list before firing it
+              (since 0.2.8345, GitHub #209), so on those paths this finds nothing to remove; only a collection on
+              the GC path can still find its node here.
 
         Args:
-            node (WeakRefNode[_T]): The node whose referent was collected.
+            node (WeakRefNode[_T]): The node whose referent was collected, or that a removal path fires.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: Only on a defect. It reaches the calling `WeakRefNode`, which raises it once its other
+                callbacks ran: to this list's method on a removal path, which finishes its work first; through
+                `sys.unraisablehook` on the GC path. A collection racing cleanup is not an error: it returns.
+
+        Threading:
+            Takes the list's lock, which is reentrant, so a removal path already holding it re-enters on this
+            thread. The lock object is read once and released through that same reference: cleanup deletes
+            `self._lock` right after its locked block releases the lock, so a second read of the attribute could
+            fail while this callback holds the lock, which would then never be released (until 0.2.8345 the release
+            went through a second read whose failure was swallowed). In a collection racing cleanup - cleanup
+            deleted the lock after the `_cleaned` check passed - the one read raises AttributeError, and the
+            callback returns.
         """
         if self._cleaned or not self._auto_prune:
             return
 
         try:
-            self._lock.acquire()
-        except Exception:
-            # Cannot acquire lock on GC path, skip pruning
+            lock = self._lock
+        except AttributeError:
+            # A collection racing cleanup: cleanup deleted the lock after the `_cleaned` check above passed.
             return
 
+        # Released through this reference, not `self._lock`, which cleanup may delete while the lock is held here.
+        lock.acquire()
         try:
-            if self._cleaned or self._list is None:
+            if self._cleaned:
                 return
 
             # Remove by identity if still present.
             for idx, n in enumerate(self._list):
                 if n is node:
-                    # GC already fired callbacks; just cleanup node resources and drop it.
+                    # The firing took the node's callbacks out before running this one, so cleaning the node drops
+                    # none of them; its added hooks run after this returns.
                     try:
                         node.cleanup()
                     finally:
                         del self._list[idx]
                     break
         finally:
-            try:
-                self._lock.release()
-            except Exception:
-                pass
+            lock.release()
 
     # -------------------------------------------------------------------------
     # Cleanup
@@ -291545,15 +292046,33 @@ class WeakConcurrentList(Generic[_T], Cleanable):
         * All internal nodes are signaled, cleaned, and their references dropped.
         * The internal list and lock are cleared.
 
-        Raises:
-            RuntimeError: If called while the lock is held externally.
+        Contract:
+            - Idempotent: a second call returns at once.
+            - Sets `_cleaned` before the walk, so the list's own collect callback, fired with each node, leaves the
+              list alone while it is torn down.
+            - Fires every node's callbacks (the list's collect callback, then the node's added hooks) in list
+              order, cleans every node, then clears and deletes the node list and deletes the lock.
+            - A callback's failure does not stop the teardown: every node is still fired and cleaned and the fields
+              deleted, and only then are the failures raised (since 0.2.8345, GitHub #209; until then each was
+              swallowed inside the node).
 
         Returns:
             None.
+
+        Raises:
+            ExceptionGroup: One or more nodes' callbacks raised. It holds one ExceptionGroup per failing node, in
+                list order, and is raised after the list is fully cleaned.
+
+        Threading:
+            Takes the list's lock for the walk and deletes the lock after releasing it. Blocks while another thread
+            holds the lock (it does not raise). Called on a thread that holds the lock through `with weak_list:`,
+            it tears the list down, and that `with` block's exit then fails with AttributeError because the lock
+            is gone.
         """
         if self._cleaned:
             return
 
+        failures: List[Exception] = []
         with self._lock:
             if self._cleaned:
                 return
@@ -291563,12 +292082,20 @@ class WeakConcurrentList(Generic[_T], Cleanable):
                 # Explicit removal path: fire callbacks, then cleanup.
                 try:
                     node.fire_callbacks()
+                except ExceptionGroup as node_failures:
+                    # Kept, not swallowed: raised below once the whole list is torn down.
+                    failures.append(node_failures)
                 finally:
                     node.cleanup()
             self._list.clear()
 
             del self._list
         del self._lock
+
+        if failures:
+            raise ExceptionGroup(
+                f"WeakConcurrentList.cleanup(): callbacks of {len(failures)} node(s) failed", failures
+            )
 
     # -------------------------------------------------------------------------
     # Configuration
@@ -291792,35 +292319,70 @@ class WeakConcurrentList(Generic[_T], Cleanable):
         """
         Delete an item or slice from the list.
 
-        Before removal, callbacks are fired and nodes are cleaned.
+        The entry, or the slice's nodes, leave the list first; then callbacks are fired and nodes are cleaned.
+
+        Contract:
+            - Takes the entry, or the slice's nodes, out of the list first, then fires each node's callbacks (the
+              list's collect callback, then the node's added hooks) and cleans it. A hook therefore no longer finds
+              its element in the list, and with `auto_prune` on the list's own collect callback finds nothing to
+              remove (until 0.2.8345, GitHub #209, the node fired while still in the list, that callback removed it,
+              and the delete then removed a neighbour too).
+            - A callback's failure does not stop the deletion: the entry or slice is already gone, every node of a
+              slice is still fired and cleaned, and only then are the failures raised (since 0.2.8345, GitHub #209;
+              until then each was swallowed inside the node).
 
         Args:
-            index (int | slice): The index or slice object to delete.
+            index (Union[int, slice]): The index or slice object to delete.
+
+        Returns:
+            None.
 
         Raises:
             RuntimeError: If the list has been cleaned.
             TypeError: If the list is frozen.
             IndexError: If the index is out of range.
+            ExceptionGroup: A deleted node's callbacks raised; raised after the deletion. A single index raises that
+                node's own group; a slice raises one group holding one ExceptionGroup per failing node, in slice
+                order.
+
+        Threading:
+            Runs under the list's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_not_frozen()
         with self._lock:
             try:
                 if isinstance(index, int):
-                    node = self._list[index]
+                    # Out of the list first: its collect callback (auto_prune) then finds nothing to remove.
+                    node = self._list.pop(index)
+                    callback_failures: Optional[ExceptionGroup[Exception]] = None
                     try:
                         node.fire_callbacks()
+                    except ExceptionGroup as raised:
+                        # Kept, not swallowed: raised below once the node is cleaned.
+                        callback_failures = raised
                     finally:
                         node.cleanup()
-                    del self._list[index]
+                    if callback_failures is not None:
+                        raise callback_failures
                 else:
+                    # Out of the list first, so their collect callback (auto_prune) finds nothing to remove.
                     nodes = self._list[index]
+                    del self._list[index]
+                    failures: List[Exception] = []
                     for node in nodes:
                         try:
                             node.fire_callbacks()
+                        except ExceptionGroup as node_failures:
+                            # Kept, not swallowed: raised below once every node of the slice is cleaned.
+                            failures.append(node_failures)
                         finally:
                             node.cleanup()
-                    del self._list[index]
+                    if failures:
+                        raise ExceptionGroup(
+                            f"WeakConcurrentList.__delitem__(): callbacks of {len(failures)} node(s) failed",
+                            failures,
+                        )
             except IndexError:
                 if isinstance(index, int):
                     raise IndexError("WeakConcurrentList index out of range")
@@ -291920,6 +292482,20 @@ class WeakConcurrentList(Generic[_T], Cleanable):
 
         Note: Dead entries are skipped. If `auto_prune` is enabled, pruning occurs before search.
 
+        Contract:
+            - Takes the matching entry out of the list first, then fires its node's callbacks (the list's collect
+              callback, then the node's added hooks) and cleans the node. At most one entry is removed. A hook
+              therefore no longer finds its element in the list, and with `auto_prune` on the list's own collect
+              callback finds nothing to remove (until 0.2.8345, GitHub #209, that callback removed the node and the
+              method then deleted the next entry too).
+            - A callback's failure does not stop the removal: the entry is already gone, and the failure is raised
+              once the node is cleaned (since 0.2.8345, GitHub #209; until then it was swallowed inside the node).
+            - Scans a copy of the list, holds the matched element until it returns, and removes the matched node
+              by identity. With `auto_prune` on, a collection on this thread - an element freed inside a value's
+              `__eq__`, or the matched element itself once its comparison drops its last reference - prunes
+              during the scan; it can neither skip an element nor shift the removal onto a neighbour (until
+              0.2.8345, GitHub #209, the scan walked the live list and deleted by the index it matched at).
+
         Args:
             item (_T): The item value to search for and remove.
 
@@ -291927,9 +292503,14 @@ class WeakConcurrentList(Generic[_T], Cleanable):
             RuntimeError: If the list has been cleaned.
             TypeError: If the list is frozen.
             ValueError: If the item is not found in the live entries of the list.
+            ExceptionGroup: The removed node's callbacks raised; it is that node's own group, raised after the
+                entry is deleted.
 
         Returns:
             None.
+
+        Threading:
+            Runs under the list's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_not_frozen()
@@ -291937,22 +292518,43 @@ class WeakConcurrentList(Generic[_T], Cleanable):
             if self._auto_prune:
                 self._prune_dead_locked()
 
-            for idx, node in enumerate(self._list):
+            # A copy: the list can change under the scan on this thread - the lock is reentrant, so with auto_prune
+            # a collection's prune can run inside a value's `__eq__`.
+            for node in list(self._list):
                 try:
-                    if node.deref(strict=True) == item:
-                        try:
-                            node.fire_callbacks()
-                        finally:
-                            node.cleanup()
-                        del self._list[idx]
-                        return
+                    # Held until this method returns, so the element cannot be collected - and its node pruned -
+                    # between its match and its removal.
+                    live = node.deref(strict=True)
                 except DeadReferenceError:
                     continue
+                if live == item:
+                    # Out of the list first, by identity (a node's equality is its id): its collect callback
+                    # (auto_prune) then finds nothing to remove, and a prune earlier in the scan cannot shift the
+                    # removal onto a neighbour.
+                    self._list.remove(node)
+                    callback_failures: Optional[ExceptionGroup[Exception]] = None
+                    try:
+                        node.fire_callbacks()
+                    except ExceptionGroup as raised:
+                        # Kept, not swallowed: raised below once the node is cleaned.
+                        callback_failures = raised
+                    finally:
+                        node.cleanup()
+                    if callback_failures is not None:
+                        raise callback_failures
+                    return
             raise ValueError(f"'{item}' not in WeakConcurrentList")
 
     def pop(self, index: int = -1) -> _T:
         """
         Remove and return the item at the given index (default is last).
+
+        Contract:
+            - Takes the node out of the list first, then reads its referent and, whether or not that read
+              succeeds, fires the node's callbacks (the list's collect callback, then the node's added hooks) and
+              cleans it. The entry is gone whatever happens after it is taken out.
+            - A callback's failure is raised instead of returning the item; the entry is gone either way (since
+              0.2.8345, GitHub #209; until then the failure was swallowed inside the node and the item returned).
 
         Args:
             index (int): The index of the item to pop (defaults to -1).
@@ -291965,6 +292567,11 @@ class WeakConcurrentList(Generic[_T], Cleanable):
             TypeError: If the list is frozen.
             IndexError: If the list is empty or the index is out of range.
             DeadReferenceError: If the item at the index was garbage collected.
+            ExceptionGroup: The popped node's callbacks raised; it is that node's own group, raised in place of
+                the return after the node is cleaned.
+
+        Threading:
+            Runs under the list's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_not_frozen()
@@ -291977,6 +292584,8 @@ class WeakConcurrentList(Generic[_T], Cleanable):
             except IndexError:
                 raise IndexError("WeakConcurrentList index out of range for pop")
 
+            # The node is already out of the list, so a callback failure leaving the finally below - after the
+            # node is cleaned - leaves a finished pop, and is raised in place of the return.
             try:
                 value = node.deref(strict=True)
             finally:
@@ -291990,22 +292599,48 @@ class WeakConcurrentList(Generic[_T], Cleanable):
         """
         Remove all items from the list, cleaning up all internal nodes.
 
+        Contract:
+            - Takes every node out of the list first (a copy of the nodes, then the list emptied), then fires every
+              node's callbacks (the list's collect callback, then the node's added hooks) in list order and cleans
+              every node. The list stays usable. A hook therefore finds the list already empty, and with
+              `auto_prune` on the list's own collect callback finds nothing to remove (until 0.2.8345, GitHub #209,
+              the walk ran over the live list while that callback removed each fired node, so every other node was
+              skipped and dropped uncleaned).
+            - A callback's failure does not stop the clear: every node is still fired and cleaned, and only then
+              are the failures raised (since 0.2.8345, GitHub #209; until then each was swallowed inside the node).
+
         Raises:
             RuntimeError: If the list has been cleaned.
             TypeError: If the list is frozen.
+            ExceptionGroup: One or more nodes' callbacks raised. It holds one ExceptionGroup per failing node, in
+                list order, and is raised after the list is emptied.
 
         Returns:
             None.
+
+        Threading:
+            Runs under the list's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_not_frozen()
         with self._lock:
-            for node in self._list:
+            # Out of the list first - a copy of the nodes, then the list emptied - so their collect callback
+            # (auto_prune) finds nothing to remove and no walk runs over a list that is changing.
+            nodes = list(self._list)
+            self._list.clear()
+            failures: List[Exception] = []
+            for node in nodes:
                 try:
                     node.fire_callbacks()
+                except ExceptionGroup as node_failures:
+                    # Kept, not swallowed: raised below once every node is cleaned.
+                    failures.append(node_failures)
                 finally:
                     node.cleanup()
-            self._list.clear()
+            if failures:
+                raise ExceptionGroup(
+                    f"WeakConcurrentList.clear(): callbacks of {len(failures)} node(s) failed", failures
+                )
 
     # -------------------------------------------------------------------------
     # Pickling / deepcopy support
@@ -292469,7 +293104,7 @@ END FILE: src/melder/utilities/data_structures/weak_data_structures/weak_concurr
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py
-CONTENT SHA256: 807a551300fe7b766353d14e8456edd170351b6d0a3a8d65001fab5ead55c5c1
+CONTENT SHA256: 3675d51c941fd8c98fabb86e36084282ddddd6b96338e33717f479980e32424c
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -292481,6 +293116,7 @@ from typing import (
     Generic,
     Iterable,
     Iterator,
+    List,
     Optional,
     Set,
     TypeVar,
@@ -292535,6 +293171,8 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
       - Idempotent.
       - Fires any node callbacks via `node.fire_callbacks()`.
       - Calls `node.cleanup()` on all nodes.
+      - Raises the callbacks' failures as one `ExceptionGroup` only after every
+        node is fired and cleaned and the set torn down.
 
     MEMBERSHIP IS BY IDENTITY OF A LIVING OBJECT:
         An object leaves this set by being collected, not by being removed. That
@@ -292566,6 +293204,22 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
     Lifecycle / Cleanup:
         - Idempotent. Fires node callbacks BEFORE cleaning nodes, so registered
           handlers still run at teardown rather than being dropped.
+
+    Callback Errors:
+        - A method that fires node callbacks - `remove`, `discard`, `pop`,
+          `clear`, `batch_update`, `cleanup` - finishes its own work first (the
+          removal, rebuild or teardown done, every node it took out cleaned),
+          then raises the callbacks' failures as an `ExceptionGroup` (since
+          0.2.8345, GitHub #209; until then the node swallowed each error).
+        - Every removal path - `remove`, `discard`, `pop`, `clear`,
+          `batch_update` - takes its node or nodes out of the set before firing
+          them (since 0.2.8345), so a hook no longer finds its member in the
+          set, and with `auto_prune` on the set's own collect callback, which
+          also runs on an explicit firing, finds nothing to remove: no walk runs
+          over a set that is changing, and every hook meets its node uncleaned.
+          `cleanup` instead marks the set cleaned before its walk.
+        - On the GC path no caller exists, so Python reports a failure through
+          `sys.unraisablehook`.
 
     Registration:
         Exported for direct construction and use (owner ruling 2026-07-19).
@@ -292678,42 +293332,70 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
 
         This is called from `WeakRefNode._weakref_callback` when:
             - The referent is about to be finalized.
-            - The node has marked itself dead and fired its own callbacks.
+            - The node has marked itself dead and taken its callbacks out, this one first.
+
+        It also runs synchronously, on the calling thread and under this set's lock, whenever one of this set's
+        methods calls `node.fire_callbacks()` on a node it removes. Every removal path takes its node out of the set
+        before firing it (since 0.2.8345, GitHub #209), so on those paths it finds nothing to remove.
 
         Behavior:
             * If this set is already cleaned or auto_prune is False -> no-op.
-            * Otherwise, best-effort:
+            * Otherwise:
               - Acquire the set lock.
-              - If the node is still present, remove and cleanup it.
+              - If the set was cleaned meanwhile -> no-op.
+              - If the node is still present, remove and cleanup it. Cleaning it drops none of its callbacks: the
+                firing took them out before running this one, and its added hooks run after it returns.
 
         IMPORTANT:
             This runs on the **GC/finalizer path**, not on a normal app thread.
             If you enable `auto_prune`, you accept that this method may acquire
-            the lock in that context. Exceptions are swallowed.
+            the lock in that context.
+
+        Args:
+            node:
+                The node whose referent was collected, or that a removal path fires.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: Only on a defect. It reaches the calling `WeakRefNode`, which raises it once its other
+                callbacks ran: to this set's method on a removal path, which finishes its work first; through
+                `sys.unraisablehook` on the GC path. A collection racing cleanup is not an error: it returns.
+
+        Threading:
+            Takes the set's lock, which is reentrant, so a removal path already holding it re-enters on this
+            thread. The lock object is read once and released through that same reference: cleanup deletes
+            `self._lock` right after its locked block releases the lock, so a second read of the attribute could
+            fail while this callback holds the lock, which would then never be released (until 0.2.8345 the release
+            went through a second read whose failure was swallowed). In a collection racing cleanup - cleanup
+            deleted the lock after the `_cleaned` check passed - the one read raises AttributeError, and the
+            callback returns.
         """
         if self._cleaned or not self._auto_prune:
             return
 
         try:
-            self._lock.acquire()
-        except Exception:
+            lock = self._lock
+        except AttributeError:
+            # A collection racing cleanup: cleanup deleted the lock after the `_cleaned` check above passed.
             return
 
+        # Released through this reference, not `self._lock`, which cleanup may delete while the lock is held here.
+        lock.acquire()
         try:
-            if self._cleaned or self._set is None:
+            if self._cleaned:
                 return
 
             if node in self._set:
                 try:
-                    # GC path: callbacks already fired by WeakRefNode itself.
+                    # The firing took the node's callbacks out before running this one, so cleaning the node drops
+                    # none of them; its added hooks run after this returns.
                     node.cleanup()
                 finally:
                     self._set.discard(node)
         finally:
-            try:
-                self._lock.release()
-            except Exception:
-                pass
+            lock.release()
 
     # -------------------------------------------------------------------------
     # Cleanup
@@ -292728,18 +293410,35 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
           * All remaining nodes:
               - Have their callbacks fired via `node.fire_callbacks()`.
               - Are then `cleanup()`-ed.
-          * The internal set is cleared and set to None.
-          * The lock is released and nulled.
-          * If using AgenticRLock, its `cleanup()` is invoked best-effort.
+          * The internal set is cleared and deleted.
+          * The lock is released and deleted. It is a plain `threading.RLock`,
+            so there is no lock cleanup to run.
 
         This method is **idempotent** and thread-safe.
 
+        Contract:
+            - Sets `_cleaned` before the walk, so the set's own collect callback, fired with each node, leaves the
+              set alone while it is torn down.
+            - A callback's failure does not stop the teardown: every node is still fired and cleaned and the fields
+              deleted, and only then are the failures raised (since 0.2.8345, GitHub #209; until then each was
+              swallowed inside the node).
+
         Returns:
             None.
+
+        Raises:
+            ExceptionGroup: One or more nodes' callbacks raised. It holds one ExceptionGroup per failing node, in
+                the order the nodes were fired, and is raised after the set is fully cleaned.
+
+        Threading:
+            Takes the set's lock for the walk and deletes the lock after releasing it. Blocks while another thread
+            holds the lock. Called on a thread that holds the lock through `with weak_set:`, it tears the set down,
+            and that `with` block's exit then fails with AttributeError because the lock is gone.
         """
         if self._cleaned:
             return
 
+        failures: List[Exception] = []
         with self._lock:
             if self._cleaned:
                 return
@@ -292749,12 +293448,20 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
             for node in self._set:
                 try:
                     node.fire_callbacks()
+                except ExceptionGroup as node_failures:
+                    # Kept, not swallowed: raised below once the whole set is torn down.
+                    failures.append(node_failures)
                 finally:
                     node.cleanup()
             self._set.clear()
 
             del self._set
         del self._lock
+
+        if failures:
+            raise ExceptionGroup(
+                f"WeakConcurrentSet.cleanup(): callbacks of {len(failures)} node(s) failed", failures
+            )
 
     # -------------------------------------------------------------------------
     # Configuration / state
@@ -292987,16 +293694,34 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
         Membership is determined by dereferencing each node and comparing the
         underlying value via `==`.
 
+        Contract:
+            - Discards the matching node from the set first, then fires its callbacks (the set's collect callback,
+              then the node's added hooks) and cleans it. At most one node is removed. A hook therefore no longer
+              finds its member in the set, and with `auto_prune` on the set's own collect callback finds nothing to
+              remove (until 0.2.8345, GitHub #209, it cleaned the node before the hooks ran).
+            - A callback's failure does not stop the removal: the node is already gone, and the failure is raised
+              once the node is cleaned (since 0.2.8345, GitHub #209; until then it was swallowed inside the node).
+
         Args:
             item:
                 The value to remove.
 
         Raises:
+            RuntimeError:
+                If the set has been cleaned.
+            TypeError:
+                If the set is frozen.
             KeyError:
                 If no live node with a value equal to `item` is found.
+            ExceptionGroup:
+                The removed node's callbacks raised; it is that node's own group, raised after the node is
+                discarded.
 
         Returns:
             None.
+
+        Threading:
+            Runs under the set's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_mutable()
@@ -293004,15 +293729,24 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
             if self._auto_prune:
                 self._prune_dead_locked()
 
-            # Linear scan; we don't rely on node hashing here.
+            # Linear scan; we don't rely on node hashing here. It walks a copy because the set can change under the
+            # scan on this thread: the lock is reentrant, so a GC-path prune (auto_prune) or a value's `__eq__` can
+            # re-enter it.
             for node in list(self._set):
                 try:
                     if node.deref(strict=True) == item:
+                        # Out of the set first: its collect callback (auto_prune) then finds nothing to remove.
+                        self._set.discard(node)
+                        callback_failures: Optional[ExceptionGroup[Exception]] = None
                         try:
                             node.fire_callbacks()
+                        except ExceptionGroup as raised:
+                            # Kept, not swallowed: raised below once the node is cleaned.
+                            callback_failures = raised
                         finally:
                             node.cleanup()
-                        self._set.discard(node)
+                        if callback_failures is not None:
+                            raise callback_failures
                         return
                 except DeadReferenceError:
                     # Dead nodes can be skipped; they may be pruned later.
@@ -293026,12 +293760,33 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
 
         This behaves like `remove`, but does not raise if no such item exists.
 
+        Contract:
+            - Discards the matching node from the set first, then fires its callbacks (the set's collect callback,
+              then the node's added hooks) and cleans it. At most one node is removed; no match is not an error. A
+              hook therefore no longer finds its member in the set, and with `auto_prune` on the set's own collect
+              callback finds nothing to remove (until 0.2.8345, GitHub #209, it cleaned the node before the hooks
+              ran).
+            - A callback's failure does not stop the removal: the node is already gone, and the failure is raised
+              once the node is cleaned (since 0.2.8345, GitHub #209; until then it was swallowed inside the node).
+
         Args:
             item:
                 The value to remove (if present).
 
+        Raises:
+            RuntimeError:
+                If the set has been cleaned.
+            TypeError:
+                If the set is frozen.
+            ExceptionGroup:
+                The removed node's callbacks raised; it is that node's own group, raised after the node is
+                discarded.
+
         Returns:
             None.
+
+        Threading:
+            Runs under the set's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_mutable()
@@ -293039,14 +293794,22 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
             if self._auto_prune:
                 self._prune_dead_locked()
 
+            # Walks a copy, as remove() does: the set can change under the scan on this thread.
             for node in list(self._set):
                 try:
                     if node.deref(strict=True) == item:
+                        # Out of the set first: its collect callback (auto_prune) then finds nothing to remove.
+                        self._set.discard(node)
+                        callback_failures: Optional[ExceptionGroup[Exception]] = None
                         try:
                             node.fire_callbacks()
+                        except ExceptionGroup as raised:
+                            # Kept, not swallowed: raised below once the node is cleaned.
+                            callback_failures = raised
                         finally:
                             node.cleanup()
-                        self._set.discard(node)
+                        if callback_failures is not None:
+                            raise callback_failures
                         return
                 except DeadReferenceError:
                     continue
@@ -293056,21 +293819,50 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
         Remove all nodes from the set.
 
         All nodes:
-          * Have their callbacks fired.
-          * Are then cleaned and discarded.
+          * Are taken out of the set first (a copy of the nodes, then the set emptied).
+          * Then have their callbacks fired.
+          * Are then cleaned.
+
+        Contract:
+            - A hook therefore finds the set already empty, and with `auto_prune` on the set's own collect callback
+              finds nothing to remove (until 0.2.8345, GitHub #209, the walk ran over the live set while that
+              callback discarded each fired node, and raised "Set changed size during iteration").
+            - A callback's failure does not stop the clear: every node is still fired and cleaned, and only then
+              are the failures raised (since 0.2.8345, GitHub #209; until then each was swallowed inside the node).
+              The set stays usable.
+
+        Raises:
+            RuntimeError: If the set has been cleaned.
+            TypeError: If the set is frozen.
+            ExceptionGroup: One or more nodes' callbacks raised. It holds one ExceptionGroup per failing node, in
+                the order the nodes were fired, and is raised after the set is emptied.
 
         Returns:
             None.
+
+        Threading:
+            Runs under the set's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_mutable()
         with self._lock:
-            for node in self._set:
+            # Out of the set first - a copy of the nodes, then the set emptied - so their collect callback
+            # (auto_prune) finds nothing to remove and no walk runs over a set that is changing.
+            nodes = list(self._set)
+            self._set.clear()
+            failures: List[Exception] = []
+            for node in nodes:
                 try:
                     node.fire_callbacks()
+                except ExceptionGroup as node_failures:
+                    # Kept, not swallowed: raised below once every node is cleaned.
+                    failures.append(node_failures)
                 finally:
                     node.cleanup()
-            self._set.clear()
+            if failures:
+                raise ExceptionGroup(
+                    f"WeakConcurrentSet.clear(): callbacks of {len(failures)} node(s) failed", failures
+                )
 
     # -------------------------------------------------------------------------
     # Bulk operations & conversions
@@ -293581,13 +294373,28 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
         """
         Remove and return an arbitrary live element. Mirrors `set.pop`.
 
+        Contract:
+            - Takes a node out of the set first, then reads its referent and, whether or not that read succeeds,
+              fires the node's callbacks (the set's collect callback, then the node's added hooks) and cleans it.
+              The node is gone and cleaned whatever happens after it is taken out (since 0.2.8345: until then a
+              node whose referent was already collected left the set uncleaned).
+            - A callback's failure is raised instead of returning the element; the element is gone either way
+              (since 0.2.8345, GitHub #209; until then the failure was swallowed inside the node and the element
+              returned).
+
         Raises:
+            RuntimeError: If the set has been cleaned.
             KeyError: If the set is empty.
             TypeError: If the set is frozen.
             DeadReferenceError: If a dead node is encountered before pruning.
+            ExceptionGroup: The popped node's callbacks raised; it is that node's own group, raised in place of
+                the return after the node is cleaned.
 
         Returns:
             _T: An arbitrary live element, removed from the set.
+
+        Threading:
+            Runs under the set's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_mutable()
@@ -293596,11 +294403,16 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
                 raise KeyError("pop from an empty WeakConcurrentSet")
             node = next(iter(self._set))
             self._set.remove(node)
-            val = node.deref(strict=True)
+            # The node is out of the set: it is fired and cleaned even when the read fails, so a collected member's
+            # node is not left to the garbage collector. A callback failure leaves the finally below after the node
+            # is cleaned, and is raised in place of the return.
             try:
-                node.fire_callbacks()
+                val = node.deref(strict=True)
             finally:
-                node.cleanup()
+                try:
+                    node.fire_callbacks()
+                finally:
+                    node.cleanup()
             return val
 
     def batch_update(self, func: Callable[[Set[_T]], None]) -> None:
@@ -293620,15 +294432,39 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
                   * Drops all existing nodes.
                   * Rebuilds internal nodes from the mutated value set.
 
+        Contract:
+            - Takes every old node out of the set first (a copy of the nodes, then the set emptied), then fires
+              every old node's callbacks (the set's collect callback, then the node's added hooks) and cleans every
+              old node before the rebuild; the rebuilt nodes carry no added hooks. A hook therefore finds the set
+              empty, and with `auto_prune` on the set's own collect callback finds nothing to remove (until
+              0.2.8345, GitHub #209, the teardown walked the live set while that callback discarded each fired node,
+              and raised "Set changed size during iteration").
+            - A callback's failure does not stop the update: every old node is still fired and cleaned and the set
+              rebuilt, and only then are the failures raised (since 0.2.8345, GitHub #209; until then each was
+              swallowed inside the node).
+            - A rebuild that fails on a value that cannot be weakly referenced leaves only the members rebuilt
+              before it. When old nodes' callbacks failed too, the rebuild's error is raised in one ExceptionGroup
+              with their groups, so neither is dropped.
+
         Raises:
+            RuntimeError:
+                If the set has been cleaned.
             TypeError:
-                If the set is frozen.
+                If the set is frozen, or a value left in the mutated set cannot be weakly referenced (raised
+                during the rebuild, alone when no old node's callbacks failed).
             DeadReferenceError:
                 If a dead node is encountered while materializing current
                 values before the batch update.
+            ExceptionGroup:
+                One or more old nodes' callbacks raised. It holds one ExceptionGroup per failing node, in the order
+                the nodes were fired, and is raised after the set is rebuilt. When the rebuild then failed too, it
+                also holds the rebuild's TypeError, last.
 
         Returns:
             None.
+
+        Threading:
+            Runs entirely under the set's lock - `func` and the callbacks included - on this thread.
         """
         self.check_cleaned()
         self._ensure_mutable()
@@ -293638,17 +294474,36 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
             # Let caller mutate this strong set snapshot.
             func(current_values)
 
-            # Tear down old nodes.
-            for node in self._set:
+            # Tear down old nodes. Out of the set first - a copy of the nodes, then the set emptied - so their
+            # collect callback (auto_prune) finds nothing to remove and no walk runs over a set that is changing.
+            old_nodes = list(self._set)
+            self._set.clear()
+            failures: List[Exception] = []
+            for node in old_nodes:
                 try:
                     node.fire_callbacks()
+                except ExceptionGroup as node_failures:
+                    # Kept, not swallowed: raised below once the set is rebuilt.
+                    failures.append(node_failures)
                 finally:
                     node.cleanup()
 
             # Rebuild from mutated values.
-            self._set.clear()
-            for v in current_values:
-                self._set.add(self._make_node(v))
+            try:
+                for v in current_values:
+                    self._set.add(self._make_node(v))
+            except TypeError as error:
+                # A value that cannot be weakly referenced: raised alone, or with the kept groups so none is dropped.
+                if not failures:
+                    raise
+                raise ExceptionGroup(
+                    f"WeakConcurrentSet.batch_update() failed after callbacks of {len(failures)} node(s) failed",
+                    [*failures, error],
+                ) from None
+            if failures:
+                raise ExceptionGroup(
+                    f"WeakConcurrentSet.batch_update(): callbacks of {len(failures)} node(s) failed", failures
+                )
 
     # -------------------------------------------------------------------------
     # Copying
@@ -293750,7 +294605,7 @@ END FILE: src/melder/utilities/data_structures/weak_data_structures/weak_concurr
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/data_structures/weak_data_structures/weak_ref_node.py
-CONTENT SHA256: f2c9ff454e5a2598567f168b490541c5587d6fe26414b239c97f670ed3060f18
+CONTENT SHA256: c996b9f48117c20ab3d8799ac4ac32137b02ed06f22679018c70f5ad0b4e73b3
 SOURCE ENCODING: utf-8
 ================================================================================
 import weakref
@@ -293787,7 +294642,9 @@ class WeakRefNode(Cleanable, Generic[_T]):
 
     **Concurrency & GC Notes:**
     * **No Internal Lock:** External synchronization is the responsibility of the owning container (e.g., `WeakConcurrentList`).
-    * **GC Path:** The weakref callback runs on the GC path. Callbacks should be small, best-effort, and should only grab locks if the risks are understood and accepted by the container's design.
+    * **GC Path:** The weakref callback runs on the GC path. Callbacks should be small, and should only grab
+      locks if the risks are understood and accepted by the container's design. An error a callback raises is
+      reported, never swallowed (see TWO CALLBACK KINDS, ONE FIRING).
 
     **Cleanable Contract:**
     * **`cleanup()`:** Clears the weakref and all callbacks, marking the node as dead and cleaned. This operation is idempotent.
@@ -293803,7 +294660,9 @@ class WeakRefNode(Cleanable, Generic[_T]):
     THE GC PATH IS NOT YOUR THREAD:
         The weakref callback fires on whatever thread ran the collection, at an
         arbitrary point in that thread's execution. Anything reached from
-        `on_collect` must be small, best-effort, and reentrancy-tolerant.
+        `on_collect` must be small and reentrancy-tolerant. No caller exists
+        there to receive an error, so Python reports one through
+        `sys.unraisablehook`, as it does for any weakref callback.
         Grabbing a lock there is possible but is a decision the CONTAINER makes
         knowingly - a callback that blocks on a lock held by the collecting
         thread deadlocks the interpreter's cleanup, not just this container.
@@ -293813,7 +294672,11 @@ class WeakRefNode(Cleanable, Generic[_T]):
         - Additional registered callbacks are the caller's own hooks.
         Both fire exactly once per referent lifetime. `has_fired` records that
         it happened, so a container can distinguish "never had a referent" from
-        "had one and lost it".
+        "had one and lost it". Every callback runs even when an earlier one
+        raises; once all ran, their errors are raised together as one
+        ExceptionGroup - to the caller of `fire_callbacks()`, or, on the GC path,
+        to `sys.unraisablehook` (since 0.2.8345, GitHub #209; until then each
+        error was swallowed).
 
     Owned State:
         - The `weakref.ref` to the target, the dead/fired flags, an id, and the
@@ -293842,7 +294705,8 @@ class WeakRefNode(Cleanable, Generic[_T]):
     AGENT_PURPOSE:
         access: public. Weak-reference cell with GC notification - the element type inside every
         weak container. Holds no lock: the owning container synchronizes it. Its on_collect
-        callback runs on the GC thread, so anything it touches must be small and best-effort.
+        callback runs on whichever thread frees the referent, so anything it touches must be small;
+        a callback's error is raised after every callback ran, never swallowed.
     """
 
 
@@ -293908,10 +294772,24 @@ class WeakRefNode(Cleanable, Generic[_T]):
         Internal weakref callback invoked by Python's GC when the referent is about to be finalized.
 
         This method:
+        * Returns at once on a cleaned node.
         * Marks `_dead = True` and `_phantom_fired = True`.
-        * Invokes all registered callbacks (`on_collect` and extra callbacks).
+        * Takes every registered callback out, then runs them all (`_run_callbacks`): `on_collect`, then
+          the added callbacks.
 
-        NOTE: This runs on the GC cleanup path. Callbacks must be best-effort and should swallow exceptions.
+        NOTE: This runs on the GC cleanup path, on whichever thread freed the referent, where no caller can
+        receive an error. A callback's error is not swallowed (since 0.2.8345, GitHub #209): every callback
+        still runs, and their errors are raised together, which Python reports through `sys.unraisablehook`.
+
+        Args:
+            _wr: The dead weak reference Python passes in; unused.
+
+        Returns:
+            None.
+
+        Raises:
+            ExceptionGroup: One or more callbacks raised; it holds each of their errors. Python reports it
+                through `sys.unraisablehook`, and it reaches no caller.
         """
         if self._cleaned:
             return
@@ -293925,19 +294803,57 @@ class WeakRefNode(Cleanable, Generic[_T]):
         self._on_collect = None
         self._callbacks.clear()
 
+        self._run_callbacks(parent_cb, extra_cbs)
+
+    def _run_callbacks(
+            self,
+            parent_cb: Optional[Callable[[WeakRefNode[_T]], None]],
+            extra_cbs: List[Callable[[WeakRefNode[_T]], None]],
+    ) -> None:
+        """
+        Run the callbacks a firing took out, every one of them, then raise their errors together.
+
+        Contract:
+            - Runs `parent_cb`, when set, then each of `extra_cbs` in registration order. A callback that
+              raises does not stop the ones after it.
+            - No error is dropped. The broad catch below exists only to keep running the rest: once every
+              callback ran, the kept errors are raised as one ExceptionGroup, in the order the callbacks ran
+              (since 0.2.8345, GitHub #209; until then each was swallowed).
+
+        Args:
+            parent_cb: The container's collect callback, or None when it has none.
+            extra_cbs: The added callbacks, already taken out of this node.
+
+        Returns:
+            None.
+
+        Raises:
+            ExceptionGroup: One or more callbacks raised; it holds each `Exception` they raised.
+
+        Threading:
+            Runs on the calling thread - on the GC path, the thread that freed the referent - and takes no
+            lock; the callbacks take what they need.
+        """
+        errors: List[Exception] = []
+
         # Parent/container callback
         if parent_cb is not None:
             try:
                 parent_cb(self)
-            except Exception:
-                pass
+            except Exception as error:
+                # Kept, not swallowed: raised below with the others once every callback ran.
+                errors.append(error)
 
         # Extra per-node callbacks
         for cb in extra_cbs:
             try:
                 cb(self)
-            except Exception:
-                pass
+            except Exception as error:
+                # Kept, not swallowed: raised below with the others once every callback ran.
+                errors.append(error)
+
+        if errors:
+            raise ExceptionGroup(f"{len(errors)} WeakRefNode callback(s) failed", errors)
 
     # ------------------------------------------------------------------
     # Core lifecycle
@@ -294016,10 +294932,12 @@ class WeakRefNode(Cleanable, Generic[_T]):
         Returns True if the GC/phantom callback has fired at least once (i.e., the referent was collected).
 
         Contract:
-            - Records that a firing happened (the GC path or an explicit
-              `fire_callbacks()`), so a container can distinguish "never had a
-              referent" from "had one and lost it". Set once; only `set()`
-              re-seeding a fresh referent clears it back to False.
+            - Records that the GC path fired: the referent was collected. An
+              explicit `fire_callbacks()` does not set it, so a callback can tell
+              a collection from a removal (the RiftSpace workstation's hook
+              publishes only on a collection), and a container can distinguish
+              "never had a referent" from "had one and lost it". Set once;
+              only `set()` re-seeding a fresh referent clears it back to False.
 
         Returns:
             bool: True if the GC callback fired.
@@ -294274,13 +295192,19 @@ class WeakRefNode(Cleanable, Generic[_T]):
             - ONCE-ONLY: snapshots and clears `on_collect` plus the extra
               callbacks BEFORE invoking, so a later GC firing cannot run them
               a second time. A no-op when nothing is registered.
-            - BEST-EFFORT: each callback's exceptions are swallowed, matching
-              the GC-path firing, so one bad hook cannot abort the rest.
+            - EVERY CALLBACK RUNS: a callback that raises does not stop the
+              rest; once all ran, their errors are raised together as one
+              ExceptionGroup, as on the GC path (since 0.2.8345, GitHub #209;
+              until then each was swallowed).
             - Does NOT mark the node dead; this is the explicit-removal firing
               path, distinct from the GC `_weakref_callback`.
 
         Returns:
             None.
+
+        Raises:
+            ExceptionGroup: One or more callbacks raised; it holds each of their errors, and the callbacks
+                are gone from this node either way.
         """
         if not self._callbacks and self._on_collect is None:
             return
@@ -294292,19 +295216,8 @@ class WeakRefNode(Cleanable, Generic[_T]):
         self._on_collect = None
         self._callbacks.clear()
 
-        # Parent callback
-        if parent_cb is not None:
-            try:
-                parent_cb(self)
-            except Exception:
-                pass
-
-        # Extra per-node callbacks
-        for cb in extra_cbs:
-            try:
-                cb(self)
-            except Exception:
-                pass
+        # Parent callback, then the extra per-node callbacks: all run, then their errors are raised together.
+        self._run_callbacks(parent_cb, extra_cbs)
 
     # ------------------------------------------------------------------
     # Dunder & identity

@@ -7,6 +7,7 @@ from typing import (
     Generic,
     Iterable,
     Iterator,
+    List,
     Optional,
     Set,
     TypeVar,
@@ -61,6 +62,8 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
       - Idempotent.
       - Fires any node callbacks via `node.fire_callbacks()`.
       - Calls `node.cleanup()` on all nodes.
+      - Raises the callbacks' failures as one `ExceptionGroup` only after every
+        node is fired and cleaned and the set torn down.
 
     MEMBERSHIP IS BY IDENTITY OF A LIVING OBJECT:
         An object leaves this set by being collected, not by being removed. That
@@ -92,6 +95,22 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
     Lifecycle / Cleanup:
         - Idempotent. Fires node callbacks BEFORE cleaning nodes, so registered
           handlers still run at teardown rather than being dropped.
+
+    Callback Errors:
+        - A method that fires node callbacks - `remove`, `discard`, `pop`,
+          `clear`, `batch_update`, `cleanup` - finishes its own work first (the
+          removal, rebuild or teardown done, every node it took out cleaned),
+          then raises the callbacks' failures as an `ExceptionGroup` (since
+          0.2.8345, GitHub #209; until then the node swallowed each error).
+        - Every removal path - `remove`, `discard`, `pop`, `clear`,
+          `batch_update` - takes its node or nodes out of the set before firing
+          them (since 0.2.8345), so a hook no longer finds its member in the
+          set, and with `auto_prune` on the set's own collect callback, which
+          also runs on an explicit firing, finds nothing to remove: no walk runs
+          over a set that is changing, and every hook meets its node uncleaned.
+          `cleanup` instead marks the set cleaned before its walk.
+        - On the GC path no caller exists, so Python reports a failure through
+          `sys.unraisablehook`.
 
     Registration:
         Exported for direct construction and use (owner ruling 2026-07-19).
@@ -204,42 +223,70 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
 
         This is called from `WeakRefNode._weakref_callback` when:
             - The referent is about to be finalized.
-            - The node has marked itself dead and fired its own callbacks.
+            - The node has marked itself dead and taken its callbacks out, this one first.
+
+        It also runs synchronously, on the calling thread and under this set's lock, whenever one of this set's
+        methods calls `node.fire_callbacks()` on a node it removes. Every removal path takes its node out of the set
+        before firing it (since 0.2.8345, GitHub #209), so on those paths it finds nothing to remove.
 
         Behavior:
             * If this set is already cleaned or auto_prune is False -> no-op.
-            * Otherwise, best-effort:
+            * Otherwise:
               - Acquire the set lock.
-              - If the node is still present, remove and cleanup it.
+              - If the set was cleaned meanwhile -> no-op.
+              - If the node is still present, remove and cleanup it. Cleaning it drops none of its callbacks: the
+                firing took them out before running this one, and its added hooks run after it returns.
 
         IMPORTANT:
             This runs on the **GC/finalizer path**, not on a normal app thread.
             If you enable `auto_prune`, you accept that this method may acquire
-            the lock in that context. Exceptions are swallowed.
+            the lock in that context.
+
+        Args:
+            node:
+                The node whose referent was collected, or that a removal path fires.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: Only on a defect. It reaches the calling `WeakRefNode`, which raises it once its other
+                callbacks ran: to this set's method on a removal path, which finishes its work first; through
+                `sys.unraisablehook` on the GC path. A collection racing cleanup is not an error: it returns.
+
+        Threading:
+            Takes the set's lock, which is reentrant, so a removal path already holding it re-enters on this
+            thread. The lock object is read once and released through that same reference: cleanup deletes
+            `self._lock` right after its locked block releases the lock, so a second read of the attribute could
+            fail while this callback holds the lock, which would then never be released (until 0.2.8345 the release
+            went through a second read whose failure was swallowed). In a collection racing cleanup - cleanup
+            deleted the lock after the `_cleaned` check passed - the one read raises AttributeError, and the
+            callback returns.
         """
         if self._cleaned or not self._auto_prune:
             return
 
         try:
-            self._lock.acquire()
-        except Exception:
+            lock = self._lock
+        except AttributeError:
+            # A collection racing cleanup: cleanup deleted the lock after the `_cleaned` check above passed.
             return
 
+        # Released through this reference, not `self._lock`, which cleanup may delete while the lock is held here.
+        lock.acquire()
         try:
-            if self._cleaned or self._set is None:
+            if self._cleaned:
                 return
 
             if node in self._set:
                 try:
-                    # GC path: callbacks already fired by WeakRefNode itself.
+                    # The firing took the node's callbacks out before running this one, so cleaning the node drops
+                    # none of them; its added hooks run after this returns.
                     node.cleanup()
                 finally:
                     self._set.discard(node)
         finally:
-            try:
-                self._lock.release()
-            except Exception:
-                pass
+            lock.release()
 
     # -------------------------------------------------------------------------
     # Cleanup
@@ -254,18 +301,35 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
           * All remaining nodes:
               - Have their callbacks fired via `node.fire_callbacks()`.
               - Are then `cleanup()`-ed.
-          * The internal set is cleared and set to None.
-          * The lock is released and nulled.
-          * If using AgenticRLock, its `cleanup()` is invoked best-effort.
+          * The internal set is cleared and deleted.
+          * The lock is released and deleted. It is a plain `threading.RLock`,
+            so there is no lock cleanup to run.
 
         This method is **idempotent** and thread-safe.
 
+        Contract:
+            - Sets `_cleaned` before the walk, so the set's own collect callback, fired with each node, leaves the
+              set alone while it is torn down.
+            - A callback's failure does not stop the teardown: every node is still fired and cleaned and the fields
+              deleted, and only then are the failures raised (since 0.2.8345, GitHub #209; until then each was
+              swallowed inside the node).
+
         Returns:
             None.
+
+        Raises:
+            ExceptionGroup: One or more nodes' callbacks raised. It holds one ExceptionGroup per failing node, in
+                the order the nodes were fired, and is raised after the set is fully cleaned.
+
+        Threading:
+            Takes the set's lock for the walk and deletes the lock after releasing it. Blocks while another thread
+            holds the lock. Called on a thread that holds the lock through `with weak_set:`, it tears the set down,
+            and that `with` block's exit then fails with AttributeError because the lock is gone.
         """
         if self._cleaned:
             return
 
+        failures: List[Exception] = []
         with self._lock:
             if self._cleaned:
                 return
@@ -275,12 +339,20 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
             for node in self._set:
                 try:
                     node.fire_callbacks()
+                except ExceptionGroup as node_failures:
+                    # Kept, not swallowed: raised below once the whole set is torn down.
+                    failures.append(node_failures)
                 finally:
                     node.cleanup()
             self._set.clear()
 
             del self._set
         del self._lock
+
+        if failures:
+            raise ExceptionGroup(
+                f"WeakConcurrentSet.cleanup(): callbacks of {len(failures)} node(s) failed", failures
+            )
 
     # -------------------------------------------------------------------------
     # Configuration / state
@@ -513,16 +585,34 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
         Membership is determined by dereferencing each node and comparing the
         underlying value via `==`.
 
+        Contract:
+            - Discards the matching node from the set first, then fires its callbacks (the set's collect callback,
+              then the node's added hooks) and cleans it. At most one node is removed. A hook therefore no longer
+              finds its member in the set, and with `auto_prune` on the set's own collect callback finds nothing to
+              remove (until 0.2.8345, GitHub #209, it cleaned the node before the hooks ran).
+            - A callback's failure does not stop the removal: the node is already gone, and the failure is raised
+              once the node is cleaned (since 0.2.8345, GitHub #209; until then it was swallowed inside the node).
+
         Args:
             item:
                 The value to remove.
 
         Raises:
+            RuntimeError:
+                If the set has been cleaned.
+            TypeError:
+                If the set is frozen.
             KeyError:
                 If no live node with a value equal to `item` is found.
+            ExceptionGroup:
+                The removed node's callbacks raised; it is that node's own group, raised after the node is
+                discarded.
 
         Returns:
             None.
+
+        Threading:
+            Runs under the set's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_mutable()
@@ -530,15 +620,24 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
             if self._auto_prune:
                 self._prune_dead_locked()
 
-            # Linear scan; we don't rely on node hashing here.
+            # Linear scan; we don't rely on node hashing here. It walks a copy because the set can change under the
+            # scan on this thread: the lock is reentrant, so a GC-path prune (auto_prune) or a value's `__eq__` can
+            # re-enter it.
             for node in list(self._set):
                 try:
                     if node.deref(strict=True) == item:
+                        # Out of the set first: its collect callback (auto_prune) then finds nothing to remove.
+                        self._set.discard(node)
+                        callback_failures: Optional[ExceptionGroup[Exception]] = None
                         try:
                             node.fire_callbacks()
+                        except ExceptionGroup as raised:
+                            # Kept, not swallowed: raised below once the node is cleaned.
+                            callback_failures = raised
                         finally:
                             node.cleanup()
-                        self._set.discard(node)
+                        if callback_failures is not None:
+                            raise callback_failures
                         return
                 except DeadReferenceError:
                     # Dead nodes can be skipped; they may be pruned later.
@@ -552,12 +651,33 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
 
         This behaves like `remove`, but does not raise if no such item exists.
 
+        Contract:
+            - Discards the matching node from the set first, then fires its callbacks (the set's collect callback,
+              then the node's added hooks) and cleans it. At most one node is removed; no match is not an error. A
+              hook therefore no longer finds its member in the set, and with `auto_prune` on the set's own collect
+              callback finds nothing to remove (until 0.2.8345, GitHub #209, it cleaned the node before the hooks
+              ran).
+            - A callback's failure does not stop the removal: the node is already gone, and the failure is raised
+              once the node is cleaned (since 0.2.8345, GitHub #209; until then it was swallowed inside the node).
+
         Args:
             item:
                 The value to remove (if present).
 
+        Raises:
+            RuntimeError:
+                If the set has been cleaned.
+            TypeError:
+                If the set is frozen.
+            ExceptionGroup:
+                The removed node's callbacks raised; it is that node's own group, raised after the node is
+                discarded.
+
         Returns:
             None.
+
+        Threading:
+            Runs under the set's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_mutable()
@@ -565,14 +685,22 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
             if self._auto_prune:
                 self._prune_dead_locked()
 
+            # Walks a copy, as remove() does: the set can change under the scan on this thread.
             for node in list(self._set):
                 try:
                     if node.deref(strict=True) == item:
+                        # Out of the set first: its collect callback (auto_prune) then finds nothing to remove.
+                        self._set.discard(node)
+                        callback_failures: Optional[ExceptionGroup[Exception]] = None
                         try:
                             node.fire_callbacks()
+                        except ExceptionGroup as raised:
+                            # Kept, not swallowed: raised below once the node is cleaned.
+                            callback_failures = raised
                         finally:
                             node.cleanup()
-                        self._set.discard(node)
+                        if callback_failures is not None:
+                            raise callback_failures
                         return
                 except DeadReferenceError:
                     continue
@@ -582,21 +710,50 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
         Remove all nodes from the set.
 
         All nodes:
-          * Have their callbacks fired.
-          * Are then cleaned and discarded.
+          * Are taken out of the set first (a copy of the nodes, then the set emptied).
+          * Then have their callbacks fired.
+          * Are then cleaned.
+
+        Contract:
+            - A hook therefore finds the set already empty, and with `auto_prune` on the set's own collect callback
+              finds nothing to remove (until 0.2.8345, GitHub #209, the walk ran over the live set while that
+              callback discarded each fired node, and raised "Set changed size during iteration").
+            - A callback's failure does not stop the clear: every node is still fired and cleaned, and only then
+              are the failures raised (since 0.2.8345, GitHub #209; until then each was swallowed inside the node).
+              The set stays usable.
+
+        Raises:
+            RuntimeError: If the set has been cleaned.
+            TypeError: If the set is frozen.
+            ExceptionGroup: One or more nodes' callbacks raised. It holds one ExceptionGroup per failing node, in
+                the order the nodes were fired, and is raised after the set is emptied.
 
         Returns:
             None.
+
+        Threading:
+            Runs under the set's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_mutable()
         with self._lock:
-            for node in self._set:
+            # Out of the set first - a copy of the nodes, then the set emptied - so their collect callback
+            # (auto_prune) finds nothing to remove and no walk runs over a set that is changing.
+            nodes = list(self._set)
+            self._set.clear()
+            failures: List[Exception] = []
+            for node in nodes:
                 try:
                     node.fire_callbacks()
+                except ExceptionGroup as node_failures:
+                    # Kept, not swallowed: raised below once every node is cleaned.
+                    failures.append(node_failures)
                 finally:
                     node.cleanup()
-            self._set.clear()
+            if failures:
+                raise ExceptionGroup(
+                    f"WeakConcurrentSet.clear(): callbacks of {len(failures)} node(s) failed", failures
+                )
 
     # -------------------------------------------------------------------------
     # Bulk operations & conversions
@@ -1107,13 +1264,28 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
         """
         Remove and return an arbitrary live element. Mirrors `set.pop`.
 
+        Contract:
+            - Takes a node out of the set first, then reads its referent and, whether or not that read succeeds,
+              fires the node's callbacks (the set's collect callback, then the node's added hooks) and cleans it.
+              The node is gone and cleaned whatever happens after it is taken out (since 0.2.8345: until then a
+              node whose referent was already collected left the set uncleaned).
+            - A callback's failure is raised instead of returning the element; the element is gone either way
+              (since 0.2.8345, GitHub #209; until then the failure was swallowed inside the node and the element
+              returned).
+
         Raises:
+            RuntimeError: If the set has been cleaned.
             KeyError: If the set is empty.
             TypeError: If the set is frozen.
             DeadReferenceError: If a dead node is encountered before pruning.
+            ExceptionGroup: The popped node's callbacks raised; it is that node's own group, raised in place of
+                the return after the node is cleaned.
 
         Returns:
             _T: An arbitrary live element, removed from the set.
+
+        Threading:
+            Runs under the set's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_mutable()
@@ -1122,11 +1294,16 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
                 raise KeyError("pop from an empty WeakConcurrentSet")
             node = next(iter(self._set))
             self._set.remove(node)
-            val = node.deref(strict=True)
+            # The node is out of the set: it is fired and cleaned even when the read fails, so a collected member's
+            # node is not left to the garbage collector. A callback failure leaves the finally below after the node
+            # is cleaned, and is raised in place of the return.
             try:
-                node.fire_callbacks()
+                val = node.deref(strict=True)
             finally:
-                node.cleanup()
+                try:
+                    node.fire_callbacks()
+                finally:
+                    node.cleanup()
             return val
 
     def batch_update(self, func: Callable[[Set[_T]], None]) -> None:
@@ -1146,15 +1323,39 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
                   * Drops all existing nodes.
                   * Rebuilds internal nodes from the mutated value set.
 
+        Contract:
+            - Takes every old node out of the set first (a copy of the nodes, then the set emptied), then fires
+              every old node's callbacks (the set's collect callback, then the node's added hooks) and cleans every
+              old node before the rebuild; the rebuilt nodes carry no added hooks. A hook therefore finds the set
+              empty, and with `auto_prune` on the set's own collect callback finds nothing to remove (until
+              0.2.8345, GitHub #209, the teardown walked the live set while that callback discarded each fired node,
+              and raised "Set changed size during iteration").
+            - A callback's failure does not stop the update: every old node is still fired and cleaned and the set
+              rebuilt, and only then are the failures raised (since 0.2.8345, GitHub #209; until then each was
+              swallowed inside the node).
+            - A rebuild that fails on a value that cannot be weakly referenced leaves only the members rebuilt
+              before it. When old nodes' callbacks failed too, the rebuild's error is raised in one ExceptionGroup
+              with their groups, so neither is dropped.
+
         Raises:
+            RuntimeError:
+                If the set has been cleaned.
             TypeError:
-                If the set is frozen.
+                If the set is frozen, or a value left in the mutated set cannot be weakly referenced (raised
+                during the rebuild, alone when no old node's callbacks failed).
             DeadReferenceError:
                 If a dead node is encountered while materializing current
                 values before the batch update.
+            ExceptionGroup:
+                One or more old nodes' callbacks raised. It holds one ExceptionGroup per failing node, in the order
+                the nodes were fired, and is raised after the set is rebuilt. When the rebuild then failed too, it
+                also holds the rebuild's TypeError, last.
 
         Returns:
             None.
+
+        Threading:
+            Runs entirely under the set's lock - `func` and the callbacks included - on this thread.
         """
         self.check_cleaned()
         self._ensure_mutable()
@@ -1164,17 +1365,36 @@ class WeakConcurrentSet(Generic[_T], Cleanable):
             # Let caller mutate this strong set snapshot.
             func(current_values)
 
-            # Tear down old nodes.
-            for node in self._set:
+            # Tear down old nodes. Out of the set first - a copy of the nodes, then the set emptied - so their
+            # collect callback (auto_prune) finds nothing to remove and no walk runs over a set that is changing.
+            old_nodes = list(self._set)
+            self._set.clear()
+            failures: List[Exception] = []
+            for node in old_nodes:
                 try:
                     node.fire_callbacks()
+                except ExceptionGroup as node_failures:
+                    # Kept, not swallowed: raised below once the set is rebuilt.
+                    failures.append(node_failures)
                 finally:
                     node.cleanup()
 
             # Rebuild from mutated values.
-            self._set.clear()
-            for v in current_values:
-                self._set.add(self._make_node(v))
+            try:
+                for v in current_values:
+                    self._set.add(self._make_node(v))
+            except TypeError as error:
+                # A value that cannot be weakly referenced: raised alone, or with the kept groups so none is dropped.
+                if not failures:
+                    raise
+                raise ExceptionGroup(
+                    f"WeakConcurrentSet.batch_update() failed after callbacks of {len(failures)} node(s) failed",
+                    [*failures, error],
+                ) from None
+            if failures:
+                raise ExceptionGroup(
+                    f"WeakConcurrentSet.batch_update(): callbacks of {len(failures)} node(s) failed", failures
+                )
 
     # -------------------------------------------------------------------------
     # Copying

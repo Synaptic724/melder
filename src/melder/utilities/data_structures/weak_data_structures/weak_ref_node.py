@@ -32,7 +32,9 @@ class WeakRefNode(Cleanable, Generic[_T]):
 
     **Concurrency & GC Notes:**
     * **No Internal Lock:** External synchronization is the responsibility of the owning container (e.g., `WeakConcurrentList`).
-    * **GC Path:** The weakref callback runs on the GC path. Callbacks should be small, best-effort, and should only grab locks if the risks are understood and accepted by the container's design.
+    * **GC Path:** The weakref callback runs on the GC path. Callbacks should be small, and should only grab
+      locks if the risks are understood and accepted by the container's design. An error a callback raises is
+      reported, never swallowed (see TWO CALLBACK KINDS, ONE FIRING).
 
     **Cleanable Contract:**
     * **`cleanup()`:** Clears the weakref and all callbacks, marking the node as dead and cleaned. This operation is idempotent.
@@ -48,7 +50,9 @@ class WeakRefNode(Cleanable, Generic[_T]):
     THE GC PATH IS NOT YOUR THREAD:
         The weakref callback fires on whatever thread ran the collection, at an
         arbitrary point in that thread's execution. Anything reached from
-        `on_collect` must be small, best-effort, and reentrancy-tolerant.
+        `on_collect` must be small and reentrancy-tolerant. No caller exists
+        there to receive an error, so Python reports one through
+        `sys.unraisablehook`, as it does for any weakref callback.
         Grabbing a lock there is possible but is a decision the CONTAINER makes
         knowingly - a callback that blocks on a lock held by the collecting
         thread deadlocks the interpreter's cleanup, not just this container.
@@ -58,7 +62,11 @@ class WeakRefNode(Cleanable, Generic[_T]):
         - Additional registered callbacks are the caller's own hooks.
         Both fire exactly once per referent lifetime. `has_fired` records that
         it happened, so a container can distinguish "never had a referent" from
-        "had one and lost it".
+        "had one and lost it". Every callback runs even when an earlier one
+        raises; once all ran, their errors are raised together as one
+        ExceptionGroup - to the caller of `fire_callbacks()`, or, on the GC path,
+        to `sys.unraisablehook` (since 0.2.8345, GitHub #209; until then each
+        error was swallowed).
 
     Owned State:
         - The `weakref.ref` to the target, the dead/fired flags, an id, and the
@@ -87,7 +95,8 @@ class WeakRefNode(Cleanable, Generic[_T]):
     AGENT_PURPOSE:
         access: public. Weak-reference cell with GC notification - the element type inside every
         weak container. Holds no lock: the owning container synchronizes it. Its on_collect
-        callback runs on the GC thread, so anything it touches must be small and best-effort.
+        callback runs on whichever thread frees the referent, so anything it touches must be small;
+        a callback's error is raised after every callback ran, never swallowed.
     """
 
 
@@ -153,10 +162,24 @@ class WeakRefNode(Cleanable, Generic[_T]):
         Internal weakref callback invoked by Python's GC when the referent is about to be finalized.
 
         This method:
+        * Returns at once on a cleaned node.
         * Marks `_dead = True` and `_phantom_fired = True`.
-        * Invokes all registered callbacks (`on_collect` and extra callbacks).
+        * Takes every registered callback out, then runs them all (`_run_callbacks`): `on_collect`, then
+          the added callbacks.
 
-        NOTE: This runs on the GC cleanup path. Callbacks must be best-effort and should swallow exceptions.
+        NOTE: This runs on the GC cleanup path, on whichever thread freed the referent, where no caller can
+        receive an error. A callback's error is not swallowed (since 0.2.8345, GitHub #209): every callback
+        still runs, and their errors are raised together, which Python reports through `sys.unraisablehook`.
+
+        Args:
+            _wr: The dead weak reference Python passes in; unused.
+
+        Returns:
+            None.
+
+        Raises:
+            ExceptionGroup: One or more callbacks raised; it holds each of their errors. Python reports it
+                through `sys.unraisablehook`, and it reaches no caller.
         """
         if self._cleaned:
             return
@@ -170,19 +193,57 @@ class WeakRefNode(Cleanable, Generic[_T]):
         self._on_collect = None
         self._callbacks.clear()
 
+        self._run_callbacks(parent_cb, extra_cbs)
+
+    def _run_callbacks(
+            self,
+            parent_cb: Optional[Callable[[WeakRefNode[_T]], None]],
+            extra_cbs: List[Callable[[WeakRefNode[_T]], None]],
+    ) -> None:
+        """
+        Run the callbacks a firing took out, every one of them, then raise their errors together.
+
+        Contract:
+            - Runs `parent_cb`, when set, then each of `extra_cbs` in registration order. A callback that
+              raises does not stop the ones after it.
+            - No error is dropped. The broad catch below exists only to keep running the rest: once every
+              callback ran, the kept errors are raised as one ExceptionGroup, in the order the callbacks ran
+              (since 0.2.8345, GitHub #209; until then each was swallowed).
+
+        Args:
+            parent_cb: The container's collect callback, or None when it has none.
+            extra_cbs: The added callbacks, already taken out of this node.
+
+        Returns:
+            None.
+
+        Raises:
+            ExceptionGroup: One or more callbacks raised; it holds each `Exception` they raised.
+
+        Threading:
+            Runs on the calling thread - on the GC path, the thread that freed the referent - and takes no
+            lock; the callbacks take what they need.
+        """
+        errors: List[Exception] = []
+
         # Parent/container callback
         if parent_cb is not None:
             try:
                 parent_cb(self)
-            except Exception:
-                pass
+            except Exception as error:
+                # Kept, not swallowed: raised below with the others once every callback ran.
+                errors.append(error)
 
         # Extra per-node callbacks
         for cb in extra_cbs:
             try:
                 cb(self)
-            except Exception:
-                pass
+            except Exception as error:
+                # Kept, not swallowed: raised below with the others once every callback ran.
+                errors.append(error)
+
+        if errors:
+            raise ExceptionGroup(f"{len(errors)} WeakRefNode callback(s) failed", errors)
 
     # ------------------------------------------------------------------
     # Core lifecycle
@@ -261,10 +322,12 @@ class WeakRefNode(Cleanable, Generic[_T]):
         Returns True if the GC/phantom callback has fired at least once (i.e., the referent was collected).
 
         Contract:
-            - Records that a firing happened (the GC path or an explicit
-              `fire_callbacks()`), so a container can distinguish "never had a
-              referent" from "had one and lost it". Set once; only `set()`
-              re-seeding a fresh referent clears it back to False.
+            - Records that the GC path fired: the referent was collected. An
+              explicit `fire_callbacks()` does not set it, so a callback can tell
+              a collection from a removal (the RiftSpace workstation's hook
+              publishes only on a collection), and a container can distinguish
+              "never had a referent" from "had one and lost it". Set once;
+              only `set()` re-seeding a fresh referent clears it back to False.
 
         Returns:
             bool: True if the GC callback fired.
@@ -519,13 +582,19 @@ class WeakRefNode(Cleanable, Generic[_T]):
             - ONCE-ONLY: snapshots and clears `on_collect` plus the extra
               callbacks BEFORE invoking, so a later GC firing cannot run them
               a second time. A no-op when nothing is registered.
-            - BEST-EFFORT: each callback's exceptions are swallowed, matching
-              the GC-path firing, so one bad hook cannot abort the rest.
+            - EVERY CALLBACK RUNS: a callback that raises does not stop the
+              rest; once all ran, their errors are raised together as one
+              ExceptionGroup, as on the GC path (since 0.2.8345, GitHub #209;
+              until then each was swallowed).
             - Does NOT mark the node dead; this is the explicit-removal firing
               path, distinct from the GC `_weakref_callback`.
 
         Returns:
             None.
+
+        Raises:
+            ExceptionGroup: One or more callbacks raised; it holds each of their errors, and the callbacks
+                are gone from this node either way.
         """
         if not self._callbacks and self._on_collect is None:
             return
@@ -537,19 +606,8 @@ class WeakRefNode(Cleanable, Generic[_T]):
         self._on_collect = None
         self._callbacks.clear()
 
-        # Parent callback
-        if parent_cb is not None:
-            try:
-                parent_cb(self)
-            except Exception:
-                pass
-
-        # Extra per-node callbacks
-        for cb in extra_cbs:
-            try:
-                cb(self)
-            except Exception:
-                pass
+        # Parent callback, then the extra per-node callbacks: all run, then their errors are raised together.
+        self._run_callbacks(parent_cb, extra_cbs)
 
     # ------------------------------------------------------------------
     # Dunder & identity

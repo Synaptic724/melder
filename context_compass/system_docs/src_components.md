@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-20T20:16:48Z
+- Updated: 2026-12-20T22:01:05Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -7274,6 +7274,14 @@ Deterministic signatures, phase-8 pool digest and live contract operands (2026-0
   attach nulls it every pass); the pool-invariant rows are hashed once per pass into
   `analysis_pass_cache["phase8_pool_digest"]`; the fast key is `(root_spell_id, ordered_node_ids, id(path_registry),
   pool_digest)` and the input signature hashes the same parts; root rows are built once per root.
+- Phase 8 reads the frame's topologies through `SpellSystemStates.local_topologies_by_spell_id()` and
+  `get_local_topology_by_id`, under the registry lock, where until 0.2.8345 (GitHub #209) it read the private map
+  with no lock. Its topology rows (`_build_graph_shape_rows`) walk that copy and no longer fall back to `None`: a
+  cleaned registry raises. The method's two `except Exception: return None` fallbacks around the Book's contracted
+  maps and frame configuration stay - a named deviation from the no-broad-except rule, on the owner's decision of
+  2026-12-20, until a probe of a contract change racing those reads; a `None` there makes the pass rebuild instead
+  of reusing a cached graph. EVIDENCE:
+  src/melder/aether/spellbook/spell_compiler/spell_analyzer/strategies/spell_occurrence_graph_analyzer_strategy.py:427-546.
 - Contract override refs: phase 9 records `("__contract_override__", consumer_spell_id, param_name, key_or_index)`
   beside every raw payload value (`SpellOccurrenceContractAnalysis.contract_override_refs_by_occurrence`); the
   injection spec and both planner step classes carry `contract_payload_refs`.
@@ -7501,7 +7509,7 @@ Invariants/Guarantees:
   processor find SpellContract defaults by reading the callable's signature in `Format.FORWARDREF`. A consumer bound
   after conjure in a dynamic world therefore plans even when its providers annotate `TYPE_CHECKING`-only types.
   EVIDENCE:
-  - src/melder/aether/spellbook/spell_compiler/spell_analyzer/strategies/spell_occurrence_graph_analyzer_strategy.py:1091-1133
+  - src/melder/aether/spellbook/spell_compiler/spell_analyzer/strategies/spell_occurrence_graph_analyzer_strategy.py:1124-1166
   - src/melder/aether/spellbook/spell_compiler/artifact_processor/strategies/spell_occurrence_contract_processor_strategy.py:373-413
 
 Failure Modes:
@@ -7672,7 +7680,7 @@ Responsibilities:
   retirement is reported to the RiskManager with its lineage, under the registry lock. EVIDENCE:
   src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:649-687,
   src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1236-1375 and
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1695-1749.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1697-1751.
 - IncidentManager keeps the incidents of a dynamic frame (0.2.8335; src_architecture, Sequence: Incident
   Lifecycle): opens, refreshes or converts in place the one unresolved `spell_broken`, `impacted_by_dependency` or
   `validation_required` incident per (Book, lineage) (`open_broken_spell_incident` with the root's dependents, each on
@@ -10813,7 +10821,7 @@ Contract/Interface:
   no longer held. `RiskManager.register_spell` still recomputes risk from the live verdict on a rebind, and a
   borrower's copy that a notch makes active is registered for the same reason (0.2.8333, C9 of GitHub #209;
   Component: Spellbook Core (Binding and Conjure)). EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1635-1749
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1637-1751
   (`forget_spell_resolution_verdicts`, `_forget_resolution_verdicts_locked`).
 - `register_index(spell_index, owner_spellbook_id=None, *, resolvable=None)` also records the selected version's
   capability as `SpellState.non_resolvable` before it gates: False sets the flag, True clears it, None keeps it only
@@ -10855,6 +10863,18 @@ Contract/Interface:
   after cleanup. EVIDENCE:
   src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:649-687 and
   src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1236-1375.
+- `adjacency_rows() -> List[Tuple[str, Set[str], Optional[SpellLocalTopology]]]` and
+  `local_topologies_by_spell_id() -> Dict[str, SpellLocalTopology]` (0.2.8345, GitHub #209) are the public reads of
+  every lineage and every topology, each taken under the registry lock with `check_cleaned` before and under it.
+  A row is a lineage's current spell id, a copy of its direct dependencies and the topology registered for that
+  id, or None; the second read is a copy of the version-id -> topology map, parked versions' included. Every
+  writer of a lineage's spell id and dependencies (`register_index`, `update_dependencies`) holds the registry
+  lock, so no row is torn. `SpellSystemAdjacencyBuilder.build` reads the rows, so its snapshot holds dependency
+  copies, not the lineages' live sets (which a lineage's cleanup clears), and the occurrence-graph analyzer reads
+  the map (Component: SpellCompiler and Validation Pipeline, Phase 8); until then both took the registry's
+  private lock and maps, and the builder each state's private fields. EVIDENCE:
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2266-2332 and
+  src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_builder.py:31-102.
 Scope:
 - Per-frame structural state with per-conduit resolution state keyed by conduit_id. EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:__init__ + get_or_create_conduit_resolution_state.
 Data Structures:
@@ -10862,6 +10882,14 @@ Data Structures:
 - `_non_resolvable_index_ids`: the published frozenset of flagged lineages, replaced whole; an empty set is left
   as a tombstone at cleanup (0.2.8247).
 - `_binding_key_by_index`: lineage id -> the binding key its selected version was registered under (0.2.8250).
+- `_local_topologies`: version id -> the Phase 3 `SpellLocalTopology`. The registry owns its entries, not the
+  objects: both lookups hand a topology out by reference, and its readers - the meld's planned-dependency walk,
+  the site-graph build, Phase 5-6 strategies, Nexus publication, error rendering - read it after the lock is
+  released. So a topology `register_local_topology` replaces, or `unregister_index` drops, is not cleaned, by
+  design (the owner's decision of 2026-12-20, GitHub #209): cleaning it could hand such a reader an object whose
+  fields are gone, and the notch revert registers back the very object it saved
+  (`Spellbook._revert_refused_notch`). `cleanup()` cleans every topology still in the map. EVIDENCE:
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2117-2190.
 Concurrency/Threading:
 - RLock. Verdict retirement runs under the registry lock and takes each conduit state's own lock (no callback),
   then reports the lineage to the RiskManager, which takes only its own lock and announces nothing, so the orders
@@ -10877,8 +10905,8 @@ Concurrency/Threading:
   raise a child's failing cleanup or RiskManager attach - a failing child stops `cleanup` there, the registry
   already marked cleaned, as a failing `SpellSystemState` cleanup always did - where until then each wrapped its
   children in `except Exception: pass`. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:249-335, :1571-1608 and
-  :1610-1633.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:249-335, :1573-1610 and
+  :1612-1635.
 - Its nine dict fields are typed as the dicts `__init__` builds, and no method tests them for None (0.2.8344,
   GitHub #209): they exist until `cleanup` deletes them, so a read after cleanup raises AttributeError, as the
   removed tests did; a method that calls `check_cleaned()` raises RuntimeError first. EVIDENCE:
@@ -13130,10 +13158,10 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
   start_line: 1
-  end_line: 2398
-  loc: 2398
-  verified_at: 2026-12-20T20:16:48Z
-  note: remeasured for 0.2.8344, where its dead None tests went and its docstrings grew; it read 2324.
+  end_line: 2508
+  loc: 2508
+  verified_at: 2026-12-20T21:51:13Z
+  note: remeasured for 0.2.8345, which added its two public reads and the topology ownership docs; it read 2398.
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py`
   start_line: 1
   end_line: 814
@@ -15904,7 +15932,7 @@ Companion documents:
   component and code-description patches are inputs to this document while a lane is open.
 
 ## Context / Handoff Summary
-This document maps Melder's components as of 0.2.8344. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
+This document maps Melder's components as of 0.2.8345. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
 each recording what one landing changed here - was removed on 2026-12-11 (GitHub #370) with the fixed items of
 Unknowns; no component contract changed. Git keeps them: commit c8034ebbc holds this document before that trim, and
 commit 9f240166f before the trim of 2026-10-24 (982698ecc), which had removed the entries for 0.2.8227 and earlier;
@@ -16043,6 +16071,16 @@ none for None. `WeakConcurrentDict` drops its dead `_dict` tests, its `clear()` 
 and its collect callback releases its lock through the reference it took. The citations into `spellbook.py`,
 `conduit.py` and `spell_system_states.py` follow 0.2.8344's lines, and the C1 map remeasures them (10557, 8971
 and 2398 lines).
+
+0.2.8345 (GitHub #209, 2026-12-20; patch weak_callback_errors_and_topology_reads_2026_12_20; the owner's decisions
+of that day) changed two contracts. Subcomponent: SpellSystemStates Registry answers `adjacency_rows()` and
+`local_topologies_by_spell_id()` under its lock and owns its topology map entries, not the topologies, which it
+never cleans on replace or drop. Component: SpellCompiler and Validation Pipeline reads through them in Phase 5
+(the adjacency builder, whose snapshot now holds dependency copies) and Phase 8, whose topology rows no longer
+fall back to `None`. The weak containers, which no component here owns, report their callbacks' failures after
+their own work and fix their auto-prune removals (src_architecture, the 0.2.8345 entry). The citations into
+`spell_system_states.py` and the occurrence-graph analyzer follow 0.2.8345's lines, and the C1 map remeasures
+`spell_system_states.py` (2508 lines).
 
 Still unknown: see Unknowns. The two points 0.2.8336 left open on #209 (Component: Aether Singleton (Global Runtime);
 Component: Spellbook Core (Binding and Conjure)) are settled: `_create_frame`'s missing FRAME_CREATE plane claim did

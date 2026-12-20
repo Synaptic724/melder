@@ -60,7 +60,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-20T20:16:48Z
+- Updated: 2026-12-20T22:01:05Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -1143,7 +1143,7 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
      src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1156-1212 (`_apply_resolution_verdict`:
      one set per level)
    - src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:712-751 (`on_resolution_verdicts_retired`)
-     and src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1695-1749
+     and src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1697-1751
      (`_forget_resolution_verdicts_locked` reports the lineage)
    - src/melder/aether/conduit/meld/meld.py:1056-1093 (P3, in `_ensure_lineage_resolvable`),
      src/melder/aether/conduit/meld/meld.py:1801-1881 (P4, `_refresh_dependency_structure`),
@@ -1784,12 +1784,26 @@ each entry in `src_components.md`; this list is the set that crosses components.
   logged at ERROR, never raised over an error in flight). Since 0.2.8343 (GitHub #209) `SpellSystemStates`
   swallows nothing either: its `cleanup`, `set_risk_manager` and `drop_conduit_resolution_state` raise a child's
   failing cleanup or RiskManager attach, where until then each wrapped its children in `except Exception: pass`.
+  Since 0.2.8345 (GitHub #209) neither does `WeakRefNode`, the element of every weak container: both of its firing
+  paths run every callback and then raise the failures as one ExceptionGroup - to the container that fired the
+  node, which finishes its own work before it raises, or, on the GC path, where no caller exists, through
+  `sys.unraisablehook` - where until then each callback ran inside `except Exception: pass`.
   EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/conduit_resolution_state.py:271-555 (the four
   resolution publishers), src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py:383-457
   and src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py:513-552 (`set_validity`,
   `_republish_validity`) and src/melder/aether/spellbook/spell_compiler/system/spell_system_validation_system.py:229-303
   (the recorder); src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:249-335,
-  :1571-1608 and :1610-1633 (`cleanup`, `set_risk_manager`, `drop_conduit_resolution_state`).
+  :1573-1610 and :1612-1635 (`cleanup`, `set_risk_manager`, `drop_conduit_resolution_state`);
+  src/melder/utilities/data_structures/weak_data_structures/weak_ref_node.py:160-246 and :572-608
+  (`_weakref_callback`, `_run_callbacks`, `fire_callbacks`).
+- A local topology is shared, and never cleaned when replaced or dropped (0.2.8345, GitHub #209; the owner's
+  decision of 2026-12-20). `SpellSystemStates` hands its Phase 3 topologies out by reference, and their readers -
+  the meld's planned-dependency walk, the site-graph build, Phase 5-6 strategies, Nexus publication, error
+  rendering - read them with no lock, so the registry owns its map entries, not the objects: a topology replaced
+  by a later Phase 3 run, or dropped with its lineage, is left to its readers, and the registry's teardown cleans
+  only what its map still holds. Its public reads of every lineage and every topology (`adjacency_rows`,
+  `local_topologies_by_spell_id`) are taken under its lock. EVIDENCE:
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2117-2190 and :2266-2332.
 - One registry decides which Book owns a spell_id (0.2.8327, #361 under epic #359): a `SpellIdRegistry` maps each
   spell_id to the Spellbook that owns it within one uniqueness scope - one the Aether owns and every frame borrows
   under process-wide unique spell ids (the default), one each frame owns under per-frame ones, picked when the frame
@@ -6163,11 +6177,11 @@ Control plane:
   note: frame-local topology and transaction mirror.
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
   start_line: 1
-  end_line: 2398
-  loc: 2398
-  verified_at: 2026-12-20T20:16:48Z
-  note: lineage registry; swallows no child's error since 0.2.8343 and tests no field for None since 0.2.8344
-  (it read 2324).
+  end_line: 2508
+  loc: 2508
+  verified_at: 2026-12-20T21:51:13Z
+  note: lineage registry; swallows no child's error since 0.2.8343, tests no field for None since 0.2.8344, and
+  gives public reads of its lineages and topologies since 0.2.8345 (it read 2398).
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py`
   start_line: 1
   end_line: 814
@@ -6927,7 +6941,7 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/utilities/ai_native_support_tools/protocol_crafter.py`
 
 ## Context / Handoff Summary
-This document states Melder's architecture as of 0.2.8344. Its change history was removed on 2026-12-11 (GitHub
+This document states Melder's architecture as of 0.2.8345. Its change history was removed on 2026-12-11 (GitHub
 #368): the per-change handoff log, the fixed-defect and breaking-change accounts, superseded and corrected notes and
 the "until 0.2.xxxx" narratives. Git keeps them - commit a8a33d17a holds this document before that trim, and commit
 9f240166f before the trim of 2026-10-24 - and the release notes under `release_docs/` record each release's changes.
@@ -6943,8 +6957,9 @@ those into the seven source files 0.2.8340 changed (GitHub #209, the loads' plan
 into the four source files 0.2.8341 changed (GitHub #382, nesting on the plane), on 0.2.8341's, and those into the
 three source files whose lines 0.2.8342 moved (GitHub #209, Aether's always-present fields), on 0.2.8342's, and
 those into `spell_system_states.py`, whose lines 0.2.8343 moved (GitHub #209), on 0.2.8343's, and those into
-`spellbook.py`, `conduit.py` and `spell_system_states.py`, whose lines 0.2.8344 moved (GitHub #209), on 0.2.8344's
-(the inline "remeasured" notes keep the date each citation was last measured by hand).
+`spellbook.py`, `conduit.py` and `spell_system_states.py`, whose lines 0.2.8344 moved (GitHub #209), on 0.2.8344's,
+and those into `spell_system_states.py`, whose lines 0.2.8345 moved (GitHub #209), on 0.2.8345's (the inline
+"remeasured" notes keep the date each citation was last measured by hand).
 
 0.2.8338 (GitHub #380, 2026-12-17; patch devops_room_commands_2026_12_17) moved the agent's side of incidents from
 Conduit into the Nexus rooms: `devops_list_incidents` (capability and codegen rooms) and `devops_validate_pending`
@@ -7053,6 +7068,17 @@ for None; `WeakConcurrentDict` likewise for `_dict`, and its `clear()` and `batc
 prune has since 0.2.8343, while its collect callback releases its lock through the one reference it took. The
 citations into `spellbook.py`, `conduit.py` and `spell_system_states.py` follow 0.2.8344's lines, and the C1 Code
 Map remeasures them.
+
+0.2.8345 (GitHub #209, 2026-12-20; patch weak_callback_errors_and_topology_reads_2026_12_20; the owner's decisions
+of that day) settled four more side findings and the weak containers' auto-prune defects the work turned up.
+`WeakRefNode` swallows no callback error (Operational Invariants, the no-swallow entry): every callback runs, then
+the failures are raised as one ExceptionGroup, and each weak container finishes its own work before it raises.
+A local topology is shared and never cleaned when replaced or dropped (Operational Invariants, its own entry),
+and `SpellSystemStates` answers two public reads its Phase 5 and Phase 8 readers now use. A `WeakConcurrentDict`
+prune finds its entry with one lookup. `WeakConcurrentList` and `WeakConcurrentSet` take a node out before firing
+it on every removal path, so with `auto_prune` on no element is removed twice and no walk runs over a changing
+set, and their collect callbacks release the lock through the one reference they read. The citations into
+`spell_system_states.py` follow 0.2.8345's lines, and the C1 Code Map remeasures it.
 
 Still unknown: see Unknowns. Known, not fixed: see Failure Modes - a parked grant in a contract listing, Rift and
 room concurrency (GitHub #274, #284 and #285), and since 0.2.8340 the frame births' shared plane claims (GitHub #209

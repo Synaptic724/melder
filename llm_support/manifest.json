@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4003088,
-        "lines": 86685,
+        "bytes": 4005899,
+        "lines": 86717,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "ca6f54cb04dca610672db048c912069385366264992f048d76e864218f866c60"
+        "sha256": "f4ce526dd04a482acf96f5925a3258a7e4f7aa47f7ee0562d97cc8cc6d5a3bc8"
       },
-      "content_bytes": 3754135,
-      "content_lines": 83111,
+      "content_bytes": 3756946,
+      "content_lines": 83143,
       "file_count": 446,
       "files": {
         ".gitattributes": {
@@ -2658,9 +2658,9 @@
           "source_encoding": "utf-8"
         },
         "release_docs/next_version_release.md": {
-          "content_bytes": 25666,
-          "content_lines": 338,
-          "content_sha256": "77368541d41fc001886f961dcffb47f6efa8db49f26f94afa360d492f4122ad4",
+          "content_bytes": 28477,
+          "content_lines": 370,
+          "content_sha256": "ee091e56f73ac334b0e57e7c5e7c3f59b5b3fab27d897d0cb45f8698fb6dd045",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2692,19 +2692,19 @@
         "bytes": 75327,
         "lines": 468,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "7553194f9a2259c00936d44011a43a3d3d75985038b845f3b729a4a2613b13d3"
+        "sha256": "37a0b962141af2997270ca45de061625791fa8d2e58e199ca18abd6a5ebe23c7"
       },
-      "source_fingerprint": "dfcfc51c118935c5e1f44aee04b17c38fc8e75f31e41b055c1697e52e971229e"
+      "source_fingerprint": "d605533e5962aea45fcae3831ec4c29612e0751ada9030fc808731071c731dc5"
     },
     "src": {
       "bundle": {
-        "bytes": 12514805,
-        "lines": 306456,
+        "bytes": 12568517,
+        "lines": 307369,
         "path": "llm_support/llm_full_src.txt",
-        "sha256": "1921923ddac0b1a1060435003f358ae1211d4b4db194598c1ece5cc793020df6"
+        "sha256": "ec2bc02b22e2d13eb1ea6023092066c6f29877f5e33f6ed3d17e5162b7c0299d"
       },
-      "content_bytes": 12153994,
-      "content_lines": 301682,
+      "content_bytes": 12207706,
+      "content_lines": 302595,
       "file_count": 596,
       "files": {
         "src/melder/__architecture__.py": {
@@ -2764,7 +2764,7 @@
         "src/melder/__version__.py": {
           "content_bytes": 316,
           "content_lines": 12,
-          "content_sha256": "eb438e85a122e80aa45f066c098a5e3367f283cdc602f65f20f830f65f5ac34e",
+          "content_sha256": "d91344b76aa798979ca27869b692b4940b4a5f680a9c9daef0a7b9d4c9eb619f",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_agent_documentation/_builder.py": {
@@ -3146,9 +3146,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py": {
-          "content_bytes": 107495,
-          "content_lines": 2398,
-          "content_sha256": "970db86dca108c70a9134e644c118407d6086e0a8df1e99c55900ebbfc223dcc",
+          "content_bytes": 112911,
+          "content_lines": 2508,
+          "content_sha256": "da93f0fcc49187329f05216cdf39f7216a72f81054c2a8eb136be4b44451668a",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_validity.py": {
@@ -4256,9 +4256,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/spell_analyzer/strategies/spell_occurrence_graph_analyzer_strategy.py": {
-          "content_bytes": 54397,
-          "content_lines": 1289,
-          "content_sha256": "8eb3d0333d520bc731ff971c5117bde0cec1779878553308c8989eb1f74f43f8",
+          "content_bytes": 57329,
+          "content_lines": 1344,
+          "content_sha256": "652fdf73d542f7a6b6c379d1d19ba9a5388c883fffb47522cd5ae66a4b776d39",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/spell_compiler.py": {
@@ -4388,15 +4388,15 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_builder.py": {
-          "content_bytes": 3662,
-          "content_lines": 95,
-          "content_sha256": "bb521104a66192e38e118729f3b09ea4b3213a5bd87601b5b5564eaff399ed05",
+          "content_bytes": 3999,
+          "content_lines": 102,
+          "content_sha256": "b63c5f51ed5404a944dc7df44761090ef7eb48dcd9e2aa4804761eb5a43e5623",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_snapshot.py": {
-          "content_bytes": 5728,
-          "content_lines": 166,
-          "content_sha256": "677772de158130f645a791de2c48f21bc07b1813f1d38a9967f5ffab859934a5",
+          "content_bytes": 6674,
+          "content_lines": 184,
+          "content_sha256": "461f81e279b6024b8ccaf62ef5aa502018151a753843d05e818236157c9898ed",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/system/spell_system_index.py": {
@@ -4574,9 +4574,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/topology/spell_local_topology.py": {
-          "content_bytes": 10067,
-          "content_lines": 265,
-          "content_sha256": "9176fd03cff0eda6833045ccddae2c32dc95db62880e1546bfa2d7c74d6d26b8",
+          "content_bytes": 10779,
+          "content_lines": 277,
+          "content_sha256": "195583e55b2794a39008f052a87ed96be94f128db0db57c50e7ab9fb971720cd",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/validation/hidden_provider_report.py": {
@@ -6110,27 +6110,27 @@
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py": {
-          "content_bytes": 66173,
-          "content_lines": 1874,
-          "content_sha256": "4a5710bca298f880ffe39e6bb88e8c66ec27d04515327b98b1f16227eb8e8285",
+          "content_bytes": 79567,
+          "content_lines": 2131,
+          "content_sha256": "d4c7a8c211a35c5e5a11720b5ab536b87bbf889ff17dcc6d5af40ae9cbfad631",
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py": {
-          "content_bytes": 36972,
-          "content_lines": 1115,
-          "content_sha256": "22fbb0f43de29fa82bb8c1c0bc7c0eeea989bf55378570f87bbef22aa0d42d89",
+          "content_bytes": 49343,
+          "content_lines": 1291,
+          "content_sha256": "727fb9e00e6a765174bd68957d0c1e76c729d046dcd246cd04290f6b40751845",
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py": {
-          "content_bytes": 42530,
-          "content_lines": 1273,
-          "content_sha256": "807a551300fe7b766353d14e8456edd170351b6d0a3a8d65001fab5ead55c5c1",
+          "content_bytes": 56847,
+          "content_lines": 1493,
+          "content_sha256": "3675d51c941fd8c98fabb86e36084282ddddd6b96338e33717f479980e32424c",
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/data_structures/weak_data_structures/weak_ref_node.py": {
-          "content_bytes": 21851,
-          "content_lines": 612,
-          "content_sha256": "f2c9ff454e5a2598567f168b490541c5587d6fe26414b239c97f670ed3060f18",
+          "content_bytes": 25138,
+          "content_lines": 670,
+          "content_sha256": "c996b9f48117c20ab3d8799ac4ac32137b02ed06f22679018c70f5ad0b4e73b3",
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/general_base/abstract_elastic_pool.py": {
@@ -6288,20 +6288,20 @@
         "bytes": 116655,
         "lines": 618,
         "path": "llm_support/llm_full_src_index.md",
-        "sha256": "3586598f0e3ae22c5f1ba84fa25487a45b5ebb5df96b273840cf2b1a359061b2"
+        "sha256": "b6f721a1835ac06f62860ec55c712642f89700b24c15d954aa01f7f17e1c17a6"
       },
-      "source_fingerprint": "444a828011438ce7970355fe0ad3cca7ba4c094aa973e5fd64219c147a30508f"
+      "source_fingerprint": "b2fdaf6c1d6ca26169c9040ca00ab18219eb8e106a6c1a8a38f7c55bc2948228"
     },
     "tests": {
       "bundle": {
-        "bytes": 15779616,
-        "lines": 419710,
+        "bytes": 15832214,
+        "lines": 420944,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "77b3cb6e1d2b1141947ebb65630c1ca8add0953a870105ade37ded7a9452c14b"
+        "sha256": "04a9134da528f25591c81af81caa5f2f2c37be911f5b66899345a5fc89766279"
       },
-      "content_bytes": 15004788,
-      "content_lines": 409552,
-      "file_count": 1269,
+      "content_bytes": 15054084,
+      "content_lines": 410746,
+      "file_count": 1274,
       "files": {
         "tests/_annotation_audit_support.py": {
           "content_bytes": 29598,
@@ -11253,6 +11253,12 @@
           "content_sha256": "8effa991ff389ab7b28491e5edb1b636dfd693cf8a201b2247b4ef04615a96ec",
           "source_encoding": "utf-8"
         },
+        "tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_public_reads.py": {
+          "content_bytes": 4218,
+          "content_lines": 96,
+          "content_sha256": "7e34453c046617f76ff44a488c13a23eb946dfc7494d001f648c074eda681e97",
+          "source_encoding": "utf-8"
+        },
         "tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_verdict_retirement.py": {
           "content_bytes": 13371,
           "content_lines": 318,
@@ -12742,9 +12748,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/spellbook/spell_compiler/test_socket_kind_strenum_657.py": {
-          "content_bytes": 5898,
-          "content_lines": 129,
-          "content_sha256": "487e24dbf0c8f5d2e2ceec7da525a3ce41234489205feda3899afe0a845ba3dd",
+          "content_bytes": 6495,
+          "content_lines": 147,
+          "content_sha256": "6c83ceecbd01a8241bcf0590174ebf3e0ac7ee36082a705a5875c02056ded1d2",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/spellbook/spell_compiler/test_spell_analyzer_core.py": {
@@ -12796,9 +12802,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/spellbook/spell_compiler/test_spell_occurrence_analyzer_strategy.py": {
-          "content_bytes": 16518,
-          "content_lines": 443,
-          "content_sha256": "3fd075659c1d2130dbdef9d240ad70262646f4a5cc89bded923dd7997175eb1c",
+          "content_bytes": 17056,
+          "content_lines": 460,
+          "content_sha256": "07efbdec8e9443af7ed3531c0f2c285df15dcfc35a5e4e0e76ac1ce13285c4b5",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/spellbook/spell_compiler/test_spell_site_graph_processor.py": {
@@ -13018,9 +13024,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/spellbook/spell_crafter/system/test_spell_system_adjacency_builder.py": {
-          "content_bytes": 4141,
-          "content_lines": 132,
-          "content_sha256": "214a972060a0dee2b8489a0d1f21b1a621d625ea7e9111cdc7659bd682758a73",
+          "content_bytes": 4869,
+          "content_lines": 150,
+          "content_sha256": "d9af326f194531016e2b19c54f43ed44d9f9c7b95fd81568628b046aaf917b4c",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/spellbook/spell_crafter/system/test_spell_system_adjacency_snapshot.py": {
@@ -13731,10 +13737,22 @@
           "content_sha256": "d16a7ea370c56712e15de2d0191e4a3210ac430a09f589fb9e35d198d7aa8bde",
           "source_encoding": "utf-8"
         },
+        "tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_dict_callback_errors.py": {
+          "content_bytes": 8691,
+          "content_lines": 216,
+          "content_sha256": "e111a0aef5f2522b4a642ff66c1a6c166b0178e5d688019653ac6b36349cae47",
+          "source_encoding": "utf-8"
+        },
         "tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_list.py": {
           "content_bytes": 9916,
           "content_lines": 392,
           "content_sha256": "9f4406a8ae018bc65434f3ea769a2b239b9af27526bd138e8aeea527be0a61fd",
+          "source_encoding": "utf-8"
+        },
+        "tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_list_callback_errors.py": {
+          "content_bytes": 15193,
+          "content_lines": 373,
+          "content_sha256": "708e3d4e2aa08a08fcb1d0cdb0b2487a2139f12ed559750919d57be656ca4948",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_set.py": {
@@ -13743,10 +13761,22 @@
           "content_sha256": "426c8480d2f6c7d13f483eaec9eda8a77bc876a85b9b39dc7a8e0f4a9ff47031",
           "source_encoding": "utf-8"
         },
+        "tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_set_callback_errors.py": {
+          "content_bytes": 15973,
+          "content_lines": 373,
+          "content_sha256": "d830b21e5b1fbf6524b2cb9a4f488da488cea0ae5d1453f380cbc4eda7b3d5a5",
+          "source_encoding": "utf-8"
+        },
         "tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_ref_node.py": {
           "content_bytes": 6361,
           "content_lines": 282,
           "content_sha256": "238920e048f974d9ad6f627369dcf80a70962f13f892e2845565acbccd31d3e9",
+          "source_encoding": "utf-8"
+        },
+        "tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_ref_node_callback_errors.py": {
+          "content_bytes": 3358,
+          "content_lines": 83,
+          "content_sha256": "25a14c343c8b00b39a1106bc1dbbe0e9cbd6903f95abcfffcf8a8d700a03fecf",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/utilities/general_base/test_cleanable.py": {
@@ -13919,12 +13949,12 @@
         }
       },
       "index": {
-        "bytes": 250182,
-        "lines": 1291,
+        "bytes": 251300,
+        "lines": 1296,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "47b3c9cc64e42e78a13d3f00a9ea4ffb981c4bf2202a173ae4934e0c361449eb"
+        "sha256": "4a502d5cf76beae397aed59432aa3cb909446c39def6e23ed6568ce3c3bfbef0"
       },
-      "source_fingerprint": "cb046e852353f62c690cae55709f595ac6f637dfe6128328009a55ce005f3854"
+      "source_fingerprint": "8ca5c61b273186ba52ed4ebd01f359d44ee239c82efe37477ba414b5f05199f7"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

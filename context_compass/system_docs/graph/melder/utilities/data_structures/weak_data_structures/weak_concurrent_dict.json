@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py",
- "source_sha256": "4a5710bca298f880ffe39e6bb88e8c66ec27d04515327b98b1f16227eb8e8285",
+ "source_sha256": "d4c7a8c211a35c5e5a11720b5ab536b87bbf889ff17dcc6d5af40ae9cbfad631",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict": {
@@ -142,21 +142,23 @@
     "values"
    ],
    "shape": {
-    "method_count": 32,
+    "method_count": 35,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f1317788bfd4f3c123cdb4b0ea9d97725417e3c46835545d643f810627847b1c",
+   "span_sha256": "fe1a426f66d3e1ebbb3513b1e91fa82935e443f18f1497e4f0ae482bfd925b15",
    "role": "Concurrent weak-value dictionary: keys held strongly, values weakly.",
    "responsibilities": [
     "stores values weakly behind WeakRefNode wrappers under strong keys in a thread-safe dictionary-like container, pruning collected entries when auto_prune is enabled",
-    "prunes, clears and batch-updates over a copy of its entries, so an entry removed mid-walk - by a node's cleanup or by the dict's own collect callback on the same thread - cannot raise (the prune 0.2.8343, clear and batch_update 0.2.8344); its collect callback releases its lock through the one reference it took, so a collection racing cleanup leaves no lock held (0.2.8344)"
+    "prunes, clears and batch-updates over a copy of its entries, so an entry removed mid-walk - by a node's cleanup or by the dict's own collect callback on the same thread - cannot raise (the prune 0.2.8343, clear and batch_update 0.2.8344); its collect callback releases its lock through the one reference it took, so a collection racing cleanup leaves no lock held (0.2.8344)",
+    "binds each node's key into its collect callback, so a prune finds its entry with one lookup and clear(), update(), batch_update() and the GC path are linear (0.2.8345; until then each prune scanned a copy of the map)",
+    "finishes every method that fires nodes - its removals, the replacement stored, every node it took out cleaned, its teardown done - before it raises the callbacks' failures as an ExceptionGroup; a method's own error after such a failure is raised in the same group (0.2.8345)"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "f1317788bfd4f3c123cdb4b0ea9d97725417e3c46835545d643f810627847b1c"
+   "semantics_authored_against": "fe1a426f66d3e1ebbb3513b1e91fa82935e443f18f1497e4f0ae482bfd925b15"
   }
  },
  "edges_out": [
@@ -207,6 +209,18 @@
   {
    "from": "melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict.WeakConcurrentDict",
    "to_label": "TypeError",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict.WeakConcurrentDict",
+   "to_label": "ExceptionGroup",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict.WeakConcurrentDict",
+   "to_label": "DeadReferenceError",
    "relation": "creates",
    "confidence": "candidate"
   },

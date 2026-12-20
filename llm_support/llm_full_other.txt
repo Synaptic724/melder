@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: dfcfc51c118935c5e1f44aee04b17c38fc8e75f31e41b055c1697e52e971229e
+SOURCE FINGERPRINT: d605533e5962aea45fcae3831ec4c29612e0751ada9030fc808731071c731dc5
 FILE COUNT: 446
 
 ================================================================================
@@ -85254,10 +85254,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 77368541d41fc001886f961dcffb47f6efa8db49f26f94afa360d492f4122ad4
+CONTENT SHA256: ee091e56f73ac334b0e57e7c5e7c3f59b5b3fab27d897d0cb45f8698fb6dd045
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8344
+# Melder 0.2.8345
 
 **Unreleased**
 
@@ -85512,7 +85512,7 @@ When a frame of a recorded name already exists with a settled posture other than
 live posture, as before, and its report now says so: the shortfall `live_frame_posture_kept_recorded_posture_skipped`
 for that frame.
 
-## An auto-pruning `WeakConcurrentDict` no longer fails while it prunes or clears
+## Auto-pruning weak containers no longer fail, slow down or remove the wrong element
 
 A `WeakConcurrentDict` created with `auto_prune=True` prunes dead entries on reads such as `len()`. If an entry was
 removed while the prune walked its entries - by a garbage-collection callback on the same thread, or by a node's
@@ -85520,7 +85520,33 @@ cleanup - the read could raise `RuntimeError: dictionary changed size during ite
 of the entries, as the dict's collection callback already did. `clear()` and `batch_update()` raised the same error
 on live entries, because each fires the entries' collection callbacks, which remove them from the dict mid-walk;
 they walk a copy now too. And a collection that raced the dict's cleanup could leave the dict's lock held for good;
-it now always releases it.
+it now always releases it. Clearing, updating or batch-updating an auto-pruning dict also slowed to quadratic time
+with its size, because each entry's collection callback searched the whole dict for its own key. The callback now
+carries its key, so each removal is one lookup.
+
+`WeakConcurrentList` and `WeakConcurrentSet` had a worse form of the same problem. With `auto_prune=True`, their own
+collection callback also ran when a removal fired an element's callbacks, and removed the element a second time:
+`del lst[0]` or `lst.remove(a)` on `[a, b, c]` left `[c]`, `del lst[0:2]` on six elements left two, `lst.clear()`
+ran only every other element's callbacks and left the rest uncleaned, and a set's `clear()` and `batch_update()`
+raised `RuntimeError: Set changed size during iteration`. Each removal now takes the element out before it runs
+the element's callbacks, so the element is removed exactly once and every callback runs, on a live element. A
+callback that runs during a removal no longer finds its element still in the container. A collection that raced a
+list's or set's cleanup could also leave its lock held for good; it now releases it. And `WeakConcurrentSet.pop()`
+of an element that was already collected now cleans the node it removes.
+
+## A weak container's failing callback is reported, not swallowed
+
+A callback registered on a weak container's element - through `WeakConcurrentList.append_with_callback`, or on a
+`WeakRefNode` with `add_callback` - used to fail silently: every error it raised was swallowed. The callbacks now
+all run, and then their errors are raised together as one `ExceptionGroup`. When a container method fires them -
+removing, replacing or clearing elements, or cleaning the container up - it finishes its own work first and then
+raises: the group of the one element it fired, or one group holding each failing element's group. `pop()` and
+`popitem()` raise instead of returning, with the element already removed. When an element is garbage-collected,
+no caller exists, so Python reports the group through `sys.unraisablehook`, as it does for any failing weakref
+callback. Nothing changes for callbacks that do not raise.
+
+**Breaking change:** code that relied on a failing callback passing unnoticed now receives an `ExceptionGroup`.
+Fix the callback, or catch the group with `except*`.
 
 ## The lineage registry raises its children's errors instead of swallowing them
 
@@ -85538,6 +85564,12 @@ caller. A healthy RiskManager does not raise there; the change matters when it h
 it happens. A late bind that fails this way leaves its spell bound, as after any failure past its registration.
 
 ## Packaging and documentation
+
+The docstrings of the internal `SpellSystemStates` and `SpellLocalTopology` say who owns a spell's local topology:
+the registry keeps the current one per version and hands it out shared, so it never cleans one it replaces or
+drops, only what it still holds at its own cleanup. The internal Phase 5 and Phase 8 readers of the registry use two
+new public reads instead of its private fields. The source and test maps, their indexes and the source graph
+describe these changes (GitHub issue #209).
 
 The docstrings of `Spellbook.end_transaction` and `Conduit.end_transaction` say what `success` does for a bind
 window - nothing: the window commits unless an error is in flight, and nothing it bound is undone - and that after
@@ -85594,7 +85626,7 @@ The internal-bind guard manifest holds 644 entries (639 at 0.2.8330): the new va
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem` and the plane's
 `NestedTransactionJoiner` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8344.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8345.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

@@ -137,6 +137,12 @@ class SpellLocalTopology(Cleanable):
     - Owns the socket tuple and the parameter-name index derived from it.
     - Is effectively immutable after construction; callers read from it but do
       not mutate it in place.
+    - Is shared by reference. `SpellSystemStates` owns its map entry, not the
+      object's lifetime: its lookups hand the object out, and readers read it
+      after the registry's lock is released. So a topology the registry
+      replaces or drops is not cleaned, by design, and only the registry's own
+      cleanup cleans the topologies still in its map (the owner's decision of
+      2026-12-20, GitHub #209).
 
     Subsystem Context:
         The per-spell view of the `topology` package: it owns the
@@ -204,7 +210,13 @@ class SpellLocalTopology(Cleanable):
         Contract:
             - Safe to call more than once.
             - Clears the parameter-name index before dropping references.
-            - Leaves future callers to fail through `check_cleaned()`.
+            - The accessors do not call `check_cleaned()`: after cleanup, a read of
+              `sockets`, `iter_sockets()` or `get_sockets_for_param()` raises
+              AttributeError on the deleted field, which is why a topology a reader
+              may still hold is never cleaned on replace (see the class docstring).
+
+        Returns:
+            None.
         """
         if self._cleaned:
             return

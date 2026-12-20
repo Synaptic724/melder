@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_builder.py",
- "source_sha256": "bb521104a66192e38e118729f3b09ea4b3213a5bd87601b5b5564eaff399ed05",
+ "source_sha256": "b63c5f51ed5404a944dc7df44761090ef7eb48dcd9e2aa4804761eb5a43e5623",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder": {
@@ -12,7 +12,7 @@
    "lineno": 1,
    "include": true,
    "role": "Builds the adjacency snapshot from SpellSystemStates.",
-   "semantics_authored_against": "f55706a1b58f86f462289ed2e6b2f55f7ddfdbee7b378a38c616a094f57b6e06"
+   "semantics_authored_against": ""
   },
   "melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder": {
    "id": "melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder",
@@ -30,10 +30,10 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "b18518dc9c50c3541bc8141c8a9d12f6e3dc02c5f8d0ddfe4b035bf0ccd01cb1",
+   "span_sha256": "cb8084c999e42e489f21cca284dd432a207eb3d8824f631ddeaf251a87752948",
    "role": "Builder from SpellSystemStates into an adjacency snapshot.",
    "responsibilities": [
-    "reads direct dependency and topology state from SpellSystemStates",
+    "reads every lineage's spell id, direct dependencies and topology through SpellSystemStates.adjacency_rows(), taken under the registry's lock (0.2.8345; until then it read the registry's private lock and maps and each state's private fields)",
     "derives reverse dependencies and structural roots",
     "produces a frame-wide SpellSystemAdjacencySnapshot"
    ],
@@ -41,7 +41,7 @@
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "5274b453b0d650c2a39cc2271a7c69c4a3c2c3c9bfb68c8f9fe0fa3f6b75d60e"
+   "semantics_authored_against": "cb8084c999e42e489f21cca284dd432a207eb3d8824f631ddeaf251a87752948"
   }
  },
  "edges_out": [],
@@ -49,12 +49,6 @@
   {
    "from": "melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder",
    "to_label": "SpellSystemAdjacencySnapshot",
-   "relation": "creates",
-   "confidence": "candidate"
-  },
-  {
-   "from": "melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder",
-   "to_label": "RuntimeError",
    "relation": "creates",
    "confidence": "candidate"
   }
@@ -80,7 +74,7 @@
    "from": "melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder",
    "to": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates",
    "relation": "borrows",
-   "why": "SpellSystemAdjacencyBuilder reads direct dependency and topology state from SpellSystemStates without owning that service.",
+   "why": "SpellSystemAdjacencyBuilder reads lineage rows from SpellSystemStates through its public adjacency_rows() without owning that service.",
    "cardinality": "many_to_one",
    "phase": [
     "validation",

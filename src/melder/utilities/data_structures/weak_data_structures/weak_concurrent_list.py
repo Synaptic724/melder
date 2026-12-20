@@ -66,6 +66,22 @@ class WeakConcurrentList(Generic[_T], Cleanable):
         - Fires node callbacks before cleaning nodes, so registered handlers
           still run at teardown instead of being dropped.
 
+    Callback Errors:
+        - A method that fires node callbacks - `__delitem__`, `remove`, `pop`,
+          `clear`, `cleanup` - finishes its own work first (the removal or
+          teardown done, every node it took out cleaned), then raises the
+          callbacks' failures as an `ExceptionGroup` (since 0.2.8345, GitHub
+          #209; until then the node swallowed each error).
+        - Every removal path - `__delitem__`, `remove`, `pop`, `clear` - takes
+          its node or nodes out of the list before firing them (since
+          0.2.8345), so a hook no longer finds its element in the list, and
+          with `auto_prune` on the list's own collect callback, which also runs
+          on an explicit firing, finds nothing to remove: no element is removed
+          twice, and every hook meets its node uncleaned. `cleanup` instead
+          marks the list cleaned before its walk.
+        - On the GC path no caller exists, so Python reports a failure through
+          `sys.unraisablehook`.
+
     Registration:
         Exported for direct construction and use (owner ruling 2026-07-19).
 
@@ -146,40 +162,66 @@ class WeakConcurrentList(Generic[_T], Cleanable):
         """
         Internal
 
-        Parent/container callback invoked from the node's weakref GC path.
+        Parent/container callback invoked from the node's weakref GC path, and from an explicit `fire_callbacks()`.
 
-        If `auto_prune` is enabled, this method attempts to acquire the lock and remove the node by identity. This is acceptable only because the node's callbacks have already fired.
+        If `auto_prune` is enabled, this method acquires the lock and removes the node by identity. Cleaning the node
+        here drops none of its callbacks: the firing took them all out before running this one, and the node's added
+        hooks run after it returns.
+
+        Contract:
+            - A no-op when the list is cleaned or `auto_prune` is off.
+            - Otherwise, under the lock, removes the node and cleans it when it is still in the list; a node no
+              longer in the list is left alone. Every removal path takes its node out of the list before firing it
+              (since 0.2.8345, GitHub #209), so on those paths this finds nothing to remove; only a collection on
+              the GC path can still find its node here.
 
         Args:
-            node (WeakRefNode[_T]): The node whose referent was collected.
+            node (WeakRefNode[_T]): The node whose referent was collected, or that a removal path fires.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: Only on a defect. It reaches the calling `WeakRefNode`, which raises it once its other
+                callbacks ran: to this list's method on a removal path, which finishes its work first; through
+                `sys.unraisablehook` on the GC path. A collection racing cleanup is not an error: it returns.
+
+        Threading:
+            Takes the list's lock, which is reentrant, so a removal path already holding it re-enters on this
+            thread. The lock object is read once and released through that same reference: cleanup deletes
+            `self._lock` right after its locked block releases the lock, so a second read of the attribute could
+            fail while this callback holds the lock, which would then never be released (until 0.2.8345 the release
+            went through a second read whose failure was swallowed). In a collection racing cleanup - cleanup
+            deleted the lock after the `_cleaned` check passed - the one read raises AttributeError, and the
+            callback returns.
         """
         if self._cleaned or not self._auto_prune:
             return
 
         try:
-            self._lock.acquire()
-        except Exception:
-            # Cannot acquire lock on GC path, skip pruning
+            lock = self._lock
+        except AttributeError:
+            # A collection racing cleanup: cleanup deleted the lock after the `_cleaned` check above passed.
             return
 
+        # Released through this reference, not `self._lock`, which cleanup may delete while the lock is held here.
+        lock.acquire()
         try:
-            if self._cleaned or self._list is None:
+            if self._cleaned:
                 return
 
             # Remove by identity if still present.
             for idx, n in enumerate(self._list):
                 if n is node:
-                    # GC already fired callbacks; just cleanup node resources and drop it.
+                    # The firing took the node's callbacks out before running this one, so cleaning the node drops
+                    # none of them; its added hooks run after this returns.
                     try:
                         node.cleanup()
                     finally:
                         del self._list[idx]
                     break
         finally:
-            try:
-                self._lock.release()
-            except Exception:
-                pass
+            lock.release()
 
     # -------------------------------------------------------------------------
     # Cleanup
@@ -194,15 +236,33 @@ class WeakConcurrentList(Generic[_T], Cleanable):
         * All internal nodes are signaled, cleaned, and their references dropped.
         * The internal list and lock are cleared.
 
-        Raises:
-            RuntimeError: If called while the lock is held externally.
+        Contract:
+            - Idempotent: a second call returns at once.
+            - Sets `_cleaned` before the walk, so the list's own collect callback, fired with each node, leaves the
+              list alone while it is torn down.
+            - Fires every node's callbacks (the list's collect callback, then the node's added hooks) in list
+              order, cleans every node, then clears and deletes the node list and deletes the lock.
+            - A callback's failure does not stop the teardown: every node is still fired and cleaned and the fields
+              deleted, and only then are the failures raised (since 0.2.8345, GitHub #209; until then each was
+              swallowed inside the node).
 
         Returns:
             None.
+
+        Raises:
+            ExceptionGroup: One or more nodes' callbacks raised. It holds one ExceptionGroup per failing node, in
+                list order, and is raised after the list is fully cleaned.
+
+        Threading:
+            Takes the list's lock for the walk and deletes the lock after releasing it. Blocks while another thread
+            holds the lock (it does not raise). Called on a thread that holds the lock through `with weak_list:`,
+            it tears the list down, and that `with` block's exit then fails with AttributeError because the lock
+            is gone.
         """
         if self._cleaned:
             return
 
+        failures: List[Exception] = []
         with self._lock:
             if self._cleaned:
                 return
@@ -212,12 +272,20 @@ class WeakConcurrentList(Generic[_T], Cleanable):
                 # Explicit removal path: fire callbacks, then cleanup.
                 try:
                     node.fire_callbacks()
+                except ExceptionGroup as node_failures:
+                    # Kept, not swallowed: raised below once the whole list is torn down.
+                    failures.append(node_failures)
                 finally:
                     node.cleanup()
             self._list.clear()
 
             del self._list
         del self._lock
+
+        if failures:
+            raise ExceptionGroup(
+                f"WeakConcurrentList.cleanup(): callbacks of {len(failures)} node(s) failed", failures
+            )
 
     # -------------------------------------------------------------------------
     # Configuration
@@ -441,35 +509,70 @@ class WeakConcurrentList(Generic[_T], Cleanable):
         """
         Delete an item or slice from the list.
 
-        Before removal, callbacks are fired and nodes are cleaned.
+        The entry, or the slice's nodes, leave the list first; then callbacks are fired and nodes are cleaned.
+
+        Contract:
+            - Takes the entry, or the slice's nodes, out of the list first, then fires each node's callbacks (the
+              list's collect callback, then the node's added hooks) and cleans it. A hook therefore no longer finds
+              its element in the list, and with `auto_prune` on the list's own collect callback finds nothing to
+              remove (until 0.2.8345, GitHub #209, the node fired while still in the list, that callback removed it,
+              and the delete then removed a neighbour too).
+            - A callback's failure does not stop the deletion: the entry or slice is already gone, every node of a
+              slice is still fired and cleaned, and only then are the failures raised (since 0.2.8345, GitHub #209;
+              until then each was swallowed inside the node).
 
         Args:
-            index (int | slice): The index or slice object to delete.
+            index (Union[int, slice]): The index or slice object to delete.
+
+        Returns:
+            None.
 
         Raises:
             RuntimeError: If the list has been cleaned.
             TypeError: If the list is frozen.
             IndexError: If the index is out of range.
+            ExceptionGroup: A deleted node's callbacks raised; raised after the deletion. A single index raises that
+                node's own group; a slice raises one group holding one ExceptionGroup per failing node, in slice
+                order.
+
+        Threading:
+            Runs under the list's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_not_frozen()
         with self._lock:
             try:
                 if isinstance(index, int):
-                    node = self._list[index]
+                    # Out of the list first: its collect callback (auto_prune) then finds nothing to remove.
+                    node = self._list.pop(index)
+                    callback_failures: Optional[ExceptionGroup[Exception]] = None
                     try:
                         node.fire_callbacks()
+                    except ExceptionGroup as raised:
+                        # Kept, not swallowed: raised below once the node is cleaned.
+                        callback_failures = raised
                     finally:
                         node.cleanup()
-                    del self._list[index]
+                    if callback_failures is not None:
+                        raise callback_failures
                 else:
+                    # Out of the list first, so their collect callback (auto_prune) finds nothing to remove.
                     nodes = self._list[index]
+                    del self._list[index]
+                    failures: List[Exception] = []
                     for node in nodes:
                         try:
                             node.fire_callbacks()
+                        except ExceptionGroup as node_failures:
+                            # Kept, not swallowed: raised below once every node of the slice is cleaned.
+                            failures.append(node_failures)
                         finally:
                             node.cleanup()
-                    del self._list[index]
+                    if failures:
+                        raise ExceptionGroup(
+                            f"WeakConcurrentList.__delitem__(): callbacks of {len(failures)} node(s) failed",
+                            failures,
+                        )
             except IndexError:
                 if isinstance(index, int):
                     raise IndexError("WeakConcurrentList index out of range")
@@ -569,6 +672,20 @@ class WeakConcurrentList(Generic[_T], Cleanable):
 
         Note: Dead entries are skipped. If `auto_prune` is enabled, pruning occurs before search.
 
+        Contract:
+            - Takes the matching entry out of the list first, then fires its node's callbacks (the list's collect
+              callback, then the node's added hooks) and cleans the node. At most one entry is removed. A hook
+              therefore no longer finds its element in the list, and with `auto_prune` on the list's own collect
+              callback finds nothing to remove (until 0.2.8345, GitHub #209, that callback removed the node and the
+              method then deleted the next entry too).
+            - A callback's failure does not stop the removal: the entry is already gone, and the failure is raised
+              once the node is cleaned (since 0.2.8345, GitHub #209; until then it was swallowed inside the node).
+            - Scans a copy of the list, holds the matched element until it returns, and removes the matched node
+              by identity. With `auto_prune` on, a collection on this thread - an element freed inside a value's
+              `__eq__`, or the matched element itself once its comparison drops its last reference - prunes
+              during the scan; it can neither skip an element nor shift the removal onto a neighbour (until
+              0.2.8345, GitHub #209, the scan walked the live list and deleted by the index it matched at).
+
         Args:
             item (_T): The item value to search for and remove.
 
@@ -576,9 +693,14 @@ class WeakConcurrentList(Generic[_T], Cleanable):
             RuntimeError: If the list has been cleaned.
             TypeError: If the list is frozen.
             ValueError: If the item is not found in the live entries of the list.
+            ExceptionGroup: The removed node's callbacks raised; it is that node's own group, raised after the
+                entry is deleted.
 
         Returns:
             None.
+
+        Threading:
+            Runs under the list's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_not_frozen()
@@ -586,22 +708,43 @@ class WeakConcurrentList(Generic[_T], Cleanable):
             if self._auto_prune:
                 self._prune_dead_locked()
 
-            for idx, node in enumerate(self._list):
+            # A copy: the list can change under the scan on this thread - the lock is reentrant, so with auto_prune
+            # a collection's prune can run inside a value's `__eq__`.
+            for node in list(self._list):
                 try:
-                    if node.deref(strict=True) == item:
-                        try:
-                            node.fire_callbacks()
-                        finally:
-                            node.cleanup()
-                        del self._list[idx]
-                        return
+                    # Held until this method returns, so the element cannot be collected - and its node pruned -
+                    # between its match and its removal.
+                    live = node.deref(strict=True)
                 except DeadReferenceError:
                     continue
+                if live == item:
+                    # Out of the list first, by identity (a node's equality is its id): its collect callback
+                    # (auto_prune) then finds nothing to remove, and a prune earlier in the scan cannot shift the
+                    # removal onto a neighbour.
+                    self._list.remove(node)
+                    callback_failures: Optional[ExceptionGroup[Exception]] = None
+                    try:
+                        node.fire_callbacks()
+                    except ExceptionGroup as raised:
+                        # Kept, not swallowed: raised below once the node is cleaned.
+                        callback_failures = raised
+                    finally:
+                        node.cleanup()
+                    if callback_failures is not None:
+                        raise callback_failures
+                    return
             raise ValueError(f"'{item}' not in WeakConcurrentList")
 
     def pop(self, index: int = -1) -> _T:
         """
         Remove and return the item at the given index (default is last).
+
+        Contract:
+            - Takes the node out of the list first, then reads its referent and, whether or not that read
+              succeeds, fires the node's callbacks (the list's collect callback, then the node's added hooks) and
+              cleans it. The entry is gone whatever happens after it is taken out.
+            - A callback's failure is raised instead of returning the item; the entry is gone either way (since
+              0.2.8345, GitHub #209; until then the failure was swallowed inside the node and the item returned).
 
         Args:
             index (int): The index of the item to pop (defaults to -1).
@@ -614,6 +757,11 @@ class WeakConcurrentList(Generic[_T], Cleanable):
             TypeError: If the list is frozen.
             IndexError: If the list is empty or the index is out of range.
             DeadReferenceError: If the item at the index was garbage collected.
+            ExceptionGroup: The popped node's callbacks raised; it is that node's own group, raised in place of
+                the return after the node is cleaned.
+
+        Threading:
+            Runs under the list's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_not_frozen()
@@ -626,6 +774,8 @@ class WeakConcurrentList(Generic[_T], Cleanable):
             except IndexError:
                 raise IndexError("WeakConcurrentList index out of range for pop")
 
+            # The node is already out of the list, so a callback failure leaving the finally below - after the
+            # node is cleaned - leaves a finished pop, and is raised in place of the return.
             try:
                 value = node.deref(strict=True)
             finally:
@@ -639,22 +789,48 @@ class WeakConcurrentList(Generic[_T], Cleanable):
         """
         Remove all items from the list, cleaning up all internal nodes.
 
+        Contract:
+            - Takes every node out of the list first (a copy of the nodes, then the list emptied), then fires every
+              node's callbacks (the list's collect callback, then the node's added hooks) in list order and cleans
+              every node. The list stays usable. A hook therefore finds the list already empty, and with
+              `auto_prune` on the list's own collect callback finds nothing to remove (until 0.2.8345, GitHub #209,
+              the walk ran over the live list while that callback removed each fired node, so every other node was
+              skipped and dropped uncleaned).
+            - A callback's failure does not stop the clear: every node is still fired and cleaned, and only then
+              are the failures raised (since 0.2.8345, GitHub #209; until then each was swallowed inside the node).
+
         Raises:
             RuntimeError: If the list has been cleaned.
             TypeError: If the list is frozen.
+            ExceptionGroup: One or more nodes' callbacks raised. It holds one ExceptionGroup per failing node, in
+                list order, and is raised after the list is emptied.
 
         Returns:
             None.
+
+        Threading:
+            Runs under the list's lock; the callbacks run on this thread while the lock is held.
         """
         self.check_cleaned()
         self._ensure_not_frozen()
         with self._lock:
-            for node in self._list:
+            # Out of the list first - a copy of the nodes, then the list emptied - so their collect callback
+            # (auto_prune) finds nothing to remove and no walk runs over a list that is changing.
+            nodes = list(self._list)
+            self._list.clear()
+            failures: List[Exception] = []
+            for node in nodes:
                 try:
                     node.fire_callbacks()
+                except ExceptionGroup as node_failures:
+                    # Kept, not swallowed: raised below once every node is cleaned.
+                    failures.append(node_failures)
                 finally:
                     node.cleanup()
-            self._list.clear()
+            if failures:
+                raise ExceptionGroup(
+                    f"WeakConcurrentList.clear(): callbacks of {len(failures)} node(s) failed", failures
+                )
 
     # -------------------------------------------------------------------------
     # Pickling / deepcopy support

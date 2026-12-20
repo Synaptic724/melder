@@ -20,8 +20,13 @@ class SpellSystemAdjacencySnapshot(Cleanable):
     Notes
     -----
     * All spell_ids are the selected spell_ids of their indexes (spell.spell_index.selected_spell_id).
-    * This view holds live references to SpellSystemStates data and does not
-      copy or own the underlying collections.
+    * This view holds the collections its builder made, and does not copy or
+      own them. Since 0.2.8345 (GitHub #209) the builder reads the registry
+      through `SpellSystemStates.adjacency_rows()`, so each dependency set is
+      a copy taken under the registry's lock, not a state's live set (which a
+      lineage's cleanup clears). The topologies are shared: the registry owns
+      their map entries, readers share the objects, and this view never
+      cleans them.
     """
     __slots__ = Cleanable.__slots__ + [
         "_dependencies",
@@ -47,13 +52,25 @@ class SpellSystemAdjacencySnapshot(Cleanable):
             - Treats the topologies mapping as optional snapshot context owned
               elsewhere.
             - Does not copy or normalize the supplied graph structures.
+
+        Args:
+            dependencies: Spell id -> the spell ids it depends on.
+            reverse_dependencies: Spell id -> the spell ids that depend on it.
+            all_spell_ids: Every spell id the snapshot covers.
+            root_spell_ids: The spell ids nothing depends on.
+            topologies: Spell id -> its shared local topology (None where none is registered), or None
+                when the builder supplies no topology context.
+
+        Returns:
+            None.
         """
         super().__init__()
         self._dependencies: Dict[str, Set[str]] = dependencies
         self._reverse_dependencies: Dict[str, Set[str]] = reverse_dependencies
         self._all_spell_ids: Collection[str] = all_spell_ids
         self._root_spell_ids: Set[str] = root_spell_ids
-        # SpellLocalTopology references (owned by SpellSystemStates).
+        # SpellLocalTopology references, shared with SpellSystemStates, which owns their map entries; never
+        # cleaned here.
         self._topologies: Optional[Dict[str, Optional[SpellLocalTopology]]] = topologies
 
 
@@ -132,8 +149,9 @@ class SpellSystemAdjacencySnapshot(Cleanable):
         """
         Snapshot of local constructor topologies keyed by spell_id.
 
-        The contained topologies are owned by SpellSystemStates; callers
-        must not mutate or cleanup them from this snapshot.
+        The contained topologies are shared with SpellSystemStates, which
+        owns their map entries; callers must not mutate or cleanup them from
+        this snapshot.
         """
         return self._topologies
 

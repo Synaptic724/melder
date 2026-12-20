@@ -427,8 +427,8 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
     def _build_graph_shape_rows(
             self,
             *,
-            spellbook: "Spellbook",
-            spell_system_states: Optional["SpellSystemStates"],
+            spellbook: Spellbook,
+            spell_system_states: Optional[SpellSystemStates],
             analysis_pass_cache: Optional[Dict[str, Any]] = None,
     ) -> Optional[Tuple[Any, ...]]:
         """
@@ -443,48 +443,65 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
 
         Contract:
             - Returns `(topology_rows, contracted_rows, system_state)` or
-              `None` on failure (callers force the rebuild path).
+              `None` when the Book's contracted maps or frame configuration
+              cannot be read (callers force the rebuild path).
+            - The topology rows come from a copy of the registry's topology
+              map taken under its lock (`local_topologies_by_spell_id`), so
+              no concurrent registration changes them mid-walk; they no
+              longer fall back to `None` - a cleaned registry raises (since
+              0.2.8345, GitHub #209; until then the private map was read with
+              no lock and any error returned `None`).
             - Topology rows include resolved socket policy and descriptive references,
               so required-input changes cannot reuse a stale occurrence/model signature.
             - Failures are never cached; every spell retries the build.
             - The cached tuple is immutable; concurrent unit workers may race
               to build it, which is benign (identical values, last write
               wins).
+
+        Args:
+            spellbook: The Book whose contracted maps and frame configuration the rows read.
+            spell_system_states: The frame's lineage registry, or None when the spell has none; with
+                None the topology rows are empty.
+            analysis_pass_cache: The pass's shared cache, or None; a hit is returned as it is.
+
+        Returns:
+            Optional[Tuple[Any, ...]]: The rows, or None when the contracted maps or the frame
+            configuration could not be read.
+
+        Raises:
+            RuntimeError: The registry has been cleaned (`local_topologies_by_spell_id`).
         """
         if analysis_pass_cache is not None:
-            shared = analysis_pass_cache.get("phase8_graph_shape_rows")
-            if shared is not None:
-                return shared
+            cached: Optional[Tuple[Any, ...]] = analysis_pass_cache.get("phase8_graph_shape_rows")
+            if cached is not None:
+                return cached
 
         topology_rows: Tuple[Any, ...] = ()
-        local_topologies = None
         if spell_system_states is not None:
-            local_topologies = spell_system_states._local_topologies
-        if local_topologies is not None:
-            try:
-                topology_rows_list: List[Tuple[Any, ...]] = []
-                for spell_id in sorted(local_topologies.keys()):
-                    topology = local_topologies.get(spell_id)
-                    if topology is None:
-                        continue
-                    socket_rows = tuple(
-                        (
-                            socket.param_name,
-                            tuple(sorted(socket.target_spell_ids)),
-                            SocketKind._legacy_code(socket.socket_kind),
-                            socket.position,
-                            socket.parameter_kind,
-                            socket.is_collection,
-                            socket.is_optional,
-                            socket.referenced_spell_ids,
-                        )
-                        for socket in topology.sockets
+            # A copy taken under the registry's lock: nothing changes it mid-walk.
+            local_topologies = spell_system_states.local_topologies_by_spell_id()
+            topology_rows_list: List[Tuple[Any, ...]] = []
+            for spell_id in sorted(local_topologies):
+                topology = local_topologies[spell_id]
+                socket_rows = tuple(
+                    (
+                        socket.param_name,
+                        tuple(sorted(socket.target_spell_ids)),
+                        SocketKind._legacy_code(socket.socket_kind),
+                        socket.position,
+                        socket.parameter_kind,
+                        socket.is_collection,
+                        socket.is_optional,
+                        socket.referenced_spell_ids,
                     )
-                    topology_rows_list.append((spell_id, socket_rows))
-                topology_rows = tuple(topology_rows_list)
-            except Exception:
-                return None
+                    for socket in topology.sockets
+                )
+                topology_rows_list.append((spell_id, socket_rows))
+            topology_rows = tuple(topology_rows_list)
 
+        # The two `except Exception: return None` fallbacks below break the synaptic no-broad-except rule
+        # and are kept on the owner's decision of 2026-12-20 (GitHub #209): they may be catching a contract
+        # change racing these reads of the Book's maps, which needs a probe before they go.
         try:
             contracted_lookup = spellbook._lookup_contracted_spells
             contracted_maps = spellbook._contracted_spells
@@ -967,7 +984,7 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
             dependencies: Dict[str, List[OccurrenceKey]],
             spell_id: str,
             path_id: int,
-            spell_system_states: "SpellSystemStates",
+            spell_system_states: SpellSystemStates,
             path_registry: Any,
     ) -> bool:
         """
@@ -982,8 +999,24 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
               own `Existence.many` objects. Phase 5 mints the same ids.
             - Returns False when the spell has no local topology (the caller then
               falls back to DAG metadata).
+            - Reads the topology through `get_local_topology_by_id`, under the
+              registry's lock (since 0.2.8345, GitHub #209; until then it read
+              the private map with no lock).
+
+        Args:
+            dependencies: Parameter name -> child occurrences; appended to in place.
+            spell_id: The spell whose topology is expanded.
+            path_id: The occurrence path the spell sits on.
+            spell_system_states: The frame's lineage registry.
+            path_registry: The blueprint's path registry, which mints the child path ids.
+
+        Returns:
+            bool: True when a topology was found and expanded, False otherwise.
+
+        Raises:
+            AttributeError: The registry has been cleaned.
         """
-        topology = spell_system_states._local_topologies.get(spell_id)
+        topology = spell_system_states.get_local_topology_by_id(spell_id)
         if topology is None:
             return False
 
@@ -1255,15 +1288,26 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
     @staticmethod
     def _count_topology_dependencies(
             *,
-            spell_system_states: "SpellSystemStates",
+            spell_system_states: SpellSystemStates,
             occurrence_graph: Dict[Tuple[str, int], Dict[str, List[Tuple[str, int]]]],
     ) -> int:
         """
         Count edges whose spell ids have topology entries.
+
+        Args:
+            spell_system_states: The frame's lineage registry, read through `get_local_topology_by_id`
+                (since 0.2.8345, GitHub #209; until then its private map, with no lock).
+            occurrence_graph: Occurrence -> parameter name -> child occurrences.
+
+        Returns:
+            int: The child occurrences under occurrences whose spell has a topology.
+
+        Raises:
+            AttributeError: The registry has been cleaned.
         """
         topology_dependency_count = 0
         for occurrence, dependency_map in occurrence_graph.items():
-            if spell_system_states._local_topologies.get(occurrence[0]) is None:
+            if spell_system_states.get_local_topology_by_id(occurrence[0]) is None:
                 continue
             for dependency_occurrences in dependency_map.values():
                 topology_dependency_count += len(dependency_occurrences)
@@ -1272,15 +1316,26 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
     @staticmethod
     def _count_dag_fallback_dependencies(
             *,
-            spell_system_states: "SpellSystemStates",
+            spell_system_states: SpellSystemStates,
             occurrence_graph: Dict[Tuple[str, int], Dict[str, List[Tuple[str, int]]]],
     ) -> int:
         """
         Count edges whose spell ids had to fall back to DAG metadata.
+
+        Args:
+            spell_system_states: The frame's lineage registry, read through `get_local_topology_by_id`
+                (since 0.2.8345, GitHub #209; until then its private map, with no lock).
+            occurrence_graph: Occurrence -> parameter name -> child occurrences.
+
+        Returns:
+            int: The child occurrences under occurrences whose spell has no topology.
+
+        Raises:
+            AttributeError: The registry has been cleaned.
         """
         fallback_count = 0
         for occurrence, dependency_map in occurrence_graph.items():
-            if spell_system_states._local_topologies.get(occurrence[0]) is not None:
+            if spell_system_states.get_local_topology_by_id(occurrence[0]) is not None:
                 continue
             for dependency_occurrences in dependency_map.values():
                 fallback_count += len(dependency_occurrences)

@@ -1,7 +1,7 @@
 """Unit tests for the analyzer-owned occurrence graph surface."""
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Dict
 
 import pytest
 
@@ -41,6 +41,23 @@ class _SpellIndexProbe:
         return hash((self.selected_spell_id, self.id))
 
 
+def _topology_reads(topologies: Dict[str, Any]) -> SimpleNamespace:
+    """
+    A SpellSystemStates stand-in with the two reads the occurrence-graph analyzer uses since 0.2.8345: a copy of the
+    topology map (`local_topologies_by_spell_id`) and one topology by spell id (`get_local_topology_by_id`).
+
+    Args:
+        topologies: Spell id -> the topology stand-in it reads.
+
+    Returns:
+        SimpleNamespace: The stand-in.
+    """
+    return SimpleNamespace(
+        local_topologies_by_spell_id=lambda: dict(topologies),
+        get_local_topology_by_id=topologies.get,
+    )
+
+
 def _make_spellbook_and_spell() -> tuple[Any, Any]:
     """Build a minimal spellbook/spell pair for occurrence analyzer tests."""
     spellbook = SimpleNamespace(
@@ -54,7 +71,7 @@ def _make_spellbook_and_spell() -> tuple[Any, Any]:
         has_disposal_methods=False,
         is_existing_creation=False,
         _spellbook=spellbook,
-        _spell_system_states=SimpleNamespace(_local_topologies={}),
+        _spell_system_states=_topology_reads({}),
     )
     spellbook._spell_id_pool["spell-1"] = spell
     return spellbook, spell
@@ -188,8 +205,8 @@ def _make_keyed_fixture() -> tuple[Any, Any, Any, Any, Any]:
     spellbook._aetheric_frame_configuration = SimpleNamespace(
         system_state=SystemState.dynamic,
     )
-    spell_system_states = SimpleNamespace(
-        _local_topologies={
+    spell_system_states = _topology_reads(
+        {
             "spell-1": SimpleNamespace(
                 sockets=[
                     SimpleNamespace(
@@ -297,8 +314,8 @@ def test_occurrence_graph_pool_digest_tracks_topology_changes() -> None:
     """A changed topology socket row changes the pool digest, the fast key and the signature."""
     strategy, spellbook, spell_system_states, blueprint, _registry = _make_keyed_fixture()
     spell_rows = _fixture_spell_rows()
-    changed_states = SimpleNamespace(
-        _local_topologies={
+    changed_states = _topology_reads(
+        {
             "spell-1": SimpleNamespace(
                 sockets=[
                     SimpleNamespace(

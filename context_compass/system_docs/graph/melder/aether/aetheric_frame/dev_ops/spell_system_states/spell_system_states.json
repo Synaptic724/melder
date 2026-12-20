@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py",
- "source_sha256": "970db86dca108c70a9134e644c118407d6086e0a8df1e99c55900ebbfc223dcc",
+ "source_sha256": "da93f0fcc49187329f05216cdf39f7216a72f81054c2a8eb136be4b44451668a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states": {
@@ -25,6 +25,7 @@
    ],
    "markers": [],
    "public_methods": [
+    "adjacency_rows",
     "bulk_set_conduit_root_validity",
     "bulk_set_conduit_spell_validity",
     "cleanup",
@@ -46,6 +47,7 @@
     "iter_conduit_resolution_states",
     "iter_states",
     "late_bind_thread_ids",
+    "local_topologies_by_spell_id",
     "mark_collection_dependents_dirty",
     "mark_conduit_dirty",
     "mark_contract_dependents_dirty",
@@ -63,11 +65,11 @@
     "update_dependencies"
    ],
    "shape": {
-    "method_count": 48,
+    "method_count": 50,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "ea15f345f977b2f2c9cc280156e0a252df6b2907ec067f66a5d2748a8c20c3f7",
+   "span_sha256": "2c7d13be44b95d08a7117b9aa17a0e24b6d5e78d0d46dba86eeb14bd22d2308d",
    "role": "Per-frame lineage and resolution state registry.",
    "responsibilities": [
     "owns lineage state by index id and spell id",
@@ -84,7 +86,9 @@
     "marks a late bind (register_index(late_bind_thread_id=...)): flags the state late_bind_in_progress and publishes spell id -> binding thread id in late_bind_thread_ids, a dict replaced whole under its lock and read without it; clear_late_bind_marks and unregister_index take the mark away (#330, 0.2.8316)",
     "reports every verdict retirement to the attached RiskManager with its lineage, once per call and under the registry lock, also when no conduit state held a verdict (_forget_resolution_verdicts_locked -> on_resolution_verdicts_retired, from register_index, both branches of unregister_index and forget_spell_resolution_verdicts; 0.2.8335)",
     "answers the downstream walk read-only (dependents_of: reverse edges and contract consumers in every Book, seeds excluded, indexes with no state left out, nothing marked), sharing one traversal with the marking walk (_walk_dependents_locked), and the owner Book a lineage was registered with (owner_spellbook_id), for the incident producers (0.2.8335)",
-    "swallows no child's error: cleanup, set_risk_manager and drop_conduit_resolution_state raise a child's failing cleanup or RiskManager attach; cleanup marks the registry cleaned first, so a failed teardown is not run again (0.2.8343)"
+    "swallows no child's error: cleanup, set_risk_manager and drop_conduit_resolution_state raise a child's failing cleanup or RiskManager attach; cleanup marks the registry cleaned first, so a failed teardown is not run again (0.2.8343)",
+    "answers two public reads under its lock - adjacency_rows(): each lineage's current spell id, a copy of its direct dependencies and its topology; local_topologies_by_spell_id(): a copy of the topology map - for the adjacency builder and the occurrence-graph analyzer (0.2.8345)",
+    "owns its topology map entries, not the topologies: readers share a topology and read it with no lock, so one it replaces or drops is left to them, never cleaned; cleanup cleans what the map still holds (0.2.8345)"
    ],
    "owns_state": [
     "_states_by_index_id",
@@ -106,7 +110,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "ea15f345f977b2f2c9cc280156e0a252df6b2907ec067f66a5d2748a8c20c3f7"
+   "semantics_authored_against": "2c7d13be44b95d08a7117b9aa17a0e24b6d5e78d0d46dba86eeb14bd22d2308d"
   }
  },
  "edges_out": [

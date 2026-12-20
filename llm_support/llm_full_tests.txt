@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: cb046e852353f62c690cae55709f595ac6f637dfe6128328009a55ce005f3854
-FILE COUNT: 1269
+SOURCE FINGERPRINT: 8ca5c61b273186ba52ed4ebd01f359d44ee239c82efe37477ba414b5f05199f7
+FILE COUNT: 1274
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -271894,6 +271894,110 @@ def test_cleanup_leaves_an_empty_published_set_for_racing_readers(states: SpellS
 END FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_non_resolvable.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_public_reads.py
+CONTENT SHA256: 7e34453c046617f76ff44a488c13a23eb946dfc7494d001f648c074eda681e97
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+SpellSystemStates' public reads of its lineages and topologies (0.2.8345, GitHub #209).
+
+`SpellSystemAdjacencyBuilder` used to take the registry's private lock and read its private state map and each
+`SpellSystemState`'s private fields, and `SpellOccurrenceGraphAnalyzerStrategy` read the private topology map with no
+lock. Both now read through `adjacency_rows()` and `local_topologies_by_spell_id()`, each taken under the registry
+lock and returning copies the caller may change.
+"""
+
+from collections.abc import Iterator
+from unittest.mock import MagicMock
+
+import pytest
+
+from melder.aether.aetheric_frame.dev_ops.devops_information_registry import DevopsInformationRegistry
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import SpellSystemStates
+from melder.aether.spellbook.bind.spell_index import SpellIndex
+from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import SpellLocalTopology
+
+
+@pytest.fixture
+def information_registry() -> Iterator[DevopsInformationRegistry]:
+    """A live DevOps information registry, cleaned after the test."""
+    registry = DevopsInformationRegistry("public-reads-frame")
+    yield registry
+    registry.cleanup()
+
+
+@pytest.fixture
+def states(information_registry: DevopsInformationRegistry) -> Iterator[SpellSystemStates]:
+    """A SpellSystemStates registry over a mocked frame, cleaned after the test unless the test already did."""
+    frame = MagicMock()
+    frame.name = "public-reads-frame"
+    registry = SpellSystemStates(frame, information_registry)
+    yield registry
+    if not registry.cleaned:
+        registry.cleanup()
+
+
+def _index(index_id: str, spell_id: str) -> SpellIndex:
+    """A SpellIndex stand-in that selects `spell_id`."""
+    return MagicMock(spec=SpellIndex, id=index_id, selected_spell_id=spell_id)
+
+
+def test_adjacency_rows_list_each_lineages_spell_id_dependencies_and_topology(states: SpellSystemStates) -> None:
+    """One row per registered lineage: its spell id, its direct dependencies and its topology, None where absent."""
+    provider, consumer = _index("idx-provider", "spell-provider"), _index("idx-consumer", "spell-consumer")
+    states.register_index(provider)
+    states.register_index(consumer)
+    states.update_dependencies(consumer, ["spell-provider"])
+    topology = SpellLocalTopology("spell-consumer", [])
+    states.register_local_topology(consumer, topology)
+
+    rows = {spell_id: (dependencies, found) for spell_id, dependencies, found in states.adjacency_rows()}
+
+    assert rows == {
+        "spell-provider": (set(), None),
+        "spell-consumer": ({"spell-provider"}, topology),
+    }
+
+
+def test_adjacency_rows_hand_out_copies_of_the_dependencies(states: SpellSystemStates) -> None:
+    """Changing a row's dependency set leaves the lineage's own dependencies as they were."""
+    provider, consumer = _index("idx-provider", "spell-provider"), _index("idx-consumer", "spell-consumer")
+    states.register_index(provider)
+    states.register_index(consumer)
+    states.update_dependencies(consumer, ["spell-provider"])
+
+    for spell_id, dependencies, _ in states.adjacency_rows():
+        dependencies.add("spell-intruder")
+
+    assert states.get_by_index_id("idx-consumer").direct_dependencies == {"spell-provider"}
+
+
+def test_local_topologies_by_spell_id_is_a_copy_of_the_map(states: SpellSystemStates) -> None:
+    """The read returns every registered topology by spell id, and clearing it leaves the registry's map whole."""
+    consumer = _index("idx-consumer", "spell-consumer")
+    states.register_index(consumer)
+    topology = SpellLocalTopology("spell-consumer", [])
+    states.register_local_topology(consumer, topology)
+
+    snapshot = states.local_topologies_by_spell_id()
+    assert snapshot == {"spell-consumer": topology}
+    snapshot.clear()
+
+    assert states.get_local_topology_by_id("spell-consumer") is topology
+
+
+def test_public_reads_raise_after_cleanup(states: SpellSystemStates) -> None:
+    """Both reads refuse a cleaned registry with RuntimeError."""
+    states.cleanup()
+
+    with pytest.raises(RuntimeError):
+        states.adjacency_rows()
+    with pytest.raises(RuntimeError):
+        states.local_topologies_by_spell_id()
+================================================================================
+END FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_public_reads.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_verdict_retirement.py
 CONTENT SHA256: a719190fc1cb9a7a1eb9c32681a471695289c8b0ee3ff9a66724c610c13de867
 SOURCE ENCODING: utf-8
@@ -359742,7 +359846,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/test_root_visible_family_se
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/test_socket_kind_strenum_657.py
-CONTENT SHA256: 487e24dbf0c8f5d2e2ceec7da525a3ce41234489205feda3899afe0a845ba3dd
+CONTENT SHA256: 6c83ceecbd01a8241bcf0590174ebf3e0ac7ee36082a705a5875c02056ded1d2
 SOURCE ENCODING: utf-8
 ================================================================================
 """SocketKind exact-name values and stable numeric compiler row contracts."""
@@ -359751,6 +359855,7 @@ import base64
 import pickle
 from enum import Enum, StrEnum
 from types import SimpleNamespace
+from typing import Any, Dict
 
 import pytest
 
@@ -359764,6 +359869,23 @@ from melder.aether.spellbook.spell_compiler.spell_analyzer.strategies.spell_occu
     SpellOccurrenceGraphAnalyzerStrategy,
 )
 from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import SpellSocketDescriptor
+
+
+def _topology_reads(topologies: Dict[str, Any]) -> SimpleNamespace:
+    """
+    A SpellSystemStates stand-in with the two reads the occurrence-graph analyzer uses since 0.2.8345: a copy of the
+    topology map (`local_topologies_by_spell_id`) and one topology by spell id (`get_local_topology_by_id`).
+
+    Args:
+        topologies: Spell id -> the topology stand-in it reads.
+
+    Returns:
+        SimpleNamespace: The stand-in.
+    """
+    return SimpleNamespace(
+        local_topologies_by_spell_id=lambda: dict(topologies),
+        get_local_topology_by_id=topologies.get,
+    )
 
 
 class ForeignKind(Enum):
@@ -359846,7 +359968,7 @@ def test_actual_compiler_rows_keep_historical_integer_codes(kind: SocketKind, co
         _lookup_contracted_spells={}, _contracted_spells={},
         _aetheric_frame_configuration=SimpleNamespace(system_state=SystemState.automatic),
     )
-    states = SimpleNamespace(_local_topologies={"root": SimpleNamespace(sockets=[socket])})
+    states = _topology_reads({"root": SimpleNamespace(sockets=[socket])})
     shape = SpellOccurrenceGraphAnalyzerStrategy()._build_graph_shape_rows(
         spellbook=book, spell_system_states=states,
     )
@@ -362088,13 +362210,13 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/test_spell_generalized_code
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/test_spell_occurrence_analyzer_strategy.py
-CONTENT SHA256: 3fd075659c1d2130dbdef9d240ad70262646f4a5cc89bded923dd7997175eb1c
+CONTENT SHA256: 07efbdec8e9443af7ed3531c0f2c285df15dcfc35a5e4e0e76ac1ce13285c4b5
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests for the analyzer-owned occurrence graph surface."""
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Dict
 
 import pytest
 
@@ -362134,6 +362256,23 @@ class _SpellIndexProbe:
         return hash((self.selected_spell_id, self.id))
 
 
+def _topology_reads(topologies: Dict[str, Any]) -> SimpleNamespace:
+    """
+    A SpellSystemStates stand-in with the two reads the occurrence-graph analyzer uses since 0.2.8345: a copy of the
+    topology map (`local_topologies_by_spell_id`) and one topology by spell id (`get_local_topology_by_id`).
+
+    Args:
+        topologies: Spell id -> the topology stand-in it reads.
+
+    Returns:
+        SimpleNamespace: The stand-in.
+    """
+    return SimpleNamespace(
+        local_topologies_by_spell_id=lambda: dict(topologies),
+        get_local_topology_by_id=topologies.get,
+    )
+
+
 def _make_spellbook_and_spell() -> tuple[Any, Any]:
     """Build a minimal spellbook/spell pair for occurrence analyzer tests."""
     spellbook = SimpleNamespace(
@@ -362147,7 +362286,7 @@ def _make_spellbook_and_spell() -> tuple[Any, Any]:
         has_disposal_methods=False,
         is_existing_creation=False,
         _spellbook=spellbook,
-        _spell_system_states=SimpleNamespace(_local_topologies={}),
+        _spell_system_states=_topology_reads({}),
     )
     spellbook._spell_id_pool["spell-1"] = spell
     return spellbook, spell
@@ -362281,8 +362420,8 @@ def _make_keyed_fixture() -> tuple[Any, Any, Any, Any, Any]:
     spellbook._aetheric_frame_configuration = SimpleNamespace(
         system_state=SystemState.dynamic,
     )
-    spell_system_states = SimpleNamespace(
-        _local_topologies={
+    spell_system_states = _topology_reads(
+        {
             "spell-1": SimpleNamespace(
                 sockets=[
                     SimpleNamespace(
@@ -362390,8 +362529,8 @@ def test_occurrence_graph_pool_digest_tracks_topology_changes() -> None:
     """A changed topology socket row changes the pool digest, the fast key and the signature."""
     strategy, spellbook, spell_system_states, blueprint, _registry = _make_keyed_fixture()
     spell_rows = _fixture_spell_rows()
-    changed_states = SimpleNamespace(
-        _local_topologies={
+    changed_states = _topology_reads(
+        {
             "spell-1": SimpleNamespace(
                 sockets=[
                     SimpleNamespace(
@@ -372244,11 +372383,12 @@ END FILE: tests/unit/melder/spellbook/spell_crafter/system/test_diagnostic_sever
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_crafter/system/test_spell_system_adjacency_builder.py
-CONTENT SHA256: 214a972060a0dee2b8489a0d1f21b1a621d625ea7e9111cdc7659bd682758a73
+CONTENT SHA256: d9af326f194531016e2b19c54f43ed44d9f9c7b95fd81568628b046aaf917b4c
 SOURCE ENCODING: utf-8
 ================================================================================
 import pytest
 from threading import RLock
+from typing import Any, List, Set, Tuple
 
 from melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder import (
     SpellSystemAdjacencyBuilder,
@@ -372279,6 +372419,23 @@ class _StatesStub:
     def get_local_topology_by_id(self, spell_id):
         self.get_local_topology_calls.append(spell_id)
         return self._local_topologies.get(spell_id)
+
+    def adjacency_rows(self) -> List[Tuple[Any, Set[str], Any]]:
+        """
+        The rows `SpellSystemStates.adjacency_rows()` returns, which the builder reads since 0.2.8345: per state,
+        its spell id, a copy of its direct dependencies and its topology (None where the stub holds none).
+
+        Returns:
+            List[Tuple[Any, Set[str], Any]]: One row per state, in the stub's order.
+        """
+        return [
+            (
+                state._current_spell_id,
+                set(state._direct_dependencies),
+                self._local_topologies.get(state._current_spell_id),
+            )
+            for state in self._states_by_index_id.values()
+        ]
 
 
 def test_build_raises_on_none_states():
@@ -410911,6 +411068,230 @@ def test_concurrent_copy_and_to_dict_snapshot_safety():
 END FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_dict.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_dict_callback_errors.py
+CONTENT SHA256: e111a0aef5f2522b4a642ff66c1a6c166b0178e5d688019653ac6b36349cae47
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+WeakConcurrentDict and its node callbacks (0.2.8345, GitHub #209).
+
+- A node callback's failure no longer disappears: `WeakRefNode` runs every callback and raises their errors as one
+  ExceptionGroup, and each dict method that fires nodes finishes its own work - entries removed or stored, nodes
+  cleaned, its teardown done - before it raises. One node fired raises that node's group; several raise one group
+  holding each failing node's group.
+- A prune finds its entry with one lookup: a node's collect callback carries its key, so neither `clear()` nor the
+  GC path reads the whole map to find the entry, as `_on_node_collected` did by scanning a copy of it.
+
+The dict has no public way to add a callback to a node, so these tests reach a node through `_dict`, as the RiftSpace
+workstation does to attach its own hook.
+"""
+from typing import Callable, Dict, ItemsView, List
+
+import pytest
+
+from melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict import WeakConcurrentDict
+from melder.utilities.data_structures.weak_data_structures.weak_ref_node import WeakRefNode
+
+
+class _Value:
+    """A weak-referenceable value."""
+
+    def __init__(self, name: str) -> None:
+        """Name the value, for the assertions."""
+        self.name = name
+
+
+def _failing_hook(node: WeakRefNode[_Value]) -> None:
+    """A node callback that always fails."""
+    raise ValueError("hook failed")
+
+
+def _attach(weak_dict: WeakConcurrentDict[str, _Value], key: str, hook: Callable[[WeakRefNode[_Value]], None]) -> None:
+    """Add `hook` to the node stored under `key`, through the dict's internals."""
+    weak_dict._dict[key].add_callback(hook)
+
+
+class _CountingMap(Dict[str, WeakRefNode[_Value]]):
+    """A node map that counts the whole-map `items()` reads made of it."""
+
+    def __init__(self, source: Dict[str, WeakRefNode[_Value]]) -> None:
+        """Copy `source`'s entries and start the count at zero."""
+        super().__init__(source)
+        self.items_reads = 0
+
+    def items(self) -> ItemsView[str, WeakRefNode[_Value]]:
+        """Count the read, then return the entries."""
+        self.items_reads += 1
+        return super().items()
+
+
+def _nested_errors(raised: BaseExceptionGroup[BaseException]) -> List[type]:
+    """The leaf error types of a group whose members are the failing nodes' groups."""
+    leaves: List[type] = []
+    for member in raised.exceptions:
+        assert isinstance(member, ExceptionGroup)
+        leaves.extend(type(error) for error in member.exceptions)
+    return leaves
+
+
+def test_setitem_stores_the_new_value_then_raises_the_replaced_nodes_callback_failure() -> None:
+    """Replacing a value whose node has a failing hook stores the new value, then raises that node's group."""
+    weak_dict: WeakConcurrentDict[str, _Value] = WeakConcurrentDict()
+    old, new = _Value("old"), _Value("new")
+    weak_dict["key"] = old
+    _attach(weak_dict, "key", _failing_hook)
+
+    with pytest.raises(ExceptionGroup) as raised:
+        weak_dict["key"] = new
+
+    assert [type(error) for error in raised.value.exceptions] == [ValueError]
+    assert weak_dict["key"] is new
+
+
+def test_delitem_removes_the_entry_then_raises_its_callback_failure() -> None:
+    """Deleting a key whose node has a failing hook removes the key, then raises the node's group."""
+    weak_dict: WeakConcurrentDict[str, _Value] = WeakConcurrentDict()
+    value = _Value("value")
+    weak_dict["key"] = value
+    _attach(weak_dict, "key", _failing_hook)
+
+    with pytest.raises(ExceptionGroup):
+        del weak_dict["key"]
+
+    assert "key" not in weak_dict
+
+
+def test_pop_removes_the_entry_then_raises_instead_of_returning() -> None:
+    """pop() of a key whose node has a failing hook removes the key and raises instead of returning the value."""
+    weak_dict: WeakConcurrentDict[str, _Value] = WeakConcurrentDict()
+    value = _Value("value")
+    weak_dict["key"] = value
+    _attach(weak_dict, "key", _failing_hook)
+
+    with pytest.raises(ExceptionGroup):
+        weak_dict.pop("key")
+
+    assert "key" not in weak_dict
+
+
+def test_popitem_removes_its_entry_then_raises() -> None:
+    """popitem() whose node has a failing hook removes the entry and raises instead of returning the pair."""
+    weak_dict: WeakConcurrentDict[str, _Value] = WeakConcurrentDict()
+    value = _Value("value")
+    weak_dict["key"] = value
+    _attach(weak_dict, "key", _failing_hook)
+
+    with pytest.raises(ExceptionGroup):
+        weak_dict.popitem()
+
+    assert len(weak_dict) == 0
+
+
+def test_clear_empties_the_dict_and_runs_every_hook_before_raising() -> None:
+    """
+    clear() of an auto-pruning dict with two failing hooks and one that records still runs the recording hook,
+    empties the dict, and raises one group holding each failing node's group.
+    """
+    ran: List[str] = []
+    weak_dict: WeakConcurrentDict[str, _Value] = WeakConcurrentDict(auto_prune=True)
+    first, second, third = _Value("first"), _Value("second"), _Value("third")
+    weak_dict["first"], weak_dict["second"], weak_dict["third"] = first, second, third
+    _attach(weak_dict, "first", _failing_hook)
+    _attach(weak_dict, "second", lambda node: ran.append("second"))
+    _attach(weak_dict, "third", _failing_hook)
+
+    with pytest.raises(ExceptionGroup) as raised:
+        weak_dict.clear()
+
+    assert _nested_errors(raised.value) == [ValueError, ValueError]
+    assert ran == ["second"]
+    assert len(weak_dict) == 0
+
+
+def test_update_stores_every_value_then_raises() -> None:
+    """
+    update() with a mapping and keyword pairs, replacing two keys whose nodes have failing hooks, stores every new
+    value and then raises one group holding both nodes' groups.
+    """
+    weak_dict: WeakConcurrentDict[str, _Value] = WeakConcurrentDict()
+    old_a, old_b, new_a, new_b = _Value("old_a"), _Value("old_b"), _Value("new_a"), _Value("new_b")
+    weak_dict["a"], weak_dict["b"] = old_a, old_b
+    _attach(weak_dict, "a", _failing_hook)
+    _attach(weak_dict, "b", _failing_hook)
+
+    with pytest.raises(ExceptionGroup) as raised:
+        weak_dict.update({"a": new_a}, b=new_b)
+
+    assert _nested_errors(raised.value) == [ValueError, ValueError]
+    assert weak_dict["a"] is new_a
+    assert weak_dict["b"] is new_b
+
+
+def test_batch_update_rebuilds_every_entry_then_raises() -> None:
+    """batch_update() whose old node has a failing hook rebuilds every entry from the snapshot, then raises."""
+    weak_dict: WeakConcurrentDict[str, _Value] = WeakConcurrentDict()
+    kept, added = _Value("kept"), _Value("added")
+    weak_dict["kept"] = kept
+    _attach(weak_dict, "kept", _failing_hook)
+
+    with pytest.raises(ExceptionGroup) as raised:
+        weak_dict.batch_update(lambda snapshot: snapshot.update(added=added))
+
+    assert _nested_errors(raised.value) == [ValueError]
+    assert weak_dict["kept"] is kept
+    assert weak_dict["added"] is added
+
+
+def test_cleanup_finishes_the_teardown_then_raises() -> None:
+    """cleanup() whose node has a failing hook cleans the dict completely, then raises."""
+    weak_dict: WeakConcurrentDict[str, _Value] = WeakConcurrentDict()
+    value = _Value("value")
+    weak_dict["key"] = value
+    _attach(weak_dict, "key", _failing_hook)
+
+    with pytest.raises(ExceptionGroup) as raised:
+        weak_dict.cleanup()
+
+    assert _nested_errors(raised.value) == [ValueError]
+    assert weak_dict.cleaned is True
+    with pytest.raises(RuntimeError):
+        weak_dict.check_cleaned()
+
+
+def test_clear_prunes_each_entry_without_reading_the_whole_map() -> None:
+    """clear() of an auto-pruning dict of twenty live values makes no whole-map read to find each node's entry."""
+    weak_dict: WeakConcurrentDict[str, _Value] = WeakConcurrentDict(auto_prune=True)
+    values = [_Value(str(index)) for index in range(20)]
+    for value in values:
+        weak_dict[value.name] = value
+    counting = _CountingMap(weak_dict._dict)
+    weak_dict._dict = counting
+
+    weak_dict.clear()
+
+    assert counting.items_reads == 0
+    assert dict.__len__(counting) == 0
+
+
+def test_a_collected_value_is_pruned_without_reading_the_whole_map() -> None:
+    """A value collected on the GC path leaves an auto-pruning dict with no whole-map read."""
+    weak_dict: WeakConcurrentDict[str, _Value] = WeakConcurrentDict(auto_prune=True)
+    values = [_Value(str(index)) for index in range(20)]
+    for value in values:
+        weak_dict[value.name] = value
+    counting = _CountingMap(weak_dict._dict)
+    weak_dict._dict = counting
+
+    # The list held the only strong reference, so the value is freed and its node's callback runs at once.
+    del values[5]
+
+    assert counting.items_reads == 0
+    assert "5" not in counting
+    assert dict.__len__(counting) == 19
+================================================================================
+END FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_dict_callback_errors.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_list.py
 CONTENT SHA256: 9f4406a8ae018bc65434f3ea769a2b239b9af27526bd138e8aeea527be0a61fd
 SOURCE ENCODING: utf-8
@@ -411309,6 +411690,387 @@ def test_concurrent_copy_and_to_list():
     assert not errors
 ================================================================================
 END FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_list.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_list_callback_errors.py
+CONTENT SHA256: 708e3d4e2aa08a08fcb1d0cdb0b2487a2139f12ed559750919d57be656ca4948
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+WeakConcurrentList finishes its own work before a node callback's failure leaves it (0.2.8345, GitHub #209).
+
+Since 0.2.8345 `WeakRefNode.fire_callbacks()` raises its callbacks' errors as one ExceptionGroup instead of swallowing
+them. Every WeakConcurrentList method that fires node callbacks completes its removal and cleans each node it took out
+before it raises: a method that fires one node raises that node's own group, and one that fires several raises one
+ExceptionGroup holding each failing node's group. The hooks are attached through the public `append_with_callback`.
+
+Every removal path also takes its node or nodes out of the list before firing them (0.2.8345, GitHub #209). With
+auto_prune on, the list's own collect callback runs on an explicit firing too; while the node was still in the list it
+removed and cleaned it there, so the method then removed a second element and every hook met a cleaned node.
+"""
+from typing import Callable, List, Optional, Tuple
+
+import pytest
+
+from melder.utilities.data_structures.weak_data_structures.weak_concurrent_list import WeakConcurrentList
+from melder.utilities.data_structures.weak_data_structures.weak_ref_node import WeakRefNode
+
+
+class _Element:
+    """A weak-referenceable list element, named so a test can tell which hook failed; equality is identity."""
+
+    def __init__(self, label: str) -> None:
+        """
+        Name the element.
+
+        Args:
+            label: The element's name; the hook attached with it reports this name.
+        """
+        self.label = label
+
+
+class _HookError(Exception):
+    """The error a failing test hook raises; `label` names the element whose hook it was."""
+
+    def __init__(self, label: str) -> None:
+        """
+        Build the error for the element `label`.
+
+        Args:
+            label: The name of the element whose hook failed.
+        """
+        super().__init__(f"hook of element {label!r} failed")
+        self.label = label
+
+
+class _HookLog:
+    """
+    Records every hook firing - the element's label, the node the hook was fired with, and the referent the node
+    still gave the hook (`try_get()`) - so a test can check that each hook ran once, in order, met its element alive,
+    and that every fired node ended up cleaned.
+    """
+
+    def __init__(self) -> None:
+        """Start with no firings recorded."""
+        self.labels: List[str] = []
+        self.nodes: List[WeakRefNode[_Element]] = []
+        self.referents: List[Optional[_Element]] = []
+
+    def hook(self, label: str, fails: bool) -> Callable[[WeakRefNode[_Element]], None]:
+        """
+        Build the hook for the element `label`.
+
+        Args:
+            label: The element's name, recorded on each firing.
+            fails: When True, the hook raises `_HookError(label)` after recording its firing.
+
+        Returns:
+            Callable[[WeakRefNode[_Element]], None]: The hook, ready for `append_with_callback`.
+        """
+        def _hook(node: WeakRefNode[_Element]) -> None:
+            """Record this firing, then raise when the hook is a failing one."""
+            self.labels.append(label)
+            self.nodes.append(node)
+            self.referents.append(node.try_get())
+            if fails:
+                raise _HookError(label)
+
+        return _hook
+
+
+def _failed_labels(group: BaseExceptionGroup[BaseException]) -> List[str]:
+    """
+    Read the hook errors out of a raised group, nested groups included, in the order they were raised.
+
+    Args:
+        group: The ExceptionGroup a WeakConcurrentList method raised.
+
+    Returns:
+        List[str]: The label of each `_HookError` found; any other leaf error fails the calling test.
+    """
+    labels: List[str] = []
+    for error in group.exceptions:
+        if isinstance(error, BaseExceptionGroup):
+            labels.extend(_failed_labels(error))
+        else:
+            assert isinstance(error, _HookError)
+            labels.append(error.label)
+    return labels
+
+
+def _hooked_list(
+        labels: str,
+        failing: str,
+        auto_prune: bool = False,
+) -> Tuple[WeakConcurrentList[_Element], List[_Element], _HookLog]:
+    """
+    Build a WeakConcurrentList of one element per character of `labels`, each appended with its own hook through
+    `append_with_callback`; the hooks of the elements named in `failing` raise `_HookError`.
+
+    Args:
+        labels: One character per element, in list order.
+        failing: The labels whose hooks raise; empty for none.
+        auto_prune: The list's auto_prune setting; off by default.
+
+    Returns:
+        Tuple[WeakConcurrentList[_Element], List[_Element], _HookLog]: The list; its elements, which the caller keeps
+        alive because the list holds them weakly; and the log of hook firings.
+    """
+    log = _HookLog()
+    elements = [_Element(label) for label in labels]
+    weak_list: WeakConcurrentList[_Element] = WeakConcurrentList(auto_prune=auto_prune)
+    for element in elements:
+        weak_list.append_with_callback(element, log.hook(element.label, element.label in failing))
+    return weak_list, elements, log
+
+
+def test_list_clear_with_failing_hooks_still_empties_the_list_then_raises_them() -> None:
+    """
+    Two of three hooks raise during clear(): every hook still runs, in list order, every node is cleaned and the list
+    is empty and still usable - and only then does clear() raise one ExceptionGroup holding one group per failing node.
+    """
+    weak_list, elements, log = _hooked_list("abc", failing="ac")
+
+    with pytest.raises(ExceptionGroup, match=r"WeakConcurrentList\.clear\(\)") as raised:
+        weak_list.clear()
+
+    assert _failed_labels(raised.value) == ["a", "c"]
+    assert len(raised.value.exceptions) == 2
+    assert log.labels == ["a", "b", "c"]
+    assert all(node.cleaned for node in log.nodes)
+    assert len(weak_list) == 0
+    weak_list.append(elements[1])
+    assert weak_list.to_list() == [elements[1]]
+
+
+def test_list_del_single_index_with_failing_hook_still_removes_the_element() -> None:
+    """
+    The hook of the element at index 1 raises during `del weak_list[1]`: the element is still removed and its node
+    cleaned, and the statement then raises that node's own ExceptionGroup - one node fired, so no outer group.
+    """
+    weak_list, elements, log = _hooked_list("abc", failing="b")
+
+    with pytest.raises(ExceptionGroup) as raised:
+        del weak_list[1]
+
+    assert [type(error) for error in raised.value.exceptions] == [_HookError]
+    assert _failed_labels(raised.value) == ["b"]
+    assert log.labels == ["b"]
+    assert all(node.cleaned for node in log.nodes)
+    assert len(weak_list) == 2
+    assert weak_list.to_list() == [elements[0], elements[2]]
+
+
+def test_list_del_slice_with_failing_hooks_still_removes_every_element_of_the_slice() -> None:
+    """
+    Two hooks raise during `del weak_list[0:3]`: every hook of the slice still runs, every node in it is cleaned and
+    the whole slice is removed - and only then does the statement raise one ExceptionGroup holding one group per
+    failing node.
+    """
+    weak_list, elements, log = _hooked_list("abcd", failing="ab")
+
+    with pytest.raises(ExceptionGroup, match=r"WeakConcurrentList\.__delitem__\(\)") as raised:
+        del weak_list[0:3]
+
+    assert _failed_labels(raised.value) == ["a", "b"]
+    assert len(raised.value.exceptions) == 2
+    assert log.labels == ["a", "b", "c"]
+    assert all(node.cleaned for node in log.nodes)
+    assert len(weak_list) == 1
+    assert weak_list.to_list() == [elements[3]]
+
+
+def test_list_remove_with_failing_hook_still_removes_the_element() -> None:
+    """
+    The removed element's hook raises during remove(): the element is still removed and its node cleaned, and
+    remove() then raises that node's own ExceptionGroup.
+    """
+    weak_list, elements, log = _hooked_list("abc", failing="b")
+
+    with pytest.raises(ExceptionGroup) as raised:
+        weak_list.remove(elements[1])
+
+    assert [type(error) for error in raised.value.exceptions] == [_HookError]
+    assert _failed_labels(raised.value) == ["b"]
+    assert log.labels == ["b"]
+    assert all(node.cleaned for node in log.nodes)
+    assert len(weak_list) == 2
+    assert weak_list.to_list() == [elements[0], elements[2]]
+
+
+def test_list_pop_with_failing_hook_raises_instead_of_returning_and_the_element_is_gone() -> None:
+    """
+    The popped element's hook raises during pop(1): pop() raises that node's own ExceptionGroup instead of returning
+    the element, and the element is gone from the list either way, its node cleaned.
+    """
+    weak_list, elements, log = _hooked_list("abc", failing="b")
+
+    with pytest.raises(ExceptionGroup) as raised:
+        weak_list.pop(1)
+
+    assert [type(error) for error in raised.value.exceptions] == [_HookError]
+    assert _failed_labels(raised.value) == ["b"]
+    assert log.labels == ["b"]
+    assert all(node.cleaned for node in log.nodes)
+    assert len(weak_list) == 2
+    assert weak_list.to_list() == [elements[0], elements[2]]
+
+
+def test_list_cleanup_with_failing_hooks_still_tears_the_whole_list_down() -> None:
+    """
+    Two of three hooks raise during cleanup(): every hook still runs, in list order, every node is cleaned, and the
+    list is cleaned with its node list and lock deleted - only then does cleanup() raise one ExceptionGroup holding
+    one group per failing node. A second cleanup() is a no-op. The deleted fields are the post-cleanup contract and
+    no public surface shows them (every public method refuses a cleaned list), so the test reads them directly.
+    """
+    weak_list, elements, log = _hooked_list("abc", failing="ab")
+
+    with pytest.raises(ExceptionGroup, match=r"WeakConcurrentList\.cleanup\(\)") as raised:
+        weak_list.cleanup()
+
+    assert _failed_labels(raised.value) == ["a", "b"]
+    assert len(raised.value.exceptions) == 2
+    assert log.labels == ["a", "b", "c"]
+    assert all(node.cleaned for node in log.nodes)
+    assert weak_list.cleaned is True
+    with pytest.raises(AttributeError):
+        _ = weak_list._list
+    with pytest.raises(AttributeError):
+        _ = weak_list._lock
+    weak_list.cleanup()
+
+
+def test_auto_pruning_list_del_single_index_removes_only_that_element() -> None:
+    """
+    With auto_prune on, `del weak_list[0]` on [a, b, c] used to leave [c]: a's node fired while still in the list,
+    the list's own collect callback removed it, and the method then deleted index 0 again, taking b. Now the node
+    leaves the list first: [b, c] remain, a's hook ran once and met a alive, and a's node is cleaned.
+    """
+    weak_list, elements, log = _hooked_list("abc", failing="", auto_prune=True)
+
+    del weak_list[0]
+
+    assert weak_list.to_list() == [elements[1], elements[2]]
+    assert log.labels == ["a"]
+    assert log.referents == [elements[0]]
+    assert all(node.cleaned for node in log.nodes)
+
+
+def test_auto_pruning_list_remove_removes_only_that_element() -> None:
+    """
+    With auto_prune on, `remove(a)` on [a, b, c] used to leave [c] (a removed by the collect callback, then b by the
+    method). Now a's node leaves the list first: [b, c] remain, a's hook ran once and met a alive, and a's node is
+    cleaned.
+    """
+    weak_list, elements, log = _hooked_list("abc", failing="", auto_prune=True)
+
+    weak_list.remove(elements[0])
+
+    assert weak_list.to_list() == [elements[1], elements[2]]
+    assert log.labels == ["a"]
+    assert log.referents == [elements[0]]
+    assert all(node.cleaned for node in log.nodes)
+
+
+def test_auto_pruning_list_del_slice_removes_only_the_slice() -> None:
+    """
+    With auto_prune on, `del weak_list[0:2]` on [a .. f] used to leave [e, f] (a and b removed by the collect callback,
+    then c and d by the slice delete). Now the slice's nodes leave the list first: [c, d, e, f] remain, a's and b's
+    hooks ran once each and met their elements alive, and both nodes are cleaned.
+    """
+    weak_list, elements, log = _hooked_list("abcdef", failing="", auto_prune=True)
+
+    del weak_list[0:2]
+
+    assert weak_list.to_list() == elements[2:]
+    assert log.labels == ["a", "b"]
+    assert log.referents == elements[:2]
+    assert all(node.cleaned for node in log.nodes)
+
+
+def test_auto_pruning_list_clear_fires_every_hook_on_a_live_node_and_cleans_every_node() -> None:
+    """
+    With auto_prune on, clear() used to walk the live list while the collect callback removed each fired node, so it
+    fired only every other node's hook, each on a node already cleaned, and dropped the rest uncleaned. Now the nodes
+    leave the list first: all four hooks run, in list order, each meets its element alive, and all four nodes are
+    cleaned.
+    """
+    weak_list, elements, log = _hooked_list("abcd", failing="", auto_prune=True)
+
+    weak_list.clear()
+
+    assert log.labels == ["a", "b", "c", "d"]
+    assert log.referents == elements
+    assert len(log.nodes) == 4
+    assert all(node.cleaned for node in log.nodes)
+    assert len(weak_list) == 0
+
+
+class _Key:
+    """The value a test removes by equality: it carries only the key the element matches on."""
+
+    def __init__(self, key: str) -> None:
+        """
+        Hold the key.
+
+        Args:
+            key: The key the element to remove carries.
+        """
+        self.key = key
+
+
+class _FreedByItsMatch:
+    """
+    A list element whose equality test drops the last strong reference anyone else holds to it, so the moment a
+    match against it ends, nothing but the matcher's temporary reference keeps it alive.
+    """
+
+    def __init__(self, key: str, holder: List["_FreedByItsMatch"]) -> None:
+        """
+        Name the element and remember the one list that holds it strongly.
+
+        Args:
+            key: The key a `_Key` must carry to equal this element.
+            holder: The list holding this element's only strong reference; the equality test empties it.
+        """
+        self.key = key
+        self._holder = holder
+
+    def __eq__(self, other: object) -> bool:
+        """
+        Drop the holder's reference, then compare by key.
+
+        Args:
+            other: The value being looked for.
+
+        Returns:
+            bool: True when `other` is a `_Key` carrying this element's key.
+        """
+        self._holder.clear()
+        return isinstance(other, _Key) and other.key == self.key
+
+    __hash__ = object.__hash__
+
+
+def test_auto_pruning_list_remove_of_an_element_freed_by_its_match_keeps_its_neighbour() -> None:
+    """
+    remove() matches an element whose comparison drops its last strong reference, so it is freed as soon as the match
+    ends and an auto-pruning list's collect callback prunes it on this thread, mid-remove. remove() still takes out
+    exactly that element and leaves its neighbour: until 0.2.8345 it deleted by the index it matched at, which the
+    prune had shifted onto the neighbour, so the neighbour was removed as well.
+    """
+    holder: List[_FreedByItsMatch] = []
+    holder.append(_FreedByItsMatch("x", holder))
+    neighbour = _Element("y")
+    weak_list: WeakConcurrentList[object] = WeakConcurrentList(auto_prune=True)
+    weak_list.append(holder[0])
+    weak_list.append(neighbour)
+
+    weak_list.remove(_Key("x"))
+
+    assert weak_list.to_list() == [neighbour]
+================================================================================
+END FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_list_callback_errors.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_set.py
@@ -411757,6 +412519,387 @@ def test_repr_with_dead_and_prune():
 END FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_set.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_set_callback_errors.py
+CONTENT SHA256: d830b21e5b1fbf6524b2cb9a4f488da488cea0ae5d1453f380cbc4eda7b3d5a5
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+WeakConcurrentSet finishes its own work before a node callback's failure leaves it (0.2.8345, GitHub #209).
+
+Since 0.2.8345 `WeakRefNode.fire_callbacks()` raises its callbacks' errors as one ExceptionGroup instead of swallowing
+them. Every WeakConcurrentSet method that fires node callbacks completes its removal, rebuild or teardown and cleans
+each node it took out before it raises: a method that fires one node raises that node's own group, and one that fires
+several raises one ExceptionGroup holding each failing node's group.
+
+WeakConcurrentSet has no public way to attach a per-node callback, so these tests reach the nodes through the set's
+internal node collection (`_set`) and attach each hook with the public `WeakRefNode.add_callback`. A set's iteration
+order is arbitrary, so the tests compare the hooks that ran, and the errors raised, as sorted lists.
+
+Every removal path also takes its node or nodes out of the set before firing them (0.2.8345, GitHub #209). With
+auto_prune on, the set's own collect callback runs on an explicit firing too; while the node was still in the set it
+discarded and cleaned it there, so clear() and batch_update() raised "Set changed size during iteration" and every
+hook met a cleaned node.
+"""
+import gc
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+
+import pytest
+
+from melder.utilities.custom_exceptions.dead_reference_error import DeadReferenceError
+from melder.utilities.data_structures.weak_data_structures.weak_concurrent_set import WeakConcurrentSet
+from melder.utilities.data_structures.weak_data_structures.weak_ref_node import WeakRefNode
+
+
+class _Member:
+    """A weak-referenceable, hashable set member, named so a test can tell which hook failed; equality is identity."""
+
+    def __init__(self, label: str) -> None:
+        """
+        Name the member.
+
+        Args:
+            label: The member's name; the hook attached to its node reports this name.
+        """
+        self.label = label
+
+
+class _HookError(Exception):
+    """The error a failing test hook raises; `label` names the member whose hook it was."""
+
+    def __init__(self, label: str) -> None:
+        """
+        Build the error for the member `label`.
+
+        Args:
+            label: The name of the member whose hook failed.
+        """
+        super().__init__(f"hook of member {label!r} failed")
+        self.label = label
+
+
+class _NotWeakReferenceable:
+    """A value with no `__weakref__` slot: building a WeakRefNode for it raises TypeError."""
+
+    __slots__ = ()
+
+
+class _HookLog:
+    """
+    Records every hook firing - the member's label, the node the hook was fired with, and the referent the node still
+    gave the hook (`try_get()`) - so a test can check that each hook ran once, met its member alive, and that every
+    fired node ended up cleaned.
+    """
+
+    def __init__(self) -> None:
+        """Start with no firings recorded."""
+        self.labels: List[str] = []
+        self.nodes: List[WeakRefNode[_Member]] = []
+        self.referents: List[Optional[_Member]] = []
+
+    def hook(self, label: str, fails: bool) -> Callable[[WeakRefNode[_Member]], None]:
+        """
+        Build the hook for the member `label`.
+
+        Args:
+            label: The member's name, recorded on each firing.
+            fails: When True, the hook raises `_HookError(label)` after recording its firing.
+
+        Returns:
+            Callable[[WeakRefNode[_Member]], None]: The hook, ready for `WeakRefNode.add_callback`.
+        """
+        def _hook(node: WeakRefNode[_Member]) -> None:
+            """Record this firing, then raise when the hook is a failing one."""
+            self.labels.append(label)
+            self.nodes.append(node)
+            self.referents.append(node.try_get())
+            if fails:
+                raise _HookError(label)
+
+        return _hook
+
+
+def _failed_labels(group: BaseExceptionGroup[BaseException]) -> List[str]:
+    """
+    Read the hook errors out of a raised group, nested groups included, sorted by label.
+
+    Args:
+        group: The ExceptionGroup a WeakConcurrentSet method raised.
+
+    Returns:
+        List[str]: The sorted label of each `_HookError` found; any other leaf error fails the calling test.
+    """
+    labels: List[str] = []
+    for error in group.exceptions:
+        if isinstance(error, BaseExceptionGroup):
+            labels.extend(_failed_labels(error))
+        else:
+            assert isinstance(error, _HookError)
+            labels.append(error.label)
+    return sorted(labels)
+
+
+def _hooked_set(
+        labels: str,
+        failing: str,
+        auto_prune: bool = False,
+) -> Tuple[WeakConcurrentSet[_Member], Dict[str, _Member], _HookLog]:
+    """
+    Build a WeakConcurrentSet of one member per character of `labels` and attach one hook to each member's node; the
+    hooks of the members named in `failing` raise `_HookError`.
+
+    The set offers no public way to attach a node callback, so this walks the set's internal node collection (`_set`)
+    and calls the public `WeakRefNode.add_callback` on each node.
+
+    Args:
+        labels: One character per member.
+        failing: The labels whose hooks raise; empty for none.
+        auto_prune: The set's auto_prune setting; off by default.
+
+    Returns:
+        Tuple[WeakConcurrentSet[_Member], Dict[str, _Member], _HookLog]: The set; its members by label, which the caller
+        keeps alive because the set holds them weakly; and the log of hook firings.
+    """
+    log = _HookLog()
+    members = {label: _Member(label) for label in labels}
+    weak_set: WeakConcurrentSet[_Member] = WeakConcurrentSet(members.values(), auto_prune=auto_prune)
+    for node in weak_set._set:
+        label = node.get().label
+        node.add_callback(log.hook(label, label in failing))
+    return weak_set, members, log
+
+
+def test_set_clear_with_failing_hooks_still_empties_the_set_then_raises_them() -> None:
+    """
+    Two of three hooks raise during clear(): every hook still runs, every node is cleaned and the set is empty and
+    still usable - and only then does clear() raise one ExceptionGroup holding one group per failing node.
+    """
+    weak_set, members, log = _hooked_set("abc", failing="ab")
+
+    with pytest.raises(ExceptionGroup, match=r"WeakConcurrentSet\.clear\(\)") as raised:
+        weak_set.clear()
+
+    assert _failed_labels(raised.value) == ["a", "b"]
+    assert len(raised.value.exceptions) == 2
+    assert sorted(log.labels) == ["a", "b", "c"]
+    assert all(node.cleaned for node in log.nodes)
+    assert len(weak_set) == 0
+    weak_set.add(members["c"])
+    assert weak_set.to_set() == {members["c"]}
+
+
+def test_set_remove_with_failing_hook_still_removes_the_member() -> None:
+    """
+    The removed member's hook raises during remove(): the member is still removed and its node cleaned, and remove()
+    then raises that node's own ExceptionGroup - one node fired, so no outer group.
+    """
+    weak_set, members, log = _hooked_set("ab", failing="a")
+
+    with pytest.raises(ExceptionGroup) as raised:
+        weak_set.remove(members["a"])
+
+    assert [type(error) for error in raised.value.exceptions] == [_HookError]
+    assert _failed_labels(raised.value) == ["a"]
+    assert log.labels == ["a"]
+    assert all(node.cleaned for node in log.nodes)
+    assert len(weak_set) == 1
+    assert weak_set.to_set() == {members["b"]}
+
+
+def test_set_discard_with_failing_hook_still_removes_the_member() -> None:
+    """
+    The discarded member's hook raises during discard(): the member is still removed and its node cleaned, and
+    discard() then raises that node's own ExceptionGroup.
+    """
+    weak_set, members, log = _hooked_set("ab", failing="b")
+
+    with pytest.raises(ExceptionGroup) as raised:
+        weak_set.discard(members["b"])
+
+    assert [type(error) for error in raised.value.exceptions] == [_HookError]
+    assert _failed_labels(raised.value) == ["b"]
+    assert log.labels == ["b"]
+    assert all(node.cleaned for node in log.nodes)
+    assert len(weak_set) == 1
+    assert weak_set.to_set() == {members["a"]}
+
+
+def test_set_pop_with_failing_hook_raises_instead_of_returning_and_the_member_is_gone() -> None:
+    """
+    The popped member's hook raises during pop(): pop() raises that node's own ExceptionGroup instead of returning
+    the member, and the member is gone from the set either way, its node cleaned. The set holds one member, so pop()
+    has exactly one node to take.
+    """
+    weak_set, members, log = _hooked_set("a", failing="a")
+
+    with pytest.raises(ExceptionGroup) as raised:
+        weak_set.pop()
+
+    assert [type(error) for error in raised.value.exceptions] == [_HookError]
+    assert _failed_labels(raised.value) == ["a"]
+    assert log.labels == ["a"]
+    assert all(node.cleaned for node in log.nodes)
+    assert len(weak_set) == 0
+
+
+def test_set_pop_of_a_collected_member_cleans_the_node_it_took_out() -> None:
+    """
+    pop() takes a node whose referent was already collected: it raises DeadReferenceError as before, and the node it
+    took out of the set is cleaned rather than left to the garbage collector. The node is reached through the set's
+    internal node collection (`_set`); no public surface exposes it.
+    """
+    member = _Member("a")
+    weak_set: WeakConcurrentSet[_Member] = WeakConcurrentSet([member])
+    node = next(iter(weak_set._set))
+
+    # The last strong reference goes, so the member is freed; collect in case anything still holds it.
+    del member
+    gc.collect()
+    assert node.dead is True
+
+    with pytest.raises(DeadReferenceError):
+        weak_set.pop()
+
+    assert node.cleaned is True
+    assert len(weak_set) == 0
+
+
+def test_set_batch_update_with_failing_hooks_still_rebuilds_the_set_then_raises_them() -> None:
+    """
+    Two of three old nodes' hooks raise while batch_update() tears the old nodes down: every hook still runs, every
+    old node is cleaned and the set is rebuilt from the mutated values - and only then does batch_update() raise one
+    ExceptionGroup holding one group per failing node.
+    """
+    weak_set, members, log = _hooked_set("abc", failing="ab")
+
+    with pytest.raises(ExceptionGroup, match=r"WeakConcurrentSet\.batch_update\(\)") as raised:
+        weak_set.batch_update(lambda values: values.discard(members["b"]))
+
+    assert _failed_labels(raised.value) == ["a", "b"]
+    assert len(raised.value.exceptions) == 2
+    assert sorted(log.labels) == ["a", "b", "c"]
+    assert all(node.cleaned for node in log.nodes)
+    assert weak_set.to_set() == {members["a"], members["c"]}
+
+
+def test_set_cleanup_with_failing_hooks_still_tears_the_whole_set_down() -> None:
+    """
+    Two of three hooks raise during cleanup(): every hook still runs, every node is cleaned, and the set is cleaned
+    with its node collection and lock deleted - only then does cleanup() raise one ExceptionGroup holding one group
+    per failing node. A second cleanup() is a no-op. The deleted fields are the post-cleanup contract and no public
+    surface shows them (every public method refuses a cleaned set), so the test reads them directly.
+    """
+    weak_set, members, log = _hooked_set("abc", failing="bc")
+
+    with pytest.raises(ExceptionGroup, match=r"WeakConcurrentSet\.cleanup\(\)") as raised:
+        weak_set.cleanup()
+
+    assert _failed_labels(raised.value) == ["b", "c"]
+    assert len(raised.value.exceptions) == 2
+    assert sorted(log.labels) == ["a", "b", "c"]
+    assert all(node.cleaned for node in log.nodes)
+    assert weak_set.cleaned is True
+    with pytest.raises(AttributeError):
+        _ = weak_set._set
+    with pytest.raises(AttributeError):
+        _ = weak_set._lock
+    weak_set.cleanup()
+
+
+def _add_a_value_that_cannot_be_weakly_referenced(values: Set[Any]) -> None:
+    """
+    batch_update()'s mutator for the double fault: leaves in the snapshot a value the rebuild cannot weakly reference.
+
+    Args:
+        values: The strong snapshot batch_update() hands over; mutated in place.
+    """
+    values.add(_NotWeakReferenceable())
+
+
+def test_auto_pruning_set_clear_completes_and_every_hook_meets_its_live_member() -> None:
+    """
+    With auto_prune on, clear() used to walk the live set while the set's own collect callback discarded each fired
+    node, and raised "Set changed size during iteration". Now the nodes leave the set first: clear() completes, each
+    hook runs once and meets its member alive, and every node is cleaned.
+    """
+    weak_set, members, log = _hooked_set("abc", failing="", auto_prune=True)
+
+    weak_set.clear()
+
+    assert sorted(log.labels) == ["a", "b", "c"]
+    assert all(referent is members[label] for label, referent in zip(log.labels, log.referents))
+    assert all(node.cleaned for node in log.nodes)
+    assert len(weak_set) == 0
+
+
+def test_auto_pruning_set_batch_update_completes_and_every_old_hook_meets_its_live_member() -> None:
+    """
+    With auto_prune on, batch_update() used to raise "Set changed size during iteration" while tearing the old nodes
+    down. Now the old nodes leave the set first: batch_update() completes, each old node's hook runs once and meets
+    its member alive, every old node is cleaned, and the set is rebuilt from the mutated values.
+    """
+    weak_set, members, log = _hooked_set("abc", failing="", auto_prune=True)
+
+    weak_set.batch_update(lambda values: values.discard(members["b"]))
+
+    assert sorted(log.labels) == ["a", "b", "c"]
+    assert all(referent is members[label] for label, referent in zip(log.labels, log.referents))
+    assert all(node.cleaned for node in log.nodes)
+    assert weak_set.to_set() == {members["a"], members["c"]}
+
+
+def test_auto_pruning_set_remove_takes_out_exactly_one_member_and_its_hook_meets_it_alive() -> None:
+    """
+    With auto_prune on, remove() fired the node while it was still in the set, so the set's own collect callback
+    cleaned it before the hook ran and the hook met a cleaned node. Now the node leaves the set first: exactly that
+    member is removed, its hook runs once and meets it alive, and its node is cleaned.
+    """
+    weak_set, members, log = _hooked_set("abc", failing="", auto_prune=True)
+
+    weak_set.remove(members["a"])
+
+    assert weak_set.to_set() == {members["b"], members["c"]}
+    assert log.labels == ["a"]
+    assert log.referents == [members["a"]]
+    assert all(node.cleaned for node in log.nodes)
+
+
+def test_auto_pruning_set_discard_takes_out_exactly_one_member_and_its_hook_meets_it_alive() -> None:
+    """
+    As for remove(): with auto_prune on, discard() takes the node out of the set before firing it, so exactly that
+    member is removed, its hook runs once and meets it alive, and its node is cleaned.
+    """
+    weak_set, members, log = _hooked_set("abc", failing="", auto_prune=True)
+
+    weak_set.discard(members["b"])
+
+    assert weak_set.to_set() == {members["a"], members["c"]}
+    assert log.labels == ["b"]
+    assert log.referents == [members["b"]]
+    assert all(node.cleaned for node in log.nodes)
+
+
+def test_set_batch_update_double_fault_raises_one_group_holding_the_hook_failure_and_the_rebuild_error() -> None:
+    """
+    An old node's hook raises during batch_update(), and the rebuild then fails on a value that cannot be weakly
+    referenced. Neither error is dropped: batch_update() raises one ExceptionGroup holding the node's group and then
+    the rebuild's TypeError. The hook still ran and the old node is cleaned.
+    """
+    weak_set, members, log = _hooked_set("a", failing="a")
+
+    with pytest.raises(ExceptionGroup, match=r"WeakConcurrentSet\.batch_update\(\) failed after callbacks") as raised:
+        weak_set.batch_update(_add_a_value_that_cannot_be_weakly_referenced)
+
+    assert len(raised.value.exceptions) == 2
+    node_group, rebuild_error = raised.value.exceptions
+    assert isinstance(node_group, ExceptionGroup)
+    assert _failed_labels(node_group) == ["a"]
+    assert isinstance(rebuild_error, TypeError)
+    assert log.labels == ["a"]
+    assert all(node.cleaned for node in log.nodes)
+================================================================================
+END FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_set_callback_errors.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_ref_node.py
 CONTENT SHA256: 238920e048f974d9ad6f627369dcf80a70962f13f892e2845565acbccd31d3e9
 SOURCE ENCODING: utf-8
@@ -412045,6 +413188,97 @@ def test_set_with_non_weakrefable_raises():
         node.set(NonWeak(2))
 ================================================================================
 END FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_ref_node.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_ref_node_callback_errors.py
+CONTENT SHA256: 25a14c343c8b00b39a1106bc1dbbe0e9cbd6903f95abcfffcf8a8d700a03fecf
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+WeakRefNode reports its callbacks' errors instead of swallowing them (0.2.8345, GitHub #209).
+
+Both firing paths run every callback - the container's `on_collect`, then each added callback - and then raise the
+failures as one ExceptionGroup: `fire_callbacks()` raises it to its caller, and on the GC path, where no caller
+exists, Python hands it to `sys.unraisablehook`. Until 0.2.8345 each callback's error was swallowed.
+"""
+import sys
+from typing import Any, List
+
+import pytest
+
+from melder.utilities.data_structures.weak_data_structures.weak_ref_node import WeakRefNode
+
+
+class _Referent:
+    """A weak-referenceable stand-in for a container's value."""
+
+
+def _raise_value_error(node: WeakRefNode[_Referent]) -> None:
+    """A callback that always fails with ValueError."""
+    raise ValueError("parent callback failed")
+
+
+def _raise_key_error(node: WeakRefNode[_Referent]) -> None:
+    """A callback that always fails with KeyError."""
+    raise KeyError("added callback failed")
+
+
+def test_fire_callbacks_runs_every_callback_then_raises_their_errors() -> None:
+    """
+    A failing `on_collect` and a failing added callback do not stop a later added callback, and fire_callbacks()
+    raises one ExceptionGroup holding both errors, in the order the callbacks ran.
+    """
+    ran: List[str] = []
+    referent = _Referent()
+    node: WeakRefNode[_Referent] = WeakRefNode(referent, on_collect=_raise_value_error)
+    node.add_callback(_raise_key_error)
+    node.add_callback(lambda fired: ran.append("last"))
+
+    with pytest.raises(ExceptionGroup) as raised:
+        node.fire_callbacks()
+
+    assert [type(error) for error in raised.value.exceptions] == [ValueError, KeyError]
+    assert ran == ["last"]
+    # The callbacks were taken out before they ran: a second firing runs and raises nothing.
+    node.fire_callbacks()
+    assert ran == ["last"]
+
+
+def test_fire_callbacks_raises_nothing_when_every_callback_succeeds() -> None:
+    """Callbacks that succeed all run once, and fire_callbacks() returns normally."""
+    ran: List[str] = []
+    referent = _Referent()
+    node: WeakRefNode[_Referent] = WeakRefNode(referent, on_collect=lambda fired: ran.append("parent"))
+    node.add_callback(lambda fired: ran.append("added"))
+
+    node.fire_callbacks()
+
+    assert ran == ["parent", "added"]
+
+
+def test_gc_path_reports_callback_errors_through_unraisablehook(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    When the referent is collected, every callback runs although the first fails, the node is dead and fired, and
+    the failures reach sys.unraisablehook as one ExceptionGroup - the only place an error on the GC path can go.
+    """
+    reported: List[Any] = []
+    monkeypatch.setattr(sys, "unraisablehook", lambda unraisable: reported.append(unraisable.exc_value))
+    ran: List[str] = []
+    referent = _Referent()
+    node: WeakRefNode[_Referent] = WeakRefNode(referent, on_collect=_raise_value_error)
+    node.add_callback(lambda fired: ran.append("added"))
+
+    # The last strong reference goes, so the referent is freed and the weakref callback runs at once.
+    del referent
+
+    assert node.dead is True
+    assert node.has_fired is True
+    assert ran == ["added"]
+    assert len(reported) == 1
+    assert isinstance(reported[0], ExceptionGroup)
+    assert [type(error) for error in reported[0].exceptions] == [ValueError]
+================================================================================
+END FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_ref_node_callback_errors.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/general_base/test_cleanable.py

@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-20T20:16:48Z
+- Updated: 2026-12-20T22:01:16Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -490,8 +490,10 @@ Concurrency/Threading:
 
 Invariants/Guarantees:
 - unit tests stay close to class/method behavior
-- the densest tier: 584 `test_*.py` modules among 587 `.py` files (recounted 2026-12-20 for 0.2.8343, which added
-  the registry's no-swallow module; it read 583 among 586, recounted 2026-12-19 for 0.2.8341, which added
+- the densest tier: 589 `test_*.py` modules among 592 `.py` files (recounted 2026-12-20 for 0.2.8345, which added
+  the callback-error modules of WeakRefNode and the three weak containers and the registry's public-reads module;
+  it read 584 among 587, recounted 2026-12-20 for 0.2.8343, which added the registry's no-swallow module; it read
+  583 among 586, recounted 2026-12-19 for 0.2.8341, which added
   the claim table's extension module; it read 582 among 585, recounted 2026-12-17 for 0.2.8338, which added
   the two DevOps unit modules; the modules landed between 0.2.8325 and 0.2.8337 were not counted here; it read 567
   among 570, recounted 2026-12-06 for 0.2.8325, which added
@@ -517,7 +519,8 @@ Extension Points:
 
 Key Files (C1):
 - `tests/unit/melder/aether/conduit/conftest.py`
-- The aether tree carries 249 `test_*.py` modules beneath these (recounted 2026-12-20 for 0.2.8343, with the
+- The aether tree carries 250 `test_*.py` modules beneath these (recounted 2026-12-20 for 0.2.8345, with the
+  registry's public-reads module; it read 249, recounted 2026-12-20 for 0.2.8343, with the
   registry's no-swallow module; it read 248, recounted 2026-12-19 for 0.2.8341, with the claim
   table's extension module; it read 247, recounted 2026-12-17 for 0.2.8338, with its two
   DevOps modules; it read 233, recounted 2026-12-06, one of them the elastic
@@ -1590,8 +1593,14 @@ Protects:
   `drop_conduit_resolution_state` raise once the state is out of the registry; in `test_spell_system_states.py`,
   `test_cleanup_raises_a_childs_failing_cleanup` does the same for a local topology (until 0.2.8343 it was
   `test_cleanup_tolerates_child_cleanup_failures` and pinned the swallowing)
+- public reads (0.2.8345, GitHub #209; `test_spell_system_states_public_reads.py`, 4 tests written failing first, a
+  real registry over a mocked frame): `adjacency_rows()` gives each registered lineage's spell id, its
+  dependencies and its topology (None where none is registered), and a row's dependency set is a copy that leaves
+  the lineage's own alone when changed; `local_topologies_by_spell_id()` is a copy of the map; both raise
+  RuntimeError after cleanup
 Key Files (C1):
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_non_resolvable.py` (2026-10-16)
+- `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_public_reads.py` (0.2.8345)
 - `tests/unit/melder/aether/dev_ops/change_control_manager/test_embargo_manager.py` (extension arbitration, 0.2.8327)
 - `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_non_resolvable.py` (2026-10-16)
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependent_walk.py` (2026-10-16)
@@ -2281,8 +2290,27 @@ Protects:
   an entry removed mid-walk - by a node's cleanup, or by the dict's own collect callback on the same thread -
   complete instead of raising "dictionary changed size during iteration"; `test_concurrent_auto_prune_heavy`
   fails on a churn thread's error
+- a node callback's failure is reported, after the container's own work (0.2.8345, GitHub #209; written failing
+  first): `test_weak_ref_node_callback_errors.py` (3 tests) - both firing paths run every callback, then raise one
+  ExceptionGroup, the GC path's through `sys.unraisablehook`; `test_weak_concurrent_dict_callback_errors.py` (10),
+  `test_weak_concurrent_list_callback_errors.py` (11) and `test_weak_concurrent_set_callback_errors.py` (12) - each
+  method that fires nodes, given a failing hook, still removes, stores, rebuilds or tears down and cleans every
+  node it took out, then raises that node's group or one group holding each failing node's; a set rebuild that
+  fails after a hook failure raises both in one group
+- auto-pruning containers remove each element exactly once (0.2.8345, GitHub #209; in the list and set modules
+  above, written failing first): `del` by index or slice, `remove` - also when the match frees its own element -
+  and `clear` on an auto-pruning list, and `remove`, `discard`, `clear` and `batch_update` on an auto-pruning set,
+  remove just what they name, run every hook on a live element and clean every node; a set `pop()` of a collected
+  member cleans the node; a dict prune makes no whole-map read (the dict module's two counting tests)
 Key Files (C1):
 - `tests/unit/melder/utilities/synchronization/test_creation_gate.py`
+- `tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_ref_node_callback_errors.py` (0.2.8345)
+- `tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_dict_callback_errors.py`
+  (0.2.8345)
+- `tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_list_callback_errors.py`
+  (0.2.8345)
+- `tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_set_callback_errors.py`
+  (0.2.8345)
 - `tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py`
 - `tests/unit/melder/utilities/synchronization/test_load_gate.py`
 - `tests/unit/melder/utilities/synchronization/test_phase_scheduler.py`
@@ -4185,8 +4213,9 @@ this section is wrong, not the catalog.
 
 WHAT COUNTS AS A KEY FILE ON THIS SIDE. A test component's key files are its
 HARNESS AND SUPPORT SURFACES - conftests, benches, mock packages, shared
-builders - not every `test_*.py` module beneath it. The 985 test modules of the
-three CI tiers (recounted 2026-12-20 at 0.2.8344, with its one new module; 984 recounted 2026-12-20 at 0.2.8343,
+builders - not every `test_*.py` module beneath it. The 990 test modules of the
+three CI tiers (recounted 2026-12-20 at 0.2.8345, with its five new modules; 985 recounted 2026-12-20 at
+0.2.8344, with its one new module; 984 recounted 2026-12-20 at 0.2.8343,
 with its one new module; 983 recounted 2026-12-19 at 0.2.8341,
 with its two new modules; 981 recounted 2026-12-19 at 0.2.8340,
 with its two new modules; 979 recounted 2026-12-17 at 0.2.8338,
@@ -7079,6 +7108,18 @@ the two that set `_aetheric_frames = None` before `_ensure_frame` or inside its 
 registry is unavailable.", and the one that expected `_detach_cleaned_frame` to no-op on a None registry. No live
 Aether holds a None registry - `__init__` builds it and `cleanup` deletes it last - and the guards those tests
 pinned are gone; the module holds 139 tests (it held 142). No module was added or removed, so no tier count moves.
+
+2026-12-20 the weak containers report their callbacks' failures (0.2.8345, GitHub #209; patch
+weak_callback_errors_and_topology_reads_2026_12_20): five new unit modules, written failing first. In the
+Utilities Unit Cluster, `test_weak_ref_node_callback_errors.py` (3 tests) pins both firing paths raising one
+ExceptionGroup after every callback ran, and the dict, list and set modules (10, 11 and 12 tests) pin each firing
+method finishing its work before it raises, the auto-pruning list and set removing each element once, and a dict
+prune reading no whole map. In the DevOps Control Plane Unit Cluster, `test_spell_system_states_public_reads.py` (4
+tests) pins the registry's two public reads. Three unit modules - `test_spell_system_adjacency_builder.py`,
+`test_spell_occurrence_analyzer_strategy.py` and `test_socket_kind_strenum_657.py` - give their registry
+stand-ins the two public reads, since their set-up mirrored the private fields the builder and the analyzer
+read until then. The unit tier, its aether tree and the three-tier total are recounted from disk (589 among 592,
+250, and 990).
 
 2026-12-20 the Book reaches its RiskManager directly (0.2.8344, GitHub #209; patch
 risk_manager_lookup_and_dead_guards_2026_12_20): one new module and two changed. In the Spellbook Runtime And

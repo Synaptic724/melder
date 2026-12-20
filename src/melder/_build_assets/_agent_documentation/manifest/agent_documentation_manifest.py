@@ -19,8 +19,8 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8344"
-SOURCE_SHA256 = "9d433e0928e1c24c85eba0d452c01c3a709afb35913f1a5b53a58e29103b4968"
+BUILT_FOR_VERSION = "0.2.8345"
+SOURCE_SHA256 = "aefea290e152bf859de446cbb8882f604c17aa61fe1848e809293a8f45f4b423"
 MARKED_COUNT = 483
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
@@ -485,7 +485,7 @@ AGENT_METADATA = {
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict', 'WeakConcurrentDict'): ('public', 'access: public. Dict with STRONG keys and WEAK values - putting an object in never keeps it alive, so use it as a cache, not a store. An entry can die between two statements, so `k in d` then `d[k]` may raise DeadReferenceError. Dead entries stay visible until pruned; freeze() speeds reads but does not stop collection.'),
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_list', 'WeakConcurrentList'): ('public', 'access: public. Ordered container holding elements WEAKLY - it never keeps its contents alive. Indices are NOT stable: entries vanish on collection, so iterate directly rather than by index, and expect DeadReferenceError from a stale one.'),
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_set', 'WeakConcurrentSet'): ('public', 'access: public. Set holding members WEAKLY - membership is a question about lifetime, since a member nothing else references drops out on its own. `x in s` is point-in-time and len() is advisory unless you just pruned. freeze() speeds reads but does not stop collection.'),
-    ('melder.utilities.data_structures.weak_data_structures.weak_ref_node', 'WeakRefNode'): ('public', 'access: public. Weak-reference cell with GC notification - the element type inside every weak container. Holds no lock: the owning container synchronizes it. Its on_collect callback runs on the GC thread, so anything it touches must be small and best-effort.'),
+    ('melder.utilities.data_structures.weak_data_structures.weak_ref_node', 'WeakRefNode'): ('public', "access: public. Weak-reference cell with GC notification - the element type inside every weak container. Holds no lock: the owning container synchronizes it. Its on_collect callback runs on whichever thread frees the referent, so anything it touches must be small; a callback's error is raised after every callback ran, never swallowed."),
     ('melder.utilities.general_base.abstract_elastic_pool', 'AbstractElasticPool'): ('public', 'access: public. Base elastic object pool. Subclass this to pool expensive reusable objects; implement create_object/destroy_object and the pool keeps what demand needed, up to max_idle, and decays back to baseline_idle when demand falls.'),
     ('melder.utilities.general_base.cleanable', 'Cleanable'): ('public', 'access: public. Base cleanup contract. Subclass this when your object owns resources that need deterministic teardown; implement cleanup() idempotently and guard live-only methods with check_cleaned(). Your subclasses stay bindable.'),
     ('melder.utilities.general_base.sync', 'Sync'): ('public', 'access: public. Base mix-in for thread-safe value wrappers. Subclass this when you need a shared scalar touched from multiple threads; supply _value, _lock, get(), and _coerce(). Your subclasses stay bindable.'),

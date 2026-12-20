@@ -13,7 +13,7 @@ Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
-BUILT_FOR_VERSION = "0.2.8344"
+BUILT_FOR_VERSION = "0.2.8345"
 NODE_COUNT = 1256
 EDGE_COUNT = 1473
 WHY_COUNT = 1006
@@ -1217,7 +1217,7 @@ NODES = {
     'melder.utilities.data_structures.weak_data_structures.weak_concurrent_list': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py', 'weak_concurrent_list', 'module', 1, False),
     'melder.utilities.data_structures.weak_data_structures.weak_concurrent_list.WeakConcurrentList': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py', 'WeakConcurrentList', 'class', 19, False),
     'melder.utilities.data_structures.weak_data_structures.weak_concurrent_set': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py', 'weak_concurrent_set', 'module', 1, False),
-    'melder.utilities.data_structures.weak_data_structures.weak_concurrent_set.WeakConcurrentSet': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py', 'WeakConcurrentSet', 'class', 25, False),
+    'melder.utilities.data_structures.weak_data_structures.weak_concurrent_set.WeakConcurrentSet': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py', 'WeakConcurrentSet', 'class', 26, False),
     'melder.utilities.data_structures.weak_data_structures.weak_ref_node': ('src/melder/utilities/data_structures/weak_data_structures/weak_ref_node.py', 'weak_ref_node', 'module', 1, False),
     'melder.utilities.data_structures.weak_data_structures.weak_ref_node.WeakRefNode': ('src/melder/utilities/data_structures/weak_data_structures/weak_ref_node.py', 'WeakRefNode', 'class', 15, False),
     'melder.utilities.general_base.abstract_elastic_pool': ('src/melder/utilities/general_base/abstract_elastic_pool.py', 'abstract_elastic_pool', 'module', 1, False),
@@ -4342,9 +4342,9 @@ WHY = {
     ('melder.aether.spellbook.spell_compiler.spell_requirements_finder.spell_requirements_finder.SpellRequirementsFinder', 'melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape.ParameterDIShape'): 'SpellRequirementsFinder classifies parameters into ParameterDIShape values during Phase 1.',
     ('melder.aether.spellbook.spell_compiler.spell_requirements_finder.spell_requirements_finder.SpellRequirementsFinder', 'melder.aether.spellbook.spell_compiler.spell_requirements_finder.spell_parameter_requirements.SpellParameterRequirement'): 'SpellRequirementsFinder creates SpellParameterRequirement objects while building Phase 1 requirements.',
     ('melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_graph.SpellSymbolicGraph', 'melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_dependency.SpellSymbolicDependency'): 'SpellSymbolicGraph owns the symbolic dependency edges for one spell version.',
-    ('melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder', 'melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates'): 'SpellSystemAdjacencyBuilder reads direct dependency and topology state from SpellSystemStates without owning that service.',
+    ('melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder', 'melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates'): 'SpellSystemAdjacencyBuilder reads lineage rows from SpellSystemStates through its public adjacency_rows() without owning that service.',
     ('melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder', 'melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot'): 'SpellSystemAdjacencyBuilder produces the frame-wide adjacency snapshot used by later Phase 5 rooted builders.',
-    ('melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot', 'melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates'): 'SpellSystemAdjacencySnapshot keeps live references to SpellSystemStates dependency and topology collections rather than copying or owning them.',
+    ('melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot', 'melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates'): "SpellSystemAdjacencySnapshot holds the collections its builder made from SpellSystemStates' public rows - dependency copies, shared topologies - without owning or cleaning them.",
     ('melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot', 'melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellLocalTopology'): 'SpellSystemAdjacencySnapshot carries SpellLocalTopology references as socket-overlay context for rooted blueprint building.',
     ('melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex', 'melder.aether.spellbook.spell_compiler.system.spell_system_node.SpellSystemNode'): 'SpellSystemIndex stores and cleans version-scoped SpellSystemNode entries for the rooted system view.',
     ('melder.aether.spellbook.spell_compiler.system.spell_system_root_blueprint_builder.SpellSystemRootBlueprintBuilder', 'melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint.RootResolutionBlueprint'): 'SpellSystemRootBlueprintBuilder constructs RootResolutionBlueprint objects for structural roots or targeted spell ids.',

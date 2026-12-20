@@ -228,7 +228,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `eb438e85a122e80aa45f066c098a5e3367f283cdc602f65f20f830f65f5ac34e`
+- source_sha256: `d91344b76aa798979ca27869b692b4940b4a5f680a9c9daef0a7b9d4c9eb619f`
 - nodes: 1
 
 ### Nodes
@@ -317,7 +317,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `7a685ce91626907351a4aba4faf62c700d525cc64cf1c2d3ca982df95a4574f4`
+- source_sha256: `aea7a1b12dbf8317e0dadafea0106a69670766594cd46828984de3588e00b5b3`
 - nodes: 1
 
 ### Nodes
@@ -396,7 +396,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `aa49b9824955e8b095b6f064ad87000906d650f97b5eb5a50e77f292f115d285`
+- source_sha256: `f1fdbf5b453ec5792c6028bf7835c3af01d0c0f8a1f4fc729fa472ccc1f4e8ad`
 - nodes: 1
 
 ### Nodes
@@ -474,7 +474,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `0163804493235bbe07a9ea4ee6530d07cd7b29e054d638d0a05cf0408169f9ea`
+- source_sha256: `7a662ca1918d414072a8cf4b7843cf6f27a8879dd80cbe645751285dcdd359df`
 - nodes: 1
 
 ### Nodes
@@ -491,7 +491,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `dd5ba363a3f85a1be6d1d0b4e11632f73619c82c408c01d2575981b1848a7968`
+- source_sha256: `24beb7e9aac84c6a3ca6a8b8ed84c6695b3e4a89c6fd5588c5b5d705f9928ef4`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `6a951ff26a64bd4cfba9ea682ec8cbf15c63e361cd75f328caf3c0a10d55a877`
+- source_sha256: `b6a42c5bd0d7462ca22b1b9f6ba3d169d639117bdb27dd37638374e6b353e4b6`
 - nodes: 1
 
 ### Nodes
@@ -528,7 +528,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `2f02c9252ede370ce6be1e25aec551265154b0a1e7f9c258d1e969cd230bc430`
+- source_sha256: `d93ff0ea149479def11a54374e62e0c0820fc9e5275ea74496d73511abdf3d0f`
 - nodes: 1
 
 ### Nodes
@@ -545,7 +545,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `f52f7377045b568909a172067a55f00772ea6db6d8101444d7dc3912c1b6bb6b`
+- source_sha256: `2c6222d88f041fbb4238ae3517e8c280fa74cf722337e196cf245660bce2b192`
 - nodes: 1
 
 ### Nodes
@@ -562,7 +562,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `b804cc190480754605ba7e9ecdd9e1195f60a52a7c4fbff82bb4ba6b4632a432`
+- source_sha256: `8f33f82764761421b5ca3a20b1daa2b64dfbcca0490ceb7ea79f909b7d69d7d4`
 - nodes: 1
 
 ### Nodes
@@ -3319,7 +3319,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
 
-- source_sha256: `970db86dca108c70a9134e644c118407d6086e0a8df1e99c55900ebbfc223dcc`
+- source_sha256: `da93f0fcc49187329f05216cdf39f7216a72f81054c2a8eb136be4b44451668a`
 - nodes: 2
 
 ### Nodes
@@ -3352,9 +3352,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - reports every verdict retirement to the attached RiskManager with its lineage, once per call and under the registry lock, also when no conduit state held a verdict (_forget_resolution_verdicts_locked -> on_resolution_verdicts_retired, from register_index, both branches of unregister_index and forget_spell_resolution_verdicts; 0.2.8335)
   - answers the downstream walk read-only (dependents_of: reverse edges and contract consumers in every Book, seeds excluded, indexes with no state left out, nothing marked), sharing one traversal with the marking walk (_walk_dependents_locked), and the owner Book a lineage was registered with (owner_spellbook_id), for the incident producers (0.2.8335)
   - swallows no child's error: cleanup, set_risk_manager and drop_conduit_resolution_state raise a child's failing cleanup or RiskManager attach; cleanup marks the registry cleaned first, so a failed teardown is not run again (0.2.8343)
+  - answers two public reads under its lock - adjacency_rows(): each lineage's current spell id, a copy of its direct dependencies and its topology; local_topologies_by_spell_id(): a copy of the topology map - for the adjacency builder and the occurrence-graph analyzer (0.2.8345)
+  - owns its topology map entries, not the topologies: readers share a topology and read it with no lock, so one it replaces or drops is left to them, never cleaned; cleanup cleans what the map still holds (0.2.8345)
 - owns_state: `_states_by_index_id`, `_states_by_spell_id`, `_local_topologies`, `_resolution_by_conduit_id`, `_index_owner_spellbook_id`, `_collection_frames_by_index`, `_collection_dependents_by_spellbook`, `_contract_keys_by_index`, `_contract_dependents_by_spellbook`, `_non_resolvable_index_ids`, `_binding_key_by_index`, `_late_bind_thread_by_spell_id`
 - phases: `init`, `validation`, `runtime`, `cleanup`
-- public methods: `bulk_set_conduit_root_validity`, `bulk_set_conduit_spell_validity`, `cleanup`, `clear_conduit_diagnostics`, `clear_conduit_dirty`, `clear_late_bind_marks`, `compute_impact_closure`, `dependents_of`, `devops_information_registry`, `drop_conduit_resolution_state`, `forget_spell_resolution_verdicts`, `get_by_index_id` (+24 more)
+- public methods: `adjacency_rows`, `bulk_set_conduit_root_validity`, `bulk_set_conduit_spell_validity`, `cleanup`, `clear_conduit_diagnostics`, `clear_conduit_dirty`, `clear_late_bind_marks`, `compute_impact_closure`, `dependents_of`, `devops_information_registry`, `drop_conduit_resolution_state`, `forget_spell_resolution_verdicts` (+26 more)
 
 ### Edges out
 
@@ -12616,7 +12618,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/spell_analyzer/strategies/spell_occurrence_graph_analyzer_strategy.py
 
-- source_sha256: `8eb3d0333d520bc731ff971c5117bde0cec1779878553308c8989eb1f74f43f8`
+- source_sha256: `652fdf73d542f7a6b6c379d1d19ba9a5388c883fffb47522cd5ae66a4b776d39`
 - nodes: 2
 
 ### Nodes
@@ -13741,7 +13743,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_builder.py
 
-- source_sha256: `bb521104a66192e38e118729f3b09ea4b3213a5bd87601b5b5564eaff399ed05`
+- source_sha256: `b63c5f51ed5404a944dc7df44761090ef7eb48dcd9e2aa4804761eb5a43e5623`
 - nodes: 2
 
 ### Nodes
@@ -13758,7 +13760,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_builder.py:13`
 - role: Builder from SpellSystemStates into an adjacency snapshot.
 - responsibilities:
-  - reads direct dependency and topology state from SpellSystemStates
+  - reads every lineage's spell id, direct dependencies and topology through SpellSystemStates.adjacency_rows(), taken under the registry's lock (0.2.8345; until then it read the registry's private lock and maps and each state's private fields)
   - derives reverse dependencies and structural roots
   - produces a frame-wide SpellSystemAdjacencySnapshot
 - phases: `validation`, `runtime`
@@ -13771,15 +13773,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder` | borrows | `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates` | many_to_one | validation,runtime | authored |
 | `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder` | creates | `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot` | one_to_one | validation | authored |
 
-- `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder` -> `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates`: SpellSystemAdjacencyBuilder reads direct dependency and topology state from SpellSystemStates without owning that service.
+- `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder` -> `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates`: SpellSystemAdjacencyBuilder reads lineage rows from SpellSystemStates through its public adjacency_rows() without owning that service.
 - `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder` -> `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot`: SpellSystemAdjacencyBuilder produces the frame-wide adjacency snapshot used by later Phase 5 rooted builders.
 
-### Edge candidates (2, unconfirmed)
+### Edge candidates (1, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder` creates `SpellSystemAdjacencySnapshot`
-- `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder` creates `RuntimeError`
 
 <!-- END FILE: src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_builder.py -->
 
@@ -13787,7 +13788,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_snapshot.py
 
-- source_sha256: `677772de158130f645a791de2c48f21bc07b1813f1d38a9967f5ffab859934a5`
+- source_sha256: `461f81e279b6024b8ccaf62ef5aa502018151a753843d05e818236157c9898ed`
 - nodes: 2
 
 ### Nodes
@@ -13807,7 +13808,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - exposes spell-id dependencies and reverse dependencies for the frame
   - tracks all spell ids and structural roots for rooted blueprint building
-  - carries live topology references for later socket overlay work
+  - carries the shared topology references for later socket overlay work, and never cleans them
+  - holds the dependency-set copies its builder took under the registry's lock, so it does not change when a lineage's dependencies are replaced or its state is cleaned (0.2.8345)
 - owns_state: `_dependencies`, `_reverse_dependencies`, `_all_spell_ids`, `_root_spell_ids`, `_topologies`
 - phases: `validation`, `runtime`, `cleanup`
 - public methods: `all_spell_ids`, `cleanup`, `dependencies`, `get_dependencies_for`, `get_reverse_dependencies_for`, `reverse_dependencies`, `root_spell_ids`, `topologies`
@@ -13820,7 +13822,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot` | borrows | `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates` | many_to_one | validation,runtime | authored |
 | `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot` | holds | `melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellLocalTopology` | one_to_many | validation,runtime | authored |
 
-- `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot` -> `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates`: SpellSystemAdjacencySnapshot keeps live references to SpellSystemStates dependency and topology collections rather than copying or owning them.
+- `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot` -> `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates`: SpellSystemAdjacencySnapshot holds the collections its builder made from SpellSystemStates' public rows - dependency copies, shared topologies - without owning or cleaning them.
 - `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot` -> `melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellLocalTopology`: SpellSystemAdjacencySnapshot carries SpellLocalTopology references as socket-overlay context for rooted blueprint building.
 
 <!-- END FILE: src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_snapshot.py -->
@@ -15122,7 +15124,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/topology/spell_local_topology.py
 
-- source_sha256: `9176fd03cff0eda6833045ccddae2c32dc95db62880e1546bfa2d7c74d6d26b8`
+- source_sha256: `195583e55b2794a39008f052a87ed96be94f128db0db57c50e7ab9fb971720cd`
 - nodes: 3
 
 ### Nodes
@@ -27561,7 +27563,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py
 
-- source_sha256: `4a5710bca298f880ffe39e6bb88e8c66ec27d04515327b98b1f16227eb8e8285`
+- source_sha256: `d4c7a8c211a35c5e5a11720b5ab536b87bbf889ff17dcc6d5af40ae9cbfad631`
 - nodes: 5
 
 ### Nodes
@@ -27616,6 +27618,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - stores values weakly behind WeakRefNode wrappers under strong keys in a thread-safe dictionary-like container, pruning collected entries when auto_prune is enabled
   - prunes, clears and batch-updates over a copy of its entries, so an entry removed mid-walk - by a node's cleanup or by the dict's own collect callback on the same thread - cannot raise (the prune 0.2.8343, clear and batch_update 0.2.8344); its collect callback releases its lock through the one reference it took, so a collection racing cleanup leaves no lock held (0.2.8344)
+  - binds each node's key into its collect callback, so a prune finds its entry with one lookup and clear(), update(), batch_update() and the GC path are linear (0.2.8345; until then each prune scanned a copy of the map)
+  - finishes every method that fires nodes - its removals, the replacement stored, every node it took out cleaned, its teardown done - before it raises the callbacks' failures as an ExceptionGroup; a method's own error after such a failure is raised in the same group (0.2.8345)
 - phases: `runtime`, `cleanup`
 - public methods: `auto_prune`, `auto_prune`, `batch_update`, `cleanup`, `clear`, `copy`, `filter`, `freeze`, `fromkeys`, `get`, `id`, `is_frozen` (+12 more)
 
@@ -27631,7 +27635,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict.WeakConcurrentDict` -> `melder.utilities.general_base.cleanable.Cleanable`: WeakConcurrentDict inherits the explicit cleanup lifecycle from Cleanable.
 
-### Edge candidates (5, unconfirmed)
+### Edge candidates (7, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
@@ -27639,6 +27643,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict.WeakConcurrentDict` creates `WeakRefNode`
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict.WeakConcurrentDict` creates `WeakConcurrentDict`
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict.WeakConcurrentDict` creates `TypeError`
+- `melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict.WeakConcurrentDict` creates `ExceptionGroup`
+- `melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict.WeakConcurrentDict` creates `DeadReferenceError`
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict.WeakConcurrentDict` creates `KeyError`
 
 <!-- END FILE: src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py -->
@@ -27647,7 +27653,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py
 
-- source_sha256: `22fbb0f43de29fa82bb8c1c0bc7c0eeea989bf55378570f87bbef22aa0d42d89`
+- source_sha256: `727fb9e00e6a765174bd68957d0c1e76c729d046dcd246cd04290f6b40751845`
 - nodes: 2
 
 ### Nodes
@@ -27670,6 +27676,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Concurrent weak-reference list.
 - responsibilities:
   - stores weakly referenced items in a list-like concurrent container
+  - takes a node out of the list before firing it on every removal path - del by index or slice, remove, pop, clear - so with auto_prune its own collect callback finds nothing to remove: no element is removed twice and every hook meets its node uncleaned (0.2.8345; until then a removal could take a neighbour too)
+  - remove() scans a copy, holds the matched element and removes its node by identity, so a prune on the same thread cannot shift the removal onto a neighbour (0.2.8345)
+  - finishes every method that fires nodes - its removals, every node it took out cleaned, its teardown done - before it raises the callbacks' failures as an ExceptionGroup (0.2.8345)
+  - releases its lock in the collect callback through the one reference it read, so a collection racing cleanup leaves no lock held (0.2.8345)
 - phases: `runtime`, `cleanup`
 - public methods: `append`, `append_with_callback`, `auto_prune`, `auto_prune`, `cleanup`, `clear`, `copy`, `count`, `extend`, `filter`, `freeze`, `id` (+11 more)
 
@@ -27682,13 +27692,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_list.WeakConcurrentList` -> `melder.utilities.general_base.cleanable.Cleanable`: WeakConcurrentList inherits the explicit cleanup lifecycle from Cleanable.
 
-### Edge candidates (6, unconfirmed)
+### Edge candidates (7, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_list.WeakConcurrentList` creates `RLock`
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_list.WeakConcurrentList` creates `WeakRefNode`
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_list.WeakConcurrentList` creates `WeakConcurrentList`
+- `melder.utilities.data_structures.weak_data_structures.weak_concurrent_list.WeakConcurrentList` creates `ExceptionGroup`
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_list.WeakConcurrentList` creates `TypeError`
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_list.WeakConcurrentList` creates `ValueError`
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_list.WeakConcurrentList` creates `IndexError`
@@ -27699,7 +27710,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py
 
-- source_sha256: `807a551300fe7b766353d14e8456edd170351b6d0a3a8d65001fab5ead55c5c1`
+- source_sha256: `3675d51c941fd8c98fabb86e36084282ddddd6b96338e33717f479980e32424c`
 - nodes: 2
 
 ### Nodes
@@ -27716,12 +27727,15 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `WeakConcurrentSet` (class)
 
 - id: `melder.utilities.data_structures.weak_data_structures.weak_concurrent_set.WeakConcurrentSet`
-- defined at: `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py:25`
+- defined at: `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py:26`
 - extends: `Cleanable`
 - markers: `Generic`
 - role: Concurrent weak-reference set.
 - responsibilities:
   - stores weakly referenced items in a set-like concurrent container
+  - takes a node out of the set before firing it on every removal path - remove, discard, pop, clear, batch_update - so with auto_prune its own collect callback finds nothing to remove and no walk runs over a changing set (0.2.8345; until then clear() and batch_update() raised 'Set changed size during iteration')
+  - finishes every method that fires nodes - its removals, every node it took out cleaned, its teardown done - before it raises the callbacks' failures as an ExceptionGroup (0.2.8345); a rebuild error after such a failure is raised in the same group
+  - releases its lock in the collect callback through the one reference it read, so a collection racing cleanup leaves no lock held, and pop() cleans the node of a collected member it takes out (0.2.8345)
 - phases: `runtime`, `cleanup`
 - public methods: `add`, `auto_prune`, `auto_prune`, `batch_update`, `cleanup`, `clear`, `difference`, `difference_update`, `discard`, `filter`, `freeze`, `id` (+18 more)
 
@@ -27734,7 +27748,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_set.WeakConcurrentSet` -> `melder.utilities.general_base.cleanable.Cleanable`: WeakConcurrentSet inherits the explicit cleanup lifecycle from Cleanable.
 
-### Edge candidates (5, unconfirmed)
+### Edge candidates (6, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
@@ -27743,6 +27757,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_set.WeakConcurrentSet` creates `KeyError`
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_set.WeakConcurrentSet` creates `WeakConcurrentSet`
 - `melder.utilities.data_structures.weak_data_structures.weak_concurrent_set.WeakConcurrentSet` creates `TypeError`
+- `melder.utilities.data_structures.weak_data_structures.weak_concurrent_set.WeakConcurrentSet` creates `ExceptionGroup`
 
 <!-- END FILE: src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py -->
 
@@ -27750,7 +27765,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/data_structures/weak_data_structures/weak_ref_node.py
 
-- source_sha256: `f2c9ff454e5a2598567f168b490541c5587d6fe26414b239c97f670ed3060f18`
+- source_sha256: `c996b9f48117c20ab3d8799ac4ac32137b02ed06f22679018c70f5ad0b4e73b3`
 - nodes: 2
 
 ### Nodes
@@ -27774,6 +27789,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Weak-reference node wrapper.
 - responsibilities:
   - wraps one weak reference plus bookkeeping state for weak containers
+  - runs every callback on both firing paths - the container's on_collect, then each added callback - and then raises their errors together as one ExceptionGroup: to the caller of fire_callbacks(), or through sys.unraisablehook on the GC path, where no caller exists (0.2.8345; until then each error was swallowed)
+  - records a GC-path firing in has_fired; an explicit fire_callbacks() leaves it False, so a callback can tell a collection from a removal
 - phases: `runtime`, `cleanup`
 - public methods: `add_callback`, `cas`, `cleanup`, `dead`, `deref`, `deref`, `deref`, `fire_callbacks`, `get`, `has_fired`, `id`, `is_alive` (+6 more)
 
@@ -27786,10 +27803,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - `melder.utilities.data_structures.weak_data_structures.weak_ref_node.WeakRefNode` -> `melder.utilities.general_base.cleanable.Cleanable`: WeakRefNode inherits the explicit cleanup lifecycle from Cleanable.
 
-### Edge candidates (3, unconfirmed)
+### Edge candidates (4, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
+- `melder.utilities.data_structures.weak_data_structures.weak_ref_node.WeakRefNode` creates `ExceptionGroup`
 - `melder.utilities.data_structures.weak_data_structures.weak_ref_node.WeakRefNode` creates `DeadReferenceError`
 - `melder.utilities.data_structures.weak_data_structures.weak_ref_node.WeakRefNode` creates `RuntimeError`
 - `melder.utilities.data_structures.weak_data_structures.weak_ref_node.WeakRefNode` creates `TypeError`

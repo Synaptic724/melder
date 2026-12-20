@@ -1,0 +1,9 @@
+list.cleanup other-thread lock: cleanup blocked while other thread held lock=True; finished=['cleaned']
+list.cleanup same-thread lock: cleanup returned inside with; then AttributeError (lock attribute gone)
+set.pop dead entry: DeadReferenceError; len=0; node.cleaned=False
+list auto_prune clear: hooks fired for ['None', 'None']; nodes cleaned=[True, False, True, False]; len=0
+list auto_prune del[0]: after del lst[0]: [c]
+list auto_prune remove(a): after remove(a): [c]
+list auto_prune del[0:2]: after del lst[0:2]: [e, f]
+set auto_prune clear: RAISED RuntimeError: Set changed size during iteration
+set auto_prune batch_update: RAISED RuntimeError: Set changed size during iteration

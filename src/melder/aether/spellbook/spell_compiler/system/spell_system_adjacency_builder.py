@@ -45,7 +45,23 @@ class SpellSystemAdjacencyBuilder:
         -------
         SpellSystemAdjacencySnapshot
             A structural view over all known spell_ids and their
-            direct dependencies.
+            direct dependencies. Each dependency set is a copy, so the
+            snapshot does not change when a lineage's dependencies are
+            replaced or its state is cleaned later.
+
+        Raises
+        ------
+        RuntimeError
+            If `spell_system_states` has been cleaned (raised by
+            `SpellSystemStates.adjacency_rows`).
+
+        Threading
+        ---------
+        Reads the registry once, through `adjacency_rows()`, which takes its
+        lock for the read (since 0.2.8345, GitHub #209; until then this
+        builder took the registry's private lock and read its private maps
+        and each state's private fields). The snapshot is built from the
+        rows after that lock is released.
         """
         # Outgoing edges: spell_id -> { dependency_id, ... }
         dependencies: Dict[str, Set[str]] = {}
@@ -62,25 +78,16 @@ class SpellSystemAdjacencyBuilder:
         # Optional per-spell constructor topologies keyed by spell_id.
         topologies: Dict[str, Optional[SpellLocalTopology]] = {}
 
-        with spell_system_states._lock:
-            states_by_index_id = spell_system_states._states_by_index_id
-            if states_by_index_id is None:
-                raise RuntimeError("SpellSystemStates has been cleaned.")
-            local_topologies = spell_system_states._local_topologies
+        # One row per registered lineage, read under the registry's lock: (spell_id, dependencies, topology).
+        for spell_id, direct_dep_set, topology in spell_system_states.adjacency_rows():
+            all_spell_ids.add(spell_id)
+            dependencies[spell_id] = direct_dep_set
 
-            for state in states_by_index_id.values():
-                with state._lock:
-                    spell_id = state._current_spell_id
-                    direct_dep_set: Set[str] = state._direct_dependencies
+            for dep_id in direct_dep_set:
+                all_dependency_ids.add(dep_id)
+                reverse_dependencies.setdefault(dep_id, set()).add(spell_id)
 
-                all_spell_ids.add(spell_id)
-                dependencies[spell_id] = direct_dep_set
-
-                for dep_id in direct_dep_set:
-                    all_dependency_ids.add(dep_id)
-                    reverse_dependencies.setdefault(dep_id, set()).add(spell_id)
-
-                topologies[spell_id] = local_topologies.get(spell_id)
+            topologies[spell_id] = topology
 
         # Structural roots are spells that **never appear as a dependency**
         # of any other spell in the frame.

@@ -1470,7 +1470,9 @@ class SpellSystemStates(Cleanable):
         - Take the SpellIndex out of the published set of flagged spell indexes,
           and its current spell id out of the published late-bind map (#330): a
           lineage disposed while its bind window is open leaves no mark behind.
-        - Remove the local topology entry for the current spell id.
+        - Remove the local topology entry for the current spell id. The topology itself is not cleaned:
+          a reader that took it from `get_local_topology` may still be reading it, with no lock, so
+          dropping it leaves it to that reader (see `register_local_topology`).
         - Remove collection/contract indices for the owning spellbook, and
           forget the SpellIndex's binding key.
         - Detach this spell index from reverse-dependency edges.
@@ -2139,8 +2141,16 @@ class SpellSystemStates(Cleanable):
                 The index whose selected version the topology describes: its `selected_spell_id` keys the
                 topology, and its `id` keys the reverse indexes and the owner lookup.
             topology:
-                The Phase 3 local topology. cleanup() cleans every topology still in the map; one replaced
-                here, or popped by `unregister_index`, is dropped without being cleaned.
+                The Phase 3 local topology. The registry owns its map entry, not the object's lifetime:
+                `get_local_topology` and `get_local_topology_by_id` hand the object out by reference, and
+                their readers - the meld's planned-dependency walk, the site-graph build, Phase 5-6
+                strategies, Nexus publication, error rendering - read it after the lock is released. So a
+                topology replaced here, or popped by `unregister_index`, is dropped without being
+                cleaned, by design: cleaning it could hand such a reader a cleaned object, and the notch
+                revert even registers back the very object it saved (`Spellbook._revert_refused_notch`).
+                It holds only a tuple and a dict, so its readers release it. cleanup() cleans every
+                topology still in the map, when no reader is left (the owner's decision of 2026-12-20,
+                GitHub #209).
 
         Returns:
             None.
@@ -2194,7 +2204,23 @@ class SpellSystemStates(Cleanable):
               `spell_index.selected_spell_id`.
             - Returns None if Phase 3 has not published a topology for that
               promoted spell id.
-            - Does not clone the topology object.
+            - Does not clone the topology object: the caller shares it, and may
+              read it after the lock is released. A later registration that
+              replaces it does not clean it (see `register_local_topology`).
+
+        Args:
+            spell_index:
+                The index whose selected version's topology is wanted.
+
+        Returns:
+            Optional[SpellLocalTopology]: The registered topology, or None.
+
+        Raises:
+            AttributeError:
+                If the registry has been cleaned: cleanup deletes the lock and the maps.
+
+        Threading:
+            Reads under the registry lock.
         """
         with self._lock:
             spell_id = spell_index.selected_spell_id
@@ -2216,10 +2242,94 @@ class SpellSystemStates(Cleanable):
             - Returns the live topology object currently stored for the spell id.
             - Returns None if no topology has been registered for that promoted
               version id.
-            - Does not clone the topology object.
+            - Does not clone the topology object: the caller shares it, and may
+              read it after the lock is released. A later registration that
+              replaces it does not clean it (see `register_local_topology`).
+
+        Args:
+            spell_id:
+                The version id the topology was registered under.
+
+        Returns:
+            Optional[SpellLocalTopology]: The registered topology, or None.
+
+        Raises:
+            AttributeError:
+                If the registry has been cleaned: cleanup deletes the lock and the maps.
+
+        Threading:
+            Reads under the registry lock.
         """
         with self._lock:
             return self._local_topologies.get(spell_id)
+
+    def local_topologies_by_spell_id(self) -> Dict[str, SpellLocalTopology]:
+        """
+        Return every registered local topology, keyed by the version id it was registered under.
+
+        Purpose:
+            The public read of the whole topology map, for callers that walk every topology - the
+            occurrence-graph analyzer's graph-shape rows (since 0.2.8345, GitHub #209; until then it read
+            the private map with no lock).
+
+        Contract:
+            - A copy of the map, taken under the registry lock: the caller may change it without touching
+              the registry, and a later registration does not change it.
+            - The topologies themselves are shared, not cloned (see `register_local_topology`).
+            - Includes the topology of every version Phase 3 registered and nothing removed, parked
+              versions' included.
+
+        Returns:
+            Dict[str, SpellLocalTopology]: Version id -> topology.
+
+        Raises:
+            RuntimeError:
+                If the registry has been cleaned (`check_cleaned`), before or while waiting for its lock.
+
+        Threading:
+            Reads under the registry lock; calls out to nothing.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self.check_cleaned()
+            return dict(self._local_topologies)
+
+    def adjacency_rows(self) -> List[Tuple[str, Set[str], Optional[SpellLocalTopology]]]:
+        """
+        Return one row per registered lineage: its current spell id, its direct dependencies and its topology.
+
+        Purpose:
+            The read `SpellSystemAdjacencyBuilder` builds the frame-wide adjacency snapshot from (since
+            0.2.8345, GitHub #209; until then the builder took this registry's private lock and read its
+            private maps and each state's private fields).
+
+        Contract:
+            - One row per lineage in the state map, in its order: `(spell_id, dependencies, topology)`.
+            - `spell_id` is the lineage's current spell id; `dependencies` is a copy of its direct
+              dependency ids, the caller's to change; `topology` is the topology registered for that
+              spell id, shared, not cloned, or None when none is registered.
+            - Every writer of a lineage's spell id and dependencies (`register_index`,
+              `update_dependencies`) holds the registry lock, so no row mixes two states of a lineage.
+
+        Returns:
+            List[Tuple[str, Set[str], Optional[SpellLocalTopology]]]: The rows.
+
+        Raises:
+            RuntimeError:
+                If the registry has been cleaned (`check_cleaned`), before or while waiting for its lock.
+
+        Threading:
+            Reads under the registry lock; each state read takes that state's lock inside it (registry ->
+            state). It calls out to nothing else.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self.check_cleaned()
+            rows: List[Tuple[str, Set[str], Optional[SpellLocalTopology]]] = []
+            for state in self._states_by_index_id.values():
+                spell_id = state.current_spell_id
+                rows.append((spell_id, state.direct_dependencies, self._local_topologies.get(spell_id)))
+            return rows
 
     def _extract_collection_frame_keys(
             self,
