@@ -183,6 +183,24 @@ class SpellSystemStates(Cleanable):
         associate this registry with its owning frame; this class does not
         call back into the frame.
 
+        Args:
+            frame:
+                The owning AethericFrame, borrowed: kept as the opaque handle above, and dropped, not
+                cleaned, by cleanup().
+            devops_information_registry:
+                The frame's DevopsInformationRegistry, borrowed: exposed through
+                `devops_information_registry`, and dropped, not cleaned, by cleanup().
+
+        Contract:
+            - Builds the lock and every map empty, publishes an empty non-resolvable set and an empty
+              late-bind map, and attaches no RiskManager (`set_risk_manager` attaches one).
+            - cleanup() cleans every SpellSystemState, local topology and ConduitResolutionState the maps
+              hold at that point, then deletes the fields.
+
+        Raises:
+            ValueError:
+                If `frame` is None, or `devops_information_registry` is None.
+
         Returns:
             None.
         """
@@ -199,24 +217,22 @@ class SpellSystemStates(Cleanable):
             devops_information_registry
         )
 
-        self._states_by_index_id: Optional[Dict[str, SpellSystemState]] = {}
-        self._states_by_spell_id: Optional[Dict[str, SpellSystemState]] = {}
+        self._states_by_index_id: Dict[str, SpellSystemState] = {}
+        self._states_by_spell_id: Dict[str, SpellSystemState] = {}
         # Version-id keyed topologies captured during Phase 3.
         self._local_topologies: Dict[str, SpellLocalTopology] = {}
         # Per-conduit resolution state for Phases 5-7.
-        self._resolution_by_conduit_id: Optional[Dict[str, ConduitResolutionState]] = {}
+        self._resolution_by_conduit_id: Dict[str, ConduitResolutionState] = {}
         # Spellbook-scoped indices for collection dependencies (list[Frame]).
-        self._index_owner_spellbook_id: Optional[Dict[str, str]] = {}
-        self._collection_frames_by_index: Optional[Dict[str, Set[str]]] = {}
-        self._collection_dependents_by_spellbook: Optional[Dict[str, Dict[str, Set[str]]]] = {}
+        self._index_owner_spellbook_id: Dict[str, str] = {}
+        self._collection_frames_by_index: Dict[str, Set[str]] = {}
+        self._collection_dependents_by_spellbook: Dict[str, Dict[str, Set[str]]] = {}
         # Spellbook-scoped indices for SpellContract dependents.
-        self._contract_keys_by_index: Optional[Dict[str, Set[Tuple[str, str]]]] = {}
-        self._contract_dependents_by_spellbook: Optional[
-            Dict[str, Dict[Tuple[str, str], Set[str]]]
-        ] = {}
+        self._contract_keys_by_index: Dict[str, Set[Tuple[str, str]]] = {}
+        self._contract_dependents_by_spellbook: Dict[str, Dict[Tuple[str, str], Set[str]]] = {}
         # The binding key of each index's selected version (`register_index(binding_key=...)`): the contract key a
         # SpellContract consumer of that index declares, read by the downstream walk (`_mark_dependents_locked`).
-        self._binding_key_by_index: Optional[Dict[str, Tuple[str, str]]] = {}
+        self._binding_key_by_index: Dict[str, Tuple[str, str]] = {}
         self._risk_manager: Optional[RiskManager] = None
         # The spell indexes whose state carries SpellState.non_resolvable, replaced
         # whole under `_lock` (`_publish_non_resolvable_membership_locked`) and
@@ -240,7 +256,8 @@ class SpellSystemStates(Cleanable):
         - Calls cleanup() on every child SpellSystemState, local topology and conduit resolution state.
         - Clears its maps and deletes every reference, the lock last (two read without the lock keep empty tombstones).
 
-        After cleanup(), all public methods will raise via check_cleaned().
+        After cleanup(), the methods that call check_cleaned() raise RuntimeError; the others raise
+        AttributeError at their first read of a deleted field (most read the lock first).
 
         Raises:
             Exception: A child's failing cleanup, at once; teardown stops there, the registry already marked cleaned.
@@ -257,52 +274,43 @@ class SpellSystemStates(Cleanable):
 
             self._cleaned = True
 
-            if self._states_by_index_id is not None:
-                # Explicitly clean child state objects first.
-                for state in list(self._states_by_index_id.values()):
-                    state.cleanup()
-                self._states_by_index_id.clear()
+            # Explicitly clean child state objects first.
+            for state in list(self._states_by_index_id.values()):
+                state.cleanup()
+            self._states_by_index_id.clear()
 
-            if self._states_by_spell_id is not None:
-                self._states_by_spell_id.clear()
+            self._states_by_spell_id.clear()
 
             for topology in list(self._local_topologies.values()):
                 topology.cleanup()
             self._local_topologies.clear()
-            if self._resolution_by_conduit_id is not None:
-                for resolution_state in list(self._resolution_by_conduit_id.values()):
-                    resolution_state.cleanup()
-                self._resolution_by_conduit_id.clear()
+            for resolution_state in list(self._resolution_by_conduit_id.values()):
+                resolution_state.cleanup()
+            self._resolution_by_conduit_id.clear()
 
-            if self._collection_dependents_by_spellbook is not None:
-                for book_map in list(self._collection_dependents_by_spellbook.values()):
-                    for dependents in list(book_map.values()):
-                        dependents.clear()
-                    book_map.clear()
-                self._collection_dependents_by_spellbook.clear()
+            for book_map in list(self._collection_dependents_by_spellbook.values()):
+                for dependents in list(book_map.values()):
+                    dependents.clear()
+                book_map.clear()
+            self._collection_dependents_by_spellbook.clear()
 
-            if self._collection_frames_by_index is not None:
-                for frames in list(self._collection_frames_by_index.values()):
-                    frames.clear()
-                self._collection_frames_by_index.clear()
+            for frames in list(self._collection_frames_by_index.values()):
+                frames.clear()
+            self._collection_frames_by_index.clear()
 
-            if self._contract_dependents_by_spellbook is not None:
-                for contract_book_map in list(self._contract_dependents_by_spellbook.values()):
-                    for dependents in list(contract_book_map.values()):
-                        dependents.clear()
-                    contract_book_map.clear()
-                self._contract_dependents_by_spellbook.clear()
+            for contract_book_map in list(self._contract_dependents_by_spellbook.values()):
+                for dependents in list(contract_book_map.values()):
+                    dependents.clear()
+                contract_book_map.clear()
+            self._contract_dependents_by_spellbook.clear()
 
-            if self._contract_keys_by_index is not None:
-                for keys in list(self._contract_keys_by_index.values()):
-                    keys.clear()
-                self._contract_keys_by_index.clear()
+            for keys in list(self._contract_keys_by_index.values()):
+                keys.clear()
+            self._contract_keys_by_index.clear()
 
-            if self._binding_key_by_index is not None:
-                self._binding_key_by_index.clear()
+            self._binding_key_by_index.clear()
 
-            if self._index_owner_spellbook_id is not None:
-                self._index_owner_spellbook_id.clear()
+            self._index_owner_spellbook_id.clear()
 
             del self._states_by_index_id
             del self._states_by_spell_id
@@ -465,9 +473,6 @@ class SpellSystemStates(Cleanable):
             raise RuntimeError("spell_index.selected_spell_id is unavailable during registration.")
 
         with self._lock:
-            if self._states_by_index_id is None or self._states_by_spell_id is None:
-                raise RuntimeError("SpellSystemStates has been cleaned")
-
             state = self._states_by_index_id.get(index_id)
             if state is None:
                 state = SpellSystemState(index_id, current_id)
@@ -493,13 +498,12 @@ class SpellSystemStates(Cleanable):
                 change_reason=SpellStateChangeReason.register_or_rebind,
             )
 
-            if owner_spellbook_id is not None and self._index_owner_spellbook_id is not None:
+            if owner_spellbook_id is not None:
                 existing_owner = self._index_owner_spellbook_id.get(index_id)
                 if existing_owner is not None and existing_owner != owner_spellbook_id:
                     self._remove_index_from_collection_index(existing_owner, index_id)
                     self._remove_index_from_contract_index(existing_owner, index_id)
-                    if self._collection_frames_by_index is not None:
-                        self._collection_frames_by_index.pop(index_id, None)
+                    self._collection_frames_by_index.pop(index_id, None)
                 self._index_owner_spellbook_id[index_id] = owner_spellbook_id
 
             if binding_key is not None:
@@ -592,15 +596,25 @@ class SpellSystemStates(Cleanable):
         This is the primary spell-index-first lookup path for callers that already
         have a `SpellIndex.id`.
 
+        Args:
+            index_id:
+                Spell-index id (`SpellIndex.id`); an empty id returns None without reading the registry.
+
         Returns:
             - The SpellSystemState instance for this spell index, or
             - None if no state has been registered for the id.
+
+        Raises:
+            AttributeError:
+                If the registry has been cleaned and `index_id` is not empty: cleanup deletes the lock and the
+                maps, and the lock is read first.
+
+        Threading:
+            Reads under the registry lock; calls out to nothing.
         """
         if not index_id:
             return None
         with self._lock:
-            if self._states_by_index_id is None:
-                return None
             return self._states_by_index_id.get(index_id)
 
     def get_by_spell_id(self, spell_id: str) -> Optional[SpellSystemState]:
@@ -611,15 +625,25 @@ class SpellSystemStates(Cleanable):
         (for example, `SpellIndex.selected_spell_id`) and wants to find the associated
         spell-index state without resolving the index id separately.
 
+        Args:
+            spell_id:
+                Spell version id; an empty id returns None without reading the registry.
+
         Returns:
             - The SpellSystemState instance, or
             - None if no state is currently indexed for that spell id.
+
+        Raises:
+            AttributeError:
+                If the registry has been cleaned and `spell_id` is not empty: cleanup deletes the lock and the
+                maps, and the lock is read first.
+
+        Threading:
+            Reads under the registry lock; calls out to nothing.
         """
         if not spell_id:
             return None
         with self._lock:
-            if self._states_by_spell_id is None:
-                return None
             return self._states_by_spell_id.get(spell_id)
 
     def owner_spellbook_id(self, index_id: str) -> Optional[str]:
@@ -881,11 +905,6 @@ class SpellSystemStates(Cleanable):
         """
         if not spellbook_id or not index_id:
             return
-        if (
-            self._collection_dependents_by_spellbook is None
-            or self._collection_frames_by_index is None
-        ):
-            return
 
         frames = self._collection_frames_by_index.get(index_id)
         if not frames:
@@ -956,16 +975,41 @@ class SpellSystemStates(Cleanable):
         - Add reverse edges for new dependencies.
         - Mark this spell index as gated due to dependency change.
 
+        Args:
+            spell_index:
+                The index whose dependencies are replaced: its `id` keys the state, and its
+                `selected_spell_id` seeds a state created here.
+            dependency_ids:
+                The full new set of direct dependency ids; empty entries are dropped. Reverse edges are
+                added and removed only on the dependencies the spell-id map holds.
+
         Returns:
             None.
+
+        Raises:
+            RuntimeError:
+                If the index has no registered state and `spell_index.selected_spell_id` is None.
+            ValueError:
+                If a state must be created and the index id or the selected spell id is empty
+                (`SpellSystemState` refuses an empty id).
+            AttributeError:
+                If the registry has been cleaned: cleanup deletes the lock and the maps, and the lock is read
+                first.
+            Exception:
+                Whatever the attached RiskManager's `on_structural_validity_change` raises when the
+                dependency-change gate changes the state's validity (RuntimeError once that RiskManager is
+                cleaned); the new edges and the gate are stored by then. An index already gated publishes
+                nothing.
+
+        Threading:
+            Runs under the registry lock; each state call takes that state's lock inside it (registry ->
+            state). The RiskManager publication runs inside the registry lock and outside the state lock
+            (registry -> RiskManager).
         """
         index_id = spell_index.id
         new_deps = {d for d in (dependency_ids or []) if d}
 
         with self._lock:
-            if self._states_by_index_id is None or self._states_by_spell_id is None:
-                return
-
             state = self._states_by_index_id.get(index_id)
             if state is None:
                 # Defensive: create on first use if not present
@@ -1018,14 +1062,37 @@ class SpellSystemStates(Cleanable):
         - Ensure a SpellSystemState exists for the spell index.
         - Mark it structurally gated with the provided reason.
 
+        Args:
+            spell_index:
+                The index to gate: its `id` keys the state, and its `selected_spell_id` seeds a state created
+                here.
+            reason:
+                The change reason recorded on the state.
+
         Returns:
             None.
+
+        Raises:
+            RuntimeError:
+                If the index has no registered state and `spell_index.selected_spell_id` is None.
+            ValueError:
+                If a state must be created and the index id or the selected spell id is empty
+                (`SpellSystemState` refuses an empty id).
+            AttributeError:
+                If the registry has been cleaned: cleanup deletes the lock and the maps, and the lock is read
+                first.
+            Exception:
+                Whatever the attached RiskManager's `on_structural_validity_change` raises when the gate
+                changes the state's validity (RuntimeError once that RiskManager is cleaned); the gate is
+                stored by then. An index already gated publishes nothing.
+
+        Threading:
+            Runs under the registry lock; the gate takes the state's lock inside it (registry -> state), and
+            the RiskManager publication runs inside the registry lock and outside the state lock (registry ->
+            RiskManager).
         """
         index_id = spell_index.id
         with self._lock:
-            if self._states_by_index_id is None:
-                return
-
             state = self._states_by_index_id.get(index_id)
             if state is None:
                 current_id = spell_index.selected_spell_id
@@ -1047,7 +1114,9 @@ class SpellSystemStates(Cleanable):
         Args:
             root_index_ids:
                 Spell-index ids that changed *directly* (e.g., newly promoted or
-                structurally altered).
+                structurally altered). Empty ids are skipped. It is iterated twice
+                (the walk, then the root set), so pass a collection: a one-shot
+                iterator would leave the root set empty and mark the roots too.
 
         Behaviour:
         - Walk reverse edges (`direct_dependents`) starting from each root.
@@ -1058,15 +1127,27 @@ class SpellSystemStates(Cleanable):
             * Non-roots: marked as transitively dirty (impacted_by_dependency).
 
         Returns:
-            A set of all impacted spell-index ids, including the roots.
+            A set of all impacted spell-index ids, including the roots. Ids with
+            no registered state are included; they are not walked from or marked.
+
+        Raises:
+            AttributeError:
+                If the registry has been cleaned: cleanup deletes the lock and the maps, and the lock is read
+                first.
+            Exception:
+                Whatever the attached RiskManager's `on_structural_validity_change` raises when marking a
+                non-root changes its validity (RuntimeError once that RiskManager is cleaned). The marking
+                stops there: the indexes marked before it stay marked, the rest are not marked.
+
+        Threading:
+            Runs under the registry lock (`unregister_index` calls it holding that lock, which is reentrant).
+            Each state read or mark takes the state's lock inside it (registry -> state), and the RiskManager
+            publications run inside the registry lock and outside the state lock (registry -> RiskManager).
         """
         impacted: Set[str] = set()
         worklist: List[str] = [index_id for index_id in root_index_ids if index_id]
 
         with self._lock:
-            if self._states_by_index_id is None:
-                return impacted
-
             while worklist:
                 current = worklist.pop()
                 if current in impacted:
@@ -1301,12 +1382,10 @@ class SpellSystemStates(Cleanable):
 
         Returns:
             A list of `SpellSystemState` objects. The list is detached from the
-            underlying ConcurrentDict so callers cannot accidentally keep a
+            underlying registry dict so callers cannot accidentally keep a
             live iterator into internal state.
         """
         with self._lock:
-            if self._states_by_index_id is None:
-                return []
             return list(self._states_by_index_id.values())
 
     @property
@@ -1339,8 +1418,6 @@ class SpellSystemStates(Cleanable):
                 The resolution state if present; otherwise None.
         """
         with self._lock:
-            if self._resolution_by_conduit_id is None:
-                return None
             return self._resolution_by_conduit_id.get(conduit_id)
 
     def get_or_create_conduit_resolution_state(self, conduit_id: str) -> ConduitResolutionState:
@@ -1368,12 +1445,11 @@ class SpellSystemStates(Cleanable):
         Raises:
             ValueError:
                 If conduit_id is empty.
-            RuntimeError:
-                If the registry has been cleaned.
+            AttributeError:
+                If the registry has been cleaned: cleanup deletes the lock and
+                the maps, so the first read of either raises.
         """
         with self._lock:
-            if self._resolution_by_conduit_id is None:
-                raise RuntimeError("SpellSystemStates has been cleaned.")
             state = self._resolution_by_conduit_id.get(conduit_id)
             if state is None:
                 state = ConduitResolutionState(conduit_id)
@@ -1414,8 +1490,9 @@ class SpellSystemStates(Cleanable):
             Optional[SpellSystemState]:
                 The removed SpellSystemState instance, or None if it was not present.
         Raises:
-            ValueError: If spell_index is None.
-            RuntimeError: If the registry has been cleaned.
+            AttributeError: If spell_index is None (its `id` is read first).
+            AttributeError: If the registry has been cleaned: cleanup deletes the lock and the maps, so the
+                first read of either raises.
         """
         index_id = spell_index.id
         removed_state: Optional[SpellSystemState] = None
@@ -1423,19 +1500,14 @@ class SpellSystemStates(Cleanable):
         owner_spellbook_id: Optional[str] = None
         dependencies: Set[str] = set()
         with self._lock:
-            states_by_index_id = self._states_by_index_id
-            states_by_spell_id = self._states_by_spell_id
-            if states_by_index_id is None or states_by_spell_id is None:
-                raise RuntimeError("SpellSystemStates has been cleaned.")
-
-            if index_id in states_by_index_id:
+            if index_id in self._states_by_index_id:
                 self.compute_impact_closure([index_id])
-            removed_state = states_by_index_id.pop(index_id, None)
+            removed_state = self._states_by_index_id.pop(index_id, None)
             if removed_state is None:
                 # Still clear the spell-id index if it points to this spell index.
                 current_spell_id = spell_index.selected_spell_id
-                if current_spell_id and states_by_spell_id.get(current_spell_id) is not None:
-                    states_by_spell_id.pop(current_spell_id, None)
+                if current_spell_id and self._states_by_spell_id.get(current_spell_id) is not None:
+                    self._states_by_spell_id.pop(current_spell_id, None)
                 if current_spell_id:
                     self._publish_late_bind_mark_locked(current_spell_id, None)
                     self._forget_resolution_verdicts_locked(
@@ -1452,21 +1524,19 @@ class SpellSystemStates(Cleanable):
             if current_spell_id:
                 self._publish_late_bind_mark_locked(current_spell_id, None)
 
-            if current_spell_id and states_by_spell_id.get(current_spell_id) is removed_state:
-                states_by_spell_id.pop(current_spell_id, None)
+            if current_spell_id and self._states_by_spell_id.get(current_spell_id) is removed_state:
+                self._states_by_spell_id.pop(current_spell_id, None)
 
-            if self._local_topologies is not None and current_spell_id:
+            if current_spell_id:
                 self._local_topologies.pop(current_spell_id, None)
 
-            if self._index_owner_spellbook_id is not None:
-                owner_spellbook_id = self._index_owner_spellbook_id.pop(index_id, None)
+            owner_spellbook_id = self._index_owner_spellbook_id.pop(index_id, None)
             self._binding_key_by_index.pop(index_id, None)
 
             if owner_spellbook_id is not None:
                 self._remove_index_from_collection_index(owner_spellbook_id, index_id)
                 self._remove_index_from_contract_index(owner_spellbook_id, index_id)
-                if self._collection_frames_by_index is not None:
-                    self._collection_frames_by_index.pop(index_id, None)
+                self._collection_frames_by_index.pop(index_id, None)
 
             dependencies = removed_state.direct_dependencies
 
@@ -1482,17 +1552,14 @@ class SpellSystemStates(Cleanable):
 
             # Detach reverse edges from dependencies that still exist.
             for dep_id in dependencies:
-                dep_state = None
-                dep_state = states_by_spell_id.get(dep_id)
+                dep_state = self._states_by_spell_id.get(dep_id)
                 if dep_state is None:
-                    dep_state = states_by_index_id.get(dep_id)
+                    dep_state = self._states_by_index_id.get(dep_id)
                 if dep_state is not None:
                     dep_state.remove_dependent(index_id)
 
             callback = _get_structural_risk_manager_callback(self._risk_manager)
 
-        if removed_state is None:
-            return None
         if callback is not None:
             callback(
                 index_id,
@@ -1510,21 +1577,35 @@ class SpellSystemStates(Cleanable):
         coherent across both frame-level spell-index state and per-conduit
         resolution state.
 
+        Args:
+            risk_manager:
+                The RiskManager to publish to, or None to detach. States and conduit states created later are
+                given it too, and the registry's own publications go to it: verdict retirements, and the
+                CLEANED validity `unregister_index` reports.
+
+        Contract:
+            - Replays nothing: only publications made after this call reach the new RiskManager.
+
         Raises:
             Exception: Whatever a child's `_set_risk_manager` raises, at once; the children after it keep
                 their previous RiskManager. Until 0.2.8343 a failed attach was swallowed.
+            AttributeError: If the registry has been cleaned: cleanup deletes the lock and the maps, and the
+                lock is read first.
+
+        Threading:
+            Runs under the registry lock. `SpellSystemState._set_risk_manager` and
+            `ConduitResolutionState._set_risk_manager` each only store the reference, under no lock of their
+            own.
 
         Returns:
             None.
         """
         with self._lock:
             self._risk_manager = risk_manager
-            if self._states_by_index_id is not None:
-                for state in self._states_by_index_id.values():
-                    state._set_risk_manager(risk_manager)
-            if self._resolution_by_conduit_id is not None:
-                for resolution_state in self._resolution_by_conduit_id.values():
-                    resolution_state._set_risk_manager(risk_manager)
+            for state in self._states_by_index_id.values():
+                state._set_risk_manager(risk_manager)
+            for resolution_state in self._resolution_by_conduit_id.values():
+                resolution_state._set_risk_manager(risk_manager)
 
     def drop_conduit_resolution_state(self, conduit_id: str) -> None:
         """
@@ -1547,8 +1628,6 @@ class SpellSystemStates(Cleanable):
         if not conduit_id:
             return
         with self._lock:
-            if self._resolution_by_conduit_id is None:
-                return
             state = self._resolution_by_conduit_id.pop(conduit_id, None)
             if state is not None:
                 state.cleanup()
@@ -1624,7 +1703,9 @@ class SpellSystemStates(Cleanable):
         Retire one spell id's verdicts in every live conduit state and report the lineage; caller holds `_lock`.
 
         Contract:
-            - Caller holds `self._lock` and has checked the registry is live.
+            - Caller holds `self._lock` and has already read a registry map under
+              it, so the maps exist: cleanup deletes them under the same lock,
+              and a read of a deleted map raises AttributeError.
             - Visits the live `ConduitResolutionState` objects in registry order
               and calls `forget_spell` on each. A state is cleaned only after
               `drop_conduit_resolution_state` or `cleanup` has popped it from
@@ -1657,8 +1738,6 @@ class SpellSystemStates(Cleanable):
             RuntimeError:
                 If the attached RiskManager has been cleaned.
         """
-        if self._resolution_by_conduit_id is None:
-            return 0
         forgotten = 0
         for resolution_state in self._resolution_by_conduit_id.values():
             if resolution_state.forget_spell(spell_id, change_reason=change_reason):
@@ -1682,8 +1761,6 @@ class SpellSystemStates(Cleanable):
                 Snapshot iterator over registered resolution states.
         """
         with self._lock:
-            if self._resolution_by_conduit_id is None:
-                return iter(())
             return iter(list(self._resolution_by_conduit_id.values()))
 
     def set_conduit_spell_validity(
@@ -1934,12 +2011,6 @@ class SpellSystemStates(Cleanable):
             change_reason = SpellStateChangeReason.dependencies_changed
 
         with self._lock:
-            if (
-                self._states_by_index_id is None
-                or self._collection_dependents_by_spellbook is None
-            ):
-                return impacted
-
             book_index = self._collection_dependents_by_spellbook.get(spellbook_id)
             if not book_index:
                 return impacted
@@ -2006,12 +2077,6 @@ class SpellSystemStates(Cleanable):
             change_reason = SpellStateChangeReason.contract_unvalidated
 
         with self._lock:
-            if (
-                self._states_by_index_id is None
-                or self._contract_dependents_by_spellbook is None
-            ):
-                return impacted
-
             book_index = self._contract_dependents_by_spellbook.get(spellbook_id)
             if not book_index:
                 return impacted
@@ -2069,8 +2134,27 @@ class SpellSystemStates(Cleanable):
             - Does not synthesize an owner spellbook id if the spell index has not
               yet been associated with a spellbook.
 
+        Args:
+            spell_index:
+                The index whose selected version the topology describes: its `selected_spell_id` keys the
+                topology, and its `id` keys the reverse indexes and the owner lookup.
+            topology:
+                The Phase 3 local topology. cleanup() cleans every topology still in the map; one replaced
+                here, or popped by `unregister_index`, is dropped without being cleaned.
+
         Returns:
             None.
+
+        Raises:
+            RuntimeError:
+                If `spell_index.selected_spell_id` is None; nothing is stored.
+            AttributeError:
+                If the registry has been cleaned: cleanup deletes the lock and the maps, and the lock is read
+                first.
+
+        Threading:
+            Runs under the registry lock. It writes only the topology map and the two reverse indexes, so it
+            publishes nothing and calls no RiskManager.
         """
         with self._lock:
             spell_id = spell_index.selected_spell_id
@@ -2079,31 +2163,21 @@ class SpellSystemStates(Cleanable):
                     "spell_index.selected_spell_id is unavailable during topology registration."
                 )
             self._local_topologies[spell_id] = topology
-            if self._index_owner_spellbook_id is None:
-                return
             owner_spellbook_id = self._index_owner_spellbook_id.get(spell_index.id)
             if owner_spellbook_id is None:
                 return
-            if (
-                self._collection_dependents_by_spellbook is not None
-                and self._collection_frames_by_index is not None
-            ):
-                collection_frames = self._extract_collection_frame_keys(topology)
-                self._update_collection_index(
-                    spellbook_id=owner_spellbook_id,
-                    index_id=spell_index.id,
-                    frame_keys=collection_frames,
-                )
-            if (
-                self._contract_dependents_by_spellbook is not None
-                and self._contract_keys_by_index is not None
-            ):
-                contract_keys = self._extract_contract_keys(topology)
-                self._update_contract_index(
-                    spellbook_id=owner_spellbook_id,
-                    index_id=spell_index.id,
-                    contract_keys=contract_keys,
-                )
+            collection_frames = self._extract_collection_frame_keys(topology)
+            self._update_collection_index(
+                spellbook_id=owner_spellbook_id,
+                index_id=spell_index.id,
+                frame_keys=collection_frames,
+            )
+            contract_keys = self._extract_contract_keys(topology)
+            self._update_contract_index(
+                spellbook_id=owner_spellbook_id,
+                index_id=spell_index.id,
+                contract_keys=contract_keys,
+            )
 
     def get_local_topology(
             self,

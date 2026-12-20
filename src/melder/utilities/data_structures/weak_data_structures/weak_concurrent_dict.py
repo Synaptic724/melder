@@ -56,11 +56,20 @@ def _is_string_key_dict(
             ``True`` when keyword updates can be applied without mixing a
             non-string key domain with Python's string-only ``**kwargs``
             channel.
+
+    Raises:
+        AttributeError:
+            If ``candidate`` has been cleaned (its mapping is deleted). The
+            only caller, ``update()`` through ``_update_keyword_pairs``, calls
+            ``check_cleaned()`` first, so it raises RuntimeError before this.
+
+    Threading:
+        Reads ``candidate``'s mapping without taking its lock; the only caller
+        holds that lock.
     """
-    mapping = candidate._dict
-    if mapping is None or not mapping:
+    if not candidate._dict:
         return True
-    for existing_key in mapping.keys():
+    for existing_key in candidate._dict.keys():
         if not isinstance(existing_key, str):
             return False
     return True
@@ -528,9 +537,21 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
                 String-keyed pairs supplied through Python's keyword-argument
                 channel.
 
+        Returns:
+            None.
+
         Raises:
             TypeError:
                 If this weak dict is not currently string-keyed.
+            TypeError:
+                If a value cannot be weak-referenced (raised by `WeakRefNode`). The
+                pairs before it stay applied, and the key's old node, if any, has
+                already been fired and cleaned.
+
+        Threading:
+            The caller, ``update()``, holds the instance lock. With `auto_prune`
+            on, an old node's collect callback re-enters that lock on this thread
+            and removes the key's entry before the new node is stored.
         """
         if not kwargs:
             return
@@ -538,18 +559,14 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             raise TypeError(
                 "WeakConcurrentDict.update() keyword arguments require a string-keyed dictionary."
             )
-        string_key_mapping = self._dict
-        if string_key_mapping is None:
-            string_key_mapping = {}
-            self._dict = string_key_mapping
         for kw_key, value in kwargs.items():
-            old = string_key_mapping.get(kw_key)
+            old = self._dict.get(kw_key)
             if old is not None:
                 try:
                     old.fire_callbacks()
                 finally:
                     old.cleanup()
-            string_key_mapping[kw_key] = self._make_node(value)
+            self._dict[kw_key] = self._make_node(value)
 
     # -------------------------------------------------------------------------
     # Alt constructors
@@ -626,18 +643,48 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         IMPORTANT:
             This runs on the **GC/finalizer path**, not on a normal app thread.
             If you enable `auto_prune`, you accept that this method may acquire
-            the lock in that context. Exceptions are swallowed.
+            the lock in that context. It also runs synchronously on the calling
+            thread, under this dict's lock, whenever one of this dict's
+            methods calls `node.fire_callbacks()` on a node it removes.
+            One error is handled here: a collection racing cleanup, where
+            cleanup on another thread deleted the lock after the `_cleaned`
+            check passed, makes the lock read raise AttributeError, and the
+            callback returns. Any other error propagates to the caller -
+            `WeakRefNode._weakref_callback` on the GC path,
+            `WeakRefNode.fire_callbacks` on a removal path - and both swallow
+            every `Exception` a parent callback raises, so it reaches neither
+            this dict's caller nor Python's weakref error reporting.
+
+        Args:
+            node:
+                The node whose referent was collected, or that a removal path fires.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: Any error other than the race above, raised to the calling `WeakRefNode`, which
+                swallows it; none reaches this dict's caller.
+
+        Threading:
+            Takes the instance lock (reentrant, so a removal path already holding it re-enters). The lock
+            object is read once and released through that same reference: cleanup deletes `self._lock`
+            right after its own locked block releases the lock, so a second read of the attribute could
+            fail while this callback holds the lock, and the lock would never be released.
         """
         if self._cleaned or not self._auto_prune:
             return
 
         try:
-            self._lock.acquire()
-        except Exception:
+            lock = self._lock
+        except AttributeError:
+            # A collection racing cleanup: cleanup deleted the lock after the `_cleaned` check above passed.
             return
 
+        # Released through this reference, not `self._lock`, which cleanup may delete while the lock is held here.
+        lock.acquire()
         try:
-            if self._cleaned or self._dict is None:
+            if self._cleaned:
                 return
 
             target_key: Optional[_K] = None
@@ -653,10 +700,7 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
                 finally:
                     self._dict.pop(target_key, None)
         finally:
-            try:
-                self._lock.release()
-            except Exception:
-                pass
+            lock.release()
 
     # -------------------------------------------------------------------------
     # Cleanup
@@ -671,11 +715,27 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
           * All remaining nodes:
               - Have their callbacks fired via `node.fire_callbacks()`.
               - Are then `cleanup()`-ed.
-          * The internal dict is cleared and set to None.
-          * The lock is released and nulled.
-          * If using AgenticRLock, its `cleanup()` is invoked best-effort.
+          * The internal dict is cleared and deleted.
+          * The lock is released when the locked teardown ends, then deleted last.
+          * The lock is a plain `threading.RLock`, so no lock `cleanup()` runs.
 
         This method is **idempotent** and thread-safe.
+
+        Its teardown loop walks the live map, unlike `clear()` and `batch_update()`, and that is safe: the
+        collect callback each `fire_callbacks()` runs is this dict's `_on_node_collected`, which returns at
+        once because `_cleaned` is set before the loop, so no entry is removed while the loop walks.
+
+        Raises:
+            AttributeError:
+                If this call overlaps another cleanup() on another thread and reads the lock after that
+                call deleted it; cleaning one dict from two threads at once is the caller's mistake, as
+                `Cleanable` documents. A call that starts after cleanup finished returns at once, and one
+                already waiting on the lock returns once it gets it. Each node's `fire_callbacks()` swallows
+                its callbacks' errors, so nothing else propagates.
+
+        Threading:
+            Checks `_cleaned`, takes the instance lock and checks again; the whole teardown runs under the
+            lock, which is deleted after it is released.
 
         Returns:
             None.
@@ -688,15 +748,14 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
 
             self._cleaned = True
 
-            if self._dict is not None:
-                for node in self._dict.values():
-                    try:
-                        node.fire_callbacks()
-                    finally:
-                        node.cleanup()
-                self._dict.clear()
+            for node in self._dict.values():
+                try:
+                    node.fire_callbacks()
+                finally:
+                    node.cleanup()
+            self._dict.clear()
 
-                del self._dict
+            del self._dict
         del self._lock
 
     # -------------------------------------------------------------------------
@@ -848,25 +907,29 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
 
         Returns:
             list[tuple[_K, WeakRefNode[_V]]]: Snapshot of (key, node) pairs.
+
+        Raises:
+            AttributeError:
+                If the dict has been cleaned (its mapping and lock are deleted). Every caller calls
+                `check_cleaned()` first, so it raises RuntimeError before this.
+
+        Threading:
+            Frozen without `auto_prune`: copies the map without the lock; nothing resizes it meanwhile, since
+            frozen forbids mutation and the collect callback prunes nothing without `auto_prune`. Otherwise
+            prunes (with `auto_prune`) and copies under the instance lock.
         """
         if self._freeze:
-            mapping = self._dict
-            if mapping is None:
-                return []
-
             if self._auto_prune:
                 with self._lock:
                     self._prune_dead_locked()
-                    mapping = self._dict
-                    return list(mapping.items()) if mapping is not None else []
-            return list(mapping.items())
+                    return list(self._dict.items())
+            return list(self._dict.items())
 
         # Non-frozen path: use the lock.
         with self._lock:
             if self._auto_prune:
                 self._prune_dead_locked()
-            mapping = self._dict
-            return list(mapping.items()) if mapping is not None else []
+            return list(self._dict.items())
 
     # -------------------------------------------------------------------------
     # Core CRUD operations
@@ -891,15 +954,13 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         self.check_cleaned()
 
         if self._freeze:
-            if self._dict is None:
-                raise KeyError(key)
             node = self._dict[key]
             return node.deref(strict=True)
 
         with self._lock:
             if self._auto_prune:
                 self._prune_dead_locked()
-            if self._dict is None or key not in self._dict:
+            if key not in self._dict:
                 raise KeyError(key)
             node = self._dict[key]
             return node.deref(strict=True)
@@ -923,8 +984,6 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         self._ensure_mutable()
 
         with self._lock:
-            if self._dict is None:
-                self._dict = {}
             old = self._dict.get(key)
             if old is not None:
                 try:
@@ -951,7 +1010,7 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         self._ensure_mutable()
 
         with self._lock:
-            if self._dict is None or key not in self._dict:
+            if key not in self._dict:
                 raise KeyError(key)
             node = self._dict.pop(key)
             try:
@@ -970,14 +1029,22 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         Returns:
             bool:
                 True if the key exists and its value is live, False otherwise.
+
+        Raises:
+            RuntimeError:
+                If the dict has been cleaned (`check_cleaned`).
+
+        Threading:
+            Frozen: reads without the lock. A collection on another thread can prune the key between the
+            membership test and the lookup when `auto_prune` is on, so a missing node reads as False.
+            Otherwise: under the instance lock, after a prune when `auto_prune` is on.
         """
         self.check_cleaned()
 
         if self._freeze:
-            mapping = self._dict
-            if mapping is None or not self._has_mapping_key(key, mapping):
+            if not self._has_mapping_key(key, self._dict):
                 return False
-            node = mapping.get(key)
+            node = self._dict.get(key)
             if node is None:
                 return False
             return not node.dead
@@ -985,10 +1052,9 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         with self._lock:
             if self._auto_prune:
                 self._prune_dead_locked()
-            mapping = self._dict
-            if mapping is None or not self._has_mapping_key(key, mapping):
+            if not self._has_mapping_key(key, self._dict):
                 return False
-            node = mapping.get(key)
+            node = self._dict.get(key)
             return node is not None and not node.dead
 
     def clear(self) -> None:
@@ -999,9 +1065,22 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
           * Have their callbacks fired.
           * Are then cleaned and discarded.
 
+        Contract:
+            - Walks a copy of the nodes. With `auto_prune` on, each node's `fire_callbacks()` runs this
+              dict's own collect callback (`_on_node_collected`), which removes the node's entry while the
+              walk is under way; a walk over the live map raised "dictionary changed size during
+              iteration" (GitHub #209).
+            - The dict is empty when it returns.
+
         Raises:
             TypeError:
                 If the dict is frozen.
+            RuntimeError:
+                If the dict has been cleaned (`check_cleaned`).
+
+        Threading:
+            Runs under the instance lock. The collect callback a node fires re-enters that lock on this
+            thread (it is reentrant) before it removes the entry.
 
         Returns:
             None.
@@ -1009,9 +1088,8 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         self.check_cleaned()
         self._ensure_mutable()
         with self._lock:
-            if self._dict is None:
-                return
-            for node in self._dict.values():
+            # A copy: a node's collect callback removes its entry from this dict, on this thread, mid-walk.
+            for node in list(self._dict.values()):
                 try:
                     node.fire_callbacks()
                 finally:
@@ -1035,8 +1113,6 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         self.check_cleaned()
 
         if self._freeze:
-            if self._dict is None:
-                return default
             node = self._dict.get(key)
             if node is None or node.dead:
                 return default
@@ -1048,8 +1124,6 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         with self._lock:
             if self._auto_prune:
                 self._prune_dead_locked()
-            if self._dict is None:
-                return default
             node = self._dict.get(key)
             if node is None or node.dead:
                 return default
@@ -1090,7 +1164,7 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         with self._lock:
             if self._auto_prune:
                 self._prune_dead_locked()
-            if self._dict is None or key not in self._dict:
+            if key not in self._dict:
                 if default is not None:
                     return default
                 raise KeyError(key)
@@ -1127,7 +1201,7 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         with self._lock:
             if self._auto_prune:
                 self._prune_dead_locked()
-            if self._dict is None or not self._dict:
+            if not self._dict:
                 raise KeyError("popitem(): dictionary is empty")
 
             key, node = self._dict.popitem()
@@ -1171,8 +1245,6 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             )
 
         with self._lock:
-            if self._dict is None:
-                self._dict = {}
             node = self._dict.get(key)
             if node is not None and not node.dead:
                 try:
@@ -1225,9 +1297,6 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             other = {}
 
         with self._lock:
-            if self._dict is None:
-                self._dict = {}
-
             for k, v in self._iter_initial_pairs(other):
                 old = self._dict.get(k)
                 if old is not None:
@@ -1250,23 +1319,27 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         Returns:
             int: The number of entries (live + any remaining dead if not
             pruned).
+
+        Raises:
+            RuntimeError:
+                If the dict has been cleaned (`check_cleaned`).
+
+        Threading:
+            Frozen without `auto_prune`: one read of the map's size, without the lock. Frozen with
+            `auto_prune`: counts `_snapshot_items()`, which prunes and copies under the instance lock.
+            Otherwise: under the instance lock, after a prune when `auto_prune` is on.
         """
         self.check_cleaned()
 
         if self._freeze:
-            mapping = self._dict
-            if mapping is None:
-                return 0
             if self._auto_prune:
                 # Delegate to snapshot helper for deterministic pruning.
                 return len(self._snapshot_items())
-            return len(mapping)
+            return len(self._dict)
 
         with self._lock:
             if self._auto_prune:
                 self._prune_dead_locked()
-            if self._dict is None:
-                return 0
             return len(self._dict)
 
     def __bool__(self) -> bool:
@@ -1471,12 +1544,33 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
                 Signature:
                     ``func(values: dict[_K, _V]) -> None``
 
+        Contract:
+            - Until `func` returns, the only change is the prune of dead entries that materializing the
+              snapshot runs when `auto_prune` is on; an error from materializing or from `func` leaves the
+              live entries as they were.
+            - Then tears the old nodes down, walking a copy of them. With `auto_prune` on, each node's
+              `fire_callbacks()` runs this dict's own collect callback (`_on_node_collected`), which removes
+              the node's entry while the walk is under way; a walk over the live map raised "dictionary
+              changed size during iteration" (GitHub #209).
+            - Then rebuilds every entry from the mutated snapshot, each value in a new node.
+
         Raises:
             TypeError:
                 If the dict is frozen.
             DeadReferenceError:
                 If a dead node is encountered while materializing current
                 items before the batch update.
+            RuntimeError:
+                If the dict has been cleaned (`check_cleaned`).
+            TypeError:
+                If a value `func` leaves in the snapshot cannot be weak-referenced (raised by `WeakRefNode`).
+                The old entries are torn down by then, so the dict keeps only the entries rebuilt before it.
+            Exception:
+                Whatever `func` raises, with the live entries unchanged.
+
+        Threading:
+            One acquisition of the instance lock covers the whole call: `func` runs under it, and the collect
+            callbacks the teardown fires re-enter it on this thread (it is reentrant).
 
         Returns:
             None.
@@ -1492,16 +1586,14 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
             # Let caller mutate this strong snapshot.
             func(strong)
 
-            # Tear down old nodes.
-            if self._dict is not None:
-                for node in self._dict.values():
-                    try:
-                        node.fire_callbacks()
-                    finally:
-                        node.cleanup()
-                self._dict.clear()
-            else:
-                self._dict = {}
+            # Tear down old nodes. A copy: a node's collect callback removes its entry from this dict, on this
+            # thread, mid-walk.
+            for node in list(self._dict.values()):
+                try:
+                    node.fire_callbacks()
+                finally:
+                    node.cleanup()
+            self._dict.clear()
 
             # Rebuild from mutated values.
             for k, v in strong.items():

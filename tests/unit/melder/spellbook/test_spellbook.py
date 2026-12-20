@@ -1959,49 +1959,75 @@ def test_spellbook_initializes_frame_owned_configuration_defaults() -> None:
     assert frame_configuration.rift_enabled is False
 
 
-def test_risk_manager_bridge_helpers_cover_success_none_and_error_paths(monkeypatch) -> None:
+def test_risk_manager_helpers_reach_the_frames_manager_and_let_its_errors_through(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """
     Purpose:
-        Validate Spellbook risk-manager bridge helpers across success, no-op,
-        and swallowed-error paths.
+        Validate the Spellbook's RiskManager bridge helpers: they reach the frame's RiskManager through
+        `_get_required_devops_manager` and let whatever it raises through (0.2.8344, GitHub #209). Until then
+        `_get_risk_manager` returned None on any lookup error and each helper logged a RiskManager failure and went
+        on, so this test pinned the swallowing.
     Contract:
-        - _get_risk_manager returns the live per-frame manager when DevOps exists.
+        - Each helper calls its verb on the frame's RiskManager with the arguments it was given.
         - _set_spellbook_validation_required coerces truthy/falsy inputs to bool.
-        - register/unregister bridge helpers ignore missing inputs.
-        - register/unregister bridge helpers swallow manager exceptions.
+        - A RiskManager error raises out of each helper unchanged.
+        - A failed frame lookup raises out of a helper too: there is no None path.
     Returns:
         None.
     Raises:
-        AssertionError: If helper routing or no-op behavior is incorrect.
+        AssertionError: If helper routing or error propagation is incorrect.
     """
     sb = Spellbook()
     sb._logger = DummySafeLogger()
 
-    calls = []
+    calls: List[Tuple[Any, ...]] = []
 
     class _RiskManager:
-        def register_conduit(self, conduit_id, spellbook):
+        """Records each RiskManager verb the helpers call."""
+
+        def register_conduit(self, conduit_id: str, spellbook: Spellbook) -> None:
+            """Record a conduit registration."""
             calls.append(("register_conduit", conduit_id, spellbook))
 
-        def unregister_conduit(self, conduit_id):
+        def unregister_conduit(self, conduit_id: str) -> None:
+            """Record a conduit unregistration."""
             calls.append(("unregister_conduit", conduit_id))
 
-        def register_spell(self, conduit_id, spell):
+        def register_spell(self, conduit_id: str, spell: Any) -> None:
+            """Record a spell registration."""
             calls.append(("register_spell", conduit_id, spell))
 
-        def unregister_spell(self, conduit_id, spell):
+        def unregister_spell(self, conduit_id: str, spell: Any) -> None:
+            """Record a spell unregistration."""
             calls.append(("unregister_spell", conduit_id, spell))
 
-    risk_manager = _RiskManager()
-    monkeypatch.setattr(
-        spellbook_module.Spellbook,
-        "_aether",
-        types.SimpleNamespace(
-            _get_devops_manager=lambda frame: types.SimpleNamespace(risk_manager=risk_manager),
-        ),
-    )
+    class _FailingRiskManager:
+        """Raises from every verb, as a RiskManager with a defect would."""
 
-    assert sb._get_risk_manager() is risk_manager
+        def register_conduit(self, conduit_id: str, spellbook: Spellbook) -> None:
+            """Fail the conduit registration."""
+            raise RuntimeError("register boom")
+
+        def unregister_conduit(self, conduit_id: str) -> None:
+            """Fail the conduit unregistration."""
+            raise RuntimeError("unregister boom")
+
+        def register_spell(self, conduit_id: str, spell: Any) -> None:
+            """Fail the spell registration."""
+            raise RuntimeError("spell register boom")
+
+        def unregister_spell(self, conduit_id: str, spell: Any) -> None:
+            """Fail the spell unregistration."""
+            raise RuntimeError("spell unregister boom")
+
+    def _frame_with(risk_manager: object) -> types.SimpleNamespace:
+        """Return an Aether stand-in whose every frame's DevOps holds `risk_manager`."""
+        return types.SimpleNamespace(
+            _get_devops_manager=lambda frame: types.SimpleNamespace(risk_manager=risk_manager),
+        )
+
+    monkeypatch.setattr(spellbook_module.Spellbook, "_aether", _frame_with(_RiskManager()))
 
     sb._set_spellbook_validation_required("yes")
     assert sb._spellbook_validation_required is True
@@ -2010,12 +2036,6 @@ def test_risk_manager_bridge_helpers_cover_success_none_and_error_paths(monkeypa
 
     spell = DummySpell(spell_id="sid-risk")
     conduit = types.SimpleNamespace(_id="conduit-risk")
-
-    sb._register_conduit_with_risk_manager(None)
-    sb._unregister_conduit_from_risk_manager("")
-    sb._register_spell_with_risk_manager("", spell)
-    sb._unregister_spell_with_risk_manager("conduit-risk", None)
-    assert calls == []
 
     sb._register_conduit_with_risk_manager(conduit)
     sb._unregister_conduit_from_risk_manager("conduit-risk")
@@ -2029,35 +2049,26 @@ def test_risk_manager_bridge_helpers_cover_success_none_and_error_paths(monkeypa
         ("unregister_spell", "conduit-risk", spell),
     ]
 
-    monkeypatch.setattr(
-        sb,
-        "_get_risk_manager",
-        lambda: types.SimpleNamespace(
-            register_conduit=lambda conduit_id, spellbook: (_ for _ in ()).throw(RuntimeError("register boom")),
-            unregister_conduit=lambda conduit_id: (_ for _ in ()).throw(RuntimeError("unregister boom")),
-            register_spell=lambda conduit_id, live_spell: (_ for _ in ()).throw(RuntimeError("spell register boom")),
-            unregister_spell=lambda conduit_id, live_spell: (_ for _ in ()).throw(RuntimeError("spell unregister boom")),
-        ),
-    )
+    monkeypatch.setattr(spellbook_module.Spellbook, "_aether", _frame_with(_FailingRiskManager()))
 
-    sb._register_conduit_with_risk_manager(conduit)
-    sb._unregister_conduit_from_risk_manager("conduit-risk")
-    sb._register_spell_with_risk_manager("conduit-risk", spell)
-    sb._unregister_spell_with_risk_manager("conduit-risk", spell)
+    with pytest.raises(RuntimeError, match="^register boom$"):
+        sb._register_conduit_with_risk_manager(conduit)
+    with pytest.raises(RuntimeError, match="^unregister boom$"):
+        sb._unregister_conduit_from_risk_manager("conduit-risk")
+    with pytest.raises(RuntimeError, match="^spell register boom$"):
+        sb._register_spell_with_risk_manager("conduit-risk", spell)
+    with pytest.raises(RuntimeError, match="^spell unregister boom$"):
+        sb._unregister_spell_with_risk_manager("conduit-risk", spell)
+
+    def _no_frame(frame: str) -> None:
+        """Fail the frame lookup, as a missing frame does."""
+        raise ValueError(f"Aetheric frame '{frame}' does not exist.")
 
     monkeypatch.setattr(
-        spellbook_module.Spellbook,
-        "_aether",
-        types.SimpleNamespace(
-            _get_devops_manager=lambda frame: (_ for _ in ()).throw(RuntimeError("no devops")),
-        ),
+        spellbook_module.Spellbook, "_aether", types.SimpleNamespace(_get_devops_manager=_no_frame),
     )
-    monkeypatch.setattr(
-        sb,
-        "_get_risk_manager",
-        spellbook_module.Spellbook._get_risk_manager.__get__(sb, Spellbook),
-    )
-    assert sb._get_risk_manager() is None
+    with pytest.raises(ValueError, match="does not exist"):
+        sb._register_spell_with_risk_manager("conduit-risk", spell)
 
 
 def test_only_construction_and_the_setter_assign_the_books_validation_flag() -> None:
@@ -5492,6 +5503,9 @@ def test_conjure_hooks_fire_in_order(monkeypatch):
     sb._logger = DummySafeLogger()
     spell = DummySpell()
     sb._spells = {DummySpellIndex(): spell}
+    # The frame's RiskManager cannot seed a bucket from dummy spells, and since 0.2.8344 its failure reaches
+    # conjure instead of a log line (GitHub #209); this test covers conjure's own steps.
+    monkeypatch.setattr(sb, "_register_conduit_with_risk_manager", lambda conduit: None)
     # Minimal conduit that satisfies conjure expectations
     class DummyConduitObj:
         """
@@ -5652,6 +5666,9 @@ def test_conjure_sets_conduit_and_marks_conjured(monkeypatch):
     sb = Spellbook(configuration=DummyConfig())
     sb._logger = DummySafeLogger()
     sb._spells = {DummySpellIndex(): DummySpell()}
+    # The frame's RiskManager cannot seed a bucket from dummy spells, and since 0.2.8344 its failure reaches
+    # conjure instead of a log line (GitHub #209); this test covers conjure's own steps.
+    monkeypatch.setattr(sb, "_register_conduit_with_risk_manager", lambda conduit: None)
 
     class NoopScheduler(DummyPhaseScheduler):
         """
@@ -5741,6 +5758,9 @@ def test_conjure_twice_raises(monkeypatch):
     sb = Spellbook(configuration=DummyConfig())
     sb._logger = DummySafeLogger()
     sb._spells = {DummySpellIndex(): DummySpell()}
+    # The frame's RiskManager cannot seed a bucket from dummy spells, and since 0.2.8344 its failure reaches
+    # conjure instead of a log line (GitHub #209); this test covers conjure's own steps.
+    monkeypatch.setattr(sb, "_register_conduit_with_risk_manager", lambda conduit: None)
 
     class NoopScheduler(DummyPhaseScheduler):
         """

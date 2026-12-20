@@ -2,7 +2,7 @@ import gc
 import threading
 import time
 from copy import deepcopy
-from typing import List
+from typing import Dict, List
 from unittest.mock import MagicMock
 
 import pytest
@@ -577,6 +577,47 @@ def test_prune_survives_an_entry_removed_while_it_iterates() -> None:
     d.prune()
 
     assert len(d) == 0
+
+
+def test_clear_with_auto_prune_survives_its_own_collect_callbacks() -> None:
+    """
+    clear() on an auto-pruning dict holding live values empties it instead of raising "dictionary changed size during
+    iteration" (GitHub #209). Each node's fire_callbacks() runs this dict's own collect callback, `_on_node_collected`,
+    which removes the node's entry while clear() walks the map.
+    """
+    keep: List[Dummy] = []
+    d: WeakConcurrentDict[str, Dummy] = WeakConcurrentDict(
+        {"a": _new_dummy(1, keep), "b": _new_dummy(2, keep)},
+        auto_prune=True,
+    )
+
+    d.clear()
+
+    assert len(d) == 0
+
+
+def test_batch_update_with_auto_prune_survives_its_own_collect_callbacks() -> None:
+    """
+    batch_update() on an auto-pruning dict holding live values applies the batch instead of raising "dictionary
+    changed size during iteration" while it tears the old nodes down (GitHub #209): each old node's fire_callbacks()
+    runs this dict's own collect callback, `_on_node_collected`, which removes the node's entry mid-walk.
+    """
+    keep: List[Dummy] = []
+    d: WeakConcurrentDict[str, Dummy] = WeakConcurrentDict(
+        {"a": _new_dummy(1, keep), "b": _new_dummy(2, keep)},
+        auto_prune=True,
+    )
+    new_a = _new_dummy(10, keep)
+    new_b = _new_dummy(20, keep)
+
+    def replace_values(values: Dict[str, Dummy]) -> None:
+        """Swap both live values for new ones, so the batch's result differs from what the dict held."""
+        values["a"] = new_a
+        values["b"] = new_b
+
+    d.batch_update(replace_values)
+
+    assert d.to_dict() == {"a": new_a, "b": new_b}
 
 
 def test_concurrent_copy_and_to_dict_snapshot_safety():

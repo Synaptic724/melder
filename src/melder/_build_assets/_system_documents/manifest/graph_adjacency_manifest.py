@@ -13,7 +13,7 @@ Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
-BUILT_FOR_VERSION = "0.2.8343"
+BUILT_FOR_VERSION = "0.2.8344"
 NODE_COUNT = 1256
 EDGE_COUNT = 1473
 WHY_COUNT = 1006
@@ -1210,10 +1210,10 @@ NODES = {
     'melder.utilities.custom_exceptions.unresolved_input_error': ('src/melder/utilities/custom_exceptions/unresolved_input_error.py', 'unresolved_input_error', 'module', 1, False),
     'melder.utilities.custom_exceptions.unresolved_input_error.UnresolvedInputError': ('src/melder/utilities/custom_exceptions/unresolved_input_error.py', 'UnresolvedInputError', 'class', 19, False),
     'melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py', 'weak_concurrent_dict', 'module', 1, False),
-    'melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict.WeakConcurrentDict': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py', 'WeakConcurrentDict', 'class', 273, False),
-    'melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict._WeakDictItemsView': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py', '_WeakDictItemsView', 'class', 141, False),
-    'melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict._WeakDictKeysView': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py', '_WeakDictKeysView', 'class', 69, False),
-    'melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict._WeakDictValuesView': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py', '_WeakDictValuesView', 'class', 220, False),
+    'melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict.WeakConcurrentDict': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py', 'WeakConcurrentDict', 'class', 282, False),
+    'melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict._WeakDictItemsView': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py', '_WeakDictItemsView', 'class', 150, False),
+    'melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict._WeakDictKeysView': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py', '_WeakDictKeysView', 'class', 78, False),
+    'melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict._WeakDictValuesView': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py', '_WeakDictValuesView', 'class', 229, False),
     'melder.utilities.data_structures.weak_data_structures.weak_concurrent_list': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py', 'weak_concurrent_list', 'module', 1, False),
     'melder.utilities.data_structures.weak_data_structures.weak_concurrent_list.WeakConcurrentList': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py', 'WeakConcurrentList', 'class', 19, False),
     'melder.utilities.data_structures.weak_data_structures.weak_concurrent_set': ('src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py', 'weak_concurrent_set', 'module', 1, False),

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py",
- "source_sha256": "bb3250aa6451529d320f8e006ec0d78ea5b9c24230e38ef7a259711273c29a3b",
+ "source_sha256": "4a5710bca298f880ffe39e6bb88e8c66ec27d04515327b98b1f16227eb8e8285",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict": {
@@ -27,7 +27,7 @@
    "label": "_WeakDictKeysView",
    "kind": "class",
    "file": "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py",
-   "lineno": 69,
+   "lineno": 78,
    "bases": [
     "Collection"
    ],
@@ -54,7 +54,7 @@
    "label": "_WeakDictItemsView",
    "kind": "class",
    "file": "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py",
-   "lineno": 141,
+   "lineno": 150,
    "bases": [
     "Collection"
    ],
@@ -81,7 +81,7 @@
    "label": "_WeakDictValuesView",
    "kind": "class",
    "file": "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py",
-   "lineno": 220,
+   "lineno": 229,
    "bases": [
     "Collection"
    ],
@@ -108,7 +108,7 @@
    "label": "WeakConcurrentDict",
    "kind": "class",
    "file": "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py",
-   "lineno": 273,
+   "lineno": 282,
    "bases": [
     "Cleanable"
    ],
@@ -146,17 +146,17 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "8d09313ff706b69be89d11e5cba2cfb4a107ca10488bd7fc2551b2dc7b12278f",
+   "span_sha256": "f1317788bfd4f3c123cdb4b0ea9d97725417e3c46835545d643f810627847b1c",
    "role": "Concurrent weak-value dictionary: keys held strongly, values weakly.",
    "responsibilities": [
     "stores values weakly behind WeakRefNode wrappers under strong keys in a thread-safe dictionary-like container, pruning collected entries when auto_prune is enabled",
-    "prunes over a copy of its entries, so an entry removed mid-prune - by a node's cleanup or a weakref callback on the pruning thread - cannot raise (0.2.8343)"
+    "prunes, clears and batch-updates over a copy of its entries, so an entry removed mid-walk - by a node's cleanup or by the dict's own collect callback on the same thread - cannot raise (the prune 0.2.8343, clear and batch_update 0.2.8344); its collect callback releases its lock through the one reference it took, so a collection racing cleanup leaves no lock held (0.2.8344)"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "8d09313ff706b69be89d11e5cba2cfb4a107ca10488bd7fc2551b2dc7b12278f"
+   "semantics_authored_against": "f1317788bfd4f3c123cdb4b0ea9d97725417e3c46835545d643f810627847b1c"
   }
  },
  "edges_out": [

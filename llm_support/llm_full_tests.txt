@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: e2d9c5b0401551afb7287252ce9eb5b80ee219b1ac602d43817339c0e64c3e71
-FILE COUNT: 1268
+SOURCE FINGERPRINT: cb046e852353f62c690cae55709f595ac6f637dfe6128328009a55ce005f3854
+FILE COUNT: 1269
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -38132,7 +38132,7 @@ END FILE: tests/component/melder/aether/dev_ops/spell_system_states/test_spell_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/dev_ops/spell_system_states/test_validation_flag_reasons_component.py
-CONTENT SHA256: ac1e11ebd8e908f38d28c2c6bcb7a8c366c90b727966f5ffb99923475d437d7f
+CONTENT SHA256: 417907c807be382d24e7d752f237ccdb6a7cf0c5845b3e393fd18bc83b8cce98
 SOURCE ENCODING: utf-8
 ================================================================================
 """Component coverage: the Book's validation flag follows the RiskManager's reasons (#372, 0.2.8335).
@@ -38233,7 +38233,7 @@ def _notched_root(frame: str) -> Tuple[Spellbook, Conduit, str, str]:
 def test_component_a_notched_versions_direct_meld_publishes_its_root_level_verdict_and_settles_the_lineage() -> None:
     """The notch raises the flag; the version's direct meld lowers it and announces the lineage `validated`."""
     book, root, lineage_id, v2_id = _notched_root("reasons-notch-meld")
-    risk_manager: RiskManager = book._get_risk_manager()
+    risk_manager: RiskManager = book._get_required_devops_manager().risk_manager
     heard = _Heard()
     risk_manager.add_lineage_settled_listener(heard)
     try:
@@ -38256,7 +38256,7 @@ def test_component_a_notched_versions_direct_meld_publishes_its_root_level_verdi
 def test_component_a_gated_root_level_verdict_keeps_the_flag_up_after_a_spell_level_valid() -> None:
     """Case c: after a notch, a spell-level `valid` for the version leaves its gated root-level verdict open."""
     book, root, lineage_id, v2_id = _notched_root("reasons-case-c")
-    risk_manager: RiskManager = book._get_risk_manager()
+    risk_manager: RiskManager = book._get_required_devops_manager().risk_manager
     states = book._spell_system_states
     try:
         root.notch_spell(spell_index=book.find_spell_by_spell_id(v2_id).spell_index,
@@ -75955,6 +75955,115 @@ def test_cleaned_spell_does_not_expose_live_capability(book: Spellbook) -> None:
         _ = spell.resolvable
 ================================================================================
 END FILE: tests/component/melder/spellbook/test_spellbook_component_resolvable_registration.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_risk_manager_errors_surface.py
+CONTENT SHA256: a46ea50c38b18b8f2eb7c39883a71e6ed6308967db388a2b62be992aaed5ae30
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a RiskManager error during a late bind reaches the bind's caller (0.2.8344, GitHub #209, patch
+risk_manager_lookup_and_dead_guards_2026_12_20).
+
+Until 0.2.8344 the Book's RiskManager helpers logged a RiskManager failure at ERROR and went on, behind a lookup
+(`Spellbook._get_risk_manager`) that returned None on any error. They now read the frame's RiskManager through
+`_get_required_devops_manager` and let its errors through. A late bind registers its spell with the RiskManager after
+the spell is published, so a failure there raises out of the bind with the spell bound - as after any failure past the
+publish - and the bind window ends as an aborted window does.
+
+The world is one dynamic frame with caching off; the failure is the RiskManager's own `register_spell` raising for one
+spell, patched on the class for this test only.
+"""
+from typing import Iterator
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.bind.bind import Bind
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spell import Spell
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.nexus.nexus import Nexus
+
+
+class Seed:
+    """Bound before conjure, so the Book has something to conjure."""
+
+
+class Alpha:
+    """The late bind whose RiskManager registration fails."""
+
+
+def _reset_world() -> None:
+    """Fresh utility, Nexus and Aether singletons, rebound on Spellbook and Conduit."""
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_world() -> Iterator[None]:
+    """Isolate each test behind fresh singletons."""
+    _reset_world()
+    yield
+    _reset_world()
+
+
+def test_a_late_binds_risk_manager_registration_error_reaches_its_caller_with_the_spell_bound(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Regression (0.2.8344): the frame's RiskManager fails to register a late-bound spell, and the bind raises that error.
+
+    Contract:
+        - `book.bind(Alpha)` after conjure raises the RiskManager's RuntimeError unchanged; until 0.2.8344 the Book
+          logged it and the bind returned Alpha's spell id.
+        - Alpha stays registered: the failure comes after its publish, and nothing a bind registered is undone.
+        - The bind window ended: no record of it is left.
+    """
+    frame = "risk_manager_errors_surface"
+    book = Spellbook(aetheric_frame=frame, configuration=SpellbookConfiguration(frame).with_defaults())
+    book.configure_aether_frame(
+        system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+    )
+    book.bind(spell=Seed, existence=Existence.many)
+    root = book.conjure(dynamic=True, name=f"{frame}-root")
+    alpha_id = Bind.spell_id_inspector(Alpha)
+    original_register_spell = RiskManager.register_spell
+
+    def failing_register_spell(self: RiskManager, conduit_id: str, spell: Spell) -> None:
+        """
+        Fail Alpha's registration and register every other spell as the RiskManager does.
+
+        Args:
+            conduit_id: The conduit whose bucket the spell joins.
+            spell: The spell to register.
+
+        Raises:
+            RuntimeError: For Alpha.
+        """
+        if spell.spell_id == alpha_id:
+            raise RuntimeError("the RiskManager could not register Alpha")
+        original_register_spell(self, conduit_id, spell)
+
+    monkeypatch.setattr(RiskManager, "register_spell", failing_register_spell)
+
+    with pytest.raises(RuntimeError, match="^the RiskManager could not register Alpha$"):
+        book.bind(spell=Alpha, existence=Existence.many)
+
+    assert book.find_spell_by_spell_id(alpha_id) is not None
+    assert book._bind_windows == {}
+    monkeypatch.undo()
+    root.cleanup()
+================================================================================
+END FILE: tests/component/melder/spellbook/test_spellbook_component_risk_manager_errors_surface.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_signature_release_on_removal.py
@@ -396379,7 +396488,7 @@ END FILE: tests/unit/melder/spellbook/test_spellbinder_managed_options.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spellbook.py
-CONTENT SHA256: 41ad2e9868b73a504269e9a0544b7f78e96e3ccca1725d3cc9ce2521cbba0052
+CONTENT SHA256: f9486baa668d002599a36595c5574d4a60f0c0e113d13e69649a2a6b394e3d36
 SOURCE ENCODING: utf-8
 ================================================================================
 import ast
@@ -398343,49 +398452,75 @@ def test_spellbook_initializes_frame_owned_configuration_defaults() -> None:
     assert frame_configuration.rift_enabled is False
 
 
-def test_risk_manager_bridge_helpers_cover_success_none_and_error_paths(monkeypatch) -> None:
+def test_risk_manager_helpers_reach_the_frames_manager_and_let_its_errors_through(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """
     Purpose:
-        Validate Spellbook risk-manager bridge helpers across success, no-op,
-        and swallowed-error paths.
+        Validate the Spellbook's RiskManager bridge helpers: they reach the frame's RiskManager through
+        `_get_required_devops_manager` and let whatever it raises through (0.2.8344, GitHub #209). Until then
+        `_get_risk_manager` returned None on any lookup error and each helper logged a RiskManager failure and went
+        on, so this test pinned the swallowing.
     Contract:
-        - _get_risk_manager returns the live per-frame manager when DevOps exists.
+        - Each helper calls its verb on the frame's RiskManager with the arguments it was given.
         - _set_spellbook_validation_required coerces truthy/falsy inputs to bool.
-        - register/unregister bridge helpers ignore missing inputs.
-        - register/unregister bridge helpers swallow manager exceptions.
+        - A RiskManager error raises out of each helper unchanged.
+        - A failed frame lookup raises out of a helper too: there is no None path.
     Returns:
         None.
     Raises:
-        AssertionError: If helper routing or no-op behavior is incorrect.
+        AssertionError: If helper routing or error propagation is incorrect.
     """
     sb = Spellbook()
     sb._logger = DummySafeLogger()
 
-    calls = []
+    calls: List[Tuple[Any, ...]] = []
 
     class _RiskManager:
-        def register_conduit(self, conduit_id, spellbook):
+        """Records each RiskManager verb the helpers call."""
+
+        def register_conduit(self, conduit_id: str, spellbook: Spellbook) -> None:
+            """Record a conduit registration."""
             calls.append(("register_conduit", conduit_id, spellbook))
 
-        def unregister_conduit(self, conduit_id):
+        def unregister_conduit(self, conduit_id: str) -> None:
+            """Record a conduit unregistration."""
             calls.append(("unregister_conduit", conduit_id))
 
-        def register_spell(self, conduit_id, spell):
+        def register_spell(self, conduit_id: str, spell: Any) -> None:
+            """Record a spell registration."""
             calls.append(("register_spell", conduit_id, spell))
 
-        def unregister_spell(self, conduit_id, spell):
+        def unregister_spell(self, conduit_id: str, spell: Any) -> None:
+            """Record a spell unregistration."""
             calls.append(("unregister_spell", conduit_id, spell))
 
-    risk_manager = _RiskManager()
-    monkeypatch.setattr(
-        spellbook_module.Spellbook,
-        "_aether",
-        types.SimpleNamespace(
-            _get_devops_manager=lambda frame: types.SimpleNamespace(risk_manager=risk_manager),
-        ),
-    )
+    class _FailingRiskManager:
+        """Raises from every verb, as a RiskManager with a defect would."""
 
-    assert sb._get_risk_manager() is risk_manager
+        def register_conduit(self, conduit_id: str, spellbook: Spellbook) -> None:
+            """Fail the conduit registration."""
+            raise RuntimeError("register boom")
+
+        def unregister_conduit(self, conduit_id: str) -> None:
+            """Fail the conduit unregistration."""
+            raise RuntimeError("unregister boom")
+
+        def register_spell(self, conduit_id: str, spell: Any) -> None:
+            """Fail the spell registration."""
+            raise RuntimeError("spell register boom")
+
+        def unregister_spell(self, conduit_id: str, spell: Any) -> None:
+            """Fail the spell unregistration."""
+            raise RuntimeError("spell unregister boom")
+
+    def _frame_with(risk_manager: object) -> types.SimpleNamespace:
+        """Return an Aether stand-in whose every frame's DevOps holds `risk_manager`."""
+        return types.SimpleNamespace(
+            _get_devops_manager=lambda frame: types.SimpleNamespace(risk_manager=risk_manager),
+        )
+
+    monkeypatch.setattr(spellbook_module.Spellbook, "_aether", _frame_with(_RiskManager()))
 
     sb._set_spellbook_validation_required("yes")
     assert sb._spellbook_validation_required is True
@@ -398394,12 +398529,6 @@ def test_risk_manager_bridge_helpers_cover_success_none_and_error_paths(monkeypa
 
     spell = DummySpell(spell_id="sid-risk")
     conduit = types.SimpleNamespace(_id="conduit-risk")
-
-    sb._register_conduit_with_risk_manager(None)
-    sb._unregister_conduit_from_risk_manager("")
-    sb._register_spell_with_risk_manager("", spell)
-    sb._unregister_spell_with_risk_manager("conduit-risk", None)
-    assert calls == []
 
     sb._register_conduit_with_risk_manager(conduit)
     sb._unregister_conduit_from_risk_manager("conduit-risk")
@@ -398413,35 +398542,26 @@ def test_risk_manager_bridge_helpers_cover_success_none_and_error_paths(monkeypa
         ("unregister_spell", "conduit-risk", spell),
     ]
 
-    monkeypatch.setattr(
-        sb,
-        "_get_risk_manager",
-        lambda: types.SimpleNamespace(
-            register_conduit=lambda conduit_id, spellbook: (_ for _ in ()).throw(RuntimeError("register boom")),
-            unregister_conduit=lambda conduit_id: (_ for _ in ()).throw(RuntimeError("unregister boom")),
-            register_spell=lambda conduit_id, live_spell: (_ for _ in ()).throw(RuntimeError("spell register boom")),
-            unregister_spell=lambda conduit_id, live_spell: (_ for _ in ()).throw(RuntimeError("spell unregister boom")),
-        ),
-    )
+    monkeypatch.setattr(spellbook_module.Spellbook, "_aether", _frame_with(_FailingRiskManager()))
 
-    sb._register_conduit_with_risk_manager(conduit)
-    sb._unregister_conduit_from_risk_manager("conduit-risk")
-    sb._register_spell_with_risk_manager("conduit-risk", spell)
-    sb._unregister_spell_with_risk_manager("conduit-risk", spell)
+    with pytest.raises(RuntimeError, match="^register boom$"):
+        sb._register_conduit_with_risk_manager(conduit)
+    with pytest.raises(RuntimeError, match="^unregister boom$"):
+        sb._unregister_conduit_from_risk_manager("conduit-risk")
+    with pytest.raises(RuntimeError, match="^spell register boom$"):
+        sb._register_spell_with_risk_manager("conduit-risk", spell)
+    with pytest.raises(RuntimeError, match="^spell unregister boom$"):
+        sb._unregister_spell_with_risk_manager("conduit-risk", spell)
+
+    def _no_frame(frame: str) -> None:
+        """Fail the frame lookup, as a missing frame does."""
+        raise ValueError(f"Aetheric frame '{frame}' does not exist.")
 
     monkeypatch.setattr(
-        spellbook_module.Spellbook,
-        "_aether",
-        types.SimpleNamespace(
-            _get_devops_manager=lambda frame: (_ for _ in ()).throw(RuntimeError("no devops")),
-        ),
+        spellbook_module.Spellbook, "_aether", types.SimpleNamespace(_get_devops_manager=_no_frame),
     )
-    monkeypatch.setattr(
-        sb,
-        "_get_risk_manager",
-        spellbook_module.Spellbook._get_risk_manager.__get__(sb, Spellbook),
-    )
-    assert sb._get_risk_manager() is None
+    with pytest.raises(ValueError, match="does not exist"):
+        sb._register_spell_with_risk_manager("conduit-risk", spell)
 
 
 def test_only_construction_and_the_setter_assign_the_books_validation_flag() -> None:
@@ -401876,6 +401996,9 @@ def test_conjure_hooks_fire_in_order(monkeypatch):
     sb._logger = DummySafeLogger()
     spell = DummySpell()
     sb._spells = {DummySpellIndex(): spell}
+    # The frame's RiskManager cannot seed a bucket from dummy spells, and since 0.2.8344 its failure reaches
+    # conjure instead of a log line (GitHub #209); this test covers conjure's own steps.
+    monkeypatch.setattr(sb, "_register_conduit_with_risk_manager", lambda conduit: None)
     # Minimal conduit that satisfies conjure expectations
     class DummyConduitObj:
         """
@@ -402036,6 +402159,9 @@ def test_conjure_sets_conduit_and_marks_conjured(monkeypatch):
     sb = Spellbook(configuration=DummyConfig())
     sb._logger = DummySafeLogger()
     sb._spells = {DummySpellIndex(): DummySpell()}
+    # The frame's RiskManager cannot seed a bucket from dummy spells, and since 0.2.8344 its failure reaches
+    # conjure instead of a log line (GitHub #209); this test covers conjure's own steps.
+    monkeypatch.setattr(sb, "_register_conduit_with_risk_manager", lambda conduit: None)
 
     class NoopScheduler(DummyPhaseScheduler):
         """
@@ -402125,6 +402251,9 @@ def test_conjure_twice_raises(monkeypatch):
     sb = Spellbook(configuration=DummyConfig())
     sb._logger = DummySafeLogger()
     sb._spells = {DummySpellIndex(): DummySpell()}
+    # The frame's RiskManager cannot seed a bucket from dummy spells, and since 0.2.8344 its failure reaches
+    # conjure instead of a log line (GitHub #209); this test covers conjure's own steps.
+    monkeypatch.setattr(sb, "_register_conduit_with_risk_manager", lambda conduit: None)
 
     class NoopScheduler(DummyPhaseScheduler):
         """
@@ -410129,14 +410258,14 @@ END FILE: tests/unit/melder/utilities/data_structures/test_abstract_elastic_pool
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_dict.py
-CONTENT SHA256: 45ca18eb217c34eae225866f2a64733389e3e7c0e249cbdcfe85ce7a8b9487d8
+CONTENT SHA256: d16a7ea370c56712e15de2d0191e4a3210ac430a09f589fb9e35d198d7aa8bde
 SOURCE ENCODING: utf-8
 ================================================================================
 import gc
 import threading
 import time
 from copy import deepcopy
-from typing import List
+from typing import Dict, List
 from unittest.mock import MagicMock
 
 import pytest
@@ -410711,6 +410840,47 @@ def test_prune_survives_an_entry_removed_while_it_iterates() -> None:
     d.prune()
 
     assert len(d) == 0
+
+
+def test_clear_with_auto_prune_survives_its_own_collect_callbacks() -> None:
+    """
+    clear() on an auto-pruning dict holding live values empties it instead of raising "dictionary changed size during
+    iteration" (GitHub #209). Each node's fire_callbacks() runs this dict's own collect callback, `_on_node_collected`,
+    which removes the node's entry while clear() walks the map.
+    """
+    keep: List[Dummy] = []
+    d: WeakConcurrentDict[str, Dummy] = WeakConcurrentDict(
+        {"a": _new_dummy(1, keep), "b": _new_dummy(2, keep)},
+        auto_prune=True,
+    )
+
+    d.clear()
+
+    assert len(d) == 0
+
+
+def test_batch_update_with_auto_prune_survives_its_own_collect_callbacks() -> None:
+    """
+    batch_update() on an auto-pruning dict holding live values applies the batch instead of raising "dictionary
+    changed size during iteration" while it tears the old nodes down (GitHub #209): each old node's fire_callbacks()
+    runs this dict's own collect callback, `_on_node_collected`, which removes the node's entry mid-walk.
+    """
+    keep: List[Dummy] = []
+    d: WeakConcurrentDict[str, Dummy] = WeakConcurrentDict(
+        {"a": _new_dummy(1, keep), "b": _new_dummy(2, keep)},
+        auto_prune=True,
+    )
+    new_a = _new_dummy(10, keep)
+    new_b = _new_dummy(20, keep)
+
+    def replace_values(values: Dict[str, Dummy]) -> None:
+        """Swap both live values for new ones, so the batch's result differs from what the dict held."""
+        values["a"] = new_a
+        values["b"] = new_b
+
+    d.batch_update(replace_values)
+
+    assert d.to_dict() == {"a": new_a, "b": new_b}
 
 
 def test_concurrent_copy_and_to_dict_snapshot_safety():

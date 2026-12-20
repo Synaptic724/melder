@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16052
-CONTENT_SHA256 = '5776403b057f6cc1948a35ee92201d0c0ce9b335e115ba54fc122588e65ba268'
+LINE_COUNT = 16079
+CONTENT_SHA256 = 'a4d8040c4a1ff311f7f5941892730bfcf334a6e921a142cf98dd0c8e62ffa234'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -24,7 +24,7 @@ TEXT = """# Src Components (C3/C2/C1)
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-20T14:22:04Z
+- Updated: 2026-12-20T20:16:48Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -737,11 +737,11 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:1937-2048 (`Spellbook._reacti
 `tests/unit/melder/spellbook/test_spellbook.py` (`test_reactivating_a_parked_copy_announces_the_keys_its_add_announced`,
 `test_reactivating_a_parked_copy_announces_nothing_before_conjure`) and
 `tests/component/melder/aether/conduit/test_conduit_component_reactivated_grant_wakes_refused_consumer.py`; the
-park's reach: src/melder/aether/conduit/conduit.py:6108-6350 (`Conduit.notch_spell`) and :7041-7069
+park's reach: src/melder/aether/conduit/conduit.py:6111-6353 (`Conduit.notch_spell`) and :7044-7072
 (`Conduit._undo_borrower_fan_out`), src/melder/aether/spellbook/spellbook.py:4554-4802 (`Spellbook._apply_notch`,
 the D2 seed at :4732), src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py:1670-1705 and
-src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:944-999
-(`SpellSystemStates.update_dependencies`) and :1101-1153 (`mark_dependents_for_revalidation`).
+src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:963-1043
+(`SpellSystemStates.update_dependencies`) and :1182-1234 (`mark_dependents_for_revalidation`).
 
 Parked versions wired at conjure (2026-10-16, 0.2.8248): `SpellbookCreationSystem.define_conduit_into_spells`, the
 conjure tail's owner wiring, stamps every version in `_inactive_spells` after the active versions, under the same
@@ -991,7 +991,7 @@ Responsibilities:
   - src/melder/aether/spellbook/spellbook.py:5647, 5681 (`_remove_from_spell_index` -> `_apply_remove_from_index`)
   - src/melder/aether/spellbook/spellbook.py:4465-4467 (states the Conduit admits it; these four lines corrected
     2026-12-14 at 0.2.8334: they cited about ten lines into each method's docstring, and this one the no-op return)
-  - src/melder/aether/conduit/conduit.py:6260, 6650, 6757 (notch/add/remove
+  - src/melder/aether/conduit/conduit.py:6263, 6650, 6757 (notch/add/remove
     acquire `_get_required_transaction_mediator()`; remeasured 2026-12-15 at 0.2.8335)
 - Run phase pipelines before conjure.
 - Conjure exactly one Conduit per Spellbook instance.
@@ -1026,9 +1026,9 @@ Responsibilities:
   retired.
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.bind`, `Spellbook.end_transaction`,
   `Spellbook._finish_bind_window`, `Spellbook._compile_committed_late_binds`, `Spellbook._late_bind_broken_line` and
-  `Spellbook._end_bind_window`; src/melder/aether/spellbook/spellbook.py:8175-8190 (the late bind),
-  src/melder/aether/spellbook/spellbook.py:6618-6810 (the window's end and compile) and
-  src/melder/aether/spellbook/spellbook.py:6894-6954 (`_record_late_bind_incidents`).
+  `Spellbook._end_bind_window`; src/melder/aether/spellbook/spellbook.py:8185-8200 (the late bind),
+  src/melder/aether/spellbook/spellbook.py:6627-6819 (the window's end and compile) and
+  src/melder/aether/spellbook/spellbook.py:6903-6963 (`_record_late_bind_incidents`).
 - Hold one record per bind window (0.2.8335, closes C16 of GitHub #209): `begin_transaction("bind")` keeps the
   session `start_transaction` returns and, when this thread had no bind session for the Book, files a new
   `BindWindow` under the session's request id in `_bind_windows` (under the Book lock); a nested bind joins the outer
@@ -1037,13 +1037,23 @@ Responsibilities:
   its staged keys onto the session for the commit's dirty marker. An untyped `end_transaction()` whose innermost
   session (`mediator.get_active_session()`) is the Book's bind session ends the window as `end_transaction("bind")`
   does - the Conduit's untyped end routes there too - and any other untyped end ends the innermost request as before.
-  EVIDENCE: src/melder/aether/spellbook/spellbook.py:6247-6266, src/melder/aether/spellbook/spellbook.py:6359-6425,
-  src/melder/aether/spellbook/spellbook.py:6520-6585, src/melder/aether/spellbook/spellbook.py:7199-7284 and
+  EVIDENCE: src/melder/aether/spellbook/spellbook.py:6247-6266, src/melder/aether/spellbook/spellbook.py:6368-6434,
+  src/melder/aether/spellbook/spellbook.py:6529-6594, src/melder/aether/spellbook/spellbook.py:7208-7293 and
   src/melder/aether/spellbook/bind_window.py:8-197.
 - Store the flag the RiskManager computes (0.2.8335): `_set_spellbook_validation_required(required)` is one plain
   store of `bool(required)` - no lock, no callback, no read of window state - called only by the RiskManager, under
   its lock; after construction (True) the Book never writes or computes the flag. The meld doors read it lock-free.
-  EVIDENCE: src/melder/aether/spellbook/spellbook.py:8836-8867.
+  EVIDENCE: src/melder/aether/spellbook/spellbook.py:8842-8873.
+- Reach the frame's RiskManager directly (0.2.8344, GitHub #209): the four helpers that register and drop the root
+  conduit and its spells (`_register_conduit_with_risk_manager`, `_unregister_conduit_from_risk_manager`,
+  `_register_spell_with_risk_manager`, `_unregister_spell_with_risk_manager`) read
+  `_get_required_devops_manager().risk_manager`, typed `RiskManager`, and let whatever it raises reach their caller:
+  conjure, a late bind past its publish, a notch, a contracted copy's arrival or departure, a disposal, the Book's
+  cleanup. The RiskManager exists while the Book does - the frame tears its conduits, and with them their Books,
+  down before its DevOps. Until 0.2.8344 `_get_risk_manager` (typed `Optional[Any]`) returned None on any lookup
+  error, and the helpers logged a RiskManager failure and went on.
+  EVIDENCE: src/melder/aether/spellbook/spellbook.py:8819-8840 and
+  src/melder/aether/spellbook/spellbook.py:8874-8992.
 - Record a notch's incident (0.2.8335): `_notch_spell(..., change_id)` takes the NOTCH request id as a required
   keyword, checked before anything moves; `_apply_notch` returns the set its downstream marking returned; once the
   notch stands - after the guarded section and the journal, inside the held window, before the Conduit's commit -
@@ -1058,11 +1068,11 @@ Responsibilities:
   GitHub #380, when the capability room gained the command; at 0.2.8338 they ended "... in a Nexus codegen room
   runs.", and they named `Conduit.validate_pending()` before).
   EVIDENCE: src/melder/aether/spellbook/spellbook.py:4464-4552, src/melder/aether/spellbook/spellbook.py:5118-5176,
-  src/melder/aether/spellbook/spellbook.py:6955-7164, src/melder/aether/spellbook/spellbook.py:5054-5083
-  (`_notch_pending_summary`) and src/melder/aether/spellbook/spellbook.py:6870-6892 (`_late_bind_passed_summary`).
+  src/melder/aether/spellbook/spellbook.py:6964-7173, src/melder/aether/spellbook/spellbook.py:5054-5083
+  (`_notch_pending_summary`) and src/melder/aether/spellbook/spellbook.py:6879-6901 (`_late_bind_passed_summary`).
 - Conjure is unchanged by 0.2.8335 in both modes: a broken spell raises SpellbookValidationError and no conduit is
   made, so no incident opens at conjure; `Spellbook.conjure`'s and `SpellbookCreationSystem.conjure`'s Raises now
-  name it. EVIDENCE: src/melder/aether/spellbook/spellbook.py:9835 and
+  name it. EVIDENCE: src/melder/aether/spellbook/spellbook.py:9881 and
   src/melder/aether/spellbook/spellbook_creation_system.py:223-229.
 
 Inputs:
@@ -1142,8 +1152,8 @@ Concurrency/Threading:
     caller that takes the run lock and then reaches a `_lock`-guarded Spellbook
     method would introduce the inversion silently.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:10299-10320 (`_run_structural_phases`; the caller-held-lock
-    precondition is stated at :10310; remeasured 2026-12-16 at 0.2.8336)
+  - src/melder/aether/spellbook/spellbook.py:10345-10366 (`_run_structural_phases`; the caller-held-lock
+    precondition is stated at :10356; remeasured 2026-12-16 at 0.2.8336)
   - src/melder/aether/spellbook/spellbook_creation_system.py:2163 (the only
     `_phase_run_lock` acquisition, reached from that path)
 - `_run_structural_phases` documents a CALLER-HELD precondition rather than
@@ -1368,8 +1378,9 @@ Invariants/Guarantees:
   moves the borrowers back. The RiskManager tracks the copy's index in the bucket of the Book's root
   conduit and reads that conduit's verdict for the version the index now selects - `unknown` for one it never
   compiled, since the notch's `register_index` retires the verdicts held for the version it publishes - so the
-  Book's validation flag goes up and the next meld compiles the version through the meld-time gate. The helper is
-  best-effort, as for a first copy: a RiskManager failure is logged and the reactivation stays published. Until
+  Book's validation flag goes up and the next meld compiles the version through the meld-time gate. Since 0.2.8344
+  (GitHub #209) the helper lets a RiskManager failure through, as for a first copy: the reactivation stays
+  published and the error reaches the caller, where until then it was logged. Until
   0.2.8333 the reactivation registered nothing, so after a lender's notch to a version it staged after conjure and
   never melded the borrower's flag stayed down and every meld of the copy raised RuntimeError "Cannot build
   CreationContext before spell_codegen_creation exists. ..." until the lender melded it. Locks: the registration
@@ -1545,7 +1556,7 @@ Observability:
   There is no info/debug narration of the happy path; absence of log output is
   the normal state, not a sign that nothing ran.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:8670-8676 (`Spellbook._initialize_configuration`, the
+  - src/melder/aether/spellbook/spellbook.py:8687-8693 (`Spellbook._initialize_configuration`, the
     configuration-mismatch branch; corrected 2026-12-16 at 0.2.8336 - it pointed into another method's docstring)
 
 Extension Points:
@@ -1892,7 +1903,7 @@ Outputs:
   EVIDENCE:
   - src/melder/aether/spellbook/bind/bind.py:483-645 (`bind`, decorator,
     `_bind_logic -> Spell`; remeasured 2026-12-06 at 0.2.8322)
-  - src/melder/aether/spellbook/spellbook.py:8219-8240 (`Spellbook.bind
+  - src/melder/aether/spellbook/spellbook.py:8229-8250 (`Spellbook.bind
     -> str`; remeasured 2026-12-16 at 0.2.8336)
   - src/melder/aether/spellbook/bind/bind.py:66-110 (`assert_allowed`)
 
@@ -4782,13 +4793,13 @@ request id to `Spellbook._notch_spell` as `change_id`, and puts the caller's `ch
 metadata as its str value, the `why` of the notch's change record. `cleanup_spell` writes its own change record
 (`op-` id, type `cleanup_spell`, `committed` or `failed`) once its target resolved, through the frame
 ChangeControlManager's `record_change` read before the disposal.
-EVIDENCE: src/melder/aether/conduit/conduit.py:7575-7622 (`_list_incidents`),
-src/melder/aether/conduit/conduit.py:7624-7766 (`_validate_pending`, `_pending_validation_targets`),
+EVIDENCE: src/melder/aether/conduit/conduit.py:7578-7625 (`_list_incidents`),
+src/melder/aether/conduit/conduit.py:7627-7769 (`_validate_pending`, `_pending_validation_targets`),
 src/melder/aether/conduit/conduit.py:171-176 (the class's agent note naming the room commands),
-src/melder/aether/conduit/conduit.py:7479-7573 (`validate_resolution`'s P7,
-`_record_broken_spells`), src/melder/aether/conduit/conduit.py:3818-3835 (the untyped end),
-src/melder/aether/conduit/conduit.py:6269, 6296, 6336 (the notch's metadata, session and change id) and
-src/melder/aether/conduit/conduit.py:6932-7039 (`cleanup_spell`'s record, `_record_cleanup_change`).
+src/melder/aether/conduit/conduit.py:7482-7576 (`validate_resolution`'s P7,
+`_record_broken_spells`), src/melder/aether/conduit/conduit.py:3821-3838 (the untyped end),
+src/melder/aether/conduit/conduit.py:6272, 6296, 6336 (the notch's metadata, session and change id) and
+src/melder/aether/conduit/conduit.py:6935-7042 (`cleanup_spell`'s record, `_record_cleanup_change`).
 
 The agents' way into the spell-cleanup route (2026-11-30, 0.2.8318; TASK-2026-11-23-frame_link_and_staged_gate,
 GitHub #343, items C1-C3 of #209; the owner's decisions of 2026-11-30; patch spell_cleanup_route_2026_11_30):
@@ -4891,7 +4902,7 @@ version stays active and broken, that its melds raise the error too, that a notc
 replaced and what `validate` does; its note that the borrowers move after the window is corrected (inside it since
 design 2, 0.2.8275).
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`
-(src/melder/aether/conduit/conduit.py:6251-6255, 6320-6350),
+(src/melder/aether/conduit/conduit.py:6254-6258, 6320-6350),
 `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell` and
 `tests/unit/melder/aether/conduit/test_conduit_notch_target.py` (`test_notch_passes_validate_through`,
 `test_notch_refuses_a_validate_that_is_not_a_bool`,
@@ -5249,7 +5260,7 @@ Failure Modes:
 - TypeError if `link` target is not a `Conduit`. This is a CONCRETE isinstance
   check, not a structural one: a conduit-shaped object that is not a `Conduit`
   subclass is rejected with "Expected Conduit-compatible object, got {type}".
-  EVIDENCE: src/melder/aether/conduit/conduit.py:6057-6059 (remeasured 2026-12-15 at 0.2.8335).
+  EVIDENCE: src/melder/aether/conduit/conduit.py:6060-6062 (remeasured 2026-12-15 at 0.2.8335).
 - RuntimeError if `link` target lacks a valid creation context.
 - RuntimeError if `transfer_spell_ownership` is called in non-dynamic mode.
 - RuntimeError "Cannot transfer spell ownership across different AethericFrames: <source> != <target>. ..." from
@@ -7678,9 +7689,9 @@ Responsibilities:
   left out - marking nothing, through the one traversal the marking walk uses (`_walk_dependents_locked`); and
   `owner_spellbook_id(index_id)`, the Book a lineage was registered with as owner, or None. Every verdict
   retirement is reported to the RiskManager with its lineage, under the registry lock. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:625-663,
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1155-1294 and
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1616-1670.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:649-687,
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1236-1375 and
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1695-1749.
 - IncidentManager keeps the incidents of a dynamic frame (0.2.8335; src_architecture, Sequence: Incident
   Lifecycle): opens, refreshes or converts in place the one unresolved `spell_broken`, `impacted_by_dependency` or
   `validation_required` incident per (Book, lineage) (`open_broken_spell_incident` with the root's dependents, each on
@@ -9481,16 +9492,16 @@ Contract/Interface:
 - `Conduit.notch_spell(spell_index=, spell_id= | spell=, validate=True)` refuses a `validate` that is not a bool
   (TypeError, 0.2.8334), resolves and checks its target
   (`_resolve_notch_target`, `_owned_notch_target`: owned by the Book, a member of the index passed; 0.2.8249),
-  opens the `notch` transaction at `src/melder/aether/conduit/conduit.py:6296`, checks the target again inside
+  opens the `notch` transaction at `src/melder/aether/conduit/conduit.py:6299`, checks the target again inside
   the window, then calls `Spellbook._notch_spell(..., validate=validate)`, which delegates the member-store switch
   to the seam `_apply_notch(...)` and then checks the version (when `validate` is True); after the commit it raises
   the report of a failed check (0.2.8334, C15 of GitHub #209).
 - `Conduit.add_to_spell_index(spell_id= | spell=, target_index=)` resolves a spell_id to the spell the Book owns
   (`_resolve_spell_to_move`; 0.2.8249), opens `add_to_index` at
-  `src/melder/aether/conduit/conduit.py:6670`, then calls `Spellbook._add_to_spell_index(...)`, which
+  `src/melder/aether/conduit/conduit.py:6673`, then calls `Spellbook._add_to_spell_index(...)`, which
   delegates the move-in to `_apply_add_to_index(...)`.
 - `Conduit.remove_from_spell_index(spell_id= | spell=, source_index=)` resolves it the same way, opens
-  `remove_from_index` at `src/melder/aether/conduit/conduit.py:6768`, then calls
+  `remove_from_index` at `src/melder/aether/conduit/conduit.py:6771`, then calls
   `Spellbook._remove_from_spell_index(...)`, which delegates the split to
   `_apply_remove_from_index(...)`.
   THE SPLIT OF OWNERSHIP IS THE POINT: the Conduit admits the transaction
@@ -9505,9 +9516,9 @@ Contract/Interface:
   `notch_spell`'s docstring said the same. Since 0.2.8249 all three say the conduit
   admits the transaction (raised on TASK-2026-08-02-stale-source-docstrings).
   EVIDENCE:
-  - src/melder/aether/conduit/conduit.py:6108, 6572, 6693 (public verbs; the conduit.py numbers in this
+  - src/melder/aether/conduit/conduit.py:6111, 6572, 6693 (public verbs; the conduit.py numbers in this
     entry remeasured 2026-12-15 at 0.2.8335)
-  - src/melder/aether/conduit/conduit.py:6352, 6391, 6446, 6497, 6533 (`_resolve_notch_target`,
+  - src/melder/aether/conduit/conduit.py:6355, 6391, 6446, 6497, 6533 (`_resolve_notch_target`,
     `_owned_notch_target`, `_check_spell_argument`, `_owned_spell_by_id`, `_resolve_spell_to_move`)
   - src/melder/aether/spellbook/spellbook.py:4554, 5418, 5681 (applied seams; corrected 2026-12-14 at 0.2.8334:
     these cited about ten lines into each seam's docstring; remeasured 2026-12-16 at 0.2.8336)
@@ -10821,7 +10832,7 @@ Contract/Interface:
   no longer held. `RiskManager.register_spell` still recomputes risk from the live verdict on a rebind, and a
   borrower's copy that a notch makes active is registered for the same reason (0.2.8333, C9 of GitHub #209;
   Component: Spellbook Core (Binding and Conjure)). EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1556-1670
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1635-1749
   (`forget_spell_resolution_verdicts`, `_forget_resolution_verdicts_locked`).
 - `register_index(spell_index, owner_spellbook_id=None, *, resolvable=None)` also records the selected version's
   capability as `SpellState.non_resolvable` before it gates: False sets the flag, True clears it, None keeps it only
@@ -10861,8 +10872,8 @@ Contract/Interface:
   (0.2.8335) is the public read of `_index_owner_spellbook_id`: what `register_index(owner_spellbook_id=...)`
   recorded, None for an empty, unknown or ownerless index. Both run under the registry lock and raise RuntimeError
   after cleanup. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:625-663 and
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1155-1294.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:649-687 and
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1236-1375.
 Scope:
 - Per-frame structural state with per-conduit resolution state keyed by conduit_id. EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:__init__ + get_or_create_conduit_resolution_state.
 Data Structures:
@@ -10885,8 +10896,13 @@ Concurrency/Threading:
   raise a child's failing cleanup or RiskManager attach - a failing child stops `cleanup` there, the registry
   already marked cleaned, as a failing `SpellSystemState` cleanup always did - where until then each wrapped its
   children in `except Exception: pass`. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:233-327, :1504-1527 and
-  :1529-1554.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:249-335, :1571-1608 and
+  :1610-1633.
+- Its nine dict fields are typed as the dicts `__init__` builds, and no method tests them for None (0.2.8344,
+  GitHub #209): they exist until `cleanup` deletes them, so a read after cleanup raises AttributeError, as the
+  removed tests did; a method that calls `check_cleaned()` raises RuntimeError first. EVIDENCE:
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:174-244 and
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:249-335.
 Key Files (C1):
 - `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
 
@@ -12228,9 +12244,9 @@ are new; steps 3-7 were 1-5.)
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`, `Conduit._undo_borrower_fan_out`,
 `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell`, `Spellbook._notch_broken_line` and
 `Spellbook._reactivate_contracted_spell`; src/melder/aether/spellbook/spellbook.py:4502-4552 and
-src/melder/aether/conduit/conduit.py:6320-6350 (0.2.8334; remeasured 2026-12-16 at 0.2.8336);
+src/melder/aether/conduit/conduit.py:6323-6353 (0.2.8334; remeasured 2026-12-16 at 0.2.8336);
 src/melder/aether/spellbook/spellbook.py:5118-5176 (`_record_notch_incident`) and
-src/melder/aether/conduit/conduit.py:6269, 6296, 6336 (0.2.8335).
+src/melder/aether/conduit/conduit.py:6272, 6296, 6336 (0.2.8335).
 
 ### Flow: Conduit Index Moves by spell_id -> Spellbook Seams
 1. `Conduit.add_to_spell_index(spell_id=..., target_index=...)` or `Conduit.remove_from_spell_index(spell_id=...,
@@ -12289,7 +12305,7 @@ src/melder/aether/conduit/conduit.py:6269, 6296, 6336 (0.2.8335).
    Spell's cleanup), the destroyed index id or None, no why, the outcome, `time.time()` - whatever the disposal
    raised; a record-write failure propagates after the disposal.
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.cleanup_spell`, `Conduit._resolve_spell_to_move`,
-`Conduit._record_cleanup_change` (src/melder/aether/conduit/conduit.py:6932-7039, 0.2.8335),
+`Conduit._record_cleanup_change` (src/melder/aether/conduit/conduit.py:6935-7042, 0.2.8335),
 `src/melder/aether/spellbook/spellbook.py:Spellbook._dispose_spell`, `Spellbook._destroy_spell_index`,
 `Spellbook._refuse_spell_cleanup_where_bind_is_refused` and
 `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._emit_spell_disposed`.
@@ -12338,8 +12354,8 @@ EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_man
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:520-635,
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1156-1263,
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1380-1424,
-src/melder/aether/spellbook/spellbook.py:6894-7164, src/melder/aether/conduit/meld/meld.py:1981-2159,
-src/melder/aether/conduit/conduit.py:7492-7622,
+src/melder/aether/spellbook/spellbook.py:6903-7173, src/melder/aether/conduit/meld/meld.py:1981-2159,
+src/melder/aether/conduit/conduit.py:7495-7625,
 src/melder/nexus/rift/command_system/command_system.py:1289-1349 (`devops_list_incidents`) and
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:174-212 (`list_incidents`).
 
@@ -12373,7 +12389,7 @@ and a capability and codegen room command since 0.2.8339 (GitHub #380, the owner
    settle the lineage (the Incident flow, steps 6-7).
 EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:1351-1417 (`devops_validate_pending`),
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:214-257 (`validate_pending`),
-src/melder/aether/conduit/conduit.py:7624-7766 and src/melder/aether/conduit/meld/meld.py:1883-1979.
+src/melder/aether/conduit/conduit.py:7627-7769 and src/melder/aether/conduit/meld/meld.py:1883-1979.
 
 ### Flow: Root Transaction End -> ChangeRecord
 0.2.8335 (GitHub #372).
@@ -12590,9 +12606,10 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-12-06T12:28:20Z
 - path: `src/melder/aether/spellbook/spellbook.py`
   start_line: 1
-  end_line: 10511
-  loc: 10511
-  verified_at: 2026-12-17T14:48:54Z
+  end_line: 10557
+  loc: 10557
+  verified_at: 2026-12-20T20:02:45Z
+  note: remeasured for 0.2.8344, which removed `_get_risk_manager`; it read 10511.
 - path: `src/melder/aether/spellbook/bind_window.py`
   start_line: 1
   end_line: 197
@@ -12985,9 +13002,10 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-11-01T23:32:00Z
 - path: `src/melder/aether/conduit/conduit.py`
   start_line: 1
-  end_line: 8968
-  loc: 8968
-  verified_at: 2026-12-17T14:48:54Z
+  end_line: 8971
+  loc: 8971
+  verified_at: 2026-12-20T20:02:45Z
+  note: remeasured for 0.2.8344, which defined `end_transaction`'s `success`; it read 8968.
 - path: `src/melder/utilities/synchronization/creation_gate.py`
   start_line: 1
   end_line: 643
@@ -13131,10 +13149,10 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
   start_line: 1
-  end_line: 2324
-  loc: 2324
-  verified_at: 2026-12-20T14:22:04Z
-  note: remeasured for 0.2.8343, where it stopped swallowing its children's errors; it read 2347.
+  end_line: 2398
+  loc: 2398
+  verified_at: 2026-12-20T20:16:48Z
+  note: remeasured for 0.2.8344, where its dead None tests went and its docstrings grew; it read 2324.
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py`
   start_line: 1
   end_line: 814
@@ -15333,7 +15351,7 @@ payloads are byte-compatible supersets (the "admission" key is additive).
 - Restore: crystal_loader_system/graft_runner.py - GraftRunner
   (single-use, Cleanable): RecordVersion gate + graft_kind refusal ->
   unconjured-host refusal (public `Spellbook.conduit` accessor,
-  `src/melder/aether/spellbook/spellbook.py:9882`, remeasured 2026-12-16) -> per-member overlap rule via
+  `src/melder/aether/spellbook/spellbook.py:9928`, remeasured 2026-12-16) -> per-member overlap rule via
   `host_frame.find_index_for_spell`
   (`src/melder/aether/aetheric_frame/aetheric_frame.py:920`; resident member
   REFUSES by default;
@@ -15905,7 +15923,7 @@ Companion documents:
   component and code-description patches are inputs to this document while a lane is open.
 
 ## Context / Handoff Summary
-This document maps Melder's components as of 0.2.8343. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
+This document maps Melder's components as of 0.2.8344. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
 each recording what one landing changed here - was removed on 2026-12-11 (GitHub #370) with the fixed items of
 Unknowns; no component contract changed. Git keeps them: commit c8034ebbc holds this document before that trim, and
 commit 9f240166f before the trim of 2026-10-24 (982698ecc), which had removed the entries for 0.2.8227 and earlier;
@@ -16035,6 +16053,15 @@ and `drop_conduit_resolution_state` raise a child's failing cleanup or RiskManag
 a copy of its entries while it prunes, and `Meld._refuse_open_late_bind`'s docstring is corrected; neither changes a
 contract here. The citations into `spell_system_states.py` follow 0.2.8343's lines - three that had drifted a line
 late now name their methods exactly - and the C1 map remeasures it (2324 lines).
+
+0.2.8344 (GitHub #209, 2026-12-20; patch risk_manager_lookup_and_dead_guards_2026_12_20; the owner's go of that day)
+changed two contracts. Component: Spellbook Core reaches its frame's RiskManager directly, and a RiskManager error
+reaches the helper's caller (`_get_risk_manager` is gone; the reactivated copy's registration says so too).
+Subcomponent: SpellSystemStates Registry types its nine dict fields as the dicts its constructor builds and tests
+none for None. `WeakConcurrentDict` drops its dead `_dict` tests, its `clear()` and `batch_update()` walk a copy,
+and its collect callback releases its lock through the reference it took. The citations into `spellbook.py`,
+`conduit.py` and `spell_system_states.py` follow 0.2.8344's lines, and the C1 map remeasures them (10557, 8971
+and 2398 lines).
 
 Still unknown: see Unknowns. The two points 0.2.8336 left open on #209 (Component: Aether Singleton (Global Runtime);
 Component: Spellbook Core (Binding and Conjure)) are settled: `_create_frame`'s missing FRAME_CREATE plane claim did

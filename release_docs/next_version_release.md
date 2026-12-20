@@ -1,4 +1,4 @@
-# Melder 0.2.8343
+# Melder 0.2.8344
 
 **Unreleased**
 
@@ -253,12 +253,15 @@ When a frame of a recorded name already exists with a settled posture other than
 live posture, as before, and its report now says so: the shortfall `live_frame_posture_kept_recorded_posture_skipped`
 for that frame.
 
-## An auto-pruning `WeakConcurrentDict` no longer fails while it prunes
+## An auto-pruning `WeakConcurrentDict` no longer fails while it prunes or clears
 
 A `WeakConcurrentDict` created with `auto_prune=True` prunes dead entries on reads such as `len()`. If an entry was
 removed while the prune walked its entries - by a garbage-collection callback on the same thread, or by a node's
 cleanup - the read could raise `RuntimeError: dictionary changed size during iteration`. The prune now walks a copy
-of the entries, as the dict's collection callback already did.
+of the entries, as the dict's collection callback already did. `clear()` and `batch_update()` raised the same error
+on live entries, because each fires the entries' collection callbacks, which remove them from the dict mid-walk;
+they walk a copy now too. And a collection that raced the dict's cleanup could leave the dict's lock held for good;
+it now always releases it.
 
 ## The lineage registry raises its children's errors instead of swallowing them
 
@@ -267,7 +270,23 @@ during its own cleanup, a failed attach of the frame's RiskManager, and a droppe
 Each now raises to the caller, so a defect in a child's teardown or attach shows where it happens. Nothing changes
 when no child fails.
 
+## A RiskManager failure reaches the caller instead of a log line
+
+A Spellbook tells its frame's RiskManager when it conjures, late-binds, notches, takes or gives back a contracted
+copy, disposes a spell and is cleaned up. A RiskManager error during one of those calls used to be logged at ERROR
+and skipped, and a failed lookup of the frame's RiskManager skipped the call silently. The error now reaches the
+caller. A healthy RiskManager does not raise there; the change matters when it has a defect, which now shows where
+it happens. A late bind that fails this way leaves its spell bound, as after any failure past its registration.
+
 ## Packaging and documentation
+
+The docstrings of `Spellbook.end_transaction` and `Conduit.end_transaction` say what `success` does for a bind
+window - nothing: the window commits unless an error is in flight, and nothing it bound is undone - and that after
+a failed late window an agent runs `validate_resolution()` once the fixed spells are bound; `Conduit.end_transaction`
+no longer says `success=False` marks a bind window abort-only. The docstring of `Spellbook.scan` says how to recover
+from a scan a failing target stopped. The internal `SpellSystemStates` and `WeakConcurrentDict` no longer test for
+None the fields their constructors always build, and the methods that changed document what they raise. The source
+and test maps, their indexes and the source graph describe these changes (GitHub issue #209).
 
 The docstring of `Conduit.cleanup` describes the teardown's close and its one-second wait, and the new internal
 methods `CreationGate.close_terminally` and `CreationGateController.close_for_teardown` document theirs. The
@@ -316,4 +335,4 @@ The internal-bind guard manifest holds 644 entries (639 at 0.2.8330): the new va
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem` and the plane's
 `NestedTransactionJoiner` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8343.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8344.

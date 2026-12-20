@@ -19,8 +19,8 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8343"
-SOURCE_SHA256 = "594e1e789c06feb4dd121f8ef99d5877278ac9a0427fc5f998bef10f25103831"
+BUILT_FOR_VERSION = "0.2.8344"
+SOURCE_SHA256 = "f2e9e6407d8192ddf16e0206ae3f0a75ebf3846a67de0fc2aaaaac103658aa11"
 DOCUMENT_COUNT = 4
 
 READ_ORDER = (
@@ -40,8 +40,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_architecture.md',
         'payload_module': 'src_architecture_payload',
-        'line_count': 7132,
-        'content_sha256': 'fa36e103ea858ec389b1d2ff17c8c5829957c7308bff11736157b54069d80ec3',
+        'line_count': 7156,
+        'content_sha256': 'c1e7a081d729d8a17d5f56a41300f92118f525c7a287312b02d220690dfe5670',
     },
     '__components__': {
         'name': '__components__',
@@ -52,8 +52,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_components.md',
         'payload_module': 'src_components_payload',
-        'line_count': 16052,
-        'content_sha256': '5776403b057f6cc1948a35ee92201d0c0ce9b335e115ba54fc122588e65ba268',
+        'line_count': 16079,
+        'content_sha256': 'a4d8040c4a1ff311f7f5941892730bfcf334a6e921a142cf98dd0c8e62ffa234',
     },
     '__graph_network__': {
         'name': '__graph_network__',
@@ -65,7 +65,7 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 29100,
-        'content_sha256': '6ce3a52901ee94dd8f4675395b440b62f4dcf489c4abd746fc4e270a85926d33',
+        'content_sha256': 'c234a671022e950bd0b37865c4dd8ef23427c4efefc171c54e22dacc605efe8d',
     },
     '__graph_details__': {
         'name': '__graph_details__',
@@ -77,6 +77,6 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 29100,
-        'content_sha256': '6ce3a52901ee94dd8f4675395b440b62f4dcf489c4abd746fc4e270a85926d33',
+        'content_sha256': 'c234a671022e950bd0b37865c4dd8ef23427c4efefc171c54e22dacc605efe8d',
     },
 }

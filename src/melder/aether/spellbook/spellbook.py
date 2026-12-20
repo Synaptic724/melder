@@ -6340,6 +6340,15 @@ class Spellbook(Cleanable):
         Args:
             transaction_type:
                 Optional transaction type assertion for safety checks.
+            success:
+                Honoured for every transaction but a bind window: False marks the ended frame failed, so its root
+                aborts. Ignored for a bind window, typed or untyped: the window commits unless an error is in flight
+                as it ends or it was marked abort-only, and nothing it registered is undone either way. Before
+                conjure (an early window) commit and abort differ only in the change record's outcome. After conjure
+                (a late window) a commit announces what the window bound to the Book's waiting consumers and checks
+                its late binds, and an abort does neither: an agent that fixes and rebinds after a failed bind
+                window runs `Conduit.validate_resolution()` to bring those consumers up to date (GitHub #209,
+                2026-12-20).
         Returns:
             None.
         Raises:
@@ -8167,11 +8176,12 @@ class Spellbook(Cleanable):
                 # takes the validation lane and the lane sees the mark: the meld is refused until the window ends,
                 # while this thread's own melds pass. The window's end compiles it right after the commit
                 # (`_compile_committed_late_binds`, #362), then clears the window's own marks and closes its own
-                # reason (`_end_bind_window`), pass or fail. The open is not routed through `_get_risk_manager`, which
-                # returns None on any error: a failed open raises here, before the mark and the maps, because a spell
-                # published with the flag down could be served warm on another thread. Until 0.2.8335 the Book pinned
-                # the flag up itself and kept the late binds in a Book-level list (C16 of GitHub #209). Before conjure
-                # nothing can meld, so the lineage is registered unmarked at the same point.
+                # reason (`_end_bind_window`), pass or fail. The open goes through `_get_required_devops_manager`,
+                # which raises (so does every RiskManager call since 0.2.8344): a failed open raises here, before the
+                # mark and the maps, because a spell published with the flag down could be served warm on another
+                # thread. Until 0.2.8335 the Book pinned the flag up itself and kept the late binds in a Book-level
+                # list (C16 of GitHub #209). Before conjure nothing can meld, so the lineage is registered unmarked
+                # at the same point.
                 late_bind_thread_id: Optional[int] = None
                 if self._conjured and self._conduit is not None:
                     window = self._current_bind_window()
@@ -8549,6 +8559,13 @@ class Spellbook(Cleanable):
               targets right after the commit: every target stays bound, and
               SpellbookValidationError propagates naming the ones that failed,
               which stay bound and broken (#362, 2026-12-09).
+            - Recovering from a scan a failing target stopped: bind that
+              target, fixed, on its own rather than scanning the module again,
+              since a second scan refuses the first target already bound
+              (SpellIdCollisionError). After conjure the stopped scan's window
+              aborted, so the Book's waiting consumers were not told what it
+              bound: run `Conduit.validate_resolution()` once the rest is bound
+              (GitHub #209, 2026-12-20).
             - Pre-conjure books always take the "already active" branch, so a
               pre-conjure scan never opens a transaction of its own.
             - Post-conjure, "already active" means a live BIND session on this
@@ -8799,18 +8816,6 @@ class Spellbook(Cleanable):
             raise
 
 
-    def _get_risk_manager(self) -> Optional[Any]:
-        """
-        Internal
-
-        Resolve the per-frame RiskManager, if available.
-        """
-        try:
-            devops = Spellbook._aether._get_devops_manager(self._aetheric_frame_name)
-        except Exception:
-            return None
-        return devops.risk_manager
-
     def _get_required_devops_manager(self) -> DevOpsManager:
         """
         Internal
@@ -8818,9 +8823,10 @@ class Spellbook(Cleanable):
         Return the frame's DevOpsManager, raising instead of returning None.
 
         Purpose:
-            The way the late bind and the notch reach the frame's RiskManager and IncidentManager (0.2.8335, patch
-            incidents_and_change_records_2026_12_15): as `_get_risk_manager` does, but without its
-            `except Exception: return None`. Opening a window's reason must fail the late bind rather than pass
+            The Book's one way to its frame's RiskManager and IncidentManager (0.2.8335, patch
+            incidents_and_change_records_2026_12_15; the four RiskManager helpers since 0.2.8344, which until then
+            went through `_get_risk_manager` and its `except Exception: return None`). Opening a window's reason must
+            fail the late bind rather than pass
             silently, and a producer that cannot reach the IncidentManager records that as a failure (a note or an
             ERROR log line), never as a silent skip.
 
@@ -8869,81 +8875,121 @@ class Spellbook(Cleanable):
         """
         Internal
 
-        Register this Spellbook's conduit in the RiskManager.
+        Register this Spellbook's root conduit with its frame's RiskManager.
+
+        Purpose:
+            Conjure's risk step (`SpellbookCreationSystem`): the RiskManager creates the conduit's bucket, seeds it
+            from every spell the Book shows and writes the Book's validation flag.
+
+        Contract:
+            - Reads the RiskManager through `_get_required_devops_manager`. It exists while this Book does - the
+              frame tears its conduits, and with them their Books, down before its DevOps - so there is no None
+              branch (0.2.8344, GitHub #209).
+            - Whatever the RiskManager raises reaches the caller; a seeding failure has already written the Book's
+              flag True, its fail-safe. Until 0.2.8344 `_get_risk_manager` returned None on any lookup error and this
+              logged a RiskManager failure and went on.
+
+        Args:
+            conduit: The Book's root conduit, just built.
+
+        Returns:
+            None.
+
+        Raises:
+            ValueError: If the Book's frame no longer exists.
+            RuntimeError: If the Aether, the frame or the RiskManager has been cleaned.
+            Exception: Whatever `RiskManager.register_conduit` raises while it seeds the bucket.
         """
-        if conduit is None:
-            return
-        risk_manager = self._get_risk_manager()
-        if risk_manager is None:
-            return
-        try:
-            risk_manager.register_conduit(conduit._id, self)
-        except Exception as e:
-            self._logger.error(
-                f"RiskManager registration failed: {e}",
-                "_register_conduit_with_risk_manager",
-                exc_info=True,
-            )
+        self._get_required_devops_manager().risk_manager.register_conduit(conduit._id, self)
 
     def _unregister_conduit_from_risk_manager(self, conduit_id: str) -> None:
         """
         Internal
 
-        Unregister this Spellbook's conduit from the RiskManager.
+        Remove this Spellbook's root conduit from its frame's RiskManager.
+
+        Purpose:
+            The first step of a conjured Book's `cleanup`: the conduit's bucket goes, with its reasons and open
+            windows.
+
+        Contract:
+            - Reads the RiskManager through `_get_required_devops_manager`, as
+              `_register_conduit_with_risk_manager` does; whatever it raises reaches the caller. Until 0.2.8344 it
+              was logged and skipped.
+
+        Args:
+            conduit_id: The root conduit's id.
+
+        Returns:
+            None.
+
+        Raises:
+            ValueError: If the Book's frame no longer exists.
+            RuntimeError: If the Aether, the frame or the RiskManager has been cleaned.
         """
-        if not conduit_id:
-            return
-        risk_manager = self._get_risk_manager()
-        if risk_manager is None:
-            return
-        try:
-            risk_manager.unregister_conduit(conduit_id)
-        except Exception as e:
-            self._logger.error(
-                f"RiskManager unregister failed: {e}",
-                "_unregister_conduit_from_risk_manager",
-                exc_info=True,
-            )
+        self._get_required_devops_manager().risk_manager.unregister_conduit(conduit_id)
 
     def _register_spell_with_risk_manager(self, conduit_id: str, spell: Spell) -> None:
         """
         Internal
 
-        Register a spell in the RiskManager for the owning conduit.
+        Track one version in its conduit's RiskManager bucket.
+
+        Purpose:
+            Called after conjure where a version joins what the conduit melds: a late bind, after the spell is
+            published (`bind`); a notch's incoming version (`_apply_notch`); a contracted copy added or made active
+            again (`_add_contracted_spell`, `_reactivate_contracted_spell`). The RiskManager tracks its SpellIndex,
+            recomputes its risk from the live registry and writes the Book's flag.
+
+        Contract:
+            - Reads the RiskManager through `_get_required_devops_manager`; whatever it raises reaches the caller, so
+              a late bind raises with its spell bound, as after any failure past its publish. Until 0.2.8344 it was
+              logged and skipped.
+
+        Args:
+            conduit_id: The Book's root conduit id.
+            spell: The version to track.
+
+        Returns:
+            None.
+
+        Raises:
+            ValueError: If the Book's frame no longer exists.
+            RuntimeError: If the Aether, the frame or the RiskManager has been cleaned.
+            Exception: Whatever reading the version's selected id, structural state or conduit verdict raises inside
+                `RiskManager.register_spell`.
         """
-        if not conduit_id or spell is None:
-            return
-        risk_manager = self._get_risk_manager()
-        if risk_manager is None:
-            return
-        try:
-            risk_manager.register_spell(conduit_id, spell)
-        except Exception as e:
-            self._logger.error(
-                f"RiskManager spell registration failed: {e}",
-                "_register_spell_with_risk_manager",
-                exc_info=True,
-            )
+        self._get_required_devops_manager().risk_manager.register_spell(conduit_id, spell)
 
     def _unregister_spell_with_risk_manager(self, conduit_id: str, spell: Spell) -> None:
         """
         Internal
 
-        Unregister a spell from the RiskManager for the owning conduit.
+        Drop one version from its conduit's RiskManager bucket.
+
+        Purpose:
+            Called after conjure where a version leaves what the conduit melds: a disposal
+            (`_cleanup_and_remove_spell`); a contracted copy removed or cleared (`_remove_contracted_spell`,
+            `_clear_contracted_spells_for_conduit`, `_destroy_detached_link_contract`); a refused activation undone
+            (`_revert_refused_activation`). The RiskManager clears its risk markers, writes the Book's flag and
+            announces the lineage settled once no bucket of the Book tracks it.
+
+        Contract:
+            - Reads the RiskManager through `_get_required_devops_manager`; whatever it raises reaches the caller.
+              Until 0.2.8344 it was logged and skipped.
+
+        Args:
+            conduit_id: The Book's root conduit id.
+            spell: The version to drop.
+
+        Returns:
+            None.
+
+        Raises:
+            ValueError: If the Book's frame no longer exists.
+            RuntimeError: If the Aether, the frame or the RiskManager has been cleaned.
         """
-        if not conduit_id or spell is None:
-            return
-        risk_manager = self._get_risk_manager()
-        if risk_manager is None:
-            return
-        try:
-            risk_manager.unregister_spell(conduit_id, spell)
-        except Exception as e:
-            self._logger.error(
-                f"RiskManager spell unregister failed: {e}",
-                "_unregister_spell_with_risk_manager",
-                exc_info=True,
-            )
+        self._get_required_devops_manager().risk_manager.unregister_spell(conduit_id, spell)
 
     def is_configuration_locked(self) -> bool:
         """

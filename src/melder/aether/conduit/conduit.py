@@ -3794,7 +3794,10 @@ class Conduit(Cleanable):
             transaction_type:
                 Optional transaction type assertion for safety checks.
             success:
-                False marks the ended frame failed (abort-only).
+                For every transaction but a bind window, False marks the ended frame failed (abort-only). For a
+                bind window, typed or untyped, it is ignored: the Book's bind end decides from the error in flight
+                (`Spellbook.end_transaction`), and nothing the window registered is undone; after a failed late
+                window, run `validate_resolution()` once the fixed spells are bound (GitHub #209, 2026-12-20).
         Returns:
             None.
         Raises:

@@ -96,7 +96,7 @@ def _notched_root(frame: str) -> Tuple[Spellbook, Conduit, str, str]:
 def test_component_a_notched_versions_direct_meld_publishes_its_root_level_verdict_and_settles_the_lineage() -> None:
     """The notch raises the flag; the version's direct meld lowers it and announces the lineage `validated`."""
     book, root, lineage_id, v2_id = _notched_root("reasons-notch-meld")
-    risk_manager: RiskManager = book._get_risk_manager()
+    risk_manager: RiskManager = book._get_required_devops_manager().risk_manager
     heard = _Heard()
     risk_manager.add_lineage_settled_listener(heard)
     try:
@@ -119,7 +119,7 @@ def test_component_a_notched_versions_direct_meld_publishes_its_root_level_verdi
 def test_component_a_gated_root_level_verdict_keeps_the_flag_up_after_a_spell_level_valid() -> None:
     """Case c: after a notch, a spell-level `valid` for the version leaves its gated root-level verdict open."""
     book, root, lineage_id, v2_id = _notched_root("reasons-case-c")
-    risk_manager: RiskManager = book._get_risk_manager()
+    risk_manager: RiskManager = book._get_required_devops_manager().risk_manager
     states = book._spell_system_states
     try:
         root.notch_spell(spell_index=book.find_spell_by_spell_id(v2_id).spell_index,

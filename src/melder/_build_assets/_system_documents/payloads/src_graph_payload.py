@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_graph.md'
 LINE_COUNT = 29100
-CONTENT_SHA256 = '6ce3a52901ee94dd8f4675395b440b62f4dcf489c4abd746fc4e270a85926d33'
+CONTENT_SHA256 = 'c234a671022e950bd0b37865c4dd8ef23427c4efefc171c54e22dacc605efe8d'
 
 TEXT = """# src_graph
 
@@ -247,7 +247,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `c5d537e648a35e573cceabb8b4859714d4bf602c43008d44f970cf5e9eba8492`
+- source_sha256: `eb438e85a122e80aa45f066c098a5e3367f283cdc602f65f20f830f65f5ac34e`
 - nodes: 1
 
 ### Nodes
@@ -336,7 +336,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `0e7c28fd9b526e60f5da16aa4a324ec49454ef31dbb83aeb9b065289c7a16d47`
+- source_sha256: `7a685ce91626907351a4aba4faf62c700d525cc64cf1c2d3ca982df95a4574f4`
 - nodes: 1
 
 ### Nodes
@@ -415,7 +415,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `7ac37d35b459da2c078261307d94e5c8d758bc7223d8f8191f9386e772251612`
+- source_sha256: `aa49b9824955e8b095b6f064ad87000906d650f97b5eb5a50e77f292f115d285`
 - nodes: 1
 
 ### Nodes
@@ -510,7 +510,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `1209b57abb8eb3217901142eec3c235a7be464f7d66dcbcfab6c2f71ed2a2416`
+- source_sha256: `dd5ba363a3f85a1be6d1d0b4e11632f73619c82c408c01d2575981b1848a7968`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `1cb26863985d0283ab87af39a278bf652bc92ac9bdd6dd78e717eb439d56d532`
+- source_sha256: `6a951ff26a64bd4cfba9ea682ec8cbf15c63e361cd75f328caf3c0a10d55a877`
 - nodes: 1
 
 ### Nodes
@@ -581,7 +581,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `6dfb852efa9f6e1a6f76bb519ae3664e74c222320cc1a41712aa5a339aa69e59`
+- source_sha256: `b804cc190480754605ba7e9ecdd9e1195f60a52a7c4fbff82bb4ba6b4632a432`
 - nodes: 1
 
 ### Nodes
@@ -3338,7 +3338,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
 
-- source_sha256: `94b4456b25b5961d4bbc5f9b31c0b82b8f2f261314861815f94c47ce546ef81d`
+- source_sha256: `970db86dca108c70a9134e644c118407d6086e0a8df1e99c55900ebbfc223dcc`
 - nodes: 2
 
 ### Nodes
@@ -4688,7 +4688,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `4854fc44695c6a02d4bc45f6cc64d157539e37f59dc05b682ba7f4c57367e1a4`
+- source_sha256: `78eb8e7933c7a119b5a2c46961f943195e872bbea21a5e66760de49eb140724a`
 - nodes: 2
 
 ### Nodes
@@ -16254,7 +16254,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `480c0686103e48fac82135e574da5412f7db928254c852bc702d4b1b6591c2b9`
+- source_sha256: `9021ddcaa7eae4688e3c422ca27db2e1863552a0c32646b2cfcee4ffc66c6f09`
 - nodes: 2
 
 ### Nodes
@@ -27580,7 +27580,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py
 
-- source_sha256: `bb3250aa6451529d320f8e006ec0d78ea5b9c24230e38ef7a259711273c29a3b`
+- source_sha256: `4a5710bca298f880ffe39e6bb88e8c66ec27d04515327b98b1f16227eb8e8285`
 - nodes: 5
 
 ### Nodes
@@ -27598,7 +27598,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `_WeakDictKeysView` (class)
 
 - id: `melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict._WeakDictKeysView`
-- defined at: `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py:69`
+- defined at: `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py:78`
 - extends: `Collection`
 - role: Dynamic keys view over the live-key surface of a WeakConcurrentDict.
 - responsibilities:
@@ -27608,7 +27608,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `_WeakDictItemsView` (class)
 
 - id: `melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict._WeakDictItemsView`
-- defined at: `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py:141`
+- defined at: `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py:150`
 - extends: `Collection`
 - role: Dynamic items view dereferencing weak values lazily.
 - responsibilities:
@@ -27618,7 +27618,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `_WeakDictValuesView` (class)
 
 - id: `melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict._WeakDictValuesView`
-- defined at: `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py:220`
+- defined at: `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py:229`
 - extends: `Collection`
 - role: Dynamic values view dereferencing weak nodes on iteration.
 - responsibilities:
@@ -27628,13 +27628,13 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `WeakConcurrentDict` (class)
 
 - id: `melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict.WeakConcurrentDict`
-- defined at: `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py:273`
+- defined at: `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py:282`
 - extends: `Cleanable`
 - markers: `Generic`
 - role: Concurrent weak-value dictionary: keys held strongly, values weakly.
 - responsibilities:
   - stores values weakly behind WeakRefNode wrappers under strong keys in a thread-safe dictionary-like container, pruning collected entries when auto_prune is enabled
-  - prunes over a copy of its entries, so an entry removed mid-prune - by a node's cleanup or a weakref callback on the pruning thread - cannot raise (0.2.8343)
+  - prunes, clears and batch-updates over a copy of its entries, so an entry removed mid-walk - by a node's cleanup or by the dict's own collect callback on the same thread - cannot raise (the prune 0.2.8343, clear and batch_update 0.2.8344); its collect callback releases its lock through the one reference it took, so a collection racing cleanup leaves no lock held (0.2.8344)
 - phases: `runtime`, `cleanup`
 - public methods: `auto_prune`, `auto_prune`, `batch_update`, `cleanup`, `clear`, `copy`, `filter`, `freeze`, `fromkeys`, `get`, `id`, `is_frozen` (+12 more)
 

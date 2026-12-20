@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-20T14:22:04Z
+- Updated: 2026-12-20T20:16:48Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -635,7 +635,8 @@ Concurrency/Threading:
 Invariants/Guarantees:
 - tier intent is explicitly documented in `tests/component/INFO.MD`: real core
   objects, stubbed external boundaries, deterministic, contract-level assertions
-- 206 `test_*.py` modules among 208 `.py` files (recounted 2026-12-19 for 0.2.8341, which added the plane's nested
+- 207 `test_*.py` modules among 209 `.py` files (recounted 2026-12-20 for 0.2.8344, which added the late bind's
+  RiskManager error module; it read 206 among 208, recounted 2026-12-19 for 0.2.8341, which added the plane's nested
   transactions module; it read 205 among 207, recounted 2026-12-19 for 0.2.8340, which added the frame doors'
   plane-claims module; it read 204 among 206, recounted 2026-12-17 for 0.2.8338, which added the DevOps
   commands' component module; the modules landed between 0.2.8325 and 0.2.8337 were not counted here; it read 189
@@ -1998,6 +1999,12 @@ Protects:
   contracted-Book stub): once conjured, a reactivation announces to the collection-dependent watchers exactly the keys
   an add of the same copy announced, with the Book lock released (written failing first on 0.2.8335); before conjure
   it announces nothing, as an add does not (its guard)
+- the RiskManager helpers let its errors through (0.2.8344, GitHub #209; `test_spellbook.py`,
+  `test_risk_manager_helpers_reach_the_frames_manager_and_let_its_errors_through`, rewritten from the test that
+  pinned the swallowing and the `None` lookup, and failing first on 0.2.8343): each helper calls its verb on the
+  frame's RiskManager reached through `_get_required_devops_manager`, a RiskManager error raises out of each, and a
+  failed frame lookup raises. Three conjure tests that hold dummy spells stub the conduit's registration: the
+  frame's RiskManager cannot seed a bucket from them, which the swallowed error hid until 0.2.8344
 Key Files (C1):
 - `tests/unit/melder/spellbook/test_spellbook.py`
 - `tests/unit/melder/spellbook/test_spell.py`
@@ -2269,6 +2276,11 @@ Protects:
   False on the calling thread and on another while the gate is open; during a span it is True for the holder and
   for a worker the holder enrolled and False for a foreign thread, without waiting; after `release()` the former
   holder is not admitted, and after `cleanup()` (the None tombstone) it still answers False without raising
+- an auto-pruning `WeakConcurrentDict` survives its own collect callbacks (0.2.8343 and 0.2.8344, GitHub #209;
+  `test_weak_concurrent_dict.py`, 3 tests written failing first): a prune, `clear()` and `batch_update()` that meet
+  an entry removed mid-walk - by a node's cleanup, or by the dict's own collect callback on the same thread -
+  complete instead of raising "dictionary changed size during iteration"; `test_concurrent_auto_prune_heavy`
+  fails on a churn thread's error
 Key Files (C1):
 - `tests/unit/melder/utilities/synchronization/test_creation_gate.py`
 - `tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py`
@@ -2949,6 +2961,10 @@ Protects:
   keeps both verdicts gated until its direct meld resolves its incident; `validate_resolution()` leaves the root-level
   mark of a notched non-root and its incident open; and the notch's recording failures, a note on its report or an
   ERROR line
+- a RiskManager error reaches a late bind's caller (0.2.8344, GitHub #209;
+  `test_spellbook_component_risk_manager_errors_surface.py`, 1 test written failing first): the frame's RiskManager
+  failing `register_spell` for the late-bound spell makes the bind raise that error unchanged, the spell stays
+  bound and the window has ended
 Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_bind.py`
 - `tests/component/melder/spellbook/test_spellbook_component_configuration.py`
@@ -2975,6 +2991,7 @@ Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_spell_id_integrity.py` (0.2.8327)
 - `tests/component/melder/spellbook/test_spellbook_component_bind_window_per_request.py` (#372, 0.2.8335)
 - `tests/component/melder/spellbook/test_spellbook_component_late_bind_and_notch_incidents.py` (#372, 0.2.8335)
+- `tests/component/melder/spellbook/test_spellbook_component_risk_manager_errors_surface.py` (0.2.8344)
 
 ### Subcomponent: Spellbook Compiler Component Cluster
 Parent Component: Component Test Suite
@@ -4168,8 +4185,9 @@ this section is wrong, not the catalog.
 
 WHAT COUNTS AS A KEY FILE ON THIS SIDE. A test component's key files are its
 HARNESS AND SUPPORT SURFACES - conftests, benches, mock packages, shared
-builders - not every `test_*.py` module beneath it. The 984 test modules of the
-three CI tiers (recounted 2026-12-20 at 0.2.8343, with its one new module; 983 recounted 2026-12-19 at 0.2.8341,
+builders - not every `test_*.py` module beneath it. The 985 test modules of the
+three CI tiers (recounted 2026-12-20 at 0.2.8344, with its one new module; 984 recounted 2026-12-20 at 0.2.8343,
+with its one new module; 983 recounted 2026-12-19 at 0.2.8341,
 with its two new modules; 981 recounted 2026-12-19 at 0.2.8340,
 with its two new modules; 979 recounted 2026-12-17 at 0.2.8338,
 with its three new modules; 924 recounted 2026-11-09 at 0.2.8301;
@@ -7061,6 +7079,16 @@ the two that set `_aetheric_frames = None` before `_ensure_frame` or inside its 
 registry is unavailable.", and the one that expected `_detach_cleaned_frame` to no-op on a None registry. No live
 Aether holds a None registry - `__init__` builds it and `cleanup` deletes it last - and the guards those tests
 pinned are gone; the module holds 139 tests (it held 142). No module was added or removed, so no tier count moves.
+
+2026-12-20 the Book reaches its RiskManager directly (0.2.8344, GitHub #209; patch
+risk_manager_lookup_and_dead_guards_2026_12_20): one new module and two changed. In the Spellbook Runtime And
+Binding Component Cluster, `test_spellbook_component_risk_manager_errors_surface.py` (1 test) pins a late bind
+raising its RiskManager's registration error with the spell bound. In the Unit Cluster, `test_spellbook.py`'s
+`test_risk_manager_helpers_reach_the_frames_manager_and_let_its_errors_through` replaces the test that pinned the
+swallowing, and three conjure tests holding dummy spells stub the conduit's registration, which their RiskManager
+cannot seed. `test_weak_concurrent_dict.py` gains two tests for `clear()` and `batch_update()` on an auto-pruning
+dict, written failing first. The component tier and the three-tier total are recounted from disk (207 among 209,
+and 985).
 
 2026-12-20 the lineage registry swallows no error (0.2.8343, GitHub #209; patch
 side_findings_swallow_and_prune_2026_12_20): one new module and two changed. In the DevOps Control Plane Unit
