@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: dd6b55f7655a6d2fddf7c946e96d9ec69700a0f8f0391085ab287a9aec66b8f3
+SOURCE FINGERPRINT: faad9b7212572f36caa2d7f0ef2bdac0799e58dc9ce0715aea5de493edd80292
 FILE COUNT: 596
 
 ================================================================================
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 73f3ff42c537392f0906f51b143acaebfba0451ffd60fd2c6b23e37941553a7f
+CONTENT SHA256: c5d537e648a35e573cceabb8b4859714d4bf602c43008d44f970cf5e9eba8492
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8342"
+__version__ = "0.2.8343"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -35782,7 +35782,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_sys
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
-CONTENT SHA256: ba50c798450a03bcd802981701f8a178a00c387d06d729c08194bfc7bb66c163
+CONTENT SHA256: 94b4456b25b5961d4bbc5f9b31c0b82b8f2f261314861815f94c47ce546ef81d
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -36024,11 +36024,13 @@ class SpellSystemStates(Cleanable):
         Idempotent and lock-guarded:
 
         - Marks this registry as cleaned.
-        - Calls cleanup() on all child SpellSystemState objects.
-        - Cleans and nulls all ConcurrentDict / ConcurrentSet instances.
-        - Drops the frame reference and lock to assist GC.
+        - Calls cleanup() on every child SpellSystemState, local topology and conduit resolution state.
+        - Clears its maps and deletes every reference, the lock last (two read without the lock keep empty tombstones).
 
         After cleanup(), all public methods will raise via check_cleaned().
+
+        Raises:
+            Exception: A child's failing cleanup, at once; teardown stops there, the registry already marked cleaned.
 
         Returns:
             None.
@@ -36051,56 +36053,36 @@ class SpellSystemStates(Cleanable):
             if self._states_by_spell_id is not None:
                 self._states_by_spell_id.clear()
 
-            if self._local_topologies is not None:
-                try:
-                    for topology in list(self._local_topologies.values()):
-                        if topology is not None:
-                            topology.cleanup()
-                except Exception:
-                    pass
-                self._local_topologies.clear()
+            for topology in list(self._local_topologies.values()):
+                topology.cleanup()
+            self._local_topologies.clear()
             if self._resolution_by_conduit_id is not None:
                 for resolution_state in list(self._resolution_by_conduit_id.values()):
-                    try:
-                        resolution_state.cleanup()
-                    except Exception:
-                        pass
+                    resolution_state.cleanup()
                 self._resolution_by_conduit_id.clear()
 
             if self._collection_dependents_by_spellbook is not None:
                 for book_map in list(self._collection_dependents_by_spellbook.values()):
-                    try:
-                        for dependents in list(book_map.values()):
-                            dependents.clear()
-                    except Exception:
-                        pass
+                    for dependents in list(book_map.values()):
+                        dependents.clear()
                     book_map.clear()
                 self._collection_dependents_by_spellbook.clear()
 
             if self._collection_frames_by_index is not None:
                 for frames in list(self._collection_frames_by_index.values()):
-                    try:
-                        frames.clear()
-                    except Exception:
-                        pass
+                    frames.clear()
                 self._collection_frames_by_index.clear()
 
             if self._contract_dependents_by_spellbook is not None:
                 for contract_book_map in list(self._contract_dependents_by_spellbook.values()):
-                    try:
-                        for dependents in list(contract_book_map.values()):
-                            dependents.clear()
-                    except Exception:
-                        pass
+                    for dependents in list(contract_book_map.values()):
+                        dependents.clear()
                     contract_book_map.clear()
                 self._contract_dependents_by_spellbook.clear()
 
             if self._contract_keys_by_index is not None:
                 for keys in list(self._contract_keys_by_index.values()):
-                    try:
-                        keys.clear()
-                    except Exception:
-                        pass
+                    keys.clear()
                 self._contract_keys_by_index.clear()
 
             if self._binding_key_by_index is not None:
@@ -37315,6 +37297,10 @@ class SpellSystemStates(Cleanable):
         coherent across both frame-level spell-index state and per-conduit
         resolution state.
 
+        Raises:
+            Exception: Whatever a child's `_set_risk_manager` raises, at once; the children after it keep
+                their previous RiskManager. Until 0.2.8343 a failed attach was swallowed.
+
         Returns:
             None.
         """
@@ -37322,16 +37308,10 @@ class SpellSystemStates(Cleanable):
             self._risk_manager = risk_manager
             if self._states_by_index_id is not None:
                 for state in self._states_by_index_id.values():
-                    try:
-                        state._set_risk_manager(risk_manager)
-                    except Exception:
-                        pass
+                    state._set_risk_manager(risk_manager)
             if self._resolution_by_conduit_id is not None:
                 for resolution_state in self._resolution_by_conduit_id.values():
-                    try:
-                        resolution_state._set_risk_manager(risk_manager)
-                    except Exception:
-                        pass
+                    resolution_state._set_risk_manager(risk_manager)
 
     def drop_conduit_resolution_state(self, conduit_id: str) -> None:
         """
@@ -37343,9 +37323,10 @@ class SpellSystemStates(Cleanable):
         Contract:
         - This is the teardown side of `get_or_create_conduit_resolution_state(...)`.
         - No-op if the conduit has no registered resolution state.
-        - Removes the conduit bucket from the registry before cleanup so no
-          later lookup can observe half-cleaned state.
-        - Best-effort cleans the removed state object before discarding it.
+        - Removes the state from the registry before cleaning it, so no later lookup observes it half-cleaned.
+
+        Raises:
+            Exception: The removed state's failing cleanup, raised with the state already out of the registry.
 
         Returns:
             None.
@@ -37357,10 +37338,7 @@ class SpellSystemStates(Cleanable):
                 return
             state = self._resolution_by_conduit_id.pop(conduit_id, None)
             if state is not None:
-                try:
-                    state.cleanup()
-                except Exception:
-                    pass
+                state.cleanup()
 
     def forget_spell_resolution_verdicts(
             self,
@@ -74839,7 +74817,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: 05151894b620563086d5e61a3fc6936da5927a1f4446e4b694f5a52d9ef6154f
+CONTENT SHA256: bd32f84dc8b3c4c62ec0c4dd23af7c0cc5acececf388ad7bd527df31843c79e6
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -76489,11 +76467,11 @@ class Meld(Cleanable, ABC):
         Refuse a meld that reaches a spell another thread is late-binding (#330, 2026-11-23).
 
         Purpose:
-            A late bind - a bind after conjure - publishes its spell before its window commits the spell's Phases
-            1-4. While that window is open, a meld on another thread that compiled the spell, or built from it,
-            would run on a definition the commit may still refuse and undo. The owner's rule: such a meld is
-            refused at once and its caller retries; the binding thread's own melds pass, so the window can use what
-            it binds.
+            A late bind - a bind after conjure - publishes its spell before its window has checked it: the window
+            compiles the spell's Phases 1-4 only after its commit (#362, 0.2.8328). While it is open, a meld on
+            another thread that compiled the spell, or built from it, would run on a definition not yet checked,
+            whose check may still fail and leave it bound and broken. The owner's rule: such a meld is refused at
+            once and its caller retries; the binding thread's own melds pass, so the window can use what it binds.
 
         Contract:
             - Reads `SpellSystemStates.late_bind_thread_ids` once. An empty map, no entry for `spell.spell_id`, or
@@ -289363,7 +289341,7 @@ END FILE: src/melder/utilities/custom_exceptions/unresolved_input_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py
-CONTENT SHA256: 33d1f2a2a546df255d4a533102d8a7e3152080c09aae29e2a895dcd399f98f2f
+CONTENT SHA256: bb3250aa6451529d320f8e006ec0d78ea5b9c24230e38ef7a259711273c29a3b
 SOURCE ENCODING: utf-8
 ================================================================================
 import functools
@@ -289672,7 +289650,7 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
     Auto-pruning
     ------------
     * If `auto_prune=True`, dead nodes are removed:
-        - From GC callback path (best-effort, GC thread).
+        - From the GC callback path (best-effort; it runs on the thread that frees the value).
         - From certain read paths that call `_prune_dead_locked()`:
             - `__len__()`
             - `keys()`, `values()`, `items()`
@@ -290181,13 +290159,12 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         """
         Prune all dead nodes from the internal dict.
 
-        This method must be called with `self._lock` already held.
+        This method must be called with `self._lock` already held. It walks a copy of the entries, as
+        `_on_node_collected` does, so an entry removed while it walks - by a node's cleanup, or a weakref callback
+        re-entering the lock on this thread - cannot break it (GitHub #209, note 7810393574).
         """
-        if self._dict is None:
-            return
-
         dead_keys: List[_K] = []
-        for k, node in self._dict.items():
+        for k, node in list(self._dict.items()):
             if node.dead:
                 node.cleanup()
                 dead_keys.append(k)

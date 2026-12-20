@@ -304,7 +304,7 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
     Auto-pruning
     ------------
     * If `auto_prune=True`, dead nodes are removed:
-        - From GC callback path (best-effort, GC thread).
+        - From the GC callback path (best-effort; it runs on the thread that frees the value).
         - From certain read paths that call `_prune_dead_locked()`:
             - `__len__()`
             - `keys()`, `values()`, `items()`
@@ -813,13 +813,12 @@ class WeakConcurrentDict(Generic[_K, _V], Cleanable):
         """
         Prune all dead nodes from the internal dict.
 
-        This method must be called with `self._lock` already held.
+        This method must be called with `self._lock` already held. It walks a copy of the entries, as
+        `_on_node_collected` does, so an entry removed while it walks - by a node's cleanup, or a weakref callback
+        re-entering the lock on this thread - cannot break it (GitHub #209, note 7810393574).
         """
-        if self._dict is None:
-            return
-
         dead_keys: List[_K] = []
-        for k, node in self._dict.items():
+        for k, node in list(self._dict.items()):
             if node.dead:
                 node.cleanup()
                 dead_keys.append(k)

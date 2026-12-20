@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29098
-CONTENT_SHA256 = '34c40c8d205042b9ef0fa08d51626271e5e5bde1b59b8890b0efd78b79dbe65e'
+LINE_COUNT = 29100
+CONTENT_SHA256 = '6ce3a52901ee94dd8f4675395b440b62f4dcf489c4abd746fc4e270a85926d33'
 
 TEXT = """# src_graph
 
@@ -247,7 +247,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `73f3ff42c537392f0906f51b143acaebfba0451ffd60fd2c6b23e37941553a7f`
+- source_sha256: `c5d537e648a35e573cceabb8b4859714d4bf602c43008d44f970cf5e9eba8492`
 - nodes: 1
 
 ### Nodes
@@ -336,7 +336,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `b8c497620a93865a6fc2cded11e7c436c828d6725e85436643885001c2be53cd`
+- source_sha256: `0e7c28fd9b526e60f5da16aa4a324ec49454ef31dbb83aeb9b065289c7a16d47`
 - nodes: 1
 
 ### Nodes
@@ -415,7 +415,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `1d2e1559a17ce361d56a19e9bab9ac477b50faefba3da95cce86dcba8389714d`
+- source_sha256: `7ac37d35b459da2c078261307d94e5c8d758bc7223d8f8191f9386e772251612`
 - nodes: 1
 
 ### Nodes
@@ -493,7 +493,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `2559f93c891b5f78be9d9eaee1a7eebf32bbfb6c9c354fe3bde3416d332b88c6`
+- source_sha256: `0163804493235bbe07a9ea4ee6530d07cd7b29e054d638d0a05cf0408169f9ea`
 - nodes: 1
 
 ### Nodes
@@ -510,7 +510,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `a5f829f7f5726f8b60147f8458dd9677f6aa351976e03a37b90b5676699ebfa0`
+- source_sha256: `1209b57abb8eb3217901142eec3c235a7be464f7d66dcbcfab6c2f71ed2a2416`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `7d47980684d4e449ee7eb422c1ffbc8b06a9272e2f9aadce326df50834ba6599`
+- source_sha256: `1cb26863985d0283ab87af39a278bf652bc92ac9bdd6dd78e717eb439d56d532`
 - nodes: 1
 
 ### Nodes
@@ -547,7 +547,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `b3e1ab83c03fc38282674a1b3219f9b234a2d019fbbc913f3ce3fb1c71f59a74`
+- source_sha256: `2f02c9252ede370ce6be1e25aec551265154b0a1e7f9c258d1e969cd230bc430`
 - nodes: 1
 
 ### Nodes
@@ -564,7 +564,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `c9570c39b8220dc18e6ac2c49af31f73648d61fceae0baf5840d68397e7cf9ea`
+- source_sha256: `f52f7377045b568909a172067a55f00772ea6db6d8101444d7dc3912c1b6bb6b`
 - nodes: 1
 
 ### Nodes
@@ -581,7 +581,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `a2e11cbca2fb2d57bb885d7157eb07233f4c91706dd5c8ea996cc78f94843969`
+- source_sha256: `6dfb852efa9f6e1a6f76bb519ae3664e74c222320cc1a41712aa5a339aa69e59`
 - nodes: 1
 
 ### Nodes
@@ -3338,7 +3338,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
 
-- source_sha256: `ba50c798450a03bcd802981701f8a178a00c387d06d729c08194bfc7bb66c163`
+- source_sha256: `94b4456b25b5961d4bbc5f9b31c0b82b8f2f261314861815f94c47ce546ef81d`
 - nodes: 2
 
 ### Nodes
@@ -3370,6 +3370,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - marks a late bind (register_index(late_bind_thread_id=...)): flags the state late_bind_in_progress and publishes spell id -> binding thread id in late_bind_thread_ids, a dict replaced whole under its lock and read without it; clear_late_bind_marks and unregister_index take the mark away (#330, 0.2.8316)
   - reports every verdict retirement to the attached RiskManager with its lineage, once per call and under the registry lock, also when no conduit state held a verdict (_forget_resolution_verdicts_locked -> on_resolution_verdicts_retired, from register_index, both branches of unregister_index and forget_spell_resolution_verdicts; 0.2.8335)
   - answers the downstream walk read-only (dependents_of: reverse edges and contract consumers in every Book, seeds excluded, indexes with no state left out, nothing marked), sharing one traversal with the marking walk (_walk_dependents_locked), and the owner Book a lineage was registered with (owner_spellbook_id), for the incident producers (0.2.8335)
+  - swallows no child's error: cleanup, set_risk_manager and drop_conduit_resolution_state raise a child's failing cleanup or RiskManager attach; cleanup marks the registry cleaned first, so a failed teardown is not run again (0.2.8343)
 - owns_state: `_states_by_index_id`, `_states_by_spell_id`, `_local_topologies`, `_resolution_by_conduit_id`, `_index_owner_spellbook_id`, `_collection_frames_by_index`, `_collection_dependents_by_spellbook`, `_contract_keys_by_index`, `_contract_dependents_by_spellbook`, `_non_resolvable_index_ids`, `_binding_key_by_index`, `_late_bind_thread_by_spell_id`
 - phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `bulk_set_conduit_root_validity`, `bulk_set_conduit_spell_validity`, `cleanup`, `clear_conduit_diagnostics`, `clear_conduit_dirty`, `clear_late_bind_marks`, `compute_impact_closure`, `dependents_of`, `devops_information_registry`, `drop_conduit_resolution_state`, `forget_spell_resolution_verdicts`, `get_by_index_id` (+24 more)
@@ -6067,7 +6068,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/meld.py
 
-- source_sha256: `05151894b620563086d5e61a3fc6936da5927a1f4446e4b694f5a52d9ef6154f`
+- source_sha256: `bd32f84dc8b3c4c62ec0c4dd23af7c0cc5acececf388ad7bd527df31843c79e6`
 - nodes: 2
 
 ### Nodes
@@ -27579,7 +27580,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py
 
-- source_sha256: `33d1f2a2a546df255d4a533102d8a7e3152080c09aae29e2a895dcd399f98f2f`
+- source_sha256: `bb3250aa6451529d320f8e006ec0d78ea5b9c24230e38ef7a259711273c29a3b`
 - nodes: 5
 
 ### Nodes
@@ -27630,9 +27631,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py:273`
 - extends: `Cleanable`
 - markers: `Generic`
-- role: Concurrent weak-key dictionary.
+- role: Concurrent weak-value dictionary: keys held strongly, values weakly.
 - responsibilities:
   - stores values weakly behind WeakRefNode wrappers under strong keys in a thread-safe dictionary-like container, pruning collected entries when auto_prune is enabled
+  - prunes over a copy of its entries, so an entry removed mid-prune - by a node's cleanup or a weakref callback on the pruning thread - cannot raise (0.2.8343)
 - phases: `runtime`, `cleanup`
 - public methods: `auto_prune`, `auto_prune`, `batch_update`, `cleanup`, `clear`, `copy`, `filter`, `freeze`, `fromkeys`, `get`, `id`, `is_frozen` (+12 more)
 

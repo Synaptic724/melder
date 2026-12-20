@@ -1017,16 +1017,18 @@ def test_register_local_topology_ignores_irrelevant_socket_shapes(
     ) == {index.id}
 
 
-def test_cleanup_tolerates_child_cleanup_failures(
+def test_cleanup_raises_a_childs_failing_cleanup(
     states_manager: SpellSystemStates,
 ) -> None:
     """
-    Verify cleanup remains best-effort when child cleanup hooks fail.
+    Verify cleanup surfaces a child's failing cleanup instead of swallowing it (0.2.8343, GitHub #209).
 
     Contract:
-    - Failing topology or conduit-resolution cleanup does not abort manager
-      teardown.
-    - Index structures are still cleared and nulled.
+    - A failing topology cleanup raises out of the manager's cleanup, and the teardown
+      stops there with the manager already marked cleaned.
+    - Until 0.2.8343 this test pinned the opposite: cleanup was best-effort and
+      swallowed failing topology and conduit-resolution cleanups (the owner's
+      direction of 2026-12-20 ended that).
     """
     states_manager._local_topologies["spell-fail"] = MagicMock(
         cleanup=MagicMock(side_effect=RuntimeError("topology cleanup failed"))
@@ -1035,12 +1037,10 @@ def test_cleanup_tolerates_child_cleanup_failures(
         cleanup=MagicMock(side_effect=RuntimeError("resolution cleanup failed"))
     )
 
-    states_manager.cleanup()
+    with pytest.raises(RuntimeError, match="topology cleanup failed"):
+        states_manager.cleanup()
 
-    assert not hasattr(states_manager, '_local_topologies')
-    assert not hasattr(states_manager, '_resolution_by_conduit_id')
-    assert not hasattr(states_manager, '_states_by_index_id')
-    assert not hasattr(states_manager, '_states_by_spell_id')
+    assert states_manager.cleaned
 
 
 def test_lookup_and_topology_helpers_validate_public_inputs(

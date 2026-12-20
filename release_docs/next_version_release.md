@@ -1,4 +1,4 @@
-# Melder 0.2.8342
+# Melder 0.2.8343
 
 **Unreleased**
 
@@ -253,6 +253,20 @@ When a frame of a recorded name already exists with a settled posture other than
 live posture, as before, and its report now says so: the shortfall `live_frame_posture_kept_recorded_posture_skipped`
 for that frame.
 
+## An auto-pruning `WeakConcurrentDict` no longer fails while it prunes
+
+A `WeakConcurrentDict` created with `auto_prune=True` prunes dead entries on reads such as `len()`. If an entry was
+removed while the prune walked its entries - by a garbage-collection callback on the same thread, or by a node's
+cleanup - the read could raise `RuntimeError: dictionary changed size during iteration`. The prune now walks a copy
+of the entries, as the dict's collection callback already did.
+
+## The lineage registry raises its children's errors instead of swallowing them
+
+A frame's lineage registry (`SpellSystemStates`) used to swallow three kinds of failure: a child's failing cleanup
+during its own cleanup, a failed attach of the frame's RiskManager, and a dropped conduit state's failing cleanup.
+Each now raises to the caller, so a defect in a child's teardown or attach shows where it happens. Nothing changes
+when no child fails.
+
 ## Packaging and documentation
 
 The docstring of `Conduit.cleanup` describes the teardown's close and its one-second wait, and the new internal
@@ -302,4 +316,4 @@ The internal-bind guard manifest holds 644 entries (639 at 0.2.8330): the new va
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem` and the plane's
 `NestedTransactionJoiner` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8342.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8343.

@@ -237,11 +237,13 @@ class SpellSystemStates(Cleanable):
         Idempotent and lock-guarded:
 
         - Marks this registry as cleaned.
-        - Calls cleanup() on all child SpellSystemState objects.
-        - Cleans and nulls all ConcurrentDict / ConcurrentSet instances.
-        - Drops the frame reference and lock to assist GC.
+        - Calls cleanup() on every child SpellSystemState, local topology and conduit resolution state.
+        - Clears its maps and deletes every reference, the lock last (two read without the lock keep empty tombstones).
 
         After cleanup(), all public methods will raise via check_cleaned().
+
+        Raises:
+            Exception: A child's failing cleanup, at once; teardown stops there, the registry already marked cleaned.
 
         Returns:
             None.
@@ -264,56 +266,36 @@ class SpellSystemStates(Cleanable):
             if self._states_by_spell_id is not None:
                 self._states_by_spell_id.clear()
 
-            if self._local_topologies is not None:
-                try:
-                    for topology in list(self._local_topologies.values()):
-                        if topology is not None:
-                            topology.cleanup()
-                except Exception:
-                    pass
-                self._local_topologies.clear()
+            for topology in list(self._local_topologies.values()):
+                topology.cleanup()
+            self._local_topologies.clear()
             if self._resolution_by_conduit_id is not None:
                 for resolution_state in list(self._resolution_by_conduit_id.values()):
-                    try:
-                        resolution_state.cleanup()
-                    except Exception:
-                        pass
+                    resolution_state.cleanup()
                 self._resolution_by_conduit_id.clear()
 
             if self._collection_dependents_by_spellbook is not None:
                 for book_map in list(self._collection_dependents_by_spellbook.values()):
-                    try:
-                        for dependents in list(book_map.values()):
-                            dependents.clear()
-                    except Exception:
-                        pass
+                    for dependents in list(book_map.values()):
+                        dependents.clear()
                     book_map.clear()
                 self._collection_dependents_by_spellbook.clear()
 
             if self._collection_frames_by_index is not None:
                 for frames in list(self._collection_frames_by_index.values()):
-                    try:
-                        frames.clear()
-                    except Exception:
-                        pass
+                    frames.clear()
                 self._collection_frames_by_index.clear()
 
             if self._contract_dependents_by_spellbook is not None:
                 for contract_book_map in list(self._contract_dependents_by_spellbook.values()):
-                    try:
-                        for dependents in list(contract_book_map.values()):
-                            dependents.clear()
-                    except Exception:
-                        pass
+                    for dependents in list(contract_book_map.values()):
+                        dependents.clear()
                     contract_book_map.clear()
                 self._contract_dependents_by_spellbook.clear()
 
             if self._contract_keys_by_index is not None:
                 for keys in list(self._contract_keys_by_index.values()):
-                    try:
-                        keys.clear()
-                    except Exception:
-                        pass
+                    keys.clear()
                 self._contract_keys_by_index.clear()
 
             if self._binding_key_by_index is not None:
@@ -1528,6 +1510,10 @@ class SpellSystemStates(Cleanable):
         coherent across both frame-level spell-index state and per-conduit
         resolution state.
 
+        Raises:
+            Exception: Whatever a child's `_set_risk_manager` raises, at once; the children after it keep
+                their previous RiskManager. Until 0.2.8343 a failed attach was swallowed.
+
         Returns:
             None.
         """
@@ -1535,16 +1521,10 @@ class SpellSystemStates(Cleanable):
             self._risk_manager = risk_manager
             if self._states_by_index_id is not None:
                 for state in self._states_by_index_id.values():
-                    try:
-                        state._set_risk_manager(risk_manager)
-                    except Exception:
-                        pass
+                    state._set_risk_manager(risk_manager)
             if self._resolution_by_conduit_id is not None:
                 for resolution_state in self._resolution_by_conduit_id.values():
-                    try:
-                        resolution_state._set_risk_manager(risk_manager)
-                    except Exception:
-                        pass
+                    resolution_state._set_risk_manager(risk_manager)
 
     def drop_conduit_resolution_state(self, conduit_id: str) -> None:
         """
@@ -1556,9 +1536,10 @@ class SpellSystemStates(Cleanable):
         Contract:
         - This is the teardown side of `get_or_create_conduit_resolution_state(...)`.
         - No-op if the conduit has no registered resolution state.
-        - Removes the conduit bucket from the registry before cleanup so no
-          later lookup can observe half-cleaned state.
-        - Best-effort cleans the removed state object before discarding it.
+        - Removes the state from the registry before cleaning it, so no later lookup observes it half-cleaned.
+
+        Raises:
+            Exception: The removed state's failing cleanup, raised with the state already out of the registry.
 
         Returns:
             None.
@@ -1570,10 +1551,7 @@ class SpellSystemStates(Cleanable):
                 return
             state = self._resolution_by_conduit_id.pop(conduit_id, None)
             if state is not None:
-                try:
-                    state.cleanup()
-                except Exception:
-                    pass
+                state.cleanup()
 
     def forget_spell_resolution_verdicts(
             self,

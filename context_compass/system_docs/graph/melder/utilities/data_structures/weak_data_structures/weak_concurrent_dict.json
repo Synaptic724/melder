@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py",
- "source_sha256": "33d1f2a2a546df255d4a533102d8a7e3152080c09aae29e2a895dcd399f98f2f",
+ "source_sha256": "bb3250aa6451529d320f8e006ec0d78ea5b9c24230e38ef7a259711273c29a3b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict": {
@@ -146,16 +146,17 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "e3eaf47b36b0e6d8b8c62fc69080081cc4c15d626ddd84e713b6a2308363eb72",
-   "role": "Concurrent weak-key dictionary.",
+   "span_sha256": "8d09313ff706b69be89d11e5cba2cfb4a107ca10488bd7fc2551b2dc7b12278f",
+   "role": "Concurrent weak-value dictionary: keys held strongly, values weakly.",
    "responsibilities": [
-    "stores values weakly behind WeakRefNode wrappers under strong keys in a thread-safe dictionary-like container, pruning collected entries when auto_prune is enabled"
+    "stores values weakly behind WeakRefNode wrappers under strong keys in a thread-safe dictionary-like container, pruning collected entries when auto_prune is enabled",
+    "prunes over a copy of its entries, so an entry removed mid-prune - by a node's cleanup or a weakref callback on the pruning thread - cannot raise (0.2.8343)"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "e3eaf47b36b0e6d8b8c62fc69080081cc4c15d626ddd84e713b6a2308363eb72"
+   "semantics_authored_against": "8d09313ff706b69be89d11e5cba2cfb4a107ca10488bd7fc2551b2dc7b12278f"
   }
  },
  "edges_out": [

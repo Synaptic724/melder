@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16038
-CONTENT_SHA256 = '02eceefcc37ad0695c9cf8a3c7f825b7e8754529a464eadbc1ccf00639b4af3f'
+LINE_COUNT = 16052
+CONTENT_SHA256 = '5776403b057f6cc1948a35ee92201d0c0ce9b335e115ba54fc122588e65ba268'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -24,7 +24,7 @@ TEXT = """# Src Components (C3/C2/C1)
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-20T08:32:58Z
+- Updated: 2026-12-20T14:22:04Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -740,8 +740,8 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:1937-2048 (`Spellbook._reacti
 park's reach: src/melder/aether/conduit/conduit.py:6108-6350 (`Conduit.notch_spell`) and :7041-7069
 (`Conduit._undo_borrower_fan_out`), src/melder/aether/spellbook/spellbook.py:4554-4802 (`Spellbook._apply_notch`,
 the D2 seed at :4732), src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py:1670-1705 and
-src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:962-1017
-(`SpellSystemStates.update_dependencies`) and :1119-1171 (`mark_dependents_for_revalidation`).
+src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:944-999
+(`SpellSystemStates.update_dependencies`) and :1101-1153 (`mark_dependents_for_revalidation`).
 
 Parked versions wired at conjure (2026-10-16, 0.2.8248): `SpellbookCreationSystem.define_conduit_into_spells`, the
 conjure tail's owner wiring, stamps every version in `_inactive_spells` after the active versions, under the same
@@ -7678,9 +7678,9 @@ Responsibilities:
   left out - marking nothing, through the one traversal the marking walk uses (`_walk_dependents_locked`); and
   `owner_spellbook_id(index_id)`, the Book a lineage was registered with as owner, or None. Every verdict
   retirement is reported to the RiskManager with its lineage, under the registry lock. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:643-681,
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1173-1312 and
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1639-1694.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:625-663,
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1155-1294 and
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1616-1670.
 - IncidentManager keeps the incidents of a dynamic frame (0.2.8335; src_architecture, Sequence: Incident
   Lifecycle): opens, refreshes or converts in place the one unresolved `spell_broken`, `impacted_by_dependency` or
   `validation_required` incident per (Book, lineage) (`open_broken_spell_incident` with the root's dependents, each on
@@ -10821,7 +10821,7 @@ Contract/Interface:
   no longer held. `RiskManager.register_spell` still recomputes risk from the live verdict on a rebind, and a
   borrower's copy that a notch makes active is registered for the same reason (0.2.8333, C9 of GitHub #209;
   Component: Spellbook Core (Binding and Conjure)). EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1579-1694
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1556-1670
   (`forget_spell_resolution_verdicts`, `_forget_resolution_verdicts_locked`).
 - `register_index(spell_index, owner_spellbook_id=None, *, resolvable=None)` also records the selected version's
   capability as `SpellState.non_resolvable` before it gates: False sets the flag, True clears it, None keeps it only
@@ -10861,8 +10861,8 @@ Contract/Interface:
   (0.2.8335) is the public read of `_index_owner_spellbook_id`: what `register_index(owner_spellbook_id=...)`
   recorded, None for an empty, unknown or ownerless index. Both run under the registry lock and raise RuntimeError
   after cleanup. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:643-681 and
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1173-1312.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:625-663 and
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1155-1294.
 Scope:
 - Per-frame structural state with per-conduit resolution state keyed by conduit_id. EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:__init__ + get_or_create_conduit_resolution_state.
 Data Structures:
@@ -10881,6 +10881,12 @@ Concurrency/Threading:
 - The downstream walk runs under the registry lock (an RLock: `mark_contract_dependents_dirty` already holds it when
   it walks on); each mark takes the state's lock and publishes to RiskManager outside it, under the registry lock;
   it takes no Book, conduit, ward or contract lock, so its callers may hold those (0.2.8250).
+- It swallows no error (0.2.8343, GitHub #209): `cleanup`, `set_risk_manager` and `drop_conduit_resolution_state`
+  raise a child's failing cleanup or RiskManager attach - a failing child stops `cleanup` there, the registry
+  already marked cleaned, as a failing `SpellSystemState` cleanup always did - where until then each wrapped its
+  children in `except Exception: pass`. EVIDENCE:
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:233-327, :1504-1527 and
+  :1529-1554.
 Key Files (C1):
 - `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
 
@@ -13125,9 +13131,10 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
   start_line: 1
-  end_line: 2347
-  loc: 2347
-  verified_at: 2026-12-16T17:38:12Z
+  end_line: 2324
+  loc: 2324
+  verified_at: 2026-12-20T14:22:04Z
+  note: remeasured for 0.2.8343, where it stopped swallowing its children's errors; it read 2347.
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py`
   start_line: 1
   end_line: 814
@@ -15898,7 +15905,7 @@ Companion documents:
   component and code-description patches are inputs to this document while a lane is open.
 
 ## Context / Handoff Summary
-This document maps Melder's components as of 0.2.8342. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
+This document maps Melder's components as of 0.2.8343. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
 each recording what one landing changed here - was removed on 2026-12-11 (GitHub #370) with the fixed items of
 Unknowns; no component contract changed. Git keeps them: commit c8034ebbc holds this document before that trim, and
 commit 9f240166f before the trim of 2026-10-24 (982698ecc), which had removed the entries for 0.2.8227 and earlier;
@@ -16021,6 +16028,13 @@ plane. The Aetheric Mediator Plane's joiner and the Crystallizer Root's restore 
 typing only. The component's admission text no longer names an absent plane or an unavailable registry, the
 citations into `aether.py`, `restore_engine.py` and `nested_transaction_joiner.py` follow 0.2.8342's lines, and the
 C1 map remeasures them (3070, 3195 and 168 lines).
+
+0.2.8343 (GitHub #209, 2026-12-20; patch side_findings_swallow_and_prune_2026_12_20; the owner's direction of that day)
+changed one failure mode: Subcomponent: SpellSystemStates Registry swallows no error - `cleanup`, `set_risk_manager`
+and `drop_conduit_resolution_state` raise a child's failing cleanup or RiskManager attach. `WeakConcurrentDict` walks
+a copy of its entries while it prunes, and `Meld._refuse_open_late_bind`'s docstring is corrected; neither changes a
+contract here. The citations into `spell_system_states.py` follow 0.2.8343's lines - three that had drifted a line
+late now name their methods exactly - and the C1 map remeasures it (2324 lines).
 
 Still unknown: see Unknowns. The two points 0.2.8336 left open on #209 (Component: Aether Singleton (Global Runtime);
 Component: Spellbook Core (Binding and Conjure)) are settled: `_create_frame`'s missing FRAME_CREATE plane claim did

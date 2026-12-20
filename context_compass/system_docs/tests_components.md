@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-20T08:32:58Z
+- Updated: 2026-12-20T14:22:04Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -490,7 +490,8 @@ Concurrency/Threading:
 
 Invariants/Guarantees:
 - unit tests stay close to class/method behavior
-- the densest tier: 583 `test_*.py` modules among 586 `.py` files (recounted 2026-12-19 for 0.2.8341, which added
+- the densest tier: 584 `test_*.py` modules among 587 `.py` files (recounted 2026-12-20 for 0.2.8343, which added
+  the registry's no-swallow module; it read 583 among 586, recounted 2026-12-19 for 0.2.8341, which added
   the claim table's extension module; it read 582 among 585, recounted 2026-12-17 for 0.2.8338, which added
   the two DevOps unit modules; the modules landed between 0.2.8325 and 0.2.8337 were not counted here; it read 567
   among 570, recounted 2026-12-06 for 0.2.8325, which added
@@ -516,7 +517,8 @@ Extension Points:
 
 Key Files (C1):
 - `tests/unit/melder/aether/conduit/conftest.py`
-- The aether tree carries 248 `test_*.py` modules beneath these (recounted 2026-12-19 for 0.2.8341, with the claim
+- The aether tree carries 249 `test_*.py` modules beneath these (recounted 2026-12-20 for 0.2.8343, with the
+  registry's no-swallow module; it read 248, recounted 2026-12-19 for 0.2.8341, with the claim
   table's extension module; it read 247, recounted 2026-12-17 for 0.2.8338, with its two
   DevOps modules; it read 233, recounted 2026-12-06, one of them the elastic
   retention pool module of 0.2.8322; it read 225 from 2026-11-09, 224 before the Rift gate thread-tickets
@@ -1581,6 +1583,12 @@ Protects:
 - late claims arbitrate (0.2.8327, GitHub #361; two tests in `test_embargo_manager.py`, written failing first): an
   extension into a key another request holds raises RuntimeError naming the key and its holder and records none of
   the new keys, and the request's own keys and free keys are accepted
+- nothing swallowed (0.2.8343, GitHub #209; `test_spell_system_states_errors_surface.py`, 3 tests written failing
+  first, a real registry over a mocked frame): a conduit resolution state whose cleanup raises makes the registry's
+  cleanup raise it, a failed attach makes `set_risk_manager` raise, and a dropped state's failing cleanup makes
+  `drop_conduit_resolution_state` raise once the state is out of the registry; in `test_spell_system_states.py`,
+  `test_cleanup_raises_a_childs_failing_cleanup` does the same for a local topology (until 0.2.8343 it was
+  `test_cleanup_tolerates_child_cleanup_failures` and pinned the swallowing)
 Key Files (C1):
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_non_resolvable.py` (2026-10-16)
 - `tests/unit/melder/aether/dev_ops/change_control_manager/test_embargo_manager.py` (extension arbitration, 0.2.8327)
@@ -1593,6 +1601,7 @@ Key Files (C1):
   end since 0.2.8335)
 - `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_reasons.py` (2026-12-15)
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependents_of.py` (2026-12-15)
+- `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_errors_surface.py` (2026-12-20)
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_verdict_retirement.py`
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_conduit_resolution_state.py`
 - `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_state.py`
@@ -4159,8 +4168,9 @@ this section is wrong, not the catalog.
 
 WHAT COUNTS AS A KEY FILE ON THIS SIDE. A test component's key files are its
 HARNESS AND SUPPORT SURFACES - conftests, benches, mock packages, shared
-builders - not every `test_*.py` module beneath it. The 983 test modules of the
-three CI tiers (recounted 2026-12-19 at 0.2.8341, with its two new modules; 981 recounted 2026-12-19 at 0.2.8340,
+builders - not every `test_*.py` module beneath it. The 984 test modules of the
+three CI tiers (recounted 2026-12-20 at 0.2.8343, with its one new module; 983 recounted 2026-12-19 at 0.2.8341,
+with its two new modules; 981 recounted 2026-12-19 at 0.2.8340,
 with its two new modules; 979 recounted 2026-12-17 at 0.2.8338,
 with its three new modules; 924 recounted 2026-11-09 at 0.2.8301;
 922 before the two Rift gate modules, 921 before the Rift
@@ -7051,6 +7061,16 @@ the two that set `_aetheric_frames = None` before `_ensure_frame` or inside its 
 registry is unavailable.", and the one that expected `_detach_cleaned_frame` to no-op on a None registry. No live
 Aether holds a None registry - `__init__` builds it and `cleanup` deletes it last - and the guards those tests
 pinned are gone; the module holds 139 tests (it held 142). No module was added or removed, so no tier count moves.
+
+2026-12-20 the lineage registry swallows no error (0.2.8343, GitHub #209; patch
+side_findings_swallow_and_prune_2026_12_20): one new module and two changed. In the DevOps Control Plane Unit
+Cluster, `test_spell_system_states_errors_surface.py` (3 tests) pins `cleanup`, `set_risk_manager` and
+`drop_conduit_resolution_state` raising a child's error, and `test_spell_system_states.py`'s
+`test_cleanup_raises_a_childs_failing_cleanup` replaces `test_cleanup_tolerates_child_cleanup_failures`, which
+pinned the swallowing. `test_weak_concurrent_dict.py` gains `test_prune_survives_an_entry_removed_while_it_iterates`
+(deterministic, written failing first), and `test_concurrent_auto_prune_heavy` now asserts its threads finished
+without an error instead of letting a thread's death pass as a warning. The unit tier, its aether tree and the
+three-tier total are recounted from disk (584 among 587, 249, and 984).
 
 2026-12-19 a crystallizer load holds the Aetheric Mediator plane and frame births wait for it (0.2.8340, C17 of GitHub
 #209; patch plane_load_claims_2026_12_17): two new files. In the Aether component cluster,

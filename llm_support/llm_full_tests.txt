@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: d5a1988d8563c47ebb6f93c52377ac0a234e40f967d970641b6a8fada8cfd749
-FILE COUNT: 1267
+SOURCE FINGERPRINT: e2d9c5b0401551afb7287252ce9eb5b80ee219b1ac602d43817339c0e64c3e71
+FILE COUNT: 1268
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -269135,7 +269135,7 @@ END FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states.py
-CONTENT SHA256: 466a82810f557c2a02d14ffa764a2892c4380005c63bd24722ecc1744507fdf1
+CONTENT SHA256: 3d6653ace325fba9ce2bc4e9dd95d83c69dd54e037efcd9e785fb8d310360474
 SOURCE ENCODING: utf-8
 ================================================================================
 import pytest
@@ -270157,16 +270157,18 @@ def test_register_local_topology_ignores_irrelevant_socket_shapes(
     ) == {index.id}
 
 
-def test_cleanup_tolerates_child_cleanup_failures(
+def test_cleanup_raises_a_childs_failing_cleanup(
     states_manager: SpellSystemStates,
 ) -> None:
     """
-    Verify cleanup remains best-effort when child cleanup hooks fail.
+    Verify cleanup surfaces a child's failing cleanup instead of swallowing it (0.2.8343, GitHub #209).
 
     Contract:
-    - Failing topology or conduit-resolution cleanup does not abort manager
-      teardown.
-    - Index structures are still cleared and nulled.
+    - A failing topology cleanup raises out of the manager's cleanup, and the teardown
+      stops there with the manager already marked cleaned.
+    - Until 0.2.8343 this test pinned the opposite: cleanup was best-effort and
+      swallowed failing topology and conduit-resolution cleanups (the owner's
+      direction of 2026-12-20 ended that).
     """
     states_manager._local_topologies["spell-fail"] = MagicMock(
         cleanup=MagicMock(side_effect=RuntimeError("topology cleanup failed"))
@@ -270175,12 +270177,10 @@ def test_cleanup_tolerates_child_cleanup_failures(
         cleanup=MagicMock(side_effect=RuntimeError("resolution cleanup failed"))
     )
 
-    states_manager.cleanup()
+    with pytest.raises(RuntimeError, match="topology cleanup failed"):
+        states_manager.cleanup()
 
-    assert not hasattr(states_manager, '_local_topologies')
-    assert not hasattr(states_manager, '_resolution_by_conduit_id')
-    assert not hasattr(states_manager, '_states_by_index_id')
-    assert not hasattr(states_manager, '_states_by_spell_id')
+    assert states_manager.cleaned
 
 
 def test_lookup_and_topology_helpers_validate_public_inputs(
@@ -270969,6 +270969,126 @@ def test_both_reads_raise_after_cleanup(states: SpellSystemStates) -> None:
         states.owner_spellbook_id(index.id)
 ================================================================================
 END FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependents_of.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_errors_surface.py
+CONTENT SHA256: d4ab38b255bf8bad0a30b0969786408b385c89e11398689d18b8db4aee1d274e
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+SpellSystemStates swallows no error (GitHub #209, the side findings of note 7751959227; 0.2.8343).
+
+Until 0.2.8343 `cleanup`, `set_risk_manager` and `drop_conduit_resolution_state` wrapped their children in
+`try`/`except Exception: pass`, so a child's failing cleanup or a failed RiskManager attach vanished and the caller
+never learned of it. Each test plants a child that raises and expects the registry to raise that error.
+"""
+
+from collections.abc import Iterator
+from typing import Callable
+from unittest.mock import MagicMock
+
+import pytest
+
+from melder.aether.aetheric_frame.dev_ops.devops_information_registry import DevopsInformationRegistry
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state import (
+    ConduitResolutionState,
+)
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import SpellSystemStates
+
+
+@pytest.fixture
+def information_registry() -> Iterator[DevopsInformationRegistry]:
+    """A live DevOps information registry, cleaned after the test."""
+    registry = DevopsInformationRegistry("errors-surface-frame")
+    yield registry
+    registry.cleanup()
+
+
+@pytest.fixture
+def states(information_registry: DevopsInformationRegistry) -> Iterator[SpellSystemStates]:
+    """A SpellSystemStates registry over a mocked frame, cleaned after the test unless the test already did."""
+    frame = MagicMock()
+    frame.name = "errors-surface-frame"
+    registry = SpellSystemStates(frame, information_registry)
+    yield registry
+    if not registry.cleaned:
+        registry.cleanup()
+
+
+def _fail_for(target: object, message: str, original: Callable[..., None]) -> Callable[..., None]:
+    """
+    Return a replacement method that raises for one planted child and defers to `original` for every other.
+
+    Args:
+        target: The child that should fail.
+        message: The RuntimeError message it raises.
+        original: The real method, called for every other instance.
+
+    Returns:
+        Callable[..., None]: The replacement, to set on the class with monkeypatch.
+    """
+
+    def replacement(self: object, *arguments: object) -> None:
+        """Raise for the planted child only, as a child with a teardown or attach defect would."""
+        if self is target:
+            raise RuntimeError(message)
+        original(self, *arguments)
+
+    return replacement
+
+
+def test_cleanup_raises_a_conduit_resolution_states_failing_cleanup(
+        states: SpellSystemStates, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A conduit resolution state whose cleanup raises makes the registry's cleanup raise it."""
+    target = states.get_or_create_conduit_resolution_state("conduit-a")
+    monkeypatch.setattr(
+        ConduitResolutionState, "cleanup",
+        _fail_for(target, "resolution state cleanup failed", ConduitResolutionState.cleanup),
+    )
+
+    with pytest.raises(RuntimeError, match="resolution state cleanup failed"):
+        states.cleanup()
+
+    monkeypatch.undo()
+    target.cleanup()
+
+
+def test_set_risk_manager_raises_a_childs_failed_attach(
+        states: SpellSystemStates, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A conduit resolution state that fails to take the RiskManager makes `set_risk_manager` raise."""
+    target = states.get_or_create_conduit_resolution_state("conduit-a")
+    monkeypatch.setattr(
+        ConduitResolutionState, "_set_risk_manager",
+        _fail_for(target, "attach failed", ConduitResolutionState._set_risk_manager),
+    )
+
+    with pytest.raises(RuntimeError, match="attach failed"):
+        states.set_risk_manager(None)
+
+
+def test_drop_conduit_resolution_state_raises_its_failing_cleanup_after_removing_it(
+        states: SpellSystemStates, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    A dropped conduit state whose cleanup raises makes the drop raise it, and the state is gone from the registry
+    first: the next lookup for the conduit builds a new one.
+    """
+    target = states.get_or_create_conduit_resolution_state("conduit-a")
+    monkeypatch.setattr(
+        ConduitResolutionState, "cleanup",
+        _fail_for(target, "dropped state cleanup failed", ConduitResolutionState.cleanup),
+    )
+
+    with pytest.raises(RuntimeError, match="dropped state cleanup failed"):
+        states.drop_conduit_resolution_state("conduit-a")
+
+    monkeypatch.undo()
+    assert states.get_or_create_conduit_resolution_state("conduit-a") is not target
+    target.cleanup()
+================================================================================
+END FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_errors_surface.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_late_bind_marks.py
@@ -410009,13 +410129,15 @@ END FILE: tests/unit/melder/utilities/data_structures/test_abstract_elastic_pool
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_dict.py
-CONTENT SHA256: 2cae91bdab61b15e06121b66145c371dd00044ae4e154191a0e94302a8b0e303
+CONTENT SHA256: 45ca18eb217c34eae225866f2a64733389e3e7c0e249cbdcfe85ce7a8b9487d8
 SOURCE ENCODING: utf-8
 ================================================================================
 import gc
 import threading
 import time
 from copy import deepcopy
+from typing import List
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -410535,27 +410657,60 @@ def test_concurrent_freeze_unfreeze_and_mutations():
     assert "a" in d
 
 
-def test_concurrent_auto_prune_heavy():
+def test_concurrent_auto_prune_heavy() -> None:
+    """
+    Churn threads insert, drop and count entries under forced GC while the dict auto-prunes, and every thread must
+    finish without an error. A thread that died on "dictionary changed size during iteration" used to show only as a
+    warning (GitHub #209, note 7810393574); its error is now captured and asserted.
+    """
     keep = []
     d = WeakConcurrentDict(auto_prune=True)
     # preload some
     for i in range(10):
         d[f"k{i}"] = _new_dummy(i, keep)
+    errors: List[BaseException] = []
 
-    def churn(idx):
-        for j in range(5):
-            key = f"k{idx}_{j}"
-            d[key] = _new_dummy(idx * 10 + j, keep)
-            # drop reference immediately to allow GC
-            del keep[:]
-            _force_gc()
-            len(d)
+    def churn(idx: int) -> None:
+        """Insert five entries, dropping each reference and forcing GC before counting the dict."""
+        try:
+            for j in range(5):
+                key = f"k{idx}_{j}"
+                d[key] = _new_dummy(idx * 10 + j, keep)
+                # drop reference immediately to allow GC
+                del keep[:]
+                _force_gc()
+                len(d)
+        except BaseException as error:
+            # Captured so the test fails on a thread's error instead of reporting it as a warning.
+            errors.append(error)
 
     threads = [threading.Thread(target=churn, args=(i,)) for i in range(5)]
     for t in threads: t.start()
     for t in threads: t.join(timeout=5)
     # Dictionary should remain usable
     len(d)
+    assert errors == []
+    assert not any(t.is_alive() for t in threads)
+
+
+def test_prune_survives_an_entry_removed_while_it_iterates() -> None:
+    """
+    A dead node whose cleanup removes another entry mid-walk - as a weakref callback re-entering the lock can - no
+    longer breaks the prune with "dictionary changed size during iteration" (GitHub #209, note 7810393574; 0.2.8343).
+
+    The dying node is a stub planted in the dict's map: a real collection cannot be timed into the walk.
+    """
+    keep = []
+    d = WeakConcurrentDict(auto_prune=False)
+    d["victim"] = _new_dummy(1, keep)
+    dying = MagicMock()
+    dying.dead = True
+    dying.cleanup.side_effect = lambda: d._dict.pop("victim", None)
+    d._dict["dying"] = dying
+
+    d.prune()
+
+    assert len(d) == 0
 
 
 def test_concurrent_copy_and_to_dict_snapshot_safety():

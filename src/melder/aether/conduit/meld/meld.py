@@ -1645,11 +1645,11 @@ class Meld(Cleanable, ABC):
         Refuse a meld that reaches a spell another thread is late-binding (#330, 2026-11-23).
 
         Purpose:
-            A late bind - a bind after conjure - publishes its spell before its window commits the spell's Phases
-            1-4. While that window is open, a meld on another thread that compiled the spell, or built from it,
-            would run on a definition the commit may still refuse and undo. The owner's rule: such a meld is
-            refused at once and its caller retries; the binding thread's own melds pass, so the window can use what
-            it binds.
+            A late bind - a bind after conjure - publishes its spell before its window has checked it: the window
+            compiles the spell's Phases 1-4 only after its commit (#362, 0.2.8328). While it is open, a meld on
+            another thread that compiled the spell, or built from it, would run on a definition not yet checked,
+            whose check may still fail and leave it bound and broken. The owner's rule: such a meld is refused at
+            once and its caller retries; the binding thread's own melds pass, so the window can use what it binds.
 
         Contract:
             - Reads `SpellSystemStates.late_bind_thread_ids` once. An empty map, no entry for `spell.spell_id`, or
