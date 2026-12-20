@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_mediator/claim_table.py",
- "source_sha256": "a119ddf935083dd48857b8c9cf4b283961b1fea5333a31d9f8146f43549bc8a9",
+ "source_sha256": "bdc1fd0f137f909fe12448b87d96f35453c5530e2e694312e2f29c0d4031e0cb",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_mediator.claim_table": {
@@ -110,20 +110,22 @@
     "held_scopes",
     "release_holder",
     "try_acquire",
+    "try_extend",
     "wait_for_change"
    ],
    "shape": {
-    "method_count": 9,
+    "method_count": 10,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "27c971e5afa93c8ea8ebb9dac54a2105a069b7dd70ea9d0f29a984d3d2ca665d",
+   "span_sha256": "9f718cc753bf05d655ed5f6a2b136492199c2575e003af38bb038d8e0a5106a9",
    "include": true,
    "role": "Atomic mode-aware scope-claim table: serialises structural work BY SCOPE rather than globally, so disjoint work runs in parallel and only true overlap waits.",
    "responsibilities": [
     "grant ALL requested scopes or NONE - no partial grant, so a caller can never hold half a set and believe it is isolated",
     "treat re-entry as a NO-OP, not an upgrade: a holder re-claiming a scope keeps its EXISTING mode",
-    "wake every waiter BEFORE dropping state on cleanup, so parked threads observe a cleaned table and exit rather than hang"
+    "wake every waiter BEFORE dropping state on cleanup, so parked threads observe a cleaned table and exit rather than hang",
+    "extend a joined call's plan into its holder's claims, all or nothing and never waiting (try_extend, since 0.2.8341): a scope the holder holds EXCLUSIVE or in the requested mode is skipped, one it holds in another mode yields a block naming its own claim (an upgrade, refused), and another holder's incompatible claim yields a block as in try_acquire"
    ],
    "owns_state": [
     "_claims",
@@ -134,7 +136,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "8ea2da2ceb784f5fbd2c8f7c0fa7c1795fdfbf55c8529a624aa7e21aca938a0d"
+   "semantics_authored_against": "9f718cc753bf05d655ed5f6a2b136492199c2575e003af38bb038d8e0a5106a9"
   }
  },
  "edges_out": [

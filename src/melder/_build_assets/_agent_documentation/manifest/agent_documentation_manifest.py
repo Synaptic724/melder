@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8340"
-SOURCE_SHA256 = "1fa830c429908f7aab65b5f2d786456a45e9bf42b405e38c3afda7a266ac63f7"
-MARKED_COUNT = 482
+BUILT_FOR_VERSION = "0.2.8341"
+SOURCE_SHA256 = "148fd00ec6e7f0761b932fa454ec80e2722ebcf2a4765d3c21627866255d8b8f"
+MARKED_COUNT = 483
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
 
@@ -105,6 +105,7 @@ AGENT_METADATA = {
     ('melder.aether.aetheric_mediator.information_registry', 'FactRecord'): ('internal', 'access: internal. Immutable freshness baseline for one region. Cleanable; cleaned when displaced or at registry teardown.'),
     ('melder.aether.aetheric_mediator.information_registry', 'InformationRegistry'): ('internal', 'access: internal. Plane reporting - fact baselines plus live activity indexes by scope, submitter, and type. Caller-paid, detached results.'),
     ('melder.aether.aetheric_mediator.mediator', 'Mediator'): ('internal', 'access: internal. Top-level transaction plane root. Admission, per identity sessions, strategy dispatch, outcome policy, and reporting.'),
+    ('melder.aether.aetheric_mediator.nested_transaction_joiner', 'NestedTransactionJoiner'): ('internal', "access: internal. Joins a nested call to an open session on its thread and claims the call's scopes into the session's identity, refusing at once on conflict."),
     ('melder.aether.aetheric_mediator.participation', 'ParticipationConditions'): ('internal', 'access: internal. Declared key set for subsystem basic conditions plus the selector that filters metadata down to it. A subsystem cannot widen its own registry row.'),
     ('melder.aether.aetheric_mediator.participation', 'ParticipationState'): ('internal', 'access: internal. Closed vocabulary of subsystem participation states. Only ACTIVE emits; check `emits` rather than comparing members by hand.'),
     ('melder.aether.aetheric_mediator.scope_keys', 'ScopeKey'): ('internal', 'access: internal. Canonical builders for plane scope keys. Never hand-format a scope key; a typo silently loses isolation.'),
@@ -743,6 +744,7 @@ CLASS_BASES = {
     ('melder.aether.aetheric_mediator.information_registry', 'FactRecord'): ('Cleanable',),
     ('melder.aether.aetheric_mediator.information_registry', 'InformationRegistry'): ('Cleanable',),
     ('melder.aether.aetheric_mediator.mediator', 'Mediator'): ('Cleanable',),
+    ('melder.aether.aetheric_mediator.nested_transaction_joiner', 'NestedTransactionJoiner'): ('Cleanable',),
     ('melder.aether.aetheric_mediator.participation', 'ParticipationState'): ('StrEnum',),
     ('melder.aether.aetheric_mediator.scope_keys', 'ScopePrefix'): ('StrEnum',),
     ('melder.aether.aetheric_mediator.staged_transaction', 'StagedTransaction'): ('Cleanable',),

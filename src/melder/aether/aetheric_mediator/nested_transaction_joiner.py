@@ -38,12 +38,15 @@ class NestedTransactionJoiner(Cleanable):
           identity covers are skipped, free scopes are added, and another holder's claim - or an upgrade of the
           identity's own weaker claim - refuses the call at once.
         - Refused: the depth goes back down and a RuntimeError names the nested call, the session's request and the
-          blocking evidence; nothing else changed.
+          blocking evidence; nothing else changed. The depth also goes back down when the extension itself raises
+          (a plane torn down meanwhile), so the outer session can still end at depth 0.
         - No strategy `on_start` or `on_end` runs for a joined call. Its added claims live with the outer session
           and are released at its end, with the rest of its identity's claims.
         - Different from the frame-level mediator by design: a claim belongs to the identity (there, to the
-          request); an upgrade is refused (there, a stronger claim is added); a same-identity join does not need
-          the same transaction type (there, it does).
+          request); a stronger mode on a scope already held is refused (there, `extend_embargoes` skips a scope its
+          request already holds, whatever the mode); every join claims its plan (there, only an explicit
+          `existing_request_id` join extends - a same-identity, same-type join claims nothing); and a same-identity
+          join does not need the same transaction type (there, it does).
 
     Owned State:
         Nothing of its own. It BORROWS the plane's strategy registry, admission orchestrator and claim table; the
@@ -140,9 +143,15 @@ class NestedTransactionJoiner(Cleanable):
         strategy = self._strategy_builder.resolve(transaction_type)
         plan = strategy.build_start_plan(submitter=submitter, metadata=dict(metadata or {}))
         outer.join()
-        verdict = self._orchestrator.extend(
-            holder=outer.holder, requested=plan, claim_table=self._claim_table,
-        )
+        try:
+            verdict = self._orchestrator.extend(
+                holder=outer.holder, requested=plan, claim_table=self._claim_table,
+            )
+        except BaseException:
+            # Put the depth back before the error leaves: the outer session must
+            # still be able to reach depth 0 and end.
+            outer.leave()
+            raise
         if not verdict.admitted:
             outer.leave()
             refusal = "nested {0} by {1} inside request {2} was refused: {3}".format(

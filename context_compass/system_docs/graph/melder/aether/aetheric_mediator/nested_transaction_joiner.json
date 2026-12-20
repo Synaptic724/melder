@@ -1,0 +1,142 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/aether/aetheric_mediator/nested_transaction_joiner.py",
+ "source_sha256": "6f8b684cd47029e44e392901d078e89c2e6467d9420a028ec25b27feeecf1fab",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.aether.aetheric_mediator.nested_transaction_joiner": {
+   "id": "melder.aether.aetheric_mediator.nested_transaction_joiner",
+   "label": "nested_transaction_joiner",
+   "kind": "module",
+   "file": "src/melder/aether/aetheric_mediator/nested_transaction_joiner.py",
+   "lineno": 1,
+   "include": true,
+   "role": "Nested transactions on the Aetheric Mediator plane (GitHub #382, 0.2.8341): the plane's nesting rules in a class of their own, modelled on the frame-level DevOps mediator's joins.",
+   "semantics_authored_against": ""
+  },
+  "melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner": {
+   "id": "melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner",
+   "label": "NestedTransactionJoiner",
+   "kind": "class",
+   "file": "src/melder/aether/aetheric_mediator/nested_transaction_joiner.py",
+   "lineno": 19,
+   "bases": [
+    "Cleanable"
+   ],
+   "markers": [],
+   "public_methods": [
+    "cleanup",
+    "join"
+   ],
+   "shape": {
+    "method_count": 2,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "a474f3345b3340db6a22b7eb7858726e67c2dd057daadbdc85c14f37d240b7c1",
+   "include": true,
+   "role": "Joins one call to an open session on its thread and claims the call's plan into that session's identity, all or nothing and never waiting; Mediator.begin decides which session, this class applies the rules.",
+   "responsibilities": [
+    "plan the joined call through its own strategy before anything changes, so an unregistered type raises KeyError with the session untouched",
+    "raise the outer session's depth with TransactionSession.join, which refuses another thread and any status but OPEN",
+    "claim the plan into the outer session's identity through AdmissionOrchestrator.extend and ClaimTable.try_extend: covered scopes skipped, free scopes added, another holder's claim or an upgrade - a scope the identity holds in a mode other than EXCLUSIVE or the one asked - refused at once",
+    "on a refusal, put the depth back and raise a RuntimeError naming the nested call, the session's request and the blocking evidence; when the extension itself raises (a plane torn down meanwhile), put the depth back and re-raise, so the outer session can still end at depth 0; on a grant, return the outer session one level deeper",
+    "run no strategy hook for a joined call: its added claims live with the outer session and are released at its end, with the rest of its identity's claims",
+    "mirror the frame-level TransactionMediator's joins and EmbargoManager.extend_embargoes in the plane's own code, sharing no object; by design a claim belongs to the identity (there, to the request), a stronger mode on a scope already held is refused (there, extend_embargoes skips a scope its request already holds, whatever the mode), every join claims its plan (there, only an explicit existing_request_id join extends; a same-identity, same-type join claims nothing), and a same-identity join does not need the same transaction type (there, it does)"
+   ],
+   "owns_state": [],
+   "phases": [
+    "init",
+    "runtime",
+    "cleanup"
+   ],
+   "semantics_authored_against": "a474f3345b3340db6a22b7eb7858726e67c2dd057daadbdc85c14f37d240b7c1"
+  }
+ },
+ "edges_out": [
+  {
+   "from": "melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner",
+   "to_label": "Cleanable",
+   "relation": "specializes",
+   "to": "melder.utilities.general_base.cleanable.Cleanable"
+  }
+ ],
+ "edge_candidates": [
+  {
+   "from": "melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner",
+   "to_label": "RuntimeError",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "Any": "typing.Any",
+  "Mapping": "typing.Mapping",
+  "Optional": "typing.Optional",
+  "AdmissionOrchestrator": "melder.aether.aetheric_mediator.admission_orchestrator.AdmissionOrchestrator",
+  "ClaimTable": "melder.aether.aetheric_mediator.claim_table.ClaimTable",
+  "Identity": "melder.aether.aetheric_mediator.identity.Identity",
+  "StrategyBuilder": "melder.aether.aetheric_mediator.strategy_builder.StrategyBuilder",
+  "TransactionSession": "melder.aether.aetheric_mediator.transaction_session.TransactionSession",
+  "TransactionType": "melder.aether.aetheric_mediator.transaction_type.TransactionType",
+  "Cleanable": "melder.utilities.general_base.cleanable.Cleanable"
+ },
+ "collapse_candidate": {
+  "module": "melder.aether.aetheric_mediator.nested_transaction_joiner",
+  "class": "melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner",
+  "label": "NestedTransactionJoiner"
+ },
+ "edges_authored": [
+  {
+   "from": "melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner",
+   "to": "melder.aether.aetheric_mediator.strategy_builder.StrategyBuilder",
+   "relation": "borrows",
+   "why": "Mediator passes its own strategy registry at construction; join resolves each nested call's strategy through it, and cleanup drops the reference without cleaning it.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "init",
+    "runtime",
+    "cleanup"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner",
+   "to": "melder.aether.aetheric_mediator.admission_orchestrator.AdmissionOrchestrator",
+   "relation": "borrows",
+   "why": "join extends the outer session's claims through AdmissionOrchestrator.extend, under the admission lock; Mediator owns and cleans the orchestrator.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "init",
+    "runtime",
+    "cleanup"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner",
+   "to": "melder.aether.aetheric_mediator.claim_table.ClaimTable",
+   "relation": "borrows",
+   "why": "The claim table is handed to AdmissionOrchestrator.extend as the table to extend; Mediator owns it and cleans it last.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "init",
+    "runtime",
+    "cleanup"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner",
+   "to": "melder.aether.aetheric_mediator.transaction_session.TransactionSession",
+   "relation": "uses",
+   "why": "join raises the outer session's depth with TransactionSession.join and, on a refused or raising extension, puts it back with leave; it keeps no session reference.",
+   "cardinality": "one_to_many",
+   "phase": [
+    "runtime"
+   ],
+   "strength": "borrowed"
+  }
+ ]
+}

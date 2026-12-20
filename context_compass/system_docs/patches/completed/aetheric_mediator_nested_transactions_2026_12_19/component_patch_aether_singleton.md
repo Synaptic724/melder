@@ -1,5 +1,10 @@
 # Component patch: Aether Singleton - aetheric_mediator_nested_transactions_2026_12_19
 
+As landed (0.2.8341, 2026-12-20): `within=session` landed as `existing_request_id=<request id>`,
+`current_session()` as `get_active_session()`, and the join rules as their own class, `NestedTransactionJoiner`, on
+the owner's direction of 2026-12-19 to mirror the frame-level DevOps mediator. src_architecture and src_components
+describe the landed code; this patch keeps the design as proposed.
+
 ## Before
 
 - `_frame_creation_is_already_admitted` skipped the plane when the calling thread held any open plane session

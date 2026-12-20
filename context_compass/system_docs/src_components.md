@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-17T13:30:00Z
+- Updated: 2026-12-20T07:39:29Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -2289,8 +2289,9 @@ Key Files (C1):
 Purpose:
 - Global singleton for all frames and shared registries.
 
-Frame births take the plane's FRAME_CREATE claim, and a load's own threads are covered (2026-12-19, 0.2.8340;
-GitHub #209; patch plane_load_claims_2026_12_17; the owner's decisions of 2026-12-19): Aether has two frame doors.
+Frame births take the plane's FRAME_CREATE claim, and a load's own threads never wait on it (2026-12-19, 0.2.8340;
+GitHub #209; patch plane_load_claims_2026_12_17; the owner's decisions of 2026-12-19; a birth on the load's own
+thread nests under its session since 0.2.8341, GitHub #382): Aether has two frame doors.
 `_ensure_frame(name)`, create-or-return (Spellbook construction, the restore engine, Nexus's descriptor and frame
 managers, the default frame), looks the name up under the Aether lock first (`_existing_frame_locked`, which also
 heals a drifted default pointer) and returns a live frame with no plane claim; only a birth opens FRAME_CREATE
@@ -2298,18 +2299,28 @@ heals a drifted default pointer) and returns a live frame with no plane claim; o
 `_ensure_frame_locked` re-checks the name, seals the first frame's regime and inserts. `_create_frame(name)`, the
 strict door Nexus's `NexusFrameManager._create_configuration` takes, refuses a live name at once (ValueError), takes
 FRAME_CREATE the same way and runs `_create_frame_locked`, which re-checks, seals and inserts. Neither door opens a
-claim when `_frame_creation_is_already_admitted()` is True: the plane is absent or cleaned, the calling thread holds
-an open plane session, or - new - the LoadGate admits the calling thread (`LoadGate.admits_calling_thread()`: the
-active load's holder or a restore worker it enrolled, both covered by the load's own claim). So a birth that starts
-on any other thread while a crystallizer load holds its claim waits for the load, up to the plane's 30 s limit, then
-raises the plane's refusal. Until 0.2.8340 `_ensure_frame` opened FRAME_CREATE on every call not already inside a
-plane session, existing frame or not, and `_create_frame` took no claim. Every FRAME_CREATE claims under Aether's one
-identity (kind `aether`, Aether's id) on whatever thread runs it, so concurrent births share their claims (Failure
-Modes below).
-EVIDENCE: src/melder/aether/aether.py:1221-1312 (`Aether._ensure_frame`), :1314-1358 (`_ensure_frame_locked`),
-:1360-1388 (`_existing_frame_locked`), :1390-1426 (`_frame_creation_is_already_admitted`), :1428-1477
-(`_frame_creation_transaction`), :1479-1560 (`_create_frame`) and :1562-1601 (`_create_frame_locked`);
-src/melder/utilities/synchronization/load_gate.py:485-518 (`LoadGate.admits_calling_thread`).
+claim when `_frame_creation_is_already_admitted()` is True: the plane is absent or cleaned, or - since 0.2.8340 -
+the calling thread holds no plane session and the LoadGate admits it (`LoadGate.admits_calling_thread()`; in a load,
+a restore worker it enrolled), so the load's own claim covers it. A thread holding an open plane session - a
+crystallizer load's own thread - was covered too until 0.2.8341 and took no claim. Since 0.2.8341 (GitHub #382) the
+check answers False there and the birth NESTS under that session: `_frame_creation_transaction` passes
+`Mediator.get_active_session()`'s request id as `begin(existing_request_id=...)`, and the birth's FRAME_CREATE plan
+is claimed into the session's identity at once - `world` INTENT covered by the load's claim, a free `frame:<name>`
+added and held until the session ends, a `frame:<name>` another identity holds refusing the birth at once, never
+waiting - while the birth's `leave()` returns to the load's depth and never ends its session (Component: Aetheric
+Mediator Plane, the nesting entries). So a birth that starts on any other thread while a crystallizer load holds its
+claim waits for the load, up to the plane's 30 s limit, then raises the plane's refusal. Until 0.2.8340
+`_ensure_frame` opened FRAME_CREATE on every call not already inside a plane session, existing frame or not, and
+`_create_frame` took no claim. Every root FRAME_CREATE claims under Aether's one identity (kind `aether`, Aether's
+id) on whatever thread runs it, so concurrent births share their claims (Failure Modes below); a nested birth's
+claim belongs to its session's identity instead. The birth's `Identity` is cleaned on every path, a refused `begin`
+included (since 0.2.8341; Failure Modes below).
+EVIDENCE: src/melder/aether/aether.py:1221-1318 (`Aether._ensure_frame`), :1320-1364 (`_ensure_frame_locked`),
+:1366-1394 (`_existing_frame_locked`), :1396-1434 (`_frame_creation_is_already_admitted`), :1436-1498
+(`_frame_creation_transaction`), :1500-1582 (`_create_frame`) and :1584-1623 (`_create_frame_locked`);
+src/melder/aether/aetheric_mediator/mediator.py:847-886 (`Mediator.get_active_session`) and :517-533
+(`Mediator.begin`'s choice of the session a call joins); src/melder/utilities/synchronization/load_gate.py:485-518
+(`LoadGate.admits_calling_thread`).
 
 A root's whole spell-registry entry leaves with the root (2026-11-30, 0.2.8318; GitHub #343, C1 of #209; patch
 spell_cleanup_route_2026_11_30): `_remove_spells_from_aether(conduit_id, aetheric_frame_name="default")` takes no
@@ -2344,7 +2355,7 @@ Responsibilities:
 - Create and manage AethericFrames.
 - Admit each frame birth through the Aetheric Mediator plane it holds (FRAME_CREATE; births only since 0.2.8340),
   and host the LoadGate crystallizer loads take, whose read-only `admits_calling_thread()` its frame doors ask
-  (0.2.8340).
+  (0.2.8340); a birth on a thread already inside a plane session nests under that session (0.2.8341).
 - Bind configuration to frames.
 - Own one optional Aether root configuration and expose
   create/builder/install/activate helpers that apply root logger policy into
@@ -2405,10 +2416,12 @@ Concurrency/Threading:
 - Frame births never wait on the plane while holding the Aether lock (0.2.8340): `_ensure_frame` takes the lock for
   its lookup and `_create_frame` for its live-name check, and both release it; the FRAME_CREATE admission runs
   unlocked; `_ensure_frame_locked` and `_create_frame_locked` take it again for the re-check, the seal and the insert.
-  `_frame_creation_is_already_admitted` reads the plane, then the LoadGate (under the gate's own lock), without the
-  Aether lock.
-  EVIDENCE: src/melder/aether/aether.py:1276-1312 and :1543-1560 (the doors), :1339-1358 and :1584-1601 (the locked
-  halves) and :1419-1426 (the admitted check).
+  `_frame_creation_is_already_admitted` reads the plane (`Mediator.get_active_session()`, the calling thread's
+  sessions only, since 0.2.8341), then the LoadGate (under the gate's own lock), without the Aether lock. A nested
+  birth (0.2.8341) never waits at all: its claims are granted or refused at once under the plane's admission lock.
+  EVIDENCE: src/melder/aether/aether.py:1279-1318 and :1564-1582 (the doors), :1345-1364 and :1606-1623 (the locked
+  halves) and :1427-1434 (the admitted check); src/melder/aether/aetheric_mediator/claim_table.py:426-485
+  (`ClaimTable.try_extend`, which never waits).
 
 Invariants/Guarantees:
 - One Aether instance per interpreter.
@@ -2435,7 +2448,7 @@ Invariants/Guarantees:
   hold that inserts it, after its plane admission - `_ensure_frame_locked` returns the frame another thread made
   meanwhile, `_create_frame_locked` raises ValueError - so a name is inserted at most once. A lookup of a live frame
   through `_ensure_frame` takes no plane claim and never waits on the plane.
-  EVIDENCE: src/melder/aether/aether.py:1276-1281 (the claim-free lookup), :1347-1351 and :1587-1590 (the
+  EVIDENCE: src/melder/aether/aether.py:1279-1284 (the claim-free lookup), :1353-1357 and :1609-1612 (the
   re-checks).
 - Regime in force (0.2.8213): `process_wide_unique_spell_ids` answers without a lock - the sealed value once any
   frame exists, before that the installed configuration's value (the one the next first frame seals), else
@@ -2472,7 +2485,7 @@ Failure Modes:
   `_ensure_frame` took, and whether that mattered during a checkpoint load was UNKNOWN; probed on 0.2.8339, it did -
   a Nexus frame created during a load froze Nexus's posture on a recorded frame (src_architecture, Failure Modes) -
   and since 0.2.8340 its birth takes the claim (the entries below).
-  EVIDENCE: src/melder/aether/aether.py:1479-1601 (`Aether._create_frame` and `Aether._create_frame_locked`),
+  EVIDENCE: src/melder/aether/aether.py:1500-1623 (`Aether._create_frame` and `Aether._create_frame_locked`),
   `tests/unit/melder/aether/test_aether.py` (`test_create_frame_seals_an_installed_per_frame_regime_on_the_first_frame`,
   `test_create_frame_installs_and_freezes_the_defaults_when_nothing_is_configured`,
   `test_create_frame_seals_only_the_first_frame`) and
@@ -2483,17 +2496,31 @@ Failure Modes:
   [scope_contended, wait_timeout]: <evidence>", naming each blocking scope and its holder) and creates nothing.
   `_create_frame` raises ValueError "AethericFrame '<name>' already exists." at once for a live name, and after its
   wait when the load or another creator made the frame meanwhile. A lookup of a live frame raises only what it raised
-  before (a cleaned Aether, an unavailable registry) (0.2.8340, GitHub #209; src_architecture, Failure Modes).
-  EVIDENCE: src/melder/aether/aether.py:1428-1477 (`Aether._frame_creation_transaction`) and :1479-1601, and
+  before (a cleaned Aether, an unavailable registry) (0.2.8340, GitHub #209; src_architecture, Failure Modes). A
+  birth on a thread inside a plane session (since 0.2.8341, GitHub #382) never waits: when another identity holds its
+  `frame:<name>` - possible beside a targeted formation load's `world` INTENT; beside a checkpoint load's `world`
+  EXCLUSIVE no live family holds a frame scope - `begin` raises RuntimeError at once ("nested FRAME_CREATE by
+  aether:<id> (aether:frame_create) inside request <id> was refused: refused [scope_contended]: frame:<name> held x
+  by <holder> (requested x)") and creates nothing.
+  EVIDENCE: src/melder/aether/aether.py:1436-1498 (`Aether._frame_creation_transaction`) and :1500-1623,
+  src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:142-166 (the nested refusal), and
   `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py`.
+- Fixed at 0.2.8341 (GitHub #382; the first side finding of #209 note 7875804514): a birth the plane refused - its
+  `begin` raising after the plane's wait - left its frame-creation `Identity` uncleaned, because `begin` sat before
+  the `try` whose `finally` cleans it (since 2026-08-03). `begin` now runs inside that `try`, so the identity is
+  cleaned on every path.
+  EVIDENCE: src/melder/aether/aether.py:1474-1498 (`Aether._frame_creation_transaction`) and
+  `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py`
+  (`test_a_refused_birth_still_cleans_its_frame_creation_identity`).
 - Known, not fixed (0.2.8340, GitHub #209 note 7874824768): every FRAME_CREATE claims under Aether's one identity on
   whatever thread runs the birth, and the plane neither blocks a holder on its own claims nor keeps two sessions'
   claims apart, so concurrent births share their claims: the first to end releases the other's while it is still in
   progress, and a crystallizer load admitted in that window meets that birth's frame inside its span. The owner's
   decision of 2026-12-19 keeps the frame-creation identity as it is (note 7875102239); src_architecture, Failure
-  Modes, the shared frame-birth claims entry, has the mechanism and the measurement.
-  EVIDENCE: src/melder/aether/aether.py:1428-1477 and
-  src/melder/aether/aetheric_mediator/claim_table.py:512-546 (`ClaimTable.release_holder`).
+  Modes, the shared frame-birth claims entry, has the mechanism and the measurement. A birth nested under a plane
+  session (since 0.2.8341) claims under that session's identity instead, so it shares nothing with Aether's.
+  EVIDENCE: src/melder/aether/aether.py:1436-1498 and
+  src/melder/aether/aetheric_mediator/claim_table.py:573-607 (`ClaimTable.release_holder`).
 - TypeError for invalid input types (e.g., non-string frame names, including every conduit lookup's frame).
 - ValueError from `get_frame` when no live frame has the name ("Aetheric frame '<name>' does not exist.", then
   how to create the frame or test for it with `find_frame`); TypeError naming the call when `find_frame` or
@@ -2555,7 +2582,8 @@ Key Files (C1):
 - Exposes ConduitCloud and ConduitCluster access via frame.
 - Holds the Aetheric Mediator plane and the LoadGate, and submits each frame birth to the plane (FRAME_CREATE);
   since 0.2.8340 only a birth claims, and a thread the active load admits through the gate is covered by the load's
-  claim.
+  claim - since 0.2.8341 only one holding no plane session of its own (a restore worker), because a birth on a
+  thread inside a plane session (the load's own thread) nests under that session.
 - Privately hosts `Nexus`, `Crystallizer`, `AetherUtilitySystem`, and the
   eagerly constructed `MutationResearch` singleton root (owner ruling
   2026-08-03) rather than exposing AR
@@ -2813,17 +2841,25 @@ and executes as before, and releases the gate in its `finally`; the session then
 `commit` on success or `fail` with the error on any exception. A refused admission raises from `begin` before any
 authority is taken. A nested load on the holding thread joins the open session (same identity, same thread), the
 LoadGate refuses it ("LoadGate is already held by load ..."), and its `leave()` returns 1, so the outer claim
-stays. Without an Aether host neither claim is taken. The load's own frame births - on the loading thread, whose
-session is open, or on an enrolled restore worker, which the LoadGate admits - never open FRAME_CREATE (Component:
-Aether Singleton (Global Runtime)), so the parallel driver never waits on its own load; a birth on any other thread
-waits for it. `RestoreEngine._posture_frame` checks, before its bind, whether the live frame of a recorded name
-holds a frozen posture that does not match the recorded one, and files the shortfall
-`live_frame_posture_kept_recorded_posture_skipped` for that frame; the bind keeps the live posture, as it always
-did, now reported.
+stays. Since 0.2.8341 (GitHub #382) that join first claims the nested load's plan into the session: a plan the outer
+claim covers (a checkpoint load inside a checkpoint load) adds nothing and reaches the LoadGate's refusal as before,
+a grantable one stays added until the outer load ends, and one needing an upgrade - a checkpoint load's `world`
+EXCLUSIVE inside a targeted formation load's INTENT - is refused by the plane at once, before the LoadGate (read in
+the code and probed on a bare plane on 2026-12-19; no test pins it). Without an Aether host neither claim is taken.
+The load's own frame births never open a FRAME_CREATE root of their own, so the parallel driver never waits on its
+own load: an enrolled restore worker, which the LoadGate admits and which holds no plane session, takes no claim,
+and a birth on the loading thread nests under the load's session (since 0.2.8341; until then it took no claim) -
+its `frame:<name>` claimed into the load's identity at once and released with the load's claims (Component: Aether
+Singleton (Global Runtime)); a birth on any other thread waits for the load. `RestoreEngine._posture_frame` checks,
+before its bind, whether the live frame of a recorded name holds a frozen posture that does not match the recorded
+one, and files the shortfall `live_frame_posture_kept_recorded_posture_skipped` for that frame; the bind keeps the
+live posture, as it always did, now reported.
 EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:150-159 and :199-204 (the identity),
 :298-368 (`CrystalLoaderSystem._held_plane_claim`), :370-439 (`load_checkpoint`) and :441-530
 (`restore_formation_record`); src/melder/crystallizer/crystal_loader_system/restore_engine.py:1903-1957
-(`RestoreEngine._posture_frame`); `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`.
+(`RestoreEngine._posture_frame`); src/melder/aether/aetheric_mediator/mediator.py:517-533 and
+src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:142-166 (the nested load's join);
+`tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`.
 
 One binding per index in the record (2026-10-25, 0.2.8273; index_keeps_its_first_binding_2026_10_25, the owner's
 call 1: "notch the cache version and invalidate all the records"): RecordVersion 4.3.0 -> 5.0.0, a MAJOR with no
@@ -3132,8 +3168,9 @@ Concurrency/Threading:
   the plane's 30 s limit, holding the loader lock, for claims another transaction holds); the LoadGate and its drain
   (`acquire_load_authority`); the cohort, the plan and the replay; the gate's release; the session's end. The
   session belongs to the loading thread; the restore workers hold none, and Aether's frame doors let them birth
-  frames without a claim of their own through their LoadGate enrolment. Load verbs on one loader run one at a time
-  under its lock.
+  frames without a claim of their own through their LoadGate enrolment, while a birth on the loading thread nests
+  under the session since 0.2.8341 and never waits (its claim is granted or refused at once). Load verbs on one
+  loader run one at a time under its lock.
   EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:405-439 and :493-530.
 
 Invariants/Guarantees:
@@ -3159,7 +3196,7 @@ Invariants/Guarantees:
   claims are released on every path (`commit` and `fail` both finalise). A recorded frame posture the load does not
   apply is reported (0.2.8340).
   EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:352-368 and
-  src/melder/aether/aetheric_mediator/mediator.py:593-759.
+  src/melder/aether/aetheric_mediator/mediator.py:643-809.
 
 Failure Modes:
 - `Crystallizer.configure(...)` rejects reconfiguration while active.
@@ -3183,12 +3220,18 @@ Failure Modes:
   wait - raises the plane's RuntimeError from `load_checkpoint` or `restore_formation_record` before load authority
   is taken, so nothing is built; a drain timeout or a replay failure ends the session through `fail` after the gate's
   release, so a frame birth waiting on the load proceeds; a nested load on the holding thread raises the LoadGate's
-  "LoadGate is already held by load ..." and leaves the outer load's claim in place (0.2.8340).
+  "LoadGate is already held by load ..." and leaves the outer load's claim in place (0.2.8340). Since 0.2.8341 that
+  holds when the outer claim covers or can take the nested plan; a checkpoint load nested in a targeted formation
+  load raises the plane's refusal first - "nested CHECKPOINT_LOAD by crystallizer:<id> (crystallizer:load) inside
+  request <id> was refused: refused [scope_contended]: world held ix by crystallizer:<id> (crystallizer:load)
+  (requested x)" - with the outer claim unchanged (probed on a bare plane on 2026-12-19; no test pins it).
 - A recorded frame posture the load cannot apply - the live frame of that name is frozen under another posture -
   keeps the live posture and adds the shortfall `{"kind": "frame", "key": <frame name>, "reason":
   "live_frame_posture_kept_recorded_posture_skipped"}`; the load completes (0.2.8340).
   EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368,
-  src/melder/crystallizer/crystal_loader_system/restore_engine.py:1903-1957 and
+  src/melder/crystallizer/crystal_loader_system/restore_engine.py:1903-1957,
+  src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:142-166 and
+  src/melder/aether/aetheric_mediator/claim_table.py:464-485 (the nested load's refusal, since 0.2.8341) and
   `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`.
 
 Observability:
@@ -8149,11 +8192,18 @@ STATUS - READ BEFORE ANYTHING ELSE:
   constructs the plane eagerly at boot, owns and cleans it, and exposes it
   through the `aetheric_mediator` property. A frame birth through either of
   Aether's doors (`_ensure_frame`, `_create_frame`) holds a `FRAME_CREATE`
-  claim through it unless its thread is already covered; `CrystalLoaderSystem`
+  claim through it unless the active load's LoadGate admits its thread with no plane session of its own (a restore
+  worker); since 0.2.8341 a birth on a thread inside a plane session - a load's own thread - nests under that
+  session, where until then it took no claim. `CrystalLoaderSystem`
   holds `CHECKPOINT_LOAD` (`load_checkpoint`) or `FORMATION_LOAD`
   (`restore_formation_record`) for a load's whole span. Three of the eight
   families are live (until 0.2.8340 one: `FRAME_CREATE` through
   `_ensure_frame`, on every call not already inside a plane session).
+- NESTED TRANSACTIONS SINCE 0.2.8341 (GitHub #382; patch aetheric_mediator_nested_transactions_2026_12_19; the
+  owner's direction of 2026-12-19 to model them on the frame-level DevOps mediator, `TransactionMediator`, with each
+  responsibility in its own class): a call begun inside an open session on the same thread joins it and its plan is
+  claimed into the session at once, or refused at once (Responsibilities, Concurrency, Invariants, Failure Modes and
+  the nesting section of the narrative below).
 - The remaining five `TransactionType` members (INDEX_GRAFT, SUBSYSTEM_CONFIGURE,
   SUBSYSTEM_ACTIVATE, SUBSYSTEM_DEACTIVATE, AGENT_REPAIR) are vocabulary plus
   strategies with no live submitters yet in crystallizer, nexus, or
@@ -8163,10 +8213,12 @@ STATUS - READ BEFORE ANYTHING ELSE:
   - src/melder/aether/aether.py:18-20
   - src/melder/aether/aether.py:224-237
   - src/melder/aether/aether.py:838-872
-  - src/melder/aether/aether.py:1221-1312 (`_ensure_frame`) and :1479-1560 (`_create_frame`)
-  - src/melder/aether/aether.py:1390-1477
+  - src/melder/aether/aether.py:1221-1318 (`_ensure_frame`) and :1500-1582 (`_create_frame`)
+  - src/melder/aether/aether.py:1396-1498 (`_frame_creation_is_already_admitted`, `_frame_creation_transaction`)
   - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368 (`_held_plane_claim`), :410-413
     and :498-504 (the two verbs' claims)
+  - src/melder/aether/aetheric_mediator/mediator.py:462-533 (`Mediator.begin`'s nested path) and
+    src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:19-166 (`NestedTransactionJoiner`)
   - src/melder/aether/aetheric_mediator/transaction_type.py:47-102 (the members and their submitters)
 - Statements below describe live plane contracts; adoption beyond frame
   births and the two loads is pending per the Known Gaps.
@@ -8190,6 +8242,31 @@ Responsibilities:
   frames, which the plane does not see, and a load still runs alone (one
   LoadGate holder, one loader lock).
 - Carry per-identity, per-thread sessions with depth-counted same-thread joins.
+- Nest a call begun inside an open session on the same thread (since 0.2.8341, GitHub #382). `Mediator.begin`
+  joins, in order: the open session `existing_request_id` names, whatever the caller's identity (the frame-level
+  `TransactionMediator.begin_transaction(existing_request_id=)`); else this identity's open session on this thread,
+  whatever its transaction type (the frame-level `_start_strategy_transaction` joins `get_session_for_identity`,
+  which also matches the type); else it opens a root as before. `NestedTransactionJoiner.join` plans the joined call
+  through its own strategy, raises the session's depth and claims the plan into the session's identity at once
+  through `AdmissionOrchestrator.extend` and `ClaimTable.try_extend` - covered scopes skipped, free scopes added,
+  another holder's claim or an upgrade refused, never waiting (the frame-level explicit join's
+  `_update_active_staged_metadata` with `EmbargoManager.extend_embargoes`; its same-identity join extends nothing).
+  Until 0.2.8341 a join claimed nothing and no call could nest under another identity's session.
+  EVIDENCE: src/melder/aether/aetheric_mediator/mediator.py:462-533 (`Mediator.begin`),
+  src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:114-166 (`NestedTransactionJoiner.join`),
+  src/melder/aether/aetheric_mediator/admission_orchestrator.py:227-272 (`AdmissionOrchestrator.extend`) and
+  src/melder/aether/aetheric_mediator/claim_table.py:426-485 (`ClaimTable.try_extend`); the counterparts in
+  src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py:407-567
+  (`begin_transaction`), :569-627 (`get_session_for_identity`), :1432-1476 (`_update_active_staged_metadata`) and
+  :1552-1615 (`_start_strategy_transaction`), and
+  src/melder/aether/aetheric_frame/dev_ops/change_control_manager/embargo_manager/embargo_manager.py:607-680
+  (`extend_embargoes`).
+- Answer the calling thread's newest open session, of any identity (`Mediator.get_active_session()`, since 0.2.8341;
+  the frame-level `TransactionMediator.get_active_session`, the top of the thread's stack), so a seam many callers
+  reach - Aether's frame doors - nests under whatever transaction its thread is already inside. It replaced
+  `has_any_active_session`, which answered only whether such a session existed, so the seam skipped the plane.
+  EVIDENCE: src/melder/aether/aetheric_mediator/mediator.py:847-886; the counterpart at
+  src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py:997-1021.
 - Dispatch per-family strategies that decide SCOPE PROPORTIONALITY.
 - Apply an explicit per-transaction outcome policy on failure.
 - Report live activity and freshness baselines without touching subsystem
@@ -8199,6 +8276,8 @@ Responsibilities:
 
 Inputs:
 - `TransactionType` plus a claiming `Identity` and caller metadata.
+- `existing_request_id` (since 0.2.8341): the request id of an open session on the calling thread to nest a call
+  under, as `get_active_session()` answers it.
 - Strategy classes registered by each subsystem.
 - Subsystem self-announcements through `register_participant(...)`.
 
@@ -8209,7 +8288,13 @@ Outputs:
 Owned State:
 - `Mediator`: `_claim_table`, `_orchestrator`, `_information_registry`,
   `_strategy_builder`, `_max_wait_seconds`, thread-local session maps,
-  `_sessions_by_request_id`, `_participants`.
+  `_sessions_by_request_id` and, since 0.2.8341, `_nested_joiner`. The participant roster is the information
+  registry's `_participants`; until 2026-12-19 this entry listed `_participants` here, a field `Mediator` lacks.
+  EVIDENCE: src/melder/aether/aetheric_mediator/mediator.py:107-117 (`__slots__`) and :149-163, and
+  src/melder/aether/aetheric_mediator/information_registry.py:209 and :236 (`_participants`).
+- `NestedTransactionJoiner` (since 0.2.8341): nothing of its own. It BORROWS the strategy builder, the orchestrator
+  and the claim table, which `Mediator` owns and passes to it at construction.
+  EVIDENCE: src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:71-94.
 - `ClaimTable`: `_claims` (scope key -> granted claims) and one `Condition`.
 - `AdmissionOrchestrator`: the admission lock and `_in_flight`. It BORROWS the
   claim table and never owns it.
@@ -8217,14 +8302,29 @@ Owned State:
   records).
 
 Lifecycle/Cleanup:
-- EVERY CONSTRUCTED CLASS IS `Cleanable` AND SOMETHING NAMED CLEANS IT. 24
-  classes: 14 Cleanable-with-cleanup, 6 `StrEnum` vocabularies, 4 static
-  namespaces that are never instantiated and document that they are not.
-- `Mediator.cleanup` orders teardown BORROWERS BEFORE OWNERS - strategy
+- EVERY CONSTRUCTED CLASS IS `Cleanable` AND SOMETHING NAMED CLEANS IT, but for one error class. 28 classes in the
+  package root (recounted 2026-12-19 for 0.2.8341; `strategies/` aside): 15 Cleanable-with-cleanup
+  (`NestedTransactionJoiner` the fifteenth, since 0.2.8341), 7 `StrEnum` vocabularies, 5 that are never
+  instantiated and say so (the static namespaces `ClaimCompatibility`, `MetadataPolicy`, `ParticipationConditions`
+  and `ScopeKey`, and the `TransactionStrategy` ABC, whose families register as classes), and `UnwindConflictError`,
+  a `RuntimeError` a failed UNWIND raises and its session keeps until the session's cleanup drops it. Until 0.2.8341
+  this read "24 classes: 14 Cleanable-with-cleanup, 6 `StrEnum` vocabularies, 4 static namespaces", the count of
+  2026-08-01, before `participation.py` and `unwind_conflict_error.py` (2026-08-03) added three classes.
+  EVIDENCE: the `class` statements of the package root's modules, recounted 2026-12-19; the never-instantiated notes
+  at src/melder/aether/aetheric_mediator/claim_mode.py:133, src/melder/aether/aetheric_mediator/scope_keys.py:107,
+  src/melder/aether/aetheric_mediator/transaction_request.py:46,
+  src/melder/aether/aetheric_mediator/participation.py:197 and
+  src/melder/aether/aetheric_mediator/transaction_strategy.py:69; and
+  src/melder/aether/aetheric_mediator/transaction_session.py:367-371 and :436 (the kept `UnwindConflictError`).
+- `Mediator.cleanup` orders teardown BORROWERS BEFORE OWNERS - since 0.2.8341 the nested-transaction joiner FIRST
+  (it borrows the strategy registry, the orchestrator and the claim table, and its cleanup drops the three
+  references and cleans none), then the strategy
   registry, information registry, orchestrator, THEN the sessions that own the
   `TransactionRequest` and `StagedTransaction` records, THEN the claim table
   LAST because its cleanup is what wakes any thread still parked in
   `wait_for_change`.
+  EVIDENCE: src/melder/aether/aetheric_mediator/mediator.py:165-227 and
+  src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:96-112.
 - `TransactionSession` owns and cleans the request and staged records;
   borrowers clear their references without cleaning them.
 - `FactRecord` is REPLACE-ON-EMIT: `report_fact` cleans the baseline it
@@ -8245,6 +8345,13 @@ Concurrency/Threading:
   are two separate acquisitions and a release landing between them is missed.
 - Foreign code - strategy hooks and rollback inverses - is never invoked while
   a plane lock is held.
+- A NESTED CALL NEVER WAITS (since 0.2.8341). Its extension takes the same lock order, `orchestrator._lock` then
+  `claim_table._condition` (`AdmissionOrchestrator.extend` -> `ClaimTable.try_extend`), and returns at once, granted
+  or refused: a session already holding claims never parks while asking for more, so a refusal raises rather than
+  retries. The nested call's strategy plans before any lock is taken (`build_start_plan`, which is pure).
+  EVIDENCE: src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:142-166,
+  src/melder/aether/aetheric_mediator/admission_orchestrator.py:227-272 and
+  src/melder/aether/aetheric_mediator/claim_table.py:426-485.
 - Session maps key on `Identity.identity_key()`, a plain string, so a caller
   cleaning its own identity cannot make `__hash__` raise inside the plane's
   bookkeeping.
@@ -8255,10 +8362,15 @@ Concurrency/Threading:
   session's end releases every claim its identity holds (`AdmissionOrchestrator.release` ->
   `ClaimTable.release_holder`). Until 0.2.8340 the contract said a span may be entered from more than one thread (an
   enrolled worker cohort); the plane never had a cohort, and a crystallizer load's restore workers are covered by
-  Aether through the LoadGate, not by the plane (`has_any_active_session` answers for the calling thread only).
+  Aether through the LoadGate, not by the plane (`get_active_session`, which replaced `has_any_active_session` at
+  0.2.8341, answers for the calling thread only). Since 0.2.8341 a session also belongs to its thread for nesting:
+  `begin(existing_request_id=...)` names a session of any identity, and `TransactionSession.join` refuses it from
+  another thread, as it refuses any status but OPEN; a join claims the joined call's plan into the session's
+  identity, and those claims are released with the rest of that identity's claims at the session's end.
   EVIDENCE: src/melder/aether/aetheric_mediator/identity.py:31-52,
-  src/melder/aether/aetheric_mediator/mediator.py:479-483 (the join), :797-850 (`has_any_active_session`) and
-  :1159-1186 (`_current_session`), src/melder/aether/aetheric_mediator/claim_table.py:650-687 and :512-546.
+  src/melder/aether/aetheric_mediator/mediator.py:517-533 (the join), :847-886 (`get_active_session`) and
+  :1195-1222 (`_current_session`), src/melder/aether/aetheric_mediator/transaction_session.py:644-679 (`join`),
+  src/melder/aether/aetheric_mediator/claim_table.py:711-748 and :573-607.
 
 Invariants/Guarantees:
 - Zero imports of `melder.aether` from inside the package, enforced by test.
@@ -8267,7 +8379,26 @@ Invariants/Guarantees:
 - Scope claims are COMPLETE AND EXPLICIT; no implicit exclusive default,
   diverging from DevOps deliberately.
 - Re-entry is a NO-OP, not an upgrade: a holder re-claiming a scope keeps its
-  existing mode. Upgrades are unimplemented on purpose.
+  existing mode. Upgrades are unimplemented on purpose. Since 0.2.8341 a joined call's extension that would need one
+  is REFUSED instead: `ClaimTable.try_extend` returns a block naming the holder's own claim when it holds the scope
+  in a mode other than EXCLUSIVE or the one requested (INTENT or SHARED asked EXCLUSIVE, or SHARED and INTENT either
+  way).
+- A JOINED CALL'S EXTENSION IS ALL-OR-NOTHING (since 0.2.8341): one hold of the table's condition grants every
+  uncovered scope of its plan or none; a refused one leaves the table and the session's depth as they were, and the
+  joiner puts the depth back too when the extension itself raises (a plane torn down meanwhile), so the session can
+  still end at depth 0.
+- ADDED CLAIMS LIVE WITH THE SESSION (since 0.2.8341): they belong to its identity, outlast the nested call's
+  `leave()`, and are released with the rest of that identity's claims when the session ends.
+- A NESTED CALL NEVER ENDS ITS OUTER SESSION: `leave()` returns the remaining depth, a caller commits or fails only
+  when it returns 0, and `commit` refuses a session above depth 0.
+- NO STRATEGY HOOK OF A JOINED CALL RUNS - not `on_start`, `on_end` nor `apply_commit_delta`: `commit` and `fail`
+  run the session's own family's, as for every join before 0.2.8341; since then the joined call's plan is used.
+  EVIDENCE: src/melder/aether/aetheric_mediator/claim_table.py:426-485,
+  src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:142-166,
+  src/melder/aether/aetheric_mediator/transaction_session.py:681-701 (`leave`) and
+  src/melder/aether/aetheric_mediator/mediator.py:697-702 and :715 (`commit`'s depth refusal and its family),
+  :798 (`fail`'s family) and :1162-1166 (`_finalize`'s release), with
+  src/melder/aether/aetheric_mediator/admission_orchestrator.py:274-309 (`release`).
 - COMMITTED is reachable only through COMMITTING, so a transaction that dies
   inside its own commit cannot report success.
 - Claims are released on EVERY terminal path, including `LEAVE_BROKEN`.
@@ -8279,11 +8410,26 @@ Failure Modes:
 - Refused admission raises with the blocking scope keys and holders named.
 - Scope-wait timeout raises carrying the last refusal's evidence.
 - An unregistered `TransactionType` raises; there is NO default strategy,
-  because a guessed claim set is how isolation is lost quietly.
+  because a guessed claim set is how isolation is lost quietly. For a nested call the KeyError comes before its
+  session's depth changes (since 0.2.8341).
 - A failing commit delta fails the session through its own outcome policy -
   inverses run under `UNWIND`, residue is recorded under `LEAVE_BROKEN` - then
   re-raises.
 - A cross-thread join fails fast naming the owning thread rather than waiting.
+- A nested call refused at its extension (since 0.2.8341) raises RuntimeError at once, "nested <TYPE> by <submitter>
+  inside request <id> was refused: refused [scope_contended]: <evidence>", the evidence one "<scope> held <mode> by
+  <holder> (requested <mode>)" per block, joined by "; " - another holder's claim, or the session's own claim for an
+  upgrade; the depth goes back and nothing is claimed. An extension that itself raises re-raises after the depth is
+  put back.
+- `existing_request_id` naming no open session raises RuntimeError "no open session for request '<id>' to nest
+  <TYPE> under: it has ended or never began."; one naming another thread's session raises from
+  `TransactionSession.join` ("session for request '<id>' is owned by thread <n>; thread <m> cannot join it. ..."),
+  and one not OPEN ("cannot join session for request '<id>' in status <status>."); an empty or non-str id raises
+  ValueError from `get_session_by_request_id` (since 0.2.8341; `begin`'s docstring lists it).
+  EVIDENCE: src/melder/aether/aetheric_mediator/mediator.py:510-515 (`begin`'s Raises), :517-533 and :974-976,
+  src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:142-166,
+  src/melder/aether/aetheric_mediator/transaction_session.py:660-677 and
+  `tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_nested_transactions_component.py`.
 
 Observability:
 - `Mediator.describe()` returns claims, admission, reporting, strategy
@@ -8298,7 +8444,8 @@ Extension Points:
 
 Known Gaps (recorded, not hidden):
 - PARTIALLY WIRED (3 of 8 live since 0.2.8340; 1 of 8 until then): `FRAME_CREATE`
-  submits on every frame birth whose thread is not already covered, and since
+  submits on every frame birth whose thread the active load does not admit without a session of its own - nested,
+  since 0.2.8341, on a thread already inside a plane session, where until then it submitted nothing - and since
   0.2.8340 `CHECKPOINT_LOAD` and `FORMATION_LOAD` on every crystallizer load
   with an Aether host; graft, subsystem edges, and repair are vocabulary ready
   with no live submitters yet. (Until 0.2.8340: `FRAME_CREATE` submitted on
@@ -8310,7 +8457,8 @@ Known Gaps (recorded, not hidden):
   and the first to end releases the other's while it is still in progress; a
   load admitted in that window meets that birth's frame inside its span. The
   owner's decision of 2026-12-19 keeps the frame-creation identity as it is
-  (src_architecture, Failure Modes, the shared frame-birth claims entry).
+  (src_architecture, Failure Modes, the shared frame-birth claims entry). A
+  birth nested under a session (0.2.8341) claims under that session's identity.
 - `TransactionType` membership is PROVISIONAL pending the three subsystem
   surveys.
 - NO SCOPE HASHES is PROVISIONAL and coupled to
@@ -8321,6 +8469,7 @@ Known Gaps (recorded, not hidden):
 
 Key Files (C1):
 - `src/melder/aether/aetheric_mediator/mediator.py`
+- `src/melder/aether/aetheric_mediator/nested_transaction_joiner.py` (the nesting rules, 0.2.8341)
 - `src/melder/aether/aetheric_mediator/claim_table.py`
 - `src/melder/aether/aetheric_mediator/claim_mode.py`
 - `src/melder/aether/aetheric_mediator/admission_orchestrator.py`
@@ -8349,7 +8498,7 @@ subsystem edges, repair) has no live submitters yet; until 0.2.8340 the loads
 had none either.
 EVIDENCE:
 - src/melder/aether/aether.py:224-237
-- src/melder/aether/aether.py:1390-1477
+- src/melder/aether/aether.py:1396-1498
 - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368
 
 Purpose:
@@ -8396,6 +8545,48 @@ Relationship to the DevOps change-control plane:
   different notions of overlap. If that epic finds hash-overlap detection was
   load-bearing, this plane inherits the same gap by construction.
 
+Nested transactions, side by side with the frame-level DevOps mediator (since 0.2.8341, GitHub #382; patch
+aetheric_mediator_nested_transactions_2026_12_19). The owner's direction of 2026-12-19: model the plane's nesting
+on the frame-level mediator, each responsibility in a class of its own, so the two read alike; the code is the
+plane's own and the two systems share no object. Each plane piece, then its frame-level counterpart:
+- Which session a call joins - `Mediator.begin`: the open session `existing_request_id` names, whatever the
+  caller's identity; else the caller identity's open session on its thread; else a new root. Frame level:
+  `TransactionMediator.begin_transaction(existing_request_id=)`, and `_start_strategy_transaction`'s join of
+  `get_session_for_identity`.
+- The thread's newest open session - `Mediator.get_active_session()`. Frame level:
+  `TransactionMediator.get_active_session()`, the top of the thread's transaction stack.
+- The nesting rules - `NestedTransactionJoiner.join`: plan through the call's own strategy, join the outer session
+  (`TransactionSession.join`, which refuses another thread and any status but OPEN), extend, and refuse at once with
+  the evidence. Frame level: the two joins above, through its `TransactionSession.join`, which refuses another
+  thread and any status but open or abort-only.
+- The extension under the admission lock - `AdmissionOrchestrator.extend`, which renders a refusal as `admit` does.
+  Frame level: `_update_active_staged_metadata`, which updates the root's staged record through the orchestrator
+  and then extends its embargoes.
+- The extension in the claim table - `ClaimTable.try_extend`. Frame level: `EmbargoManager.extend_embargoes`.
+Differences by design, as the joiner's docstring names them:
+- A claim belongs to the IDENTITY here, so a session's end releases every claim its identity holds; at the frame
+  level an embargo belongs to the REQUEST (`owner_request_id`).
+- A stronger mode on a scope the session already holds - an UPGRADE - is refused here; at the frame level
+  `extend_embargoes` skips a key its request already holds, whatever the mode, and adds every new key EXCLUSIVE,
+  where the plane extends in the plan's own modes. (The frame level's acquisition, `EmbargoManager.try_acquire`,
+  adds a stronger record beside a weaker one when the request is the key's sole holder.)
+- Every join here claims its plan; at the frame level only the explicit join extends -
+  `begin_transaction(existing_request_id=)` merges the nested call's scope, binding and contract keys and metadata
+  into the root's staged record (`update_staged`) and extends its embargoes - while `_start_strategy_transaction`'s
+  same-identity, same-type join claims nothing. The plane's join records nothing beyond the added claims, so the
+  session's staged record and the reporting registry keep the root's.
+- A same-identity join here does not need the same transaction type; the frame-level `get_session_for_identity`
+  matches the type too.
+EVIDENCE: src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:19-69 (the class contract) and :114-166,
+src/melder/aether/aetheric_mediator/mediator.py:462-533 and :847-886,
+src/melder/aether/aetheric_mediator/admission_orchestrator.py:227-272 and
+src/melder/aether/aetheric_mediator/claim_table.py:426-485; at the frame level
+src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py:407-567,
+:569-627, :997-1021, :1432-1476 and :1552-1615,
+src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_session.py:296-334,
+and src/melder/aether/aetheric_frame/dev_ops/change_control_manager/embargo_manager/embargo_manager.py:385-487
+and :607-680.
+
 Owned structure:
 - `Mediator` is the plane root and the object `Aether` is intended to hold.
   It collapses the roles DevOps splits across `ChangeControlManager` (owning
@@ -8403,9 +8594,10 @@ Owned structure:
   carries frame duties - dirty roots, revalidation, risk - with no
   counterpart here.
 - It owns and cleans four children: `ClaimTable`, `AdmissionOrchestrator`,
-  `InformationRegistry`, `StrategyBuilder`.
+  `InformationRegistry`, `StrategyBuilder` - and since 0.2.8341 a fifth, `NestedTransactionJoiner`, which borrows
+  three of them (the nesting section above).
 
-OPERATIONAL LAWS (all four are load-bearing and easy to break by accident):
+OPERATIONAL LAWS (all five are load-bearing and easy to break by accident; the fifth since 0.2.8341):
 - LOCK ORDER IS `orchestrator._lock` -> `claim_table._condition`, and that is
   the ONLY cross-object nesting in the plane. It is one-way because
   `ClaimTable` is a LEAF: it never calls the orchestrator, the mediator, the
@@ -8425,6 +8617,9 @@ OPERATIONAL LAWS (all four are load-bearing and easy to break by accident):
 - ADMISSION IS ALL-OR-NOTHING. A request takes every scope it asked for or
   none, so a caller can never hold half a claim set and believe it is
   isolated.
+- A NESTED CALL NEVER WAITS (since 0.2.8341). A session holding claims never parks while asking for more:
+  `ClaimTable.try_extend` grants or refuses at once, all or nothing, and a refused extension is the caller's to
+  report, not to retry - the joiner raises it (src/melder/aether/aetheric_mediator/claim_table.py:441-449).
 
 Outcome policy (owner-specified, and the plane's distinctive behaviour):
 - Every transaction carries an explicit failure posture. `UNWIND` runs
@@ -8444,9 +8639,11 @@ Outcome policy (owner-specified, and the plane's distinctive behaviour):
 
 Lifecycle contract across the package:
 - Every class that is CONSTRUCTED is `Cleanable` and something named cleans
-  it; every vocabulary is a `StrEnum`; the four remaining classes are static
-  namespaces that are never instantiated and say so.
-- `Mediator.cleanup` orders teardown BORROWERS BEFORE OWNERS - strategy
+  it, but for `UnwindConflictError`, an error a session keeps; every vocabulary is a `StrEnum`; the five classes
+  never instantiated say so - four static namespaces and the `TransactionStrategy` ABC (until 0.2.8341 this said
+  "the four remaining classes are static namespaces"; Lifecycle/Cleanup above has the census).
+- `Mediator.cleanup` orders teardown BORROWERS BEFORE OWNERS - since 0.2.8341 the nested-transaction joiner first,
+  then the strategy
   registry, information registry, orchestrator, then the sessions that own
   the request and staged records, then the claim table LAST because its
   cleanup is what wakes any thread still parked in `wait_for_change`.
@@ -9659,10 +9856,12 @@ Contract/Interface:
 - Creation: `_ensure_frame` (get-or-create) and `_create_frame` (strict create, used for Nexus-managed frames) are
   the only creators; `_get_existing_frame`, which the frame-scoped calls use, creates "default" lazily and requires a
   custom frame to exist. Since 0.2.8340 `_ensure_frame` returns a live frame with no plane claim, and both take a
-  `FRAME_CREATE` plane claim for a birth unless the calling thread is already covered (an open plane session, or the
-  active load's LoadGate holder or enrolled worker); `_create_frame` refuses a live name before any claim. Until
-  0.2.8340 `_ensure_frame` took the claim on every call not already inside a plane session and `_create_frame` took
-  none. Both seal the spell-id regime on the process's first frame in the Aether lock hold that inserts it
+  `FRAME_CREATE` plane claim for a birth unless the active load's LoadGate admits the calling thread and it holds no
+  plane session (an enrolled restore worker); `_create_frame` refuses a live name before any claim. At 0.2.8340 a
+  thread holding an open plane session was covered too and took none; since 0.2.8341 (GitHub #382) a birth there
+  nests under that session (`begin(existing_request_id=...)`), its claim joining the session's. Until 0.2.8340
+  `_ensure_frame` took the claim on every call not already inside a plane session and `_create_frame` took none.
+  Both seal the spell-id regime on the process's first frame in the Aether lock hold that inserts it
   (`_collapse_configuration_on_first_frame`; `_create_frame` since 0.2.8336, after its existing-name check, C13 of
   #209; since 0.2.8340 in `_create_frame_locked`).
 - Lookup (0.2.8208): `find_frame(name)` -> the live frame or None, `get_frame(name)` -> the live frame or
@@ -9674,7 +9873,8 @@ Concurrency/Threading:
 - Aether singleton class lock for instance creation and Aether instance lock for
   frame registry writes (creation, detach). The lookups read without a lock: one `dict.get`, or one
   `dict.copy()` for the listing. `_ensure_frame`'s own lookup of a live frame takes the instance lock and no plane
-  claim, and a birth waits on the plane with the instance lock released (0.2.8340).
+  claim, and a birth waits on the plane with the instance lock released (0.2.8340) - a nested birth never waits
+  (0.2.8341).
 Key Files (C1):
 - `src/melder/aether/aether.py`
 
@@ -11276,19 +11476,25 @@ These flows describe concrete method sequences for core behaviors.
    frame is returned here: no plane claim, no wait on the plane.
 2. `Aether._create_frame(name)`: the same checks, then under `Aether._lock` a live name raises ValueError
    "AethericFrame '<name>' already exists." at once; the lock is released.
-3. Admission: `_frame_creation_is_already_admitted()` - True when the plane is absent or cleaned, when
-   `Mediator.has_any_active_session()` (an open session on the calling thread, such as the loading thread's), or
-   when `LoadGate.admits_calling_thread()` (the active load's holder or an enrolled restore worker); then the body
-   runs with no claim of its own. Otherwise the body
-   runs inside `_frame_creation_transaction(name)`: a fresh `Identity(kind="aether", identity_id=Aether._id)`,
-   `Mediator.begin(FRAME_CREATE, metadata={"frame_name": name})` - `world` INTENT plus `frame:<name>` EXCLUSIVE,
-   waiting up to 30 s while a crystallizer load holds `world` EXCLUSIVE (or the name's frame), then RuntimeError -
-   and after the body `leave()` and `commit`, or `leave()` and `fail` on an exception, then the identity's cleanup.
+3. Admission: `_frame_creation_is_already_admitted()` - True when the plane is absent or cleaned; False when
+   `Mediator.get_active_session()` answers a session (an open session on the calling thread, such as the loading
+   thread's; since 0.2.8341 - until then `Mediator.has_any_active_session()` answered there and the check was True);
+   otherwise True when `LoadGate.admits_calling_thread()` (an enrolled restore worker, or a holder with no session).
+   When True the body runs with no claim of its own. Otherwise the body
+   runs inside `_frame_creation_transaction(name)`: a fresh `Identity(kind="aether", identity_id=Aether._id)`; then,
+   inside the `try` whose `finally` cleans that identity (since 0.2.8341), `outer = Mediator.get_active_session()`
+   and `Mediator.begin(FRAME_CREATE, metadata={"frame_name": name}, existing_request_id=outer's request id or None)`.
+   With no outer session it opens a root - `world` INTENT plus `frame:<name>` EXCLUSIVE, waiting up to 30 s while a
+   crystallizer load holds `world` EXCLUSIVE (or the name's frame), then RuntimeError. With one (since 0.2.8341) it
+   nests: the plan is claimed into the outer session's identity at once or refused at once (Flow: Aetheric Mediator
+   Nested Begin -> NestedTransactionJoiner -> Claims Extended). After the body `leave()`, and only at depth 0
+   `commit`, or `fail` on an exception, which is re-raised; then the identity's cleanup.
 4. The body under `Aether._lock`: `_ensure_frame_locked(name)` seals the first frame's regime
    (`_collapse_configuration_on_first_frame`), re-checks and returns a frame made meanwhile, else constructs and
    inserts; `_create_frame_locked(name)` re-checks (ValueError if made meanwhile), seals, constructs and inserts.
    Either sets the default pointer for "default".
-EVIDENCE: src/melder/aether/aether.py:1221-1601 and src/melder/utilities/synchronization/load_gate.py:485-518.
+EVIDENCE: src/melder/aether/aether.py:1221-1623, src/melder/aether/aetheric_mediator/mediator.py:847-886 and
+src/melder/utilities/synchronization/load_gate.py:485-518.
 
 ### Flow: Crystallizer Load Span -> Plane Claim -> LoadGate -> Replay -> Release
 0.2.8340 (GitHub #209; patch plane_load_claims_2026_12_17).
@@ -11298,15 +11504,60 @@ EVIDENCE: src/melder/aether/aether.py:1221-1601 and src/melder/utilities/synchro
    `aether.aetheric_mediator.begin(transaction_type, submitter=self._plane_identity, metadata)` - CHECKPOINT_LOAD
    with `{"checkpoint_id": ...}` (`world` EXCLUSIVE), or FORMATION_LOAD with `{"target_frame_name": ...}` (`world`
    INTENT plus `frame:<target>` EXCLUSIVE; `world` EXCLUSIVE with no target). A refusal raises here; nothing is
-   taken. A nested load on the holding thread joins the open session.
+   taken. A nested load on the holding thread joins the open session - since 0.2.8341 claiming its plan into it, so
+   one needing an upgrade is refused here at once.
 3. Inside the claim: `Aether.acquire_load_authority(label)` (the LoadGate, then the drain; a nested load is
    refused here), then in a `try` `_enroll_restore_cohort()`, the plan, `execute_plan` on the restore scheduler (its
-   frame births run on the loading thread or the enrolled workers, both covered), the plan's cleanup and
-   `_last_load`; `release_load_authority()` in the `finally`.
+   frame births run on the loading thread, nested under the session since 0.2.8341, or on the enrolled workers,
+   covered by the gate; neither waits on the load), the plan's cleanup and `_last_load`; `release_load_authority()`
+   in the `finally`.
 4. After the body: `session.leave()`; at depth 0 `commit` on success, or `fail` with the error on any exception,
-   which is then re-raised; at depth 1 (a nested load) the outer session is left as it was.
+   which is then re-raised - releasing every claim of the loader's identity, the nested births' included; at depth 1
+   (a nested load) the outer session is left as it was.
 EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-530 and
-src/melder/aether/aether.py:1603-1749 (`acquire_load_authority`, `release_load_authority`, `enroll_load_worker`).
+src/melder/aether/aether.py:1625-1771 (`acquire_load_authority`, `release_load_authority`, `enroll_load_worker`).
+
+### Flow: Aetheric Mediator Nested Begin -> NestedTransactionJoiner -> Claims Extended
+0.2.8341 (GitHub #382; patch aetheric_mediator_nested_transactions_2026_12_19). Each step names its frame-level
+DevOps counterpart in brackets.
+1. `Mediator.begin(transaction_type, submitter, metadata, outcome_policy, existing_request_id=None)`:
+   `check_cleaned()`. With `existing_request_id`, `get_session_by_request_id(id)` - any thread's live session;
+   ValueError for an empty or non-str id; when it answers None, RuntimeError "no open session for request '<id>' to
+   nest <TYPE> under: it has ended or never began." [`TransactionMediator.begin_transaction(existing_request_id=)`,
+   `_get_session_or_raise`]. Without it, `_current_session(submitter)`: this thread's OPEN session of the same
+   identity, whatever its type [`_start_strategy_transaction`'s `get_session_for_identity`, which also matches the
+   type]. No session: the root path, unchanged - plan, `_admit_with_wait`, a new `TransactionSession`, `on_start`.
+2. `NestedTransactionJoiner.join(outer, transaction_type, submitter, metadata)`: `check_cleaned()`;
+   `StrategyBuilder.resolve(type)` (KeyError if unregistered) and `build_start_plan(submitter, dict(metadata))`,
+   before anything changes; then `outer.join()` - RuntimeError for another thread or a status other than OPEN,
+   nothing changed - which raises the depth by one [`TransactionSession.join(thread_id=...)`].
+3. `AdmissionOrchestrator.extend(holder=outer.holder, requested=plan, claim_table)`: under the admission lock,
+   `ClaimTable.try_extend(holder, plan)` under the table's condition. A scope the holder holds EXCLUSIVE or in the
+   requested mode is covered and skipped; one it holds in another mode yields a block naming its own claim (an
+   upgrade); the uncovered rest go through `_collect_blocks` (another holder's incompatible claim). Any block: every
+   block returned, nothing granted; else `_grant` adds the uncovered scopes to the holder. It never waits. A refusal
+   renders as `AdmissionResult.refused([SCOPE_CONTENDED], blocked scopes, evidence)` and the blocks are cleaned
+   [the explicit join's `_update_active_staged_metadata` -> `EmbargoManager.extend_embargoes`; the frame-level
+   same-identity join extends nothing].
+4. Refused: `outer.leave()` puts the depth back and RuntimeError "nested <TYPE> by <submitter> inside request <id> was
+   refused: refused [scope_contended]: <evidence>" is raised. If `extend` itself raises (a plane torn down
+   meanwhile), `outer.leave()` puts the depth back before the error leaves. Granted: the verdict is cleaned and
+   `outer` returned, one level deeper; no `on_start` runs, and the call's `outcome_policy` is not used - the session
+   keeps its own.
+5. The caller ends its part with `leave()` and commits or fails only when that returns 0, which a nested call's never
+   does. The added claims stay with the session's identity until its `commit` or `fail` releases them all
+   (`AdmissionOrchestrator.release` -> `ClaimTable.release_holder`).
+EVIDENCE: src/melder/aether/aetheric_mediator/mediator.py:462-533, :938-981 (`get_session_by_request_id`) and
+:1195-1222 (`_current_session`), src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:114-166,
+src/melder/aether/aetheric_mediator/transaction_session.py:644-701 (`join`, `leave`),
+src/melder/aether/aetheric_mediator/admission_orchestrator.py:227-272 and :274-309,
+src/melder/aether/aetheric_mediator/claim_table.py:426-485, :573-607 and :711-775, and
+`tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_nested_transactions_component.py`; the
+counterparts at
+src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py:407-567,
+:569-627, :1432-1486 and :1552-1615,
+src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_session.py:296-334
+and src/melder/aether/aetheric_frame/dev_ops/change_control_manager/embargo_manager/embargo_manager.py:607-680.
 
 ### Flow: Purge a Target's Retained Creations
 1. Conduit.purge or SpellSpace.purge normalizes logical names versus explicit spell_id as meld does.
@@ -12401,9 +12652,10 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-11-02T12:02:57Z
 - path: `src/melder/aether/aether.py`
   start_line: 1
-  end_line: 3087
-  loc: 3087
-  verified_at: 2026-12-19T22:08:40Z
+  end_line: 3109
+  loc: 3109
+  verified_at: 2026-12-19T23:39:29Z
+  note: remeasured for 0.2.8341 (GitHub #382), where a birth inside a plane session nests under it; it read 3087.
 - path: `src/melder/crystallizer/crystallizer.py`
   start_line: 1
   end_line: 3091
@@ -13009,14 +13261,23 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/aetheric_mediator/mediator.py`
   start_line: 1
-  end_line: 1223
-  loc: 1223
-  verified_at: 2026-12-19T22:08:40Z
+  end_line: 1259
+  loc: 1259
+  verified_at: 2026-12-19T23:39:29Z
+  note: `begin(existing_request_id=)` and `get_active_session` since 0.2.8341 (GitHub #382); it read 1223.
+- path: `src/melder/aether/aetheric_mediator/nested_transaction_joiner.py`
+  start_line: 1
+  end_line: 166
+  loc: 166
+  verified_at: 2026-12-20T07:39:29Z
+  note: `NestedTransactionJoiner`, the plane's nesting rules (new at 0.2.8341, GitHub #382; remeasured after its
+    extension-raises depth restore, it read 157).
 - path: `src/melder/aether/aetheric_mediator/claim_table.py`
   start_line: 1
-  end_line: 714
-  loc: 714
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 775
+  loc: 775
+  verified_at: 2026-12-19T23:39:29Z
+  note: `try_extend` since 0.2.8341 (GitHub #382); it read 714.
 - path: `src/melder/aether/aetheric_mediator/claim_mode.py`
   start_line: 1
   end_line: 206
@@ -13024,9 +13285,10 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-11-02T12:02:57Z
 - path: `src/melder/aether/aetheric_mediator/admission_orchestrator.py`
   start_line: 1
-  end_line: 329
-  loc: 329
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 377
+  loc: 377
+  verified_at: 2026-12-19T23:39:29Z
+  note: `extend` since 0.2.8341 (GitHub #382); it read 329.
 - path: `src/melder/aether/aetheric_mediator/admission_result.py`
   start_line: 1
   end_line: 340
@@ -13595,6 +13857,12 @@ remeasured.
 was added by hand with its first class docstring line by the same rule (it has no module docstring or
 `__agent_purpose__`), and the nexus group's header now counts its 125 listed entries (it read 122 against 124 listed
 before this addition); the rest of the walk is unchanged and the module count above is not remeasured.
+
+2026-12-19: the module 0.2.8341 created (GitHub #382), `aether/aetheric_mediator/nested_transaction_joiner.py`, was
+added by hand with its module docstring's first line by the same rule, and the aetheric_mediator group's header now
+counts its 15 listed entries (it read 14); `participation.py` and `unwind_conflict_error.py` (2026-08-03) and the
+`strategies/` modules are still not listed there. The rest of the walk is unchanged and the module count above is not
+remeasured.
 
 **Package root** - 9 modules
 
@@ -14180,14 +14448,15 @@ before this addition); the rest of the walk is unchanged and the module count ab
   Public API The `Spellbook` is the primary local authority for spell binding, spell lookup, co...
 - `src/melder/aether/spellbook/spellbook_creation_system.py` - Internal conjure orchestration system for Spellbook
 
-**aether/aetheric_mediator/ - Aether-held top-level transaction plane** - 14 modules
+**aether/aetheric_mediator/ - Aether-held top-level transaction plane** - 15 modules
 (walked 2026-08-01; created 2026-07-31. WIRED since: `Aether` constructs,
 owns, and cleans the plane and frame creation submits `FRAME_CREATE`
 through it; since 0.2.8340 a frame birth only, and the crystallizer's load
-verbs submit `CHECKPOINT_LOAD` and `FORMATION_LOAD`; see
-`src/melder/aether/aether.py:224-237`, `:1283-1312` and `:1428-1477`, and
+verbs submit `CHECKPOINT_LOAD` and `FORMATION_LOAD`; since 0.2.8341 a call
+can nest under an open session on its thread; see
+`src/melder/aether/aether.py:224-237`, `:1286-1318` and `:1436-1498`, and
 `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368`.
-The citations read `aether.py:227` and `:1225-1249` until 0.2.8340.)
+The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1312` and `:1428-1477` at 0.2.8340.)
 
 - `src/melder/aether/aetheric_mediator/admission_orchestrator.py`
   The serialized admission decision point for the mediator plane
@@ -14198,6 +14467,8 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340.)
 - `src/melder/aether/aetheric_mediator/identity.py` - Claimant identity for the mediator plane
 - `src/melder/aether/aetheric_mediator/information_registry.py` - The reporting surface for the mediator plane
 - `src/melder/aether/aetheric_mediator/mediator.py` - The mediator plane root - the object Aether holds
+- `src/melder/aether/aetheric_mediator/nested_transaction_joiner.py`
+  Nested transactions on the Aetheric Mediator plane (GitHub #382, 0.2.8341).
 - `src/melder/aether/aetheric_mediator/scope_keys.py` - Canonical scope-key construction for the mediator plane
 - `src/melder/aether/aetheric_mediator/staged_transaction.py`
   The immutable post-admission record for the mediator plane
@@ -15330,6 +15601,7 @@ Primary source files (294, all resolved 2026-12-06T11:09:51Z; 293 resolved 2026-
 - `src/melder/aether/aetheric_mediator/identity.py`
 - `src/melder/aether/aetheric_mediator/information_registry.py`
 - `src/melder/aether/aetheric_mediator/mediator.py`
+- `src/melder/aether/aetheric_mediator/nested_transaction_joiner.py` (0.2.8341)
 - `src/melder/aether/aetheric_mediator/scope_keys.py`
 - `src/melder/aether/aetheric_mediator/staged_transaction.py`
 - `src/melder/aether/aetheric_mediator/strategy_builder.py`
@@ -15337,6 +15609,8 @@ Primary source files (294, all resolved 2026-12-06T11:09:51Z; 293 resolved 2026-
 - `src/melder/aether/aetheric_mediator/transaction_session.py`
 - `src/melder/aether/aetheric_mediator/transaction_strategy.py`
 - `src/melder/aether/aetheric_mediator/transaction_type.py`
+- `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_session.py` (the
+  frame-level join beside the plane's, 0.2.8341)
 - `src/melder/aether/conduit/conduit.py`
 - `src/melder/aether/conduit/conduit_cluster.py`
 - `src/melder/aether/conduit/conduit_pool.py`
@@ -15578,7 +15852,9 @@ Primary source files (294, all resolved 2026-12-06T11:09:51Z; 293 resolved 2026-
 - `tests/component/melder/aether/conduit/test_conduit_component_waiting_consumer_wakes_for_its_provider.py`
 - `tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py`
 - `tests/component/melder/aether/test_rift_devops_commands_component.py` (0.2.8338)
-- `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py` (0.2.8340)
+- `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py` (0.2.8340; two tests 0.2.8341)
+- `tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_nested_transactions_component.py` (0.2.8341)
+- `tests/unit/melder/aether/aetheric_mediator/test_claim_table_extend_unit.py` (0.2.8341)
 - `tests/component/melder/spellbook/test_spellbook_component_structural_snapshot_parity.py`
 - `tests/integration/melder/aether/conduit/test_notch_refused_at_commit_integration.py` (rewritten at 0.2.8334)
 - `tests/integration/melder/aether/test_aether_integration_change_control_transactions.py`
@@ -15602,7 +15878,7 @@ Companion documents:
   component and code-description patches are inputs to this document while a lane is open.
 
 ## Context / Handoff Summary
-This document maps Melder's components as of 0.2.8340. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
+This document maps Melder's components as of 0.2.8341. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
 each recording what one landing changed here - was removed on 2026-12-11 (GitHub #370) with the fixed items of
 Unknowns; no component contract changed. Git keeps them: commit c8034ebbc holds this document before that trim, and
 commit 9f240166f before the trim of 2026-10-24 (982698ecc), which had removed the entries for 0.2.8227 and earlier;
@@ -15693,6 +15969,30 @@ map remeasures them (`mediator.py` 1223 lines, `identity.py` 347). Subcomponent:
 inventory's plane header and the promoted V3 LoadGate detail say the same, keeping what was true before, and
 Information Sources lists `load_gate.py` and the two new test modules.
 
+0.2.8341 (GitHub #382, a story under #209, 2026-12-19; patch aetheric_mediator_nested_transactions_2026_12_19; the
+owner's direction of 2026-12-19 to model it on the frame-level DevOps mediator, each responsibility in its own class)
+changed three contracts. The Aetheric Mediator Plane nests transactions: `Mediator.begin(..., existing_request_id=)`
+joins the open session that request names on the calling thread, whatever the caller's identity, or else the
+caller identity's own session as before; the new `NestedTransactionJoiner` - owned by `Mediator`, cleaned first,
+borrowing its strategy registry, orchestrator and claim table - claims the joined call's plan into the session's
+identity through the new `AdmissionOrchestrator.extend` and `ClaimTable.try_extend`, all or nothing and never
+waiting, refusing another holder's claim and an upgrade at once and putting the session's depth back on a refusal
+or when the extension itself raises (until 0.2.8341 a join claimed nothing); and `Mediator.get_active_session()`
+replaces `has_any_active_session`. The Aether Singleton's frame doors nest a birth on
+a thread inside a plane session - a crystallizer load's own thread - under that session, where at 0.2.8340 they
+skipped the plane there, and clean the birth's identity on every path, a refused `begin` included (it was not since
+2026-08-03). The Crystallizer Root's nested load now claims its plan into the outer session, so one needing an upgrade
+is refused by the plane before the LoadGate. The plane's component names each piece's frame-level counterpart, in
+its Responsibilities and in a new nesting section of its narrative, with the differences by design; its census is
+recounted (28 classes; it read 24, a count of 2026-08-01) and its Owned State no longer gives `Mediator` the
+information registry's `_participants`. A new call flow - Aetheric Mediator Nested Begin - joins the frame-birth and
+load-span flows, which say the same; `nested_transaction_joiner.py` joins Key Files, the C1 map, the package
+inventory and Information Sources with the two new test modules; the citations into the four source files it
+changed were remapped to 0.2.8341's tree, and the C1 map remeasures them (`aether.py` 3109 lines, `mediator.py`
+1259, `claim_table.py` 775, `admission_orchestrator.py` 377; `nested_transaction_joiner.py` 166, remeasured on
+2026-12-20 after its extension-raises depth restore). Subcomponent: Aether Frame Registry says the same, keeping
+what was true at 0.2.8340.
+
 Still unknown: see Unknowns. The two points 0.2.8336 left open on #209 (Component: Aether Singleton (Global Runtime);
 Component: Spellbook Core (Binding and Conjure)) are settled: `_create_frame`'s missing FRAME_CREATE plane claim did
 matter during a checkpoint load and is fixed at 0.2.8340, and a collection consumer does not keep a parked borrowed
@@ -15713,10 +16013,11 @@ Open questions the removed log carried, each waiting on the owner or on a lane o
 
 Where to start: a component by name through the components index, then its Key Files (C1). Verify next: the open
 questions above, then Component: Aether Singleton (Global Runtime), Component: Crystallizer Root, Persistence
-Record, And Module-World Surfaces and Component: Aetheric Mediator Plane, which the latest landing (0.2.8340)
-changed - story #382, nested transactions on the plane, starts from them - then Component: RiftSpace Workstation And
-Command Surface and Subcomponent: Rift DevOps System, which 0.2.8338 and 0.2.8339 changed, Component: Aether
-Singleton (Global Runtime) and Component: Spellbook Core (Binding and Conjure), which 0.2.8336 changed, Component:
+Record, And Module-World Surfaces and Component: Aetheric Mediator Plane, which 0.2.8340 changed and the latest
+landing (0.2.8341, story #382, nested transactions on the plane) changed again - then Component: RiftSpace
+Workstation And Command Surface and Subcomponent: Rift DevOps System, which 0.2.8338 and 0.2.8339 changed,
+Component: Aether Singleton (Global Runtime) and Component: Spellbook Core (Binding and Conjure), which 0.2.8336
+changed, Component:
 DevOps Control Plane, which 0.2.8335 changed most, and the 0.2.8335 unknowns in src_architecture (whether a real
 notch reaches the direct meld's known limit; a verdict published for an old spell id of a removed lineage). Not
 decided at 0.2.8338: whether host code outside a room gets a batch check again; and a capability room hands out live

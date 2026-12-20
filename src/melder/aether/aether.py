@@ -1524,10 +1524,10 @@ class Aether(Cleanable):
               (C13 of GitHub #209).
             - Does not mutate the default frame pointer unless the name is
               `"default"`.
-            - Takes the plane's FRAME_CREATE claim for the birth, as
-              `_ensure_frame` does, unless the calling thread is already
-              covered (since 0.2.8340, patch plane_load_claims_2026_12_17); a
-              live name is refused before any claim.
+            - Takes the plane's FRAME_CREATE claim for the birth as
+              `_ensure_frame` does (0.2.8340) - nested under the thread's plane
+              session when it has one (0.2.8341, GitHub #382), none for a load's
+              restore worker; a live name is refused before any claim.
 
         Args:
             aetheric_frame_name:

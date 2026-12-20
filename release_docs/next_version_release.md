@@ -298,7 +298,8 @@ are added to its session's claims - or refused at once, never waiting, when anot
 Aether's frame creation on a crystallizer load's thread nests under the load's session instead of skipping the plane
 (GitHub issue #382).
 
-The internal-bind guard manifest holds 643 entries (639 at 0.2.8330): the new value records `ChangeRecord`
-and `IncidentRecord`, the Spellbook's `BindWindow` and the rooms' `RiftDevOpsSystem` joined it.
+The internal-bind guard manifest holds 644 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem` and the plane's
+`NestedTransactionJoiner` joined it.
 
 Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8341.

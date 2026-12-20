@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py",
- "source_sha256": "66a3bffca05fc9ee9f9c08a6414420a8640475e9fac035d6c166a6a2a417b59c",
+ "source_sha256": "c0223b2b5bb20b0eb3caba108cfb589afba3baee993f8e42a586e6f9f9cba88e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.crystal_loader_system": {
@@ -45,7 +45,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "250239000e88117d842ac969b55515ca6bac06f3b2213cccaa2a9c47728e1483",
+   "span_sha256": "4761e2c71a19f6537af225f4dc756b8ddaea30374598f9032a009b227397155a",
    "role": "The unfold owner (S4): mediated load verbs + durable last-load state over a borrowed record.",
    "responsibilities": [
     "load_checkpoint / restore_formation_record through the BootMediator admission pipeline",

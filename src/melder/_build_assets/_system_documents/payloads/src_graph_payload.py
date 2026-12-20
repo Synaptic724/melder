@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29040
-CONTENT_SHA256 = '599dec17f6dcee1c4a6e6bb3b1c9bd99eee4559b47f7e4ebaa17925334e209d9'
+LINE_COUNT = 29098
+CONTENT_SHA256 = '6a8a7aad32f747e8a034bced8df0b452b2da33b46a0532f08ddf434435d4b4e2'
 
 TEXT = """# src_graph
 
@@ -247,7 +247,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `1a1b7c2a211698c801eca1b542d21cfd6ae50699ec102f6608048577592f772c`
+- source_sha256: `e0751a53bba1f9cb999c08f1bd571ae42fdf402a86127bab029ad32acc43f8b5`
 - nodes: 1
 
 ### Nodes
@@ -336,7 +336,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `a240471d1aec08d87ff7d60f3e732d22aa704c949e348214aad9eccd4f090c4a`
+- source_sha256: `4ea9ef4f4edbdefe415085010b46a830dd8d31d0114a0d216900e6fc7a3f03ab`
 - nodes: 1
 
 ### Nodes
@@ -415,7 +415,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `294eb7f80abbffbc9be7a22ac7a9cd603cce6dee25c8fcb6335e007ec40e01ac`
+- source_sha256: `adb00432b267d1bd4fe3985a79462a03760b507259d8c84b0c5cefcfc52aa149`
 - nodes: 1
 
 ### Nodes
@@ -493,7 +493,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `80e3061b262b253309845c455892658cd78569d1fe847e039ac6998d2b71e30d`
+- source_sha256: `f3ace0925a4c1576c80f028122137b00a2ff86e1e0b505bac13d9c7f9dced641`
 - nodes: 1
 
 ### Nodes
@@ -510,7 +510,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `4f4085da8bc1d6d51b3ab08fa2b549b15fed0b6a7a2af4bacb5ca39aa485febe`
+- source_sha256: `320a21b6c0ab5d494cd7975c4ddaa413deedbed2a82b53c3fab7ac46ee73fa8c`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `017a8dbcd9f85398051924c42b1bdd8b5e122a5867666796837570a10de527d0`
+- source_sha256: `484efd12d90df2abfcabe8a006f75b42c9e80bc93504dbf66a9235695b4ff900`
 - nodes: 1
 
 ### Nodes
@@ -547,7 +547,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `3a34a481eb2bf783e594b91f851ec8540d3dd2902d8d4ce1ba671fea68c5eb94`
+- source_sha256: `4cde2832e8ecb9e8488ba224020193982fd44d0ebd009dccae760c68a16623b3`
 - nodes: 1
 
 ### Nodes
@@ -564,7 +564,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `9fb9f30c3fd3156064daaa28acd88e92e2940bd9af09c6a54239b0052f9c5476`
+- source_sha256: `8bf72ee9c67b37cc92fb3bd2cf22d4936f94f996207dc0c4282e5cedbee68d89`
 - nodes: 1
 
 ### Nodes
@@ -581,7 +581,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `92163dafe1cf8b9a67040d4cd9532609def8acc3d494f82a1275c66b9cb509ea`
+- source_sha256: `0698007a14dbca2d20a4f6d18d8c16f408d64cd35f4c5d2d2b7e10bcc9e0e312`
 - nodes: 1
 
 ### Nodes
@@ -625,7 +625,7 @@ descriptors and reassemble.
 
 ## src/melder/aether/aether.py
 
-- source_sha256: `214f312aafee778aa7477fe72ce217c446799c649867e2dabba80ce6b6390b6d`
+- source_sha256: `0ac7bfd39abc2b2f5ac66d78e7190b2291e9c0fca19803b171fb8cb78a412b9d`
 - nodes: 2
 
 ### Nodes
@@ -3523,7 +3523,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_mediator/admission_orchestrator.py
 
-- source_sha256: `07e2dd98727390be3654d85ef870ddfc1c5e2c0e158c0bd7be7c17adb605a3ef`
+- source_sha256: `9185942ea54dffb0279688f36ba78d89f54cc1b92e42c73e74ce18f7e619df5a`
 - nodes: 2
 
 ### Nodes
@@ -3537,16 +3537,17 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `AdmissionOrchestrator` (class)
 
 - id: `melder.aether.aetheric_mediator.admission_orchestrator.AdmissionOrchestrator`
-- defined at: `src/melder/aether/aetheric_mediator/admission_orchestrator.py:26`
+- defined at: `src/melder/aether/aetheric_mediator/admission_orchestrator.py:27`
 - extends: `Cleanable`
 - role: The serialized admission decision point: the ONE place a request becomes admitted, so 'is this allowed to proceed' has a single answer arrived at a single way.
 - responsibilities:
   - take the admission lock for the ENTIRE decision path and perform exactly ONE atomic all-or-nothing ClaimTable.try_acquire - the moded matrix IS the decision, with no second adjudication layer and no in-flight overlap scan
   - leave NO TRACE on refusal
   - BORROW the claim table, never own it: cleanup drops the in-flight registry but does NOT release claims, because silently releasing another component's claims during teardown would be the worse failure
+  - extend an open session's claims with a joined call's plan (extend, since 0.2.8341): under the same admission lock, one ClaimTable.try_extend that never waits, a refusal rendered as admit renders one - SCOPE_CONTENDED, the blocked scopes, one evidence string per block, the blocks cleaned - and nothing registered in flight, since the extension belongs to the session's existing request
 - owns_state: `_lock`, `_in_flight`
 - phases: `runtime`, `cleanup`
-- public methods: `admit`, `cleanup`, `describe`, `get_in_flight`, `list_in_flight`, `release`
+- public methods: `admit`, `cleanup`, `describe`, `extend`, `get_in_flight`, `list_in_flight`, `release`
 
 ### Edges out
 
@@ -3670,7 +3671,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_mediator/claim_table.py
 
-- source_sha256: `a119ddf935083dd48857b8c9cf4b283961b1fea5333a31d9f8146f43549bc8a9`
+- source_sha256: `bdc1fd0f137f909fe12448b87d96f35453c5530e2e694312e2f29c0d4031e0cb`
 - nodes: 4
 
 ### Nodes
@@ -3719,9 +3720,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - grant ALL requested scopes or NONE - no partial grant, so a caller can never hold half a set and believe it is isolated
   - treat re-entry as a NO-OP, not an upgrade: a holder re-claiming a scope keeps its EXISTING mode
   - wake every waiter BEFORE dropping state on cleanup, so parked threads observe a cleaned table and exit rather than hang
+  - extend a joined call's plan into its holder's claims, all or nothing and never waiting (try_extend, since 0.2.8341): a scope the holder holds EXCLUSIVE or in the requested mode is skipped, one it holds in another mode yields a block naming its own claim (an upgrade, refused), and another holder's incompatible claim yields a block as in try_acquire
 - owns_state: `_claims`, `_condition`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `acquire`, `cleanup`, `describe`, `held_scopes`, `release_holder`, `try_acquire`, `wait_for_change`
+- public methods: `acquire`, `cleanup`, `describe`, `held_scopes`, `release_holder`, `try_acquire`, `try_extend`, `wait_for_change`
 
 ### Edges out
 
@@ -3852,7 +3854,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_mediator/mediator.py
 
-- source_sha256: `a4b417820cc695745dc65a4b7970c61dd331e1e3481ec6e1cd9d8a9a4aaebcb8`
+- source_sha256: `344328e3de7a4dd4791a64cddb68c9794d09f2378dbc52380344099d8aab90be`
 - nodes: 2
 
 ### Nodes
@@ -3866,17 +3868,18 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `Mediator` (class)
 
 - id: `melder.aether.aetheric_mediator.mediator.Mediator`
-- defined at: `src/melder/aether/aetheric_mediator/mediator.py:46`
+- defined at: `src/melder/aether/aetheric_mediator/mediator.py:47`
 - extends: `Cleanable`
 - role: The plane root Aether holds: the single front door every top-level structural transaction passes through.
 - responsibilities:
-  - own and clean the claim table, admission orchestrator, information registry and strategy builder, in reverse construction order - the table LAST, because its cleanup wakes anyone parked in wait_for_change
-  - key sessions PER IDENTITY, PER THREAD: same identity re-entering JOINS (depth increments); a different identity on the same thread opens its own root
-  - import stdlib and melder.utilities ONLY - never melder.aether, which is what lets it exist before any frame can
+  - own and clean the claim table, admission orchestrator, information registry, strategy builder and, since 0.2.8341, the nested-transaction joiner, in reverse construction order - borrowers first (the joiner, then the strategy builder, the information registry and the orchestrator), then the sessions, and the table LAST, because its cleanup wakes anyone parked in wait_for_change
+  - key sessions PER IDENTITY, PER THREAD: the same identity re-entering on its thread JOINS (depth increments), whatever the transaction type; since 0.2.8341 begin(existing_request_id=...) also nests a call of any identity under that request's open session on the calling thread, and every join claims the joined call's plan into the session through the NestedTransactionJoiner, refused at once rather than waiting; a different identity not nested explicitly opens its own root
+  - import the standard library, melder.utilities and its own aetheric_mediator package ONLY - never the rest of melder.aether, which is what lets it exist before any frame can
   - expose the roster and the emission gate - register_participant, has_participant, participants, is_participating, participation_state - all DELEGATING to the information registry, which owns the single participant store
-- owns_state: `_lock`, `_claim_table`, `_orchestrator`, `_information_registry`, `_strategy_builder`, `_max_wait_seconds`, `_thread_local`, `_sessions_by_request_id`
+  - answer the calling thread's newest OPEN session of any identity (get_active_session, since 0.2.8341, replacing has_any_active_session) so a seam such as Aether's frame doors nests under the transaction its thread is already inside
+- owns_state: `_lock`, `_claim_table`, `_orchestrator`, `_information_registry`, `_strategy_builder`, `_max_wait_seconds`, `_thread_local`, `_sessions_by_request_id`, `_nested_joiner`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `begin`, `cleanup`, `commit`, `describe`, `fail`, `get_active_request`, `get_session_by_request_id`, `get_session_for_identity`, `has_active_session`, `has_any_active_session`, `has_participant`, `is_participating` (+8 more)
+- public methods: `begin`, `cleanup`, `commit`, `describe`, `fail`, `get_active_request`, `get_active_session`, `get_session_by_request_id`, `get_session_for_identity`, `has_active_session`, `has_participant`, `is_participating` (+8 more)
 
 ### Edges out
 
@@ -3884,7 +3887,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.aetheric_mediator.mediator.Mediator` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
 
-### Edge candidates (8, unconfirmed)
+### Edge candidates (9, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
@@ -3893,11 +3896,66 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.aetheric_mediator.mediator.Mediator` creates `AdmissionOrchestrator`
 - `melder.aether.aetheric_mediator.mediator.Mediator` creates `InformationRegistry`
 - `melder.aether.aetheric_mediator.mediator.Mediator` creates `StrategyBuilder`
+- `melder.aether.aetheric_mediator.mediator.Mediator` creates `NestedTransactionJoiner`
 - `melder.aether.aetheric_mediator.mediator.Mediator` creates `TransactionSession`
 - `melder.aether.aetheric_mediator.mediator.Mediator` creates `ValueError`
 - `melder.aether.aetheric_mediator.mediator.Mediator` creates `RuntimeError`
 
 <!-- END FILE: src/melder/aether/aetheric_mediator/mediator.py -->
+
+<!-- BEGIN FILE: src/melder/aether/aetheric_mediator/nested_transaction_joiner.py -->
+
+## src/melder/aether/aetheric_mediator/nested_transaction_joiner.py
+
+- source_sha256: `6f8b684cd47029e44e392901d078e89c2e6467d9420a028ec25b27feeecf1fab`
+- nodes: 2
+
+### Nodes
+
+#### `nested_transaction_joiner` (module)
+
+- id: `melder.aether.aetheric_mediator.nested_transaction_joiner`
+- defined at: `src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:1`
+- role: Nested transactions on the Aetheric Mediator plane (GitHub #382, 0.2.8341): the plane's nesting rules in a class of their own, modelled on the frame-level DevOps mediator's joins.
+
+#### `NestedTransactionJoiner` (class)
+
+- id: `melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner`
+- defined at: `src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:19`
+- extends: `Cleanable`
+- role: Joins one call to an open session on its thread and claims the call's plan into that session's identity, all or nothing and never waiting; Mediator.begin decides which session, this class applies the rules.
+- responsibilities:
+  - plan the joined call through its own strategy before anything changes, so an unregistered type raises KeyError with the session untouched
+  - raise the outer session's depth with TransactionSession.join, which refuses another thread and any status but OPEN
+  - claim the plan into the outer session's identity through AdmissionOrchestrator.extend and ClaimTable.try_extend: covered scopes skipped, free scopes added, another holder's claim or an upgrade - a scope the identity holds in a mode other than EXCLUSIVE or the one asked - refused at once
+  - on a refusal, put the depth back and raise a RuntimeError naming the nested call, the session's request and the blocking evidence; when the extension itself raises (a plane torn down meanwhile), put the depth back and re-raise, so the outer session can still end at depth 0; on a grant, return the outer session one level deeper
+  - run no strategy hook for a joined call: its added claims live with the outer session and are released at its end, with the rest of its identity's claims
+  - mirror the frame-level TransactionMediator's joins and EmbargoManager.extend_embargoes in the plane's own code, sharing no object; by design a claim belongs to the identity (there, to the request), a stronger mode on a scope already held is refused (there, extend_embargoes skips a scope its request already holds, whatever the mode), every join claims its plan (there, only an explicit existing_request_id join extends; a same-identity, same-type join claims nothing), and a same-identity join does not need the same transaction type (there, it does)
+- phases: `init`, `runtime`, `cleanup`
+- public methods: `cleanup`, `join`
+
+### Edges out
+
+| from | relation | to | cardinality | phase | origin |
+| --- | --- | --- | --- | --- | --- |
+| `melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
+| `melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner` | borrows | `melder.aether.aetheric_mediator.strategy_builder.StrategyBuilder` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner` | borrows | `melder.aether.aetheric_mediator.admission_orchestrator.AdmissionOrchestrator` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner` | borrows | `melder.aether.aetheric_mediator.claim_table.ClaimTable` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner` | uses | `melder.aether.aetheric_mediator.transaction_session.TransactionSession` | one_to_many | runtime | authored |
+
+- `melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner` -> `melder.aether.aetheric_mediator.strategy_builder.StrategyBuilder`: Mediator passes its own strategy registry at construction; join resolves each nested call's strategy through it, and cleanup drops the reference without cleaning it.
+- `melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner` -> `melder.aether.aetheric_mediator.admission_orchestrator.AdmissionOrchestrator`: join extends the outer session's claims through AdmissionOrchestrator.extend, under the admission lock; Mediator owns and cleans the orchestrator.
+- `melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner` -> `melder.aether.aetheric_mediator.claim_table.ClaimTable`: The claim table is handed to AdmissionOrchestrator.extend as the table to extend; Mediator owns it and cleans it last.
+- `melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner` -> `melder.aether.aetheric_mediator.transaction_session.TransactionSession`: join raises the outer session's depth with TransactionSession.join and, on a refused or raising extension, puts it back with leave; it keeps no session reference.
+
+### Edge candidates (1, unconfirmed)
+
+Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
+
+- `melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner` creates `RuntimeError`
+
+<!-- END FILE: src/melder/aether/aetheric_mediator/nested_transaction_joiner.py -->
 
 <!-- BEGIN FILE: src/melder/aether/aetheric_mediator/participation.py -->
 
@@ -4149,7 +4207,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_mediator/strategies/frame_create_transaction_strategy.py
 
-- source_sha256: `69f6e75c85380d072c43af6102d5afd2795a0023db4eb16a02571928625ea572`
+- source_sha256: `3041ccdeb0ac0d0af662aca2492859733459c122b4e2527a3430b2715073d3d0`
 - nodes: 2
 
 ### Nodes
@@ -4170,7 +4228,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - Claim `world` ix plus `frame:<name>` x - EXCLUSIVE because creation is a whole-unit write with no piece-work beneath it
   - Give frame creation the admission it never had: the only prior authority was the frame-local mediator, owned BY the frame being created
-  - Aether opens this ONLY when the calling thread holds no plane session; re-entrancy, not contention, is the hazard here
+  - Re-entrancy, not contention, is the hazard: a birth on a thread already inside a plane session (a load's own thread) nests this transaction under that session through begin(existing_request_id=...), its claims added to the outer session's, so it never opens a root that would wait on its own caller (since 0.2.8341, GitHub #382; until then Aether skipped the plane there)
   - Does NOT span the posture call that follows - a caller needing atomicity across both must hold ONE session
 - phases: `init`, `runtime`
 - public methods: `build_start_plan`
@@ -18079,7 +18137,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py
 
-- source_sha256: `66a3bffca05fc9ee9f9c08a6414420a8640475e9fac035d6c166a6a2a417b59c`
+- source_sha256: `c0223b2b5bb20b0eb3caba108cfb589afba3baee993f8e42a586e6f9f9cba88e`
 - nodes: 2
 
 ### Nodes
@@ -18307,7 +18365,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `19d5a082fb634ded5884d5c6552fbebad9a336d265bb7cc115704d7e9d6301f0`
+- source_sha256: `449058a0ad9801fe2bbc43d2d2b801048e6715b4b64dc4f2015d6345b1716ab4`
 - nodes: 3
 
 ### Nodes

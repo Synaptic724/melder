@@ -15,6 +15,7 @@ from typing import Dict, Iterator, List
 
 import pytest
 
+from melder.aether.aetheric_mediator.admission_orchestrator import AdmissionOrchestrator
 from melder.aether.aetheric_mediator.claim_mode import ClaimMode
 from melder.aether.aetheric_mediator.identity import Identity
 from melder.aether.aetheric_mediator.mediator import Mediator
@@ -286,3 +287,30 @@ def test_get_active_session_answers_the_calling_threads_newest_open_session(plan
     assert plane.get_active_session() is first
     _end(plane, first)
     assert plane.get_active_session() is None
+
+
+def test_a_nested_call_whose_extension_raises_puts_the_outer_depth_back(
+        plane: Mediator, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    The joiner puts the outer session's depth back when the extension itself raises (a plane torn down meanwhile),
+    not only when it refuses, so the outer session can still end at depth 0.
+    """
+    loader = _who("crystallizer", "load")
+    load = plane.begin(transaction_type=TransactionType.CHECKPOINT_LOAD, submitter=loader)
+
+    def raising_extend(self: AdmissionOrchestrator, **arguments: object) -> object:
+        """Fail the extension outright."""
+        raise RuntimeError("extension failed for the test")
+
+    monkeypatch.setattr(AdmissionOrchestrator, "extend", raising_extend)
+    with pytest.raises(RuntimeError, match="extension failed for the test"):
+        plane.begin(
+            transaction_type=TransactionType.INDEX_GRAFT, submitter=_who("aether", "frames"),
+            metadata={"frame": "a"}, existing_request_id=load.request.request_id,
+        )
+    monkeypatch.undo()
+
+    assert load.depth == 1
+    _end(plane, load)
+    assert plane.describe()["claims"]["scope_count"] == 0

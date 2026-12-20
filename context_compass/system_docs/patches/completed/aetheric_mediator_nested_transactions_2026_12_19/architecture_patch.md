@@ -1,5 +1,10 @@
 # Architecture patch: aetheric_mediator_nested_transactions_2026_12_19
 
+As landed (0.2.8341, 2026-12-20): `within=session` landed as `existing_request_id=<request id>`,
+`current_session()` as `get_active_session()`, and the join rules as their own class, `NestedTransactionJoiner`, on
+the owner's direction of 2026-12-19 to mirror the frame-level DevOps mediator. src_architecture and src_components
+describe the landed code; this patch keeps the design as proposed.
+
 Ticket: https://github.com/Synaptic724/melder/issues/382 (story under #209). The owner's direction of 2026-12-19:
 build nesting in the Aetheric Mediator plane now, modelled on the frame-level mediator, identity-first, tested with
 test-only submitters; the design was talked through and approved before any code (notes 7875737514, 7875819966).

@@ -1,5 +1,10 @@
 # Code description patch: Aetheric Mediator Plane - aetheric_mediator_nested_transactions_2026_12_19
 
+As landed (0.2.8341, 2026-12-20): `within=session` landed as `existing_request_id=<request id>`,
+`current_session()` as `get_active_session()`, and the join rules as their own class, `NestedTransactionJoiner`, on
+the owner's direction of 2026-12-19 to mirror the frame-level DevOps mediator. src_architecture and src_components
+describe the landed code; this patch keeps the design as proposed.
+
 `Mediator.begin(*, transaction_type, submitter, metadata=None, outcome_policy=UNWIND, within=None)`:
 1. `check_cleaned()`. `outer = within`, or else this thread's open session of `submitter` (`_current_session`).
 2. With an `outer`: resolve the strategy, `plan = build_start_plan(submitter, metadata)`, then `outer.join()`

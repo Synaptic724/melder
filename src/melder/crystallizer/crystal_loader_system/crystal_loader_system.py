@@ -150,8 +150,8 @@ class CrystalLoaderSystem(Cleanable):
         # OWNED plane identity (patch plane_load_claims_2026_12_17, GitHub
         # #209): every load verb holds its Aetheric Mediator claim under this
         # one identity, so a nested load on the holding thread JOINS the open
-        # session - and the LoadGate refuses it - instead of waiting on its own
-        # claim. The plane borrows it and never cleans it; this loader does.
+        # session - refused by the plane (an upgrade, 0.2.8341) or the LoadGate -
+        # not waiting on its own claim. The plane borrows it; this loader cleans it.
         self._plane_identity: Identity = Identity(
             kind="crystallizer",
             identity_id=IDBuilder.create_id(),
@@ -325,8 +325,8 @@ class CrystalLoaderSystem(Cleanable):
               load authority inside it - and ends it after the body: `leave`,
               then `commit` on success or `fail` with the error on any
               exception, only when the leave returns depth 0. A nested load on
-              the holding thread joins the open session (same identity, same
-              thread); its leave returns 1, so the outer load's claim stays.
+              the holding thread joins the open session, or the plane refuses it
+              (an upgrade, 0.2.8341); either way the outer load's claim stays.
             - A refused admission (a scope held past the plane's wait limit)
               raises from `begin` before the body: nothing is taken or built.
 

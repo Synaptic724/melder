@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
- "source_sha256": "19d5a082fb634ded5884d5c6552fbebad9a336d265bb7cc115704d7e9d6301f0",
+ "source_sha256": "449058a0ad9801fe2bbc43d2d2b801048e6715b4b64dc4f2015d6345b1716ab4",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.restore_engine": {
@@ -98,7 +98,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "012eecd45c8f67129943d035ebfc0bd070cf4b790f9694b3c3f5755060e12be3",
+   "span_sha256": "73f7726055934bdbbdc807fcbdce73a670271f0281092893fddec02222c28a1f",
    "role": "Single-use all-or-nothing world restorer: folds a checkpoint chain and replays it through PUBLIC runtime verbs.",
    "responsibilities": [
     "fold: oldest-first later-wins with tombstones and custody routing; journal-without-payload is an honesty shortfall",

@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8340"
-SOURCE_SHA256 = "1fa830c429908f7aab65b5f2d786456a45e9bf42b405e38c3afda7a266ac63f7"
-ENTRY_COUNT = 643
+BUILT_FOR_VERSION = "0.2.8341"
+SOURCE_SHA256 = "148fd00ec6e7f0761b932fa454ec80e2722ebcf2a4765d3c21627866255d8b8f"
+ENTRY_COUNT = 644
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -98,6 +98,7 @@ ENTRIES = (
     ('melder.aether.aetheric_mediator.information_registry', 'FactRecord'),
     ('melder.aether.aetheric_mediator.information_registry', 'InformationRegistry'),
     ('melder.aether.aetheric_mediator.mediator', 'Mediator'),
+    ('melder.aether.aetheric_mediator.nested_transaction_joiner', 'NestedTransactionJoiner'),
     ('melder.aether.aetheric_mediator.participation', 'ParticipationConditions'),
     ('melder.aether.aetheric_mediator.participation', 'ParticipationState'),
     ('melder.aether.aetheric_mediator.scope_keys', 'ScopeKey'),

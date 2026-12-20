@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: ec66fa791aaf3e1a3b10b40f6ddec03d68ef6d37c6a9b0677afa1f1ff162be5f
-FILE COUNT: 1265
+SOURCE FINGERPRINT: 2b16e9e5405df4e96a3b103078106af505739b506cb1694ef8c7ac4332033cfc
+FILE COUNT: 1267
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -6166,6 +6166,330 @@ def test_a_caller_may_clean_its_own_identity_without_harming_the_plane(
     assert described["admission"]["in_flight_count"] == 0
 ================================================================================
 END FILE: tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_failure_paths.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_nested_transactions_component.py
+CONTENT SHA256: 26c75ac77187f4491e8948f61e2bf85409d57a52408394398851c136975d2355
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component tests: nested transactions on the Aetheric Mediator plane (GitHub #382, 0.2.8341).
+
+The plane's nesting, identity-first and modelled on the frame-level mediator: the same identity on the same thread is
+one session, and a call that joins it claims its own plan into it; `begin(existing_request_id=...)` nests another
+identity's call under an open session on the calling thread; a joined call whose plan meets another holder's claim,
+or needs an upgrade, is refused at once and never waits; anything else opens a new root.
+`Mediator.get_active_session()` answers the calling thread's newest open session.
+
+Real plane, real claim table; the strategies are test-only, registered on vocabulary members no subsystem submits yet.
+"""
+import threading
+import time
+from typing import Dict, Iterator, List
+
+import pytest
+
+from melder.aether.aetheric_mediator.admission_orchestrator import AdmissionOrchestrator
+from melder.aether.aetheric_mediator.claim_mode import ClaimMode
+from melder.aether.aetheric_mediator.identity import Identity
+from melder.aether.aetheric_mediator.mediator import Mediator
+from melder.aether.aetheric_mediator.scope_keys import ScopeKey
+from melder.aether.aetheric_mediator.transaction_session import TransactionSession
+from melder.aether.aetheric_mediator.transaction_strategy import TransactionStrategy
+from melder.aether.aetheric_mediator.transaction_type import TransactionType
+
+
+class WholeWorld(TransactionStrategy):
+    """Test-only: `world` EXCLUSIVE, as a checkpoint load claims it."""
+
+    @staticmethod
+    def build_start_plan(*, submitter: Identity, metadata: Dict[str, object]) -> Dict[str, ClaimMode]:
+        """Claim the whole world."""
+        return {ScopeKey.world(): ClaimMode.EXCLUSIVE}
+
+    @staticmethod
+    def on_start(*, submitter: Identity, staged: object) -> None:
+        """Nothing to start."""
+        return None
+
+    @staticmethod
+    def on_end(*, submitter: Identity, staged: object) -> None:
+        """Nothing to end."""
+        return None
+
+
+class FrameWork(TransactionStrategy):
+    """Test-only: `world` INTENT plus `frame:<metadata["frame"]>` EXCLUSIVE, as a frame birth claims it."""
+
+    @staticmethod
+    def build_start_plan(*, submitter: Identity, metadata: Dict[str, object]) -> Dict[str, ClaimMode]:
+        """Claim one frame under the world."""
+        return {ScopeKey.world(): ClaimMode.INTENT, ScopeKey.frame(str(metadata["frame"])): ClaimMode.EXCLUSIVE}
+
+    @staticmethod
+    def on_start(*, submitter: Identity, staged: object) -> None:
+        """Nothing to start."""
+        return None
+
+    @staticmethod
+    def on_end(*, submitter: Identity, staged: object) -> None:
+        """Nothing to end."""
+        return None
+
+
+@pytest.fixture()
+def plane() -> Iterator[Mediator]:
+    """
+    A real plane: WholeWorld on CHECKPOINT_LOAD and AGENT_REPAIR, FrameWork on INDEX_GRAFT and SUBSYSTEM_CONFIGURE.
+
+    Yields:
+        Mediator: The plane, with a 5 s wait so a refusal that waited would show in the timings.
+    """
+    built = Mediator(max_wait_seconds=5.0)
+    built.strategies.register(transaction_type=TransactionType.CHECKPOINT_LOAD, strategy=WholeWorld)
+    built.strategies.register(transaction_type=TransactionType.AGENT_REPAIR, strategy=WholeWorld)
+    built.strategies.register(transaction_type=TransactionType.INDEX_GRAFT, strategy=FrameWork)
+    built.strategies.register(transaction_type=TransactionType.SUBSYSTEM_CONFIGURE, strategy=FrameWork)
+    yield built
+    if not built.cleaned:
+        built.cleanup()
+
+
+def _who(kind: str, identity_id: str) -> Identity:
+    """
+    Build an identity.
+
+    Args:
+        kind: The claimant's family.
+        identity_id: Its id within the family.
+
+    Returns:
+        Identity: The claimant.
+    """
+    return Identity(kind=kind, identity_id=identity_id)
+
+
+def _holders(plane: Mediator, scope_key: str) -> List[str]:
+    """
+    Return the "holder mode" pairs recorded on one scope.
+
+    Args:
+        plane: The plane.
+        scope_key: The scope to read.
+
+    Returns:
+        List[str]: One "<holder description> <mode>" per claim; empty when nobody holds the scope.
+    """
+    scopes: Dict[str, List[List[str]]] = plane.describe()["claims"]["scopes"]
+    return ["{0} {1}".format(holder, mode) for holder, mode in scopes.get(scope_key, [])]
+
+
+def _end(plane: Mediator, session: TransactionSession) -> None:
+    """
+    Leave once and commit when that leave reaches depth 0, as a caller of `begin` does.
+
+    Args:
+        plane: The plane.
+        session: The session the caller began or joined.
+    """
+    if session.leave() == 0:
+        plane.commit(session)
+
+
+def test_a_nested_call_of_the_same_identity_claims_its_own_scopes_into_the_session(plane: Mediator) -> None:
+    """
+    Rules 1 and 3: the same identity on the same thread joins its open session (the same object, depth 2), and the
+    joined call's plan is claimed into it - `frame:b` is held by the identity after the nested begin and stays held
+    after the nested leave, until the session ends. Until 0.2.8341 a join claimed nothing.
+    """
+    agent = _who("agent", "a1")
+    root = plane.begin(transaction_type=TransactionType.INDEX_GRAFT, submitter=agent, metadata={"frame": "a"})
+
+    nested = plane.begin(transaction_type=TransactionType.SUBSYSTEM_CONFIGURE, submitter=agent, metadata={"frame": "b"})
+
+    assert nested is root
+    assert root.depth == 2
+    assert _holders(plane, ScopeKey.frame("b")) == ["agent:a1 x"]
+    _end(plane, nested)
+    assert root.depth == 1
+    assert _holders(plane, ScopeKey.frame("b")) == ["agent:a1 x"]
+    _end(plane, root)
+    assert plane.describe()["claims"]["scope_count"] == 0
+
+
+def test_a_nested_call_meeting_another_identitys_claim_is_refused_at_once_and_changes_nothing(
+        plane: Mediator,
+) -> None:
+    """
+    Rule 3: a joined call whose plan needs a scope another identity holds is refused with RuntimeError at once - well
+    inside the plane's 5 s wait - and the outer session keeps its depth and its claims; the free scope of the same
+    plan is not granted either.
+    """
+    agent = _who("agent", "a1")
+    other = _who("agent", "a2")
+    root = plane.begin(transaction_type=TransactionType.INDEX_GRAFT, submitter=agent, metadata={"frame": "a"})
+    holder = plane.begin(transaction_type=TransactionType.INDEX_GRAFT, submitter=other, metadata={"frame": "b"})
+
+    started = time.monotonic()
+    with pytest.raises(RuntimeError, match="frame:b"):
+        plane.begin(transaction_type=TransactionType.SUBSYSTEM_CONFIGURE, submitter=agent, metadata={"frame": "b"})
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 1.0, "the refused nested call waited ({0:.2f} s)".format(elapsed)
+    assert root.depth == 1
+    assert _holders(plane, ScopeKey.frame("b")) == ["agent:a2 x"]
+    _end(plane, holder)
+    _end(plane, root)
+
+
+def test_a_nested_call_needing_a_stronger_mode_than_its_session_holds_is_refused(plane: Mediator) -> None:
+    """Rule 3: upgrades are not supported - EXCLUSIVE on `world`, held INTENT by the session, is refused at once."""
+    agent = _who("agent", "a1")
+    root = plane.begin(transaction_type=TransactionType.INDEX_GRAFT, submitter=agent, metadata={"frame": "a"})
+
+    with pytest.raises(RuntimeError, match="world"):
+        plane.begin(transaction_type=TransactionType.CHECKPOINT_LOAD, submitter=agent)
+
+    assert root.depth == 1
+    assert _holders(plane, ScopeKey.world()) == ["agent:a1 ix"]
+    _end(plane, root)
+
+
+def test_existing_request_id_nests_another_identitys_call_under_the_open_session_at_once(plane: Mediator) -> None:
+    """
+    Rule 2: with `world` held EXCLUSIVE by a load, `begin(existing_request_id=<the load's>)` by another identity on
+    the same thread joins
+    the load's session at once (no root that would wait on its own caller), and its `frame:a` is claimed into the
+    load's identity; its leave keeps the load open, and the load's end releases everything.
+    """
+    loader = _who("crystallizer", "load")
+    aether = _who("aether", "frames")
+    load = plane.begin(transaction_type=TransactionType.CHECKPOINT_LOAD, submitter=loader)
+
+    started = time.monotonic()
+    nested = plane.begin(
+        transaction_type=TransactionType.INDEX_GRAFT, submitter=aether, metadata={"frame": "a"},
+        existing_request_id=load.request.request_id,
+    )
+    elapsed = time.monotonic() - started
+
+    assert nested is load
+    assert elapsed < 1.0
+    assert _holders(plane, ScopeKey.world()) == ["crystallizer:load x"]
+    assert _holders(plane, ScopeKey.frame("a")) == ["crystallizer:load x"]
+    _end(plane, nested)
+    assert load.depth == 1
+    _end(plane, load)
+    assert plane.describe()["claims"]["scope_count"] == 0
+
+
+def test_nesting_under_another_threads_session_is_refused(plane: Mediator) -> None:
+    """Rule 2: a session belongs to its thread - nesting under it from another thread raises RuntimeError."""
+    loader = _who("crystallizer", "load")
+    load = plane.begin(transaction_type=TransactionType.CHECKPOINT_LOAD, submitter=loader)
+    outcome: Dict[str, BaseException] = {}
+
+    def nest_from_another_thread() -> None:
+        """Try to nest under the main thread's session."""
+        try:
+            plane.begin(
+                transaction_type=TransactionType.INDEX_GRAFT, submitter=_who("aether", "frames"),
+                metadata={"frame": "a"}, existing_request_id=load.request.request_id,
+            )
+        except BaseException as error:
+            outcome["error"] = error
+
+    worker = threading.Thread(target=nest_from_another_thread, daemon=True)
+    worker.start()
+    worker.join(5.0)
+
+    assert isinstance(outcome.get("error"), RuntimeError)
+    assert "owned by thread" in str(outcome["error"])
+    assert load.depth == 1
+    assert _holders(plane, ScopeKey.frame("a")) == []
+    _end(plane, load)
+
+
+def test_nesting_under_an_ended_request_is_refused(plane: Mediator) -> None:
+    """Rule 2: only an OPEN session can be nested under - an ended request is refused with RuntimeError."""
+    loader = _who("crystallizer", "load")
+    load = plane.begin(transaction_type=TransactionType.CHECKPOINT_LOAD, submitter=loader)
+    _end(plane, load)
+
+    with pytest.raises(RuntimeError):
+        plane.begin(
+            transaction_type=TransactionType.INDEX_GRAFT, submitter=_who("aether", "frames"),
+            metadata={"frame": "a"}, existing_request_id=load.request.request_id,
+        )
+
+    assert plane.describe()["claims"]["scope_count"] == 0
+
+
+def test_another_identity_not_nested_explicitly_still_opens_its_own_root(plane: Mediator) -> None:
+    """Rule 4: a different identity on the same thread, not nested explicitly, opens a root of its own."""
+    first = plane.begin(transaction_type=TransactionType.INDEX_GRAFT, submitter=_who("agent", "a1"),
+                        metadata={"frame": "a"})
+    second = plane.begin(transaction_type=TransactionType.SUBSYSTEM_CONFIGURE, submitter=_who("agent", "a2"),
+                         metadata={"frame": "b"})
+
+    assert second is not first
+    assert (first.depth, second.depth) == (1, 1)
+    _end(plane, second)
+    _end(plane, first)
+
+
+def test_get_active_session_answers_the_calling_threads_newest_open_session(plane: Mediator) -> None:
+    """
+    `get_active_session()` is None with nothing open, then the newest open session on the calling thread; another
+    thread sees None; as sessions end it falls back to the older one, then to None.
+    """
+    assert plane.get_active_session() is None
+    first = plane.begin(transaction_type=TransactionType.INDEX_GRAFT, submitter=_who("agent", "a1"),
+                        metadata={"frame": "a"})
+    assert plane.get_active_session() is first
+    second = plane.begin(transaction_type=TransactionType.SUBSYSTEM_CONFIGURE, submitter=_who("agent", "a2"),
+                         metadata={"frame": "b"})
+    assert plane.get_active_session() is second
+
+    seen: Dict[str, object] = {}
+    reader = threading.Thread(target=lambda: seen.update(answer=plane.get_active_session()), daemon=True)
+    reader.start()
+    reader.join(5.0)
+    assert seen == {"answer": None}
+
+    _end(plane, second)
+    assert plane.get_active_session() is first
+    _end(plane, first)
+    assert plane.get_active_session() is None
+
+
+def test_a_nested_call_whose_extension_raises_puts_the_outer_depth_back(
+        plane: Mediator, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    The joiner puts the outer session's depth back when the extension itself raises (a plane torn down meanwhile),
+    not only when it refuses, so the outer session can still end at depth 0.
+    """
+    loader = _who("crystallizer", "load")
+    load = plane.begin(transaction_type=TransactionType.CHECKPOINT_LOAD, submitter=loader)
+
+    def raising_extend(self: AdmissionOrchestrator, **arguments: object) -> object:
+        """Fail the extension outright."""
+        raise RuntimeError("extension failed for the test")
+
+    monkeypatch.setattr(AdmissionOrchestrator, "extend", raising_extend)
+    with pytest.raises(RuntimeError, match="extension failed for the test"):
+        plane.begin(
+            transaction_type=TransactionType.INDEX_GRAFT, submitter=_who("aether", "frames"),
+            metadata={"frame": "a"}, existing_request_id=load.request.request_id,
+        )
+    monkeypatch.undo()
+
+    assert load.depth == 1
+    _end(plane, load)
+    assert plane.describe()["claims"]["scope_count"] == 0
+================================================================================
+END FILE: tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_nested_transactions_component.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_annotation_address_matching.py
@@ -38689,7 +39013,7 @@ END FILE: tests/component/melder/aether/test_aether_component_configuration_coll
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py
-CONTENT SHA256: 65afe471c5e1cc2cda523b9ddee50dfd1e6596928929ac9ea813b40a294311ab
+CONTENT SHA256: 8573c365fe8557b26eae3d695ca2c5817fc6f007f80532855fd9a3a629cf6ef9
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -38698,8 +39022,8 @@ point 1 the 0.2.8336 C13/C14 fixes left open; the owner's decisions of 2026-12-1
 
 A frame birth takes the plane's FRAME_CREATE claim (`world` INTENT plus `frame:<name>` EXCLUSIVE) through both doors -
 `Aether._ensure_frame` and `Aether._create_frame`, the one Nexus uses - so it waits while a load holds `world`
-EXCLUSIVE. A lookup of a frame that already exists takes no claim and never waits. A thread the active load admits -
-its LoadGate holder or an enrolled restore worker - is covered by the load's own claim and never opens one.
+EXCLUSIVE. A lookup of a frame that already exists takes no claim and never waits. An enrolled restore worker is
+covered by the load's own claim; a birth on a thread inside a plane session nests under it (GitHub #382, 0.2.8341).
 
 These tests hold the `world` claim directly through the plane, as a checkpoint load does, without a crystallizer;
 the loads themselves are in tests/integration/melder/crystallizer/test_load_plane_claims_integration.py.
@@ -38948,6 +39272,54 @@ def test_an_enrolled_worker_births_a_frame_under_its_loads_world_claim_without_w
     foreign.join(10.0)
     assert "error" not in foreign_outcome
     assert {"worker_born", "foreign_born"} <= set(aether.list_frame_names())
+
+
+def test_a_birth_on_the_thread_holding_a_world_claim_nests_its_frame_scope_into_that_session() -> None:
+    """
+    Contract (GitHub #382, 0.2.8341): a birth on a thread that holds an open plane session - a crystallizer load's
+    thread - begins FRAME_CREATE within that session instead of skipping the plane, so its `frame:<name>` claim joins
+    the outer identity's claims until that session ends; the birth's own end never ends the outer session.
+    """
+    aether = Aether()
+
+    with _held_world_claim(aether):
+        aether._ensure_frame("nested_birth")
+        scopes = aether.aetheric_mediator.describe()["claims"]["scopes"]
+        assert [mode for _, mode in scopes.get("frame:nested_birth", [])] == ["x"]
+        assert all("crystallizer" in holder for holder, _ in scopes["frame:nested_birth"])
+        assert [mode for _, mode in scopes["world"]] == ["x"]
+
+    assert aether.aetheric_mediator.describe()["claims"]["scope_count"] == 0
+    assert "nested_birth" in aether.list_frame_names()
+
+
+def test_a_refused_birth_still_cleans_its_frame_creation_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Contract (0.2.8341): the identity a frame birth builds is cleaned on every path, a refused `begin` included -
+    until then `begin` ran outside the try that cleans it, so a refused birth left its identity uncleaned.
+    """
+    aether = Aether()
+    cleaned: List[str] = []
+    original_cleanup = Identity.cleanup
+
+    def recording_cleanup(self: Identity) -> None:
+        """Record an Aether frame-creation identity being cleaned, then clean it."""
+        if not self.cleaned and self.kind == "aether":
+            cleaned.append(self.identity_id)
+        original_cleanup(self)
+
+    def refusing_begin(self: Mediator, **arguments: object) -> object:
+        """Refuse every transaction, as the plane does past its wait."""
+        raise RuntimeError("refused for the test")
+
+    monkeypatch.setattr(Identity, "cleanup", recording_cleanup)
+    monkeypatch.setattr(Mediator, "begin", refusing_begin)
+
+    with pytest.raises(RuntimeError, match="refused for the test"):
+        aether._ensure_frame("never_born")
+
+    assert len(cleaned) == 1
+    assert "never_born" not in aether.list_frame_names()
 ================================================================================
 END FILE: tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py
 ================================================================================
@@ -207127,6 +207499,164 @@ def test_unknown_claim_values_are_refused(invalid: object) -> None:
         ClaimMode(invalid)
 ================================================================================
 END FILE: tests/unit/melder/aether/aetheric_mediator/test_claim_mode_strenum_657.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/aether/aetheric_mediator/test_claim_table_extend_unit.py
+CONTENT SHA256: b8ed6b270b3cbeaf21679b4c7fdf7f8cbfe5b41f3397b87882d38625d1671f22
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit tests for `ClaimTable.try_extend` (GitHub #382, 0.2.8341).
+
+A call that joins an open session has its own plan claimed into that session's identity, never waiting: a scope the
+identity already holds in a covering mode is skipped, a scope nobody else holds is granted, and another holder's
+conflicting claim - or a stronger mode on a scope the identity holds weaker, an upgrade - refuses the whole extension
+with nothing recorded. It is the plane's form of the frame-level mediator's `extend_embargoes`.
+"""
+from typing import Dict, List, Tuple
+
+from melder.aether.aetheric_mediator.claim_mode import ClaimMode
+from melder.aether.aetheric_mediator.claim_table import ClaimBlock, ClaimTable
+from melder.aether.aetheric_mediator.identity import Identity
+from melder.aether.aetheric_mediator.scope_keys import ScopeKey
+
+
+def _who(identity_id: str) -> Identity:
+    """
+    Build a crystallizer-family identity.
+
+    Args:
+        identity_id: The identity's id within its kind.
+
+    Returns:
+        Identity: The claimant.
+    """
+    return Identity(kind="crystallizer", identity_id=identity_id)
+
+
+def _modes(table: ClaimTable, scope_key: str) -> List[str]:
+    """
+    Return the wire modes recorded on one scope, in grant order.
+
+    Args:
+        table: The claim table.
+        scope_key: The scope to read.
+
+    Returns:
+        List[str]: One mode per claim on the scope; empty when nobody holds it.
+    """
+    scopes: Dict[str, List[List[str]]] = table.describe()["scopes"]
+    return [mode for _, mode in scopes.get(scope_key, [])]
+
+
+def _scopes(blocks: Tuple[ClaimBlock, ...]) -> List[str]:
+    """
+    Return the blocked scope keys, cleaning each block after it is read.
+
+    Args:
+        blocks: The blocks `try_extend` returned.
+
+    Returns:
+        List[str]: The scope key of each block, in order.
+    """
+    keys = [block.scope_key for block in blocks]
+    for block in blocks:
+        block.cleanup()
+    return keys
+
+
+def test_try_extend_grants_a_free_scope_beside_a_covering_claim_the_holder_already_has() -> None:
+    """
+    Contract: with `world` held EXCLUSIVE, a plan of `world` INTENT plus `frame:a` EXCLUSIVE is covered on `world`
+    (skipped, the EXCLUSIVE claim kept) and grants `frame:a`, which nobody holds.
+    """
+    table = ClaimTable()
+    loader = _who("load")
+    assert table.try_acquire(loader, {ScopeKey.world(): ClaimMode.EXCLUSIVE}) == ()
+
+    blocks = table.try_extend(
+        loader, {ScopeKey.world(): ClaimMode.INTENT, ScopeKey.frame("a"): ClaimMode.EXCLUSIVE},
+    )
+
+    assert blocks == ()
+    assert _modes(table, ScopeKey.world()) == ["x"]
+    assert _modes(table, ScopeKey.frame("a")) == ["x"]
+    table.cleanup()
+
+
+def test_try_extend_skips_a_scope_the_holder_already_holds_in_the_same_mode() -> None:
+    """Contract: a scope held in the requested mode is covered: no second claim, nothing changed."""
+    table = ClaimTable()
+    worker = _who("worker")
+    assert table.try_acquire(worker, {ScopeKey.world(): ClaimMode.INTENT}) == ()
+
+    assert table.try_extend(worker, {ScopeKey.world(): ClaimMode.INTENT}) == ()
+
+    assert _modes(table, ScopeKey.world()) == ["ix"]
+    table.cleanup()
+
+
+def test_try_extend_refuses_a_scope_another_holder_holds_and_grants_nothing() -> None:
+    """
+    Contract: all or nothing - when one requested scope is held incompatibly by another identity, the blocks name it
+    and no requested scope is granted, the free one included.
+    """
+    table = ClaimTable()
+    loader = _who("load")
+    other = _who("other")
+    assert table.try_acquire(loader, {ScopeKey.world(): ClaimMode.INTENT}) == ()
+    assert table.try_acquire(other, {ScopeKey.frame("b"): ClaimMode.EXCLUSIVE}) == ()
+
+    blocks = table.try_extend(
+        loader, {ScopeKey.frame("a"): ClaimMode.EXCLUSIVE, ScopeKey.frame("b"): ClaimMode.EXCLUSIVE},
+    )
+
+    assert _scopes(blocks) == [ScopeKey.frame("b")]
+    assert _modes(table, ScopeKey.frame("a")) == []
+    assert _modes(table, ScopeKey.frame("b")) == ["x"]
+    table.cleanup()
+
+
+def test_try_extend_refuses_an_upgrade_of_the_holders_own_weaker_claim() -> None:
+    """
+    Contract: upgrades are not supported - EXCLUSIVE asked on a scope the holder holds as INTENT returns one block
+    naming the holder's own INTENT claim, and the claim stays INTENT.
+    """
+    table = ClaimTable()
+    loader = _who("load")
+    assert table.try_acquire(loader, {ScopeKey.world(): ClaimMode.INTENT}) == ()
+
+    blocks = table.try_extend(loader, {ScopeKey.world(): ClaimMode.EXCLUSIVE})
+
+    assert len(blocks) == 1
+    block: ClaimBlock = blocks[0]
+    assert (block.held_mode, block.requested_mode) == (ClaimMode.INTENT, ClaimMode.EXCLUSIVE)
+    assert _scopes(blocks) == [ScopeKey.world()]
+    assert _modes(table, ScopeKey.world()) == ["ix"]
+    table.cleanup()
+
+
+def test_try_extend_grants_a_mode_compatible_with_another_holders_claim() -> None:
+    """Contract: another identity's compatible claim does not block - INTENT beside INTENT is granted."""
+    table = ClaimTable()
+    loader = _who("load")
+    other = _who("other")
+    assert table.try_acquire(other, {ScopeKey.world(): ClaimMode.INTENT}) == ()
+
+    assert table.try_extend(loader, {ScopeKey.world(): ClaimMode.INTENT}) == ()
+
+    assert _modes(table, ScopeKey.world()) == ["ix", "ix"]
+    table.cleanup()
+
+
+def test_try_extend_of_an_empty_plan_grants_nothing_and_refuses_nothing() -> None:
+    """Contract: an empty plan is a successful no-op."""
+    table = ClaimTable()
+    assert table.try_extend(_who("load"), {}) == ()
+    assert table.describe()["scope_count"] == 0
+    table.cleanup()
+================================================================================
+END FILE: tests/unit/melder/aether/aetheric_mediator/test_claim_table_extend_unit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/aetheric_mediator/test_participation_enum_strings_657.py

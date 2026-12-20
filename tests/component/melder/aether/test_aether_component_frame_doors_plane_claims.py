@@ -4,8 +4,8 @@ point 1 the 0.2.8336 C13/C14 fixes left open; the owner's decisions of 2026-12-1
 
 A frame birth takes the plane's FRAME_CREATE claim (`world` INTENT plus `frame:<name>` EXCLUSIVE) through both doors -
 `Aether._ensure_frame` and `Aether._create_frame`, the one Nexus uses - so it waits while a load holds `world`
-EXCLUSIVE. A lookup of a frame that already exists takes no claim and never waits. A thread the active load admits -
-its LoadGate holder or an enrolled restore worker - is covered by the load's own claim and never opens one.
+EXCLUSIVE. A lookup of a frame that already exists takes no claim and never waits. An enrolled restore worker is
+covered by the load's own claim; a birth on a thread inside a plane session nests under it (GitHub #382, 0.2.8341).
 
 These tests hold the `world` claim directly through the plane, as a checkpoint load does, without a crystallizer;
 the loads themselves are in tests/integration/melder/crystallizer/test_load_plane_claims_integration.py.

@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-17T13:30:00Z
+- Updated: 2026-12-20T07:39:29Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -490,7 +490,8 @@ Concurrency/Threading:
 
 Invariants/Guarantees:
 - unit tests stay close to class/method behavior
-- the densest tier: 582 `test_*.py` modules among 585 `.py` files (recounted 2026-12-17 for 0.2.8338, which added
+- the densest tier: 583 `test_*.py` modules among 586 `.py` files (recounted 2026-12-19 for 0.2.8341, which added
+  the claim table's extension module; it read 582 among 585, recounted 2026-12-17 for 0.2.8338, which added
   the two DevOps unit modules; the modules landed between 0.2.8325 and 0.2.8337 were not counted here; it read 567
   among 570, recounted 2026-12-06 for 0.2.8325, which added
   the `spell_id_for` module; 566 among 569 for 0.2.8324, which added the spell-ID collision error's module; 565
@@ -515,7 +516,8 @@ Extension Points:
 
 Key Files (C1):
 - `tests/unit/melder/aether/conduit/conftest.py`
-- The aether tree carries 247 `test_*.py` modules beneath these (recounted 2026-12-17 for 0.2.8338, with its two
+- The aether tree carries 248 `test_*.py` modules beneath these (recounted 2026-12-19 for 0.2.8341, with the claim
+  table's extension module; it read 247, recounted 2026-12-17 for 0.2.8338, with its two
   DevOps modules; it read 233, recounted 2026-12-06, one of them the elastic
   retention pool module of 0.2.8322; it read 225 from 2026-11-09, 224 before the Rift gate thread-tickets
   module); they are the CONTENT of this component rather than its key surfaces, and are counted here
@@ -631,7 +633,8 @@ Concurrency/Threading:
 Invariants/Guarantees:
 - tier intent is explicitly documented in `tests/component/INFO.MD`: real core
   objects, stubbed external boundaries, deterministic, contract-level assertions
-- 205 `test_*.py` modules among 207 `.py` files (recounted 2026-12-19 for 0.2.8340, which added the frame doors'
+- 206 `test_*.py` modules among 208 `.py` files (recounted 2026-12-19 for 0.2.8341, which added the plane's nested
+  transactions module; it read 205 among 207, recounted 2026-12-19 for 0.2.8340, which added the frame doors'
   plane-claims module; it read 204 among 206, recounted 2026-12-17 for 0.2.8338, which added the DevOps
   commands' component module; the modules landed between 0.2.8325 and 0.2.8337 were not counted here; it read 189
   among 191, recounted 2026-12-06 for 0.2.8325, which added the two
@@ -652,8 +655,9 @@ Extension Points:
 
 Key Files (C1):
 - `tests/component/INFO.MD`
-- No harness or support module of its own; the 104 test_*.py modules in
-  tests/component/melder/aether/ (recounted 2026-12-19 for 0.2.8340, with the frame doors' plane-claims module; 103
+- No harness or support module of its own; the 105 test_*.py modules in
+  tests/component/melder/aether/ (recounted 2026-12-19 for 0.2.8341, with the plane's nested transactions module;
+  104 recounted 2026-12-19 for 0.2.8340, with the frame doors' plane-claims module; 103
   recounted 2026-12-17 for 0.2.8338, with the DevOps commands' component module; 90
   recounted 2026-12-06, with the two component modules of #354 and #351; 86 from
   2026-11-09, 85 before the Rift gate-drain module; 84 before the Rift
@@ -1449,16 +1453,25 @@ Key Files (C1):
 Parent Component: Unit Test Suite
 Purpose:
 - verify owner-driven mediator/session teardown and public cleaned-state boundaries
+- since 0.2.8341, the claim table's extension a nested call takes (`ClaimTable.try_extend`, GitHub #382)
 Protects:
 - repeated sequential cleanup remains harmless for the plane and its owned components
 - a session cleans its owned request and staged records, preserves the borrowed holder and never
   runs inverse callbacks merely because it is being cleaned
 - public inspection, mutation and record access begun after cleanup raise the cleaned-state error
+- the extension of a joined call's plan (0.2.8341, GitHub #382; `test_claim_table_extend_unit.py`, 6 tests on a bare
+  `ClaimTable` with crystallizer-kind identities): with `world` held EXCLUSIVE, a plan of `world` INTENT plus
+  `frame:a` EXCLUSIVE is covered on `world`, whose claim stays EXCLUSIVE, and grants the free `frame:a`; a scope held
+  in the requested mode is skipped with no second claim; all or nothing - another holder's EXCLUSIVE `frame:b`
+  returns one block naming it and grants neither scope, the free `frame:a` included; an upgrade - EXCLUSIVE asked
+  where the holder holds INTENT - returns one block naming the holder's own INTENT claim, which stays INTENT; another
+  holder's compatible INTENT does not block; and an empty plan grants and refuses nothing
 Lifecycle boundary (owner clarified 2026-09-28):
 - teardown is serialized by the owner after use stops; a public entry check is not a lifetime lease
   against destruction by another caller. Eight simultaneous cleanup calls are outside this contract.
 Key Files (C1):
 - `tests/unit/melder/aether/aetheric_mediator/test_aetheric_mediator_unit.py`
+- `tests/unit/melder/aether/aetheric_mediator/test_claim_table_extend_unit.py` (`ClaimTable.try_extend`, 0.2.8341)
 
 ### Subcomponent: DevOps Control Plane Unit Cluster
 Parent Component: Unit Test Suite
@@ -2669,7 +2682,29 @@ Protects:
   `Mediator.begin`); `_create_frame` of an existing name raises ValueError ("already exists") at once, even with
   `world` held; `_frame_creation_is_already_admitted` is True for the LoadGate holder, which holds no plane session,
   and for a worker it enrolled, False for a foreign thread and once the span ends; and with `world` held and load
-  authority taken, an enrolled worker births a frame at once while a foreign thread's birth waits for the claim
+  authority taken, an enrolled worker births a frame at once while a foreign thread's birth waits for the claim.
+  Since 0.2.8341 (GitHub #382) the module holds 9 tests: a birth on the thread holding the `world` claim nests under
+  that session - its `frame:nested_birth` is held EXCLUSIVE by the crystallizer identity beside its `world`
+  EXCLUSIVE while the claim is held, and after the session's end the table is empty and the frame lives (at 0.2.8340
+  that thread took no claim); and a birth whose `begin` is refused (`Mediator.begin` patched to raise) cleans its
+  one `aether` frame-creation identity and creates nothing (until 0.2.8341 it left the identity uncleaned)
+- nested transactions on the plane (0.2.8341, GitHub #382, a story under #209; patch
+  aetheric_mediator_nested_transactions_2026_12_19; `test_aetheric_mediator_nested_transactions_component.py`, 9
+  tests on a real `Mediator` with a 5 s wait and two test-only strategies - WholeWorld, `world` EXCLUSIVE, on
+  CHECKPOINT_LOAD and AGENT_REPAIR, and FrameWork, `world` INTENT plus `frame:<metadata["frame"]>` EXCLUSIVE, on
+  INDEX_GRAFT and SUBSYSTEM_CONFIGURE): the same identity's nested call of another type joins its session (the same
+  object, depth 2) and its `frame:b` is held by the identity after the nested leave until the session ends; a
+  nested call meeting another identity's `frame:b` is refused with RuntimeError in under 1 s, the session keeping
+  depth 1 and `frame:b` the other's; one needing `world` EXCLUSIVE over the session's INTENT is refused, the claim
+  staying INTENT; `begin(existing_request_id=<a CHECKPOINT_LOAD's>)` by another identity joins the load's session in
+  under 1 s and its `frame:a` is held by the load's identity; nesting under the main thread's session from another
+  thread raises RuntimeError "owned by thread" and claims nothing; nesting under an ended request raises RuntimeError;
+  another identity not nested explicitly opens its own root; `get_active_session()` answers None, then the newest
+  open session on the thread, None on another thread, then the older session and None as they end; and, with
+  `AdmissionOrchestrator.extend` patched to raise, an explicit nest under a CHECKPOINT_LOAD's session raises that
+  error unchanged, the load's depth is back at 1 after it, and the load still ends and leaves the table empty
+  (`test_a_nested_call_whose_extension_raises_puts_the_outer_depth_back`, the joiner's depth restore on a raising
+  extension, not only on a refusal)
 Key Files (C1):
 - `tests/component/melder/aether/test_frame_descriptor_manager_component.py`
 - `tests/component/melder/aether/test_frame_acl_component.py`
@@ -2727,7 +2762,9 @@ Key Files (C1):
   (C14 of #209, 0.2.8336)
 - `tests/component/melder/aether/test_rift_devops_commands_component.py` (the DevOps room commands, #380, 0.2.8338)
 - `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py` (the frame doors' plane claims,
-  C17 of #209, 0.2.8340)
+  C17 of #209, 0.2.8340; the nested birth and the refused birth's identity, #382, 0.2.8341)
+- `tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_nested_transactions_component.py`
+  (nested transactions on the plane, #382, 0.2.8341)
 
 ### Subcomponent: Crystallizer Component Cluster
 Parent Component: Component Test Suite
@@ -4122,8 +4159,9 @@ this section is wrong, not the catalog.
 
 WHAT COUNTS AS A KEY FILE ON THIS SIDE. A test component's key files are its
 HARNESS AND SUPPORT SURFACES - conftests, benches, mock packages, shared
-builders - not every `test_*.py` module beneath it. The 981 test modules of the
-three CI tiers (recounted 2026-12-19 at 0.2.8340, with its two new modules; 979 recounted 2026-12-17 at 0.2.8338,
+builders - not every `test_*.py` module beneath it. The 983 test modules of the
+three CI tiers (recounted 2026-12-19 at 0.2.8341, with its two new modules; 981 recounted 2026-12-19 at 0.2.8340,
+with its two new modules; 979 recounted 2026-12-17 at 0.2.8338,
 with its three new modules; 924 recounted 2026-11-09 at 0.2.8301;
 922 before the two Rift gate modules, 921 before the Rift
 agents-and-teardown module, 920 before the Rift race module; 880 on 2026-11-01) and the 33
@@ -6451,11 +6489,27 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   capability room runs the owed check since 0.2.8339).
 - path: `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py`
   start_line: 1
-  end_line: 256
-  loc: 256
-  verified_at: 2026-12-19T22:08:40Z
+  end_line: 304
+  loc: 304
+  verified_at: 2026-12-19T23:39:29Z
   note: Aether's two frame doors against a held `world` claim and a load's admitted threads (0.2.8340, C17 of #209;
-  7 tests).
+  7 tests); since 0.2.8341 (#382) a birth nested under the claim's session and a refused birth's identity cleaned
+  (9 tests; it read 256).
+- path: `tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_nested_transactions_component.py`
+  start_line: 1
+  end_line: 316
+  loc: 316
+  verified_at: 2026-12-20T07:39:29Z
+  note: nested transactions on a real plane with test-only strategies: the same identity's join claims its plan,
+  `existing_request_id` nests another identity, refusals at once, `get_active_session`, the depth put back when the
+  extension raises (0.2.8341, #382; 9 tests; it read 288 lines and 8 tests before the depth-restore test).
+- path: `tests/unit/melder/aether/aetheric_mediator/test_claim_table_extend_unit.py`
+  start_line: 1
+  end_line: 150
+  loc: 150
+  verified_at: 2026-12-19T23:39:29Z
+  note: `ClaimTable.try_extend`: covered scopes skipped, free ones granted, another holder's claim and an upgrade
+  refused all or nothing (0.2.8341, #382; 6 tests).
 - path: `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
   start_line: 1
   end_line: 501
@@ -6539,6 +6593,8 @@ graph TD
 - `tests/unit/melder/aether/test_conduit_cloud.py`
 - `tests/integration/melder/aether/test_aether_integration_cluster_transactions_concurrency.py`
 - `tests/unit/melder/aether/aetheric_mediator/test_aetheric_mediator_unit.py`
+- `tests/unit/melder/aether/aetheric_mediator/test_claim_table_extend_unit.py` (0.2.8341)
+- `tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_nested_transactions_component.py` (0.2.8341)
 - `tests/integration/melder/spellbook/test_spellbook_qualified_same_name_regressions.py`
 - `tests/unit/melder/spellbook/spell_crafter/validation/strategies/test_duplicate_spell_name_strategy.py`
 - `pyproject.toml`
@@ -6950,6 +7006,20 @@ graph TD
   - `src/melder/aether/aether.py`
   - `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py`
   - `src/melder/crystallizer/crystal_loader_system/restore_engine.py`
+- Nested transactions on the Aetheric Mediator plane (0.2.8341, GitHub #382): the two new files read whole, the two
+  tests the frame-doors module gained read against 0.2.8340 (`git diff` of the landing), every test counted from the
+  files, the tier counts recounted from disk, and the source each pins read in the working tree; no test was run by
+  this documentation pass (2026-12-19). Re-read on 2026-12-20 after the landing's follow-up: the nested module's ninth
+  test (the depth restore on a raising extension) and the frame-doors module's docstring, both against the working
+  tree; the tier counts are unchanged (no module added); no test was run:
+  - `tests/unit/melder/aether/aetheric_mediator/test_claim_table_extend_unit.py`
+  - `tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_nested_transactions_component.py`
+  - `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py`
+  - `src/melder/aether/aetheric_mediator/mediator.py`
+  - `src/melder/aether/aetheric_mediator/nested_transaction_joiner.py`
+  - `src/melder/aether/aetheric_mediator/admission_orchestrator.py`
+  - `src/melder/aether/aetheric_mediator/claim_table.py`
+  - `src/melder/aether/aether.py`
 
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
@@ -6962,6 +7032,20 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-19 the Aetheric Mediator plane nests transactions (0.2.8341, GitHub #382, a story under #209; patch
+aetheric_mediator_nested_transactions_2026_12_19): two new files and one changed. In the Aetheric Mediator Lifecycle
+Unit Cluster, `test_claim_table_extend_unit.py` (6 tests) pins `ClaimTable.try_extend` on a bare table - covered
+scopes skipped, free ones granted, another holder's claim and an upgrade refused, all or nothing; in the Aether
+component cluster, `test_aetheric_mediator_nested_transactions_component.py` (9 tests) drives a real plane with two
+test-only strategies through the nesting rules, `get_active_session()` and the depth put back when an extension
+raises, and
+`test_aether_component_frame_doors_plane_claims.py` gains two tests (9; it held 7): a birth on the thread holding the
+`world` claim nests under that session, and a refused birth still cleans its frame-creation identity. The code map
+adds two records and remeasures one (304 lines; it read 256). The unit and component tiers, their aether trees and
+the three-tier total are recounted from disk (583 among 586, 206 among 208, 248 and 105, and 983). No test was run
+by this documentation pass. Where to start: the #382 entries of the Aetheric Mediator Lifecycle Unit Cluster and
+the Aether component cluster.
+
 2026-12-19 a crystallizer load holds the Aetheric Mediator plane and frame births wait for it (0.2.8340, C17 of GitHub
 #209; patch plane_load_claims_2026_12_17): two new files. In the Aether component cluster,
 `test_aether_component_frame_doors_plane_claims.py` (7 tests) holds `world` through the plane as a checkpoint load

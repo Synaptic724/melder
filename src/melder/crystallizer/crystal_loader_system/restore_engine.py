@@ -1920,9 +1920,9 @@ class RestoreEngine(Cleanable):
               `live_frame_posture_kept_recorded_posture_skipped` for the frame
               (patch plane_load_claims_2026_12_17), as the Aether stage
               reports a configured root whose recorded payload it skipped.
-            - The frame is fetched or born through `Aether._ensure_frame` on
-              the loading thread or an enrolled restore worker, both covered
-              by the load's Aetheric Mediator claim, so it never waits on it.
+            - The frame is fetched or born through `Aether._ensure_frame`: on the
+              loading thread nested under the load's plane session (0.2.8341), on
+              an enrolled restore worker covered by its claim - never waiting on it.
             - Posture construction belongs to the callers: the frames
               stage RELOADS recorded twins via
               AethericFrameConfiguration.from_recorded_posture; the

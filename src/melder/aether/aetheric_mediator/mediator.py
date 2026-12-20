@@ -508,10 +508,10 @@ class Mediator(Cleanable):
                 that returns 0.
 
         Raises:
-            RuntimeError: If the plane is cleaned, admission is refused, a
-                nested extension is refused, or `existing_request_id` names
-                no open session or one owned by another thread. A refusal
-                message carries the blocking evidence.
+            RuntimeError: If the plane is cleaned, admission or a nested
+                extension is refused (the message carries the evidence), or
+                `existing_request_id` names no open session or another thread's.
+            ValueError: If `existing_request_id` is empty or not a str.
             KeyError: If no strategy is registered for `transaction_type`.
         """
         self.check_cleaned()

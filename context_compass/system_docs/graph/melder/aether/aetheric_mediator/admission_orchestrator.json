@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_mediator/admission_orchestrator.py",
- "source_sha256": "07e2dd98727390be3654d85ef870ddfc1c5e2c0e158c0bd7be7c17adb605a3ef",
+ "source_sha256": "9185942ea54dffb0279688f36ba78d89f54cc1b92e42c73e74ce18f7e619df5a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_mediator.admission_orchestrator": {
@@ -19,7 +19,7 @@
    "label": "AdmissionOrchestrator",
    "kind": "class",
    "file": "src/melder/aether/aetheric_mediator/admission_orchestrator.py",
-   "lineno": 26,
+   "lineno": 27,
    "bases": [
     "Cleanable"
    ],
@@ -28,22 +28,24 @@
     "admit",
     "cleanup",
     "describe",
+    "extend",
     "get_in_flight",
     "list_in_flight",
     "release"
    ],
    "shape": {
-    "method_count": 6,
+    "method_count": 7,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "eb412c2d692c9f031c6f43825b996773a0764b2a278ec8e7aa12041382443cea",
+   "span_sha256": "878ae8eea2c482c6ff80375fc277d40112e883ba1c77d3b82b1d2df2bece479b",
    "include": true,
    "role": "The serialized admission decision point: the ONE place a request becomes admitted, so 'is this allowed to proceed' has a single answer arrived at a single way.",
    "responsibilities": [
     "take the admission lock for the ENTIRE decision path and perform exactly ONE atomic all-or-nothing ClaimTable.try_acquire - the moded matrix IS the decision, with no second adjudication layer and no in-flight overlap scan",
     "leave NO TRACE on refusal",
-    "BORROW the claim table, never own it: cleanup drops the in-flight registry but does NOT release claims, because silently releasing another component's claims during teardown would be the worse failure"
+    "BORROW the claim table, never own it: cleanup drops the in-flight registry but does NOT release claims, because silently releasing another component's claims during teardown would be the worse failure",
+    "extend an open session's claims with a joined call's plan (extend, since 0.2.8341): under the same admission lock, one ClaimTable.try_extend that never waits, a refusal rendered as admit renders one - SCOPE_CONTENDED, the blocked scopes, one evidence string per block, the blocks cleaned - and nothing registered in flight, since the extension belongs to the session's existing request"
    ],
    "owns_state": [
     "_lock",
@@ -53,7 +55,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "eb412c2d692c9f031c6f43825b996773a0764b2a278ec8e7aa12041382443cea"
+   "semantics_authored_against": "878ae8eea2c482c6ff80375fc277d40112e883ba1c77d3b82b1d2df2bece479b"
   }
  },
  "edges_out": [
@@ -82,10 +84,12 @@
  "imports": {
   "threading": "threading",
   "Dict": "typing.Dict",
+  "Mapping": "typing.Mapping",
   "Optional": "typing.Optional",
   "Tuple": "typing.Tuple",
   "AdmissionReason": "melder.aether.aetheric_mediator.admission_result.AdmissionReason",
   "AdmissionResult": "melder.aether.aetheric_mediator.admission_result.AdmissionResult",
+  "ClaimMode": "melder.aether.aetheric_mediator.claim_mode.ClaimMode",
   "ClaimTable": "melder.aether.aetheric_mediator.claim_table.ClaimTable",
   "Identity": "melder.aether.aetheric_mediator.identity.Identity",
   "TransactionRequest": "melder.aether.aetheric_mediator.transaction_request.TransactionRequest",

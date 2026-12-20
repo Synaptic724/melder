@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_mediator/mediator.py",
- "source_sha256": "a4b417820cc695745dc65a4b7970c61dd331e1e3481ec6e1cd9d8a9a4aaebcb8",
+ "source_sha256": "344328e3de7a4dd4791a64cddb68c9794d09f2378dbc52380344099d8aab90be",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_mediator.mediator": {
@@ -19,7 +19,7 @@
    "label": "Mediator",
    "kind": "class",
    "file": "src/melder/aether/aetheric_mediator/mediator.py",
-   "lineno": 46,
+   "lineno": 47,
    "bases": [
     "Cleanable"
    ],
@@ -31,10 +31,10 @@
     "describe",
     "fail",
     "get_active_request",
+    "get_active_session",
     "get_session_by_request_id",
     "get_session_for_identity",
     "has_active_session",
-    "has_any_active_session",
     "has_participant",
     "is_participating",
     "mark_active_session_abort_only",
@@ -51,14 +51,15 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "0ddacd3fbcec8ad2fec34509d64af6b52baf4803dcd16eb98d1a7c9c46ca6857",
+   "span_sha256": "2910b176883e1d3f799adcd3739f152d6fbd4d01010f90f7d0d5c3dae30f3925",
    "include": true,
    "role": "The plane root Aether holds: the single front door every top-level structural transaction passes through.",
    "responsibilities": [
-    "own and clean the claim table, admission orchestrator, information registry and strategy builder, in reverse construction order - the table LAST, because its cleanup wakes anyone parked in wait_for_change",
-    "key sessions PER IDENTITY, PER THREAD: same identity re-entering JOINS (depth increments); a different identity on the same thread opens its own root",
-    "import stdlib and melder.utilities ONLY - never melder.aether, which is what lets it exist before any frame can",
-    "expose the roster and the emission gate - register_participant, has_participant, participants, is_participating, participation_state - all DELEGATING to the information registry, which owns the single participant store"
+    "own and clean the claim table, admission orchestrator, information registry, strategy builder and, since 0.2.8341, the nested-transaction joiner, in reverse construction order - borrowers first (the joiner, then the strategy builder, the information registry and the orchestrator), then the sessions, and the table LAST, because its cleanup wakes anyone parked in wait_for_change",
+    "key sessions PER IDENTITY, PER THREAD: the same identity re-entering on its thread JOINS (depth increments), whatever the transaction type; since 0.2.8341 begin(existing_request_id=...) also nests a call of any identity under that request's open session on the calling thread, and every join claims the joined call's plan into the session through the NestedTransactionJoiner, refused at once rather than waiting; a different identity not nested explicitly opens its own root",
+    "import the standard library, melder.utilities and its own aetheric_mediator package ONLY - never the rest of melder.aether, which is what lets it exist before any frame can",
+    "expose the roster and the emission gate - register_participant, has_participant, participants, is_participating, participation_state - all DELEGATING to the information registry, which owns the single participant store",
+    "answer the calling thread's newest OPEN session of any identity (get_active_session, since 0.2.8341, replacing has_any_active_session) so a seam such as Aether's frame doors nests under the transaction its thread is already inside"
    ],
    "owns_state": [
     "_lock",
@@ -68,14 +69,15 @@
     "_strategy_builder",
     "_max_wait_seconds",
     "_thread_local",
-    "_sessions_by_request_id"
+    "_sessions_by_request_id",
+    "_nested_joiner"
    ],
    "phases": [
     "init",
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c4397638d824937656d6d08a627b75a4fb49fda426f381ceb503cda2d8d32211"
+   "semantics_authored_against": "2910b176883e1d3f799adcd3739f152d6fbd4d01010f90f7d0d5c3dae30f3925"
   }
  },
  "edges_out": [
@@ -119,6 +121,12 @@
   },
   {
    "from": "melder.aether.aetheric_mediator.mediator.Mediator",
+   "to_label": "NestedTransactionJoiner",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.aetheric_mediator.mediator.Mediator",
    "to_label": "TransactionSession",
    "relation": "creates",
    "confidence": "candidate"
@@ -152,6 +160,7 @@
   "ClaimTable": "melder.aether.aetheric_mediator.claim_table.ClaimTable",
   "Identity": "melder.aether.aetheric_mediator.identity.Identity",
   "InformationRegistry": "melder.aether.aetheric_mediator.information_registry.InformationRegistry",
+  "NestedTransactionJoiner": "melder.aether.aetheric_mediator.nested_transaction_joiner.NestedTransactionJoiner",
   "ParticipationState": "melder.aether.aetheric_mediator.participation.ParticipationState",
   "StagedTransaction": "melder.aether.aetheric_mediator.staged_transaction.StagedTransaction",
   "StrategyBuilder": "melder.aether.aetheric_mediator.strategy_builder.StrategyBuilder",
