@@ -1,0 +1,13 @@
+melder 0.2.8345  Python 3.14.7
+NOTCH - the provider's index moves to another version
+    after the notch                    Speaker gated, Show gated      Book flag True  incidents ['EnglishTwo: validation_required open']
+BIND - a provider joins a list
+    after the bind                     Choir gated, Stage valid       Book flag True  incidents ['Spanish: validation_required open']
+CLEANUP - of the only provider, in use
+    after the cleanup                  Speaker gated, Show gated      Book flag True  incidents []
+    meld(Speaker): UnresolvedInputError Speaker valid, Show gated      Book flag True  incidents []
+    meld(Show): RuntimeError           Speaker valid, Show valid      Book flag False incidents []
+CLEANUP - of one of two competing providers
+    late bind of Speaker: SpellbookValidationError
+    before the cleanup                 Speaker invalid, Show valid    Book flag True  incidents ['Speaker: spell_broken open', 'Show: validation_required open']
+    after the cleanup                  Speaker invalid, Show valid    Book flag True  incidents ['Speaker: spell_broken open', 'Show: validation_required open']
