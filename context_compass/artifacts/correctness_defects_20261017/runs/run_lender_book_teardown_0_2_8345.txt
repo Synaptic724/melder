@@ -1,0 +1,27 @@
+melder 0.2.8345  Python 3.14.7
+ONE BY ONE
+  before: 2 borrowed copies; Speaker valid, Show valid, Choir valid, Stage valid, Soloist invalid
+    Book flag True, incidents ['spell_broken open']
+  after: 0 borrowed copies; Speaker gated, Show gated, Choir gated, Stage gated, Soloist invalid
+    Book flag True, incidents ['spell_broken open']
+    change records added: ['cleanup_spell', 'cleanup_spell']
+    meld(Speaker): UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (aed | again: UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (aed
+    meld(Show): UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (aed | again: UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (aed
+    meld(Choir): ['German'] | again: ['German']
+    meld(Stage): ['German'] | again: ['German']
+    meld(Soloist): SpellbookValidationError: Spellbook validation failed. Broken spells: Solo | again: SpellbookValidationError: Spellbook validation failed. Broken spells: Solo
+  in the end: 0 borrowed copies; Speaker valid, Show valid, Choir valid, Stage valid, Soloist invalid
+    Book flag True, incidents ['spell_broken open']
+WHOLE BOOK
+  before: 2 borrowed copies; Speaker valid, Show valid, Choir valid, Stage valid, Soloist invalid
+    Book flag True, incidents ['spell_broken open']
+  after: 0 borrowed copies; Speaker gated, Show gated, Choir gated, Stage gated, Soloist invalid
+    Book flag True, incidents ['spell_broken open']
+    change records added: []
+    meld(Speaker): UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (aed | again: UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (aed
+    meld(Show): UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (aed | again: UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (aed
+    meld(Choir): ['German'] | again: ['German']
+    meld(Stage): ['German'] | again: ['German']
+    meld(Soloist): SpellbookValidationError: Spellbook validation failed. Broken spells: Solo | again: SpellbookValidationError: Spellbook validation failed. Broken spells: Solo
+  in the end: 0 borrowed copies; Speaker valid, Show valid, Choir valid, Stage valid, Soloist invalid
+    Book flag True, incidents ['spell_broken open']
