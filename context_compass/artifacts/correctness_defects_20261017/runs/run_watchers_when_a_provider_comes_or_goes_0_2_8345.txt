@@ -1,0 +1,135 @@
+melder 0.2.8345  Python 3.14.7
+PART 1 - one Book: Spanish joins, Mid is refused, cleanup_spell disposes Spanish
+  [today]
+    before Spanish:      Mid builds with English; Top builds with English
+    Spanish late-bound:  validate_resolution() refused: AMBIGUOUS_PROVIDER naming Spanish
+    during the refusal:  Mid refused: AMBIGUOUS_PROVIDER naming Spanish; Top builds with English
+    after the cleanup:   incidents: Mid: spell_broken open; Spanish: validation_required resolved (removed)
+    after the cleanup:   Mid refused: AMBIGUOUS_PROVIDER naming Spanish; Top builds with English
+    in the end:          incidents: Mid: spell_broken open; Spanish: validation_required resolved (removed)
+  [marked]
+    before Spanish:      Mid builds with English; Top builds with English
+    Spanish late-bound:  validate_resolution() refused: AMBIGUOUS_PROVIDER naming Spanish
+    during the refusal:  Mid refused: AMBIGUOUS_PROVIDER naming Spanish; Top builds with English
+    after the cleanup:   incidents: Mid: spell_broken open; Spanish: validation_required resolved (removed)
+    after the cleanup:   Mid builds with English; Top builds with English
+    in the end:          incidents: Spanish: validation_required resolved (removed); Mid: spell_broken resolved (validated)
+  [marked, walked]
+    before Spanish:      Mid builds with English; Top builds with English
+    Spanish late-bound:  validate_resolution() refused: AMBIGUOUS_PROVIDER naming Spanish
+    during the refusal:  Mid refused: AMBIGUOUS_PROVIDER naming Spanish; Top builds with English
+    marks:               ['Mid'], then ['Top']
+    after the cleanup:   incidents: Mid: spell_broken open; Spanish: validation_required resolved (removed)
+    after the cleanup:   Mid builds with English; Top builds with English
+    in the end:          incidents: Spanish: validation_required resolved (removed); Mid: spell_broken resolved (validated)
+  [validated]
+    before Spanish:      Mid builds with English; Top builds with English
+    Spanish late-bound:  validate_resolution() refused: AMBIGUOUS_PROVIDER naming Spanish
+    during the refusal:  Mid refused: AMBIGUOUS_PROVIDER naming Spanish; Top builds with English
+    after the cleanup:   validate_resolution() returns
+    after the cleanup:   incidents: Spanish: validation_required resolved (removed); Mid: spell_broken resolved (validated)
+    after the cleanup:   Mid builds with English; Top builds with English
+    in the end:          incidents: Spanish: validation_required resolved (removed); Mid: spell_broken resolved (validated)
+PART 2 - one Book: Mid is bound while both providers are there
+    late bind of Mid:    refused: AMBIGUOUS_PROVIDER naming Spanish
+    after the cleanup:   Mid refused: AMBIGUOUS_PROVIDER naming Spanish
+    in the end:          incidents: Mid: spell_broken open
+PART 3 - one Book: Spanish comes and goes, nothing checks Mid in between
+    Spanish late-bound:  Mid builds with English
+    after the cleanup:   Mid builds with English; incidents: 01MADB01BWCKRQ26C2BFWCYM69: validation_required resolved (removed)
+PART 4 - two Books: how else a competing provider can leave Mid's Book
+  [the lender's cleanup_spell]
+    refused by:          refused: AMBIGUOUS_PROVIDER
+    during the refusal:  Mid refused: AMBIGUOUS_PROVIDER
+    after Spanish left:  Mid refused: AMBIGUOUS_PROVIDER
+    validate_resolution() returns, then Mid builds with English
+  [remove_spell_from_contract]
+    refused by:          refused: AMBIGUOUS_PROVIDER
+    during the refusal:  Mid refused: AMBIGUOUS_PROVIDER
+    after Spanish left:  Mid refused: AMBIGUOUS_PROVIDER
+    validate_resolution() returns, then Mid builds with English
+  [remove_index_from_contract]
+    refused by:          refused: AMBIGUOUS_PROVIDER
+    during the refusal:  Mid refused: AMBIGUOUS_PROVIDER
+    after Spanish left:  Mid refused: AMBIGUOUS_PROVIDER
+    validate_resolution() returns, then Mid builds with English
+  [sever_link]
+    refused by:          refused: AMBIGUOUS_PROVIDER
+    during the refusal:  Mid refused: AMBIGUOUS_PROVIDER
+    after Spanish left:  Mid refused: AMBIGUOUS_PROVIDER
+    validate_resolution() returns, then Mid builds with English
+  [transfer_spell_ownership]
+    refused by:          AMBIGUOUS_PROVIDER naming Spanish
+    during the refusal:  Mid refused: AMBIGUOUS_PROVIDER naming Spanish
+    after Spanish left:  Mid builds with English
+    validate_resolution() returns, then Mid builds with English
+PART 5 - one Book: Top, which needs Mid, is checked while Mid is refused
+  [Top bound during the refusal; today]
+    refused by:          refused: AMBIGUOUS_PROVIDER naming Spanish; bind(Top) returns
+    during the refusal:  Top refused: broken_spell_in_dag, root_not_viable; Mid refused: AMBIGUOUS_PROVIDER naming Spanish; Top again refused: no validation error was recorded
+    during the refusal:  incidents: Spanish: validation_required open; Mid: spell_broken open; Top: validation_required open
+    after the cleanup:   Mid refused: AMBIGUOUS_PROVIDER naming Spanish; Top refused: no validation error was recorded
+    in the end:          incidents: Mid: spell_broken open; Top: validation_required open; Spanish: validation_required resolved (removed)
+  [Top bound during the refusal; marked]
+    after the cleanup:   Mid builds with English; Top refused: no validation error was recorded
+    in the end:          incidents: Top: validation_required open; Spanish: validation_required resolved (removed); Mid: spell_broken resolved (validated)
+  [Top bound during the refusal; marked, walked]
+    after the cleanup:   Mid builds with English; Top builds with English
+    in the end:          incidents: Spanish: validation_required resolved (removed); Mid: spell_broken resolved (validated); Top: validation_required resolved (validated)
+  [Top bound during the refusal; validated]
+    after the cleanup:   Mid builds with English; Top builds with English
+    in the end:          incidents: Spanish: validation_required resolved (removed); Mid: spell_broken resolved (validated); Top: validation_required resolved (validated)
+  [Top re-gated by a notch of English; today]
+    refused by:          the notch returns
+    during the refusal:  Top refused: AMBIGUOUS_PROVIDER naming Spanish; Mid refused: AMBIGUOUS_PROVIDER naming Spanish; Top again refused: broken_spell_in_dag, root_not_viable
+    during the refusal:  incidents: Spanish: validation_required open; 01MADB01FJC56YHGRDTYA8EFC1: validation_required open; Mid: spell_broken open; Top: impacted_by_dependency open
+    after the cleanup:   Mid refused: AMBIGUOUS_PROVIDER naming Spanish; Top refused: no validation error was recorded
+    in the end:          incidents: 01MADB01FJC56YHGRDTYA8EFC1: validation_required open; Mid: spell_broken open; Top: impacted_by_dependency open; Spanish: validation_required resolved (removed)
+  [Top re-gated by a notch of English; marked]
+    after the cleanup:   Mid builds with EnglishAgain; Top refused: no validation error was recorded
+    in the end:          incidents: 01MADB01FV0WT856577E7F5DRA: validation_required open; Spanish: validation_required resolved (removed); Mid: spell_broken resolved (validated); Top: impacted_by_dependency resolved (root_resolved)
+  [Top re-gated by a notch of English; marked, walked]
+    after the cleanup:   Mid builds with EnglishAgain; Top builds with EnglishAgain
+    in the end:          incidents: 01MADB01G4RER0CNWH90HGTQG0: validation_required open; Spanish: validation_required resolved (removed); Mid: spell_broken resolved (validated); Top: impacted_by_dependency resolved (root_resolved)
+  [Top re-gated by a notch of English; validated]
+    after the cleanup:   Mid builds with EnglishAgain; Top builds with EnglishAgain
+    in the end:          incidents: 01MADB01GGQBREF0FGJJ62QMP9: validation_required open; Spanish: validation_required resolved (removed); Mid: spell_broken resolved (validated); Top: impacted_by_dependency resolved (root_resolved)
+PART 6 - one Book: a provider arrives; only the consumer one level up is melded
+  [Stage needs Choir; Spanish arrives; today]
+    before:              Stage builds with ['English']
+    after the arrival:   Stage builds with ['English']; Choir builds with ['English', 'Spanish']; Stage again builds with ['English']
+    incidents:           Spanish: validation_required resolved (validated)
+  [Stage needs Choir; Spanish arrives; walked]
+    before:              Stage builds with ['English']
+    after the arrival:   Stage builds with ['English', 'Spanish']; Choir builds with ['English', 'Spanish']; Stage again builds with ['English', 'Spanish']
+    incidents:           Spanish: validation_required resolved (validated)
+  [Stage needs Choir; Spanish arrives; validated]
+    before:              Stage builds with ['English']
+    after the arrival:   Stage builds with ['English', 'Spanish']; Choir builds with ['English', 'Spanish']; Stage again builds with ['English', 'Spanish']
+    incidents:           Spanish: validation_required resolved (validated)
+  [Top needs Mid; English arrives; today]
+    before:              Top refused: UnresolvedInputError: [MELD] Execution failed for spell 'Mid' (13378f52b0ff92c26a7d447a169696a5117ec2208b80dc35896e75b9a8ecd6c0) at 
+    after the arrival:   Top refused: UnresolvedInputError: [MELD] Execution failed for spell 'Mid' (13378f52b0ff92c26a7d447a169696a5117ec2208b80dc35896e75b9a8ecd6c0) at ; Mid builds with English; Top again refused: RuntimeError: Mid has no unresolved input named ['greeter']; its plan is stale.
+    incidents:           English: validation_required resolved (validated)
+  [Top needs Mid; English arrives; walked]
+    before:              Top refused: UnresolvedInputError: [MELD] Execution failed for spell 'Mid' (13378f52b0ff92c26a7d447a169696a5117ec2208b80dc35896e75b9a8ecd6c0) at 
+    after the arrival:   Top builds with English; Mid builds with English; Top again builds with English
+    incidents:           English: validation_required resolved (validated)
+  [Top needs Mid; English arrives; validated]
+    before:              Top refused: UnresolvedInputError: [MELD] Execution failed for spell 'Mid' (13378f52b0ff92c26a7d447a169696a5117ec2208b80dc35896e75b9a8ecd6c0) at 
+    after the arrival:   Top builds with English; Mid builds with English; Top again builds with English
+    incidents:           English: validation_required resolved (validated)
+PART 7 - two Books: Spanish leaves by an ownership transfer, which announces it today
+  [today]
+    during the refusal:  Top refused: AMBIGUOUS_PROVIDER naming Spanish; Mid refused: AMBIGUOUS_PROVIDER naming Spanish; Top again refused: broken_spell_in_dag, root_not_viable
+    Spanish transferred: Mid builds with EnglishAgain; Top refused: no validation error was recorded
+    incidents:           01MADB01JH869BD4ZYB4WR053D: validation_required open; Spanish: validation_required resolved (removed); Mid: spell_broken resolved (validated); Top: impacted_by_dependency resolved (root_resolved)
+  [walked]
+    during the refusal:  Top refused: AMBIGUOUS_PROVIDER naming Spanish; Mid refused: AMBIGUOUS_PROVIDER naming Spanish; Top again refused: broken_spell_in_dag, root_not_viable
+    Spanish transferred: Mid builds with EnglishAgain; Top builds with EnglishAgain
+    incidents:           01MADB01JV9KE9HDGVE3J4QWCY: validation_required open; Spanish: validation_required resolved (removed); Mid: spell_broken resolved (validated); Top: impacted_by_dependency resolved (root_resolved)
+PART 8 - one Book: Choir is a singleton, and nothing is built before Spanish arrives
+  [today] Stage builds with ['English']; then Choir builds with ['English']
+  [today] Choir builds with ['English', 'Spanish']; then Stage builds with ['English', 'Spanish']
+  [walked] Stage builds with ['English', 'Spanish']; then Choir builds with ['English', 'Spanish']
+  [walked] Choir builds with ['English', 'Spanish']; then Stage builds with ['English', 'Spanish']
