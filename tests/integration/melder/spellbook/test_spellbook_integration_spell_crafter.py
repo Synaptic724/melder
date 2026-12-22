@@ -8,6 +8,7 @@ from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
+from melder.aether.spellbook.spell_compiler.spell_compiler_system import SpellCompilerSystem
 from melder.aether.spellbook.spellbook import Spellbook
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.helpers.general_helpers import SpellInputUtils
@@ -112,9 +113,9 @@ def _run_all_phases_via_compiler(spell, conduit_id: str):
             Spell-owned compiler artifact after the full phase flow.
     """
     artifact = _run_structural_phases_via_compiler(spell)
-    compiler_test_helpers.run_phase_root_blueprints(spell, conduit_id)
-    compiler_test_helpers.run_phase_system_validation(spell, conduit_id)
-    compiler_test_helpers.run_phase_change_control(spell, conduit_id)
+    with compiler_test_helpers.whole_book_run(spell, conduit_id) as run:
+        run.system_validation()
+        run.change_control()
     compiler_test_helpers.run_phase_occurrence_plan(spell)
     compiler_test_helpers.run_phase_injection_plan(spell)
     compiler_test_helpers.run_phase_patch_maps(spell)
@@ -506,9 +507,10 @@ def test_spell_crafter_phase5_requires_phase4() -> None:
 def test_spell_crafter_phase6_requires_phase5() -> None:
     """
     Purpose:
-        Validate Phase 6 refuses to run before Phase 5 artifacts.
+        Validate Phase 6 refuses to run before Phase 5.
     Contract:
-        - Phase 6 may run without Phase 5 artifacts in current behavior.
+        - A whole-Book Phase 6 reads what Phase 5 of the same run built, so on a
+          compiler system that ran no Phase 5 it raises RuntimeError naming it.
     Returns:
         None.
     Raises:
@@ -537,11 +539,12 @@ def test_spell_crafter_phase6_requires_phase5() -> None:
         compiler_test_helpers.run_phase_symbolic_graph(spell)
         compiler_test_helpers.run_phase_local_frame(spell)
         compiler_test_helpers.run_phase_validation(spell)
-        with pytest.raises(
-            RuntimeError,
-            match="Phase 5 system index is required",
-        ):
-            compiler_test_helpers.run_phase_system_validation(spell, "cid")
+        compiler_system = SpellCompilerSystem()
+        try:
+            with pytest.raises(RuntimeError, match="no system index: run Phase 5"):
+                compiler_system.run_phase_system_validation(spellbook, spell, "cid")
+        finally:
+            compiler_system.cleanup()
     finally:
         spellbook.cleanup()
 

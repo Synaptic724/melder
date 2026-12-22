@@ -343,13 +343,13 @@ def test_phase5_executable_view_excludes_definitions_but_keeps_local_topology(
         _structural_pass(compiler_book, compiler)
         anchor = _selected(compiler_book, anchor_id)
         compiler.run_phase_root_blueprints(compiler_book, anchor, "compiler-conduit")
-        artifact = anchor._compiler_artifact
-        assert definition_id not in artifact._entire_dag_blueprint_phase5
-        assert definition_id not in artifact._spell_system_index_phase5.nodes
+        run_artifacts = compiler._run_artifacts
+        assert definition_id not in run_artifacts.root_blueprints
+        assert definition_id not in run_artifacts.system_index.nodes
         assert _selected(compiler_book, definition_id)._compiler_artifact._root_blueprint_phase5 is None
         assert compiler_book._spell_system_states.get_local_topology_by_id(definition_id) is not None
         expected_roots = {anchor_id} if include_consumer else set()
-        assert set(artifact._entire_dag_blueprint_phase5) == expected_roots
+        assert set(run_artifacts.root_blueprints) == expected_roots
         if include_consumer:
             socket, = compiler_book._spell_system_states.get_local_topology_by_id(anchor_id).sockets
             assert socket.socket_kind is SocketKind.OVERRIDE_REQUIRED

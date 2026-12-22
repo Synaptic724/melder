@@ -1,4 +1,4 @@
-# Melder 0.2.8345
+# Melder 0.2.8346
 
 **Unreleased**
 
@@ -58,6 +58,20 @@ Calls with `spell=` behave as before. A spell_id string given as `spell` used to
 `AttributeError`; it now raises `TypeError` naming `spell_id=`. A call with neither raises `ValueError` (it raised
 `TypeError` for the missing argument), and so does a spell_id the conduit's Spellbook does not own, naming it. Every
 refusal reads and changes nothing.
+
+## Cleaning up one spell no longer breaks the others
+
+`cleanup_spell` on the first spell a Spellbook had bound - even one nothing else used - also destroyed compiled state
+that other spells of that Spellbook still needed (GitHub issue #384). Nothing failed at once; it showed when one of them
+had to be checked again, after a notch for example: every meld of it raised
+`RuntimeError: RootResolutionBlueprint has already been cleaned.` until `validate_resolution()` ran. When the spell
+cleaned up was a consumer's only provider, the consumer's first meld raised that error, and its second built an object
+of the class that had just been removed.
+
+A spell's cleanup now ends that spell's own state and nothing else, whatever order the spells were bound in. The others
+rebuild after a notch as they always should have, and a consumer whose only provider was cleaned up raises
+`UnresolvedInputError`, naming the input it is missing. Nothing changes for a Spellbook whose spells are never cleaned
+up one at a time.
 
 ## A borrower melds the version its lender notched to
 
@@ -306,6 +320,11 @@ it happens. A late bind that fails this way leaves its spell bound, as after any
 
 ## Packaging and documentation
 
+The docstrings of the internal `SpellCompilerSystem` and `SpellCompilerArtifact`, and of the compiler's phases 5 to 7,
+say who owns what a check of a whole Spellbook builds: the new internal `ResolutionRunArtifacts` holds the blueprint of
+every root and the system index for the run that built them and ends them with it, and each spell keeps its own
+blueprint. The source and test maps, their indexes and the source graph describe it (GitHub issue #384).
+
 The docstrings of the internal `SpellSystemStates` and `SpellLocalTopology` say who owns a spell's local topology:
 the registry keeps the current one per version and hands it out shared, so it never cleans one it replaces or
 drops, only what it still holds at its own cleanup. The internal Phase 5 and Phase 8 readers of the registry use two
@@ -363,8 +382,8 @@ are added to its session's claims - or refused at once, never waiting, when anot
 Aether's frame creation on a crystallizer load's thread nests under the load's session instead of skipping the plane
 (GitHub issue #382).
 
-The internal-bind guard manifest holds 644 entries (639 at 0.2.8330): the new value records `ChangeRecord`
-and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem` and the plane's
-`NestedTransactionJoiner` joined it.
+The internal-bind guard manifest holds 645 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
+`NestedTransactionJoiner` and the compiler's `ResolutionRunArtifacts` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8345.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8346.

@@ -101,6 +101,7 @@ def test_compiler_phase_methods_delegate_to_current_phase_surfaces(
         spell_system_states,
         "cid",
         cancel_event="cancel",
+        run_artifacts="run",
     )
     compiler.run_phase_root_blueprints_local(
         spell,
@@ -116,6 +117,7 @@ def test_compiler_phase_methods_delegate_to_current_phase_surfaces(
         spell_system_states,
         "cid",
         cancel_event="cancel",
+        run_artifacts="run",
     )
     compiler.run_phase_system_validation_local(
         spell,
@@ -125,7 +127,7 @@ def test_compiler_phase_methods_delegate_to_current_phase_surfaces(
         "cid",
         cancel_event="cancel",
     )
-    compiler.run_phase_change_control(artifact, spellbook, "cid")
+    compiler.run_phase_change_control(artifact, spellbook, "cid", run_artifacts="run")
     compiler.run_phase_change_control_local(artifact, spellbook, "cid")
     compiler.run_phase_occurrence_plan(spell, artifact, spellbook, spell_system_states)
     compiler.run_phase_injection_plan(spell, artifact)
@@ -137,11 +139,19 @@ def test_compiler_phase_methods_delegate_to_current_phase_surfaces(
         ("phase2", (spell, artifact), {"cancel_event": "cancel"}),
         ("phase3", (spell, artifact, spellbook, spell_system_states), {"cancel_event": "cancel", "resolution_pass_cache": None}),
         ("phase4", (spell, artifact, "validator", spell_system_states), {"cancel_event": "cancel", "validation_pass_cache": None}),
-        ("phase5_frame", (spell, artifact, spellbook, spell_system_states, "cid"), {"cancel_event": "cancel"}),
+        (
+            "phase5_frame",
+            (spell, artifact, spellbook, spell_system_states, "cid"),
+            {"cancel_event": "cancel", "run_artifacts": "run"},
+        ),
         ("phase5_local", (spell, artifact, spellbook, spell_system_states, "cid"), {"cancel_event": "cancel"}),
-        ("phase6_frame", (artifact, spellbook, spell_system_states, "cid"), {"cancel_event": "cancel"}),
+        (
+            "phase6_frame",
+            (artifact, spellbook, spell_system_states, "cid"),
+            {"cancel_event": "cancel", "run_artifacts": "run"},
+        ),
         ("phase6_local", (spell, artifact, spellbook, spell_system_states, "cid"), {"cancel_event": "cancel"}),
-        ("phase7_frame", (artifact, spellbook, "cid"), {}),
+        ("phase7_frame", (artifact, spellbook, "cid"), {"run_artifacts": "run"}),
         ("phase7_local", (artifact, spellbook, "cid"), {}),
         ("phase8", (spell, artifact, spellbook, spell_system_states), {"analysis_pass_cache": None}),
         ("phase9", (spell, artifact), {}),

@@ -123,19 +123,15 @@ def test_component_phase5_builds_system_index_and_root_blueprint() -> None:
         compiler_test_helpers.run_phase_symbolic_graph(consumer_spell)
         compiler_test_helpers.run_phase_local_frame(consumer_spell)
         compiler_test_helpers.run_phase_validation(consumer_spell)
-        compiler_test_helpers.run_phase_root_blueprints(consumer_spell, "cid")
-
-        index = consumer_spell._compiler_artifact._spell_system_index_phase5
-        assert index is not None
-
-        consumer_node = index.get_node(consumer_id)
-        service_node = index.get_node(service_id)
-        assert consumer_node is not None
-        assert service_node is not None
-        assert consumer_node.dependencies == {service_id}
-        assert service_node.dependencies == set()
-        assert consumer_node.is_root is True
-        assert service_node.is_root is False
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            consumer_node = run.system_index.get_node(consumer_id)
+            service_node = run.system_index.get_node(service_id)
+            assert consumer_node is not None
+            assert service_node is not None
+            assert consumer_node.dependencies == {service_id}
+            assert service_node.dependencies == set()
+            assert consumer_node.is_root is True
+            assert service_node.is_root is False
 
         blueprint = consumer_spell._compiler_artifact._root_blueprint_phase5
         assert blueprint is not None
@@ -152,7 +148,9 @@ def test_component_phase5_attaches_blueprints_to_dependencies() -> None:
         Validate Phase 5 assigns blueprints to root spells and dependencies.
     Contract:
         - Root spell has a root blueprint.
-        - Dependency spell receives a blueprint and system index for later phases.
+        - Dependency spell receives a blueprint of its own for later phases.
+        - Neither keeps the run's system index: it serves the whole Book, and the
+          run owns it (0.2.8346).
     Returns:
         None.
     Raises:
@@ -209,7 +207,8 @@ def test_component_phase5_attaches_blueprints_to_dependencies() -> None:
 
         assert consumer_spell._compiler_artifact._root_blueprint_phase5 is not None
         assert service_spell._compiler_artifact._root_blueprint_phase5 is not None
-        assert service_spell._compiler_artifact._spell_system_index_phase5 is not None
+        assert consumer_spell._compiler_artifact._spell_system_index_phase5 is None
+        assert service_spell._compiler_artifact._spell_system_index_phase5 is None
     finally:
         spellbook.cleanup()
 
@@ -296,15 +295,11 @@ def test_component_phase5_filters_out_non_visible_spells() -> None:
         compiler_test_helpers.run_phase_symbolic_graph(consumer_spell)
         compiler_test_helpers.run_phase_local_frame(consumer_spell)
         compiler_test_helpers.run_phase_validation(consumer_spell)
-        compiler_test_helpers.run_phase_root_blueprints(consumer_spell, "cid")
-
-        index = consumer_spell._compiler_artifact._spell_system_index_phase5
-        assert index is not None
-        assert remote_id not in index.nodes
-
-        blueprints = consumer_spell._compiler_artifact._entire_dag_blueprint_phase5
-        assert blueprints is not None
-        assert remote_id not in blueprints
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            assert consumer_id in run.system_index.nodes
+            assert remote_id not in run.system_index.nodes
+            assert consumer_id in run.root_blueprints
+            assert remote_id not in run.root_blueprints
     finally:
         spellbook.cleanup()
         other_book.cleanup()

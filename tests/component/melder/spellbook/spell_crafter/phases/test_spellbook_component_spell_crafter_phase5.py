@@ -206,19 +206,14 @@ def test_component_phase5_system_index_marks_root_and_dependencies() -> None:
         compiler_test_helpers.run_phase_symbolic_graph(root_spell)
         compiler_test_helpers.run_phase_local_frame(root_spell)
         compiler_test_helpers.run_phase_validation(root_spell)
-        compiler_test_helpers.run_phase_root_blueprints(root_spell, "cid")
-
-        artifact = root_spell._compiler_artifact
-        system_index = artifact._spell_system_index_phase5
-        assert system_index is not None
-
-        root_node = system_index.get_node(consumer_id)
-        dep_node = system_index.get_node(service_id)
-        assert root_node is not None
-        assert dep_node is not None
-        assert root_node.is_root is True
-        assert dep_node.is_root is False
-        assert root_node.dependencies == {service_id}
+        with compiler_test_helpers.whole_book_run(root_spell, "cid") as run:
+            root_node = run.system_index.get_node(consumer_id)
+            dep_node = run.system_index.get_node(service_id)
+            assert root_node is not None
+            assert dep_node is not None
+            assert root_node.is_root is True
+            assert dep_node.is_root is False
+            assert root_node.dependencies == {service_id}
     finally:
         spellbook.cleanup()
 
@@ -256,11 +251,8 @@ def test_component_phase5_builds_blueprints_for_multiple_roots() -> None:
         compiler_test_helpers.run_phase_validation(service_spell)
         compiler_test_helpers.run_phase_requirements(config_spell)
 
-        compiler_test_helpers.run_phase_root_blueprints(service_spell, "cid")
-
-        blueprints = service_spell._compiler_artifact._entire_dag_blueprint_phase5
-        assert blueprints is not None
-        assert set(blueprints.keys()) == {service_id, config_id}
+        with compiler_test_helpers.whole_book_run(service_spell, "cid") as run:
+            assert set(run.root_blueprints) == {service_id, config_id}
     finally:
         spellbook.cleanup()
 

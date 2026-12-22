@@ -322,7 +322,6 @@ def test_attach_phase5_artifacts_for_snapshot_scopes_spell_updates(
         spell_system_states=states,
     )
     captured = _patch_ir_exports(monkeypatch)
-    system_index = compiler_phase_5_module.SpellSystemIndex()
     root_blueprint = _RootBlueprintStub("root")
     dep_blueprint = _RootBlueprintStub("dep")
     _RootBlueprintBuilderStub.next_blueprints = {
@@ -335,16 +334,12 @@ def test_attach_phase5_artifacts_for_snapshot_scopes_spell_updates(
 
     phase._attach_phase5_artifacts_for_snapshot(
         snapshot=snapshot,
-        root_blueprints={"root": root_blueprint},
-        system_index=system_index,
+        take_root_blueprint={"root": root_blueprint}.get,
         spell_lookup=spellbook._spell_id_pool,
         root_builder=root_builder,
         publication_spell_ids={"root", "dep", "existing"},
     )
 
-    assert root_spell._compiler_artifact._spell_system_index_phase5 is system_index
-    assert dep_spell._compiler_artifact._spell_system_index_phase5 is system_index
-    assert existing_spell._compiler_artifact._spell_system_index_phase5 is system_index
     assert root_spell._compiler_artifact._root_blueprint_phase5 is root_blueprint
     assert dep_spell._compiler_artifact._root_blueprint_phase5 is dep_blueprint
     assert existing_spell._compiler_artifact._root_blueprint_phase5 is None
@@ -436,7 +431,8 @@ def test_run_local_scopes_to_dependency_closure(
     assert index.get_node("root") is not None
     assert index.get_node("dep") is not None
     assert index.get_node("outside") is None
-    assert root_spell._compiler_artifact._root_blueprint_phase5 is not None
+    assert root_spell._compiler_artifact._root_blueprint_phase5 is scoped_blueprints["root"]
+    assert dep_spell._compiler_artifact._spell_system_index_phase5 is None
     assert dep_spell._compiler_artifact._root_blueprint_phase5 is retained_blueprint
     assert dep_spell._compiler_artifact._spell_codegen_creation is retained_codegen
     assert outside_spell._compiler_artifact._root_blueprint_phase5 is None

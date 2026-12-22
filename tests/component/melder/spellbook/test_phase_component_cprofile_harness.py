@@ -281,16 +281,16 @@ def _run_group_5_7_conduit(
     lead_spell = local_spells[0]
 
     phase_root_blueprints_start = time.perf_counter()
-    compiler_test_helpers.run_phase_root_blueprints(lead_spell, conduit_id, cancel_event=None)
-    phase_root_blueprints_ms = _ms(time.perf_counter() - phase_root_blueprints_start)
+    with compiler_test_helpers.whole_book_run(lead_spell, conduit_id) as run:
+        phase_root_blueprints_ms = _ms(time.perf_counter() - phase_root_blueprints_start)
 
-    phase_system_validation_start = time.perf_counter()
-    compiler_test_helpers.run_phase_system_validation(lead_spell, conduit_id, cancel_event=None)
-    phase_system_validation_ms = _ms(time.perf_counter() - phase_system_validation_start)
+        phase_system_validation_start = time.perf_counter()
+        run.system_validation()
+        phase_system_validation_ms = _ms(time.perf_counter() - phase_system_validation_start)
 
-    phase_change_control_start = time.perf_counter()
-    compiler_test_helpers.run_phase_change_control(lead_spell, conduit_id, cancel_event=None)
-    phase_change_control_ms = _ms(time.perf_counter() - phase_change_control_start)
+        phase_change_control_start = time.perf_counter()
+        run.change_control()
+        phase_change_control_ms = _ms(time.perf_counter() - phase_change_control_start)
 
     group_total_ms = (
         phase_root_blueprints_ms

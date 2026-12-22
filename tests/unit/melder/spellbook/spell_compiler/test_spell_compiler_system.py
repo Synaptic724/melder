@@ -11,6 +11,12 @@ from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
 from melder.aether.spellbook.spell_compiler.spell_compiler_system import (
     SpellCompilerSystem,
 )
+from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+    ResolutionRunArtifacts,
+)
+from melder.aether.spellbook.spell_compiler.system.spell_system_index import (
+    SpellSystemIndex,
+)
 from melder.aether.spellbook.spell_compiler.validation.validation_system import (
     SpellValidationSystem,
 )
@@ -28,14 +34,50 @@ def test_system_initializes_owned_compiler_and_validator() -> None:
     assert isinstance(compiler_system._spell_validator, SpellValidationSystem)
 
 
-def test_system_cleanup_drops_owned_surfaces() -> None:
-    """Cleanup should delete the owned compiler and validator surfaces."""
+def test_system_cleanup_ends_the_run_and_its_owned_surfaces() -> None:
+    """Cleanup should end the run's results, the compiler and the validator, and be safe to repeat."""
     compiler_system = SpellCompilerSystem()
+    compiler = compiler_system._spell_compiler
+    validator = compiler_system._spell_validator
+    index = SpellSystemIndex()
+    compiler_system._run_artifacts.store(system_index=index, root_blueprints={})
 
     compiler_system.cleanup()
+    compiler_system.cleanup()
 
-    assert not hasattr(compiler_system, "_spell_compiler")
-    assert not hasattr(compiler_system, "_spell_validator")
+    assert index.cleaned
+    assert compiler.cleaned
+    assert validator.cleaned
+
+
+def test_whole_book_phases_share_the_systems_own_run() -> None:
+    """Phases 5, 6 and 7 should all get the one holder this system owns, so 6 and 7 read what 5 built."""
+    compiler_system = SpellCompilerSystem()
+    spellbook = make_spellbook()
+    spell = make_spell()
+    received: list[tuple[str, Any]] = []
+
+    def _record(name: str) -> Any:
+        """Build one recorder for the run a facade call passes on."""
+        return staticmethod(lambda *args, run_artifacts, **kwargs: received.append((name, run_artifacts)))
+
+    compiler_system._spell_compiler = type(
+        "_CompilerStub",
+        (),
+        {
+            "run_phase_root_blueprints": _record("phase5"),
+            "run_phase_system_validation": _record("phase6"),
+            "run_phase_change_control": _record("phase7"),
+        },
+    )
+
+    compiler_system.run_phase_root_blueprints(spellbook, spell, "cid")
+    compiler_system.run_phase_system_validation(spellbook, spell, "cid")
+    compiler_system.run_phase_change_control(spellbook, spell, "cid")
+
+    run_artifacts = compiler_system._run_artifacts
+    assert isinstance(run_artifacts, ResolutionRunArtifacts)
+    assert received == [("phase5", run_artifacts), ("phase6", run_artifacts), ("phase7", run_artifacts)]
 
 
 def test_run_phase_requirements_uses_spell_owned_artifact(monkeypatch: pytest.MonkeyPatch) -> None:

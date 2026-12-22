@@ -970,16 +970,11 @@ def test_run_post_conjure_structural_phases_logs_broken_spell_cleanup_fallbacks(
     assert len(spellbook._logger.error_calls) >= 2
 
 
-def test_collect_target_resolution_scope_uses_index_and_root_blueprint_fallbacks() -> None:
+def test_collect_target_resolution_scope_is_what_the_targets_own_blueprint_reaches() -> None:
+    """The scope is the target plus its blueprint's nodes, and the target is its only root."""
     target_spell = types.SimpleNamespace(
         _compiler_artifact=types.SimpleNamespace(
-            _spell_system_index_phase5=types.SimpleNamespace(
-                nodes={
-                    "spell-1": object(),
-                    "extra": object(),
-                },
-            ),
-            _entire_dag_blueprint_phase5=None,
+            _root_blueprint_phase5=types.SimpleNamespace(ordered_node_ids=["extra", "spell-1"]),
         ),
     )
 
@@ -994,17 +989,10 @@ def test_collect_target_resolution_scope_uses_index_and_root_blueprint_fallbacks
     assert scoped_root_ids == ("spell-1",)
 
 
-def test_collect_target_resolution_scope_uses_root_blueprint_keys_when_present() -> None:
+def test_collect_target_resolution_scope_without_a_blueprint_is_the_target_alone() -> None:
+    """An existing object has no blueprint, so its scope is itself."""
     target_spell = types.SimpleNamespace(
-        _compiler_artifact=types.SimpleNamespace(
-            _spell_system_index_phase5=types.SimpleNamespace(
-                nodes={"spell-1": object()},
-            ),
-            _entire_dag_blueprint_phase5={
-                "root-a": object(),
-                "root-b": object(),
-            },
-        ),
+        _compiler_artifact=types.SimpleNamespace(_root_blueprint_phase5=None),
     )
 
     scoped_spell_ids, scoped_root_ids = (
@@ -1015,7 +1003,7 @@ def test_collect_target_resolution_scope_uses_root_blueprint_keys_when_present()
     )
 
     assert scoped_spell_ids == {"spell-1"}
-    assert tuple(scoped_root_ids) == ("root-a", "root-b")
+    assert scoped_root_ids == ("spell-1",)
 
 
 def test_register_target_single_phase_builds_local_scope_unit() -> None:

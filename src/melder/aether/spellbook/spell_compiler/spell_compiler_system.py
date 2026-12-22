@@ -4,6 +4,9 @@ from typing import TYPE_CHECKING, Any, Dict, Optional, Set, Tuple, ClassVar
 from melder.aether.spellbook.spell_compiler.spell_compiler import (
     SpellCompiler,
 )
+from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+    ResolutionRunArtifacts,
+)
 from melder.aether.spellbook.spell_compiler.validation.validation_system import (
     SpellValidationSystem,
 )
@@ -30,6 +33,10 @@ class SpellCompilerSystem(Cleanable):
     Contract:
         - Owns one instantiated `SpellCompiler`.
         - Owns one instantiated `SpellValidationSystem`.
+        - Owns what a whole-Book phase 5 builds for the Book
+          (`ResolutionRunArtifacts`): phases 6 and 7 on the same system read it,
+          and this system's cleanup ends it. One system serves one whole-Book
+          run; a second phase 5 on it ends the first one's results.
         - Does not own a per-spell compiler artifact state; that remains on the
           spell.
         - Does not own a Spellbook; callers provide `spellbook` explicitly at
@@ -40,45 +47,45 @@ class SpellCompilerSystem(Cleanable):
     __slots__ = Cleanable.__slots__ + [
         "_spell_compiler",
         "_spell_validator",
+        "_run_artifacts",
     ]
     def __init__(self) -> None:
         """
-            Create a new SpellCrafter for one bound: class: 'Spell`.
+            Create a compiler system with its own compiler and validator.
             
             Contract:
-                - Captures shared spell-owned services needed by later phases, such
-                  as the spell validator and spell-system-state view.
-                - Starts with empty artifact caches for all later phases.
-                - Allows callers that already built a resolution profile to avoid
-                  duplicating the first requirements extraction step.
+                - Takes no Spellbook and no spell; callers pass them per phase.
+                - Its whole-Book results are empty until phase 5 runs on it.
         """
         super().__init__()
         self._spell_compiler: SpellCompiler = SpellCompiler()
         self._spell_validator: SpellValidationSystem = SpellValidationSystem()
+        self._run_artifacts: ResolutionRunArtifacts = ResolutionRunArtifacts()
 
     def cleanup(self) -> None:
         """
-        Deterministically release all crafter-owned phase artifacts.
+        Deterministically release the collaborators this system owns.
 
         Behaviour:
-            * Cleans and clears structural artifacts from Phases 1-4.
-            * Cleans and clears later blueprint/plan/index artifacts from
-              Phases 5-11 when present.
-            * Drops cached compiled executor/codegen state.
-            * Resets validation and broken-state flags held by the crafter.
-            * Releases references to the owning spell and shared helper
-              services without mutating or disposing those external owners.
+            * Ends the results of the whole-Book run it served, if any: the
+              system index and every blueprint no spell took.
+            * Cleans the compiler and the validator.
+            * Touches no spell: a spell's compiler artifact stays with the
+              spell, the blueprint a run gave it included.
 
         Contract:
-            Cleanup is idempotent. After cleanup, the crafter is unusable and
-            future accesses must fail through `check_cleaned()`.
+            Cleanup is idempotent. After cleanup the system is unusable.
+
+        Returns:
+            None.
         """
         if self._cleaned:
             return
         self._cleaned = True
+        self._run_artifacts.cleanup()
         self._spell_compiler.cleanup()
-        if hasattr(self._spell_validator, "cleanup"):
-            self._spell_validator.cleanup()
+        self._spell_validator.cleanup()
+        del self._run_artifacts
         del self._spell_validator
         del self._spell_compiler
 
@@ -266,14 +273,19 @@ class SpellCompilerSystem(Cleanable):
             no new discovery occurs. The resulting DAGs and index are scoped to
             spells visible to the current Spellbook (local + contracted).
             
-            Phase 5 produces two related outputs:
-                - A root-only blueprint map for system validation (Phase 6).
+            Phase 5 produces:
+                - For the run: the blueprint of every root and the system index, kept by
+                  this system for its Phases 6 and 7 and ended by its cleanup.
                 - Per-spell blueprints attached to constructed spells so Phase 8-10
                   and Phase 11 compilation can proceed for any meldable spell.
                 - The change-control component of the map is rebuilt from **owned** roots
                   only, so contracted roots are not revalidated by this conduit.
             
             Args:
+                spellbook:
+                    Spellbook whose visible spells the run covers.
+                spell:
+                    Spell the run is started with, the Book's first by convention.
                 conduit_id:
                     Conduit identifier used to scope resolution artifacts.
                 cancel_event:
@@ -289,6 +301,7 @@ class SpellCompilerSystem(Cleanable):
             spellbook._spell_system_states,
             conduit_id,
             cancel_event=cancel_event,
+            run_artifacts=self._run_artifacts,
         )
 
     def run_phase_root_blueprints_local(
@@ -451,7 +464,8 @@ class SpellCompilerSystem(Cleanable):
         and update per-conduit resolution validity.
 
         Contract:
-            - Requires Phase 5 to be completed successfully.
+            - Requires Phase 5 to have run on this system: it validates the
+              results that run left here.
             - Does not return a value; results are stored on the spell-owned
               compiler artifact.
             - Does not execute later phases.
@@ -461,7 +475,7 @@ class SpellCompilerSystem(Cleanable):
                 Spellbook providing visibility and frame-level system-state
                 context.
             spell:
-                Spell whose Phase 6 validation should run.
+                Spell the run was started with.
             conduit_id:
                 Conduit identifier used to scope resolution artifacts.
             cancel_event:
@@ -469,6 +483,10 @@ class SpellCompilerSystem(Cleanable):
 
         Returns:
             None.
+
+        Raises:
+            RuntimeError:
+                If Phase 5 has not run on this system.
         """
         self._spell_compiler.run_phase_system_validation(
             spell._compiler_artifact,
@@ -476,6 +494,7 @@ class SpellCompilerSystem(Cleanable):
             spellbook._spell_system_states,
             conduit_id,
             cancel_event=cancel_event,
+            run_artifacts=self._run_artifacts,
         )
 
     def run_phase_system_validation_local(
@@ -532,7 +551,8 @@ class SpellCompilerSystem(Cleanable):
         component-of indexing are prepared for this frame.
 
         Contract:
-            - Requires Phase 5 artifacts to be available.
+            - Requires Phase 5 to have run on this system: it records the roots
+              that run left here.
             - Does not return a value; wiring occurs inside the compiler-owned
               phase path.
 
@@ -540,19 +560,22 @@ class SpellCompilerSystem(Cleanable):
             spellbook:
                 Spellbook providing the frame-level change-control surface.
             spell:
-                Spell whose Phase 7 wiring should run.
+                Spell the run was started with.
             conduit_id:
                 Conduit identifier used to scope resolution artifacts.
-            cancel_event:
-                Optional cancellation signal shared across the scheduler.
 
         Returns:
             None.
+
+        Raises:
+            RuntimeError:
+                If Phase 5 has not run on this system.
         """
         self._spell_compiler.run_phase_change_control(
             spell._compiler_artifact,
             spellbook,
             conduit_id,
+            run_artifacts=self._run_artifacts,
         )
 
     def run_phase_change_control_local(

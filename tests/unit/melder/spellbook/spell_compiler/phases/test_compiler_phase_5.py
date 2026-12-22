@@ -13,6 +13,9 @@ from melder.aether.spellbook.spell_compiler.phases.compiler_phase_5 import (
 from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
     SpellCompilerArtifact,
 )
+from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+    ResolutionRunArtifacts,
+)
 from melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot import (
     SpellSystemAdjacencySnapshot,
 )
@@ -361,59 +364,54 @@ def test_set_root_blueprint_phase5_sets_spellspace_request_flag(
     assert captured["capture"] == []
 
 
-def test_set_spell_system_index_phase5_rejects_none(
+def test_attach_gives_an_existing_object_no_blueprint_and_invalidates_its_later_phases(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Phase 5 helper should reject a null system index."""
+    """
+    An existing object never plans, so a pass asks for no blueprint for it.
+
+    Contract:
+        - `take_root_blueprint` is not asked for the object, so its blueprint stays with whoever built it.
+        - What the object holds from later phases, its CreationContext included, is dropped like any target's.
+    """
     phase = CompilerPhase5()
-    captured = _patch_ir_exports(monkeypatch)
-    spellbook = _make_spellbook_stub(
-        spell_system_states=_SpellSystemStatesStub(
-            [_SpellStateStub("root", "lineage-root")]
-        )
-    )
-    spell = _make_spell_stub(
-        "root",
+    states = _SpellSystemStatesStub([_SpellStateStub("settings", "lineage-settings")])
+    spellbook = _make_spellbook_stub(spell_system_states=states)
+    existing_spell = _make_spell_stub(
+        "settings",
         spellbook=spellbook,
-        spell_system_states=spellbook._spell_system_states,
+        spell_system_states=states,
+        is_existing_creation=True,
+    )
+    context_cleanups: list[str] = []
+    existing_spell._cleanup_creation_context = lambda: context_cleanups.append("cleanup")
+    asked: list[str] = []
+
+    phase._attach_phase5_artifacts_for_snapshot(
+        snapshot=SimpleNamespace(all_spell_ids={"settings"}),
+        take_root_blueprint=asked.append,
+        spell_lookup=spellbook._spell_id_pool,
+        root_builder=_RootBlueprintBuilderStub(),
+        publication_spell_ids={"settings"},
     )
 
-    with pytest.raises(ValueError, match="index must not be None"):
-        phase._set_spell_system_index_phase5(spell, spell._compiler_artifact, None)
+    assert asked == []
+    assert existing_spell._compiler_artifact._root_blueprint_phase5 is None
+    assert context_cleanups == ["cleanup"]
 
-    assert captured["capture"] == []
 
-
-def test_set_spell_system_index_phase5_sets_value_and_refreshes_ir(
+def test_run_frame_wide_stores_the_books_results_on_the_run_and_gives_spells_their_own(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Phase 5 helper should store the system index and refresh IR caches."""
+    """
+    Phase 5 global entrypoint should attach each spell's blueprint and leave the root map and index with the run.
+
+    Contract:
+        - The run holds the index and the map of every root.
+        - The root spell holds its own blueprint, which the run no longer owns, and neither the map nor the index.
+    """
     phase = CompilerPhase5()
-    captured = _patch_ir_exports(monkeypatch)
-    spellbook = _make_spellbook_stub(
-        spell_system_states=_SpellSystemStatesStub(
-            [_SpellStateStub("root", "lineage-root")]
-        )
-    )
-    spell = _make_spell_stub(
-        "root",
-        spellbook=spellbook,
-        spell_system_states=spellbook._spell_system_states,
-    )
-    index = compiler_phase_5_module.SpellSystemIndex()
-
-    phase._set_spell_system_index_phase5(spell, spell._compiler_artifact, index)
-
-    assert spell._compiler_artifact._spell_system_index_phase5 is index
-    # Eager phase2_5 IR capture removed (write-only snapshot).
-    assert captured["capture"] == []
-
-
-def test_run_frame_wide_builds_index_and_attaches_blueprints(
-        monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Phase 5 global entrypoint should attach blueprints and build the index."""
-    phase = CompilerPhase5()
+    run_artifacts = ResolutionRunArtifacts()
     states = _SpellSystemStatesStub(
         [
             _SpellStateStub("root", "lineage-root"),
@@ -467,11 +465,11 @@ def test_run_frame_wide_builds_index_and_attaches_blueprints(
         spellbook,
         states,
         "cid",
+        run_artifacts=run_artifacts,
     )
 
-    index = root_spell._compiler_artifact._spell_system_index_phase5
+    index = run_artifacts.system_index
     assert root_spell._compiler_artifact._root_blueprint_phase5 is blueprint
-    assert index is not None
     root_node = index.get_node("root")
     dep_node = index.get_node("dep")
     assert root_node is not None
@@ -480,9 +478,11 @@ def test_run_frame_wide_builds_index_and_attaches_blueprints(
     assert root_node.is_root is True
     assert dep_node.is_root is False
     assert dep_node.conduit_id == "conduit-dep"
-    assert root_spell._compiler_artifact._entire_dag_blueprint_phase5 == {
-        "root": blueprint,
-    }
+    assert run_artifacts.root_blueprints == {"root": blueprint}
+    assert run_artifacts.take_blueprint("root") is None
+    assert root_spell._compiler_artifact._entire_dag_blueprint_phase5 is None
+    assert root_spell._compiler_artifact._spell_system_index_phase5 is None
+    assert dep_spell._compiler_artifact._spell_system_index_phase5 is None
     # Eager phase2_5 IR capture removed (write-only snapshot).
     assert captured["capture"] == []
 
@@ -528,6 +528,7 @@ def test_run_frame_wide_attaches_fallback_blueprint_when_root_missing(
         spellbook,
         states,
         "cid",
+        run_artifacts=ResolutionRunArtifacts(),
     )
 
     assert root_spell._compiler_artifact._root_blueprint_phase5 is fallback
@@ -542,8 +543,14 @@ def test_run_frame_wide_attaches_fallback_blueprint_when_root_missing(
 def test_run_frame_wide_filters_component_of_rebuild_to_owned_roots(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Restrict publication and component_of rebuilding to owned roots, retaining provider state."""
+    """
+    Restrict publication and component_of rebuilding to owned roots, retaining provider state.
+
+    Contract:
+        - The borrowed root's blueprint stays with the run: no spell of this Book keeps it.
+    """
     phase = CompilerPhase5()
+    run_artifacts = ResolutionRunArtifacts()
     manager = _ChangeControlManagerStub()
     aether = _AetherStub(manager)
     states = _SpellSystemStatesStub(
@@ -605,6 +612,7 @@ def test_run_frame_wide_filters_component_of_rebuild_to_owned_roots(
         spellbook,
         states,
         "cid",
+        run_artifacts=run_artifacts,
     )
 
     assert manager.rebuild_calls == [
@@ -615,6 +623,8 @@ def test_run_frame_wide_filters_component_of_rebuild_to_owned_roots(
     ]
     assert contracted_spell._compiler_artifact._spell_system_index_phase5 is retained_index
     assert contracted_spell._compiler_artifact._spell_codegen_creation is retained_codegen
+    assert run_artifacts.take_blueprint("owned") is None
+    assert run_artifacts.take_blueprint("contracted") is blueprints["contracted"]
 
 
 def test_run_frame_wide_registers_revalidator_and_revalidates_dirty_roots(
@@ -692,6 +702,7 @@ def test_run_frame_wide_registers_revalidator_and_revalidates_dirty_roots(
         spellbook,
         states,
         "cid",
+        run_artifacts=ResolutionRunArtifacts(),
     )
 
     revalidate_fn = manager._revalidate_fn_by_conduit.get("cid")
@@ -714,8 +725,9 @@ def test_run_frame_wide_registers_revalidator_and_revalidates_dirty_roots(
 def test_run_frame_wide_propagates_change_control_lookup_error_after_artifacts(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Phase 5 should build artifacts before a change-control lookup failure propagates."""
+    """Phase 5 should leave what it built with the run before a change-control lookup failure propagates."""
     phase = CompilerPhase5()
+    run_artifacts = ResolutionRunArtifacts()
     aether = _AetherStub(raise_on_get=True)
     states = _SpellSystemStatesStub([_SpellStateStub("root", "lineage-root")])
     spellbook = _make_spellbook_stub(
@@ -755,6 +767,10 @@ def test_run_frame_wide_propagates_change_control_lookup_error_after_artifacts(
             spellbook,
             states,
             "cid",
+            run_artifacts=run_artifacts,
         )
 
-    assert root_spell._compiler_artifact._spell_system_index_phase5 is not None
+    index = run_artifacts.system_index
+    assert index.get_node("root") is not None
+    run_artifacts.cleanup()
+    assert index.cleaned

@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Collection, Dict, List, Mapping, Optional, Set
+from typing import TYPE_CHECKING, Callable, Collection, Dict, List, Mapping, Optional, Set
 from melder.aether.spellbook.spell_compiler.phases.shared_compiler_executions import (
     SharedCompilerExecutions,
 )
@@ -34,6 +34,9 @@ if TYPE_CHECKING:
     from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
         SpellCompilerArtifact,
     )
+    from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+        ResolutionRunArtifacts,
+    )
     from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import (
         SpellLocalTopology,
     )
@@ -61,6 +64,11 @@ class CompilerPhase5:
           lifecycle.
         - Dependency visibility does not grant artifact publication authority:
           publish only for spells included in the pass's own compilation scope.
+        - A spell gets its own blueprint and nothing that serves the whole Book:
+          a whole-Book pass stores its root map and system index in the run's
+          `ResolutionRunArtifacts`, which ends them with the run (0.2.8346). A
+          target-local pass leaves its map and index, which cover its target
+          alone, on that target's artifact.
         - Executable snapshots exclude non-resolvable definitions; their registration
           and local topology remain available through their original owners.
         - Each pass reads one copy of the Spellbook's spell pool and admits only
@@ -173,14 +181,33 @@ class CompilerPhase5:
             blueprint: RootResolutionBlueprint,
     ) -> None:
         """
-        Attach the Phase 5 root blueprint for this spell.
+        Give a spell its Phase 5 blueprint.
 
         Contract:
-            - Stores the owned-root blueprint that later validation and plan
-              phases consume.
-            - Refreshes Phase 2-5 exported IR.
-            - Invalidates later Phase 8-11 IR caches because they depend on the
-              rooted blueprint shape.
+            - Stores the blueprint the spell's validation and plan phases
+              consume. The spell owns it from here on and cleans it
+              (`SpellCompilerArtifact.cleanup`); a blueprint it replaces is
+              dropped uncleaned, because another thread may still read it.
+            - Records on the artifact and the spell whether the blueprint
+              needs a spellspace request.
+            - Invalidates what Phases 8-11 built over the earlier blueprint.
+
+        Args:
+            spell:
+                Spell the blueprint is rooted at.
+            artifact:
+                The spell's compiler artifact.
+            blueprint:
+                Blueprint handed over to the spell.
+
+        Returns:
+            None.
+
+        Raises:
+            ValueError:
+                If `blueprint` is None.
+            RuntimeError:
+                If the artifact has been cleaned.
         """
         artifact.check_cleaned()
         if blueprint is None:
@@ -188,33 +215,39 @@ class CompilerPhase5:
         artifact._root_blueprint_phase5 = blueprint
         artifact._requires_spellspace_request_phase5 = blueprint.requires_spellspace_request
         spell.requires_spellspace_request = blueprint.requires_spellspace_request
-        # Eager phase2_5 IR capture removed (write-only; see compiler_phase_2).
-        # The downstream invalidations below are real state transitions and
-        # must stay.
-        artifact._cleanup_occurrence_analysis_artifacts()
-        artifact._cleanup_codegen_outputs()
-        spell._cleanup_creation_context()
+        self._invalidate_later_phases(spell, artifact)
 
-    def _set_spell_system_index_phase5(
+    def _invalidate_later_phases(
             self,
             spell: Spell,
             artifact: SpellCompilerArtifact,
-            index: SpellSystemIndex,
     ) -> None:
         """
-        Attach the Phase 5 spell-system index for this spell.
+        Drop what Phases 8-11 built for a spell before this pass.
 
         Contract:
-            - Stores the spell-local handle to the wider system index.
-            - Refreshes Phase 2-5 exported IR.
-            - Invalidates later Phase 8-11 IR caches because downstream
-              planning may depend on index content.
+            - Cleans the spell's occurrence analyses, codegen outputs and
+              CreationContext, so its next compile or meld builds them again.
+            - A no-op for the parts the spell does not have: an existing object
+              never plans, but it can hold a CreationContext.
+
+        Args:
+            spell:
+                Spell whose later phases are out of date.
+            artifact:
+                The spell's compiler artifact.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError:
+                If the artifact has been cleaned.
         """
         artifact.check_cleaned()
-        if index is None:
-            raise ValueError("index must not be None.")
-        artifact._spell_system_index_phase5 = index
         # Eager phase2_5 IR capture removed (write-only; see compiler_phase_2).
+        # The downstream invalidations below are real state transitions and
+        # must stay.
         artifact._cleanup_occurrence_analysis_artifacts()
         artifact._cleanup_codegen_outputs()
         spell._cleanup_creation_context()
@@ -319,8 +352,7 @@ class CompilerPhase5:
             self,
             *,
             snapshot: SpellSystemAdjacencySnapshot,
-            root_blueprints: Mapping[str, RootResolutionBlueprint],
-            system_index: SpellSystemIndex,
+            take_root_blueprint: Callable[[str], Optional[RootResolutionBlueprint]],
             spell_lookup: Dict[str, Spell],
             root_builder: SpellSystemRootBlueprintBuilder,
             publication_spell_ids: Collection[str],
@@ -335,15 +367,16 @@ class CompilerPhase5:
             - Updates only snapshot IDs also in publication_spell_ids.
             - Keeps the complete visible snapshot for dependency analysis.
             - Does not invalidate artifacts on excluded dependency spells.
-            - Existing-creation spells get index only and skip blueprints.
-            - Builds fallback per-spell blueprint when not present as a root.
+            - Each constructed spell gets its own blueprint, a root's from
+              `take_root_blueprint` and any other built for it, and owns it.
+            - Existing-creation spells get no blueprint; their later-phase
+              state is invalidated like any other target's.
         Args:
             snapshot:
                 Scoped adjacency snapshot.
-            root_blueprints:
-                Root blueprint map produced for this snapshot.
-            system_index:
-                System index for this snapshot.
+            take_root_blueprint:
+                Hands over the blueprint this pass built for a root, or None
+                for an id that is no root of the snapshot.
             spell_lookup:
                 Visible spell_id -> spell map.
             root_builder:
@@ -360,16 +393,12 @@ class CompilerPhase5:
                 continue
             spell_instance = spell_lookup[spell_id]
             target_artifact = spell_instance._compiler_artifact
-            self._set_spell_system_index_phase5(
-                spell_instance,
-                target_artifact,
-                system_index,
-            )
 
             if spell_instance.is_existing_creation:
+                self._invalidate_later_phases(spell_instance, target_artifact)
                 continue
 
-            blueprint = root_blueprints.get(spell_id)
+            blueprint = take_root_blueprint(spell_id)
             if blueprint is None:
                 blueprint = root_builder.build_blueprint_for_spell_id(
                     root_spell_id=spell_id,
@@ -481,6 +510,8 @@ class CompilerPhase5:
             spell_system_states: SpellSystemStates,
             conduit_id: str,
             cancel_event: Optional[CancellationEvent] = None,
+            *,
+            run_artifacts: ResolutionRunArtifacts,
     ) -> None:
         """
         Phase 5 entrypoint.
@@ -490,22 +521,42 @@ class CompilerPhase5:
         new discovery occurs. The resulting DAGs and index are scoped to spells
         visible to the current Spellbook (local + contracted).
 
-        Phase 5 produces two related outputs:
-            - A root-only blueprint map for system validation (Phase 6).
-            - Per-spell blueprints attached to owned constructed spells so their
-              Phase 8-11 compilation can proceed. Contracted dependencies stay
-              visible without replacing their provider-owned artifacts.
+        Phase 5 produces:
+            - For the run: the map of every root's blueprint and the system
+              index, stored in `run_artifacts` for Phases 6 and 7. No spell
+              holds the map or the index (0.2.8346).
+            - For each owned constructed spell: its own blueprint, so its
+              Phase 8-11 compilation can proceed. A root's is the one in the
+              map, which its spell owns from then on. Contracted dependencies
+              stay visible without replacing their provider-owned artifacts.
             - The change-control component of the map is rebuilt from owned roots
               only, so contracted roots are not revalidated by this conduit.
 
         Args:
+            spell:
+                Spell the run was started with; its later phases are
+                invalidated like a published spell's.
+            artifact:
+                That spell's compiler artifact, which must be live.
+            spellbook:
+                Spellbook providing visibility and ownership boundaries.
+            spell_system_states:
+                Required SpellSystemStates dependency.
             conduit_id:
                 Conduit identifier used to scope resolution artifacts.
             cancel_event:
                 Optional cancellation handle.
+            run_artifacts:
+                The run's holder; receives the root map and the index before
+                any spell is given its blueprint.
 
         Returns:
             None.
+
+        Raises:
+            RuntimeError:
+                If the artifact or the run has been cleaned, a visible spell has
+                no registered state, or the Spellbook has no frame name.
         """
         artifact.check_cleaned()
 
@@ -545,24 +596,20 @@ class CompilerPhase5:
             spellspace_scoped_spell_ids=spellspace_scoped_spell_ids,
         )
 
+        # The run owns both before any spell takes its blueprint, so each blueprint
+        # has one owner even when a later step fails.
+        run_artifacts.store(
+            system_index=system_index,
+            root_blueprints=root_blueprints,
+        )
         self._attach_phase5_artifacts_for_snapshot(
             snapshot=filtered_snapshot,
-            root_blueprints=root_blueprints,
-            system_index=system_index,
+            take_root_blueprint=run_artifacts.take_blueprint,
             spell_lookup=spell_lookup,
             root_builder=root_builder,
             publication_spell_ids=spellbook._spells_by_id.keys(),
         )
-
-        artifact._spell_system_index_phase5 = system_index
-        artifact._entire_dag_blueprint_phase5 = {
-            root_id: blueprint
-            for root_id, blueprint in root_blueprints.items()
-        }
-        # Eager phase2_5 IR capture removed (write-only; see compiler_phase_2).
-        artifact._cleanup_occurrence_analysis_artifacts()
-        artifact._cleanup_codegen_outputs()
-        spell._cleanup_creation_context()
+        self._invalidate_later_phases(spell, artifact)
 
         # Rebuild component-of index and register a revalidation hook for dirty roots.
         frame_name = self._get_required_spellbook_frame_name(spellbook)
@@ -647,8 +694,8 @@ class CompilerPhase5:
             - Attach canonical phase-5 artifacts only to the selected target,
               matching the target-only Phase 8-11 rebuild. Its dependencies
               remain in the index/blueprint without invalidating their plans.
-            - Update the invoking artifact phase-2-5 cache and invalidate
-              phase 8-11 when needed.
+            - Leave the local root map and index, which cover the target
+              alone, on the target's artifact, and invalidate its phases 8-11.
 
         Args:
             spell:
@@ -710,8 +757,7 @@ class CompilerPhase5:
         )
         self._attach_phase5_artifacts_for_snapshot(
             snapshot=scoped_snapshot,
-            root_blueprints=local_root_blueprints,
-            system_index=system_index,
+            take_root_blueprint=local_root_blueprints.get,
             spell_lookup=spell_lookup,
             root_builder=root_builder,
             publication_spell_ids=(target_spell_id,),
@@ -722,8 +768,5 @@ class CompilerPhase5:
             root_id: blueprint
             for root_id, blueprint in local_root_blueprints.items()
         }
-        # Eager phase2_5 IR capture removed (write-only; see compiler_phase_2).
-        artifact._cleanup_occurrence_analysis_artifacts()
-        artifact._cleanup_codegen_outputs()
-        spell._cleanup_creation_context()
+        self._invalidate_later_phases(spell, artifact)
 

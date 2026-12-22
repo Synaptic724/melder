@@ -45,6 +45,9 @@ if TYPE_CHECKING:
     from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
         SpellCompilerArtifact,
     )
+    from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+        ResolutionRunArtifacts,
+    )
     from melder.aether.spellbook.spell_compiler.validation.validation_system import (
         SpellValidationSystem,
     )
@@ -313,6 +316,8 @@ class SpellCompiler(Cleanable):
             spell_system_states: SpellSystemStates,
             conduit_id: str,
             cancel_event: Optional[CancellationEvent] = None,
+            *,
+            run_artifacts: ResolutionRunArtifacts,
     ) -> None:
         """
         Run compiler phase 5 (root blueprint compilation).
@@ -323,15 +328,16 @@ class SpellCompiler(Cleanable):
 
         Contract:
             - Requires phase-3/-4 artifacts to be present.
-            - Produces conduit-scoped blueprint maps and conduit index data on
-              the artifact.
+            - Stores the root blueprint map and the system index, which serve
+              the whole Book, in `run_artifacts`, and gives each owned spell its
+              own blueprint.
             - Honors cancellation while compiling potentially large blueprints.
 
         Args:
             spell:
-                Spell owning the current artifact.
+                Spell the run was started with.
             artifact:
-                Mutable compiler artifact storing phase-5 output.
+                That spell's compiler artifact.
             spellbook:
                 Host spellbook context used for root and dependency expansion.
             spell_system_states:
@@ -340,6 +346,8 @@ class SpellCompiler(Cleanable):
                 Conduit identifier to scope blueprint artifacts.
             cancel_event:
                 Optional cancellation signal for cooperative cancellation.
+            run_artifacts:
+                The run's holder, which phases 6 and 7 of the same run read.
 
         Returns:
             None.
@@ -351,6 +359,7 @@ class SpellCompiler(Cleanable):
             spell_system_states,
             conduit_id,
             cancel_event=cancel_event,
+            run_artifacts=run_artifacts,
         )
 
     def run_phase_root_blueprints_local(
@@ -408,6 +417,8 @@ class SpellCompiler(Cleanable):
             spell_system_states: SpellSystemStates,
             conduit_id: str,
             cancel_event: Optional[CancellationEvent] = None,
+            *,
+            run_artifacts: ResolutionRunArtifacts,
     ) -> None:
         """
         Run compiler phase 6 (system validation).
@@ -417,15 +428,14 @@ class SpellCompiler(Cleanable):
             conduit and persist resulting validation artifacts.
 
         Contract:
-            - Depends on phase-5 artifacts and spell-system state.
+            - Depends on what phase 5 of the same run stored in `run_artifacts`
+              and on spell-system state.
             - Stores phase-6 validation state for downstream phase gating.
             - Supports cancellation for heavy validation workloads.
 
         Args:
-            spell:
-                Spell under system validation.
             artifact:
-                Shared compiler artifact used by downstream phases.
+                Compiler artifact of the spell the run was started with.
             spellbook:
                 Spellbook context for spell-id and root-resolution queries.
             spell_system_states:
@@ -434,6 +444,8 @@ class SpellCompiler(Cleanable):
                 Conduit identifier used to scope validation diagnostics.
             cancel_event:
                 Optional cancellation signal for cooperative cancellation.
+            run_artifacts:
+                The run's holder of the root blueprints and system index.
 
         Returns:
             None.
@@ -444,6 +456,7 @@ class SpellCompiler(Cleanable):
             spell_system_states,
             conduit_id,
             cancel_event=cancel_event,
+            run_artifacts=run_artifacts,
         )
 
     def run_phase_system_validation_local(
@@ -498,6 +511,8 @@ class SpellCompiler(Cleanable):
             artifact: SpellCompilerArtifact,
             spellbook: Spellbook,
             conduit_id: str,
+            *,
+            run_artifacts: ResolutionRunArtifacts,
     ) -> None:
         """
         Run compiler phase 7 (change-control integration).
@@ -506,22 +521,19 @@ class SpellCompiler(Cleanable):
             Wire change-control structures and revalidation hooks for conduit scope.
 
         Contract:
-            - Requires completed phase-5 outputs.
+            - Depends on what phase 5 of the same run stored in `run_artifacts`.
             - Registers component-of/update hooks with the active spellbook
               infrastructure.
-            - Keeps cancellation token threaded for parity with phase scheduler.
 
         Args:
-            spell:
-                Spell being compiled.
             artifact:
-                Shared compiler artifact receiving phase-7 side effects.
+                Compiler artifact of the spell the run was started with.
             spellbook:
                 Host spellbook where change-control artifacts are registered.
             conduit_id:
                 Conduit identifier to scope change-control handles.
-            cancel_event:
-                Optional cancellation signal for cooperative cancellation.
+            run_artifacts:
+                The run's holder of the root blueprints.
 
         Returns:
             None.
@@ -530,6 +542,7 @@ class SpellCompiler(Cleanable):
             artifact,
             spellbook,
             conduit_id,
+            run_artifacts=run_artifacts,
         )
 
     def run_phase_change_control_local(

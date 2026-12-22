@@ -12,6 +12,9 @@ from melder.aether.spellbook.spell_compiler.phases.compiler_phase_6 import (
 from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
     SpellCompilerArtifact,
 )
+from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+    ResolutionRunArtifacts,
+)
 from melder.aether.spellbook.spell_compiler.system.spell_system_index import (
     SpellSystemIndex,
 )
@@ -81,37 +84,28 @@ def _make_spell_stub(
     return spell
 
 
-@pytest.mark.parametrize(
-    ("missing_blueprints", "missing_index"),
-    [
-        (True, False),
-        (False, True),
-    ],
-)
-def test_run_frame_wide_requires_phase5_artifacts(
-        missing_blueprints: bool,
-        missing_index: bool,
-) -> None:
-    """Frame-wide Phase 6 should require the Phase 5 blueprint map and index."""
+def _run_after_phase5() -> ResolutionRunArtifacts:
+    """Return the holder of a run whose Phase 5 built one root and an empty index."""
+    run_artifacts = ResolutionRunArtifacts()
+    run_artifacts.store(system_index=SpellSystemIndex(), root_blueprints={"root": object()})
+    return run_artifacts
+
+
+def test_run_frame_wide_requires_phase5_of_the_same_run() -> None:
+    """Frame-wide Phase 6 should refuse a run whose Phase 5 has stored nothing, whatever the spell holds."""
     phase = CompilerPhase6()
     spellbook = _make_spellbook_stub()
     root_spell = _make_spell_stub("root", spellbook=spellbook)
+    root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {"root": object()}
+    root_spell._compiler_artifact._spell_system_index_phase5 = SpellSystemIndex()
 
-    if not missing_blueprints:
-        root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {
-            "root": object(),
-        }
-    if not missing_index:
-        root_spell._compiler_artifact._spell_system_index_phase5 = (
-            SpellSystemIndex()
-        )
-
-    with pytest.raises(RuntimeError, match="Phase 5"):
+    with pytest.raises(RuntimeError, match="run Phase 5"):
         phase.run_frame_wide(
             root_spell._compiler_artifact,
             spellbook,
             SimpleNamespace(),
             "cid",
+            run_artifacts=ResolutionRunArtifacts(),
         )
 
 
@@ -123,12 +117,7 @@ def test_run_frame_wide_collects_phase4_and_broken_ids(
     spellbook = _make_spellbook_stub()
     root_spell = _make_spell_stub("root", spellbook=spellbook)
     other_spell = _make_spell_stub("other", spellbook=spellbook)
-    root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {
-        "root": object(),
-    }
-    root_spell._compiler_artifact._spell_system_index_phase5 = (
-        SpellSystemIndex()
-    )
+    run_artifacts = _run_after_phase5()
     root_spell._compiler_artifact._validation_result_phase4 = "phase4-root"
     other_spell._compiler_artifact._validation_result_phase4 = "phase4-other"
     other_spell._compiler_artifact._is_broken = True
@@ -144,11 +133,14 @@ def test_run_frame_wide_collects_phase4_and_broken_ids(
         spellbook,
         SimpleNamespace(),
         "cid",
+        run_artifacts=run_artifacts,
     )
 
     validator = _ValidatorStub.last_instance
     assert validator is not None
     call = validator.validate_calls[0]
+    assert call["index"] is run_artifacts.system_index
+    assert call["blueprints"] is run_artifacts.root_blueprints
     assert call["phase4_results"] == {
         "root": "phase4-root",
         "other": "phase4-other",
@@ -164,12 +156,6 @@ def test_run_frame_wide_sets_flags_for_all_visible_spells(
     spellbook = _make_spellbook_stub()
     root_spell = _make_spell_stub("root", spellbook=spellbook)
     other_spell = _make_spell_stub("other", spellbook=spellbook)
-    root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {
-        "root": object(),
-    }
-    root_spell._compiler_artifact._spell_system_index_phase5 = (
-        SpellSystemIndex()
-    )
     validation_state = {"state": "frame-ok"}
     _ValidatorStub.next_result = validation_state
     monkeypatch.setattr(
@@ -183,6 +169,7 @@ def test_run_frame_wide_sets_flags_for_all_visible_spells(
         spellbook,
         SimpleNamespace(),
         "cid",
+        run_artifacts=_run_after_phase5(),
     )
 
     assert root_spell._compiler_artifact._validation_result_phase6 == validation_state

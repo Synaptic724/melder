@@ -12,8 +12,8 @@ if TYPE_CHECKING:
     from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
         SpellCompilerArtifact,
     )
-    from melder.aether.spellbook.spell_compiler.system.spell_system_index import (
-        SpellSystemIndex,
+    from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+        ResolutionRunArtifacts,
     )
     from melder.utilities.synchronization.cancellation_event_signal import (
         CancellationEvent,
@@ -123,39 +123,6 @@ class CompilerPhase6:
     """
 
     __slots__ = ()
-
-    def _get_required_entire_dag_blueprint_phase5(
-            self,
-            artifact: SpellCompilerArtifact,
-    ) -> Dict[str, RootResolutionBlueprint]:
-        """
-            Return the Phase 5 root-blueprint map or raise.
-            
-            Returns:
-                Dict[str, RootResolutionBlueprint]: Root blueprint map keyed by
-                root spell id.
-        """
-        root_blueprints = artifact._entire_dag_blueprint_phase5
-        if root_blueprints is None:
-            raise RuntimeError(
-                "SpellCrafter Phase 5 root blueprint map is required."
-            )
-        return root_blueprints
-
-    def _get_required_spell_system_index_phase5(
-            self,
-            artifact: SpellCompilerArtifact,
-    ) -> SpellSystemIndex:
-        """
-            Return the Phase 5 system index or raise.
-            
-            Returns:
-                SpellSystemIndex: Attached Phase 5 system index.
-        """
-        system_index = artifact._spell_system_index_phase5
-        if system_index is None:
-            raise RuntimeError("SpellCrafter Phase 5 system index is required.")
-        return system_index
 
     def _collect_local_visibility_gap_diagnostics(
             self,
@@ -334,17 +301,20 @@ class CompilerPhase6:
             spell_system_states: SpellSystemStates,
             conduit_id: str,
             cancel_event: Optional[CancellationEvent] = None,
+            *,
+            run_artifacts: ResolutionRunArtifacts,
     ) -> None:
         """
         Phase 6 - System-level validation.
 
-        Runs system-level validation strategies over Phase-5 artifacts and
-        Phase-4 outcomes. Records per-conduit and per-spell validation state
+        Runs system-level validation strategies over the run's Phase-5 results
+        and Phase-4 outcomes. Records per-conduit and per-spell validation state
         on all compiler artifacts.
 
         Args:
             artifact:
-                Conduit-level compiler artifact containing Phase-5 results.
+                Compiler artifact of the spell the run was started with; it
+                receives the validation state like every visible spell's.
             spellbook:
                 Spellbook containing all visible spells for this run.
             spell_system_states:
@@ -353,8 +323,17 @@ class CompilerPhase6:
                 Conduit identifier that scopes visibility and validity recording.
             cancel_event:
                 Optional cancellation signal used to terminate long-running work.
+            run_artifacts:
+                The run's holder of the root blueprints and system index, which
+                Phase 5 of the same run filled. Read only: the run owns them.
         Returns:
             None.
+        Raises:
+            RuntimeError:
+                If the artifact has been cleaned, or Phase 5 has not run on this
+                run.
+            Exception:
+                Whatever `SpellSystemValidationSystem.validate` raises.
         """
         artifact.check_cleaned()
 
@@ -373,8 +352,8 @@ class CompilerPhase6:
         # Stage 2: execute the canonical phase-6 validation strategy set.
         validator = SpellSystemValidationSystem(strategies=self._build_strategies())
         validation_state: SpellSystemValidationState = validator.validate(
-            index=self._get_required_spell_system_index_phase5(artifact),
-            blueprints=self._get_required_entire_dag_blueprint_phase5(artifact),
+            index=run_artifacts.system_index,
+            blueprints=run_artifacts.root_blueprints,
             phase4_results=phase4_results,
             broken_spell_ids=broken_spell_ids,
             spell_system_states=spell_system_states,

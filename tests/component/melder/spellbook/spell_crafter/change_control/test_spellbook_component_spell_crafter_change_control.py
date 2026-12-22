@@ -12,6 +12,7 @@ from melder.aether.spellbook.spell_compiler.spell_compiler_system import (
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spellbook import Spellbook
+from tests.component.melder.spellbook import compiler_test_helpers
 from tests.mocks.spellbook.core_classes import BasicService
 
 from tests._frame_posture_test_support import (
@@ -156,15 +157,8 @@ def test_component_change_control_wires_component_of_for_local_root() -> None:
         consumer_spell = _get_spell_by_version_id(spellbook, consumer_id)
         assert consumer_spell is not None
         _run_spell_to_phase5(consumer_spell)
-        compiler_system = SpellCompilerSystem()
-        try:
-            compiler_system.run_phase_change_control(
-                spellbook,
-                consumer_spell,
-                CONDUIT_ID,
-            )
-        finally:
-            compiler_system.cleanup()
+        with compiler_test_helpers.whole_book_run(consumer_spell, CONDUIT_ID) as run:
+            run.change_control()
 
         manager = Spellbook._aether._get_change_control_manager(
             spellbook._aetheric_frame_name

@@ -58,6 +58,10 @@ class SpellCompilerArtifact(Cleanable):
         - Holds only spell-scoped compiler/build state.
         - Owns cleanup of attached artifact objects when they expose a cleanup
           method.
+        - Its phase-5 system index and blueprint map are those of the spell's own
+          target-local pass, or None. What a whole-Book run builds for the Book
+          belongs to that run (`ResolutionRunArtifacts`, 0.2.8346), so a spell's
+          cleanup ends nothing another spell uses.
         - Does not own `Spell`, `Spellbook`, validators, or frame-level
           services.
         - Starts empty and additive; existing `SpellCrafter` behavior remains

@@ -738,8 +738,8 @@ def test_phase6_leaf_is_valid_and_conduit_state_valid() -> None:
         spell_id = spellbook.bind(spell=Leaf, existence=Existence.unique, permissions="create")
         spell = _get_spell(spellbook, spell_id)
         _phases_1_4(spell)
-        ch.run_phase_root_blueprints(spell, "cid")
-        ch.run_phase_system_validation(spell, "cid")
+        with ch.whole_book_run(spell, "cid") as run:
+            run.system_validation()
         result = spell.validation_result_phase6
         assert result.is_valid is True
         state = spellbook._spell_system_states.get_conduit_resolution_state("cid")
@@ -759,8 +759,8 @@ def test_phase6_broken_spell_is_invalid_and_conduit_state_invalid() -> None:
         ch.run_phase_local_frame(spell)
         spell.dependencies = ["missing-id"]
         ch.run_phase_validation(spell)
-        ch.run_phase_root_blueprints(spell, "cid")
-        ch.run_phase_system_validation(spell, "cid")
+        with ch.whole_book_run(spell, "cid") as run:
+            run.system_validation()
         result = spell.validation_result_phase6
         assert result.is_valid is False
         assert "broken_spell_in_dag" in {diag.code for diag in result.errors}
@@ -810,8 +810,8 @@ def test_phase6_consumer_chain_is_valid() -> None:
         for spell_id in (engine_id, consumer_id):
             _phases_1_4(_get_spell(spellbook, spell_id))
         consumer = _get_spell(spellbook, consumer_id)
-        ch.run_phase_root_blueprints(consumer, "cid")
-        ch.run_phase_system_validation(consumer, "cid")
+        with ch.whole_book_run(consumer, "cid") as run:
+            run.system_validation()
         assert consumer.validation_result_phase6.is_valid is True
     finally:
         spellbook.cleanup()
@@ -826,10 +826,9 @@ def test_phase6_reports_missing_index_node() -> None:
         for spell_id in (engine_id, consumer_id):
             _phases_1_4(_get_spell(spellbook, spell_id))
         consumer = _get_spell(spellbook, consumer_id)
-        ch.run_phase_root_blueprints(consumer, "cid")
-        index = consumer._compiler_artifact._spell_system_index_phase5
-        index.nodes.pop(engine_id)
-        ch.run_phase_system_validation(consumer, "cid")
+        with ch.whole_book_run(consumer, "cid") as run:
+            run.system_index.nodes.pop(engine_id)
+            run.system_validation()
         codes = {diag.code for diag in consumer.validation_result_phase6.errors}
         assert "missing_index_node" in codes
         assert "root_not_viable" in codes
@@ -846,8 +845,8 @@ def test_phase6_all_nodes_validated_has_no_missing_phase4() -> None:
         for spell_id in (engine_id, consumer_id):
             _phases_1_4(_get_spell(spellbook, spell_id))
         consumer = _get_spell(spellbook, consumer_id)
-        ch.run_phase_root_blueprints(consumer, "cid")
-        ch.run_phase_system_validation(consumer, "cid")
+        with ch.whole_book_run(consumer, "cid") as run:
+            run.system_validation()
         codes = {diag.code for diag in consumer.validation_result_phase6.errors}
         assert "missing_phase4_validation" not in codes
     finally:

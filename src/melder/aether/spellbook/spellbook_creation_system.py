@@ -1681,6 +1681,10 @@ class SpellbookCreationSystem(Cleanable):
             - Runs foundational phases first.
             - Runs plan phases whenever foundational phases have no errors,
               unless the caller forces a skip (cache full-hit path).
+            - Owns what phase 5 builds for the whole Book - every root's
+              blueprint and the system index - through its compiler system, and
+              ends it with that system on every way out (0.2.8346). Each spell
+              keeps only its own blueprint.
             - Cleans per-spell phase artifacts before returning.
         Args:
             spellbook: Owning Spellbook instance.
@@ -1959,8 +1963,8 @@ class SpellbookCreationSystem(Cleanable):
         Args:
             spellbook: The Book that ran the target pass.
             target_spell_id: The pass's target; never flagged.
-            scoped_spell_ids: The pass's scope: the target plus its Phase 5
-                system-index nodes.
+            scoped_spell_ids: The pass's scope: the target plus what its
+                Phase 5 blueprint reaches.
         Returns:
             tuple[str, ...]: The flagged spell ids, in sorted order.
         """
@@ -2492,8 +2496,14 @@ class SpellbookCreationSystem(Cleanable):
         Purpose:
             Derive local spell/root scope used for cleanup and diagnostics.
         Contract:
-            - Uses target spell phase-5 artifacts when available.
-            - Falls back to the target spell id as root scope.
+            - The spells are the target and everything its own Phase 5 blueprint
+              reaches: the target alone when it has none, as an existing object
+              has none.
+            - The root is the target: it is the one spell of its closure that
+              nothing else in it depends on (a cycle is refused before either
+              caller gets here).
+            - Reads the target's own part and nothing another spell's cleanup
+              can end (0.2.8346).
         Args:
             target_spell: Target spell being revalidated.
             target_spell_id: Target spell id.
@@ -2501,21 +2511,14 @@ class SpellbookCreationSystem(Cleanable):
             Tuple[Set[str], Collection[str]]:
                 `(scoped_spell_ids, scoped_root_ids)` for local resolution scope.
         Raises:
-            Exception: Propagates crafter/index access failures from target spell.
+            RuntimeError: If the target's blueprint has been cleaned, which only
+                the target's own cleanup does.
         """
         scoped_spell_ids: set[str] = {target_spell_id}
-        system_index = target_spell._compiler_artifact._spell_system_index_phase5
-        if system_index is not None:
-            scoped_spell_ids.update(system_index.nodes.keys())
-
-        root_blueprints = target_spell._compiler_artifact._entire_dag_blueprint_phase5
-        if root_blueprints is None or len(root_blueprints) == 0:
-            scoped_root_ids: Collection[str] = ()
-        else:
-            scoped_root_ids = tuple(root_blueprints.keys())
-        if len(scoped_root_ids) == 0:
-            scoped_root_ids = (target_spell_id,)
-        return scoped_spell_ids, scoped_root_ids
+        blueprint = target_spell._compiler_artifact._root_blueprint_phase5
+        if blueprint is not None:
+            scoped_spell_ids.update(blueprint.ordered_node_ids)
+        return scoped_spell_ids, (target_spell_id,)
 
     @staticmethod
     def _run_target_plan_resolution_phases(
