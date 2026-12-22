@@ -1,4 +1,4 @@
-# Melder 0.2.8346
+# Melder 0.2.8347
 
 **Unreleased**
 
@@ -72,6 +72,39 @@ A spell's cleanup now ends that spell's own state and nothing else, whatever ord
 rebuild after a notch as they always should have, and a consumer whose only provider was cleaned up raises
 `UnresolvedInputError`, naming the input it is missing. Nothing changes for a Spellbook whose spells are never cleaned
 up one at a time.
+
+## A check of the whole Spellbook no longer freezes or breaks the melds beside it
+
+**Breaking change:** in a dynamic frame `Conduit.validate_resolution()` can now raise `RuntimeError` after waiting one
+second, and in an automatic frame it runs nothing and returns the state `conjure()` recorded (GitHub issue #392).
+
+`validate_resolution()` rebuilds every spell of its Spellbook, and it used to do so while other threads were melding
+them. When it ran while a meld was building a spell, that spell was left waiting for a build that nobody was doing:
+every later meld of it hung, with nothing raised, until somebody checked again. Two checks at once broke each other, and
+a meld beside a check often raised `RuntimeError: Cannot build CreationContext before spell_codegen_creation exists.
+...`. The hang is old: every version tried has it, back to 0.2.0.
+
+A check now has the spells to itself while it runs. It lets the melds already building finish, holds new ones until it
+is done, and runs after any other check of the same Spellbook. Melds through a Spellbook that borrows one of the spells
+wait as well. A Spellbook of a hundred spells takes about 34 ms to check, and a meld with no check beside it costs what
+it did.
+
+It waits at most one second to have the spells to itself. A constructor that takes longer, that melds another spell
+itself, or that calls `validate_resolution()`, keeps it out, and the call raises:
+
+```text
+RuntimeError: Melds are still building 'Host' after 1 s, so nothing was checked or rebuilt and the gates are open again.
+Try again once they have finished. ...
+```
+
+Nothing was checked or changed then, the constructor goes on, and the call can be repeated. When another check, or a
+meld that is recompiling a spell, does not finish within the second, the message names that spell instead.
+
+In an automatic frame nothing can change after `conjure()`, which has run every check, so there is nothing to run
+again. Until now the call rebuilt every spell there too, and could freeze melds in the same way.
+
+One thing is left: a check that runs at the same moment as a notch, a `cleanup_spell` or a late bind of the same
+Spellbook can still fail, or refuse healthy spells until the next check passes. Run it once those are done.
 
 ## A borrower melds the version its lender notched to
 
@@ -320,6 +353,11 @@ it happens. A late bind that fails this way leaves its spell bound, as after any
 
 ## Packaging and documentation
 
+The docstring of `Conduit.validate_resolution` says what it does in each kind of frame, how long it waits and what it
+raises, and so does the expert guide on governed change. The internal `CreationContextRebuild`, which a meld's own
+recompile uses for one spell, documents its use for a whole Spellbook, its one deadline and its errors. The source and
+test maps, their indexes and the source graph describe the check (GitHub issue #392).
+
 The docstrings of the internal `SpellCompilerSystem` and `SpellCompilerArtifact`, and of the compiler's phases 5 to 7,
 say who owns what a check of a whole Spellbook builds: the new internal `ResolutionRunArtifacts` holds the blueprint of
 every root and the system index for the run that built them and ends them with it, and each spell keeps its own
@@ -386,4 +424,4 @@ The internal-bind guard manifest holds 645 entries (639 at 0.2.8330): the new va
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner` and the compiler's `ResolutionRunArtifacts` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8346.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8347.

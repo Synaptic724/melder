@@ -32,6 +32,7 @@ from melder.utilities.helpers.id_builder import IDBuilder
 from melder.utilities.helpers.init_helpers import InitHelpers
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
 from melder.aether.conduit.meld.conduit_meld import ConduitMeld
+from melder.aether.conduit.meld.creation_context.creation_context_rebuild import CreationContextRebuild
 from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
 from melder.aether.conduit.creations.conduit_creations import ConduitCreations
 from melder.aether.conduit.creations.cluster_creations import ClusterCreations
@@ -212,6 +213,10 @@ class Conduit(Cleanable):
     # 2026-12-12; C10 of GitHub #209, 0.2.8331). A meld normally leaves in microseconds; one still inside after this
     # is logged and the teardown goes on.
     _TEARDOWN_DRAIN_SECONDS: ClassVar[float] = 1.0
+    # The longest `validate_resolution()` waits at the gates of its Book, all of them together, for another check or
+    # rebuild that holds one and for the melds already inside; then it throws (the owner's decision of 2026-12-22;
+    # GitHub #392, 0.2.8347).
+    _CHECK_TIMEOUT_SECONDS: ClassVar[float] = 1.0
     def __init__(
             self,
             spellbook: Spellbook,
@@ -7414,8 +7419,26 @@ class Conduit(Cleanable):
             contracting spells so callers (including AI users) can check
             readiness before performing work.
         Contract:
-            - When refresh_structural is True, runs structural phases (1-4) first.
-            - Always runs resolution phases (5-7) for this conduit scope.
+            - In an automatic frame it runs nothing and returns the state
+              conjure recorded: conjure ran every check, and no bind, notch,
+              link, transfer or cleanup is allowed after it (0.2.8347).
+            - In a dynamic frame:
+              - When refresh_structural is True, runs structural phases (1-4) first.
+              - Always runs resolution phases (5-7) for this conduit scope, then
+                the plan phases (8-11) when those find no error.
+              - It rebuilds every spell of the Book, so it runs behind their
+                creation gates, as a meld's own rebuild does: it closes them,
+                lets the melds already inside finish, runs the phases, publishes
+                the new contexts and opens the gates again
+                (`CreationContextRebuild`, 0.2.8347; GitHub #392). A meld of one
+                of these spells, through any conduit or a Book that borrows it,
+                waits for the check instead of meeting a half-replaced plan.
+              - It waits at most `_CHECK_TIMEOUT_SECONDS` (one second) at those
+                gates: for another check or a meld's own rebuild that holds one,
+                and for the melds inside. Then it raises RuntimeError naming the
+                spells it waited for. Nothing was checked or changed, and the
+                gates are open. Called from a constructor that melder is building,
+                it waits for that very meld, so it raises.
             - Returns the conduit-scoped resolution state after validation.
             - A producer of incidents (Settled Choice 8 of patch
               incidents_and_change_records_2026_12_15, 0.2.8335): when the
@@ -7426,26 +7449,34 @@ class Conduit(Cleanable):
               registry records no owner), naming the resolution conduit
               (the root's for a lesser conduit) and the dependents waiting for a
               check in their own Book (`_record_broken_spells`) - and the same
-              error object is re-raised, with no first line added. What it runs
-              is unchanged; verdicts that leave a spell with nothing to check
-              resolve its incident as any check's do.
+              error object is re-raised, with no first line added. The gates are
+              open again before anything is recorded. What it runs is unchanged;
+              verdicts that leave a spell with nothing to check resolve its
+              incident as any check's do.
         Args:
             refresh_structural:
                 Whether to re-run structural validation (phases 1-4) before
-                conduit-scoped phases. Defaults to True.
+                conduit-scoped phases. Defaults to True. No effect in an
+                automatic frame.
         Returns:
             ConduitResolutionState | None:
                 The resolution state for this conduit (or its root), if present.
         Raises:
             RuntimeError: If the conduit is cleaned or the root conduit is unavailable.
             RuntimeError: If the Spellbook or SpellSystemStates are unavailable.
+            RuntimeError: In a dynamic frame, if after one second a meld is still
+                inside a gate of the Book's spells, or another check or rebuild
+                still holds one.
             SpellbookValidationError:
-                Propagated if structural or resolution validation fails. A broken
-                spell whose incident could not be recorded is named in a note on it.
+                Propagated if structural validation fails (dynamic frames only). A
+                broken spell whose incident could not be recorded is named in a note
+                on it.
         Threading:
             Resolves conduit identity under the conduit lock but executes phase
-            pipelines outside of it to avoid long-held locks. The incidents are
-            recorded with no conduit lock held.
+            pipelines outside of it to avoid long-held locks. Two checks of one Book,
+            or a check and a meld's own rebuild, take the gates they share in the
+            same order and run one after the other. The incidents are recorded with
+            no conduit lock and no gate held.
         """
         self.check_cleaned()
 
@@ -7479,16 +7510,21 @@ class Conduit(Cleanable):
             )
             raise RuntimeError("SpellSystemStates is not available for this conduit.")
 
-        if refresh_structural:
+        if self.__dynamic_environment__:
             try:
-                spellbook._run_structural_phases()
+                # Every spell the phases visit is behind its own index gate here, so no meld is inside one while its
+                # plan and context are replaced (GitHub #392, 0.2.8347).
+                with CreationContextRebuild(
+                        list(spellbook._spells.values()),
+                        timeout_seconds=Conduit._CHECK_TIMEOUT_SECONDS,
+                ):
+                    if refresh_structural:
+                        spellbook._run_structural_phases()
+                    spellbook._run_resolution_phases_for_conduit(conduit_id)
             except SpellbookValidationError as error:
-                # P7 (0.2.8335): a dynamic frame records each broken spell, then the same error goes on as before.
-                if self.__dynamic_environment__:
-                    self._record_broken_spells(error, conduit_id)
+                # P7 (0.2.8335): the structural run's broken spells are recorded, then the same error goes on as before.
+                self._record_broken_spells(error, conduit_id)
                 raise
-
-        spellbook._run_resolution_phases_for_conduit(conduit_id)
 
         return spell_system_states.get_conduit_resolution_state(conduit_id)
 

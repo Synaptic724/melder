@@ -10,7 +10,7 @@ own Book when the registry records no owner), found by "validate_resolution", no
 the root cause from the spell's Phase-4 errors, and the dependents that have an open reason in their Book (their owner
 Book, or the pinned one when none is recorded); then the post-open check. The same error object is re-raised
 with no first line added; a recording failure is a note on it and the next spell still records. An automatic frame
-records nothing.
+runs no phase and records nothing (0.2.8347, GitHub #392).
 
 The conduits are the conftest's, over a stub Book whose structural run raises the error each test builds, and a stub
 frame whose DevOps plane holds a recording IncidentManager double and a RiskManager double.
@@ -293,20 +293,22 @@ def test_a_broken_spell_with_no_recorded_owner_is_pinned_to_its_own_book(
     assert check.incidents.settled == [("book-own", "lin-alpha", "validated")]
 
 
-def test_an_automatic_frame_records_nothing_and_reraises_the_same_error(
+def test_an_automatic_frame_runs_nothing_and_records_nothing(
         spellbook_stub: MagicMock,
         conduit_normal: Conduit,
 ) -> None:
-    """Invariant 7: an automatic conduit's `validate_resolution()` raises what it raised before and records nothing."""
+    """
+    Invariant 7: an automatic conduit's `validate_resolution()` records nothing. Since 0.2.8347 it runs no phase either
+    (GitHub #392), so it returns the recorded state where the structural run would have raised.
+    """
     check = _Check(
         spellbook_stub, conduit_normal, broken=["Alpha"], owners={"lin-alpha": "book-1"},
         open_lineages={("book-1", "lin-alpha")},
     )
 
-    with pytest.raises(SpellbookValidationError) as raised:
-        conduit_normal.validate_resolution()
+    assert conduit_normal.validate_resolution() == f"state-of-{conduit_normal._id}"
 
-    assert raised.value is check.error
+    spellbook_stub._run_structural_phases.assert_not_called()
     assert check.incidents.opened == []
 
 

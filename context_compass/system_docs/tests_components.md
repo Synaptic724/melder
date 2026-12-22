@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-22T19:07:23Z
+- Updated: 2026-12-22T22:48:25Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -639,7 +639,8 @@ Concurrency/Threading:
 Invariants/Guarantees:
 - tier intent is explicitly documented in `tests/component/INFO.MD`: real core
   objects, stubbed external boundaries, deterministic, contract-level assertions
-- 209 `test_*.py` modules among 211 `.py` files (recounted 2026-12-22 for 0.2.8346, which added the cleaned-up
+- 210 `test_*.py` modules among 212 `.py` files (recounted 2026-12-22 for 0.2.8347, which added the whole-Book check's
+  module; it read 209 among 211, recounted 2026-12-22 for 0.2.8346, which added the cleaned-up
   spell's module and the resolution run's end module; it read 207 among 209, recounted 2026-12-20 for 0.2.8344, which
   added the late bind's
   RiskManager error module; it read 206 among 208, recounted 2026-12-19 for 0.2.8341, which added the plane's nested
@@ -664,8 +665,9 @@ Extension Points:
 
 Key Files (C1):
 - `tests/component/INFO.MD`
-- No harness or support module of its own; the 106 test_*.py modules in
-  tests/component/melder/aether/ (recounted 2026-12-22 for 0.2.8346, with the cleaned-up spell's module; 105
+- No harness or support module of its own; the 107 test_*.py modules in
+  tests/component/melder/aether/ (recounted 2026-12-22 for 0.2.8347, with the whole-Book check's module; 106
+  recounted 2026-12-22 for 0.2.8346, with the cleaned-up spell's module; 105
   recounted 2026-12-19 for 0.2.8341, with the plane's nested transactions module;
   104 recounted 2026-12-19 for 0.2.8340, with the frame doors' plane-claims module; 103
   recounted 2026-12-17 for 0.2.8338, with the DevOps commands' component module; 90
@@ -1999,7 +2001,15 @@ Protects:
   error unchanged, values read before the disposal, a record-write failure raised after it, none for a refused
   argument, posture or automatic frame, no initiator on a lesser); `test_conduit_validate_resolution_incidents.py`
   (6 tests - one root per broken spell and the same error re-raised, a recording failure a note with the next spell
-  still recorded, the post-open check, the own-Book pin, nothing in an automatic frame or a clean run)
+  still recorded, the post-open check, the own-Book pin, nothing in a clean run, and no phase and no record in an
+  automatic frame, where until 0.2.8347 the run's error went up unrecorded)
+- the whole-Book check behind the creation gates (0.2.8347, GitHub #392): `test_conduit_resolution_validation.py` pins,
+  over stand-in spells with real gates, that both runs of a dynamic `validate_resolution()` find every gate of the Book
+  closed and leave it open, also when a run raises, and that in an automatic frame it runs neither, whatever
+  `refresh_structural` says, and returns the recorded state. `test_creation_context_rebuild.py` gains six tests for the
+  window: a meld that stays inside is named and no other spell, one deadline over three gates, a gate that another
+  window holds is waited for no longer than the deadline, a spell disposed before the window opens or while it waits at
+  another gate is left out, and the lock of a gate that ends while the window waits for it is let go
 - the meld gate's producers (0.2.8335, GitHub #372): `test_meld_incident_producers.py` (21 tests) - P3 opens the
   spell's root and its error names the incident, the post-open check settles a lineage whose reasons closed first, an
   automatic Meld records nothing, a lineage with no recorded owner is pinned to the spell's own Book; a recording
@@ -2778,6 +2788,18 @@ Protects:
   owe only its plan, rebuilds it after another spell is cleaned up. Until then the first raised
   "RootResolutionBlueprint has already been cleaned.", the second did once and then built the removed English, and the
   third raised "SpellSystemIndex has already been cleaned."
+- a check of the whole Book goes through its spells' creation gates (0.2.8347, GitHub #392;
+  `test_conduit_component_check_goes_through_the_gates.py`, 11 tests, each in fresh singletons with caching off and a
+  limit on every wait; on 0.2.8346 seven fail on the behaviour, two because they set a timer it does not have, and two
+  are guards). In one dynamic frame Show needs Speaker, Speaker needs a Greeter and English provides it. A check does
+  not return while a meld is held between building Show's context and publishing it, and later melds of Show work; 60
+  checks beside another checking thread, beside melds of Show and, through a lesser, of Speaker, and beside a borrowing
+  Book's melds and checks, raise nothing on any thread; a check behind a constructor that melds Speaker itself throws
+  after about a second naming 'Host' and not 'Speaker', the constructor then finishes and the next check passes; so does
+  one behind a rebuild window that does not end, naming 'Show'; a check run by a constructor throws inside it; and a
+  spell cleaned up while the check waits at another gate is left out of it. In an automatic frame the check returns the
+  recorded state object while a meld is held, and Stage's context is the same object after it. The guards: a check that
+  finds Speaker broken leaves Stage meldable, and a `unique` object survives a check
 Key Files (C1):
 - `tests/component/melder/aether/test_frame_descriptor_manager_component.py`
 - `tests/component/melder/aether/test_frame_acl_component.py`
@@ -2840,6 +2862,8 @@ Key Files (C1):
   (nested transactions on the plane, #382, 0.2.8341)
 - `tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_leaves_other_spells_working.py`
   (cleaning up one spell, #384, 0.2.8346)
+- `tests/component/melder/aether/conduit/test_conduit_component_check_goes_through_the_gates.py`
+  (a check of the whole Book behind the creation gates, #392, 0.2.8347)
 
 ### Subcomponent: Crystallizer Component Cluster
 Parent Component: Component Test Suite
@@ -4245,8 +4269,9 @@ this section is wrong, not the catalog.
 
 WHAT COUNTS AS A KEY FILE ON THIS SIDE. A test component's key files are its
 HARNESS AND SUPPORT SURFACES - conftests, benches, mock packages, shared
-builders - not every `test_*.py` module beneath it. The 993 test modules of the
-three CI tiers (recounted 2026-12-22 at 0.2.8346, with its three new modules; 990 recounted 2026-12-20 at
+builders - not every `test_*.py` module beneath it. The 994 test modules of the
+three CI tiers (recounted 2026-12-22 at 0.2.8347, with its one new module; 993 recounted 2026-12-22 at 0.2.8346,
+with its three new modules; 990 recounted 2026-12-20 at
 0.2.8345, with its five new modules; 985 recounted 2026-12-20 at
 0.2.8344, with its one new module; 984 recounted 2026-12-20 at 0.2.8343,
 with its one new module; 983 recounted 2026-12-19 at 0.2.8341,
@@ -6437,6 +6462,13 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-12-22T19:07:23Z
   note: cleaning up one spell leaves every other spell of its Book working, whatever the bind order (0.2.8346,
     #384; 3 tests, 5 cases; four failing first).
+- path: `tests/component/melder/aether/conduit/test_conduit_component_check_goes_through_the_gates.py`
+  start_line: 1
+  end_line: 526
+  loc: 526
+  verified_at: 2026-12-22T22:48:25Z
+  note: a check of the whole Book beside melds, other checks, a borrowing Book, constructors that meld or check, a
+    rebuild that does not end and a cleanup; and in an automatic frame (0.2.8347, #392; 11 tests).
 - path: `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_reasons.py`
   start_line: 1
   end_line: 980
@@ -6513,10 +6545,11 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: `cleanup_spell`'s own change record (0.2.8335, #372; 10 tests).
 - path: `tests/unit/melder/aether/conduit/test_conduit_validate_resolution_incidents.py`
   start_line: 1
-  end_line: 325
-  loc: 325
-  verified_at: 2026-12-15T23:02:21Z
-  note: `validate_resolution()` recording its broken spells, producer P7 (0.2.8335, #372; 6 tests).
+  end_line: 327
+  loc: 327
+  verified_at: 2026-12-22T22:48:25Z
+  note: `validate_resolution()` recording its broken spells, producer P7 (0.2.8335, #372; 6 tests); since 0.2.8347
+    (#392; it read 325) an automatic frame runs no phase.
 - path: `tests/unit/melder/aether/conduit/meld/test_meld_incident_producers.py`
   start_line: 1
   end_line: 974
@@ -7144,6 +7177,16 @@ graph TD
   - `src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py`
   - `src/melder/aether/spellbook/spellbook_creation_system.py`
 
+- A check of the whole Book goes through its spells' creation gates (0.2.8347, GitHub #392): the new file read whole,
+  the diffs of the three changed ones read against HEAD, the source each pins read in the working tree; the changed
+  trees were run in the change's own pass, and the new file on 0.2.8346's source too (2026-12-22):
+  - `tests/component/melder/aether/conduit/test_conduit_component_check_goes_through_the_gates.py`
+  - `tests/unit/melder/aether/conduit/meld/creation_context/test_creation_context_rebuild.py`
+  - `tests/unit/melder/aether/conduit/test_conduit_resolution_validation.py`
+  - `tests/unit/melder/aether/conduit/test_conduit_validate_resolution_incidents.py`
+  - `src/melder/aether/conduit/conduit.py`
+  - `src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py`
+
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
   formal marker taxonomy or shard map; no in-repo CI workflow evidence existed).
@@ -7155,6 +7198,15 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-22 a check of the whole Book goes through its spells' creation gates (0.2.8347, GitHub #392, a story under
+#209; patch check_goes_through_the_creation_gate_2026_12_22): one new module in the Aether component cluster,
+`test_conduit_component_check_goes_through_the_gates.py` (11 tests), and changes in three unit modules. The rebuild
+window's tests gain six (its deadline, its two errors, a spell or a gate that ends while it opens), and its failed-drain
+test reads the gate's own error as the cause. The three unit tests that had an automatic conduit's check run its phases
+now pin that it runs none; the dynamic conduit's tests pin the runs behind closed gates. The component tier, its aether
+tree and the three-tier total are recounted from disk (210 among 212, 107 and 994). Where to start: the #392 entries of
+the Aether component cluster and of the conduit's unit tests.
+
 2026-12-22 cleaning up one spell leaves the others working (0.2.8346, GitHub #384, a story under #209; patch
 resolution_run_owns_its_results_2026_12_22): three new modules, two of them written failing first. In the Aether
 component cluster, `test_conduit_component_cleanup_spell_leaves_other_spells_working.py` (3 tests, 5 cases) pins what

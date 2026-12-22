@@ -56,6 +56,13 @@ once its old index no longer serves that address. `add_to_spell_index` and
 `remove_from_spell_index` take `spell_id=` the same way, to move a parked candidate onto
 another index bound the same way or out into one of its own.
 
+`validate_resolution()` rebuilds every spell of its Spellbook, so it has them to itself
+while it runs: it lets the melds already building finish and holds new ones until it is
+done. It waits at most one second for that, then raises `RuntimeError` naming the spells
+it waited for. Nothing was checked or changed then, so call it again. A constructor that
+calls it waits for its own meld and gets that error. Run it after a notch, a cleanup or a
+late bind, not beside one.
+
 ## Keep history and code reconciliation distinct
 
 An anchored research lane starts empty. A clean join checks its relation to the

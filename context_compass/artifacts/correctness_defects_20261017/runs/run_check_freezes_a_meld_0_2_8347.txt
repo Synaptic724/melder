@@ -1,0 +1,17 @@
+melder 0.2.8347  Python 3.14.7
+A DYNAMIC FRAME
+  1. A melds Show and is paused before it publishes: True
+  2. validate_resolution() on another thread: raised RuntimeError: Melds are still building 'Show' after 1 s, so nothing was checked or rebuilt and the gates are open 
+  3. A goes on: returned Show
+  4. B melds Show: returned Show
+  5. validate_resolution() once more: returned ConduitResolutionState
+     B then: returned Show
+  6. Show again: returned Show
+AN AUTOMATIC FRAME
+  1. A melds Show and is paused before it publishes: True
+  2. validate_resolution() on another thread: returned ConduitResolutionState
+  3. A goes on: returned Show
+  4. B melds Show: returned Show
+  5. validate_resolution() once more: returned ConduitResolutionState
+     B then: returned Show
+  6. Show again: returned Show
