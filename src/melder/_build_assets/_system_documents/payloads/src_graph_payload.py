@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29118
-CONTENT_SHA256 = '33493e79e6bc94e68733f87d461b8cb6abc5b26f2cef8a6f0c33286fc8f0a352'
+LINE_COUNT = 29173
+CONTENT_SHA256 = '902f905b37e7421f68234c2c785a4672537b838ad0cb13671b78848889d390c2'
 
 TEXT = """# src_graph
 
@@ -247,7 +247,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `d91344b76aa798979ca27869b692b4940b4a5f680a9c9daef0a7b9d4c9eb619f`
+- source_sha256: `4f99e97a8324694506388c94f40372cb4e7b70f7aa41ece2f1eb99e4157e8cab`
 - nodes: 1
 
 ### Nodes
@@ -336,7 +336,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `aea7a1b12dbf8317e0dadafea0106a69670766594cd46828984de3588e00b5b3`
+- source_sha256: `972de03909f56e3d84cece129dde84a8844e3173dbabb0de718d15f148c7ce60`
 - nodes: 1
 
 ### Nodes
@@ -415,7 +415,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `f1fdbf5b453ec5792c6028bf7835c3af01d0c0f8a1f4fc729fa472ccc1f4e8ad`
+- source_sha256: `8fd889bbda41f47124985091e8fbc2fd38984b840fd9a6bb16c13b5e65656cf9`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `b6a42c5bd0d7462ca22b1b9f6ba3d169d639117bdb27dd37638374e6b353e4b6`
+- source_sha256: `c7c22acfe2bfffb3233d66d79db003cdce9f02e0eaf22c83a857477714416a5c`
 - nodes: 1
 
 ### Nodes
@@ -581,7 +581,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `8f33f82764761421b5ca3a20b1daa2b64dfbcca0490ceb7ea79f909b7d69d7d4`
+- source_sha256: `a8252944875456cdc1db8d60aa9f5b534526e4288c4a6e5b47d62a408dda6e00`
 - nodes: 1
 
 ### Nodes
@@ -11915,7 +11915,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py
 
-- source_sha256: `37c6f44896f302cfe51c224a91d292337dca85410ad25d253aa5f751adf4e843`
+- source_sha256: `2f6e7c62b3b438e7e21676801c0717f62b6cf7cd2c3a5fd96975d3ea8b634abe`
 - nodes: 2
 
 ### Nodes
@@ -11929,12 +11929,13 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CompilerPhase5` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5`
-- defined at: `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py:49`
+- defined at: `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py:52`
 - role: Compiler-owned phase-5 rooted-blueprint build surface.
 - responsibilities:
   - builds SpellSystemAdjacencySnapshot and SpellSystemIndex from visible spell state
   - builds root and per-spell RootResolutionBlueprint artifacts for visible roots and local scopes
   - publishes canonical artifacts only to owned spells in conduit-wide passes or the selected local target, preserving dependency executors
+  - stores a whole-Book pass's root map and system index in the run's ResolutionRunArtifacts before any spell takes its own blueprint; a target-local pass leaves its map and index, which cover its target alone, on that target (0.2.8346)
   - rebuilds change-control component-of mappings and conduit revalidators from owned root blueprints
   - limits executable snapshots and blueprints to resolvable registrations while local descriptive topology stays owned by state
   - reads one copy of the Spellbook spell pool per pass for the visible set and every lookup, admitting only ids with a registered SpellSystemState
@@ -11951,6 +11952,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5` | creates | `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder` | one_to_many | validation | authored |
 | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5` | creates | `melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex` | one_to_one | validation | authored |
 | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5` | creates | `melder.aether.spellbook.spell_compiler.system.spell_system_root_blueprint_builder.SpellSystemRootBlueprintBuilder` | one_to_many | validation | authored |
+| `melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5` | uses | `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts` | one_to_one | validation,runtime | authored |
 
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5` -> `melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager`: CompilerPhase5 rebuilds component-of mappings and conduit revalidators through ChangeControlManager.
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5` -> `melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint.RootResolutionBlueprint`: CompilerPhase5 builds root and per-spell RootResolutionBlueprint artifacts for visible roots and local scopes.
@@ -11958,6 +11960,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5` -> `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder`: CompilerPhase5 builds SpellSystemAdjacencyBuilder when materializing visible spell state into an adjacency snapshot.
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5` -> `melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex`: CompilerPhase5 builds SpellSystemIndex from the scoped adjacency snapshot and visible spell pool.
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5` -> `melder.aether.spellbook.spell_compiler.system.spell_system_root_blueprint_builder.SpellSystemRootBlueprintBuilder`: CompilerPhase5 builds SpellSystemRootBlueprintBuilder when producing rooted blueprints for visible roots and local scopes.
+- `melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5` -> `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts`: CompilerPhase5 hands a whole-Book pass's index and root map to the run's holder and gives each root's spell its blueprint out of it.
 
 ### Edge candidates (8, unconfirmed)
 
@@ -11978,7 +11981,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_6.py
 
-- source_sha256: `a5586d37138a1452c966ff93044accf644e811fbb19e0c1d35f05c5c7d48df46`
+- source_sha256: `60309e58f20361cae302f31a451e07cdef557181f81191b03dd13fdf28c82e5d`
 - nodes: 2
 
 ### Nodes
@@ -11996,7 +11999,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Compiler-owned phase-6 system validation surface.
 - responsibilities:
   - builds the canonical system-validation strategy pipeline
-  - runs system validation over phase-5 artifacts and phase-4 results
+  - runs system validation over phase-5 results - the run's ResolutionRunArtifacts in a whole-Book pass, the target's own map and index in a local one - and phase-4 results
   - publishes SpellSystemValidationState and conduit-scoped validity back through SpellSystemStates
   - reads one copy of the Spellbook spell pool per frame-wide pass and hands it to every stage and strategy
 - phases: `validation`, `runtime`
@@ -12009,17 +12012,18 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` | uses | `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates` | one_to_one | validation,runtime | authored |
 | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` | creates | `melder.aether.spellbook.spell_compiler.system.spell_system_validation_state.SpellSystemValidationState` | one_to_one | validation | authored |
 | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` | creates | `melder.aether.spellbook.spell_compiler.system.spell_system_validation_system.SpellSystemValidationSystem` | one_to_one | validation | authored |
+| `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` | uses | `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts` | one_to_one | validation | authored |
 
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` -> `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates`: CompilerPhase6 publishes conduit-scoped system-validation outcomes back through SpellSystemStates.
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` -> `melder.aether.spellbook.spell_compiler.system.spell_system_validation_state.SpellSystemValidationState`: CompilerPhase6 records SpellSystemValidationState as the aggregated verdict for local or frame-wide phase-6 execution.
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` -> `melder.aether.spellbook.spell_compiler.system.spell_system_validation_system.SpellSystemValidationSystem`: CompilerPhase6 builds the canonical system-validation runner from its fixed phase-6 strategy set.
+- `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` -> `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts`: CompilerPhase6 validates a whole-Book pass over the run's index and root map, read only.
 
 ### Edge candidates (26, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` creates `SpellSystemValidationSystem`
-- `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` creates `RuntimeError`
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` creates `CycleDetectionStrategy`
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` creates `BrokenSpellInDagStrategy`
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` creates `GraphConsistencyStrategy`
@@ -12038,6 +12042,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` creates `RootLineageConflictStrategy`
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` creates `OwnershipConsistencyStrategy`
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` creates `DependencyTypeSanityStrategy`
+- `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` creates `ScopeOrderingStrategy`
 - ... 6 more
 
 <!-- END FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_6.py -->
@@ -12046,7 +12051,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_7.py
 
-- source_sha256: `e309ceaec2c0cce92a1975bea2166f7a66f41ad289e5a9b92988a9b6871960fd`
+- source_sha256: `b91be4be7a38bd5a440ce75057eeabd8f7afd5012610e93e8c9c41ccdbef024b`
 - nodes: 2
 
 ### Nodes
@@ -12060,10 +12065,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CompilerPhase7` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.phases.compiler_phase_7.CompilerPhase7`
-- defined at: `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_7.py:20`
+- defined at: `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_7.py:23`
 - role: Compiler-owned phase-7 change-control wiring surface.
 - responsibilities:
-  - rebuilds or upserts change-control component-of mappings from phase-5 root blueprints
+  - rebuilds change-control component-of mappings from the owned roots of the run's map in a whole-Book pass, and upserts the target's from its own map in a local one
   - registers conduit-scoped revalidators with ChangeControlManager
   - bridges dirty-root revalidation back into SpellCompilerSystem re-entry
 - phases: `runtime`
@@ -12075,9 +12080,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_7.CompilerPhase7` | uses | `melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_7.CompilerPhase7` | uses | `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem` | one_to_one | runtime | authored |
+| `melder.aether.spellbook.spell_compiler.phases.compiler_phase_7.CompilerPhase7` | uses | `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts` | one_to_one | runtime | authored |
 
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_7.CompilerPhase7` -> `melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager`: CompilerPhase7 rebuilds or upserts component-of mappings and registers conduit revalidators through ChangeControlManager.
 - `melder.aether.spellbook.spell_compiler.phases.compiler_phase_7.CompilerPhase7` -> `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem`: CompilerPhase7 revalidation hooks re-enter SpellCompilerSystem when dirty roots need full phase reruns.
+- `melder.aether.spellbook.spell_compiler.phases.compiler_phase_7.CompilerPhase7` -> `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts`: CompilerPhase7 reads a whole-Book pass's root blueprints from the run and keeps none of them.
 
 ### Edge candidates (3, unconfirmed)
 
@@ -12698,7 +12705,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/spell_compiler.py
 
-- source_sha256: `505cb4018e6811525e0c600c148a58870ee1f12b37b8b0acb7ff82ba9696a358`
+- source_sha256: `77b874beeeb8d5387c4717895ae9eb933e05744f1dd26d15f97c71bfb571ad9c`
 - nodes: 2
 
 ### Nodes
@@ -12707,20 +12714,19 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.aether.spellbook.spell_compiler.spell_compiler`
 - defined at: `src/melder/aether/spellbook/spell_compiler/spell_compiler.py:1`
-- role: The per-spell phase pipeline owner - phases 1 through 11 for one spell.
+- role: The facade over the compiler's phase surfaces, phases 1 through 11.
 
 #### `SpellCompiler` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler`
-- defined at: `src/melder/aether/spellbook/spell_compiler/spell_compiler.py:58`
+- defined at: `src/melder/aether/spellbook/spell_compiler/spell_compiler.py:61`
 - extends: `Cleanable`
-- role: Per-spell phase pipeline owner.
+- role: Compiler facade that owns one instance of each phase surface and no spell state.
 - responsibilities:
-  - builds Phase 1 requirements from the bound spell signature
-  - builds Phase 2 symbolic graph and Phase 3 ordered local-frame artifacts
-  - runs Phase 4 and later validation and planning phases
-  - caches rooted blueprint, patch-map, execution-plan, and codegen artifacts for one spell
-- owns_state: `_requirements`, `_symbolic_graph`, `_resolution_frame`, `_root_blueprint_phase5`, `_execution_plan_phase11`, `_spell_system_index_phase5`
+  - owns one instance of each phase surface, CompilerPhase1 to CompilerPhase11, for its lifetime
+  - delegates each run_phase_* call to its phase with the spell, artifact, Spellbook and states the caller passes
+  - passes the caller's ResolutionRunArtifacts to the whole-Book entries of Phases 5, 6 and 7 (0.2.8346)
+- owns_state: `_phase_1`, `_phase_2`, `_phase_3`, `_phase_4`, `_phase_5`, `_phase_6`, `_phase_7`, `_phase_8`, `_phase_9`, `_phase_10`, `_phase_11`
 - phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `cleanup`, `run_phase_change_control`, `run_phase_change_control_local`, `run_phase_execution_plan`, `run_phase_injection_plan`, `run_phase_local_frame`, `run_phase_occurrence_plan`, `run_phase_patch_maps`, `run_phase_requirements`, `run_phase_root_blueprints`, `run_phase_root_blueprints_local`, `run_phase_symbolic_graph` (+3 more)
 
@@ -12729,37 +12735,29 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | borrows | `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates` | many_to_one | validation,runtime | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | uses | `melder.aether.conduit.meld.contracts.spell_contract.SpellContract` | many_to_one | validation | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | uses | `melder.aether.conduit.meld.contracts.spell_map.SpellMap` | many_to_one | validation | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | borrows | `melder.aether.spellbook.spell.Spell` | one_to_one | validation,runtime | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | owns_lifecycle_of | `melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint.RootResolutionBlueprint` | one_to_one | validation,runtime,cleanup | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | creates | `melder.aether.spellbook.spell_compiler.dag.directed_acyclic_work_graph.DirectedAcyclicWorkGraph` | one_to_many | validation | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | creates | `melder.aether.spellbook.spell_compiler.profiles.resolution_profile.SpellResolutionFrame` | one_to_one | validation | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | creates | `melder.aether.spellbook.spell_compiler.spell_requirements_finder.spell_requirements.SpellRequirements` | one_to_one | validation | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | creates | `melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_graph.SpellSymbolicGraph` | one_to_one | validation | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | creates | `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder` | one_to_many | validation | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | owns_lifecycle_of | `melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex` | one_to_one | validation,runtime,cleanup | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | creates | `melder.aether.spellbook.spell_compiler.system.spell_system_root_blueprint_builder.SpellSystemRootBlueprintBuilder` | one_to_many | validation | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | creates | `melder.aether.spellbook.spell_compiler.system.spell_system_validation_system.SpellSystemValidationSystem` | one_to_many | validation | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | creates | `melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellLocalTopology` | one_to_one | validation | authored |
-| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | borrows | `melder.aether.spellbook.spell_compiler.validation.validation_system.SpellValidationSystem` | many_to_one | validation | authored |
+| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | owns | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_1.CompilerPhase1` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | owns | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_2.CompilerPhase2` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | owns | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_3.CompilerPhase3` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | owns | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_4.CompilerPhase4` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | owns | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | owns | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | owns | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_7.CompilerPhase7` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | owns_lifecycle_of | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_8.CompilerPhase8` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | owns_lifecycle_of | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_9.CompilerPhase9` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | owns_lifecycle_of | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_10.CompilerPhase10` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | owns_lifecycle_of | `melder.aether.spellbook.spell_compiler.phases.compiler_phase_11.CompilerPhase11` | one_to_one | init,runtime,cleanup | authored |
 
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates`: SpellCompiler updates SpellSystemStates with direct dependency ids, local topology, and validation outcomes for the owning spell.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.conduit.meld.contracts.spell_contract.SpellContract`: SpellCompiler interprets SpellContract descriptors as late-bound contract sockets during phase analysis.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.conduit.meld.contracts.spell_map.SpellMap`: SpellCompiler resolves SpellMap descriptors as explicit local DI intent during phase analysis.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell.Spell`: SpellCompiler retains a spell reference and pushes finalized build details back into that owning Spell, but the Spell owns the crafter lifecycle.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint.RootResolutionBlueprint`: SpellCompiler retains and cleans the rooted deep-DAG blueprint used by later system validation and planning phases.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.dag.directed_acyclic_work_graph.DirectedAcyclicWorkGraph`: SpellCompiler builds directed acyclic work graphs during local-frame and rooted blueprint phases.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.profiles.resolution_profile.SpellResolutionFrame`: Phase 3 builds a spell-local ordered resolution summary from the concrete local-frame DAG.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.spell_requirements_finder.spell_requirements.SpellRequirements`: Phase 1 extracts a per-spell requirements artifact from the bound spell signature.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_graph.SpellSymbolicGraph`: Phase 2 converts requirements into symbolic constructor-socket dependencies for one spell.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder.SpellSystemAdjacencyBuilder`: SpellCompiler creates an adjacency builder to lift SpellSystemStates into a frame-wide spell-id graph for rooted blueprint work.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex`: SpellCompiler retains the Phase 5 system index that mirrors the rooted dependency structure for later validation and change-control work.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.system.spell_system_root_blueprint_builder.SpellSystemRootBlueprintBuilder`: SpellCompiler creates the rooted blueprint builder that turns the frame-wide adjacency snapshot into Phase 5 rooted DAG blueprints.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.system.spell_system_validation_system.SpellSystemValidationSystem`: SpellCompiler creates a system-level validation orchestrator when it runs the later rooted system-validation phases.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellLocalTopology`: Phase 3 builds a per-spell local topology snapshot from symbolic dependencies and resolved socket targets.
-- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.validation.validation_system.SpellValidationSystem`: SpellCompiler borrows the Spellbook-owned SpellValidationSystem for Phase 4 spell validation.
+- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.phases.compiler_phase_1.CompilerPhase1`: SpellCompiler builds its phase-1 surface, which holds no state, and drops it in its own cleanup.
+- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.phases.compiler_phase_2.CompilerPhase2`: SpellCompiler builds its phase-2 surface, which holds no state, and drops it in its own cleanup.
+- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.phases.compiler_phase_3.CompilerPhase3`: SpellCompiler builds its phase-3 surface, which holds no state, and drops it in its own cleanup.
+- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.phases.compiler_phase_4.CompilerPhase4`: SpellCompiler builds its phase-4 surface, which holds no state, and drops it in its own cleanup.
+- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5`: SpellCompiler builds its phase-5 surface, which holds no state, and drops it in its own cleanup.
+- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6`: SpellCompiler builds its phase-6 surface, which holds no state, and drops it in its own cleanup.
+- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.phases.compiler_phase_7.CompilerPhase7`: SpellCompiler builds its phase-7 surface, which holds no state, and drops it in its own cleanup.
+- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.phases.compiler_phase_8.CompilerPhase8`: SpellCompiler builds its phase-8 surface and cleans it in its own cleanup.
+- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.phases.compiler_phase_9.CompilerPhase9`: SpellCompiler builds its phase-9 surface and cleans it in its own cleanup.
+- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.phases.compiler_phase_10.CompilerPhase10`: SpellCompiler builds its phase-10 surface and cleans it in its own cleanup.
+- `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` -> `melder.aether.spellbook.spell_compiler.phases.compiler_phase_11.CompilerPhase11`: SpellCompiler builds its phase-11 surface and cleans it in its own cleanup.
 
 ### Edge candidates (11, unconfirmed)
 
@@ -12783,7 +12781,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py
 
-- source_sha256: `1855de199cbacfca5153c86033e7984f78cdfb7d2667b631eb34b53db646a768`
+- source_sha256: `e01e9eca0f110546b7bfe9b8d607d9a75751774973e6a0854659888fe5097a2d`
 - nodes: 2
 
 ### Nodes
@@ -12803,6 +12801,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - stores structural, validation, rooted-blueprint, and later codegen artifacts for one spell
   - owns cleanup and reset of spell-scoped compiler artifacts across phases 1-11
+  - holds the phase-5 parts that are the spell's own - its blueprint, and the map and index of its last target-local pass; what a whole-Book run builds for the Book stays with the run, so a spell's cleanup ends nothing another spell uses (0.2.8346)
   - tracks generic codegen model/plan/creation outputs plus phase8_11 IR freshness state
 - owns_state: `_requirements`, `_symbolic_graph`, `_resolution_frame`, `_validation_result_phase4`, `_validation_result_phase6`, `_root_blueprint_phase5`, `_spell_system_index_phase5`, `_spell_codegen_model`, `_spell_codegen_plan`, `_spell_codegen_creation`, `_codegen_ir`, `_phase8_11_codegen_ir_dirty`
 - phases: `init`, `validation`, `runtime`, `cleanup`
@@ -12830,7 +12829,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.spellbook.spell_compiler.spell_compiler_artifact.SpellCompilerArtifact` -> `melder.aether.spellbook.spell_compiler.profiles.resolution_profile.SpellResolutionFrame`: SpellCompilerArtifact owns the Phase 3 resolution frame artifact for its spell.
 - `melder.aether.spellbook.spell_compiler.spell_compiler_artifact.SpellCompilerArtifact` -> `melder.aether.spellbook.spell_compiler.spell_requirements_finder.spell_requirements.SpellRequirements`: SpellCompilerArtifact owns the Phase 1 requirements artifact for its spell when not borrowing bind-time requirements.
 - `melder.aether.spellbook.spell_compiler.spell_compiler_artifact.SpellCompilerArtifact` -> `melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_graph.SpellSymbolicGraph`: SpellCompilerArtifact owns the Phase 2 symbolic graph artifact for its spell.
-- `melder.aether.spellbook.spell_compiler.spell_compiler_artifact.SpellCompilerArtifact` -> `melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex`: SpellCompilerArtifact owns the Phase 5 spell-system index attached to its local/rooted view.
+- `melder.aether.spellbook.spell_compiler.spell_compiler_artifact.SpellCompilerArtifact` -> `melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex`: SpellCompilerArtifact owns the Phase 5 system index of its spell's own target-local pass; a whole-Book run's index belongs to that run.
 - `melder.aether.spellbook.spell_compiler.spell_compiler_artifact.SpellCompilerArtifact` -> `melder.utilities.general_base.cleanable.Cleanable`: SpellCompilerArtifact inherits the explicit cleanup lifecycle from Cleanable.
 
 ### Edge candidates (2, unconfirmed)
@@ -12846,7 +12845,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py
 
-- source_sha256: `2807bf4eac3c10f4b891213aa0f224dd1aadc48effc7d715387922eeb1aff48d`
+- source_sha256: `c42cdaa960b220c224150eb581f771290eab547f1e4668fdeb18bdaa6d20e4b3`
 - nodes: 2
 
 ### Nodes
@@ -12860,14 +12859,15 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `SpellCompilerSystem` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem`
-- defined at: `src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py:22`
+- defined at: `src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py:25`
 - extends: `Cleanable`
 - role: Compiler-owned orchestration facade over spell compilation phases.
 - responsibilities:
   - owns one instantiated SpellCompiler and SpellValidationSystem collaborator pair
+  - owns the ResolutionRunArtifacts of the whole-Book run it serves: passes it to Phases 5, 6 and 7 and ends it first in its own cleanup, so one system serves one run (0.2.8346)
   - runs phase-oriented compiler operations against the spell-owned SpellCompilerArtifact state
   - exposes convenience entrypoints for structural, rooted, validation, and change-control compiler phases
-- owns_state: `_spell_compiler`, `_spell_validator`
+- owns_state: `_spell_compiler`, `_spell_validator`, `_run_artifacts`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `cleanup_phase_artifacts`, `clear_phase5_artifacts`, `get_local_resolution_scoped_root_ids`, `get_local_resolution_scoped_spell_ids`, `is_current_spell_phase5_root`, `reset_phase_artifacts`, `run_all_phases`, `run_phase_change_control`, `run_phase_change_control_local`, `run_phase_execution_plan`, `run_phase_injection_plan` (+11 more)
 
@@ -12878,18 +12878,21 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
 | `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem` | owns_lifecycle_of | `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler` | one_to_one | runtime,cleanup | authored |
 | `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem` | owns_lifecycle_of | `melder.aether.spellbook.spell_compiler.validation.validation_system.SpellValidationSystem` | one_to_one | runtime,cleanup | authored |
+| `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem` | owns_lifecycle_of | `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts` | one_to_one | runtime,cleanup | authored |
 | `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | one_to_one | runtime,cleanup | authored |
 
 - `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem` -> `melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler`: SpellCompilerSystem owns the instantiated SpellCompiler used to run phase work against spell artifacts.
 - `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem` -> `melder.aether.spellbook.spell_compiler.validation.validation_system.SpellValidationSystem`: SpellCompilerSystem owns the SpellValidationSystem collaborator used for phase 4 spell validation.
+- `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem` -> `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts`: SpellCompilerSystem builds the holder of a whole-Book run's results empty and cleans it when the run ends, on success and on failure.
 - `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem` -> `melder.utilities.general_base.cleanable.Cleanable`: SpellCompilerSystem inherits the explicit cleanup lifecycle from Cleanable.
 
-### Edge candidates (2, unconfirmed)
+### Edge candidates (3, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem` creates `SpellCompiler`
 - `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem` creates `SpellValidationSystem`
+- `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem` creates `ResolutionRunArtifacts`
 
 <!-- END FILE: src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py -->
 
@@ -13757,6 +13760,57 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_graph.SpellSymbolicGraph` creates `ValueError`
 
 <!-- END FILE: src/melder/aether/spellbook/spell_compiler/symbolic_graph/spell_symbolic_graph.py -->
+
+<!-- BEGIN FILE: src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py -->
+
+## src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py
+
+- source_sha256: `7407340764ddee7c7b8f13b3677c6db0529ce539edd10a4ff58ab2f8c00c2b2c`
+- nodes: 2
+
+### Nodes
+
+#### `resolution_run_artifacts` (module)
+
+- id: `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts`
+- defined at: `src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py:1`
+- role: The holder of what one whole-Book resolution run builds for the Book, owned by that run.
+
+#### `ResolutionRunArtifacts` (class)
+
+- id: `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts`
+- defined at: `src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py:15`
+- extends: `Cleanable`
+- role: What Phase 5 of one whole-Book resolution run builds for the Book, owned by that run.
+- responsibilities:
+  - takes the SpellSystemIndex and the map of every root's blueprint from Phase 5 (store), ending an earlier Phase 5's results on the same system first
+  - hands a root's blueprint to its spell once (take_blueprint); the spell owns it from then on, and the map still lists it
+  - serves the index and the whole map to Phases 6 and 7 of the same run, and refuses to before Phase 5 stored them or after the run ended
+  - cleans the index and every blueprint no spell took when the run ends, one dict.pop per blueprint so a phase that outlived its barrier is never given a blueprint the run cleans (0.2.8346, GitHub #384)
+- owns_state: `_system_index`, `_root_blueprints`, `_untaken_blueprints`
+- phases: `validation`, `runtime`, `cleanup`
+- public methods: `cleanup`, `root_blueprints`, `store`, `system_index`, `take_blueprint`
+
+### Edges out
+
+| from | relation | to | cardinality | phase | origin |
+| --- | --- | --- | --- | --- | --- |
+| `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
+| `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts` | owns_lifecycle_of | `melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex` | one_to_one | validation,runtime,cleanup | authored |
+| `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts` | owns_lifecycle_of | `melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint.RootResolutionBlueprint` | one_to_many | validation,runtime,cleanup | authored |
+| `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | one_to_one | runtime,cleanup | authored |
+
+- `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts` -> `melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex`: The run owns the index Phase 5 stores in it and cleans it when it ends; no spell holds it.
+- `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts` -> `melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint.RootResolutionBlueprint`: The run owns each root blueprint no spell has taken (an existing object's, a borrowed spell's) and cleans those when it ends; a taken one is its spell's.
+- `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts` -> `melder.utilities.general_base.cleanable.Cleanable`: ResolutionRunArtifacts inherits the explicit cleanup lifecycle from Cleanable.
+
+### Edge candidates (1, unconfirmed)
+
+Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
+
+- `melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts` creates `RuntimeError`
+
+<!-- END FILE: src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py -->
 
 <!-- BEGIN FILE: src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_builder.py -->
 
@@ -16403,7 +16457,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook_creation_system.py
 
-- source_sha256: `b7d3d4da267e5b74a634ab6ec4787df5971aae7348877dddbcba82c0751a010b`
+- source_sha256: `f188a2d8af35249f3f2c0eb96ba8af3e71d3d22eb20c0963dca85616dfe814ec`
 - nodes: 2
 
 ### Nodes
@@ -16423,6 +16477,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - prepares spellbook configuration and structural phase execution before conjure
   - runs conduit-scoped resolution phases and policy gating for conjure
+  - gives each whole-Book run a SpellCompilerSystem of its own, whose cleanup in the run's finally ends what Phase 5 built for the Book; reads a target pass's scope from the target's own blueprint (0.2.8346)
   - builds and activates the root conduit for one conjure run
   - wires conduit ownership into local spells and fires conjure hooks: every active version gets the owner stamp, its resolution flag cleared and an existing object registered; then, under the same Book lock, every version parked with bind_inactive before conjure gets the owner stamp alone - what a post-conjure bind_inactive gives it - so it melds after a notch (define_conduit_into_spells, 0.2.8248); a raising stamp is logged per version
   - excludes non-resolvable definitions from executable cache payload and plan-phase eligibility

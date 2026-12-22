@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: b2fdaf6c1d6ca26169c9040ca00ab18219eb8e106a6c1a8a38f7c55bc2948228
-FILE COUNT: 596
+SOURCE FINGERPRINT: 647d22d95dee07d9db584b1709c3d5ad74bb2c987e5d355afd660bf1e308e967
+FILE COUNT: 597
 
 ================================================================================
 BEGIN FILE: src/melder/__architecture__.py
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: d91344b76aa798979ca27869b692b4940b4a5f680a9c9daef0a7b9d4c9eb619f
+CONTENT SHA256: 4f99e97a8324694506388c94f40372cb4e7b70f7aa41ece2f1eb99e4157e8cab
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8345"
+__version__ = "0.2.8346"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -119454,10 +119454,10 @@ END FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_4.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py
-CONTENT SHA256: 37c6f44896f302cfe51c224a91d292337dca85410ad25d253aa5f751adf4e843
+CONTENT SHA256: 2f6e7c62b3b438e7e21676801c0717f62b6cf7cd2c3a5fd96975d3ea8b634abe
 SOURCE ENCODING: utf-8
 ================================================================================
-from typing import TYPE_CHECKING, Collection, Dict, List, Mapping, Optional, Set
+from typing import TYPE_CHECKING, Callable, Collection, Dict, List, Mapping, Optional, Set
 from melder.aether.spellbook.spell_compiler.phases.shared_compiler_executions import (
     SharedCompilerExecutions,
 )
@@ -119493,6 +119493,9 @@ if TYPE_CHECKING:
     from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
         SpellCompilerArtifact,
     )
+    from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+        ResolutionRunArtifacts,
+    )
     from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import (
         SpellLocalTopology,
     )
@@ -119520,6 +119523,11 @@ class CompilerPhase5:
           lifecycle.
         - Dependency visibility does not grant artifact publication authority:
           publish only for spells included in the pass's own compilation scope.
+        - A spell gets its own blueprint and nothing that serves the whole Book:
+          a whole-Book pass stores its root map and system index in the run's
+          `ResolutionRunArtifacts`, which ends them with the run (0.2.8346). A
+          target-local pass leaves its map and index, which cover its target
+          alone, on that target's artifact.
         - Executable snapshots exclude non-resolvable definitions; their registration
           and local topology remain available through their original owners.
         - Each pass reads one copy of the Spellbook's spell pool and admits only
@@ -119632,14 +119640,33 @@ class CompilerPhase5:
             blueprint: RootResolutionBlueprint,
     ) -> None:
         """
-        Attach the Phase 5 root blueprint for this spell.
+        Give a spell its Phase 5 blueprint.
 
         Contract:
-            - Stores the owned-root blueprint that later validation and plan
-              phases consume.
-            - Refreshes Phase 2-5 exported IR.
-            - Invalidates later Phase 8-11 IR caches because they depend on the
-              rooted blueprint shape.
+            - Stores the blueprint the spell's validation and plan phases
+              consume. The spell owns it from here on and cleans it
+              (`SpellCompilerArtifact.cleanup`); a blueprint it replaces is
+              dropped uncleaned, because another thread may still read it.
+            - Records on the artifact and the spell whether the blueprint
+              needs a spellspace request.
+            - Invalidates what Phases 8-11 built over the earlier blueprint.
+
+        Args:
+            spell:
+                Spell the blueprint is rooted at.
+            artifact:
+                The spell's compiler artifact.
+            blueprint:
+                Blueprint handed over to the spell.
+
+        Returns:
+            None.
+
+        Raises:
+            ValueError:
+                If `blueprint` is None.
+            RuntimeError:
+                If the artifact has been cleaned.
         """
         artifact.check_cleaned()
         if blueprint is None:
@@ -119647,33 +119674,39 @@ class CompilerPhase5:
         artifact._root_blueprint_phase5 = blueprint
         artifact._requires_spellspace_request_phase5 = blueprint.requires_spellspace_request
         spell.requires_spellspace_request = blueprint.requires_spellspace_request
-        # Eager phase2_5 IR capture removed (write-only; see compiler_phase_2).
-        # The downstream invalidations below are real state transitions and
-        # must stay.
-        artifact._cleanup_occurrence_analysis_artifacts()
-        artifact._cleanup_codegen_outputs()
-        spell._cleanup_creation_context()
+        self._invalidate_later_phases(spell, artifact)
 
-    def _set_spell_system_index_phase5(
+    def _invalidate_later_phases(
             self,
             spell: Spell,
             artifact: SpellCompilerArtifact,
-            index: SpellSystemIndex,
     ) -> None:
         """
-        Attach the Phase 5 spell-system index for this spell.
+        Drop what Phases 8-11 built for a spell before this pass.
 
         Contract:
-            - Stores the spell-local handle to the wider system index.
-            - Refreshes Phase 2-5 exported IR.
-            - Invalidates later Phase 8-11 IR caches because downstream
-              planning may depend on index content.
+            - Cleans the spell's occurrence analyses, codegen outputs and
+              CreationContext, so its next compile or meld builds them again.
+            - A no-op for the parts the spell does not have: an existing object
+              never plans, but it can hold a CreationContext.
+
+        Args:
+            spell:
+                Spell whose later phases are out of date.
+            artifact:
+                The spell's compiler artifact.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError:
+                If the artifact has been cleaned.
         """
         artifact.check_cleaned()
-        if index is None:
-            raise ValueError("index must not be None.")
-        artifact._spell_system_index_phase5 = index
         # Eager phase2_5 IR capture removed (write-only; see compiler_phase_2).
+        # The downstream invalidations below are real state transitions and
+        # must stay.
         artifact._cleanup_occurrence_analysis_artifacts()
         artifact._cleanup_codegen_outputs()
         spell._cleanup_creation_context()
@@ -119778,8 +119811,7 @@ class CompilerPhase5:
             self,
             *,
             snapshot: SpellSystemAdjacencySnapshot,
-            root_blueprints: Mapping[str, RootResolutionBlueprint],
-            system_index: SpellSystemIndex,
+            take_root_blueprint: Callable[[str], Optional[RootResolutionBlueprint]],
             spell_lookup: Dict[str, Spell],
             root_builder: SpellSystemRootBlueprintBuilder,
             publication_spell_ids: Collection[str],
@@ -119794,15 +119826,16 @@ class CompilerPhase5:
             - Updates only snapshot IDs also in publication_spell_ids.
             - Keeps the complete visible snapshot for dependency analysis.
             - Does not invalidate artifacts on excluded dependency spells.
-            - Existing-creation spells get index only and skip blueprints.
-            - Builds fallback per-spell blueprint when not present as a root.
+            - Each constructed spell gets its own blueprint, a root's from
+              `take_root_blueprint` and any other built for it, and owns it.
+            - Existing-creation spells get no blueprint; their later-phase
+              state is invalidated like any other target's.
         Args:
             snapshot:
                 Scoped adjacency snapshot.
-            root_blueprints:
-                Root blueprint map produced for this snapshot.
-            system_index:
-                System index for this snapshot.
+            take_root_blueprint:
+                Hands over the blueprint this pass built for a root, or None
+                for an id that is no root of the snapshot.
             spell_lookup:
                 Visible spell_id -> spell map.
             root_builder:
@@ -119819,16 +119852,12 @@ class CompilerPhase5:
                 continue
             spell_instance = spell_lookup[spell_id]
             target_artifact = spell_instance._compiler_artifact
-            self._set_spell_system_index_phase5(
-                spell_instance,
-                target_artifact,
-                system_index,
-            )
 
             if spell_instance.is_existing_creation:
+                self._invalidate_later_phases(spell_instance, target_artifact)
                 continue
 
-            blueprint = root_blueprints.get(spell_id)
+            blueprint = take_root_blueprint(spell_id)
             if blueprint is None:
                 blueprint = root_builder.build_blueprint_for_spell_id(
                     root_spell_id=spell_id,
@@ -119940,6 +119969,8 @@ class CompilerPhase5:
             spell_system_states: SpellSystemStates,
             conduit_id: str,
             cancel_event: Optional[CancellationEvent] = None,
+            *,
+            run_artifacts: ResolutionRunArtifacts,
     ) -> None:
         """
         Phase 5 entrypoint.
@@ -119949,22 +119980,42 @@ class CompilerPhase5:
         new discovery occurs. The resulting DAGs and index are scoped to spells
         visible to the current Spellbook (local + contracted).
 
-        Phase 5 produces two related outputs:
-            - A root-only blueprint map for system validation (Phase 6).
-            - Per-spell blueprints attached to owned constructed spells so their
-              Phase 8-11 compilation can proceed. Contracted dependencies stay
-              visible without replacing their provider-owned artifacts.
+        Phase 5 produces:
+            - For the run: the map of every root's blueprint and the system
+              index, stored in `run_artifacts` for Phases 6 and 7. No spell
+              holds the map or the index (0.2.8346).
+            - For each owned constructed spell: its own blueprint, so its
+              Phase 8-11 compilation can proceed. A root's is the one in the
+              map, which its spell owns from then on. Contracted dependencies
+              stay visible without replacing their provider-owned artifacts.
             - The change-control component of the map is rebuilt from owned roots
               only, so contracted roots are not revalidated by this conduit.
 
         Args:
+            spell:
+                Spell the run was started with; its later phases are
+                invalidated like a published spell's.
+            artifact:
+                That spell's compiler artifact, which must be live.
+            spellbook:
+                Spellbook providing visibility and ownership boundaries.
+            spell_system_states:
+                Required SpellSystemStates dependency.
             conduit_id:
                 Conduit identifier used to scope resolution artifacts.
             cancel_event:
                 Optional cancellation handle.
+            run_artifacts:
+                The run's holder; receives the root map and the index before
+                any spell is given its blueprint.
 
         Returns:
             None.
+
+        Raises:
+            RuntimeError:
+                If the artifact or the run has been cleaned, a visible spell has
+                no registered state, or the Spellbook has no frame name.
         """
         artifact.check_cleaned()
 
@@ -120004,24 +120055,20 @@ class CompilerPhase5:
             spellspace_scoped_spell_ids=spellspace_scoped_spell_ids,
         )
 
+        # The run owns both before any spell takes its blueprint, so each blueprint
+        # has one owner even when a later step fails.
+        run_artifacts.store(
+            system_index=system_index,
+            root_blueprints=root_blueprints,
+        )
         self._attach_phase5_artifacts_for_snapshot(
             snapshot=filtered_snapshot,
-            root_blueprints=root_blueprints,
-            system_index=system_index,
+            take_root_blueprint=run_artifacts.take_blueprint,
             spell_lookup=spell_lookup,
             root_builder=root_builder,
             publication_spell_ids=spellbook._spells_by_id.keys(),
         )
-
-        artifact._spell_system_index_phase5 = system_index
-        artifact._entire_dag_blueprint_phase5 = {
-            root_id: blueprint
-            for root_id, blueprint in root_blueprints.items()
-        }
-        # Eager phase2_5 IR capture removed (write-only; see compiler_phase_2).
-        artifact._cleanup_occurrence_analysis_artifacts()
-        artifact._cleanup_codegen_outputs()
-        spell._cleanup_creation_context()
+        self._invalidate_later_phases(spell, artifact)
 
         # Rebuild component-of index and register a revalidation hook for dirty roots.
         frame_name = self._get_required_spellbook_frame_name(spellbook)
@@ -120106,8 +120153,8 @@ class CompilerPhase5:
             - Attach canonical phase-5 artifacts only to the selected target,
               matching the target-only Phase 8-11 rebuild. Its dependencies
               remain in the index/blueprint without invalidating their plans.
-            - Update the invoking artifact phase-2-5 cache and invalidate
-              phase 8-11 when needed.
+            - Leave the local root map and index, which cover the target
+              alone, on the target's artifact, and invalidate its phases 8-11.
 
         Args:
             spell:
@@ -120169,8 +120216,7 @@ class CompilerPhase5:
         )
         self._attach_phase5_artifacts_for_snapshot(
             snapshot=scoped_snapshot,
-            root_blueprints=local_root_blueprints,
-            system_index=system_index,
+            take_root_blueprint=local_root_blueprints.get,
             spell_lookup=spell_lookup,
             root_builder=root_builder,
             publication_spell_ids=(target_spell_id,),
@@ -120181,17 +120227,14 @@ class CompilerPhase5:
             root_id: blueprint
             for root_id, blueprint in local_root_blueprints.items()
         }
-        # Eager phase2_5 IR capture removed (write-only; see compiler_phase_2).
-        artifact._cleanup_occurrence_analysis_artifacts()
-        artifact._cleanup_codegen_outputs()
-        spell._cleanup_creation_context()
+        self._invalidate_later_phases(spell, artifact)
 
 ================================================================================
 END FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_6.py
-CONTENT SHA256: a5586d37138a1452c966ff93044accf644e811fbb19e0c1d35f05c5c7d48df46
+CONTENT SHA256: 60309e58f20361cae302f31a451e07cdef557181f81191b03dd13fdf28c82e5d
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Collection, Dict, List, Optional, Set, Tuple
@@ -120208,8 +120251,8 @@ if TYPE_CHECKING:
     from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
         SpellCompilerArtifact,
     )
-    from melder.aether.spellbook.spell_compiler.system.spell_system_index import (
-        SpellSystemIndex,
+    from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+        ResolutionRunArtifacts,
     )
     from melder.utilities.synchronization.cancellation_event_signal import (
         CancellationEvent,
@@ -120319,39 +120362,6 @@ class CompilerPhase6:
     """
 
     __slots__ = ()
-
-    def _get_required_entire_dag_blueprint_phase5(
-            self,
-            artifact: SpellCompilerArtifact,
-    ) -> Dict[str, RootResolutionBlueprint]:
-        """
-            Return the Phase 5 root-blueprint map or raise.
-            
-            Returns:
-                Dict[str, RootResolutionBlueprint]: Root blueprint map keyed by
-                root spell id.
-        """
-        root_blueprints = artifact._entire_dag_blueprint_phase5
-        if root_blueprints is None:
-            raise RuntimeError(
-                "SpellCrafter Phase 5 root blueprint map is required."
-            )
-        return root_blueprints
-
-    def _get_required_spell_system_index_phase5(
-            self,
-            artifact: SpellCompilerArtifact,
-    ) -> SpellSystemIndex:
-        """
-            Return the Phase 5 system index or raise.
-            
-            Returns:
-                SpellSystemIndex: Attached Phase 5 system index.
-        """
-        system_index = artifact._spell_system_index_phase5
-        if system_index is None:
-            raise RuntimeError("SpellCrafter Phase 5 system index is required.")
-        return system_index
 
     def _collect_local_visibility_gap_diagnostics(
             self,
@@ -120530,17 +120540,20 @@ class CompilerPhase6:
             spell_system_states: SpellSystemStates,
             conduit_id: str,
             cancel_event: Optional[CancellationEvent] = None,
+            *,
+            run_artifacts: ResolutionRunArtifacts,
     ) -> None:
         """
         Phase 6 - System-level validation.
 
-        Runs system-level validation strategies over Phase-5 artifacts and
-        Phase-4 outcomes. Records per-conduit and per-spell validation state
+        Runs system-level validation strategies over the run's Phase-5 results
+        and Phase-4 outcomes. Records per-conduit and per-spell validation state
         on all compiler artifacts.
 
         Args:
             artifact:
-                Conduit-level compiler artifact containing Phase-5 results.
+                Compiler artifact of the spell the run was started with; it
+                receives the validation state like every visible spell's.
             spellbook:
                 Spellbook containing all visible spells for this run.
             spell_system_states:
@@ -120549,8 +120562,17 @@ class CompilerPhase6:
                 Conduit identifier that scopes visibility and validity recording.
             cancel_event:
                 Optional cancellation signal used to terminate long-running work.
+            run_artifacts:
+                The run's holder of the root blueprints and system index, which
+                Phase 5 of the same run filled. Read only: the run owns them.
         Returns:
             None.
+        Raises:
+            RuntimeError:
+                If the artifact has been cleaned, or Phase 5 has not run on this
+                run.
+            Exception:
+                Whatever `SpellSystemValidationSystem.validate` raises.
         """
         artifact.check_cleaned()
 
@@ -120569,8 +120591,8 @@ class CompilerPhase6:
         # Stage 2: execute the canonical phase-6 validation strategy set.
         validator = SpellSystemValidationSystem(strategies=self._build_strategies())
         validation_state: SpellSystemValidationState = validator.validate(
-            index=self._get_required_spell_system_index_phase5(artifact),
-            blueprints=self._get_required_entire_dag_blueprint_phase5(artifact),
+            index=run_artifacts.system_index,
+            blueprints=run_artifacts.root_blueprints,
             phase4_results=phase4_results,
             broken_spell_ids=broken_spell_ids,
             spell_system_states=spell_system_states,
@@ -120711,10 +120733,10 @@ END FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_6.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_7.py
-CONTENT SHA256: e309ceaec2c0cce92a1975bea2166f7a66f41ad289e5a9b92988a9b6871960fd
+CONTENT SHA256: b91be4be7a38bd5a440ce75057eeabd8f7afd5012610e93e8c9c41ccdbef024b
 SOURCE ENCODING: utf-8
 ================================================================================
-from typing import TYPE_CHECKING, Optional, Set, Dict
+from typing import TYPE_CHECKING, Mapping, Optional, Set, Dict
 
 #Melder Imports
 from melder.aether.spellbook.spell_compiler.phases.compiler_phase_5 import (
@@ -120726,6 +120748,9 @@ if TYPE_CHECKING:
     )
     from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
         SpellCompilerArtifact,
+    )
+    from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+        ResolutionRunArtifacts,
     )
     from melder.aether.spellbook.spellbook import Spellbook
     from melder.utilities.synchronization.cancellation_event_signal import (
@@ -120755,11 +120780,18 @@ class CompilerPhase7:
             artifact: SpellCompilerArtifact,
     ) -> Dict[str, RootResolutionBlueprint]:
         """
-            Return the Phase 5 root-blueprint map or raise.
+            Return the root-blueprint map a target-local Phase 5 left on its target, or raise.
+            
+            Args:
+                artifact:
+                    The target spell's compiler artifact.
             
             Returns:
                 Dict[str, RootResolutionBlueprint]: Root blueprint map keyed by
                 root spell id.
+            
+            Raises:
+                RuntimeError: If no target-local Phase 5 has run on the artifact.
         """
         root_blueprints = artifact._entire_dag_blueprint_phase5
         if root_blueprints is None:
@@ -120773,20 +120805,43 @@ class CompilerPhase7:
             artifact: SpellCompilerArtifact,
             spellbook: Spellbook,
             conduit_id: str,
+            *,
+            run_artifacts: ResolutionRunArtifacts,
     ) -> None:
         """
         Phase 7 - Change-control wiring.
 
         Behaviour (conduit-scoped, idempotent):
             - Ensure the ChangeControlManager is present for the frame.
-            - Ensure the component-of index is (re)built from the Phase-5 root
-              blueprints.
+            - Ensure the component-of index is (re)built from the run's Phase-5
+              root blueprints.
             - Ensure the revalidator hook is registered.
+
+        Args:
+            artifact:
+                Compiler artifact of the spell the run was started with, which
+                must be live.
+            spellbook:
+                Spellbook supplying the change-control manager and the owned
+                spell ids.
+            conduit_id:
+                Conduit identifier used for component-of registration.
+            run_artifacts:
+                The run's holder of the root blueprints, which Phase 5 of the
+                same run filled. Read only: the run owns them.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError:
+                If the artifact has been cleaned, or Phase 5 has not run on this
+                run.
         """
         artifact.check_cleaned()
         # Stage 1: install conduit-wide component-of rebuild wiring.
         self._ensure_change_control_ready(
-            artifact,
+            run_artifacts.root_blueprints,
             spellbook,
             conduit_id,
         )
@@ -120826,7 +120881,7 @@ class CompilerPhase7:
 
     def _ensure_change_control_ready(
             self,
-            artifact: SpellCompilerArtifact,
+            root_blueprints: Mapping[str, RootResolutionBlueprint],
             spellbook: Spellbook,
             conduit_id: str,
     ) -> None:
@@ -120834,12 +120889,12 @@ class CompilerPhase7:
         Internal helper to (re)wire change-control after Phase 5 artifacts exist.
 
         Contract:
-            - Requires Phase-5 root-blueprint artifacts to be present.
             - Rebuilds conduit-scoped component-of mappings for owned root ids.
+            - Reads the blueprints and keeps none of them.
             - Installs a change-control revalidator if missing.
         Args:
-            artifact:
-                Conduit-level artifact containing the Phase-5 blueprint map.
+            root_blueprints:
+                The run's Phase-5 blueprint of every root, by spell id.
             spellbook:
                 Active spellbook supplying the change-control manager.
             conduit_id:
@@ -120849,7 +120904,7 @@ class CompilerPhase7:
         change_control_manager = spellbook._aether._get_change_control_manager(frame_name)
         owned_root_blueprints = CompilerPhase5()._filter_root_blueprints_to_owned(
             spellbook,
-            self._get_required_entire_dag_blueprint_phase5(artifact),
+            root_blueprints,
         )
         change_control_manager.rebuild_component_of(
             conduit_id,
@@ -125721,7 +125776,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_analyzer/strategies/s
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_compiler.py
-CONTENT SHA256: 505cb4018e6811525e0c600c148a58870ee1f12b37b8b0acb7ff82ba9696a358
+CONTENT SHA256: 77b874beeeb8d5387c4717895ae9eb933e05744f1dd26d15f97c71bfb571ad9c
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Dict, Optional, ClassVar
@@ -125770,6 +125825,9 @@ if TYPE_CHECKING:
     )
     from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
         SpellCompilerArtifact,
+    )
+    from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+        ResolutionRunArtifacts,
     )
     from melder.aether.spellbook.spell_compiler.validation.validation_system import (
         SpellValidationSystem,
@@ -126039,6 +126097,8 @@ class SpellCompiler(Cleanable):
             spell_system_states: SpellSystemStates,
             conduit_id: str,
             cancel_event: Optional[CancellationEvent] = None,
+            *,
+            run_artifacts: ResolutionRunArtifacts,
     ) -> None:
         """
         Run compiler phase 5 (root blueprint compilation).
@@ -126049,15 +126109,16 @@ class SpellCompiler(Cleanable):
 
         Contract:
             - Requires phase-3/-4 artifacts to be present.
-            - Produces conduit-scoped blueprint maps and conduit index data on
-              the artifact.
+            - Stores the root blueprint map and the system index, which serve
+              the whole Book, in `run_artifacts`, and gives each owned spell its
+              own blueprint.
             - Honors cancellation while compiling potentially large blueprints.
 
         Args:
             spell:
-                Spell owning the current artifact.
+                Spell the run was started with.
             artifact:
-                Mutable compiler artifact storing phase-5 output.
+                That spell's compiler artifact.
             spellbook:
                 Host spellbook context used for root and dependency expansion.
             spell_system_states:
@@ -126066,6 +126127,8 @@ class SpellCompiler(Cleanable):
                 Conduit identifier to scope blueprint artifacts.
             cancel_event:
                 Optional cancellation signal for cooperative cancellation.
+            run_artifacts:
+                The run's holder, which phases 6 and 7 of the same run read.
 
         Returns:
             None.
@@ -126077,6 +126140,7 @@ class SpellCompiler(Cleanable):
             spell_system_states,
             conduit_id,
             cancel_event=cancel_event,
+            run_artifacts=run_artifacts,
         )
 
     def run_phase_root_blueprints_local(
@@ -126134,6 +126198,8 @@ class SpellCompiler(Cleanable):
             spell_system_states: SpellSystemStates,
             conduit_id: str,
             cancel_event: Optional[CancellationEvent] = None,
+            *,
+            run_artifacts: ResolutionRunArtifacts,
     ) -> None:
         """
         Run compiler phase 6 (system validation).
@@ -126143,15 +126209,14 @@ class SpellCompiler(Cleanable):
             conduit and persist resulting validation artifacts.
 
         Contract:
-            - Depends on phase-5 artifacts and spell-system state.
+            - Depends on what phase 5 of the same run stored in `run_artifacts`
+              and on spell-system state.
             - Stores phase-6 validation state for downstream phase gating.
             - Supports cancellation for heavy validation workloads.
 
         Args:
-            spell:
-                Spell under system validation.
             artifact:
-                Shared compiler artifact used by downstream phases.
+                Compiler artifact of the spell the run was started with.
             spellbook:
                 Spellbook context for spell-id and root-resolution queries.
             spell_system_states:
@@ -126160,6 +126225,8 @@ class SpellCompiler(Cleanable):
                 Conduit identifier used to scope validation diagnostics.
             cancel_event:
                 Optional cancellation signal for cooperative cancellation.
+            run_artifacts:
+                The run's holder of the root blueprints and system index.
 
         Returns:
             None.
@@ -126170,6 +126237,7 @@ class SpellCompiler(Cleanable):
             spell_system_states,
             conduit_id,
             cancel_event=cancel_event,
+            run_artifacts=run_artifacts,
         )
 
     def run_phase_system_validation_local(
@@ -126224,6 +126292,8 @@ class SpellCompiler(Cleanable):
             artifact: SpellCompilerArtifact,
             spellbook: Spellbook,
             conduit_id: str,
+            *,
+            run_artifacts: ResolutionRunArtifacts,
     ) -> None:
         """
         Run compiler phase 7 (change-control integration).
@@ -126232,22 +126302,19 @@ class SpellCompiler(Cleanable):
             Wire change-control structures and revalidation hooks for conduit scope.
 
         Contract:
-            - Requires completed phase-5 outputs.
+            - Depends on what phase 5 of the same run stored in `run_artifacts`.
             - Registers component-of/update hooks with the active spellbook
               infrastructure.
-            - Keeps cancellation token threaded for parity with phase scheduler.
 
         Args:
-            spell:
-                Spell being compiled.
             artifact:
-                Shared compiler artifact receiving phase-7 side effects.
+                Compiler artifact of the spell the run was started with.
             spellbook:
                 Host spellbook where change-control artifacts are registered.
             conduit_id:
                 Conduit identifier to scope change-control handles.
-            cancel_event:
-                Optional cancellation signal for cooperative cancellation.
+            run_artifacts:
+                The run's holder of the root blueprints.
 
         Returns:
             None.
@@ -126256,6 +126323,7 @@ class SpellCompiler(Cleanable):
             artifact,
             spellbook,
             conduit_id,
+            run_artifacts=run_artifacts,
         )
 
     def run_phase_change_control_local(
@@ -126422,7 +126490,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_compiler.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py
-CONTENT SHA256: 1855de199cbacfca5153c86033e7984f78cdfb7d2667b631eb34b53db646a768
+CONTENT SHA256: e01e9eca0f110546b7bfe9b8d607d9a75751774973e6a0854659888fe5097a2d
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -126485,6 +126553,10 @@ class SpellCompilerArtifact(Cleanable):
         - Holds only spell-scoped compiler/build state.
         - Owns cleanup of attached artifact objects when they expose a cleanup
           method.
+        - Its phase-5 system index and blueprint map are those of the spell's own
+          target-local pass, or None. What a whole-Book run builds for the Book
+          belongs to that run (`ResolutionRunArtifacts`, 0.2.8346), so a spell's
+          cleanup ends nothing another spell uses.
         - Does not own `Spell`, `Spellbook`, validators, or frame-level
           services.
         - Starts empty and additive; existing `SpellCrafter` behavior remains
@@ -126828,7 +126900,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py
-CONTENT SHA256: 2807bf4eac3c10f4b891213aa0f224dd1aadc48effc7d715387922eeb1aff48d
+CONTENT SHA256: c42cdaa960b220c224150eb581f771290eab547f1e4668fdeb18bdaa6d20e4b3
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Dict, Optional, Set, Tuple, ClassVar
@@ -126836,6 +126908,9 @@ from typing import TYPE_CHECKING, Any, Dict, Optional, Set, Tuple, ClassVar
 # Melder imports
 from melder.aether.spellbook.spell_compiler.spell_compiler import (
     SpellCompiler,
+)
+from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+    ResolutionRunArtifacts,
 )
 from melder.aether.spellbook.spell_compiler.validation.validation_system import (
     SpellValidationSystem,
@@ -126863,6 +126938,10 @@ class SpellCompilerSystem(Cleanable):
     Contract:
         - Owns one instantiated `SpellCompiler`.
         - Owns one instantiated `SpellValidationSystem`.
+        - Owns what a whole-Book phase 5 builds for the Book
+          (`ResolutionRunArtifacts`): phases 6 and 7 on the same system read it,
+          and this system's cleanup ends it. One system serves one whole-Book
+          run; a second phase 5 on it ends the first one's results.
         - Does not own a per-spell compiler artifact state; that remains on the
           spell.
         - Does not own a Spellbook; callers provide `spellbook` explicitly at
@@ -126873,45 +126952,45 @@ class SpellCompilerSystem(Cleanable):
     __slots__ = Cleanable.__slots__ + [
         "_spell_compiler",
         "_spell_validator",
+        "_run_artifacts",
     ]
     def __init__(self) -> None:
         """
-            Create a new SpellCrafter for one bound: class: 'Spell`.
+            Create a compiler system with its own compiler and validator.
             
             Contract:
-                - Captures shared spell-owned services needed by later phases, such
-                  as the spell validator and spell-system-state view.
-                - Starts with empty artifact caches for all later phases.
-                - Allows callers that already built a resolution profile to avoid
-                  duplicating the first requirements extraction step.
+                - Takes no Spellbook and no spell; callers pass them per phase.
+                - Its whole-Book results are empty until phase 5 runs on it.
         """
         super().__init__()
         self._spell_compiler: SpellCompiler = SpellCompiler()
         self._spell_validator: SpellValidationSystem = SpellValidationSystem()
+        self._run_artifacts: ResolutionRunArtifacts = ResolutionRunArtifacts()
 
     def cleanup(self) -> None:
         """
-        Deterministically release all crafter-owned phase artifacts.
+        Deterministically release the collaborators this system owns.
 
         Behaviour:
-            * Cleans and clears structural artifacts from Phases 1-4.
-            * Cleans and clears later blueprint/plan/index artifacts from
-              Phases 5-11 when present.
-            * Drops cached compiled executor/codegen state.
-            * Resets validation and broken-state flags held by the crafter.
-            * Releases references to the owning spell and shared helper
-              services without mutating or disposing those external owners.
+            * Ends the results of the whole-Book run it served, if any: the
+              system index and every blueprint no spell took.
+            * Cleans the compiler and the validator.
+            * Touches no spell: a spell's compiler artifact stays with the
+              spell, the blueprint a run gave it included.
 
         Contract:
-            Cleanup is idempotent. After cleanup, the crafter is unusable and
-            future accesses must fail through `check_cleaned()`.
+            Cleanup is idempotent. After cleanup the system is unusable.
+
+        Returns:
+            None.
         """
         if self._cleaned:
             return
         self._cleaned = True
+        self._run_artifacts.cleanup()
         self._spell_compiler.cleanup()
-        if hasattr(self._spell_validator, "cleanup"):
-            self._spell_validator.cleanup()
+        self._spell_validator.cleanup()
+        del self._run_artifacts
         del self._spell_validator
         del self._spell_compiler
 
@@ -127099,14 +127178,19 @@ class SpellCompilerSystem(Cleanable):
             no new discovery occurs. The resulting DAGs and index are scoped to
             spells visible to the current Spellbook (local + contracted).
             
-            Phase 5 produces two related outputs:
-                - A root-only blueprint map for system validation (Phase 6).
+            Phase 5 produces:
+                - For the run: the blueprint of every root and the system index, kept by
+                  this system for its Phases 6 and 7 and ended by its cleanup.
                 - Per-spell blueprints attached to constructed spells so Phase 8-10
                   and Phase 11 compilation can proceed for any meldable spell.
                 - The change-control component of the map is rebuilt from **owned** roots
                   only, so contracted roots are not revalidated by this conduit.
             
             Args:
+                spellbook:
+                    Spellbook whose visible spells the run covers.
+                spell:
+                    Spell the run is started with, the Book's first by convention.
                 conduit_id:
                     Conduit identifier used to scope resolution artifacts.
                 cancel_event:
@@ -127122,6 +127206,7 @@ class SpellCompilerSystem(Cleanable):
             spellbook._spell_system_states,
             conduit_id,
             cancel_event=cancel_event,
+            run_artifacts=self._run_artifacts,
         )
 
     def run_phase_root_blueprints_local(
@@ -127284,7 +127369,8 @@ class SpellCompilerSystem(Cleanable):
         and update per-conduit resolution validity.
 
         Contract:
-            - Requires Phase 5 to be completed successfully.
+            - Requires Phase 5 to have run on this system: it validates the
+              results that run left here.
             - Does not return a value; results are stored on the spell-owned
               compiler artifact.
             - Does not execute later phases.
@@ -127294,7 +127380,7 @@ class SpellCompilerSystem(Cleanable):
                 Spellbook providing visibility and frame-level system-state
                 context.
             spell:
-                Spell whose Phase 6 validation should run.
+                Spell the run was started with.
             conduit_id:
                 Conduit identifier used to scope resolution artifacts.
             cancel_event:
@@ -127302,6 +127388,10 @@ class SpellCompilerSystem(Cleanable):
 
         Returns:
             None.
+
+        Raises:
+            RuntimeError:
+                If Phase 5 has not run on this system.
         """
         self._spell_compiler.run_phase_system_validation(
             spell._compiler_artifact,
@@ -127309,6 +127399,7 @@ class SpellCompilerSystem(Cleanable):
             spellbook._spell_system_states,
             conduit_id,
             cancel_event=cancel_event,
+            run_artifacts=self._run_artifacts,
         )
 
     def run_phase_system_validation_local(
@@ -127365,7 +127456,8 @@ class SpellCompilerSystem(Cleanable):
         component-of indexing are prepared for this frame.
 
         Contract:
-            - Requires Phase 5 artifacts to be available.
+            - Requires Phase 5 to have run on this system: it records the roots
+              that run left here.
             - Does not return a value; wiring occurs inside the compiler-owned
               phase path.
 
@@ -127373,19 +127465,22 @@ class SpellCompilerSystem(Cleanable):
             spellbook:
                 Spellbook providing the frame-level change-control surface.
             spell:
-                Spell whose Phase 7 wiring should run.
+                Spell the run was started with.
             conduit_id:
                 Conduit identifier used to scope resolution artifacts.
-            cancel_event:
-                Optional cancellation signal shared across the scheduler.
 
         Returns:
             None.
+
+        Raises:
+            RuntimeError:
+                If Phase 5 has not run on this system.
         """
         self._spell_compiler.run_phase_change_control(
             spell._compiler_artifact,
             spellbook,
             conduit_id,
+            run_artifacts=self._run_artifacts,
         )
 
     def run_phase_change_control_local(
@@ -134571,6 +134666,220 @@ class SpellSymbolicGraph(Cleanable):
 
 ================================================================================
 END FILE: src/melder/aether/spellbook/spell_compiler/symbolic_graph/spell_symbolic_graph.py
+================================================================================
+================================================================================
+BEGIN FILE: src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py
+CONTENT SHA256: 7407340764ddee7c7b8f13b3677c6db0529ce539edd10a4ff58ab2f8c00c2b2c
+SOURCE ENCODING: utf-8
+================================================================================
+from typing import TYPE_CHECKING, Dict, Optional
+
+# Melder imports
+from melder.utilities.general_base.cleanable import Cleanable
+
+if TYPE_CHECKING:
+    from melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint import (
+        RootResolutionBlueprint,
+    )
+    from melder.aether.spellbook.spell_compiler.system.spell_system_index import (
+        SpellSystemIndex,
+    )
+
+
+class ResolutionRunArtifacts(Cleanable):
+    """
+    What Phase 5 of one whole-Book resolution run builds for the Book, owned by that run.
+
+    Purpose:
+        Carry the blueprint of every root and the SpellSystemIndex from Phase 5 to Phases 6 and 7 of the same run, and
+        end them with it (0.2.8346, patch resolution_run_owns_its_results_2026_12_22; GitHub #384). Until then both
+        were left on spells, and a spell's cleanup cleaned them as its own, so cleaning up one spell destroyed
+        blueprints other spells still used. A spell owns its own parts only; what serves the whole Book belongs to
+        the run that built it.
+
+    Contract:
+        - `store` takes both from Phase 5. Reading either one before that raises RuntimeError.
+        - `take_blueprint` hands a root's blueprint to its spell, which owns it from then on. The map still lists it,
+          for Phases 6 and 7 to read.
+        - The run owns the rest: the index, and the blueprint of each root no spell keeps one for (an existing
+          object, a borrowed spell).
+        - Every method but `cleanup` raises RuntimeError once the run has ended.
+
+    Owned State:
+        - `_system_index`: the index of the spells the run covers, or None before `store`.
+        - `_root_blueprints`: every root's blueprint by spell id, the ones spells took included (borrowed then).
+        - `_untaken_blueprints`: the blueprints no spell has taken, by spell id.
+
+    Threading:
+        Holds no lock. Each run has its own instance, and the phase scheduler runs Phases 5, 6 and 7 one after
+        another. A phase that timed out can still be running when its run is cleaned, so `take_blueprint` and
+        `cleanup` each remove a blueprint with one `dict.pop`: exactly one of them gets it, and a spell is never
+        given a blueprint the run cleans.
+
+    Lifecycle / Cleanup:
+        Created and cleaned by the run's `SpellCompilerSystem`. `cleanup()` is idempotent: it cleans the index and
+        every blueprint no spell took, and deletes the three fields. On a system that runs Phase 5 again, `store`
+        ends the earlier results first.
+
+    Registration:
+        MELDER KERNEL - guarded. Compiler-internal bookkeeping; never constructed by users.
+
+    Subsystem Context:
+        The hand-over between the whole-Book entries of `CompilerPhase5`, `CompilerPhase6` and `CompilerPhase7`. A
+        target-local run needs none: its index and map cover its target alone and stay on that spell's
+        `SpellCompilerArtifact`.
+
+    AGENT_ACCESS: internal
+
+    AGENT_PURPOSE:
+        access: internal. The root blueprints and system index one whole-Book resolution run builds and owns. Melder
+        kernel machinery: read it to understand the runtime, do not drive it directly.
+    """
+    __slots__ = Cleanable.__slots__ + [
+        "_system_index",
+        "_root_blueprints",
+        "_untaken_blueprints",
+    ]
+
+    def __init__(self) -> None:
+        """
+        Start empty, for a run whose Phase 5 has not finished building.
+
+        Contract:
+            - `_system_index` is None and the root map is empty until `store`.
+        """
+        super().__init__()
+        self._system_index: Optional[SpellSystemIndex] = None
+        self._root_blueprints: Dict[str, RootResolutionBlueprint] = {}
+        self._untaken_blueprints: Dict[str, RootResolutionBlueprint] = {}
+
+    def cleanup(self) -> None:
+        """
+        End the run's results.
+
+        Contract:
+            - Idempotent.
+            - Cleans the index and every blueprint no spell took, then drops the references. A blueprint a spell took is
+              left to that spell.
+
+        Returns:
+            None.
+        """
+        if self._cleaned:
+            return
+        self._cleaned = True
+        self._end_results()
+        del self._system_index
+        del self._root_blueprints
+        del self._untaken_blueprints
+
+    @property
+    def system_index(self) -> SpellSystemIndex:
+        """
+        Return the index of the spells this run covers.
+
+        Returns:
+            SpellSystemIndex: The index Phase 5 stored.
+
+        Raises:
+            RuntimeError: If Phase 5 has stored no results on this run yet, or the run has ended.
+        """
+        self.check_cleaned()
+        if self._system_index is None:
+            raise RuntimeError(
+                "This resolution run has no system index: run Phase 5 (root blueprints) on the same "
+                "SpellCompilerSystem before Phases 6 and 7."
+            )
+        return self._system_index
+
+    @property
+    def root_blueprints(self) -> Dict[str, RootResolutionBlueprint]:
+        """
+        Return the blueprint of every root, the ones spells took included.
+
+        Contract:
+            - The run's own map, not a copy: callers read it and never change it.
+
+        Returns:
+            Dict[str, RootResolutionBlueprint]: The map Phase 5 stored, by the root's spell id.
+
+        Raises:
+            RuntimeError: If Phase 5 has stored no results on this run yet, or the run has ended.
+        """
+        self.check_cleaned()
+        if self._system_index is None:
+            raise RuntimeError(
+                "This resolution run has no root blueprints: run Phase 5 (root blueprints) on the same "
+                "SpellCompilerSystem before Phases 6 and 7."
+            )
+        return self._root_blueprints
+
+    def store(
+            self,
+            *,
+            system_index: SpellSystemIndex,
+            root_blueprints: Dict[str, RootResolutionBlueprint],
+    ) -> None:
+        """
+        Take ownership of what Phase 5 built for the Book.
+
+        Contract:
+            - Ends the results of an earlier Phase 5 on the same system first.
+            - From here on the run owns the index and every blueprint in the map, until a spell takes one.
+
+        Args:
+            system_index: The index of the spells the run covers.
+            root_blueprints: Every root's blueprint, keyed by its spell id. Kept, not copied: the caller hands it over.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the run has ended.
+        """
+        self.check_cleaned()
+        self._end_results()
+        self._system_index = system_index
+        self._root_blueprints = root_blueprints
+        self._untaken_blueprints = dict(root_blueprints)
+
+    def take_blueprint(self, root_id: str) -> Optional[RootResolutionBlueprint]:
+        """
+        Hand a root's blueprint over to its spell.
+
+        Contract:
+            - The run stops owning the blueprint: the spell it is given to cleans it. The root map still lists it.
+            - A blueprint is handed over once; a second call for the same id returns None.
+
+        Args:
+            root_id: The spell id the blueprint is for.
+
+        Returns:
+            Optional[RootResolutionBlueprint]: The blueprint, or None when the id is no root of this run, so the run
+                built none for it.
+
+        Raises:
+            RuntimeError: If the run has ended.
+        """
+        self.check_cleaned()
+        return self._untaken_blueprints.pop(root_id, None)
+
+    def _end_results(self) -> None:
+        """
+        Clean the index and every blueprint no spell took; a no-op while the run is empty.
+
+        Returns:
+            None.
+        """
+        if self._system_index is not None:
+            self._system_index.cleanup()
+        # One pop per blueprint: a Phase 5 that outlived its run's timeout may be taking them at the same time.
+        for root_id in list(self._untaken_blueprints):
+            blueprint = self._untaken_blueprints.pop(root_id, None)
+            if blueprint is not None:
+                blueprint.cleanup()
+================================================================================
+END FILE: src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_builder.py
@@ -156405,7 +156714,7 @@ END FILE: src/melder/aether/spellbook/spellbook.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook_creation_system.py
-CONTENT SHA256: b7d3d4da267e5b74a634ab6ec4787df5971aae7348877dddbcba82c0751a010b
+CONTENT SHA256: f188a2d8af35249f3f2c0eb96ba8af3e71d3d22eb20c0963dca85616dfe814ec
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -158091,6 +158400,10 @@ class SpellbookCreationSystem(Cleanable):
             - Runs foundational phases first.
             - Runs plan phases whenever foundational phases have no errors,
               unless the caller forces a skip (cache full-hit path).
+            - Owns what phase 5 builds for the whole Book - every root's
+              blueprint and the system index - through its compiler system, and
+              ends it with that system on every way out (0.2.8346). Each spell
+              keeps only its own blueprint.
             - Cleans per-spell phase artifacts before returning.
         Args:
             spellbook: Owning Spellbook instance.
@@ -158369,8 +158682,8 @@ class SpellbookCreationSystem(Cleanable):
         Args:
             spellbook: The Book that ran the target pass.
             target_spell_id: The pass's target; never flagged.
-            scoped_spell_ids: The pass's scope: the target plus its Phase 5
-                system-index nodes.
+            scoped_spell_ids: The pass's scope: the target plus what its
+                Phase 5 blueprint reaches.
         Returns:
             tuple[str, ...]: The flagged spell ids, in sorted order.
         """
@@ -158902,8 +159215,14 @@ class SpellbookCreationSystem(Cleanable):
         Purpose:
             Derive local spell/root scope used for cleanup and diagnostics.
         Contract:
-            - Uses target spell phase-5 artifacts when available.
-            - Falls back to the target spell id as root scope.
+            - The spells are the target and everything its own Phase 5 blueprint
+              reaches: the target alone when it has none, as an existing object
+              has none.
+            - The root is the target: it is the one spell of its closure that
+              nothing else in it depends on (a cycle is refused before either
+              caller gets here).
+            - Reads the target's own part and nothing another spell's cleanup
+              can end (0.2.8346).
         Args:
             target_spell: Target spell being revalidated.
             target_spell_id: Target spell id.
@@ -158911,21 +159230,14 @@ class SpellbookCreationSystem(Cleanable):
             Tuple[Set[str], Collection[str]]:
                 `(scoped_spell_ids, scoped_root_ids)` for local resolution scope.
         Raises:
-            Exception: Propagates crafter/index access failures from target spell.
+            RuntimeError: If the target's blueprint has been cleaned, which only
+                the target's own cleanup does.
         """
         scoped_spell_ids: set[str] = {target_spell_id}
-        system_index = target_spell._compiler_artifact._spell_system_index_phase5
-        if system_index is not None:
-            scoped_spell_ids.update(system_index.nodes.keys())
-
-        root_blueprints = target_spell._compiler_artifact._entire_dag_blueprint_phase5
-        if root_blueprints is None or len(root_blueprints) == 0:
-            scoped_root_ids: Collection[str] = ()
-        else:
-            scoped_root_ids = tuple(root_blueprints.keys())
-        if len(scoped_root_ids) == 0:
-            scoped_root_ids = (target_spell_id,)
-        return scoped_spell_ids, scoped_root_ids
+        blueprint = target_spell._compiler_artifact._root_blueprint_phase5
+        if blueprint is not None:
+            scoped_spell_ids.update(blueprint.ordered_node_ids)
+        return scoped_spell_ids, (target_spell_id,)
 
     @staticmethod
     def _run_target_plan_resolution_phases(

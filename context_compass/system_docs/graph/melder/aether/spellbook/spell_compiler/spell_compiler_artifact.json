@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py",
- "source_sha256": "1855de199cbacfca5153c86033e7984f78cdfb7d2667b631eb34b53db646a768",
+ "source_sha256": "e01e9eca0f110546b7bfe9b8d607d9a75751774973e6a0854659888fe5097a2d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.spell_compiler_artifact": {
@@ -35,11 +35,12 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "6656d72e719cdd976de17e867529289678c3664b63f58e8caec1d17ecb4058a3",
+   "span_sha256": "584fb8d5943e9d509aa62870716e821107d2d48e36d9f22c2355908e302b9167",
    "role": "Spell-scoped mutable container for compiler and planning artifacts.",
    "responsibilities": [
     "stores structural, validation, rooted-blueprint, and later codegen artifacts for one spell",
     "owns cleanup and reset of spell-scoped compiler artifacts across phases 1-11",
+    "holds the phase-5 parts that are the spell's own - its blueprint, and the map and index of its last target-local pass; what a whole-Book run builds for the Book stays with the run, so a spell's cleanup ends nothing another spell uses (0.2.8346)",
     "tracks generic codegen model/plan/creation outputs plus phase8_11 IR freshness state"
    ],
    "owns_state": [
@@ -62,7 +63,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "6656d72e719cdd976de17e867529289678c3664b63f58e8caec1d17ecb4058a3"
+   "semantics_authored_against": "584fb8d5943e9d509aa62870716e821107d2d48e36d9f22c2355908e302b9167"
   }
  },
  "edges_out": [
@@ -211,7 +212,7 @@
    "from": "melder.aether.spellbook.spell_compiler.spell_compiler_artifact.SpellCompilerArtifact",
    "to": "melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex",
    "relation": "owns_lifecycle_of",
-   "why": "SpellCompilerArtifact owns the Phase 5 spell-system index attached to its local/rooted view.",
+   "why": "SpellCompilerArtifact owns the Phase 5 system index of its spell's own target-local pass; a whole-Book run's index belongs to that run.",
    "cardinality": "one_to_one",
    "phase": [
     "validation",

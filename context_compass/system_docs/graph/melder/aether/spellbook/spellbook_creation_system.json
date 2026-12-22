@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spellbook_creation_system.py",
- "source_sha256": "b7d3d4da267e5b74a634ab6ec4787df5971aae7348877dddbcba82c0751a010b",
+ "source_sha256": "f188a2d8af35249f3f2c0eb96ba8af3e71d3d22eb20c0963dca85616dfe814ec",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spellbook_creation_system": {
@@ -59,11 +59,12 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "6e8aaad46fe1575941ff8346becd6fb10545c520518a97d6fdaf585f014768a4",
+   "span_sha256": "c4e929f550e1f1b2d2ddd33145615f9e45e94c52ef2510375bf15c1d2c1aee33",
    "role": "Conjure orchestration helper for Spellbook; its static phase drivers also serve Conduit.validate_resolution and meld-time reruns.",
    "responsibilities": [
     "prepares spellbook configuration and structural phase execution before conjure",
     "runs conduit-scoped resolution phases and policy gating for conjure",
+    "gives each whole-Book run a SpellCompilerSystem of its own, whose cleanup in the run's finally ends what Phase 5 built for the Book; reads a target pass's scope from the target's own blueprint (0.2.8346)",
     "builds and activates the root conduit for one conjure run",
     "wires conduit ownership into local spells and fires conjure hooks: every active version gets the owner stamp, its resolution flag cleared and an existing object registered; then, under the same Book lock, every version parked with bind_inactive before conjure gets the owner stamp alone - what a post-conjure bind_inactive gives it - so it melds after a notch (define_conduit_into_spells, 0.2.8248); a raising stamp is logged per version",
     "excludes non-resolvable definitions from executable cache payload and plan-phase eligibility",
@@ -90,7 +91,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "6e8aaad46fe1575941ff8346becd6fb10545c520518a97d6fdaf585f014768a4"
+   "semantics_authored_against": "c4e929f550e1f1b2d2ddd33145615f9e45e94c52ef2510375bf15c1d2c1aee33"
   }
  },
  "edges_out": [

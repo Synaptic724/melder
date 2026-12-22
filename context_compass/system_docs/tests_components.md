@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-20T22:01:16Z
+- Updated: 2026-12-22T19:07:23Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -490,7 +490,8 @@ Concurrency/Threading:
 
 Invariants/Guarantees:
 - unit tests stay close to class/method behavior
-- the densest tier: 589 `test_*.py` modules among 592 `.py` files (recounted 2026-12-20 for 0.2.8345, which added
+- the densest tier: 590 `test_*.py` modules among 593 `.py` files (recounted 2026-12-22 for 0.2.8346, which added
+  the resolution run's results module; it read 589 among 592, recounted 2026-12-20 for 0.2.8345, which added
   the callback-error modules of WeakRefNode and the three weak containers and the registry's public-reads module;
   it read 584 among 587, recounted 2026-12-20 for 0.2.8343, which added the registry's no-swallow module; it read
   583 among 586, recounted 2026-12-19 for 0.2.8341, which added
@@ -638,7 +639,9 @@ Concurrency/Threading:
 Invariants/Guarantees:
 - tier intent is explicitly documented in `tests/component/INFO.MD`: real core
   objects, stubbed external boundaries, deterministic, contract-level assertions
-- 207 `test_*.py` modules among 209 `.py` files (recounted 2026-12-20 for 0.2.8344, which added the late bind's
+- 209 `test_*.py` modules among 211 `.py` files (recounted 2026-12-22 for 0.2.8346, which added the cleaned-up
+  spell's module and the resolution run's end module; it read 207 among 209, recounted 2026-12-20 for 0.2.8344, which
+  added the late bind's
   RiskManager error module; it read 206 among 208, recounted 2026-12-19 for 0.2.8341, which added the plane's nested
   transactions module; it read 205 among 207, recounted 2026-12-19 for 0.2.8340, which added the frame doors'
   plane-claims module; it read 204 among 206, recounted 2026-12-17 for 0.2.8338, which added the DevOps
@@ -661,8 +664,9 @@ Extension Points:
 
 Key Files (C1):
 - `tests/component/INFO.MD`
-- No harness or support module of its own; the 105 test_*.py modules in
-  tests/component/melder/aether/ (recounted 2026-12-19 for 0.2.8341, with the plane's nested transactions module;
+- No harness or support module of its own; the 106 test_*.py modules in
+  tests/component/melder/aether/ (recounted 2026-12-22 for 0.2.8346, with the cleaned-up spell's module; 105
+  recounted 2026-12-19 for 0.2.8341, with the plane's nested transactions module;
   104 recounted 2026-12-19 for 0.2.8340, with the frame doors' plane-claims module; 103
   recounted 2026-12-17 for 0.2.8338, with the DevOps commands' component module; 90
   recounted 2026-12-06, with the two component modules of #354 and #351; 86 from
@@ -681,7 +685,7 @@ Key Files (C1):
   WITHOUT backticks because they are directories - descriptive, never citations.
 - `tests/component/melder/spellbook/compiler_test_helpers.py`
 - `tests/component/melder/spellbook/spell_compiler_runtime_test_support.py`
-- The spellbook tree carries 84 `test_*.py` modules beneath these (recounted 2026-12-06; it read 82); they are the
+- The spellbook tree carries 91 `test_*.py` modules beneath these (recounted 2026-12-22; it read 84); they are the
   CONTENT of this component rather than its key surfaces, and are counted here
   rather than cited so the core set stays a set an agent can verify.
 - No harness or support module of its own; the 4 test_*.py modules in
@@ -1186,6 +1190,9 @@ Purpose:
 Contract/Interface:
 - namespace/event/memory doubles for codegen tests plus helper functions that
   drive compiler phases through the supported compiler-system surfaces
+- `whole_book_run(spell, conduit_id)` runs phase 5 for the spell's whole Book and keeps the run open for its block: the
+  `WholeBookRun` it yields reads the run's index and root blueprints and runs phases 6 and 7 over them; leaving the
+  block ends the run as conjure does, each spell keeping its own blueprint (0.2.8346, GitHub #384)
 - `DetachedRiftProjectionOwner`, the Rift double, carries a frozen default `RiftConfiguration` as a live Rift does,
   because the namespace builder reads the room's output-capture settings from it (GitHub #337, 2026-11-21)
 Key Files (C1):
@@ -2126,6 +2133,12 @@ Protects:
   with the class bound only under a Protocol frame it names the address and `list[Greeter]` at the mode's
   severity (dynamic stays a WARNING and injects []) and lists `hidden_candidates` in its details; a hidden id the
   spell lookup does not hold keeps the plain text
+- what a whole-Book run owns (0.2.8346, GitHub #384; `test_resolution_run_artifacts.py`, 5 tests on real blueprints
+  and indexes): reading `ResolutionRunArtifacts` before phase 5 stored anything raises RuntimeError naming phase 5, a
+  Book with no root is readable, a taken blueprint is handed over once and survives the run's end while the index and an
+  untaken one do not, a second `store` ends the first one's results, and an ended run refuses every use and ends once;
+  `test_spell_compiler_system.py` pins that the system passes its own holder to phases 5 to 7 and ends it, and the
+  phase 5 to 7 modules pin that the pair goes to the run and a target-local pass keeps its own on the target
 Key Files (C1):
 - `tests/unit/melder/spellbook/spell_compiler/test_spell_compiler_system.py`
 - `tests/unit/melder/spellbook/spell_compiler/test_spell_compiler.py`
@@ -2146,6 +2159,7 @@ Key Files (C1):
 - `tests/unit/melder/spellbook/spell_crafter/validation/strategies/test_hidden_provider_strategy.py` (2026-11-07)
 - `tests/unit/melder/spellbook/spell_crafter/validation/test_hidden_provider_report.py` (2026-11-07)
 - `tests/unit/melder/spellbook/spell_crafter/system/validation/test_empty_collection_strategy.py` (2026-11-07)
+- `tests/unit/melder/spellbook/spell_crafter/system/test_resolution_run_artifacts.py` (#384, 0.2.8346)
 
 ### Subcomponent: Package Root Unit Cluster
 Parent Component: Unit Test Suite
@@ -2754,6 +2768,16 @@ Protects:
   error unchanged, the load's depth is back at 1 after it, and the load still ends and leaves the table empty
   (`test_a_nested_call_whose_extension_raises_puts_the_outer_depth_back`, the joiner's depth restore on a raising
   extension, not only on a refusal)
+- cleaning up one spell leaves the others of its Book working (0.2.8346, GitHub #384;
+  `test_conduit_component_cleanup_spell_leaves_other_spells_working.py`, 3 tests, 5 cases, each in fresh singletons;
+  all but the bound-last control failing first on 0.2.8345): in one dynamic frame with caching off Show needs Speaker,
+  Speaker needs a Greeter, English provides it and nothing uses Unused; after Unused is cleaned up and English notched
+  to EnglishTwo, every meld of Show builds EnglishTwo, with Unused bound first or last, and after a
+  `validate_resolution()` too; after English, the only provider, is cleaned up, every meld of Show raises the
+  UnresolvedInputError a recheck gives, naming the missing greeter; and Show, flagged by `Spell.invalidate_spell` to
+  owe only its plan, rebuilds it after another spell is cleaned up. Until then the first raised
+  "RootResolutionBlueprint has already been cleaned.", the second did once and then built the removed English, and the
+  third raised "SpellSystemIndex has already been cleaned."
 Key Files (C1):
 - `tests/component/melder/aether/test_frame_descriptor_manager_component.py`
 - `tests/component/melder/aether/test_frame_acl_component.py`
@@ -2814,6 +2838,8 @@ Key Files (C1):
   C17 of #209, 0.2.8340; the nested birth and the refused birth's identity, #382, 0.2.8341)
 - `tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_nested_transactions_component.py`
   (nested transactions on the plane, #382, 0.2.8341)
+- `tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_leaves_other_spells_working.py`
+  (cleaning up one spell, #384, 0.2.8346)
 
 ### Subcomponent: Crystallizer Component Cluster
 Parent Component: Component Test Suite
@@ -3034,6 +3060,11 @@ Protects:
 - key-set plans through real conjures: a supplied dependency and its subtree are
   never built, three of five supplied parts build only the other two, positional
   payloads, collection members, stored shared sites
+- the end of a whole-Book run (0.2.8346, GitHub #384; `test_spellbook_component_resolution_run_ends_its_results.py`, 2
+  tests, written failing first; Report needs Printer, and Settings is an existing object): conjure's run and
+  `validate_resolution()`'s each clean their own index and the existing object's blueprint, which no spell keeps, while
+  Report holds the last run's blueprint, live until the root's teardown; a run whose phase 6 raises cleans the same, and
+  the next check and meld work
 Key Files (C1):
 - `tests/component/melder/spellbook/test_spell_compiler_component_system.py`
 - `tests/component/melder/spellbook/compiler_test_helpers.py`
@@ -3044,6 +3075,7 @@ Key Files (C1):
 - `tests/component/melder/spellbook/spell_crafter/dag/test_spellbook_component_dag_local_frame.py`
 - `tests/component/melder/spellbook/spell_crafter/validation/test_spellbook_component_validation_system.py`
 - `tests/component/melder/spellbook/test_spellbook_component_override_key_set_plans.py` (key-set plans, 2026-09-26)
+- `tests/component/melder/spellbook/test_spellbook_component_resolution_run_ends_its_results.py` (#384, 0.2.8346)
 
 ### Subcomponent: Utilities Component Cluster
 Parent Component: Component Test Suite
@@ -4213,8 +4245,9 @@ this section is wrong, not the catalog.
 
 WHAT COUNTS AS A KEY FILE ON THIS SIDE. A test component's key files are its
 HARNESS AND SUPPORT SURFACES - conftests, benches, mock packages, shared
-builders - not every `test_*.py` module beneath it. The 990 test modules of the
-three CI tiers (recounted 2026-12-20 at 0.2.8345, with its five new modules; 985 recounted 2026-12-20 at
+builders - not every `test_*.py` module beneath it. The 993 test modules of the
+three CI tiers (recounted 2026-12-22 at 0.2.8346, with its three new modules; 990 recounted 2026-12-20 at
+0.2.8345, with its five new modules; 985 recounted 2026-12-20 at
 0.2.8344, with its one new module; 984 recounted 2026-12-20 at 0.2.8343,
 with its one new module; 983 recounted 2026-12-19 at 0.2.8341,
 with its two new modules; 981 recounted 2026-12-19 at 0.2.8340,
@@ -4293,9 +4326,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/component/melder/spellbook/compiler_test_helpers.py`
   start_line: 1
-  end_line: 231
-  loc: 231
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 283
+  loc: 283
+  verified_at: 2026-12-22T19:07:23Z
 - path: `tests/component/melder/spellbook/spell_compiler_runtime_test_support.py`
   start_line: 1
   end_line: 114
@@ -4744,14 +4777,20 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/spellbook/spell_compiler/test_spell_compiler_system.py`
   start_line: 1
-  end_line: 402
-  loc: 402
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 444
+  loc: 444
+  verified_at: 2026-12-22T19:07:23Z
+- path: `tests/unit/melder/spellbook/spell_crafter/system/test_resolution_run_artifacts.py`
+  start_line: 1
+  end_line: 96
+  loc: 96
+  verified_at: 2026-12-22T19:07:23Z
+  note: `ResolutionRunArtifacts`: what a whole-Book run owns, hands over and ends (0.2.8346, #384; 5 tests).
 - path: `tests/unit/melder/spellbook/spell_compiler/test_spell_compiler.py`
   start_line: 1
-  end_line: 150
-  loc: 150
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 160
+  loc: 160
+  verified_at: 2026-12-22T19:07:23Z
 - path: `tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_1.py`
   start_line: 1
   end_line: 147
@@ -4886,9 +4925,16 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/component/melder/spellbook/test_spell_compiler_component_system.py`
   start_line: 1
-  end_line: 798
-  loc: 798
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 810
+  loc: 810
+  verified_at: 2026-12-22T19:07:23Z
+- path: `tests/component/melder/spellbook/test_spellbook_component_resolution_run_ends_its_results.py`
+  start_line: 1
+  end_line: 163
+  loc: 163
+  verified_at: 2026-12-22T19:07:23Z
+  note: a whole-Book run cleans its index and the blueprints no spell keeps, on success and on failure
+    (0.2.8346, #384; 2 tests; written failing first).
 - path: `tests/component/melder/spellbook/spell_compiler/test_spell_codegen_pipeline_component.py`
   start_line: 1
   end_line: 157
@@ -5024,9 +5070,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/integration/melder/spellbook/test_spellbook_integration_spell_crafter.py`
   start_line: 1
-  end_line: 973
-  loc: 973
-  verified_at: 2026-11-30T16:37:25Z
+  end_line: 976
+  loc: 976
+  verified_at: 2026-12-22T19:07:23Z
 - path: `tests/integration/melder/spellbook/test_spell_compiler_system_integration.py`
   start_line: 1
   end_line: 587
@@ -5127,9 +5173,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: the index moves name their spell by spell_id or Spell; the argument checks and the resolution (0.2.8249).
 - path: `tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py`
   start_line: 1
-  end_line: 235
-  loc: 235
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 241
+  loc: 241
+  verified_at: 2026-12-22T19:07:23Z
 - path: `tests/unit/melder/test_package_public_surface.py`
   start_line: 1
   end_line: 386
@@ -5485,9 +5531,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-10-25T13:29:00Z
 - path: `tests/integration/melder/spellbook/test_spellbook_integration_validation_system.py`
   start_line: 1
-  end_line: 1815
-  loc: 1815
-  verified_at: 2026-11-08T12:43:38Z
+  end_line: 1805
+  loc: 1805
+  verified_at: 2026-12-22T19:07:23Z
   note: remeasured 2026-11-08 (it read 1797) after the 0.2.8278 class-lookup lane edited it.
 - path: `tests/unit/melder/spellbook/spell_crafter/validation/strategies/test_duplicate_spell_name_strategy.py`
   start_line: 1
@@ -6384,6 +6430,13 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-12-16T11:10:56Z
   note: a borrower's consumer refused while its granted copy was parked by the lender's notch away builds the copy
     again once the notch back makes it active (0.2.8336, C14 of #209; 1 test; written failing first).
+- path: `tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_leaves_other_spells_working.py`
+  start_line: 1
+  end_line: 217
+  loc: 217
+  verified_at: 2026-12-22T19:07:23Z
+  note: cleaning up one spell leaves every other spell of its Book working, whatever the bind order (0.2.8346,
+    #384; 3 tests, 5 cases; four failing first).
 - path: `tests/unit/melder/aether/dev_ops/risk_manager/test_risk_manager_reasons.py`
   start_line: 1
   end_line: 980
@@ -7078,6 +7131,19 @@ graph TD
   - `src/melder/aether/aetheric_mediator/claim_table.py`
   - `src/melder/aether/aether.py`
 
+- Cleaning up one spell leaves the others working, and a whole-Book run ends its own results (0.2.8346, GitHub #384):
+  the three new files read whole, the diff of the twenty changed ones read against HEAD, the source each pins read in
+  the working tree; the changed trees were run in the change's own pass, the GIL off (2026-12-22):
+  - `tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_leaves_other_spells_working.py`
+  - `tests/component/melder/spellbook/test_spellbook_component_resolution_run_ends_its_results.py`
+  - `tests/unit/melder/spellbook/spell_crafter/system/test_resolution_run_artifacts.py`
+  - `tests/component/melder/spellbook/compiler_test_helpers.py`
+  - `tests/unit/melder/spellbook/test_spellbook_creation_system_resolution_fastpath.py`
+  - `src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py`
+  - `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py`
+  - `src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py`
+  - `src/melder/aether/spellbook/spellbook_creation_system.py`
+
 ## Open Questions
 - ANSWERED 2026-09-26 (was: whether future external CI/docs should describe a
   formal marker taxonomy or shard map; no in-repo CI workflow evidence existed).
@@ -7089,6 +7155,18 @@ graph TD
   scan/bind coverage grows.
 
 ## Context / Handoff Summary
+2026-12-22 cleaning up one spell leaves the others working (0.2.8346, GitHub #384, a story under #209; patch
+resolution_run_owns_its_results_2026_12_22): three new modules, two of them written failing first. In the Aether
+component cluster, `test_conduit_component_cleanup_spell_leaves_other_spells_working.py` (3 tests, 5 cases) pins what
+the other spells do after a cleanup; in the Spellbook Compiler Component Cluster,
+`test_spellbook_component_resolution_run_ends_its_results.py` (2 tests) pins what a run cleans when it ends; and in the
+Spellbook Compiler Unit Cluster, `test_resolution_run_artifacts.py` (5 tests) pins the holder itself. The tests that
+read a whole-Book run's index and root map from the spell it was started with read them from the run now, through the
+`whole_book_run` helper of `compiler_test_helpers.py` or a holder of their own, and the two scope tests of
+`test_spellbook_creation_system_resolution_fastpath.py` pin the scope read from the target's own blueprint. The unit and
+component tiers, the component aether and spellbook trees and the three-tier total are recounted from disk (590 among
+593, 209 among 211, 106, 91 and 993). Where to start: the #384 entries of those three clusters.
+
 2026-12-19 the Aetheric Mediator plane nests transactions (0.2.8341, GitHub #382, a story under #209; patch
 aetheric_mediator_nested_transactions_2026_12_19): two new files and one changed. In the Aetheric Mediator Lifecycle
 Unit Cluster, `test_claim_table_extend_unit.py` (6 tests) pins `ClaimTable.try_extend` on a bare table - covered

@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8345"
-SOURCE_SHA256 = "aefea290e152bf859de446cbb8882f604c17aa61fe1848e809293a8f45f4b423"
-ENTRY_COUNT = 644
+BUILT_FOR_VERSION = "0.2.8346"
+SOURCE_SHA256 = "a40b8c53ebc48459cf79922f53c1fb584523c1a803fba0799b86318f414a1799"
+ENTRY_COUNT = 645
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -325,6 +325,7 @@ ENTRIES = (
     ('melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot', 'StructuralSnapshot'),
     ('melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_dependency', 'SpellSymbolicDependency'),
     ('melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_graph', 'SpellSymbolicGraph'),
+    ('melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts', 'ResolutionRunArtifacts'),
     ('melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder', 'SpellSystemAdjacencyBuilder'),
     ('melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot', 'SpellSystemAdjacencySnapshot'),
     ('melder.aether.spellbook.spell_compiler.system.spell_system_index', 'SpellSystemIndex'),

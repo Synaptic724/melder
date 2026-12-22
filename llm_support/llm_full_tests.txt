@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 8ca5c61b273186ba52ed4ebd01f359d44ee239c82efe37477ba414b5f05199f7
-FILE COUNT: 1274
+SOURCE FINGERPRINT: 039d04223f28ccbf4ca18e1930cbbd2b54b9cff402b2aff2cfda451ad6e7f774
+FILE COUNT: 1277
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -7202,6 +7202,231 @@ def test_cleanup_spell_refuses_a_spell_id_its_book_does_not_own(whose: str) -> N
     world.cleanup()
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_by_spell_id.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_leaves_other_spells_working.py
+CONTENT SHA256: 947ddc4a430935ece6194cd62355e566bf4622b9895b483871fbd132069dae4d
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: cleaning up one spell leaves every other spell of its Book working (GitHub #384; the owner's rule of
+2026-12-22: a spell owns its own parts, and a Spellbook owns its spells; 0.2.8346).
+
+Until 0.2.8346 a whole-Book resolution run - conjure's, or `validate_resolution()`'s - left what it builds for the Book
+on spells: the map of every root's blueprint on the first-bound spell, and one system index on every spell. A spell's
+cleanup cleaned both as its own. After the first-bound spell was cleaned up, a meld that had to recompile raised
+"RootResolutionBlueprint has already been cleaned."; when it was the only provider that was cleaned up, the next meld
+then ran the old plan and built the removed class. The run owns both now and ends them itself.
+
+The world: one dynamic frame with caching off. Show needs Speaker, Speaker needs a Greeter, English provides it, and
+nothing uses Unused.
+"""
+from typing import Dict, Iterator, Protocol, Tuple
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.nexus.nexus import Nexus
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
+
+
+class Greeter(Protocol):
+    """What Speaker needs."""
+
+    def greet(self) -> str:
+        """Return a greeting."""
+        ...
+
+
+class Unused:
+    """Nothing uses it and it uses nothing."""
+
+
+class English:
+    """The one Greeter bound before conjure."""
+
+    def greet(self) -> str:
+        """Return the English greeting."""
+        return "hello"
+
+
+class EnglishTwo:
+    """The version English's index is notched to."""
+
+    def greet(self) -> str:
+        """Return the second English greeting."""
+        return "hello again"
+
+
+class Speaker:
+    """Needs a Greeter."""
+
+    def __init__(self, greeter: Greeter) -> None:
+        """
+        Keep the greeter it is built with.
+
+        Args:
+            greeter: The Greeter the Book resolves.
+        """
+        self.greeter = greeter
+
+
+class Show:
+    """Needs a Speaker."""
+
+    def __init__(self, speaker: Speaker) -> None:
+        """
+        Keep the speaker it is built with.
+
+        Args:
+            speaker: The Speaker the Book resolves.
+        """
+        self.speaker = speaker
+
+
+class ShowWorld:
+    """One conjured dynamic Book, its classes bound in a given order, with Show melded once."""
+
+    def __init__(self, frame: str, order: Tuple[type, ...]) -> None:
+        """
+        Build the world in `frame`.
+
+        Args:
+            frame: The frame's name; the Book sets it dynamic with caching off.
+            order: The classes, in the order they are bound.
+        """
+        self.book = Spellbook(aetheric_frame=frame)
+        self.book.configure_aether_frame(
+            system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+        )
+        self.ids: Dict[str, str] = {}
+        for spell in order:
+            if spell is English:
+                self.ids["English"] = self.book.bind(
+                    spell=English, spellframe=Greeter, binding_name="english", existence=Existence.many,
+                )
+            else:
+                self.ids[spell.__name__] = self.book.bind(spell=spell, existence=Existence.many)
+        self.root = self.book.conjure(dynamic=True, name=f"{frame}-root")
+        assert isinstance(self.greeter_of_a_new_show(), English)
+
+    def greeter_of_a_new_show(self) -> object:
+        """
+        Meld Show.
+
+        Returns:
+            object: The Greeter at the end of the new Show's chain.
+        """
+        return self.root.meld(spell_id=self.ids["Show"]).speaker.greeter
+
+    def notch_english(self) -> None:
+        """Stage EnglishTwo on English's index and make it active."""
+        index = self.root.get_spell_by_spell_id(self.ids["English"]).spell_index
+        staged = self.root.bind_inactive(
+            spell=EnglishTwo, spell_index=index, spellframe=Greeter, binding_name="english", existence=Existence.many,
+        )
+        self.root.notch_spell(spell_index=index, spell_id=staged)
+
+
+def _reset_world() -> None:
+    """Fresh utility, Nexus and Aether singletons, rebound on Spellbook and Conduit."""
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_world() -> Iterator[None]:
+    """Isolate each test behind fresh singletons."""
+    _reset_world()
+    yield
+    _reset_world()
+
+
+@pytest.mark.parametrize(
+    ("order", "revalidated"),
+    [
+        pytest.param((Unused, English, Speaker, Show), False, id="bound-first"),
+        pytest.param((Unused, English, Speaker, Show), True, id="bound-first-revalidated"),
+        pytest.param((English, Speaker, Show, Unused), False, id="bound-last"),
+    ],
+)
+def test_melds_follow_a_notch_after_a_spell_nothing_uses_is_cleaned_up(
+        order: Tuple[type, ...], revalidated: bool,
+) -> None:
+    """
+    Regression (#384): with Unused bound first and cleaned up, every meld of Show after a notch raised RuntimeError
+    "RootResolutionBlueprint has already been cleaned."
+
+    Contract:
+        - Cleaning up a spell nothing uses changes nothing for the others, whatever the bind order, and whether the
+          last whole-Book run was conjure's or `validate_resolution()`'s.
+        - After English's index is notched, each meld of Show builds the version the notch made active.
+    """
+    world = ShowWorld("notch_after_an_unused_cleanup", order)
+    if revalidated:
+        world.root.validate_resolution()
+
+    world.root.cleanup_spell(spell_id=world.ids["Unused"])
+    world.notch_english()
+
+    built = [type(world.greeter_of_a_new_show()) for _ in range(3)]
+    assert built == [EnglishTwo, EnglishTwo, EnglishTwo]
+    world.root.cleanup()
+
+
+def test_melds_name_the_missing_input_after_the_only_provider_is_cleaned_up() -> None:
+    """
+    Regression (#384): after English, the first-bound spell and the only provider, was cleaned up, the first meld of
+    Show raised "RootResolutionBlueprint has already been cleaned." and the second built a new English, a class that
+    was no longer bound.
+
+    Contract:
+        - Every meld of Show raises UnresolvedInputError naming the input nothing provides, the answer the same meld
+          gives once `validate_resolution()` has rechecked the Book.
+    """
+    world = ShowWorld("melds_after_the_only_provider_leaves", (English, Speaker, Show))
+    world.root.cleanup_spell(spell_id=world.ids["English"])
+
+    answers = []
+    for _ in range(3):
+        with pytest.raises(UnresolvedInputError) as refused:
+            world.greeter_of_a_new_show()
+        answers.append(str(refused.value))
+
+    world.root.validate_resolution()
+    with pytest.raises(UnresolvedInputError) as rechecked:
+        world.greeter_of_a_new_show()
+    assert answers == [str(rechecked.value)] * 3
+    assert "greeter" in answers[0]
+    world.root.cleanup()
+
+
+def test_a_flagged_spell_rebuilds_its_plan_after_another_spell_is_cleaned_up() -> None:
+    """
+    Regression (#384): after any spell's cleanup, a spell that owed only its plan (`Spell.invalidate_spell`) raised
+    "SpellSystemIndex has already been cleaned." at every meld, because the plan lane took its scope from the index
+    the whole Book shared.
+
+    Contract:
+        - The plan lane rebuilds the flagged spell, whichever spell was cleaned up before it.
+    """
+    world = ShowWorld("plan_lane_after_a_cleanup", (English, Speaker, Show, Unused))
+    world.root.cleanup_spell(spell_id=world.ids["Unused"])
+
+    world.root.get_spell_by_spell_id(world.ids["Show"]).invalidate_spell()
+
+    assert [type(world.greeter_of_a_new_show()) for _ in range(2)] == [English, English]
+    world.root.cleanup()
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_leaves_other_spells_working.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster.py
@@ -48510,7 +48735,7 @@ END FILE: tests/component/melder/mutation_research/test_mutation_research_root_c
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/compiler_test_helpers.py
-CONTENT SHA256: 3629c37fd6888f5cc4e6544b0490e48712520b586706c8d3bb344ea54d586d01
+CONTENT SHA256: d4e795828cf801ebcfdeaa5773a340ccf6b02b8b25f0da1206e1c780392eb3dc
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -48521,14 +48746,97 @@ Purpose:
 Contract:
     - Uses `SpellCompilerSystem` as the only phase-execution surface.
     - Creates a short-lived compiler-system instance per helper call.
+    - Phases 6 and 7 of a whole-Book run read what phase 5 of the same run built
+      (0.2.8346), so they run inside `whole_book_run`, never on their own.
     - Never restores removed `Spell` methods or `_crafter`.
 """
 
-from typing import Any, Optional
+from contextlib import contextmanager
+from typing import Any, Dict, Iterator, Optional
 
+from melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint import (
+    RootResolutionBlueprint,
+)
 from melder.aether.spellbook.spell_compiler.spell_compiler_system import (
     SpellCompilerSystem,
 )
+from melder.aether.spellbook.spell_compiler.system.spell_system_index import (
+    SpellSystemIndex,
+)
+
+
+class WholeBookRun:
+    """
+    Purpose:
+        One open whole-Book run of compiler phases 5 to 7: phase 5 has run, and the test decides which phase follows.
+
+    Contract:
+        - Made by `whole_book_run`, which ends it with its block.
+        - `system_index` and `root_blueprints` are the run's own results, readable while the run is open.
+    """
+
+    def __init__(self, compiler_system: SpellCompilerSystem, spell: Any, conduit_id: str) -> None:
+        """
+        Keep the run's compiler system and the inputs its phases share.
+
+        Args:
+            compiler_system: The system phase 5 ran on; `whole_book_run` cleans it.
+            spell: The spell the run was started with.
+            conduit_id: The conduit the run is scoped to.
+        """
+        self._compiler_system = compiler_system
+        self._spell = spell
+        self._conduit_id = conduit_id
+
+    @property
+    def system_index(self) -> SpellSystemIndex:
+        """Return the index phase 5 built for the Book."""
+        return self._compiler_system._run_artifacts.system_index
+
+    @property
+    def root_blueprints(self) -> Dict[str, RootResolutionBlueprint]:
+        """Return every root's blueprint, by spell id."""
+        return self._compiler_system._run_artifacts.root_blueprints
+
+    def system_validation(self, cancel_event: Optional[Any] = None) -> None:
+        """
+        Run phase 6 over the run's results.
+
+        Args:
+            cancel_event: Optional cancellation event passed to the phase.
+        """
+        self._compiler_system.run_phase_system_validation(
+            self._spell._spellbook, self._spell, self._conduit_id, cancel_event=cancel_event,
+        )
+
+    def change_control(self) -> None:
+        """Run phase 7 over the run's results."""
+        self._compiler_system.run_phase_change_control(self._spell._spellbook, self._spell, self._conduit_id)
+
+
+@contextmanager
+def whole_book_run(spell: Any, conduit_id: str, cancel_event: Optional[Any] = None) -> Iterator[WholeBookRun]:
+    """
+    Run phase 5 for the spell's whole Book and keep the run open for the block.
+
+    Contract:
+        - Leaving the block cleans the run's compiler system, as `run_resolution_phases_for_conduit` does: the index and
+          the blueprints no spell took end with it, and each spell keeps its own blueprint.
+
+    Args:
+        spell: The spell the run is started with.
+        conduit_id: The conduit the run is scoped to.
+        cancel_event: Optional cancellation event passed to phase 5.
+
+    Yields:
+        WholeBookRun: The open run.
+    """
+    compiler_system = SpellCompilerSystem()
+    try:
+        compiler_system.run_phase_root_blueprints(spell._spellbook, spell, conduit_id, cancel_event=cancel_event)
+        yield WholeBookRun(compiler_system, spell, conduit_id)
+    finally:
+        compiler_system.cleanup()
 
 
 def run_phase_requirements(spell: Any, cancel_event: Optional[Any] = None) -> None:
@@ -48583,7 +48891,7 @@ def run_phase_root_blueprints(
         conduit_id: str,
         cancel_event: Optional[Any] = None,
 ) -> None:
-    """Run compiler phase 5 frame-wide for one spell."""
+    """Run compiler phase 5 frame-wide for one spell; only the spells' own blueprints outlive the call."""
     compiler_system = SpellCompilerSystem()
     try:
         compiler_system.run_phase_root_blueprints(
@@ -48614,24 +48922,6 @@ def run_phase_root_blueprints_local(
         compiler_system.cleanup()
 
 
-def run_phase_system_validation(
-        spell: Any,
-        conduit_id: str,
-        cancel_event: Optional[Any] = None,
-) -> None:
-    """Run compiler phase 6 frame-wide for one spell."""
-    compiler_system = SpellCompilerSystem()
-    try:
-        compiler_system.run_phase_system_validation(
-            spell._spellbook,
-            spell,
-            conduit_id,
-            cancel_event=cancel_event,
-        )
-    finally:
-        compiler_system.cleanup()
-
-
 def run_phase_system_validation_local(
         spell: Any,
         conduit_id: str,
@@ -48646,19 +48936,6 @@ def run_phase_system_validation_local(
             conduit_id,
             cancel_event=cancel_event,
         )
-    finally:
-        compiler_system.cleanup()
-
-
-def run_phase_change_control(
-        spell: Any,
-        conduit_id: str,
-        cancel_event: Optional[Any] = None,
-) -> None:
-    """Run compiler phase 7 frame-wide for one spell."""
-    compiler_system = SpellCompilerSystem()
-    try:
-        compiler_system.run_phase_change_control(spell._spellbook, spell, conduit_id)
     finally:
         compiler_system.cleanup()
 
@@ -49362,7 +49639,7 @@ END FILE: tests/component/melder/spellbook/spell_compiler_runtime_test_support.p
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/spell_crafter/change_control/test_spellbook_component_spell_crafter_change_control.py
-CONTENT SHA256: 92efd2c72dc4b35cbe6c2cccb4b640c8e059a0d04e38bef23f2cb02da0b854ff
+CONTENT SHA256: dce8d113a518b3bdc0e829496a0fdbc07752415107feeaea20901117ade4710f
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -49379,6 +49656,7 @@ from melder.aether.spellbook.spell_compiler.spell_compiler_system import (
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spellbook import Spellbook
+from tests.component.melder.spellbook import compiler_test_helpers
 from tests.mocks.spellbook.core_classes import BasicService
 
 from tests._frame_posture_test_support import (
@@ -49523,15 +49801,8 @@ def test_component_change_control_wires_component_of_for_local_root() -> None:
         consumer_spell = _get_spell_by_version_id(spellbook, consumer_id)
         assert consumer_spell is not None
         _run_spell_to_phase5(consumer_spell)
-        compiler_system = SpellCompilerSystem()
-        try:
-            compiler_system.run_phase_change_control(
-                spellbook,
-                consumer_spell,
-                CONDUIT_ID,
-            )
-        finally:
-            compiler_system.cleanup()
+        with compiler_test_helpers.whole_book_run(consumer_spell, CONDUIT_ID) as run:
+            run.change_control()
 
         manager = Spellbook._aether._get_change_control_manager(
             spellbook._aetheric_frame_name
@@ -51148,7 +51419,7 @@ END FILE: tests/component/melder/spellbook/spell_crafter/dag/test_spellbook_comp
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/spell_crafter/phases/test_spellbook_component_spell_crafter_phase5.py
-CONTENT SHA256: 238f187580585f6641c39f9b60b6977ab0e0f369e71f75a0c862c8ee100b391a
+CONTENT SHA256: f905a359417dc240b2155767969df13e5b675ed1385216e4676d80c3d0ef9c9d
 SOURCE ENCODING: utf-8
 ================================================================================
 import pytest
@@ -51359,19 +51630,14 @@ def test_component_phase5_system_index_marks_root_and_dependencies() -> None:
         compiler_test_helpers.run_phase_symbolic_graph(root_spell)
         compiler_test_helpers.run_phase_local_frame(root_spell)
         compiler_test_helpers.run_phase_validation(root_spell)
-        compiler_test_helpers.run_phase_root_blueprints(root_spell, "cid")
-
-        artifact = root_spell._compiler_artifact
-        system_index = artifact._spell_system_index_phase5
-        assert system_index is not None
-
-        root_node = system_index.get_node(consumer_id)
-        dep_node = system_index.get_node(service_id)
-        assert root_node is not None
-        assert dep_node is not None
-        assert root_node.is_root is True
-        assert dep_node.is_root is False
-        assert root_node.dependencies == {service_id}
+        with compiler_test_helpers.whole_book_run(root_spell, "cid") as run:
+            root_node = run.system_index.get_node(consumer_id)
+            dep_node = run.system_index.get_node(service_id)
+            assert root_node is not None
+            assert dep_node is not None
+            assert root_node.is_root is True
+            assert dep_node.is_root is False
+            assert root_node.dependencies == {service_id}
     finally:
         spellbook.cleanup()
 
@@ -51409,11 +51675,8 @@ def test_component_phase5_builds_blueprints_for_multiple_roots() -> None:
         compiler_test_helpers.run_phase_validation(service_spell)
         compiler_test_helpers.run_phase_requirements(config_spell)
 
-        compiler_test_helpers.run_phase_root_blueprints(service_spell, "cid")
-
-        blueprints = service_spell._compiler_artifact._entire_dag_blueprint_phase5
-        assert blueprints is not None
-        assert set(blueprints.keys()) == {service_id, config_id}
+        with compiler_test_helpers.whole_book_run(service_spell, "cid") as run:
+            assert set(run.root_blueprints) == {service_id, config_id}
     finally:
         spellbook.cleanup()
 
@@ -55210,7 +55473,7 @@ END FILE: tests/component/melder/spellbook/spell_crafter/system/test_spellbook_c
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/spell_crafter/system/test_spellbook_component_spell_system_phase5.py
-CONTENT SHA256: 9d2626aed6762552dbe990ec112987d44ab39c52c7f07b05f0675ebeb1dd222c
+CONTENT SHA256: a5a8618f9c46ae2d14fa97e9cbc4554e14dc2ad8b3bd0aaacc7540adf9d71564
 SOURCE ENCODING: utf-8
 ================================================================================
 import pytest
@@ -55338,19 +55601,15 @@ def test_component_phase5_builds_system_index_and_root_blueprint() -> None:
         compiler_test_helpers.run_phase_symbolic_graph(consumer_spell)
         compiler_test_helpers.run_phase_local_frame(consumer_spell)
         compiler_test_helpers.run_phase_validation(consumer_spell)
-        compiler_test_helpers.run_phase_root_blueprints(consumer_spell, "cid")
-
-        index = consumer_spell._compiler_artifact._spell_system_index_phase5
-        assert index is not None
-
-        consumer_node = index.get_node(consumer_id)
-        service_node = index.get_node(service_id)
-        assert consumer_node is not None
-        assert service_node is not None
-        assert consumer_node.dependencies == {service_id}
-        assert service_node.dependencies == set()
-        assert consumer_node.is_root is True
-        assert service_node.is_root is False
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            consumer_node = run.system_index.get_node(consumer_id)
+            service_node = run.system_index.get_node(service_id)
+            assert consumer_node is not None
+            assert service_node is not None
+            assert consumer_node.dependencies == {service_id}
+            assert service_node.dependencies == set()
+            assert consumer_node.is_root is True
+            assert service_node.is_root is False
 
         blueprint = consumer_spell._compiler_artifact._root_blueprint_phase5
         assert blueprint is not None
@@ -55367,7 +55626,9 @@ def test_component_phase5_attaches_blueprints_to_dependencies() -> None:
         Validate Phase 5 assigns blueprints to root spells and dependencies.
     Contract:
         - Root spell has a root blueprint.
-        - Dependency spell receives a blueprint and system index for later phases.
+        - Dependency spell receives a blueprint of its own for later phases.
+        - Neither keeps the run's system index: it serves the whole Book, and the
+          run owns it (0.2.8346).
     Returns:
         None.
     Raises:
@@ -55424,7 +55685,8 @@ def test_component_phase5_attaches_blueprints_to_dependencies() -> None:
 
         assert consumer_spell._compiler_artifact._root_blueprint_phase5 is not None
         assert service_spell._compiler_artifact._root_blueprint_phase5 is not None
-        assert service_spell._compiler_artifact._spell_system_index_phase5 is not None
+        assert consumer_spell._compiler_artifact._spell_system_index_phase5 is None
+        assert service_spell._compiler_artifact._spell_system_index_phase5 is None
     finally:
         spellbook.cleanup()
 
@@ -55511,15 +55773,11 @@ def test_component_phase5_filters_out_non_visible_spells() -> None:
         compiler_test_helpers.run_phase_symbolic_graph(consumer_spell)
         compiler_test_helpers.run_phase_local_frame(consumer_spell)
         compiler_test_helpers.run_phase_validation(consumer_spell)
-        compiler_test_helpers.run_phase_root_blueprints(consumer_spell, "cid")
-
-        index = consumer_spell._compiler_artifact._spell_system_index_phase5
-        assert index is not None
-        assert remote_id not in index.nodes
-
-        blueprints = consumer_spell._compiler_artifact._entire_dag_blueprint_phase5
-        assert blueprints is not None
-        assert remote_id not in blueprints
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            assert consumer_id in run.system_index.nodes
+            assert remote_id not in run.system_index.nodes
+            assert consumer_id in run.root_blueprints
+            assert remote_id not in run.root_blueprints
     finally:
         spellbook.cleanup()
         other_book.cleanup()
@@ -55529,7 +55787,7 @@ END FILE: tests/component/melder/spellbook/spell_crafter/system/test_spellbook_c
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/spell_crafter/system/test_spellbook_component_spell_system_phase5_contracts.py
-CONTENT SHA256: 143f61e16b913f034e3690c941c45bfa211d483a37ed25548b97887cc34f04b0
+CONTENT SHA256: 653493d9646093795cf46f0126387f579ed7ff28c6cc47c48f4ddadafc53b0f5
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -55742,19 +56000,15 @@ def test_component_phase5_includes_contracted_dependency_in_index_and_blueprint(
         assert consumer_spell is not None
         _run_spell_to_phase5(consumer_spell)
 
-        index = consumer_spell._compiler_artifact._spell_system_index_phase5
-        assert index is not None
-        assert consumer_id in index.nodes
-        assert service_id in index.nodes
-        consumer_node = index.get_node(consumer_id)
-        service_node = index.get_node(service_id)
-        assert consumer_node is not None
-        assert service_node is not None
-        assert consumer_node.dependencies == {service_id}
-
-        blueprints = consumer_spell._compiler_artifact._entire_dag_blueprint_phase5
-        assert blueprints is not None
-        assert set(blueprints) == {consumer_id}
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            assert consumer_id in run.system_index.nodes
+            assert service_id in run.system_index.nodes
+            consumer_node = run.system_index.get_node(consumer_id)
+            service_node = run.system_index.get_node(service_id)
+            assert consumer_node is not None
+            assert service_node is not None
+            assert consumer_node.dependencies == {service_id}
+            assert set(run.root_blueprints) == {consumer_id}
         blueprint = consumer_spell._compiler_artifact._root_blueprint_phase5
         assert blueprint is not None
         assert set(blueprint.dag.nodes) == {consumer_id, service_id}
@@ -55952,11 +56206,10 @@ def test_component_phase5_contracts_exclude_uncontracted_remote_spells() -> None
         assert consumer_spell is not None
         _run_spell_to_phase5(consumer_spell)
 
-        index = consumer_spell._compiler_artifact._spell_system_index_phase5
-        assert index is not None
-        assert consumer_id in index.nodes
-        assert service_id in index.nodes
-        assert remote_id not in index.nodes
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            assert consumer_id in run.system_index.nodes
+            assert service_id in run.system_index.nodes
+            assert remote_id not in run.system_index.nodes
 
         blueprint = consumer_spell._compiler_artifact._root_blueprint_phase5
         assert blueprint is not None
@@ -63906,7 +64159,7 @@ END FILE: tests/component/melder/spellbook/test_ordered_disposal_binding.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_phase_component_cprofile_harness.py
-CONTENT SHA256: e0d4e3e3f39defd2f62c1adb9ab22047e3029ad9dbc7ca999e63329b2f24f732
+CONTENT SHA256: c612f4db50c99c783648d5b5ee5adc884bb3affd42ac6f0de6d2c48a2bb38d89
 SOURCE ENCODING: utf-8
 ================================================================================
 import cProfile
@@ -64192,16 +64445,16 @@ def _run_group_5_7_conduit(
     lead_spell = local_spells[0]
 
     phase_root_blueprints_start = time.perf_counter()
-    compiler_test_helpers.run_phase_root_blueprints(lead_spell, conduit_id, cancel_event=None)
-    phase_root_blueprints_ms = _ms(time.perf_counter() - phase_root_blueprints_start)
+    with compiler_test_helpers.whole_book_run(lead_spell, conduit_id) as run:
+        phase_root_blueprints_ms = _ms(time.perf_counter() - phase_root_blueprints_start)
 
-    phase_system_validation_start = time.perf_counter()
-    compiler_test_helpers.run_phase_system_validation(lead_spell, conduit_id, cancel_event=None)
-    phase_system_validation_ms = _ms(time.perf_counter() - phase_system_validation_start)
+        phase_system_validation_start = time.perf_counter()
+        run.system_validation()
+        phase_system_validation_ms = _ms(time.perf_counter() - phase_system_validation_start)
 
-    phase_change_control_start = time.perf_counter()
-    compiler_test_helpers.run_phase_change_control(lead_spell, conduit_id, cancel_event=None)
-    phase_change_control_ms = _ms(time.perf_counter() - phase_change_control_start)
+        phase_change_control_start = time.perf_counter()
+        run.change_control()
+        phase_change_control_ms = _ms(time.perf_counter() - phase_change_control_start)
 
     group_total_ms = (
         phase_root_blueprints_ms
@@ -64688,7 +64941,7 @@ END FILE: tests/component/melder/spellbook/test_scan_bind_parity_component.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spell_compiler_component_system.py
-CONTENT SHA256: f94306e2be08549f908a9f77ff6cfda470fa15d73c1002d2e1d3fc8928fb285a
+CONTENT SHA256: 295417538ee041007b63dc7a0cee09d8881d90f987085b70b6362e748ae1ffbd
 SOURCE ENCODING: utf-8
 ================================================================================
 """Component tests for SpellCompiler and SpellCompilerSystem on current surfaces."""
@@ -65085,8 +65338,14 @@ def test_component_spell_compiler_system_phase4_preserves_required_hole_as_non_b
         spellbook.cleanup()
 
 
-def test_component_spell_compiler_system_phase5_frame_wide_attaches_root_blueprint_and_index() -> None:
-    """Frame-wide Phase 5 should attach root blueprint and system index."""
+def test_component_spell_compiler_system_phase5_frame_wide_gives_each_owner_its_part() -> None:
+    """
+    Frame-wide Phase 5 should give the spell its own blueprint and keep the root map and system index on the run.
+
+    Contract:
+        - The spell holds its blueprint, the same one the run's map lists, and no map or index.
+        - Cleaning the compiler system ends the run's index and leaves the spell's blueprint live.
+    """
     spellbook = make_spellbook()
     compiler_system = SpellCompilerSystem()
     conduit_id = "component-phase5"
@@ -65109,10 +65368,16 @@ def test_component_spell_compiler_system_phase5_frame_wide_attaches_root_bluepri
         run_foundational_phases(compiler_system, spellbook, consumer_spell, conduit_id)
 
         artifact = consumer_spell._compiler_artifact
-        assert artifact._root_blueprint_phase5 is not None
-        assert artifact._spell_system_index_phase5 is not None
-        assert artifact._entire_dag_blueprint_phase5 is not None
-        assert consumer_id in artifact._entire_dag_blueprint_phase5
+        run_index = compiler_system._run_artifacts.system_index
+        blueprint = artifact._root_blueprint_phase5
+        assert run_index.get_node(consumer_id) is not None
+        assert compiler_system._run_artifacts.root_blueprints[consumer_id] is blueprint
+        assert artifact._spell_system_index_phase5 is None
+        assert artifact._entire_dag_blueprint_phase5 is None
+
+        compiler_system.cleanup()
+        assert run_index.cleaned
+        assert blueprint.root_spell_id == consumer_id
     finally:
         compiler_system.cleanup()
         spellbook.cleanup()
@@ -74867,7 +75132,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_override_key
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_override_required.py
-CONTENT SHA256: c46367e8e349f6313ca3dcf624a6c523b149e8c6faf6db46c6384be5495b8bb4
+CONTENT SHA256: cf94349a6e7dd1b53733cb0bdbfb18f9f524f8c296e21f2e42f4e13874db6d39
 SOURCE ENCODING: utf-8
 ================================================================================
 """Compiler contracts separating descriptive registrations from construction dependencies."""
@@ -75215,13 +75480,13 @@ def test_phase5_executable_view_excludes_definitions_but_keeps_local_topology(
         _structural_pass(compiler_book, compiler)
         anchor = _selected(compiler_book, anchor_id)
         compiler.run_phase_root_blueprints(compiler_book, anchor, "compiler-conduit")
-        artifact = anchor._compiler_artifact
-        assert definition_id not in artifact._entire_dag_blueprint_phase5
-        assert definition_id not in artifact._spell_system_index_phase5.nodes
+        run_artifacts = compiler._run_artifacts
+        assert definition_id not in run_artifacts.root_blueprints
+        assert definition_id not in run_artifacts.system_index.nodes
         assert _selected(compiler_book, definition_id)._compiler_artifact._root_blueprint_phase5 is None
         assert compiler_book._spell_system_states.get_local_topology_by_id(definition_id) is not None
         expected_roots = {anchor_id} if include_consumer else set()
-        assert set(artifact._entire_dag_blueprint_phase5) == expected_roots
+        assert set(run_artifacts.root_blueprints) == expected_roots
         if include_consumer:
             socket, = compiler_book._spell_system_states.get_local_topology_by_id(anchor_id).sockets
             assert socket.socket_kind is SocketKind.OVERRIDE_REQUIRED
@@ -75631,6 +75896,177 @@ def test_warm_melds_rebuild_many_with_the_same_bindings() -> None:
         assert pair.beta is conduit.meld(Beta)
 ================================================================================
 END FILE: tests/component/melder/spellbook/test_spellbook_component_positional_constructor_args.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_resolution_run_ends_its_results.py
+CONTENT SHA256: 775dea126d6fb3f7f94f3541cfb1e7b8cdc7d255ddf4ce7a2da2f84bd9c7a36b
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a whole-Book resolution run ends what it built for the Book (GitHub #384; 0.2.8346).
+
+Phase 5 of such a run - conjure's, or `validate_resolution()`'s - builds the blueprint of every root and one
+SpellSystemIndex. A spell takes its own blueprint and keeps it; the index and the blueprints no spell keeps one for (an
+existing object's) belong to the run, which cleans them when it ends, whether it passed or failed. Until 0.2.8346 both
+stayed on spells, and nothing cleaned them until one of those spells was cleaned up.
+
+The world: one dynamic frame with caching off, holding Report, which needs Printer, and Settings, an existing object.
+"""
+from typing import Any, Dict, Iterator, List, Tuple
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint import RootResolutionBlueprint
+from melder.aether.spellbook.spell_compiler.phases.compiler_phase_6 import CompilerPhase6
+from melder.aether.spellbook.spell_compiler.system.spell_system_index import SpellSystemIndex
+from melder.aether.spellbook.spell_compiler.system.spell_system_root_blueprint_builder import (
+    SpellSystemRootBlueprintBuilder,
+)
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.nexus.nexus import Nexus
+from melder.utilities.custom_exceptions.phase_execution_error import PhaseExecutionError
+
+
+class Printer:
+    """What Report needs."""
+
+
+class Report:
+    """Needs a Printer."""
+
+    def __init__(self, printer: Printer) -> None:
+        """
+        Keep the printer it is built with.
+
+        Args:
+            printer: The Printer the Book resolves.
+        """
+        self.printer = printer
+
+
+class Settings:
+    """Bound as an existing object, so no spell keeps a blueprint for it."""
+
+
+class BuiltByPhaseFive:
+    """Records every index and every root map Phase 5 builds, in the order it builds them."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """
+        Start recording.
+
+        Args:
+            monkeypatch: The test's patcher; recording ends with the test.
+        """
+        self.indexes: List[SpellSystemIndex] = []
+        self.root_maps: List[Dict[str, RootResolutionBlueprint]] = []
+        make_index = SpellSystemIndex.__init__
+        build_roots = SpellSystemRootBlueprintBuilder.build_root_blueprints
+
+        def _record_index(index: SpellSystemIndex) -> None:
+            make_index(index)
+            self.indexes.append(index)
+
+        def _record_roots(builder: SpellSystemRootBlueprintBuilder, *args: Any, **kwargs: Any) -> Dict[str, Any]:
+            built = build_roots(builder, *args, **kwargs)
+            self.root_maps.append(dict(built))
+            return built
+
+        monkeypatch.setattr(SpellSystemIndex, "__init__", _record_index)
+        monkeypatch.setattr(SpellSystemRootBlueprintBuilder, "build_root_blueprints", _record_roots)
+
+
+def _reset_world() -> None:
+    """Fresh utility, Nexus and Aether singletons, rebound on Spellbook and Conduit."""
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_world() -> Iterator[None]:
+    """Isolate each test behind fresh singletons."""
+    _reset_world()
+    yield
+    _reset_world()
+
+
+def _conjure_report_world(frame: str) -> Tuple[Spellbook, Conduit, str, str]:
+    """
+    Bind Report, Printer and a Settings object in a dynamic Book, and conjure it.
+
+    Args:
+        frame: The frame's name; the Book sets it dynamic with caching off.
+
+    Returns:
+        Tuple[Spellbook, Conduit, str, str]: The Book, its root, and the spell ids of Report and of the object.
+    """
+    book = Spellbook(aetheric_frame=frame)
+    book.configure_aether_frame(
+        system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+    )
+    report_id = book.bind(spell=Report, existence=Existence.many)
+    book.bind(spell=Printer, existence=Existence.many)
+    settings_id = book.bind(spell=Settings(), existence=Existence.unique)
+    return book, book.conjure(dynamic=True, name=f"{frame}-root"), report_id, settings_id
+
+
+def test_a_finished_run_cleans_its_index_and_the_blueprints_no_spell_keeps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Regression (#384): the index and an existing object's blueprint outlived the run that built them.
+
+    Contract:
+        - After conjure, the run's index is cleaned, and so is the blueprint of the existing object, a root no spell
+          keeps a blueprint for.
+        - Report's blueprint, which its spell took, is live and is the one its spell holds.
+        - The next whole-Book run, `validate_resolution()`, builds its own pair and ends it the same way.
+    """
+    built = BuiltByPhaseFive(monkeypatch)
+    book, root, report_id, settings_id = _conjure_report_world("a_finished_run")
+    root.validate_resolution()
+
+    assert len(built.indexes) == 2
+    assert [index.cleaned for index in built.indexes] == [True, True]
+    assert [roots[settings_id].cleaned for roots in built.root_maps] == [True, True]
+    kept = book._spells_by_id[report_id]._compiler_artifact._root_blueprint_phase5
+    assert kept is built.root_maps[-1][report_id]
+    assert not kept.cleaned
+    root.cleanup()
+    assert kept.cleaned
+
+
+def test_a_failed_run_cleans_what_it_built_and_leaves_the_spells_working(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Contract:
+        - When Phase 6 raises, the run's index and the blueprint no spell keeps are cleaned all the same.
+        - A spell keeps the blueprint the failed run gave it, live, and the next whole-Book run and meld work.
+    """
+    book, root, report_id, settings_id = _conjure_report_world("a_failed_run")
+    built = BuiltByPhaseFive(monkeypatch)
+
+    def _fail(phase: CompilerPhase6, *args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("phase 6 failed")
+
+    with monkeypatch.context() as failing:
+        failing.setattr(CompilerPhase6, "run_frame_wide", _fail)
+        with pytest.raises(PhaseExecutionError, match="phase 6 failed"):
+            root.validate_resolution()
+
+    assert [index.cleaned for index in built.indexes] == [True]
+    assert built.root_maps[0][settings_id].cleaned
+    assert not book._spells_by_id[report_id]._compiler_artifact._root_blueprint_phase5.cleaned
+    root.validate_resolution()
+    assert isinstance(root.meld(spell_id=report_id).printer, Printer)
+    root.cleanup()
+================================================================================
+END FILE: tests/component/melder/spellbook/test_spellbook_component_resolution_run_ends_its_results.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_resolvable_registration.py
@@ -77314,7 +77750,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_spell_cleanu
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spell_crafter.py
-CONTENT SHA256: 466e4852e66dcdb45513e4864bc1a54dccc0a63bcab7ace61e02ec36c9bd92dd
+CONTENT SHA256: fd40314133ebdaa273c6c1637980f196047e7c0ddb7b4215640d10905a2a8a7e
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Optional
@@ -77528,28 +77964,6 @@ def _run_phase_root_blueprints_local(spell: object, conduit_id: str) -> None:
             spell,
             conduit_id,
         )
-    finally:
-        compiler_system.cleanup()
-
-
-def _run_phase_system_validation(spell: object, conduit_id: str) -> None:
-    """
-    Purpose:
-        Run compiler phase 6 frame-wide through the compiler-system surface.
-    Contract:
-        - Uses the spell-owned Spellbook as the live compiler context.
-        - Cleans the compiler system before returning.
-    Args:
-        spell:
-            Lead/root spell under test.
-        conduit_id:
-            Conduit identifier used for the phase.
-    Returns:
-        None.
-    """
-    compiler_system = SpellCompilerSystem()
-    try:
-        compiler_system.run_phase_system_validation(spell._spellbook, spell, conduit_id)
     finally:
         compiler_system.cleanup()
 
@@ -77776,6 +78190,8 @@ class _SpellValidationSystemStub:
     Contract:
         - validate_spell returns the configured result and records call count.
         - shared-view hooks record invocation for phase orchestration.
+        - cleanup does nothing, so one stub can serve several compiler systems,
+          each of which cleans the validator it owns.
     """
     def __init__(self, result: _ValidationResultStub) -> None:
         """
@@ -77793,6 +78209,14 @@ class _SpellValidationSystemStub:
         self.call_count = 0
         self.shared_view_prepared = False
         self.shared_view_cleared = False
+
+    def cleanup(self) -> None:
+        """
+        Purpose:
+            Accept the compiler system's teardown of its validator.
+        Returns:
+            None.
+        """
 
     def validate_spell(
         self,
@@ -174421,7 +174845,7 @@ END FILE: tests/integration/melder/spellbook/test_spellbook_integration_default_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_spellbook_integration_di_shape_compiler_matrix.py
-CONTENT SHA256: 182d158797146e507d0d3ab8b30504744eb5a422d5b242c9ca2c05a5943e385c
+CONTENT SHA256: 5fe92d41ed4e7b64875f45706d56855bb4f7bf6d0a64c545180acb3caf32492a
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -175164,8 +175588,8 @@ def test_phase6_leaf_is_valid_and_conduit_state_valid() -> None:
         spell_id = spellbook.bind(spell=Leaf, existence=Existence.unique, permissions="create")
         spell = _get_spell(spellbook, spell_id)
         _phases_1_4(spell)
-        ch.run_phase_root_blueprints(spell, "cid")
-        ch.run_phase_system_validation(spell, "cid")
+        with ch.whole_book_run(spell, "cid") as run:
+            run.system_validation()
         result = spell.validation_result_phase6
         assert result.is_valid is True
         state = spellbook._spell_system_states.get_conduit_resolution_state("cid")
@@ -175185,8 +175609,8 @@ def test_phase6_broken_spell_is_invalid_and_conduit_state_invalid() -> None:
         ch.run_phase_local_frame(spell)
         spell.dependencies = ["missing-id"]
         ch.run_phase_validation(spell)
-        ch.run_phase_root_blueprints(spell, "cid")
-        ch.run_phase_system_validation(spell, "cid")
+        with ch.whole_book_run(spell, "cid") as run:
+            run.system_validation()
         result = spell.validation_result_phase6
         assert result.is_valid is False
         assert "broken_spell_in_dag" in {diag.code for diag in result.errors}
@@ -175236,8 +175660,8 @@ def test_phase6_consumer_chain_is_valid() -> None:
         for spell_id in (engine_id, consumer_id):
             _phases_1_4(_get_spell(spellbook, spell_id))
         consumer = _get_spell(spellbook, consumer_id)
-        ch.run_phase_root_blueprints(consumer, "cid")
-        ch.run_phase_system_validation(consumer, "cid")
+        with ch.whole_book_run(consumer, "cid") as run:
+            run.system_validation()
         assert consumer.validation_result_phase6.is_valid is True
     finally:
         spellbook.cleanup()
@@ -175252,10 +175676,9 @@ def test_phase6_reports_missing_index_node() -> None:
         for spell_id in (engine_id, consumer_id):
             _phases_1_4(_get_spell(spellbook, spell_id))
         consumer = _get_spell(spellbook, consumer_id)
-        ch.run_phase_root_blueprints(consumer, "cid")
-        index = consumer._compiler_artifact._spell_system_index_phase5
-        index.nodes.pop(engine_id)
-        ch.run_phase_system_validation(consumer, "cid")
+        with ch.whole_book_run(consumer, "cid") as run:
+            run.system_index.nodes.pop(engine_id)
+            run.system_validation()
         codes = {diag.code for diag in consumer.validation_result_phase6.errors}
         assert "missing_index_node" in codes
         assert "root_not_viable" in codes
@@ -175272,8 +175695,8 @@ def test_phase6_all_nodes_validated_has_no_missing_phase4() -> None:
         for spell_id in (engine_id, consumer_id):
             _phases_1_4(_get_spell(spellbook, spell_id))
         consumer = _get_spell(spellbook, consumer_id)
-        ch.run_phase_root_blueprints(consumer, "cid")
-        ch.run_phase_system_validation(consumer, "cid")
+        with ch.whole_book_run(consumer, "cid") as run:
+            run.system_validation()
         codes = {diag.code for diag in consumer.validation_result_phase6.errors}
         assert "missing_phase4_validation" not in codes
     finally:
@@ -190162,7 +190585,7 @@ END FILE: tests/integration/melder/spellbook/test_spellbook_integration_self_dep
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_spellbook_integration_spell_crafter.py
-CONTENT SHA256: 770cb7947548dad91399270975a3ed4699fd893ec3705636fb2a3f1b022ad6df
+CONTENT SHA256: e8f1a3fa3a4d2e9fc45bd44ddb6c07578181062401e798a2994815af0124c53d
 SOURCE ENCODING: utf-8
 ================================================================================
 import pytest
@@ -190175,6 +190598,7 @@ from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
+from melder.aether.spellbook.spell_compiler.spell_compiler_system import SpellCompilerSystem
 from melder.aether.spellbook.spellbook import Spellbook
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.helpers.general_helpers import SpellInputUtils
@@ -190279,9 +190703,9 @@ def _run_all_phases_via_compiler(spell, conduit_id: str):
             Spell-owned compiler artifact after the full phase flow.
     """
     artifact = _run_structural_phases_via_compiler(spell)
-    compiler_test_helpers.run_phase_root_blueprints(spell, conduit_id)
-    compiler_test_helpers.run_phase_system_validation(spell, conduit_id)
-    compiler_test_helpers.run_phase_change_control(spell, conduit_id)
+    with compiler_test_helpers.whole_book_run(spell, conduit_id) as run:
+        run.system_validation()
+        run.change_control()
     compiler_test_helpers.run_phase_occurrence_plan(spell)
     compiler_test_helpers.run_phase_injection_plan(spell)
     compiler_test_helpers.run_phase_patch_maps(spell)
@@ -190673,9 +191097,10 @@ def test_spell_crafter_phase5_requires_phase4() -> None:
 def test_spell_crafter_phase6_requires_phase5() -> None:
     """
     Purpose:
-        Validate Phase 6 refuses to run before Phase 5 artifacts.
+        Validate Phase 6 refuses to run before Phase 5.
     Contract:
-        - Phase 6 may run without Phase 5 artifacts in current behavior.
+        - A whole-Book Phase 6 reads what Phase 5 of the same run built, so on a
+          compiler system that ran no Phase 5 it raises RuntimeError naming it.
     Returns:
         None.
     Raises:
@@ -190704,11 +191129,12 @@ def test_spell_crafter_phase6_requires_phase5() -> None:
         compiler_test_helpers.run_phase_symbolic_graph(spell)
         compiler_test_helpers.run_phase_local_frame(spell)
         compiler_test_helpers.run_phase_validation(spell)
-        with pytest.raises(
-            RuntimeError,
-            match="Phase 5 system index is required",
-        ):
-            compiler_test_helpers.run_phase_system_validation(spell, "cid")
+        compiler_system = SpellCompilerSystem()
+        try:
+            with pytest.raises(RuntimeError, match="no system index: run Phase 5"):
+                compiler_system.run_phase_system_validation(spellbook, spell, "cid")
+        finally:
+            compiler_system.cleanup()
     finally:
         spellbook.cleanup()
 
@@ -191538,7 +191964,7 @@ END FILE: tests/integration/melder/spellbook/test_spellbook_integration_validati
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_spellbook_integration_validation_system.py
-CONTENT SHA256: a07df7c1b6466f03172a34032fe3612ce58eac6e8d48ba1deb7ca7eb55331715
+CONTENT SHA256: 08e6e6adee61fef843f7311644968c77aaf70a9e092c24d854e7659088f3db4e
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -192897,8 +193323,8 @@ def test_spell_validation_phase6_marks_valid_and_updates_conduit_state() -> None
         compiler_test_helpers.run_phase_symbolic_graph(spell)
         compiler_test_helpers.run_phase_local_frame(spell)
         compiler_test_helpers.run_phase_validation(spell)
-        compiler_test_helpers.run_phase_root_blueprints(spell, "cid")
-        compiler_test_helpers.run_phase_system_validation(spell, "cid")
+        with compiler_test_helpers.whole_book_run(spell, "cid") as run:
+            run.system_validation()
 
         result = spell.validation_result_phase6
         assert result is not None
@@ -192963,8 +193389,8 @@ def test_spell_validation_phase6_marks_invalid_broken_spell_in_conduit_state() -
 
         spell.dependencies = ["missing-id"]
         compiler_test_helpers.run_phase_validation(spell)
-        compiler_test_helpers.run_phase_root_blueprints(spell, "cid")
-        compiler_test_helpers.run_phase_system_validation(spell, "cid")
+        with compiler_test_helpers.whole_book_run(spell, "cid") as run:
+            run.system_validation()
 
         result = spell.validation_result_phase6
         assert result is not None
@@ -193041,8 +193467,8 @@ def test_spell_validation_phase6_reports_missing_phase4_validation_and_root_not_
         compiler_test_helpers.run_phase_symbolic_graph(consumer_spell)
         compiler_test_helpers.run_phase_local_frame(consumer_spell)
         compiler_test_helpers.run_phase_validation(consumer_spell)
-        compiler_test_helpers.run_phase_root_blueprints(consumer_spell, "cid")
-        compiler_test_helpers.run_phase_system_validation(consumer_spell, "cid")
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            run.system_validation()
 
         result = consumer_spell.validation_result_phase6
         assert result is not None
@@ -193248,14 +193674,9 @@ def test_spell_validation_phase6_reports_missing_index_node() -> None:
         compiler_test_helpers.run_phase_symbolic_graph(consumer_spell)
         compiler_test_helpers.run_phase_local_frame(consumer_spell)
         compiler_test_helpers.run_phase_validation(consumer_spell)
-        compiler_test_helpers.run_phase_root_blueprints(consumer_spell, "cid")
-
-        artifact = consumer_spell._compiler_artifact
-        system_index = artifact._spell_system_index_phase5
-        assert system_index is not None
-        system_index.nodes.pop(service_id)
-
-        compiler_test_helpers.run_phase_system_validation(consumer_spell, "cid")
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            run.system_index.nodes.pop(service_id)
+            run.system_validation()
 
         result = consumer_spell.validation_result_phase6
         assert result is not None
@@ -193336,16 +193757,11 @@ def test_spell_validation_phase6_reports_edge_mismatch_index() -> None:
         compiler_test_helpers.run_phase_symbolic_graph(consumer_spell)
         compiler_test_helpers.run_phase_local_frame(consumer_spell)
         compiler_test_helpers.run_phase_validation(consumer_spell)
-        compiler_test_helpers.run_phase_root_blueprints(consumer_spell, "cid")
-
-        artifact = consumer_spell._compiler_artifact
-        system_index = artifact._spell_system_index_phase5
-        assert system_index is not None
-        root_node = system_index.get_node(consumer_id)
-        assert root_node is not None
-        root_node._dependencies.clear()
-
-        compiler_test_helpers.run_phase_system_validation(consumer_spell, "cid")
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            root_node = run.system_index.get_node(consumer_id)
+            assert root_node is not None
+            root_node._dependencies.clear()
+            run.system_validation()
 
         result = consumer_spell.validation_result_phase6
         assert result is not None
@@ -348758,7 +349174,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_5.py
-CONTENT SHA256: 6bedf2e8802a6340f1630b3ae490c03e6a1043aa42c6c546ce95ca05b798673a
+CONTENT SHA256: 88752d277b388bc9e90ecb1d098be12e38586c99b52756d929e599987eaae61a
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests for current-surface compiler phase 5 rooted-blueprint behavior."""
@@ -348775,6 +349191,9 @@ from melder.aether.spellbook.spell_compiler.phases.compiler_phase_5 import (
 )
 from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
     SpellCompilerArtifact,
+)
+from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+    ResolutionRunArtifacts,
 )
 from melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot import (
     SpellSystemAdjacencySnapshot,
@@ -349124,59 +349543,54 @@ def test_set_root_blueprint_phase5_sets_spellspace_request_flag(
     assert captured["capture"] == []
 
 
-def test_set_spell_system_index_phase5_rejects_none(
+def test_attach_gives_an_existing_object_no_blueprint_and_invalidates_its_later_phases(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Phase 5 helper should reject a null system index."""
+    """
+    An existing object never plans, so a pass asks for no blueprint for it.
+
+    Contract:
+        - `take_root_blueprint` is not asked for the object, so its blueprint stays with whoever built it.
+        - What the object holds from later phases, its CreationContext included, is dropped like any target's.
+    """
     phase = CompilerPhase5()
-    captured = _patch_ir_exports(monkeypatch)
-    spellbook = _make_spellbook_stub(
-        spell_system_states=_SpellSystemStatesStub(
-            [_SpellStateStub("root", "lineage-root")]
-        )
-    )
-    spell = _make_spell_stub(
-        "root",
+    states = _SpellSystemStatesStub([_SpellStateStub("settings", "lineage-settings")])
+    spellbook = _make_spellbook_stub(spell_system_states=states)
+    existing_spell = _make_spell_stub(
+        "settings",
         spellbook=spellbook,
-        spell_system_states=spellbook._spell_system_states,
+        spell_system_states=states,
+        is_existing_creation=True,
+    )
+    context_cleanups: list[str] = []
+    existing_spell._cleanup_creation_context = lambda: context_cleanups.append("cleanup")
+    asked: list[str] = []
+
+    phase._attach_phase5_artifacts_for_snapshot(
+        snapshot=SimpleNamespace(all_spell_ids={"settings"}),
+        take_root_blueprint=asked.append,
+        spell_lookup=spellbook._spell_id_pool,
+        root_builder=_RootBlueprintBuilderStub(),
+        publication_spell_ids={"settings"},
     )
 
-    with pytest.raises(ValueError, match="index must not be None"):
-        phase._set_spell_system_index_phase5(spell, spell._compiler_artifact, None)
+    assert asked == []
+    assert existing_spell._compiler_artifact._root_blueprint_phase5 is None
+    assert context_cleanups == ["cleanup"]
 
-    assert captured["capture"] == []
 
-
-def test_set_spell_system_index_phase5_sets_value_and_refreshes_ir(
+def test_run_frame_wide_stores_the_books_results_on_the_run_and_gives_spells_their_own(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Phase 5 helper should store the system index and refresh IR caches."""
+    """
+    Phase 5 global entrypoint should attach each spell's blueprint and leave the root map and index with the run.
+
+    Contract:
+        - The run holds the index and the map of every root.
+        - The root spell holds its own blueprint, which the run no longer owns, and neither the map nor the index.
+    """
     phase = CompilerPhase5()
-    captured = _patch_ir_exports(monkeypatch)
-    spellbook = _make_spellbook_stub(
-        spell_system_states=_SpellSystemStatesStub(
-            [_SpellStateStub("root", "lineage-root")]
-        )
-    )
-    spell = _make_spell_stub(
-        "root",
-        spellbook=spellbook,
-        spell_system_states=spellbook._spell_system_states,
-    )
-    index = compiler_phase_5_module.SpellSystemIndex()
-
-    phase._set_spell_system_index_phase5(spell, spell._compiler_artifact, index)
-
-    assert spell._compiler_artifact._spell_system_index_phase5 is index
-    # Eager phase2_5 IR capture removed (write-only snapshot).
-    assert captured["capture"] == []
-
-
-def test_run_frame_wide_builds_index_and_attaches_blueprints(
-        monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Phase 5 global entrypoint should attach blueprints and build the index."""
-    phase = CompilerPhase5()
+    run_artifacts = ResolutionRunArtifacts()
     states = _SpellSystemStatesStub(
         [
             _SpellStateStub("root", "lineage-root"),
@@ -349230,11 +349644,11 @@ def test_run_frame_wide_builds_index_and_attaches_blueprints(
         spellbook,
         states,
         "cid",
+        run_artifacts=run_artifacts,
     )
 
-    index = root_spell._compiler_artifact._spell_system_index_phase5
+    index = run_artifacts.system_index
     assert root_spell._compiler_artifact._root_blueprint_phase5 is blueprint
-    assert index is not None
     root_node = index.get_node("root")
     dep_node = index.get_node("dep")
     assert root_node is not None
@@ -349243,9 +349657,11 @@ def test_run_frame_wide_builds_index_and_attaches_blueprints(
     assert root_node.is_root is True
     assert dep_node.is_root is False
     assert dep_node.conduit_id == "conduit-dep"
-    assert root_spell._compiler_artifact._entire_dag_blueprint_phase5 == {
-        "root": blueprint,
-    }
+    assert run_artifacts.root_blueprints == {"root": blueprint}
+    assert run_artifacts.take_blueprint("root") is None
+    assert root_spell._compiler_artifact._entire_dag_blueprint_phase5 is None
+    assert root_spell._compiler_artifact._spell_system_index_phase5 is None
+    assert dep_spell._compiler_artifact._spell_system_index_phase5 is None
     # Eager phase2_5 IR capture removed (write-only snapshot).
     assert captured["capture"] == []
 
@@ -349291,6 +349707,7 @@ def test_run_frame_wide_attaches_fallback_blueprint_when_root_missing(
         spellbook,
         states,
         "cid",
+        run_artifacts=ResolutionRunArtifacts(),
     )
 
     assert root_spell._compiler_artifact._root_blueprint_phase5 is fallback
@@ -349305,8 +349722,14 @@ def test_run_frame_wide_attaches_fallback_blueprint_when_root_missing(
 def test_run_frame_wide_filters_component_of_rebuild_to_owned_roots(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Restrict publication and component_of rebuilding to owned roots, retaining provider state."""
+    """
+    Restrict publication and component_of rebuilding to owned roots, retaining provider state.
+
+    Contract:
+        - The borrowed root's blueprint stays with the run: no spell of this Book keeps it.
+    """
     phase = CompilerPhase5()
+    run_artifacts = ResolutionRunArtifacts()
     manager = _ChangeControlManagerStub()
     aether = _AetherStub(manager)
     states = _SpellSystemStatesStub(
@@ -349368,6 +349791,7 @@ def test_run_frame_wide_filters_component_of_rebuild_to_owned_roots(
         spellbook,
         states,
         "cid",
+        run_artifacts=run_artifacts,
     )
 
     assert manager.rebuild_calls == [
@@ -349378,6 +349802,8 @@ def test_run_frame_wide_filters_component_of_rebuild_to_owned_roots(
     ]
     assert contracted_spell._compiler_artifact._spell_system_index_phase5 is retained_index
     assert contracted_spell._compiler_artifact._spell_codegen_creation is retained_codegen
+    assert run_artifacts.take_blueprint("owned") is None
+    assert run_artifacts.take_blueprint("contracted") is blueprints["contracted"]
 
 
 def test_run_frame_wide_registers_revalidator_and_revalidates_dirty_roots(
@@ -349455,6 +349881,7 @@ def test_run_frame_wide_registers_revalidator_and_revalidates_dirty_roots(
         spellbook,
         states,
         "cid",
+        run_artifacts=ResolutionRunArtifacts(),
     )
 
     revalidate_fn = manager._revalidate_fn_by_conduit.get("cid")
@@ -349477,8 +349904,9 @@ def test_run_frame_wide_registers_revalidator_and_revalidates_dirty_roots(
 def test_run_frame_wide_propagates_change_control_lookup_error_after_artifacts(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Phase 5 should build artifacts before a change-control lookup failure propagates."""
+    """Phase 5 should leave what it built with the run before a change-control lookup failure propagates."""
     phase = CompilerPhase5()
+    run_artifacts = ResolutionRunArtifacts()
     aether = _AetherStub(raise_on_get=True)
     states = _SpellSystemStatesStub([_SpellStateStub("root", "lineage-root")])
     spellbook = _make_spellbook_stub(
@@ -349518,15 +349946,19 @@ def test_run_frame_wide_propagates_change_control_lookup_error_after_artifacts(
             spellbook,
             states,
             "cid",
+            run_artifacts=run_artifacts,
         )
 
-    assert root_spell._compiler_artifact._spell_system_index_phase5 is not None
+    index = run_artifacts.system_index
+    assert index.get_node("root") is not None
+    run_artifacts.cleanup()
+    assert index.cleaned
 ================================================================================
 END FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_5.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_5_local.py
-CONTENT SHA256: 237b0a2241a2deb5a39872bfd73644042708b0e8bef92809625e88776d4b711a
+CONTENT SHA256: 3aab141a35f600b6d8e1dfa80d19e71f9abfb06fc432d6a4401ca4f277acd0e7
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests for current-surface compiler phase 5 local scoping behavior."""
@@ -349853,7 +350285,6 @@ def test_attach_phase5_artifacts_for_snapshot_scopes_spell_updates(
         spell_system_states=states,
     )
     captured = _patch_ir_exports(monkeypatch)
-    system_index = compiler_phase_5_module.SpellSystemIndex()
     root_blueprint = _RootBlueprintStub("root")
     dep_blueprint = _RootBlueprintStub("dep")
     _RootBlueprintBuilderStub.next_blueprints = {
@@ -349866,16 +350297,12 @@ def test_attach_phase5_artifacts_for_snapshot_scopes_spell_updates(
 
     phase._attach_phase5_artifacts_for_snapshot(
         snapshot=snapshot,
-        root_blueprints={"root": root_blueprint},
-        system_index=system_index,
+        take_root_blueprint={"root": root_blueprint}.get,
         spell_lookup=spellbook._spell_id_pool,
         root_builder=root_builder,
         publication_spell_ids={"root", "dep", "existing"},
     )
 
-    assert root_spell._compiler_artifact._spell_system_index_phase5 is system_index
-    assert dep_spell._compiler_artifact._spell_system_index_phase5 is system_index
-    assert existing_spell._compiler_artifact._spell_system_index_phase5 is system_index
     assert root_spell._compiler_artifact._root_blueprint_phase5 is root_blueprint
     assert dep_spell._compiler_artifact._root_blueprint_phase5 is dep_blueprint
     assert existing_spell._compiler_artifact._root_blueprint_phase5 is None
@@ -349967,7 +350394,8 @@ def test_run_local_scopes_to_dependency_closure(
     assert index.get_node("root") is not None
     assert index.get_node("dep") is not None
     assert index.get_node("outside") is None
-    assert root_spell._compiler_artifact._root_blueprint_phase5 is not None
+    assert root_spell._compiler_artifact._root_blueprint_phase5 is scoped_blueprints["root"]
+    assert dep_spell._compiler_artifact._spell_system_index_phase5 is None
     assert dep_spell._compiler_artifact._root_blueprint_phase5 is retained_blueprint
     assert dep_spell._compiler_artifact._spell_codegen_creation is retained_codegen
     assert outside_spell._compiler_artifact._root_blueprint_phase5 is None
@@ -349978,7 +350406,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_6.py
-CONTENT SHA256: f36079ebc02f76aab566ef2358e2c2af5200940398d89a7ae04b5a382ce72dc9
+CONTENT SHA256: 249f2f3b8eb409078db055a8befa2f5cb0bd7ca768849266f2cb43663345005a
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests for current-surface compiler phase 6 frame-wide validation behavior."""
@@ -349994,6 +350422,9 @@ from melder.aether.spellbook.spell_compiler.phases.compiler_phase_6 import (
 )
 from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
     SpellCompilerArtifact,
+)
+from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+    ResolutionRunArtifacts,
 )
 from melder.aether.spellbook.spell_compiler.system.spell_system_index import (
     SpellSystemIndex,
@@ -350064,37 +350495,28 @@ def _make_spell_stub(
     return spell
 
 
-@pytest.mark.parametrize(
-    ("missing_blueprints", "missing_index"),
-    [
-        (True, False),
-        (False, True),
-    ],
-)
-def test_run_frame_wide_requires_phase5_artifacts(
-        missing_blueprints: bool,
-        missing_index: bool,
-) -> None:
-    """Frame-wide Phase 6 should require the Phase 5 blueprint map and index."""
+def _run_after_phase5() -> ResolutionRunArtifacts:
+    """Return the holder of a run whose Phase 5 built one root and an empty index."""
+    run_artifacts = ResolutionRunArtifacts()
+    run_artifacts.store(system_index=SpellSystemIndex(), root_blueprints={"root": object()})
+    return run_artifacts
+
+
+def test_run_frame_wide_requires_phase5_of_the_same_run() -> None:
+    """Frame-wide Phase 6 should refuse a run whose Phase 5 has stored nothing, whatever the spell holds."""
     phase = CompilerPhase6()
     spellbook = _make_spellbook_stub()
     root_spell = _make_spell_stub("root", spellbook=spellbook)
+    root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {"root": object()}
+    root_spell._compiler_artifact._spell_system_index_phase5 = SpellSystemIndex()
 
-    if not missing_blueprints:
-        root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {
-            "root": object(),
-        }
-    if not missing_index:
-        root_spell._compiler_artifact._spell_system_index_phase5 = (
-            SpellSystemIndex()
-        )
-
-    with pytest.raises(RuntimeError, match="Phase 5"):
+    with pytest.raises(RuntimeError, match="run Phase 5"):
         phase.run_frame_wide(
             root_spell._compiler_artifact,
             spellbook,
             SimpleNamespace(),
             "cid",
+            run_artifacts=ResolutionRunArtifacts(),
         )
 
 
@@ -350106,12 +350528,7 @@ def test_run_frame_wide_collects_phase4_and_broken_ids(
     spellbook = _make_spellbook_stub()
     root_spell = _make_spell_stub("root", spellbook=spellbook)
     other_spell = _make_spell_stub("other", spellbook=spellbook)
-    root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {
-        "root": object(),
-    }
-    root_spell._compiler_artifact._spell_system_index_phase5 = (
-        SpellSystemIndex()
-    )
+    run_artifacts = _run_after_phase5()
     root_spell._compiler_artifact._validation_result_phase4 = "phase4-root"
     other_spell._compiler_artifact._validation_result_phase4 = "phase4-other"
     other_spell._compiler_artifact._is_broken = True
@@ -350127,11 +350544,14 @@ def test_run_frame_wide_collects_phase4_and_broken_ids(
         spellbook,
         SimpleNamespace(),
         "cid",
+        run_artifacts=run_artifacts,
     )
 
     validator = _ValidatorStub.last_instance
     assert validator is not None
     call = validator.validate_calls[0]
+    assert call["index"] is run_artifacts.system_index
+    assert call["blueprints"] is run_artifacts.root_blueprints
     assert call["phase4_results"] == {
         "root": "phase4-root",
         "other": "phase4-other",
@@ -350147,12 +350567,6 @@ def test_run_frame_wide_sets_flags_for_all_visible_spells(
     spellbook = _make_spellbook_stub()
     root_spell = _make_spell_stub("root", spellbook=spellbook)
     other_spell = _make_spell_stub("other", spellbook=spellbook)
-    root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {
-        "root": object(),
-    }
-    root_spell._compiler_artifact._spell_system_index_phase5 = (
-        SpellSystemIndex()
-    )
     validation_state = {"state": "frame-ok"}
     _ValidatorStub.next_result = validation_state
     monkeypatch.setattr(
@@ -350166,6 +350580,7 @@ def test_run_frame_wide_sets_flags_for_all_visible_spells(
         spellbook,
         SimpleNamespace(),
         "cid",
+        run_artifacts=_run_after_phase5(),
     )
 
     assert root_spell._compiler_artifact._validation_result_phase6 == validation_state
@@ -350535,7 +350950,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_7.py
-CONTENT SHA256: 374430e785e196b3ded307323a9bfb1093ff7d078f39c786942263e59baecad3
+CONTENT SHA256: 43ab4c5b95371a3c87a4ab799500792e7d48804ee86cb12d43e325a16804b453
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests for current-surface compiler phase 7 frame-wide change-control wiring."""
@@ -350551,6 +350966,12 @@ from melder.aether.spellbook.spell_compiler.phases.compiler_phase_7 import (
 )
 from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
     SpellCompilerArtifact,
+)
+from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+    ResolutionRunArtifacts,
+)
+from melder.aether.spellbook.spell_compiler.system.spell_system_index import (
+    SpellSystemIndex,
 )
 
 
@@ -350677,6 +351098,34 @@ class _CancelStub:
         raise RuntimeError("cancelled")
 
 
+def _run_after_phase5(*root_ids: str) -> ResolutionRunArtifacts:
+    """Return the holder of a run whose Phase 5 built a blueprint for each given root."""
+    run_artifacts = ResolutionRunArtifacts()
+    run_artifacts.store(
+        system_index=SpellSystemIndex(),
+        root_blueprints={root_id: _RootBlueprintStub(root_id) for root_id in root_ids},
+    )
+    return run_artifacts
+
+
+def test_run_frame_wide_requires_phase5_of_the_same_run() -> None:
+    """Phase 7 should refuse a run whose Phase 5 has stored nothing, whatever the spell holds."""
+    manager = _ChangeControlManagerStub()
+    spellbook = _make_spellbook_stub(manager=manager)
+    root_spell = _make_spell_stub("root", spellbook=spellbook)
+    root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {"root": _RootBlueprintStub("root")}
+
+    with pytest.raises(RuntimeError, match="run Phase 5"):
+        CompilerPhase7().run_frame_wide(
+            root_spell._compiler_artifact,
+            spellbook,
+            "cid",
+            run_artifacts=ResolutionRunArtifacts(),
+        )
+
+    assert manager.rebuild_calls == []
+
+
 def test_run_frame_wide_rebuilds_owned_roots_and_registers_revalidator(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -350686,22 +351135,20 @@ def test_run_frame_wide_rebuilds_owned_roots_and_registers_revalidator(
     spellbook = _make_spellbook_stub(manager=manager)
     owned_spell = _make_spell_stub("owned", spellbook=spellbook, owned=True)
     _make_spell_stub("contracted", spellbook=spellbook, owned=False)
-    owned_spell._compiler_artifact._entire_dag_blueprint_phase5 = {
-        "owned": _RootBlueprintStub("owned"),
-        "contracted": _RootBlueprintStub("contracted"),
-    }
+    run_artifacts = _run_after_phase5("owned", "contracted")
 
     phase.run_frame_wide(
         owned_spell._compiler_artifact,
         spellbook,
         "cid",
+        run_artifacts=run_artifacts,
     )
 
     assert manager.rebuild_calls == [
         {
             "conduit_id": "cid",
             "root_blueprints": {
-                "owned": owned_spell._compiler_artifact._entire_dag_blueprint_phase5["owned"],
+                "owned": run_artifacts.root_blueprints["owned"],
             },
         }
     ]
@@ -350717,9 +351164,6 @@ def test_run_frame_wide_revalidator_replays_all_phases_for_dirty_roots(
     manager = _ChangeControlManagerStub()
     spellbook = _make_spellbook_stub(manager=manager)
     root_spell = _make_spell_stub("root", spellbook=spellbook, owned=True)
-    root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {
-        "root": _RootBlueprintStub("root"),
-    }
     run_calls: list[dict[str, Any]] = []
     cleanup_calls: list[str] = []
 
@@ -350756,6 +351200,7 @@ def test_run_frame_wide_revalidator_replays_all_phases_for_dirty_roots(
         root_spell._compiler_artifact,
         spellbook,
         "cid",
+        run_artifacts=_run_after_phase5("root"),
     )
 
     revalidate_fn = manager._revalidate_fn_by_conduit.get("cid")
@@ -350779,22 +351224,24 @@ def test_run_frame_wide_skips_revalidator_registration_when_present() -> None:
     """Phase 7 should not replace an existing revalidator."""
     phase = CompilerPhase7()
     manager = _ChangeControlManagerStub()
-    sentinel = lambda dirty_roots, cancel_event: set()  # noqa: E731
-    manager._revalidate_fn_by_conduit["cid"] = sentinel
+
+    def _registered(dirty_roots: Set[str], cancel_event: Any) -> Set[str]:
+        """Stand for the revalidator an earlier run registered."""
+        return set()
+
+    manager._revalidate_fn_by_conduit["cid"] = _registered
     spellbook = _make_spellbook_stub(manager=manager)
     root_spell = _make_spell_stub("root", spellbook=spellbook, owned=True)
-    root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {
-        "root": _RootBlueprintStub("root"),
-    }
 
     phase.run_frame_wide(
         root_spell._compiler_artifact,
         spellbook,
         "cid",
+        run_artifacts=_run_after_phase5("root"),
     )
 
     assert manager.set_calls == 0
-    assert manager._revalidate_fn_by_conduit["cid"] is sentinel
+    assert manager._revalidate_fn_by_conduit["cid"] is _registered
 ================================================================================
 END FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_7.py
 ================================================================================
@@ -351196,7 +351643,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py
-CONTENT SHA256: bf77adc74d4a57c08ec7233a534df09f31c1eae755f2bcfa96b453167323102a
+CONTENT SHA256: 00291082f671094e41b6b6677b804cd17a51a762d2a44f2f420fe6d27be00a41
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -351222,6 +351669,7 @@ from melder.aether.spellbook.spell_compiler.spell_analyzer.strategies.spell_occu
     SpellOccurrenceGraphAnalyzerStrategy,
 )
 from melder.aether.spellbook.spell_compiler.spell_compiler_system import SpellCompilerSystem
+from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import ResolutionRunArtifacts
 from melder.aether.spellbook.spellbook import Spellbook
 
 
@@ -351385,6 +351833,7 @@ def test_frame_wide_phases_5_and_6_survive_a_bind() -> None:
     book, conduit, spells = _conjured_book()
     service = spells[PoolService]
     _install_growing_pool(book, spells[PoolConfig])
+    run_artifacts = ResolutionRunArtifacts()
 
     CompilerPhase5().run_frame_wide(
         service,
@@ -351392,15 +351841,17 @@ def test_frame_wide_phases_5_and_6_survive_a_bind() -> None:
         book,
         book._spell_system_states,
         conduit._id,
+        run_artifacts=run_artifacts,
     )
     CompilerPhase6().run_frame_wide(
         service._compiler_artifact,
         book,
         book._spell_system_states,
         conduit._id,
+        run_artifacts=run_artifacts,
     )
 
-    node_ids = set(service._compiler_artifact._spell_system_index_phase5.nodes.keys())
+    node_ids = set(run_artifacts.system_index.nodes.keys())
     assert node_ids == {spell.spell_id for spell in spells.values()}
     assert service._compiler_artifact._validated_phase6 is True
 
@@ -351410,6 +351861,7 @@ def test_frame_wide_phase5_leaves_out_a_pool_entry_whose_state_is_not_registered
     book, conduit, spells = _conjured_book()
     service = spells[PoolService]
     book._spell_id_pool["registered-later-id"] = spells[PoolConfig]
+    run_artifacts = ResolutionRunArtifacts()
 
     CompilerPhase5().run_frame_wide(
         service,
@@ -351417,9 +351869,10 @@ def test_frame_wide_phase5_leaves_out_a_pool_entry_whose_state_is_not_registered
         book,
         book._spell_system_states,
         conduit._id,
+        run_artifacts=run_artifacts,
     )
 
-    node_ids = set(service._compiler_artifact._spell_system_index_phase5.nodes.keys())
+    node_ids = set(run_artifacts.system_index.nodes.keys())
     assert "registered-later-id" not in node_ids
     assert node_ids == {spell.spell_id for spell in spells.values()}
 
@@ -360991,7 +361444,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/test_spell_codegen_planner_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/test_spell_compiler.py
-CONTENT SHA256: 48883a242ec9162ee72b0893bfd10daae0c3fb5766a212afc804dd6b00856ecf
+CONTENT SHA256: d4de4b44c15b009b5ad323173992f824c3aa2ff8b68e3b6d274cd738c47d320f
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests for current-surface `SpellCompiler` delegation."""
@@ -361097,6 +361550,7 @@ def test_compiler_phase_methods_delegate_to_current_phase_surfaces(
         spell_system_states,
         "cid",
         cancel_event="cancel",
+        run_artifacts="run",
     )
     compiler.run_phase_root_blueprints_local(
         spell,
@@ -361112,6 +361566,7 @@ def test_compiler_phase_methods_delegate_to_current_phase_surfaces(
         spell_system_states,
         "cid",
         cancel_event="cancel",
+        run_artifacts="run",
     )
     compiler.run_phase_system_validation_local(
         spell,
@@ -361121,7 +361576,7 @@ def test_compiler_phase_methods_delegate_to_current_phase_surfaces(
         "cid",
         cancel_event="cancel",
     )
-    compiler.run_phase_change_control(artifact, spellbook, "cid")
+    compiler.run_phase_change_control(artifact, spellbook, "cid", run_artifacts="run")
     compiler.run_phase_change_control_local(artifact, spellbook, "cid")
     compiler.run_phase_occurrence_plan(spell, artifact, spellbook, spell_system_states)
     compiler.run_phase_injection_plan(spell, artifact)
@@ -361133,11 +361588,19 @@ def test_compiler_phase_methods_delegate_to_current_phase_surfaces(
         ("phase2", (spell, artifact), {"cancel_event": "cancel"}),
         ("phase3", (spell, artifact, spellbook, spell_system_states), {"cancel_event": "cancel", "resolution_pass_cache": None}),
         ("phase4", (spell, artifact, "validator", spell_system_states), {"cancel_event": "cancel", "validation_pass_cache": None}),
-        ("phase5_frame", (spell, artifact, spellbook, spell_system_states, "cid"), {"cancel_event": "cancel"}),
+        (
+            "phase5_frame",
+            (spell, artifact, spellbook, spell_system_states, "cid"),
+            {"cancel_event": "cancel", "run_artifacts": "run"},
+        ),
         ("phase5_local", (spell, artifact, spellbook, spell_system_states, "cid"), {"cancel_event": "cancel"}),
-        ("phase6_frame", (artifact, spellbook, spell_system_states, "cid"), {"cancel_event": "cancel"}),
+        (
+            "phase6_frame",
+            (artifact, spellbook, spell_system_states, "cid"),
+            {"cancel_event": "cancel", "run_artifacts": "run"},
+        ),
         ("phase6_local", (spell, artifact, spellbook, spell_system_states, "cid"), {"cancel_event": "cancel"}),
-        ("phase7_frame", (artifact, spellbook, "cid"), {}),
+        ("phase7_frame", (artifact, spellbook, "cid"), {"run_artifacts": "run"}),
         ("phase7_local", (artifact, spellbook, "cid"), {}),
         ("phase8", (spell, artifact, spellbook, spell_system_states), {"analysis_pass_cache": None}),
         ("phase9", (spell, artifact), {}),
@@ -361373,7 +361836,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/test_spell_compiler_artifac
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/test_spell_compiler_system.py
-CONTENT SHA256: edbe64d7cd256d7063d9302241023d7d0c808d5a0899ad763f29568de50a912d
+CONTENT SHA256: 42eed7c3b0a19f34a812820a4bc73d0e2ad8c1305c4e03a130db995c7838e7ec
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests for SpellCompilerSystem current-surface façade behavior."""
@@ -361388,6 +361851,12 @@ from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
 )
 from melder.aether.spellbook.spell_compiler.spell_compiler_system import (
     SpellCompilerSystem,
+)
+from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+    ResolutionRunArtifacts,
+)
+from melder.aether.spellbook.spell_compiler.system.spell_system_index import (
+    SpellSystemIndex,
 )
 from melder.aether.spellbook.spell_compiler.validation.validation_system import (
     SpellValidationSystem,
@@ -361406,14 +361875,50 @@ def test_system_initializes_owned_compiler_and_validator() -> None:
     assert isinstance(compiler_system._spell_validator, SpellValidationSystem)
 
 
-def test_system_cleanup_drops_owned_surfaces() -> None:
-    """Cleanup should delete the owned compiler and validator surfaces."""
+def test_system_cleanup_ends_the_run_and_its_owned_surfaces() -> None:
+    """Cleanup should end the run's results, the compiler and the validator, and be safe to repeat."""
     compiler_system = SpellCompilerSystem()
+    compiler = compiler_system._spell_compiler
+    validator = compiler_system._spell_validator
+    index = SpellSystemIndex()
+    compiler_system._run_artifacts.store(system_index=index, root_blueprints={})
 
     compiler_system.cleanup()
+    compiler_system.cleanup()
 
-    assert not hasattr(compiler_system, "_spell_compiler")
-    assert not hasattr(compiler_system, "_spell_validator")
+    assert index.cleaned
+    assert compiler.cleaned
+    assert validator.cleaned
+
+
+def test_whole_book_phases_share_the_systems_own_run() -> None:
+    """Phases 5, 6 and 7 should all get the one holder this system owns, so 6 and 7 read what 5 built."""
+    compiler_system = SpellCompilerSystem()
+    spellbook = make_spellbook()
+    spell = make_spell()
+    received: list[tuple[str, Any]] = []
+
+    def _record(name: str) -> Any:
+        """Build one recorder for the run a facade call passes on."""
+        return staticmethod(lambda *args, run_artifacts, **kwargs: received.append((name, run_artifacts)))
+
+    compiler_system._spell_compiler = type(
+        "_CompilerStub",
+        (),
+        {
+            "run_phase_root_blueprints": _record("phase5"),
+            "run_phase_system_validation": _record("phase6"),
+            "run_phase_change_control": _record("phase7"),
+        },
+    )
+
+    compiler_system.run_phase_root_blueprints(spellbook, spell, "cid")
+    compiler_system.run_phase_system_validation(spellbook, spell, "cid")
+    compiler_system.run_phase_change_control(spellbook, spell, "cid")
+
+    run_artifacts = compiler_system._run_artifacts
+    assert isinstance(run_artifacts, ResolutionRunArtifacts)
+    assert received == [("phase5", run_artifacts), ("phase6", run_artifacts), ("phase7", run_artifacts)]
 
 
 def test_run_phase_requirements_uses_spell_owned_artifact(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -372380,6 +372885,110 @@ def test_diagnostic_severity_rejects_unknown_values(invalid: object) -> None:
         SystemDiagnosticSeverity(invalid)
 ================================================================================
 END FILE: tests/unit/melder/spellbook/spell_crafter/system/test_diagnostic_severity_strenum_657.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/spellbook/spell_crafter/system/test_resolution_run_artifacts.py
+CONTENT SHA256: de9ff5e3813539a4d042b92beebc537779324909be5268f9b99edc84ad9b989d
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit tests for ResolutionRunArtifacts: what one whole-Book resolution run builds for the Book, owned by that run
+(GitHub #384; 0.2.8346).
+"""
+from typing import Tuple
+
+import pytest
+
+from melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint import RootResolutionBlueprint
+from melder.aether.spellbook.spell_compiler.dag.directed_acyclic_work_graph import DirectedAcyclicWorkGraph
+from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import ResolutionRunArtifacts
+from melder.aether.spellbook.spell_compiler.system.spell_system_index import SpellSystemIndex
+
+
+def _blueprint(root_id: str) -> RootResolutionBlueprint:
+    """Build a live blueprint rooted at `root_id` over an empty DAG."""
+    return RootResolutionBlueprint(root_spell_id=root_id, root_lineage_id=None, dag=DirectedAcyclicWorkGraph())
+
+
+def _filled_run() -> Tuple[ResolutionRunArtifacts, SpellSystemIndex, RootResolutionBlueprint, RootResolutionBlueprint]:
+    """Return a run holding an index and the blueprints of roots "taken" and "kept", with each of the three."""
+    run, index = ResolutionRunArtifacts(), SpellSystemIndex()
+    taken, kept = _blueprint("taken"), _blueprint("kept")
+    run.store(system_index=index, root_blueprints={"taken": taken, "kept": kept})
+    return run, index, taken, kept
+
+
+def test_reading_before_phase5_names_the_missing_phase() -> None:
+    """An empty run has nothing to read, and says which phase fills it."""
+    run = ResolutionRunArtifacts()
+
+    with pytest.raises(RuntimeError, match="no system index: run Phase 5"):
+        run.system_index
+    with pytest.raises(RuntimeError, match="no root blueprints: run Phase 5"):
+        run.root_blueprints
+    assert run.take_blueprint("root") is None
+
+
+def test_a_book_with_no_root_is_readable() -> None:
+    """A Phase 5 that found no root stored its results all the same: the map is empty, not missing."""
+    run, index = ResolutionRunArtifacts(), SpellSystemIndex()
+    run.store(system_index=index, root_blueprints={})
+
+    assert run.system_index is index
+    assert run.root_blueprints == {}
+
+
+def test_a_taken_blueprint_belongs_to_its_spell() -> None:
+    """
+    Contract:
+        - `take_blueprint` hands a root's blueprint over once; an id that is no root gets None.
+        - The map still lists the taken blueprint, for Phases 6 and 7.
+        - The run's cleanup ends its index and the blueprint nobody took, and leaves the taken one live.
+    """
+    run, index, taken, kept = _filled_run()
+
+    assert run.take_blueprint("taken") is taken
+    assert run.take_blueprint("taken") is None
+    assert run.take_blueprint("no-root") is None
+    assert run.root_blueprints == {"taken": taken, "kept": kept}
+
+    run.cleanup()
+    assert index.cleaned
+    assert kept.cleaned
+    assert taken.root_spell_id == "taken"
+
+
+def test_storing_again_ends_the_earlier_results_first() -> None:
+    """A second Phase 5 on one compiler system replaces the first one's results and leaves none of them behind."""
+    run, first_index, taken, kept = _filled_run()
+    run.take_blueprint("taken")
+    second_index, second = SpellSystemIndex(), _blueprint("kept")
+
+    run.store(system_index=second_index, root_blueprints={"kept": second})
+
+    assert first_index.cleaned
+    assert kept.cleaned
+    assert not taken.cleaned
+    assert run.system_index is second_index
+    assert run.take_blueprint("kept") is second
+
+
+def test_an_ended_run_refuses_every_use_and_ends_once() -> None:
+    """After `cleanup` every method raises, and a second cleanup does nothing."""
+    run, _, _, _ = _filled_run()
+    run.cleanup()
+    run.cleanup()
+
+    with pytest.raises(RuntimeError, match="already been cleaned"):
+        run.system_index
+    with pytest.raises(RuntimeError, match="already been cleaned"):
+        run.root_blueprints
+    with pytest.raises(RuntimeError, match="already been cleaned"):
+        run.take_blueprint("kept")
+    with pytest.raises(RuntimeError, match="already been cleaned"):
+        run.store(system_index=SpellSystemIndex(), root_blueprints={})
+================================================================================
+END FILE: tests/unit/melder/spellbook/spell_crafter/system/test_resolution_run_artifacts.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_crafter/system/test_spell_system_adjacency_builder.py
@@ -403424,7 +404033,7 @@ END FILE: tests/unit/melder/spellbook/test_spellbook_creation_system_parked_vers
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spellbook_creation_system_resolution_fastpath.py
-CONTENT SHA256: 491c2cf3c727216268cd4009d420930f907b2cc4d41ed78edae91a7375f3079d
+CONTENT SHA256: 12ffc4cc311442e11be2be2bec3d0d38da61a7d71b1baa22fd914f2e14d238c6
 SOURCE ENCODING: utf-8
 ================================================================================
 import types
@@ -404399,16 +405008,11 @@ def test_run_post_conjure_structural_phases_logs_broken_spell_cleanup_fallbacks(
     assert len(spellbook._logger.error_calls) >= 2
 
 
-def test_collect_target_resolution_scope_uses_index_and_root_blueprint_fallbacks() -> None:
+def test_collect_target_resolution_scope_is_what_the_targets_own_blueprint_reaches() -> None:
+    """The scope is the target plus its blueprint's nodes, and the target is its only root."""
     target_spell = types.SimpleNamespace(
         _compiler_artifact=types.SimpleNamespace(
-            _spell_system_index_phase5=types.SimpleNamespace(
-                nodes={
-                    "spell-1": object(),
-                    "extra": object(),
-                },
-            ),
-            _entire_dag_blueprint_phase5=None,
+            _root_blueprint_phase5=types.SimpleNamespace(ordered_node_ids=["extra", "spell-1"]),
         ),
     )
 
@@ -404423,17 +405027,10 @@ def test_collect_target_resolution_scope_uses_index_and_root_blueprint_fallbacks
     assert scoped_root_ids == ("spell-1",)
 
 
-def test_collect_target_resolution_scope_uses_root_blueprint_keys_when_present() -> None:
+def test_collect_target_resolution_scope_without_a_blueprint_is_the_target_alone() -> None:
+    """An existing object has no blueprint, so its scope is itself."""
     target_spell = types.SimpleNamespace(
-        _compiler_artifact=types.SimpleNamespace(
-            _spell_system_index_phase5=types.SimpleNamespace(
-                nodes={"spell-1": object()},
-            ),
-            _entire_dag_blueprint_phase5={
-                "root-a": object(),
-                "root-b": object(),
-            },
-        ),
+        _compiler_artifact=types.SimpleNamespace(_root_blueprint_phase5=None),
     )
 
     scoped_spell_ids, scoped_root_ids = (
@@ -404444,7 +405041,7 @@ def test_collect_target_resolution_scope_uses_root_blueprint_keys_when_present()
     )
 
     assert scoped_spell_ids == {"spell-1"}
-    assert tuple(scoped_root_ids) == ("root-a", "root-b")
+    assert scoped_root_ids == ("spell-1",)
 
 
 def test_register_target_single_phase_builds_local_scope_unit() -> None:

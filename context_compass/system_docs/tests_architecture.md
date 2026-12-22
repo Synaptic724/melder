@@ -1261,9 +1261,9 @@ constituent files.
   verified_at: 2026-09-26T21:51:55Z
 - path: `tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py`
   start_line: 1
-  end_line: 235
-  loc: 235
-  verified_at: 2026-09-26T21:51:55Z
+  end_line: 241
+  loc: 241
+  verified_at: 2026-12-22T19:07:23Z
 
 ## Diagrams
 ### ASCII Diagram (C4)

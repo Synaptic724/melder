@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py",
- "source_sha256": "37c6f44896f302cfe51c224a91d292337dca85410ad25d253aa5f751adf4e843",
+ "source_sha256": "2f6e7c62b3b438e7e21676801c0717f62b6cf7cd2c3a5fd96975d3ea8b634abe",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.phases.compiler_phase_5": {
@@ -19,7 +19,7 @@
    "label": "CompilerPhase5",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py",
-   "lineno": 49,
+   "lineno": 52,
    "bases": [],
    "markers": [],
    "public_methods": [
@@ -31,12 +31,13 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "5aca20861a2cc1541754610592e0e7a02da67e9fb4e439027d08664144438734",
+   "span_sha256": "c5fc0493b3394b5607a8a8072d597fc40b9667d8b8f8b8144e959957bb5298a8",
    "role": "Compiler-owned phase-5 rooted-blueprint build surface.",
    "responsibilities": [
     "builds SpellSystemAdjacencySnapshot and SpellSystemIndex from visible spell state",
     "builds root and per-spell RootResolutionBlueprint artifacts for visible roots and local scopes",
     "publishes canonical artifacts only to owned spells in conduit-wide passes or the selected local target, preserving dependency executors",
+    "stores a whole-Book pass's root map and system index in the run's ResolutionRunArtifacts before any spell takes its own blueprint; a target-local pass leaves its map and index, which cover its target alone, on that target (0.2.8346)",
     "rebuilds change-control component-of mappings and conduit revalidators from owned root blueprints",
     "limits executable snapshots and blueprints to resolvable registrations while local descriptive topology stays owned by state",
     "reads one copy of the Spellbook spell pool per pass for the visible set and every lookup, admitting only ids with a registered SpellSystemState"
@@ -45,7 +46,7 @@
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "d5eb5f11169fed1a6a9a7298181543d0f19bc17535ae6331737120d46621ccc1"
+   "semantics_authored_against": "c5fc0493b3394b5607a8a8072d597fc40b9667d8b8f8b8144e959957bb5298a8"
   }
  },
  "edges_out": [],
@@ -102,6 +103,7 @@
  "published_aliases": [],
  "imports": {
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "Callable": "typing.Callable",
   "Collection": "typing.Collection",
   "Dict": "typing.Dict",
   "List": "typing.List",
@@ -121,6 +123,7 @@
   "SpellSystemState": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state.SpellSystemState",
   "SpellSystemStates": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates",
   "SpellCompilerArtifact": "melder.aether.spellbook.spell_compiler.spell_compiler_artifact.SpellCompilerArtifact",
+  "ResolutionRunArtifacts": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts",
   "SpellLocalTopology": "melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellLocalTopology",
   "CancellationEvent": "melder.utilities.synchronization.cancellation_event_signal.CancellationEvent",
   "SpellCompilerSystem": "melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem"
@@ -193,6 +196,18 @@
     "validation"
    ],
    "strength": "hard"
+  },
+  {
+   "from": "melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5",
+   "to": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts",
+   "relation": "uses",
+   "why": "CompilerPhase5 hands a whole-Book pass's index and root map to the run's holder and gives each root's spell its blueprint out of it.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "validation",
+    "runtime"
+   ],
+   "strength": "borrowed"
   }
  ]
 }

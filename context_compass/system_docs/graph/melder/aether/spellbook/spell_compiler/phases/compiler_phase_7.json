@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_7.py",
- "source_sha256": "e309ceaec2c0cce92a1975bea2166f7a66f41ad289e5a9b92988a9b6871960fd",
+ "source_sha256": "b91be4be7a38bd5a440ce75057eeabd8f7afd5012610e93e8c9c41ccdbef024b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.phases.compiler_phase_7": {
@@ -19,7 +19,7 @@
    "label": "CompilerPhase7",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_7.py",
-   "lineno": 20,
+   "lineno": 23,
    "bases": [],
    "markers": [],
    "public_methods": [
@@ -31,17 +31,17 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "846a47d67b39ad8feabe6c348f98d2de455e6a7a3d9b27a0695c275f24266180",
+   "span_sha256": "138ebba8e19f84e8a94e7323617c2309cd7f7f6d634e7d61ce7ff773e9a9834f",
    "role": "Compiler-owned phase-7 change-control wiring surface.",
    "responsibilities": [
-    "rebuilds or upserts change-control component-of mappings from phase-5 root blueprints",
+    "rebuilds change-control component-of mappings from the owned roots of the run's map in a whole-Book pass, and upserts the target's from its own map in a local one",
     "registers conduit-scoped revalidators with ChangeControlManager",
     "bridges dirty-root revalidation back into SpellCompilerSystem re-entry"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "846a47d67b39ad8feabe6c348f98d2de455e6a7a3d9b27a0695c275f24266180"
+   "semantics_authored_against": "138ebba8e19f84e8a94e7323617c2309cd7f7f6d634e7d61ce7ff773e9a9834f"
   }
  },
  "edges_out": [],
@@ -68,12 +68,14 @@
  "published_aliases": [],
  "imports": {
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "Mapping": "typing.Mapping",
   "Optional": "typing.Optional",
   "Set": "typing.Set",
   "Dict": "typing.Dict",
   "CompilerPhase5": "melder.aether.spellbook.spell_compiler.phases.compiler_phase_5.CompilerPhase5",
   "RootResolutionBlueprint": "melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint.RootResolutionBlueprint",
   "SpellCompilerArtifact": "melder.aether.spellbook.spell_compiler.spell_compiler_artifact.SpellCompilerArtifact",
+  "ResolutionRunArtifacts": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts",
   "Spellbook": "melder.aether.spellbook.spellbook.Spellbook",
   "CancellationEvent": "melder.utilities.synchronization.cancellation_event_signal.CancellationEvent",
   "SpellCompilerSystem": "melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem"
@@ -96,6 +98,17 @@
    "to": "melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem",
    "relation": "uses",
    "why": "CompilerPhase7 revalidation hooks re-enter SpellCompilerSystem when dirty roots need full phase reruns.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "runtime"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.aether.spellbook.spell_compiler.phases.compiler_phase_7.CompilerPhase7",
+   "to": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts",
+   "relation": "uses",
+   "why": "CompilerPhase7 reads a whole-Book pass's root blueprints from the run and keeps none of them.",
    "cardinality": "one_to_one",
    "phase": [
     "runtime"

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_6.py",
- "source_sha256": "a5586d37138a1452c966ff93044accf644e811fbb19e0c1d35f05c5c7d48df46",
+ "source_sha256": "60309e58f20361cae302f31a451e07cdef557181f81191b03dd13fdf28c82e5d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.phases.compiler_phase_6": {
@@ -27,15 +27,15 @@
     "run_local"
    ],
    "shape": {
-    "method_count": 7,
+    "method_count": 5,
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "d1ad1ac664f5439f9263209ae8298ad69324b99d64f726a1ff82c59195f84b6e",
+   "span_sha256": "cde3ea0a72539b5e332fb6128bb81640452d54102115a4a041820b0389b1cc70",
    "role": "Compiler-owned phase-6 system validation surface.",
    "responsibilities": [
     "builds the canonical system-validation strategy pipeline",
-    "runs system validation over phase-5 artifacts and phase-4 results",
+    "runs system validation over phase-5 results - the run's ResolutionRunArtifacts in a whole-Book pass, the target's own map and index in a local one - and phase-4 results",
     "publishes SpellSystemValidationState and conduit-scoped validity back through SpellSystemStates",
     "reads one copy of the Spellbook spell pool per frame-wide pass and hands it to every stage and strategy"
    ],
@@ -43,7 +43,7 @@
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "d1ad1ac664f5439f9263209ae8298ad69324b99d64f726a1ff82c59195f84b6e"
+   "semantics_authored_against": "cde3ea0a72539b5e332fb6128bb81640452d54102115a4a041820b0389b1cc70"
   }
  },
  "edges_out": [],
@@ -51,12 +51,6 @@
   {
    "from": "melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6",
    "to_label": "SpellSystemValidationSystem",
-   "relation": "creates",
-   "confidence": "candidate"
-  },
-  {
-   "from": "melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6",
-   "to_label": "RuntimeError",
    "relation": "creates",
    "confidence": "candidate"
   },
@@ -194,6 +188,12 @@
   },
   {
    "from": "melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6",
+   "to_label": "RuntimeError",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6",
    "to_label": "SpellSystemValidationState",
    "relation": "creates",
    "confidence": "candidate"
@@ -249,7 +249,7 @@
   "Spellbook": "melder.aether.spellbook.spellbook.Spellbook",
   "SpellSystemStates": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates",
   "SpellCompilerArtifact": "melder.aether.spellbook.spell_compiler.spell_compiler_artifact.SpellCompilerArtifact",
-  "SpellSystemIndex": "melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex",
+  "ResolutionRunArtifacts": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts",
   "CancellationEvent": "melder.utilities.synchronization.cancellation_event_signal.CancellationEvent"
  },
  "collapse_candidate": null,
@@ -287,6 +287,17 @@
     "validation"
    ],
    "strength": "hard"
+  },
+  {
+   "from": "melder.aether.spellbook.spell_compiler.phases.compiler_phase_6.CompilerPhase6",
+   "to": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts",
+   "relation": "uses",
+   "why": "CompilerPhase6 validates a whole-Book pass over the run's index and root map, read only.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "validation"
+   ],
+   "strength": "borrowed"
   }
  ]
 }

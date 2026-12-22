@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8345"
-SOURCE_SHA256 = "aefea290e152bf859de446cbb8882f604c17aa61fe1848e809293a8f45f4b423"
-MARKED_COUNT = 483
+BUILT_FOR_VERSION = "0.2.8346"
+SOURCE_SHA256 = "a40b8c53ebc48459cf79922f53c1fb584523c1a803fba0799b86318f414a1799"
+MARKED_COUNT = 484
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
 
@@ -221,6 +221,7 @@ AGENT_METADATA = {
     ('melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot', 'StructuralSnapshot'): ('internal', "access: internal. Builds per-spell structural payloads (phase 3-4 rows, key, world stamp, replayability), stores them in the conduit cache at conjure end, and classifies/replays them before the next conjure's structural run."),
     ('melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_dependency', 'SpellSymbolicDependency'): ('internal', 'access: internal. Phase-2 symbolic socket for ONE constructor parameter: spell_id, param_name, position, di_shape, target_annotation, is_collection, spellmap_default, contract_key. Symbolic only - not yet tied to concrete spell ids.'),
     ('melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_graph', 'SpellSymbolicGraph'): ('internal', 'access: internal. Phase-2 per-spell symbolic graph: the set of SpellSymbolicDependency edges (one per constructor socket) for one spell version. No DAG ordering, no concrete spell ids, no existence policy.'),
+    ('melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts', 'ResolutionRunArtifacts'): ('internal', 'access: internal. The root blueprints and system index one whole-Book resolution run builds and owns. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.spellbook.spell_compiler.topology.spell_local_topology', 'SpellLocalTopology'): ('internal', 'access: internal. Per-spell local topology: the SpellSocketDescriptor tuple plus a param-name index (sockets / iter_sockets / get_sockets_for_param). Produced once in Phase 3, effectively immutable.'),
     ('melder.aether.spellbook.spell_compiler.topology.spell_local_topology', 'SpellSocketDescriptor'): ('internal', 'access: internal. Phase-3 immutable per-spell socket descriptor: spell_id, param_name, position, socket_kind, is_collection/is_optional, resolved target_spell_ids, dependency_key/contract_key, and the hidden candidates of a class-lookup miss (hidden_spell_ids, hidden_frame_keys). Frozen value object.'),
     ('melder.aether.spellbook.spell_compiler.validation.hidden_provider_report', 'HiddenProviderReport'): ('internal', 'access: internal. Pure renderer of hidden candidates (spells of a class bound only under a spellframe or a binding name): describe, order, the "where" words, the lookup per shape and the four report texts.'),
@@ -915,6 +916,7 @@ CLASS_BASES = {
     ('melder.aether.spellbook.spell_compiler.spell_requirements_finder.spell_requirements_finder', 'SpellRequirementsFinder'): ('Cleanable',),
     ('melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_dependency', 'SpellSymbolicDependency'): ('Cleanable',),
     ('melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_graph', 'SpellSymbolicGraph'): ('Cleanable',),
+    ('melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts', 'ResolutionRunArtifacts'): ('Cleanable',),
     ('melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot', 'SpellSystemAdjacencySnapshot'): ('Cleanable',),
     ('melder.aether.spellbook.spell_compiler.system.spell_system_index', 'SpellSystemIndex'): ('Cleanable',),
     ('melder.aether.spellbook.spell_compiler.system.spell_system_node', 'SpellSystemNode'): ('Cleanable',),

@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-20T22:01:05Z
+- Updated: 2026-12-22T19:06:37Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -1132,10 +1132,16 @@ Concurrency/Threading:
     CALL PATHS, not of the locks - nothing in the code enforces it, so a new
     caller that takes the run lock and then reaches a `_lock`-guarded Spellbook
     method would introduce the inversion silently.
+    THIS IS ABOUT THE BOOK LOCK ONLY. A spell's own lock and the run lock do
+    meet in both orders: a meld's rerun holds the spell's lock and waits for the
+    run lock, while a whole-Book run started outside a meld
+    (`validate_resolution()`) holds the run lock and its phase 3 worker waits
+    for that spell's lock, until the phase barrier ends it (known, not fixed;
+    src_architecture, Failure Modes).
   EVIDENCE:
   - src/melder/aether/spellbook/spellbook.py:10345-10366 (`_run_structural_phases`; the caller-held-lock
     precondition is stated at :10356; remeasured 2026-12-16 at 0.2.8336)
-  - src/melder/aether/spellbook/spellbook_creation_system.py:2163 (the only
+  - src/melder/aether/spellbook/spellbook_creation_system.py:2167 (the only
     `_phase_run_lock` acquisition, reached from that path)
 - `_run_structural_phases` documents a CALLER-HELD precondition rather than
   taking a lock itself: the caller must hold the Spellbook lock for
@@ -1144,7 +1150,7 @@ Concurrency/Threading:
   EVIDENCE:
   - src/melder/aether/spellbook/spellbook.py:313 (`_phase_run_lock` created; corrected 2026-12-16 at 0.2.8336 - it
     read 320, a comment line)
-  - src/melder/aether/spellbook/spellbook_creation_system.py:2135-2163
+  - src/melder/aether/spellbook/spellbook_creation_system.py:2139-2167
     (`_run_scheduler_with_phases` - the only acquisition, with its rationale)
   - src/melder/aether/spellbook/spellbook.py:1321-1331 (the cache-emit flag re-checked and cleared under `_lock`,
     and set again under it when the save raises; remeasured 2026-12-15 at 0.2.8335)
@@ -1308,7 +1314,7 @@ Invariants/Guarantees:
   src/melder/aether/spellbook/spellbook.py:4338-4552 (`_notch_spell`),
   src/melder/aether/spellbook/spellbook.py:4952-4991 (`_check_notched_version`),
   src/melder/aether/spellbook/spellbook.py:4994-5025 (`_notch_broken_line`),
-  src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py:771-822 (Phases 1-4 only) and
+  src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py:794-845 (Phases 1-4 only) and
   src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_4.py:153-162 (a broken spell's lineage `invalid`).
 - A disposed version leaves every contract first (0.2.8261;
   STORY-2026-10-17-parked_cleanup_leaves_borrower_copies): on a conjured Book every `cleanup_spell` releases the
@@ -6420,7 +6426,8 @@ Shared context rebuild windows (2026-09-26):
 - Failed builds: the CounterSwitch leader records the exception on `Spell._creation_context_failure`,
   releases its claim (1 -> 0) and re-raises; a follower woken with nothing published raises RuntimeError
   chained from that cause; a successful build clears it.
-- Not covered: resets outside windows (ownership restamp, notch, teardown, transfer) do not drain; a
+- Not covered: resets outside windows (ownership restamp, notch, teardown, transfer, and a whole-Book run such as
+  `validate_resolution()`'s - known, not fixed: src_architecture, Failure Modes) do not drain; a
   constructor that melds its own spell through a conduit that must rebuild it drains itself (30 s timeout).
 - EVIDENCE: `src/melder/aether/conduit/meld/meld.py:Meld._rebuild_window`, `Meld._execute_admitted`,
   `src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py:CreationContextRebuild`,
@@ -6432,7 +6439,8 @@ Shared context rebuild windows (2026-09-26):
 
 Injected dependencies (2026-09-30, 0.2.8215):
 - Producer: on success `SpellbookCreationSystem.run_resolution_phases_for_target_spell` calls
-  `flag_dependencies_without_own_plan` over its scope (the target plus its Phase 5 system-index nodes). Each
+  `flag_dependencies_without_own_plan` over its scope (the target plus what its own Phase 5 blueprint reaches; read
+  from a system index left on it until 0.2.8346). Each
   id other than the target that the Book owns, that is resolvable and not an existing creation, and that has
   no phase-11 plan, no published CreationContext and no flag yet gets `resolution_complete=False`,
   `resolution_required=True` and a `_door_epoch` bump, written under its spell lock after the target's.
@@ -6840,6 +6848,33 @@ Spec vs implementation notes:
 Purpose:
 - Compile per-spell artifacts and validate correctness before resolution.
 
+Whole-Book run results (2026-12-22, 0.2.8346, GitHub #384; the owner's rule: a spell owns its own parts, and a
+Spellbook owns its spells; patch resolution_run_owns_its_results_2026_12_22):
+- `ResolutionRunArtifacts` holds what Phase 5 of one whole-Book run builds for the Book. It owns the
+  `SpellSystemIndex` and every root blueprint no spell has taken. It takes both from Phase 5 (`store`, which ends an
+  earlier Phase 5's results first), hands a root's blueprint to its spell once (`take_blueprint`), serves the index and
+  the whole map to Phases 6 and 7 (`system_index`, `root_blueprints`) and cleans what it still owns (`cleanup`,
+  idempotent). It never cleans a blueprint a spell took and never outlives its run. It holds no lock: the scheduler
+  runs the three phases one after another, and when a phase outlives its barrier one `dict.pop` per blueprint decides
+  whether the spell or the run's end gets it.
+- `SpellCompilerSystem` owns one, passes it to the whole-Book entries of Phases 5, 6 and 7 (keyword-only
+  `run_artifacts`, through their `SpellCompiler` facades) and cleans it first in its own cleanup. One system serves
+  one run: `run_resolution_phases_for_conduit` (conjure, `validate_resolution()`) makes it and cleans it in its
+  `finally`, and the dirty-root revalidator makes one per root for `run_all_phases`.
+- `CompilerPhase5.run_frame_wide` calls `store` before it gives any spell anything.
+  `_attach_phase5_artifacts_for_snapshot` then gives each owned constructed spell its blueprint through the
+  `take_root_blueprint` it is handed, builds one for a spell that is no root, and gives an existing object none;
+  `_invalidate_later_phases` resets each spell's analyses, codegen outputs and CreationContext.
+- `run_local` covers its target alone and leaves its map and index on that spell (`_entire_dag_blueprint_phase5`,
+  `_spell_system_index_phase5`), as its own parts; after a whole-Book run those two are what the spell's last local
+  pass left, or None. `SpellCompilerArtifact.cleanup` is unchanged and ends all three, each the spell's own now.
+- Until 0.2.8346 a whole-Book run left its map on the Book's first spell and its one index on every owned spell, so a
+  spell's cleanup ended blueprints and an index that other spells used.
+- EVIDENCE: `src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py:ResolutionRunArtifacts`,
+  `src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py:SpellCompilerSystem`,
+  `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py:CompilerPhase5` and
+  `tests/component/melder/spellbook/test_spellbook_component_resolution_run_ends_its_results.py`.
+
 Contract presence recheck and the lost-provider report (2026-10-16, 0.2.8250; D1-B of contract_recheck_on_notch):
 `ContractProviderPresenceStrategy` is now also the recheck a marked consumer's next meld runs, so it builds its
 pass-cached provider map from one-call snapshots of the Book's contracted maps (`list(...values())`,
@@ -7180,7 +7215,7 @@ Phase-5 publication authority (2026-09-19):
   those dependencies so consumer validation and compilation continue to see the complete closure.
 - `_attach_phase5_artifacts_for_snapshot` takes explicit `publication_spell_ids`. Conduit-wide runs
   publish only to `spellbook._spells_by_id`; local runs publish only to their selected target Spell.
-- Attachment setters invalidate downstream codegen and creation contexts. Excluding unselected
+- Attachment invalidates downstream codegen and creation contexts (`_invalidate_later_phases`). Excluding unselected
   dependencies prevents clearing provider plans that the current pass will not rebuild, including
   providers in the same book during target-local compilation. Selected targets still invalidate normally.
 - A dependency compiled only inside a local target's plan therefore keeps no plan of its own. The target pass
@@ -7253,7 +7288,7 @@ Codegen IR export seams (2026-09-25):
   `planner.build(artifact)`; phase 10 defers the planner subtree import to first use because
   full-hit conjures never run it.
 - EVIDENCE:
-  - `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py:78-146`
+  - `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py:82-150`
   - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:36-107`
   - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:199-299`
   - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:403-464`
@@ -7484,9 +7519,13 @@ Outputs:
 Owned State:
 - Per-spell artifacts (requirements, symbolic graph, resolution frame).
 - Validation results, root blueprints, and occurrence plans.
+- For the length of one whole-Book run: the map of every root's blueprint and the system index
+  (`ResolutionRunArtifacts`, owned by the run's `SpellCompilerSystem`, 0.2.8346).
 
 Lifecycle/Cleanup:
 - Cleanup clears phase artifacts and detaches from Spell.
+- A spell's cleanup ends that spell's own parts only: its blueprint and, after a target-local pass, its own map and
+  index. A whole-Book run's map and index end with the run (0.2.8346).
 
 Concurrency/Threading:
 - Internal RLock; PhaseScheduler coordinates parallel work items.
@@ -7514,6 +7553,9 @@ Invariants/Guarantees:
 
 Failure Modes:
 - Validation errors captured in SpellValidationResult and SpellbookValidationError.
+- RuntimeError "This resolution run has no system index: run Phase 5 (root blueprints) on the same SpellCompilerSystem
+  before Phases 6 and 7." (or "... no root blueprints ...") from a whole-Book Phase 6 or 7 on a system that ran no
+  Phase 5 (0.2.8346; until then "SpellCrafter Phase 5 root blueprint map is required." for a spell that held no map).
 - RuntimeError, or whatever a verdict publisher's RiskManager callback raises, from Phase 6's verdict recording, out
   of `SpellSystemValidationSystem.validate` (0.2.8335): the registry or the conduit resolution state cleaned, or a
   RiskManager error; the verdicts published before the failing call stay, and nothing after it runs. Whether the
@@ -7550,7 +7592,9 @@ Extension Points:
 
 Key Files (C1):
 - `src/melder/aether/spellbook/spell_compiler/spell_compiler.py`
+- `src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py`
 - `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py`
+- `src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py`
 - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py`
 - `src/melder/aether/spellbook/spell_compiler/shared_assets/codegen_signature.py`
 - `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py`
@@ -7592,8 +7636,8 @@ Dirty terminology guardrail for this pipeline:
   `ChangeControlManager.is_root_dirty(conduit_id, root_id)` is the meld gate
   checked by `Meld._gated_validation_required(...)`.
 - EVIDENCE:
-  - `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py:146`,
-    `:203`, `:322` - the IR-freshness bit itself
+  - `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py:150`,
+    `:207`, `:326` - the IR-freshness bit itself
   - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:1267`
     (`capture_phase8_11_codegen_ir`)
   - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:1356-1377`
@@ -7602,7 +7646,7 @@ Dirty terminology guardrail for this pipeline:
     (`capture_phase8_11_codegen_ir_if_dirty`)
   - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:1401`
     (`reset_phase8_11_codegen_ir`)
-  - `src/melder/aether/spellbook/spell_compiler/spell_compiler.py:535-546`
+  - `src/melder/aether/spellbook/spell_compiler/spell_compiler.py:548-559`
     (`run_phase_change_control_local`)
   - `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py:1752`
     (`is_root_dirty`; corrected 2026-12-14 at 0.2.8334: on 0.2.8333's tree it cited a line of another method)
@@ -9723,12 +9767,15 @@ Data Structures:
 - Requirements, symbolic graph, resolution frame, validation results.
 - RootResolutionBlueprint owns a PathRegistry (PathId interning) that Phase 8 mints into; Phase 5 records no socket
   references (2026-09-26).
+- `ResolutionRunArtifacts`: one whole-Book run's root blueprint map and system index, owned by the run's
+  `SpellCompilerSystem`; an artifact's own map and index are those of its spell's last target-local pass (0.2.8346).
 - `_phase8_11_codegen_ir_dirty` tracks whether exported phase8_11 IR must be
   recaptured before `codegen_ir` reads or codegen-creation compile work.
 Concurrency/Threading:
 - SpellCompilerArtifact RLock; PhaseScheduler creates UnitOfWork.
 Key Files (C1):
 - `src/melder/aether/spellbook/spell_compiler/spell_compiler.py`
+- `src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py`
 - `src/melder/aether/spellbook/spell_compiler/blueprints/root_resolution_blueprint.py`
 - `src/melder/aether/spellbook/spell_compiler/dag/dag_index.py`
 
@@ -9809,6 +9856,9 @@ Purpose:
 - Validate Phase 5 artifacts at system level and update resolution validity.
 Contract/Interface:
 - `SpellSystemValidationSystem.validate(...)`.
+- A whole-Book run validates over the run's own index and root map (`ResolutionRunArtifacts`, read only), a
+  target-local pass over the target's (0.2.8346). The verdict's `SpellSystemValidationState.nodes` is that index's own
+  mapping, so after a whole-Book run it is empty; nothing in src reads it then.
 - `EmptyCollectionStrategy` emits one `collection_socket_no_providers` diagnostic per required collection socket with
   no target: ERROR when the owning Book is not dynamic (conjure refuses), WARNING when it is (`[]` is injected).
   Since 0.2.8281 (`_diagnostic_for`) a `list[Class]` socket whose class is bound only under a spellframe or a binding
@@ -9841,7 +9891,10 @@ Purpose:
 - Rebuild component-of index and register revalidation callback for dirty roots.
 Contract/Interface:
 - `ChangeControlManager.rebuild_component_of(conduit_id, ...)` and `set_revalidator(conduit_id, ...)`.
-- Component-of rebuild uses **owned roots only** (filtered from Phase 5 root blueprints). EVIDENCE: src/melder/aether/spellbook/spell_compiler/spell_compiler.py:run_phase_root_blueprints + _filter_root_blueprints_to_owned.
+- Component-of rebuild uses **owned roots only**, filtered from the root blueprints of the run by Phase 5 and again by
+  Phase 7, which reads the run's map (0.2.8346). EVIDENCE:
+  `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py:CompilerPhase5._filter_root_blueprints_to_owned`,
+  `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_7.py:CompilerPhase7._ensure_change_control_ready`.
 - Revalidation wiring consumes ChangeControlManager dirty roots and is not
   driven by `SpellCompilerArtifact._phase8_11_codegen_ir_dirty`.
 - The type-key announce (0.2.8281, the owner's D1 = B): the commit's `ChangeControlManager._default_dirty_marker`
@@ -11906,7 +11959,8 @@ are new; steps 3-7 were 1-5.)
      resolvable, non-existing-creation spell ids vs cached ids, and the
      bundle's recorded world stamp vs the live one (0.2.8220) ->
      `disabled` | `full_hit` | `mixed` | `full_miss`.
-   - Runs phases 5-7 via PhaseScheduler (foundational conduit resolution).
+   - Runs phases 5-7 via PhaseScheduler (foundational conduit resolution). The run's `SpellCompilerSystem` owns what
+     phase 5 builds for the Book (`ResolutionRunArtifacts`) and is cleaned in the run's `finally` (0.2.8346).
    - Runs phases 8-11 via PhaseScheduler only when phases 5-7 report no
      resolution errors and the cache path is not `full_hit`; a full hit sets
      `force_skip_plan_phases=True`, loads both-lane creation contexts from the
@@ -12626,9 +12680,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-12-15T22:47:30Z
 - path: `src/melder/aether/spellbook/spellbook_creation_system.py`
   start_line: 1
-  end_line: 3557
-  loc: 3557
-  verified_at: 2026-12-15T22:47:30Z
+  end_line: 3560
+  loc: 3560
+  verified_at: 2026-12-22T19:06:37Z
 - path: `src/melder/aether/spellbook/spellbinder.py`
   start_line: 1
   end_line: 949
@@ -13128,14 +13182,26 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-11-07T20:43:01Z
 - path: `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py`
   start_line: 1
-  end_line: 729
-  loc: 729
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 772
+  loc: 772
+  verified_at: 2026-12-22T19:06:37Z
 - path: `src/melder/aether/spellbook/spell_compiler/spell_compiler.py`
   start_line: 1
-  end_line: 693
-  loc: 693
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 706
+  loc: 706
+  verified_at: 2026-12-22T19:06:37Z
+- path: `src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py`
+  start_line: 1
+  end_line: 942
+  loc: 942
+  verified_at: 2026-12-22T19:06:37Z
+  note: `SpellCompilerSystem`: the compiler's front, one per run, and the owner of a whole-Book run's results.
+- path: `src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py`
+  start_line: 1
+  end_line: 206
+  loc: 206
+  verified_at: 2026-12-22T19:06:37Z
+  note: `ResolutionRunArtifacts`: the root blueprints and system index one whole-Book run builds and owns.
 - path: `src/melder/aether/spellbook/spell_compiler/validation/validation_system.py`
   start_line: 1
   end_line: 361
@@ -13809,9 +13875,9 @@ Modules of `src/melder/nexus/acl/`:
   note: `CodegenSignature`: the one codegen signature path (SpellCompiler).
 - path: `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py`
   start_line: 1
-  end_line: 398
-  loc: 398
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 402
+  loc: 402
+  verified_at: 2026-12-22T19:06:37Z
   note: `SpellCompilerArtifact`: the spell-scoped compiler artifact container (SpellCompiler).
 - path: `src/melder/aether/spellbook/spell_compiler/spell_examiner/inspectors/class_inspector.py`
   start_line: 1
@@ -13918,6 +13984,11 @@ counts its 15 listed entries (it read 14); `participation.py` and `unwind_confli
 `strategies/` modules are still not listed there. The rest of the walk is unchanged and the module count above is not
 remeasured.
 
+2026-12-22: the module 0.2.8346 created (GitHub #384), `spell_compiler/system/resolution_run_artifacts.py`, was added by
+hand with its first class docstring line by the same rule (it has no module docstring or `__agent_purpose__`), and the
+aether group's header now counts its 290 listed entries (it read 289); the rest of the walk is unchanged and the module
+count above is not remeasured.
+
 **Package root** - 9 modules
 
 - `src/melder/__architecture__.py` - Packaged hardcopy runtime object for Melder architecture documentation
@@ -13955,7 +14026,7 @@ remeasured.
 - `src/melder/__melder_cache__/__melder_cache__.py`
   This module serves as a cache for Melder-related data and functions
 
-**aether/ - substrate, spellbook, conduit, dev-ops control plane** - 289 modules
+**aether/ - substrate, spellbook, conduit, dev-ops control plane** - 290 modules
 
 - `src/melder/aether/aether.py` - The global singleton root that owns all `AethericFrame` instances
 - `src/melder/aether/aether_configuration.py` - Mutable-to-frozen configuration surface for Aether root policy
@@ -14394,6 +14465,8 @@ remeasured.
   Phase 2 representation of a **single constructor socket** for a spell
 - `src/melder/aether/spellbook/spell_compiler/symbolic_graph/spell_symbolic_graph.py`
   Phase 2 **per-spell symbolic graph**
+- `src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py`
+  What Phase 5 of one whole-Book resolution run builds for the Book, owned by that run
 - `src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_builder.py`
   Builder for: class:`SpellSystemAdjacencySnapshot`
 - `src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_snapshot.py`
@@ -15743,6 +15816,7 @@ Primary source files (294, all resolved 2026-12-06T11:09:51Z; 293 resolved 2026-
 - `src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/parameter_di_shape.py`
 - `src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements_finder.py`
 - `src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py`
+- `src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py` (0.2.8346)
 - `src/melder/aether/spellbook/spell_compiler/system/spell_system_root_blueprint_builder.py`
 - `src/melder/aether/spellbook/spell_compiler/system/spell_system_validation_system.py`
 - `src/melder/aether/spellbook/spell_compiler/system/validation/empty_collection_strategy.py`
@@ -15932,7 +16006,7 @@ Companion documents:
   component and code-description patches are inputs to this document while a lane is open.
 
 ## Context / Handoff Summary
-This document maps Melder's components as of 0.2.8345. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
+This document maps Melder's components as of 0.2.8346. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
 each recording what one landing changed here - was removed on 2026-12-11 (GitHub #370) with the fixed items of
 Unknowns; no component contract changed. Git keeps them: commit c8034ebbc holds this document before that trim, and
 commit 9f240166f before the trim of 2026-10-24 (982698ecc), which had removed the entries for 0.2.8227 and earlier;
@@ -16082,13 +16156,26 @@ their own work and fix their auto-prune removals (src_architecture, the 0.2.8345
 `spell_system_states.py` and the occurrence-graph analyzer follow 0.2.8345's lines, and the C1 map remeasures
 `spell_system_states.py` (2508 lines).
 
+0.2.8346 (GitHub #384, a story under #209, 2026-12-22; patch resolution_run_owns_its_results_2026_12_22; the owner's
+rule and go of that day) changed two contracts. Component: SpellCompiler and Validation Pipeline: what Phase 5 of a
+whole-Book run builds for the Book belongs to the new `ResolutionRunArtifacts`, owned by the run's
+`SpellCompilerSystem`, instead of staying on spells whose cleanup ended it; Phases 6 and 7 of the run read it there,
+and a spell keeps its own blueprint only (its first block, Owned State, Lifecycle, Failure Modes, and Subcomponents:
+SpellCompiler Phase Artifacts, System Validation (Phase 6) and Change-Control Revalidation Wiring, whose component-of
+evidence now names the file its filter lives in). Component: Spellbook Core's resolution scope is read from the target's
+own blueprint (Meld Resolution Runtime, Injected dependencies). Its lock section now says a spell's lock and the run
+lock meet in both orders, which the probes of that work showed (known, not fixed; src_architecture, Failure Modes). The
+citations into four source files follow 0.2.8346's lines; `spell_compiler_system.py` and
+`resolution_run_artifacts.py` joined Key Files and the C1 map, which remeasures four others, and the new module joined
+the package inventory.
+
 Still unknown: see Unknowns. The two points 0.2.8336 left open on #209 (Component: Aether Singleton (Global Runtime);
 Component: Spellbook Core (Binding and Conjure)) are settled: `_create_frame`'s missing FRAME_CREATE plane claim did
 matter during a checkpoint load and is fixed at 0.2.8340, and a collection consumer does not keep a parked borrowed
 copy in its plan (probed on 0.2.8339, no defect). Known, not fixed, and recorded in src_architecture: the LIVE !=
 FRESH watcher gaps (GitHub #210), a lent consumer's Book-local provider loss, Rift and room concurrency (GitHub #274,
-#284 and #285, which Unknowns here details), and since 0.2.8340 the frame births' shared plane claims (GitHub #209
-note 7874824768).
+#284 and #285, which Unknowns here details), since 0.2.8340 the frame births' shared plane claims (GitHub #209
+note 7874824768), and `validate_resolution()` beside other threads on one Book (GitHub #209 note 7963861035).
 
 Open questions the removed log carried, each waiting on the owner or on a lane of its own:
 - Fix B of STORY-2026-10-25-creations_store_slots_by_binding: the teardown order of one object filed under several
