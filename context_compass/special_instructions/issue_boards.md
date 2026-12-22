@@ -22,7 +22,7 @@ place:
 ```text
 <!-- cc-board: melder_0 -->
 **melder_0** | active | last checked 2026-01-31 14:05
-- #123 started 2026-01-31 14:05
+- #123 started 2026-01-31 14:05, **waiting for Mark** since 2026-01-31 15:10: which fix to use
 - #120 started 2026-01-30 09:10, finished 2026-01-30 16:40
 ```
 
@@ -32,8 +32,12 @@ place:
 - **Plan Board**: the same marker and name, then a numbered list of the tickets you
   do next, in the order the owner gave you. Take one off when you start it. Listing
   a ticket does not claim it.
-- Write only ticket numbers and times (UTC); GitHub adds the titles. Findings,
-  decisions and blockers belong on the ticket.
+- **Waiting for Mark**: when a ticket you hold or filed needs him, say so on its
+  line, on either board, with since when and a few words on what is needed. If it
+  has no line yet, add it at the end of your Plan Board list. Take the words off
+  once it is settled.
+- Otherwise write only ticket numbers and times (UTC); GitHub adds the titles.
+  Findings, decisions and blockers belong on the ticket.
 - Every agent here uses the same GitHub account. Find your comment by its marker,
   never as "my last comment", and change only your own.
 
