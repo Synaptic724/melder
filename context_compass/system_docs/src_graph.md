@@ -228,7 +228,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `80c1a58e4098e192dd77782c1e80cc31ff4cd70cdcf03ccacc92f6b4c0262f4d`
+- source_sha256: `4f99e97a8324694506388c94f40372cb4e7b70f7aa41ece2f1eb99e4157e8cab`
 - nodes: 1
 
 ### Nodes
@@ -317,7 +317,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `8b2ce29482458f444628c2fce1499e776c41867874d2e75f9eddff766da2d105`
+- source_sha256: `972de03909f56e3d84cece129dde84a8844e3173dbabb0de718d15f148c7ce60`
 - nodes: 1
 
 ### Nodes
@@ -396,7 +396,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `53689f7b8fd5ca5311cdb30941915d14bb92acd94d61770ea66ee8372a691ed4`
+- source_sha256: `8fd889bbda41f47124985091e8fbc2fd38984b840fd9a6bb16c13b5e65656cf9`
 - nodes: 1
 
 ### Nodes
@@ -474,7 +474,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `31038fa78da079d1d03abb51e0d36fc123c989c08bf61c49112a58a095d69f87`
+- source_sha256: `7a662ca1918d414072a8cf4b7843cf6f27a8879dd80cbe645751285dcdd359df`
 - nodes: 1
 
 ### Nodes
@@ -491,7 +491,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `19867b3249e711856b2e31cd4ff5f39e20bddae8a47ecc0fa7f6fae7b3410746`
+- source_sha256: `24beb7e9aac84c6a3ca6a8b8ed84c6695b3e4a89c6fd5588c5b5d705f9928ef4`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `f6d91d575a6c65f1ad4cb4c5fc115156fd803b0fe57e1f442def9063037afae7`
+- source_sha256: `c7c22acfe2bfffb3233d66d79db003cdce9f02e0eaf22c83a857477714416a5c`
 - nodes: 1
 
 ### Nodes
@@ -528,7 +528,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `f0a3f25f3dc080d8dc35b7ca040bf4f5ba27df709cc0faad9e30370d85d4b3c0`
+- source_sha256: `d93ff0ea149479def11a54374e62e0c0820fc9e5275ea74496d73511abdf3d0f`
 - nodes: 1
 
 ### Nodes
@@ -545,7 +545,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `d24df911f405bd1df2b871be135067925ace5727719c5af26ebf1912bef01b57`
+- source_sha256: `2c6222d88f041fbb4238ae3517e8c280fa74cf722337e196cf245660bce2b192`
 - nodes: 1
 
 ### Nodes
@@ -562,7 +562,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `cb8d1af1fc15b437e926068810e28d6489a7f54d8238175c7349647790fb952c`
+- source_sha256: `a8252944875456cdc1db8d60aa9f5b534526e4288c4a6e5b47d62a408dda6e00`
 - nodes: 1
 
 ### Nodes
@@ -4671,7 +4671,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `bc69e64d7ac93e6f82d2891a0a62be434ce53495665bec2d635c26236dffcf64`
+- source_sha256: `78eb8e7933c7a119b5a2c46961f943195e872bbea21a5e66760de49eb140724a`
 - nodes: 2
 
 ### Nodes
@@ -4690,7 +4690,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `Conduit` (class)
 
 - id: `melder.aether.conduit.conduit.Conduit`
-- defined at: `src/melder/aether/conduit/conduit.py:93`
+- defined at: `src/melder/aether/conduit/conduit.py:92`
 - extends: `Cleanable`
 - role: Runtime execution scope for spell resolution.
 - responsibilities:
@@ -4734,7 +4734,6 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - facades ensure_bound with bind's refusals (a cleaned conduit, a conduit that is not normal, a posture that refuses binding) and answers check_if_bound from any live conduit, a lesser included, through its Spellbook (#358, 0.2.8325)
   - closes every creation gate it owns before a root's teardown tears anything down - its own, its lessers' and its Book's indexes' (_close_gates_for_teardown -> CreationGateController.close_for_teardown): a meld that arrives afterwards at a lesser, or through a borrower at one of the indexes, is refused, and the melds already inside get up to one second (_TEARDOWN_DRAIN_SECONDS); gates still held are logged at WARNING and the teardown goes on (C10 of #209, 0.2.8331)
   - names the version cleanup_spell retires by spell or by spell_id, exactly one, after its posture refusals and before anything else: _resolve_spell_to_move runs the index moves' _check_spell_argument (ValueError for both or neither, TypeError for a non-str spell_id or a str given as spell) and resolves a spell_id through _owned_spell_by_id to the version its Book owns, active or parked, refusing one it does not own; a refused argument changes nothing, and the target conduit's cleanup_spell(spell_id=...) is the repair a failed transfer's incident names for a parked version left there (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)
-  - checks its whole Book on request behind the creation gates of its spells (validate_resolution; GitHub #392, 0.2.8347): in a dynamic frame holds one CreationContextRebuild over the Book's active spells while phases 1-4 and 5-11 run, waiting at the gates for at most one second in all (_CHECK_TIMEOUT_SECONDS) before RuntimeError; in an automatic frame runs nothing and returns the state conjure recorded; takes no ticket at its own gate, so a check and a notch are not ordered
   - keeps the incident read and the owed check beside its Meld and creation gate as private methods a Nexus room's RiftDevOpsSystem calls (GitHub #380, 0.2.8338; the public list_incidents and validate_pending from 0.2.8335): _list_incidents(status) lists the incidents pinned to its Book as detached records, open first, status already a member or None, and _validate_pending(spell_ids) runs the owed full checks of its Book's pending validation_required incidents in one call, one creation-gate ticket per check, raising one SpellbookValidationError after the batch whose first line names devops_validate_pending; records incidents for the broken spells validate_resolution()'s structural run finds in a dynamic frame and re-raises the same error (_record_broken_spells) (0.2.8335)
   - routes an untyped end_transaction whose innermost session is its Book's bind session to the Book's bind end; passes the NOTCH request id to Spellbook._notch_spell as change_id and the notch's change_reason into its transaction metadata; writes cleanup_spell's own ChangeRecord (op- id, committed or failed) once the disposal was reached, reading the writer and the identity before the disposal (0.2.8335)
 - owns_state: `_meld`, `_creations`, `_conduit_ward`, `_creation_gate`, `_spellspace_stack`, `_spellspace_pool`, `_conduit_pool`, `_transaction_identity`
@@ -4760,7 +4759,6 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.conduit.conduit.Conduit` | owns_lifecycle_of | `melder.aether.conduit.spell_space.spell_space_thread_state.SpellSpaceThreadState` | one_to_one | init,runtime,cleanup | authored |
 | `melder.aether.conduit.conduit.Conduit` | borrows | `melder.utilities.synchronization.creation_gate_controller.CreationGateController` | many_to_one | runtime | authored |
 | `melder.aether.conduit.conduit.Conduit` | creates | `melder.aether.conduit.creations.managed_spell_lease.ManagedSpellLease` | one_to_many | runtime | authored |
-| `melder.aether.conduit.conduit.Conduit` | creates | `melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild` | one_to_many | runtime | authored |
 
 - `melder.aether.conduit.conduit.Conduit` -> `melder.aether.spellbook.spellbook.Spellbook`: Normal conduits clean their own Book. Lessers borrow the root Book until graduation installs a new empty Book, resets runtime hook/lookup references and detaches former parent ownership.
 - `melder.aether.conduit.conduit.Conduit` -> `melder.aether.aether.Aether`: Conduit uses the global Aether substrate for frame, registry, and cloud interactions without owning the singleton lifecycle.
@@ -4776,9 +4774,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.conduit.conduit.Conduit` -> `melder.aether.conduit.spell_space.spell_space_thread_state.SpellSpaceThreadState`: Conduit owns the per-thread spellspace stack holder used by managed spellspace entry and exit.
 - `melder.aether.conduit.conduit.Conduit` -> `melder.utilities.synchronization.creation_gate_controller.CreationGateController`: Conduit resolves and reuses the frame-owned CreationGateController for meld admission and lineage gate management.
 - `melder.aether.conduit.conduit.Conduit` -> `melder.aether.conduit.creations.managed_spell_lease.ManagedSpellLease`: managed_spell_meld melds a managed version and returns its object as a lease over the version's pool.
-- `melder.aether.conduit.conduit.Conduit` -> `melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild`: validate_resolution opens one window per check over its Book's active spells and closes it before it returns or records a broken spell's incident (0.2.8347).
 
-### Edge candidates (22, unconfirmed)
+### Edge candidates (21, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
@@ -4802,7 +4799,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.conduit.conduit.Conduit` creates `SpellbookValidationError`
 - `melder.aether.conduit.conduit.Conduit` creates `Conduit`
 - `melder.aether.conduit.conduit.Conduit` creates `Spellbook`
-- ... 2 more
+- ... 1 more
 
 <!-- END FILE: src/melder/aether/conduit/conduit.py -->
 
@@ -6007,7 +6004,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py
 
-- source_sha256: `338fbe58687429821d467b9bf20211dbec86d8b4339841dbbde9e034542803ac`
+- source_sha256: `69550981be88a8a862246385554d00055e5131697868953837d5494b79cd7e0a`
 - nodes: 2
 
 ### Nodes
@@ -6024,18 +6021,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CreationContextRebuild` (class)
 
 - id: `melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild`
-- defined at: `src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py:16`
+- defined at: `src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py:14`
 - extends: `Cleanable`
-- role: Producer window that freezes and drains the index gates of the spells it is given - one for a meld's own rebuild, a whole Book's for a check - while phases replace their plans and contexts, then publishes the rebuilt contexts before reopening.
+- role: Producer window that freezes and drains a spell's index gate while phases replace its plan and context, then publishes the rebuilt context before reopening.
 - responsibilities:
-  - takes each affected gate's transition lock in index-id order, records its posture, then closes every gate and drains admitted tickets
-  - gives entering one deadline for all it waits for at the gates, another window's lock and the melds inside (timeout_seconds: 30 for a meld's own rebuild, 1 for a whole-Book check); at the deadline raises RuntimeError naming the spell whose gate is held or the spells still being built, with every gate taken open again and nothing rebuilt (_hold_gates, _drain_readers; GitHub #392, 0.2.8347)
-  - reads each spell's index id, gate and gate lock once before it waits for any, and leaves out a spell a disposal has ended meanwhile, letting go of the lock of a gate that ended while it waited (_hold_gates; #392, 0.2.8347)
+  - takes each affected gate's transition lock in index-id order, records its posture, closes it and drains admitted tickets
   - clears the spell's recorded context failure on entry
   - on success publishes a context for spells whose phase-11 plan is present, leaving plan-less spells unpublished without touching resolution flags
   - on failure records the cause on unpublished spells and idles their CounterSwitch; the error propagates
   - restores gate posture and releases locks in reverse order; never cleans a gate
-- owns_state: `_spells`, `_held_gates`, `_finalize_contexts`, `_timeout_seconds`
+- owns_state: `_spells`, `_held_gates`, `_finalize_contexts`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`
 
@@ -6047,14 +6042,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild` | borrows | `melder.utilities.synchronization.creation_gate.CreationGate` | one_to_many | runtime | authored |
 | `melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild` | borrows | `melder.aether.spellbook.spell.Spell` | one_to_many | runtime | authored |
 
-- `melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild` -> `melder.utilities.synchronization.creation_gate.CreationGate`: Freezes, drains and reopens the spells' index gates and holds their transition locks for one operation, one spell's rebuild or a whole Book's check; the frame's CreationGateController owns the gates.
+- `melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild` -> `melder.utilities.synchronization.creation_gate.CreationGate`: Freezes, drains and reopens the spells' index gates and holds their transition locks for one operation; the frame's CreationGateController owns the gates.
 - `melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild` -> `melder.aether.spellbook.spell.Spell`: Reads each spell's gate and plan and writes its context, switch and failure fields during one rebuild; the Spellbook owns the spells.
-
-### Edge candidates (1, unconfirmed)
-
-Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
-
-- `melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild` creates `RuntimeError`
 
 <!-- END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py -->
 

@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 44704ce68d4a687e853de41c6c2dc2237700355adcd36d35e92ce7b722b1b684
-FILE COUNT: 1278
+SOURCE FINGERPRINT: 039d04223f28ccbf4ca18e1930cbbd2b54b9cff402b2aff2cfda451ad6e7f774
+FILE COUNT: 1277
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -6792,540 +6792,6 @@ def test_the_lenders_own_meld_of_the_notched_version_is_unchanged() -> None:
     world.cleanup()
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_borrower_melds_lender_notched_version.py
-================================================================================
-================================================================================
-BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_check_goes_through_the_gates.py
-CONTENT SHA256: ec7379dfc5bc99b0a0788528dc73384bddd20746ac739f1e1887481d06b1f1a6
-SOURCE ENCODING: utf-8
-================================================================================
-"""
-Component: a check of the whole Book goes through its spells' creation gates (GitHub #392; the owner's decisions of
-2026-12-22; 0.2.8347).
-
-Until 0.2.8347 `Conduit.validate_resolution()` rebuilt every spell of its Book while melds were using them. A check that
-landed while a meld was building a spell left that spell marked "being built" with nobody building it, so every later
-meld of it waited forever; two checks at once broke each other; and a meld beside a check often raised "Cannot build
-CreationContext before spell_codegen_creation exists". Now a dynamic check closes the gates of its Book's spells, lets
-the melds inside finish, rebuilds, publishes and opens the gates again. It waits one second for those melds and then
-throws. In an automatic frame nothing can change after conjure, so the check returns what conjure recorded.
-
-The world: English provides a Greeter, Speaker needs a Greeter, Show needs a Speaker. Caching is off. Every wait in
-this file has a limit, so a meld that hangs fails its test instead of the run.
-"""
-import threading
-import time
-from typing import Any, Callable, Dict, Iterator, List, Optional, Protocol
-
-import pytest
-
-from melder.aether.aether import Aether
-from melder.aether.aether_utility_system import AetherUtilitySystem
-from melder.aether.conduit.conduit import Conduit
-from melder.aether.conduit.meld.creation_context import creation_context_factory
-from melder.aether.conduit.meld.creation_context.creation_context_rebuild import CreationContextRebuild
-from melder.aether.spellbook.existence.existence import Existence
-from melder.aether.spellbook.spellbook import Spellbook
-from melder.nexus.nexus import Nexus
-from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
-
-
-class Greeter(Protocol):
-    """What Speaker needs."""
-
-    def greet(self) -> str:
-        """Return a greeting."""
-        ...
-
-
-class English:
-    """The Greeter bound before conjure."""
-
-    def greet(self) -> str:
-        """Return the English greeting."""
-        return "hello"
-
-
-class Spanish:
-    """A second Greeter, bound late, which leaves Speaker with two."""
-
-    def greet(self) -> str:
-        """Return the Spanish greeting."""
-        return "hola"
-
-
-class Speaker:
-    """Needs a Greeter."""
-
-    def __init__(self, greeter: Greeter) -> None:
-        """
-        Keep the greeter it is built with.
-
-        Args:
-            greeter: The Greeter the Book resolves.
-        """
-        self.greeter = greeter
-
-
-class Show:
-    """Needs a Speaker."""
-
-    def __init__(self, speaker: Speaker) -> None:
-        """
-        Keep the speaker it is built with.
-
-        Args:
-            speaker: The Speaker the Book resolves.
-        """
-        self.speaker = speaker
-
-
-class Stage:
-    """Needs nothing."""
-
-
-class Theatre:
-    """Needs nothing; the borrowing Book's own."""
-
-
-class Call(threading.Thread):
-    """Runs one call on its own thread and keeps how it ended."""
-
-    def __init__(self, call: Callable[[], Any]) -> None:
-        """
-        Start the call.
-
-        Args:
-            call: What to run.
-        """
-        super().__init__(daemon=True)
-        self._call = call
-        self.result: Any = None
-        self.error: Optional[BaseException] = None
-        self.start()
-
-    def run(self) -> None:
-        """Run the call and keep its result or its error."""
-        try:
-            self.result = self._call()
-        except BaseException as error:
-            self.error = error
-
-    def ended(self, seconds: float = 10.0) -> bool:
-        """
-        Wait for the call.
-
-        Args:
-            seconds: The longest to wait.
-
-        Returns:
-            bool: Whether it ended in that time.
-        """
-        self.join(seconds)
-        return not self.is_alive()
-
-
-class HeldBuild:
-    """Holds the first context build of one spell between the build and its publication."""
-
-    def __init__(self, spell_id: str) -> None:
-        """
-        Prepare the hold.
-
-        Args:
-            spell_id: The spell whose first build is held.
-        """
-        self._spell_id = spell_id
-        self._builder = creation_context_factory.CreationContextBuilder
-        self._held = False
-        self.built = threading.Event()
-        self.go_on = threading.Event()
-
-    def build(self, spell: Any, **options: Any) -> Any:
-        """
-        Build as melder does, then hold the first build of the watched spell until `go_on`.
-
-        Args:
-            spell: The spell melder builds for.
-            options: The builder's other arguments.
-
-        Returns:
-            Any: The built CreationContext.
-        """
-        context = self._builder.build(spell, **options)
-        if spell.spell_id == self._spell_id and not self._held:
-            self._held = True
-            self.built.set()
-            self.go_on.wait(10)
-        return context
-
-
-class World:
-    """One conjured Book of the frame "check_gates" with English, Speaker, Show and Stage."""
-
-    def __init__(self, name: str = "owner", *, state: str = "dynamic", extra: Optional[type] = None) -> None:
-        """
-        Build the Book and conjure it.
-
-        Args:
-            name: The root conduit's name; "owner" also configures the frame.
-            state: The frame's state, "dynamic" or "automatic".
-            extra: One more class to bind before conjure.
-        """
-        self.book = Spellbook(aetheric_frame="check_gates")
-        if name == "owner":
-            self.book.configure_aether_frame(
-                system_state=state, disposal=None, disposal_method_names=None, system_caching_enabled=False,
-            )
-        self.ids: Dict[str, str] = {
-            "English": self.book.bind(
-                spell=English, spellframe=Greeter, binding_name="english", existence=Existence.many,
-            ),
-        }
-        for spell in (Speaker, Show, Stage, extra):
-            if spell is not None:
-                self.ids[spell.__name__] = self.book.bind(spell=spell, existence=Existence.many)
-        self.root = self.book.conjure(dynamic=state == "dynamic", name=name)
-
-    def meld(self, name: str) -> Any:
-        """
-        Meld one of the Book's spells.
-
-        Args:
-            name: The class's name.
-
-        Returns:
-            Any: The object.
-        """
-        return self.root.meld(spell_id=self.ids[name])
-
-
-def _reset_world() -> None:
-    """Fresh utility, Nexus and Aether singletons, rebound on Spellbook and Conduit."""
-    AetherUtilitySystem._reset_singleton_for_tests()
-    Nexus._reset_singleton_for_tests()
-    Aether._reset_singleton_for_tests()
-    aether = Aether()
-    Spellbook._aether = aether
-    Conduit._aether = aether
-
-
-@pytest.fixture(autouse=True)
-def fresh_world() -> Iterator[None]:
-    """Isolate each test behind fresh singletons."""
-    _reset_world()
-    yield
-    _reset_world()
-
-
-def _errors_beside_checks(check: Callable[[], Any], *others: Callable[[], Any], checks: int = 60) -> List[str]:
-    """
-    Repeat a check while other calls repeat on their own threads.
-
-    Args:
-        check: The check, run `checks` times.
-        others: Calls repeated until the checks are done.
-        checks: How many times to check.
-
-    Returns:
-        List[str]: Every error any of them raised, and a line for a thread that did not come back.
-    """
-    errors: List[str] = []
-    done = threading.Event()
-
-    def repeat(call: Callable[[], Any]) -> None:
-        """Repeat one call until the checks are done."""
-        while not done.is_set():
-            try:
-                call()
-            except Exception as error:
-                errors.append(f"{type(error).__name__}: {error}")
-
-    def run_checks() -> None:
-        """Run the checks, one after another."""
-        try:
-            for _ in range(checks):
-                try:
-                    check()
-                except Exception as error:
-                    errors.append(f"{type(error).__name__}: {error}")
-        finally:
-            done.set()
-
-    threads = [threading.Thread(target=run_checks, daemon=True)]
-    threads.extend(threading.Thread(target=repeat, args=(call,), daemon=True) for call in others)
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(30)
-    errors.extend("a thread never came back" for thread in threads if thread.is_alive())
-    return errors
-
-
-def test_a_check_waits_for_a_meld_that_is_building_and_later_melds_work(monkeypatch: pytest.MonkeyPatch) -> None:
-    """
-    Regression (#392): a check that ran while a meld was building Show left every later meld of Show waiting forever.
-
-    Contract:
-        - While a meld is inside a spell's gate, a check has rebuilt nothing and does not return.
-        - Once the meld leaves, the check returns, the meld has its object and later melds work.
-    """
-    world = World()
-    held = HeldBuild(world.ids["Show"])
-    monkeypatch.setattr(creation_context_factory, "CreationContextBuilder", held)
-    first = Call(lambda: world.meld("Show"))
-    assert held.built.wait(5)
-
-    check = Call(world.root.validate_resolution)
-    assert not check.ended(0.3)
-
-    held.go_on.set()
-    assert first.ended() and isinstance(first.result, Show)
-    assert check.ended() and check.error is None
-    later = Call(lambda: world.meld("Show"))
-    assert later.ended() and isinstance(later.result, Show)
-
-
-def test_a_check_in_an_automatic_frame_returns_what_conjure_recorded_and_rebuilds_nothing(
-        monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """
-    Regression (#392): in an automatic frame, where nothing can change after conjure, a check rebuilt every spell too
-    and froze later melds the same way.
-
-    Contract:
-        - The check returns the state conjure recorded, at once, even while a meld is building.
-        - It leaves every spell's context as it was, so melds before, during and after it are the same melds.
-    """
-    world = World(state="automatic")
-    recorded = world.root.get_resolution_state()
-    world.meld("Stage")
-    stage_context = world.root.get_spell_by_spell_id(world.ids["Stage"])._creation_context
-    held = HeldBuild(world.ids["Show"])
-    monkeypatch.setattr(creation_context_factory, "CreationContextBuilder", held)
-    first = Call(lambda: world.meld("Show"))
-    assert held.built.wait(5)
-
-    check = Call(world.root.validate_resolution)
-    assert check.ended() and check.result is recorded and not recorded.has_errors()
-    assert world.root.get_spell_by_spell_id(world.ids["Stage"])._creation_context is stage_context
-
-    held.go_on.set()
-    assert first.ended() and isinstance(first.result, Show)
-    later = Call(lambda: world.meld("Show"))
-    assert later.ended() and isinstance(later.result, Show)
-
-
-def test_two_checks_at_once_both_pass() -> None:
-    """
-    Regression (#392): two checks of one Book at once cleaned what the other was using, and about one in seven raised.
-
-    Contract:
-        - Checks of one Book run one after the other, whichever thread they come from.
-    """
-    world = World()
-    assert _errors_beside_checks(world.root.validate_resolution, world.root.validate_resolution) == []
-
-
-def test_melds_beside_checks_never_fail() -> None:
-    """
-    Regression (#392): melds beside a check raised internal errors about two times in five, and one could hang.
-
-    Contract:
-        - A meld of the Book's spells, through its root or a lesser conduit, waits for a check and then builds.
-    """
-    world = World()
-    lesser = world.root.create_lesser_conduit(name="scope")
-    assert _errors_beside_checks(
-        world.root.validate_resolution,
-        lambda: world.meld("Show"),
-        lambda: lesser.meld(spell_id=world.ids["Speaker"]),
-    ) == []
-
-
-def test_melds_and_checks_of_a_borrowing_book_never_meet_the_owners_check() -> None:
-    """
-    The gate belongs to the spell's index, so a Book that borrows a spell waits at the same gate as its owner.
-
-    Contract:
-        - Melds of the borrowed Show through the borrower, and the borrower's own checks, run beside the owner's checks
-          without an error on either side.
-    """
-    owner = World()
-    borrower = Spellbook(aetheric_frame="check_gates")
-    borrower.bind(spell=Theatre, existence=Existence.many)
-    borrowing = borrower.conjure(dynamic=True, name="borrower")
-    owner.root.link(borrowing)
-    with borrowing.transaction("link", conduits=[borrowing, owner.root]):
-        borrowing.add_spell_to_contract(
-            spell_id=owner.ids["Show"], conduit=owner.root, permissions="create", link_dependencies=True,
-        )
-
-    assert _errors_beside_checks(
-        owner.root.validate_resolution,
-        lambda: borrowing.meld(spell_id=owner.ids["Show"]),
-        borrowing.validate_resolution,
-        lambda: owner.meld("Show"),
-    ) == []
-
-
-def test_a_spell_cleaned_up_while_a_check_waits_is_left_out_of_the_check(monkeypatch: pytest.MonkeyPatch) -> None:
-    """
-    `cleanup_spell` does not wait for a check that has not reached its spell's gate, so it can finish in between.
-
-    Contract:
-        - A check that waits at one gate while another spell is cleaned up passes over what is left of the Book.
-        - Every gate is open afterwards.
-    """
-    monkeypatch.setattr(Conduit, "_CHECK_TIMEOUT_SECONDS", 10.0)
-    book = Spellbook(aetheric_frame="check_gates")
-    book.configure_aether_frame(
-        system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
-    )
-    ids = [book.bind(spell=spell, existence=Existence.many) for spell in (Stage, Theatre)]
-    root = book.conjure(dynamic=True, name="owner")
-    # The check takes the gates in the order of their indexes' ids, so it waits at the first one.
-    first, last = sorted(
-        (root.get_spell_by_spell_id(spell_id) for spell_id in ids), key=lambda spell: spell.spell_index.id,
-    )
-    first_id = first.spell_id
-    with CreationContextRebuild((first,)):
-        check = Call(root.validate_resolution)
-        assert not check.ended(0.3)
-        root.cleanup_spell(spell=last)
-
-    assert check.ended() and check.error is None
-    after = Call(lambda: root.meld(spell_id=first_id))
-    assert after.ended() and after.error is None
-
-
-def test_a_check_throws_after_a_second_when_a_constructor_melds_and_cannot_leave() -> None:
-    """
-    A constructor that melds another spell itself waits at a gate the check has closed, while the check waits for it.
-
-    Contract:
-        - The check throws after about one second and names the spell still being built.
-        - It changed nothing and its gates are open again: the meld finishes, and the next check passes.
-    """
-    inside, go_on = threading.Event(), threading.Event()
-
-    class Host:
-        """Melds a Speaker itself."""
-
-        def __init__(self) -> None:
-            """Wait until the check has closed the gates, then meld."""
-            inside.set()
-            go_on.wait(5)
-            self.speaker = world.meld("Speaker")
-
-    world = World(extra=Host)
-    host = Call(lambda: world.meld("Host"))
-    assert inside.wait(5)
-
-    began = time.perf_counter()
-    check = Call(world.root.validate_resolution)
-    time.sleep(0.2)
-    go_on.set()
-    assert check.ended()
-    waited = time.perf_counter() - began
-
-    assert isinstance(check.error, RuntimeError)
-    assert "'Host'" in str(check.error) and "'Speaker'" not in str(check.error)
-    assert 0.9 <= waited < 5.0
-    assert host.ended() and isinstance(host.result.speaker, Speaker)
-    assert not world.root.validate_resolution().has_errors()
-    assert isinstance(world.meld("Host").speaker, Speaker)
-
-
-def test_a_check_throws_after_a_second_behind_a_rebuild_that_does_not_end() -> None:
-    """
-    A meld's own rebuild holds its spell's gate while it waits for a slow meld, for up to 30 seconds. A check that
-    meets it there does not wait along.
-
-    Contract:
-        - The check throws after about one second and names the spell whose gate is held.
-        - It changed nothing: once the rebuild ends, melds and the next check work.
-    """
-    world = World()
-    show = world.root.get_spell_by_spell_id(world.ids["Show"])
-    with CreationContextRebuild((show,)):
-        began = time.perf_counter()
-        check = Call(world.root.validate_resolution)
-        assert check.ended()
-        waited = time.perf_counter() - began
-
-    assert isinstance(check.error, RuntimeError)
-    assert "'Show'" in str(check.error) and "'Speaker'" not in str(check.error)
-    assert 0.9 <= waited < 5.0
-    assert isinstance(world.meld("Show"), Show)
-    assert not world.root.validate_resolution().has_errors()
-
-
-def test_a_check_run_inside_a_constructor_throws_instead_of_waiting_for_itself(
-        monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """
-    A check started by a constructor waits for the meld that is running it, so it can never have the gate.
-
-    Contract:
-        - The check throws, the constructor's own code decides what to do with it, and the meld goes on.
-    """
-    monkeypatch.setattr(Conduit, "_CHECK_TIMEOUT_SECONDS", 0.1)
-    caught: List[str] = []
-
-    class Inspector:
-        """Checks the Book it is being built by."""
-
-        def __init__(self) -> None:
-            """Run the check and keep its error."""
-            try:
-                world.root.validate_resolution()
-            except RuntimeError as error:
-                caught.append(str(error))
-
-    world = World(extra=Inspector)
-    meld = Call(lambda: world.meld("Inspector"))
-    assert meld.ended() and isinstance(meld.result, Inspector)
-    assert len(caught) == 1 and "'Inspector'" in caught[0]
-    assert not world.root.validate_resolution().has_errors()
-
-
-def test_a_check_that_finds_a_broken_spell_opens_the_gates_again() -> None:
-    """
-    A check ends the same way whatever it finds: with every gate it closed open.
-
-    Contract:
-        - Two providers leave Speaker broken, and the check raises SpellbookValidationError naming it.
-        - Melds of a spell that does not need Speaker go on, during such checks and after them.
-    """
-    world = World()
-    world.root.bind(spell=Spanish, spellframe=Greeter, binding_name="spanish", existence=Existence.many)
-    with pytest.raises(SpellbookValidationError, match="Speaker"):
-        world.root.validate_resolution()
-
-    after = Call(lambda: world.meld("Stage"))
-    assert after.ended() and isinstance(after.result, Stage)
-
-
-def test_a_check_keeps_the_objects_the_book_already_has() -> None:
-    """
-    Going through the gates rebuilds plans and contexts, never objects.
-
-    Contract:
-        - A `unique` spell melds to the same object before and after a check.
-    """
-    book = Spellbook(aetheric_frame="check_gates")
-    book.configure_aether_frame(
-        system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
-    )
-    theatre_id = book.bind(spell=Theatre, existence=Existence.unique)
-    root = book.conjure(dynamic=True, name="owner")
-    before = root.meld(spell_id=theatre_id)
-
-    root.validate_resolution()
-
-    assert root.meld(spell_id=theatre_id) is before
-================================================================================
-END FILE: tests/component/melder/aether/conduit/test_conduit_component_check_goes_through_the_gates.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_frame_truth.py
@@ -234357,11 +233823,10 @@ END FILE: tests/unit/melder/aether/conduit/meld/creation_context/test_creation_c
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/meld/creation_context/test_creation_context_rebuild.py
-CONTENT SHA256: 96510e52a708963a23c524ba543ba1c8293703bbf871e732b3c3387fb887d171
+CONTENT SHA256: 4ad327b84711bef01047b168495828de9da97fa42712b2ea5077ea0f9d9ee744
 SOURCE ENCODING: utf-8
 ================================================================================
-"""Contract tests for CreationContextRebuild, the rare-path rebuild window (2026-09-26; a whole Book since 0.2.8347)."""
-import time
+"""Contract tests for CreationContextRebuild, the rare-path rebuild window (2026-09-26)."""
 from threading import Event, RLock, Thread
 from types import SimpleNamespace, TracebackType
 from typing import Any, Optional, Self
@@ -234401,7 +233866,6 @@ class _SpellStub:
             context: Any = None,
     ) -> None:
         self.spell_id = f"spell-{index_id}"
-        self.spell_name = f"Spell{index_id.upper()}"
         self.spell_index = SimpleNamespace(id=index_id)
         self._creation_gate = gate if gate is not None else CreationGate()
         self._creation_context = context
@@ -234414,12 +233878,6 @@ class _SpellStub:
         )
         self.resolution_required = False
         self.resolution_complete = True
-
-    def dispose(self) -> None:
-        """End the gate, then delete the fields, in the order a disposal does (`Spell.cleanup` deletes them)."""
-        self._creation_gate.cleanup()
-        del self._creation_gate
-        del self.spell_index
 
 
 class _RecordingLock:
@@ -234570,33 +234028,8 @@ def test_gate_transition_locks_taken_in_index_order_and_released() -> None:
     assert released == [True, True]
 
 
-def _free_from_another_thread(gate: CreationGate) -> bool:
-    """
-    Say whether a gate's lock can be taken by a thread that does not hold it.
-
-    Args:
-        gate: The gate to try.
-
-    Returns:
-        bool: Whether a non-blocking acquisition succeeded; the lock is released again.
-    """
-    acquired: list[bool] = []
-
-    def _probe() -> None:
-        """Try the lock once."""
-        got = gate._lock.acquire(blocking=False)
-        acquired.append(got)
-        if got:
-            gate._lock.release()
-
-    worker = Thread(target=_probe)
-    worker.start()
-    worker.join(timeout=5.0)
-    return acquired == [True]
-
-
 def test_drain_failure_on_entry_unwinds_and_propagates(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A drain failure releases the gate lock, restores posture and raises, chained from the gate's own error."""
+    """A drain failure releases the gate lock, restores posture and raises the original error."""
     spell = _SpellStub("a")
     gate = spell._creation_gate
 
@@ -234610,160 +234043,15 @@ def test_drain_failure_on_entry_unwinds_and_propagates(monkeypatch: pytest.Monke
         raise RuntimeError("drain timed out")
 
     monkeypatch.setattr(CreationGate, "close_and_drain", _failing_drain)
-    with pytest.raises(RuntimeError) as raised:
+    with pytest.raises(RuntimeError, match="drain timed out"):
         with CreationContextRebuild((spell,)):
             pytest.fail("window body must not run")
-    assert "drain timed out" in str(raised.value.__cause__)
     assert gate.enabled is True
-    assert _free_from_another_thread(gate)
-
-
-def test_a_meld_that_stays_inside_is_named_and_every_gate_is_left_open() -> None:
-    """
-    A drain that runs out names the spells still being built, and only those, and gives every gate back (#392).
-    """
-    busy, idle = _SpellStub("a"), _SpellStub("b")
-    busy._creation_gate.admit_ticket()
-
-    with pytest.raises(RuntimeError, match="still building 'SpellA' after 0.05 s") as raised:
-        with CreationContextRebuild((idle, busy), timeout_seconds=0.05):
-            pytest.fail("window body must not run")
-
-    assert "'SpellB'" not in str(raised.value)
-    for spell in (busy, idle):
-        assert spell._creation_gate.enabled is True
-        assert _free_from_another_thread(spell._creation_gate)
-        assert spell._creation_context_factory.calls == []
-
-
-def test_the_drain_has_one_deadline_for_all_the_gates(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Several gates wait no longer than one: what the first gate used is gone for the next (#392)."""
-    allowed: list[float] = []
-
-    def _slow_drain(
-            target: CreationGate,
-            timeout: float = 30.0,
-            interval: float = 0.1,
-    ) -> None:
-        """Record the time this gate was given, and use 0.05 s of it."""
-        _ = (target, interval)
-        allowed.append(timeout)
-        time.sleep(0.05)
-
-    monkeypatch.setattr(CreationGate, "close_and_drain", _slow_drain)
-    with CreationContextRebuild((_SpellStub("a"), _SpellStub("b"), _SpellStub("c")), timeout_seconds=0.08):
-        pass
-
-    assert allowed[0] <= 0.08
-    assert allowed[1] <= 0.03
-    assert allowed[2] == 0.0
-
-
-def test_a_gate_another_window_holds_is_waited_for_no_longer_than_the_deadline() -> None:
-    """A window stuck behind another one raises too, names the spell and holds nothing afterwards (#392)."""
-    free, held = _SpellStub("a"), _SpellStub("b")
-    errors: list[BaseException] = []
-
-    def _open_window() -> None:
-        """Open a window over both spells on another thread, as a check does."""
-        try:
-            with CreationContextRebuild((free, held), timeout_seconds=0.05):
-                pass
-        except BaseException as error:
-            errors.append(error)
-
-    with held._creation_gate._lock:
-        window = Thread(target=_open_window)
-        window.start()
-        window.join(timeout=5.0)
-        assert not window.is_alive()
-
-    assert len(errors) == 1 and isinstance(errors[0], RuntimeError)
-    assert "holds the creation gate of 'SpellB' after 0.05 s" in str(errors[0])
-    for spell in (free, held):
-        assert spell._creation_gate.enabled is True
-        assert _free_from_another_thread(spell._creation_gate)
-        assert spell._creation_context_factory.calls == []
-
-
-def test_a_spell_disposed_before_the_window_opens_is_left_out() -> None:
-    """A disposed spell has left its Book: the window neither gates nor publishes it (#392)."""
-    gone, kept = _SpellStub("a"), _SpellStub("b")
-    gone.dispose()
-    with CreationContextRebuild((gone, kept)):
-        assert kept._creation_gate.enabled is False
-    assert gone._creation_context_factory.calls == []
-    assert kept._creation_context_factory.calls == [kept]
-
-
-def test_a_spell_disposed_while_the_window_waits_at_another_gate_is_left_out() -> None:
-    """
-    A disposal can finish while the window waits for another spell's gate. The window leaves that spell out instead of
-    failing on the fields the disposal deleted (#392).
-    """
-    kept, gone = _SpellStub("a"), _SpellStub("b")
-    errors: list[BaseException] = []
-
-    def _open_window() -> None:
-        """Open the window on its own thread; it waits for the first gate's lock."""
-        try:
-            with CreationContextRebuild((kept, gone)):
-                pass
-        except BaseException as error:
-            errors.append(error)
-
-    with kept._creation_gate._lock:
-        window = Thread(target=_open_window)
-        window.start()
-        time.sleep(0.2)
-        gone.dispose()
-    window.join(timeout=5.0)
-
-    assert not window.is_alive()
-    assert errors == []
-    assert gone._creation_context_factory.calls == []
-    assert kept._creation_context_factory.calls == [kept]
-
-
-def test_a_gate_that_ends_while_the_window_waits_for_it_is_let_go() -> None:
-    """
-    A disposal can end a gate while the window waits for its lock. The window lets that lock go, so nobody else waiting
-    for it hangs, and opens over the rest (#392).
-    """
-    ending, kept = _SpellStub("a"), _SpellStub("b")
-    gate = ending._creation_gate
-    lock = gate._lock
-    holding, entered, leave = Event(), Event(), Event()
-
-    def _dispose() -> None:
-        """Hold the gate's lock until the window waits for it, then end the gate as a disposal does."""
-        with lock:
-            holding.set()
-            time.sleep(0.2)
-            gate.cleanup()
-
-    def _open_window() -> None:
-        """Open the window on its own thread and keep it open until told."""
-        with CreationContextRebuild((ending, kept)):
-            entered.set()
-            leave.wait(5.0)
-
-    disposal = Thread(target=_dispose)
-    disposal.start()
-    assert holding.wait(5.0)
-    window = Thread(target=_open_window)
-    window.start()
-    assert entered.wait(5.0)
-
-    # The window is still open, and the ended gate's lock is free all the same.
-    assert lock.acquire(timeout=1.0)
-    lock.release()
-    leave.set()
-    for thread in (disposal, window):
-        thread.join(timeout=5.0)
-        assert not thread.is_alive()
-    assert ending._creation_context_factory.calls == []
-    assert kept._creation_context_factory.calls == [kept]
+    acquired: list[bool] = []
+    worker = Thread(target=lambda: acquired.append(gate._lock.acquire(blocking=False)))
+    worker.start()
+    worker.join(timeout=5.0)
+    assert acquired == [True]
 ================================================================================
 END FILE: tests/unit/melder/aether/conduit/meld/creation_context/test_creation_context_rebuild.py
 ================================================================================
@@ -251326,7 +250614,7 @@ END FILE: tests/unit/melder/aether/conduit/test_conduit_pool_multithreaded.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/test_conduit_resolution_validation.py
-CONTENT SHA256: e38ac3795d1e7f1ef4428095a9c53dbde6748042f7259917193a03a13fe8163d
+CONTENT SHA256: cb238914d40fcfd989a0551e862bac2bc9aaa3b73f91f342591b653bdf4d5556
 SOURCE ENCODING: utf-8
 ================================================================================
 from unittest.mock import MagicMock
@@ -251334,33 +250622,6 @@ from unittest.mock import MagicMock
 import pytest
 
 from melder.aether.conduit.conduit import Conduit
-from melder.utilities.synchronization.creation_gate import CreationGate
-
-
-class _Index:
-    """A spell index double: an id."""
-
-    def __init__(self, index_id: str) -> None:
-        """
-        Args:
-            index_id: The index's id.
-        """
-        self.id = index_id
-
-
-class _GatedSpell:
-    """A spell double with its index's creation gate and a context the check's runs do not reset."""
-
-    def __init__(self, index_id: str) -> None:
-        """
-        Args:
-            index_id: The id of the spell's index.
-        """
-        self.spell_index = _Index(index_id)
-        self._creation_gate = CreationGate()
-        self._creation_context = object()
-        self._creation_context_factory = None
-        self._creation_context_failure = None
 
 
 def test_get_resolution_state_returns_state_for_normal(
@@ -251431,95 +250692,21 @@ def test_get_resolution_state_uses_root_for_lesser(
 
 
 def test_validate_resolution_runs_phases_for_normal(
-    conduit_dynamic_normal: Conduit,
+    conduit_normal: Conduit,
 ) -> None:
     """
     Purpose:
-        Ensure validate_resolution runs structural and resolution phases in a dynamic frame.
+        Ensure validate_resolution runs structural and resolution phases.
     Contract:
         - Calls structural phases when refresh_structural is True.
         - Runs resolution phases for the conduit id.
         - Returns the resulting resolution state.
     Args:
-        conduit_dynamic_normal: Dynamic normal conduit fixture.
+        conduit_normal: Normal conduit fixture.
     Returns:
         None.
     Raises:
         AssertionError: If phase calls or return values are incorrect.
-    """
-    resolution_state = object()
-    spell_system_states = MagicMock()
-    spell_system_states.get_conduit_resolution_state.return_value = resolution_state
-    spellbook = conduit_dynamic_normal._spellbook
-    spellbook._spell_system_states = spell_system_states
-    spellbook._run_structural_phases = MagicMock()
-    spellbook._run_resolution_phases_for_conduit = MagicMock()
-
-    result = conduit_dynamic_normal.validate_resolution()
-
-    assert result is resolution_state
-    spellbook._run_structural_phases.assert_called_once_with()
-    spellbook._run_resolution_phases_for_conduit.assert_called_once_with(conduit_dynamic_normal._id)
-    spell_system_states.get_conduit_resolution_state.assert_called_once_with(conduit_dynamic_normal._id)
-
-
-def test_validate_resolution_runs_its_phases_with_the_books_gates_closed(
-    conduit_dynamic_normal: Conduit,
-) -> None:
-    """
-    Purpose:
-        Ensure both runs of a check happen behind the gates of the Book's spells (GitHub #392, 0.2.8347).
-    Contract:
-        - Every spell's gate is closed during the structural and the resolution run.
-        - The gates are open again when the call returns, and when a run raises.
-    Args:
-        conduit_dynamic_normal: Dynamic normal conduit fixture.
-    Returns:
-        None.
-    Raises:
-        AssertionError: If a run starts with a gate open, or a gate stays closed.
-    """
-    spells = [_GatedSpell("index-1"), _GatedSpell("index-2")]
-    gates = [spell._creation_gate for spell in spells]
-    spellbook = conduit_dynamic_normal._spellbook
-    spellbook._spells = {spell.spell_index: spell for spell in spells}
-    seen: list[tuple[str, list[bool]]] = []
-    spellbook._run_structural_phases = MagicMock(
-        side_effect=lambda: seen.append(("structural", [gate.enabled for gate in gates])),
-    )
-    spellbook._run_resolution_phases_for_conduit = MagicMock(
-        side_effect=lambda conduit_id: seen.append(("resolution", [gate.enabled for gate in gates])),
-    )
-
-    conduit_dynamic_normal.validate_resolution()
-
-    assert seen == [("structural", [False, False]), ("resolution", [False, False])]
-    assert [gate.enabled for gate in gates] == [True, True]
-
-    spellbook._run_structural_phases = MagicMock(side_effect=RuntimeError("phase failed"))
-    with pytest.raises(RuntimeError, match="phase failed"):
-        conduit_dynamic_normal.validate_resolution()
-    assert [gate.enabled for gate in gates] == [True, True]
-
-
-@pytest.mark.parametrize("refresh_structural", [True, False])
-def test_validate_resolution_in_an_automatic_frame_returns_what_conjure_recorded(
-    conduit_normal: Conduit,
-    refresh_structural: bool,
-) -> None:
-    """
-    Purpose:
-        Ensure a check changes nothing where nothing can have changed since conjure (GitHub #392, 0.2.8347).
-    Contract:
-        - Runs no phase, whatever refresh_structural says.
-        - Returns the state recorded for the conduit id.
-    Args:
-        conduit_normal: Automatic normal conduit fixture.
-        refresh_structural: The argument under test.
-    Returns:
-        None.
-    Raises:
-        AssertionError: If a phase runs or another state is returned.
     """
     resolution_state = object()
     spell_system_states = MagicMock()
@@ -251529,16 +250716,16 @@ def test_validate_resolution_in_an_automatic_frame_returns_what_conjure_recorded
     spellbook._run_structural_phases = MagicMock()
     spellbook._run_resolution_phases_for_conduit = MagicMock()
 
-    result = conduit_normal.validate_resolution(refresh_structural=refresh_structural)
+    result = conduit_normal.validate_resolution()
 
     assert result is resolution_state
-    spellbook._run_structural_phases.assert_not_called()
-    spellbook._run_resolution_phases_for_conduit.assert_not_called()
+    spellbook._run_structural_phases.assert_called_once_with()
+    spellbook._run_resolution_phases_for_conduit.assert_called_once_with(conduit_normal._id)
     spell_system_states.get_conduit_resolution_state.assert_called_once_with(conduit_normal._id)
 
 
 def test_validate_resolution_skips_structural_when_disabled(
-    conduit_dynamic_normal: Conduit,
+    conduit_normal: Conduit,
 ) -> None:
     """
     Purpose:
@@ -251546,7 +250733,7 @@ def test_validate_resolution_skips_structural_when_disabled(
     Contract:
         - Does not call structural phases when refresh_structural is False.
     Args:
-        conduit_dynamic_normal: Dynamic normal conduit fixture.
+        conduit_normal: Normal conduit fixture.
     Returns:
         None.
     Raises:
@@ -251555,16 +250742,16 @@ def test_validate_resolution_skips_structural_when_disabled(
     resolution_state = object()
     spell_system_states = MagicMock()
     spell_system_states.get_conduit_resolution_state.return_value = resolution_state
-    spellbook = conduit_dynamic_normal._spellbook
+    spellbook = conduit_normal._spellbook
     spellbook._spell_system_states = spell_system_states
     spellbook._run_structural_phases = MagicMock()
     spellbook._run_resolution_phases_for_conduit = MagicMock()
 
-    result = conduit_dynamic_normal.validate_resolution(refresh_structural=False)
+    result = conduit_normal.validate_resolution(refresh_structural=False)
 
     assert result is resolution_state
     spellbook._run_structural_phases.assert_not_called()
-    spellbook._run_resolution_phases_for_conduit.assert_called_once_with(conduit_dynamic_normal._id)
+    spellbook._run_resolution_phases_for_conduit.assert_called_once_with(conduit_normal._id)
 
 
 def test_validate_resolution_uses_root_for_lesser(
@@ -252631,7 +251818,7 @@ END FILE: tests/unit/melder/aether/conduit/test_conduit_validate_pending.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/test_conduit_validate_resolution_incidents.py
-CONTENT SHA256: 36797c66ef51d6be4d436b395b40662a22cea3958a6c60095c9915ce92297cbc
+CONTENT SHA256: 57ee0382c7c42210449cebf3b1b7a620866199f0277165383aaa355d13d2aadd
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -252646,7 +251833,7 @@ own Book when the registry records no owner), found by "validate_resolution", no
 the root cause from the spell's Phase-4 errors, and the dependents that have an open reason in their Book (their owner
 Book, or the pinned one when none is recorded); then the post-open check. The same error object is re-raised
 with no first line added; a recording failure is a note on it and the next spell still records. An automatic frame
-runs no phase and records nothing (0.2.8347, GitHub #392).
+records nothing.
 
 The conduits are the conftest's, over a stub Book whose structural run raises the error each test builds, and a stub
 frame whose DevOps plane holds a recording IncidentManager double and a RiskManager double.
@@ -252929,22 +252116,20 @@ def test_a_broken_spell_with_no_recorded_owner_is_pinned_to_its_own_book(
     assert check.incidents.settled == [("book-own", "lin-alpha", "validated")]
 
 
-def test_an_automatic_frame_runs_nothing_and_records_nothing(
+def test_an_automatic_frame_records_nothing_and_reraises_the_same_error(
         spellbook_stub: MagicMock,
         conduit_normal: Conduit,
 ) -> None:
-    """
-    Invariant 7: an automatic conduit's `validate_resolution()` records nothing. Since 0.2.8347 it runs no phase either
-    (GitHub #392), so it returns the recorded state where the structural run would have raised.
-    """
+    """Invariant 7: an automatic conduit's `validate_resolution()` raises what it raised before and records nothing."""
     check = _Check(
         spellbook_stub, conduit_normal, broken=["Alpha"], owners={"lin-alpha": "book-1"},
         open_lineages={("book-1", "lin-alpha")},
     )
 
-    assert conduit_normal.validate_resolution() == f"state-of-{conduit_normal._id}"
+    with pytest.raises(SpellbookValidationError) as raised:
+        conduit_normal.validate_resolution()
 
-    spellbook_stub._run_structural_phases.assert_not_called()
+    assert raised.value is check.error
     assert check.incidents.opened == []
 
 

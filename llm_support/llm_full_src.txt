@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: d00d8a6e91f3db0bede826c966b26e7234a266a08aed5ccbff64c509bedf61ff
+SOURCE FINGERPRINT: 647d22d95dee07d9db584b1709c3d5ad74bb2c987e5d355afd660bf1e308e967
 FILE COUNT: 597
 
 ================================================================================
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 80c1a58e4098e192dd77782c1e80cc31ff4cd70cdcf03ccacc92f6b4c0262f4d
+CONTENT SHA256: 4f99e97a8324694506388c94f40372cb4e7b70f7aa41ece2f1eb99e4157e8cab
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8347"
+__version__ = "0.2.8346"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -48513,7 +48513,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: bc69e64d7ac93e6f82d2891a0a62be434ce53495665bec2d635c26236dffcf64
+CONTENT SHA256: 78eb8e7933c7a119b5a2c46961f943195e872bbea21a5e66760de49eb140724a
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -48550,7 +48550,6 @@ from melder.utilities.helpers.id_builder import IDBuilder
 from melder.utilities.helpers.init_helpers import InitHelpers
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
 from melder.aether.conduit.meld.conduit_meld import ConduitMeld
-from melder.aether.conduit.meld.creation_context.creation_context_rebuild import CreationContextRebuild
 from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
 from melder.aether.conduit.creations.conduit_creations import ConduitCreations
 from melder.aether.conduit.creations.cluster_creations import ClusterCreations
@@ -48731,10 +48730,6 @@ class Conduit(Cleanable):
     # 2026-12-12; C10 of GitHub #209, 0.2.8331). A meld normally leaves in microseconds; one still inside after this
     # is logged and the teardown goes on.
     _TEARDOWN_DRAIN_SECONDS: ClassVar[float] = 1.0
-    # The longest `validate_resolution()` waits at the gates of its Book, all of them together, for another check or
-    # rebuild that holds one and for the melds already inside; then it throws (the owner's decision of 2026-12-22;
-    # GitHub #392, 0.2.8347).
-    _CHECK_TIMEOUT_SECONDS: ClassVar[float] = 1.0
     def __init__(
             self,
             spellbook: Spellbook,
@@ -55937,26 +55932,8 @@ class Conduit(Cleanable):
             contracting spells so callers (including AI users) can check
             readiness before performing work.
         Contract:
-            - In an automatic frame it runs nothing and returns the state
-              conjure recorded: conjure ran every check, and no bind, notch,
-              link, transfer or cleanup is allowed after it (0.2.8347).
-            - In a dynamic frame:
-              - When refresh_structural is True, runs structural phases (1-4) first.
-              - Always runs resolution phases (5-7) for this conduit scope, then
-                the plan phases (8-11) when those find no error.
-              - It rebuilds every spell of the Book, so it runs behind their
-                creation gates, as a meld's own rebuild does: it closes them,
-                lets the melds already inside finish, runs the phases, publishes
-                the new contexts and opens the gates again
-                (`CreationContextRebuild`, 0.2.8347; GitHub #392). A meld of one
-                of these spells, through any conduit or a Book that borrows it,
-                waits for the check instead of meeting a half-replaced plan.
-              - It waits at most `_CHECK_TIMEOUT_SECONDS` (one second) at those
-                gates: for another check or a meld's own rebuild that holds one,
-                and for the melds inside. Then it raises RuntimeError naming the
-                spells it waited for. Nothing was checked or changed, and the
-                gates are open. Called from a constructor that melder is building,
-                it waits for that very meld, so it raises.
+            - When refresh_structural is True, runs structural phases (1-4) first.
+            - Always runs resolution phases (5-7) for this conduit scope.
             - Returns the conduit-scoped resolution state after validation.
             - A producer of incidents (Settled Choice 8 of patch
               incidents_and_change_records_2026_12_15, 0.2.8335): when the
@@ -55967,34 +55944,26 @@ class Conduit(Cleanable):
               registry records no owner), naming the resolution conduit
               (the root's for a lesser conduit) and the dependents waiting for a
               check in their own Book (`_record_broken_spells`) - and the same
-              error object is re-raised, with no first line added. The gates are
-              open again before anything is recorded. What it runs is unchanged;
-              verdicts that leave a spell with nothing to check resolve its
-              incident as any check's do.
+              error object is re-raised, with no first line added. What it runs
+              is unchanged; verdicts that leave a spell with nothing to check
+              resolve its incident as any check's do.
         Args:
             refresh_structural:
                 Whether to re-run structural validation (phases 1-4) before
-                conduit-scoped phases. Defaults to True. No effect in an
-                automatic frame.
+                conduit-scoped phases. Defaults to True.
         Returns:
             ConduitResolutionState | None:
                 The resolution state for this conduit (or its root), if present.
         Raises:
             RuntimeError: If the conduit is cleaned or the root conduit is unavailable.
             RuntimeError: If the Spellbook or SpellSystemStates are unavailable.
-            RuntimeError: In a dynamic frame, if after one second a meld is still
-                inside a gate of the Book's spells, or another check or rebuild
-                still holds one.
             SpellbookValidationError:
-                Propagated if structural validation fails (dynamic frames only). A
-                broken spell whose incident could not be recorded is named in a note
-                on it.
+                Propagated if structural or resolution validation fails. A broken
+                spell whose incident could not be recorded is named in a note on it.
         Threading:
             Resolves conduit identity under the conduit lock but executes phase
-            pipelines outside of it to avoid long-held locks. Two checks of one Book,
-            or a check and a meld's own rebuild, take the gates they share in the
-            same order and run one after the other. The incidents are recorded with
-            no conduit lock and no gate held.
+            pipelines outside of it to avoid long-held locks. The incidents are
+            recorded with no conduit lock held.
         """
         self.check_cleaned()
 
@@ -56028,21 +55997,16 @@ class Conduit(Cleanable):
             )
             raise RuntimeError("SpellSystemStates is not available for this conduit.")
 
-        if self.__dynamic_environment__:
+        if refresh_structural:
             try:
-                # Every spell the phases visit is behind its own index gate here, so no meld is inside one while its
-                # plan and context are replaced (GitHub #392, 0.2.8347).
-                with CreationContextRebuild(
-                        list(spellbook._spells.values()),
-                        timeout_seconds=Conduit._CHECK_TIMEOUT_SECONDS,
-                ):
-                    if refresh_structural:
-                        spellbook._run_structural_phases()
-                    spellbook._run_resolution_phases_for_conduit(conduit_id)
+                spellbook._run_structural_phases()
             except SpellbookValidationError as error:
-                # P7 (0.2.8335): the structural run's broken spells are recorded, then the same error goes on as before.
-                self._record_broken_spells(error, conduit_id)
+                # P7 (0.2.8335): a dynamic frame records each broken spell, then the same error goes on as before.
+                if self.__dynamic_environment__:
+                    self._record_broken_spells(error, conduit_id)
                 raise
+
+        spellbook._run_resolution_phases_for_conduit(conduit_id)
 
         return spell_system_states.get_conduit_resolution_state(conduit_id)
 
@@ -74848,19 +74812,17 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_facto
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py
-CONTENT SHA256: 338fbe58687429821d467b9bf20211dbec86d8b4339841dbbde9e034542803ac
+CONTENT SHA256: 69550981be88a8a862246385554d00055e5131697868953837d5494b79cd7e0a
 SOURCE ENCODING: utf-8
 ================================================================================
 """Rare-path ownership of shared context input replacement and publication."""
 
-import time
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Optional, Self
 
 from melder.utilities.general_base.cleanable import Cleanable
 
 if TYPE_CHECKING:
-    from threading import RLock
     from types import TracebackType
     from melder.aether.spellbook.spell import Spell
     from melder.utilities.synchronization.creation_gate import CreationGate
@@ -74879,26 +74841,12 @@ class CreationContextRebuild(Cleanable):
         CreationContext before spell_codegen_creation exists" and use of a
         cleaned context).
 
-        A check of a whole Book (`Conduit.validate_resolution`) does the same to
-        every spell the Book owns, so since 0.2.8347 it holds one window over all
-        of them. Until then it ran beside the melds: a check that landed while a
-        meld was building a spell left every later meld of it waiting
-        (GitHub #392).
-
     Contract:
         Gate transition locks serialize only overlapping producers. They are
         acquired by stable index id before any gate is frozen, then admission
         is frozen and existing readers/builders drain before input mutation.
         Ordinary admission remains lock-free. Phase workers borrow this
         enclosing authority and must not acquire the held gate locks again.
-
-        Entering has one deadline (`timeout_seconds`) for all it waits for at the
-        gates: another window that holds one of them, then the melds already
-        inside. It is 30 seconds for a meld's own rebuild and one for a
-        whole-Book check. When it runs out, entering raises RuntimeError naming
-        the spell whose gate is held or the spells still being built; nothing was
-        replaced and the gates are open again. No gate is closed while this
-        window waits for another one.
 
         The retained Spell tuple and gate/posture ledger are required to release
         exactly the resources acquired by this operation, even when publication
@@ -74916,9 +74864,7 @@ class CreationContextRebuild(Cleanable):
         (2026-09-25 slot guards), so draining tickets while holding the spell
         lock would wait for a reader that waits for the producer. Callers must
         not hold a ticket on an affected gate (they would drain themselves);
-        Meld runs every producer before it admits. The runs inside a window take
-        no Book, conduit, ward or frame lock, so a teardown or a disposal that
-        waits here for a gate's lock cannot lock up with them.
+        Meld runs every producer before it admits.
 
     Ownership:
         Borrows Spells and gates; owns only its one-operation resource ledger.
@@ -74926,29 +74872,19 @@ class CreationContextRebuild(Cleanable):
         in reverse order, and drops borrowed references. It never cleans a gate.
     """
 
-    __slots__ = ("_spells", "_held_gates", "_finalize_contexts", "_timeout_seconds")
+    __slots__ = ("_spells", "_held_gates", "_finalize_contexts")
 
     def __init__(
             self,
             spells: Iterable[Spell],
             *,
             finalize_contexts: bool = True,
-            timeout_seconds: float = 30.0,
     ) -> None:
-        """
-        Capture one deduplicated affected set and an initially empty lease ledger.
-
-        Args:
-            spells: The spells whose plans and contexts this operation replaces.
-            finalize_contexts: Whether a successful exit publishes the contexts whose plan is present.
-            timeout_seconds: The longest entering waits, over all the gates together, for another window to let them
-                go and for the melds already inside.
-        """
+        """Capture one deduplicated affected set and an initially empty lease ledger."""
         super().__init__()
-        self._spells: tuple[Spell, ...] = tuple(dict.fromkeys(spells))
+        self._spells = tuple(dict.fromkeys(spells))
         self._held_gates: list[tuple[CreationGate, bool]] = []
         self._finalize_contexts = finalize_contexts
-        self._timeout_seconds = timeout_seconds
 
     def cleanup(self) -> None:
         """Restore prior admission posture and release every borrowed lock once."""
@@ -74965,29 +74901,31 @@ class CreationContextRebuild(Cleanable):
         del self._held_gates
         del self._spells
         del self._finalize_contexts
-        del self._timeout_seconds
 
     def __enter__(self) -> Self:
         """Reserve ordered producer ownership, freeze entrances and drain readers.
 
         An acquisition/drain exception unwinds the already-acquired resources
         before propagating. No phase state has been changed at this point.
-
-        Returns:
-            Self: This window, holding every gate it needs closed and empty.
-
-        Raises:
-            RuntimeError: If the window was already used, or if after
-                `timeout_seconds` another window still holds one of the gates
-                (`_hold_gates`) or a meld is still inside one (`_drain_readers`).
         """
         self.check_cleaned()
-        deadline = time.monotonic() + self._timeout_seconds
+        gates = {
+            spell.spell_index.id: spell._creation_gate
+            for spell in self._spells
+            if spell._creation_gate is not None
+        }
         try:
-            self._hold_gates(deadline)
+            for index_id in sorted(gates):
+                gate = gates[index_id]
+                gate._lock.acquire()
+                self._held_gates.append((gate, gate.enabled))
             for gate, _ in self._held_gates:
                 gate.close()
-            self._drain_readers(deadline)
+            for gate, _ in self._held_gates:
+                # 1 ms poll: this is the rare rebuild path, and the default
+                # 100 ms step made every contended rebuild wait a whole step
+                # (measured 2026-09-26: concurrency file 1.05 s -> 1.98 s).
+                gate.close_and_drain(interval=0.001)
             for spell in self._spells:
                 spell._creation_context_failure = None
             return self
@@ -74996,87 +74934,6 @@ class CreationContextRebuild(Cleanable):
             # failures must both release the producer locks before propagating.
             self.cleanup()
             raise
-
-    def _hold_gates(self, deadline: float) -> None:
-        """
-        Take the lock of each spell's index gate, in index-id order, and leave out what ended meanwhile.
-
-        Contract:
-            - Records each gate with whether it was open. Closes none.
-            - A spell with no gate stays in the window and holds nothing.
-            - A disposal takes no transaction, so it can end a spell while a whole-Book window opens. It ends the gate
-              before the spell, and needs the gate's lock for it: a spell whose gate this holds stays whole until the
-              window closes. One whose gate ended first has left its Book, and leaves the window too.
-            - Reads every gate, its lock and its index id once, before it waits for any of them: a disposal that ends
-              during a wait deletes those fields.
-
-        Args:
-            deadline: The `time.monotonic()` value at which it stops waiting for another window's gate.
-
-        Returns:
-            None.
-
-        Raises:
-            RuntimeError: If another window still holds one of the gates at the deadline. It names that gate's spell.
-        """
-        kept: list[Spell] = []
-        gated: list[tuple[str, Spell, CreationGate, RLock]] = []
-        for spell in self._spells:
-            try:
-                gate = spell._creation_gate
-                if gate is None:
-                    kept.append(spell)
-                else:
-                    gated.append((spell.spell_index.id, spell, gate, gate._lock))
-            except AttributeError:
-                # A disposal deleted this spell's fields, or its gate's lock, after the Book was read.
-                continue
-        for _, spell, gate, lock in sorted(gated, key=lambda entry: entry[0]):
-            if not lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
-                raise RuntimeError(
-                    f"Another check or rebuild still holds the creation gate of '{spell.spell_name}' after "
-                    f"{self._timeout_seconds:g} s, so nothing was checked or rebuilt. Try again once it has finished."
-                )
-            if gate.cleaned:
-                # It ended while this waited for its lock, which nothing else would release.
-                lock.release()
-                continue
-            self._held_gates.append((gate, gate.enabled))
-            kept.append(spell)
-        self._spells = tuple(kept)
-
-    def _drain_readers(self, deadline: float) -> None:
-        """
-        Wait until no meld is inside any of the closed gates, all of them against one deadline.
-
-        Args:
-            deadline: The `time.monotonic()` value at which it stops waiting for the melds inside.
-
-        Returns:
-            None.
-
-        Raises:
-            RuntimeError: If a meld is still inside at the deadline. It names the spells still being built and is
-                chained from the gate's own timeout.
-        """
-        try:
-            for gate, _ in self._held_gates:
-                # 1 ms poll: this is the rare rebuild path, and the default
-                # 100 ms step made every contended rebuild wait a whole step
-                # (measured 2026-09-26: concurrency file 1.05 s -> 1.98 s).
-                gate.close_and_drain(timeout=max(0.0, deadline - time.monotonic()), interval=0.001)
-        except RuntimeError as error:
-            building = ", ".join(
-                f"'{spell.spell_name}'"
-                for spell in self._spells
-                if spell._creation_gate is not None and spell._creation_gate.has_active_tickets()
-            )
-            raise RuntimeError(
-                f"Melds are still building {building} after {self._timeout_seconds:g} s, so nothing was checked "
-                "or rebuilt and the gates are open again. Try again once they have finished. A constructor that melds "
-                "another spell, or runs validate_resolution() itself, cannot finish while a check or a rebuild waits "
-                "for it."
-            ) from error
 
     def __exit__(
             self,

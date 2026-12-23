@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "bc69e64d7ac93e6f82d2891a0a62be434ce53495665bec2d635c26236dffcf64",
+ "source_sha256": "78eb8e7933c7a119b5a2c46961f943195e872bbea21a5e66760de49eb140724a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -29,7 +29,7 @@
    "label": "Conduit",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit.py",
-   "lineno": 93,
+   "lineno": 92,
    "bases": [
     "Cleanable"
    ],
@@ -122,7 +122,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "3f992f3b8a556c6068acded1b5f144515f635ff4ad83b90472ab3e0f20b3d546",
+   "span_sha256": "f644de8a3ef584d95a4630232c368c3bcb2bd97acbc43f7ed19b9f50622bd037",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -165,7 +165,6 @@
     "facades ensure_bound with bind's refusals (a cleaned conduit, a conduit that is not normal, a posture that refuses binding) and answers check_if_bound from any live conduit, a lesser included, through its Spellbook (#358, 0.2.8325)",
     "closes every creation gate it owns before a root's teardown tears anything down - its own, its lessers' and its Book's indexes' (_close_gates_for_teardown -> CreationGateController.close_for_teardown): a meld that arrives afterwards at a lesser, or through a borrower at one of the indexes, is refused, and the melds already inside get up to one second (_TEARDOWN_DRAIN_SECONDS); gates still held are logged at WARNING and the teardown goes on (C10 of #209, 0.2.8331)",
     "names the version cleanup_spell retires by spell or by spell_id, exactly one, after its posture refusals and before anything else: _resolve_spell_to_move runs the index moves' _check_spell_argument (ValueError for both or neither, TypeError for a non-str spell_id or a str given as spell) and resolves a spell_id through _owned_spell_by_id to the version its Book owns, active or parked, refusing one it does not own; a refused argument changes nothing, and the target conduit's cleanup_spell(spell_id=...) is the repair a failed transfer's incident names for a parked version left there (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)",
-    "checks its whole Book on request behind the creation gates of its spells (validate_resolution; GitHub #392, 0.2.8347): in a dynamic frame holds one CreationContextRebuild over the Book's active spells while phases 1-4 and 5-11 run, waiting at the gates for at most one second in all (_CHECK_TIMEOUT_SECONDS) before RuntimeError; in an automatic frame runs nothing and returns the state conjure recorded; takes no ticket at its own gate, so a check and a notch are not ordered",
     "keeps the incident read and the owed check beside its Meld and creation gate as private methods a Nexus room's RiftDevOpsSystem calls (GitHub #380, 0.2.8338; the public list_incidents and validate_pending from 0.2.8335): _list_incidents(status) lists the incidents pinned to its Book as detached records, open first, status already a member or None, and _validate_pending(spell_ids) runs the owed full checks of its Book's pending validation_required incidents in one call, one creation-gate ticket per check, raising one SpellbookValidationError after the batch whose first line names devops_validate_pending; records incidents for the broken spells validate_resolution()'s structural run finds in a dynamic frame and re-raises the same error (_record_broken_spells) (0.2.8335)",
     "routes an untyped end_transaction whose innermost session is its Book's bind session to the Book's bind end; passes the NOTCH request id to Spellbook._notch_spell as change_id and the notch's change_reason into its transaction metadata; writes cleanup_spell's own ChangeRecord (op- id, committed or failed) once the disposal was reached, reading the writer and the identity before the disposal (0.2.8335)"
    ],
@@ -184,7 +183,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "3f992f3b8a556c6068acded1b5f144515f635ff4ad83b90472ab3e0f20b3d546"
+   "semantics_authored_against": "fad7777c3b08f53597ac3a8f4ba29d900a08674f81749237b1858c43963908c2"
   }
  },
  "edges_out": [
@@ -318,12 +317,6 @@
   },
   {
    "from": "melder.aether.conduit.conduit.Conduit",
-   "to_label": "CreationContextRebuild",
-   "relation": "creates",
-   "confidence": "candidate"
-  },
-  {
-   "from": "melder.aether.conduit.conduit.Conduit",
    "to_label": "Scan",
    "relation": "creates",
    "confidence": "candidate"
@@ -361,7 +354,6 @@
   "InitHelpers": "melder.utilities.helpers.init_helpers.InitHelpers",
   "ConduitState": "melder.aether.conduit.conduit_state.conduit_state.ConduitState",
   "ConduitMeld": "melder.aether.conduit.meld.conduit_meld.ConduitMeld",
-  "CreationContextRebuild": "melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild",
   "ConduitWard": "melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard",
   "ConduitCreations": "melder.aether.conduit.creations.conduit_creations.ConduitCreations",
   "ClusterCreations": "melder.aether.conduit.creations.cluster_creations.ClusterCreations",
@@ -576,17 +568,6 @@
     "runtime"
    ],
    "strength": "hard"
-  },
-  {
-   "from": "melder.aether.conduit.conduit.Conduit",
-   "to": "melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild",
-   "relation": "creates",
-   "cardinality": "one_to_many",
-   "phase": [
-    "runtime"
-   ],
-   "strength": "hard",
-   "why": "validate_resolution opens one window per check over its Book's active spells and closes it before it returns or records a broken spell's incident (0.2.8347)."
   }
  ]
 }
