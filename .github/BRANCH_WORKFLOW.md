@@ -513,6 +513,17 @@ failed only because PyPI or the verifier's trust root could not be reached is
 rerun alone with **Re-run failed jobs**: it reads the same build and still
 expects the attempt that uploaded, and it uploads nothing.
 
+## Landing page on GitHub Pages
+
+`pages/` holds the landing page at https://synaptic724.github.io/melder/. It is an added site: the documentation
+stays on Read the Docs, built from `docs/`. Change the page like any other file, through a pull request into `dev`;
+it goes live when the change reaches `prod`, through `.github/workflows/pages.yml`. To see it locally, run
+`python -m http.server --directory pages` and open http://localhost:8000/.
+
+The first deployment needs one repository setting: **Settings > Pages > Build and deployment > Source: GitHub
+Actions**. Set it before the page first reaches `prod`, or that run fails; after setting it, start **Pages** by hand
+on `prod` from the Actions tab.
+
 ## Activating GitHub enforcement
 
 The JSON files in `.github/rulesets/` are reviewed configuration payloads;

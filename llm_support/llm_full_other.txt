@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: b6d02c3bab75c92ef1a4d59859ba56ab045f03a4201916220b83ba02a3356998
-FILE COUNT: 446
+SOURCE FINGERPRINT: b8f2b3c076bdd98d0304d6f3e419c1654b07135d17cf4a5bff20791a9d4b5f68
+FILE COUNT: 449
 
 ================================================================================
 BEGIN FILE: .gitattributes
@@ -70,7 +70,7 @@ END FILE: .gitattributes
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/BRANCH_WORKFLOW.md
-CONTENT SHA256: da743c636dac6abf3b0d014179995a4c49cfd41f4aa9dd7aa316d76cc0980f82
+CONTENT SHA256: 976c930d77b408f5cfa245bea0bed7507678ac83fcd35b201ec533cebcc77951
 SOURCE ENCODING: utf-8
 ================================================================================
 # Branch CI and release workflow
@@ -587,6 +587,17 @@ package versions are never silently skipped. A `Release / provenance` check that
 failed only because PyPI or the verifier's trust root could not be reached is
 rerun alone with **Re-run failed jobs**: it reads the same build and still
 expects the attempt that uploaded, and it uploads nothing.
+
+## Landing page on GitHub Pages
+
+`pages/` holds the landing page at https://synaptic724.github.io/melder/. It is an added site: the documentation
+stays on Read the Docs, built from `docs/`. Change the page like any other file, through a pull request into `dev`;
+it goes live when the change reaches `prod`, through `.github/workflows/pages.yml`. To see it locally, run
+`python -m http.server --directory pages` and open http://localhost:8000/.
+
+The first deployment needs one repository setting: **Settings > Pages > Build and deployment > Source: GitHub
+Actions**. Set it before the page first reaches `prod`, or that run fails; after setting it, start **Pages** by hand
+on `prod` from the Actions tab.
 
 ## Activating GitHub enforcement
 
@@ -1364,7 +1375,7 @@ END FILE: .github/TICKET_COMMENTS.md
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/ci_cd/README.md
-CONTENT SHA256: f0f49d2d920f0877bf8c01c60d9bdaa325400431878e8b55fadbf0919d5f2e5b
+CONTENT SHA256: aa5282f9e33fdd36a94fee2756ba37420375cfc9ffbab1c17e0a6a412d8690df
 SOURCE ENCODING: utf-8
 ================================================================================
 # CI/CD guide for agents
@@ -1386,7 +1397,7 @@ repeating it.
 
 ## How CI fits together
 
-Four workflows start runs. Every other workflow is reusable (`on: workflow_call`): it proves one thing, the entry
+Five workflows start runs. Every other workflow is reusable (`on: workflow_call`): it proves one thing, the entry
 workflows call it, and it can also be started by hand from the Actions tab.
 
 ```text
@@ -1410,6 +1421,9 @@ push to release_candidate, or a manual run there  -->  release-candidate.yml
 published release, or a manual run on prod  -->  python-publish.yml
   release-gate -> hygiene, source-assets, repo-assets -> release-build -> pypi-publish (PyPI, by Trusted
   Publishing, with attestations) -> pypi-provenance (every released file's attestation verified)
+
+push to prod that changes pages/, or a manual run on prod  -->  pages.yml
+  deploy                publishes the landing page in pages/ to GitHub Pages; Read the Docs is separate
 ```
 
 Workflows only orchestrate. The decisions (routes, required results, Python matrices, installs, package checks)
@@ -1439,7 +1453,7 @@ END FILE: .github/ci_cd/README.md
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/ci_cd/extending.md
-CONTENT SHA256: df28b1932d7a73db6f188aa4088275c7d226d7417fe8270b7a26dd78364c360e
+CONTENT SHA256: adff7cfd1f6d48078eb080a44f2516a2715593886eda96ebe3711c794ef7b625
 SOURCE ENCODING: utf-8
 ================================================================================
 # Extending CI
@@ -1470,8 +1484,9 @@ Every change below ends the same way: run the workflow tests, update this folder
   certificate installer that cannot start with the GIL disabled.
 - Secrets are passed explicitly and only where needed: `tests` receives `CODECOV_TOKEN` and nothing else.
   Publication has no secret: the release candidate's `publish` job (TestPyPI, environment `pypitest`) and
-  `python-publish.yml`'s `pypi-publish` job (PyPI, environment `pypi`) authenticate by Trusted Publishing and are
-  the only jobs in any workflow that hold `id-token: write`; a third-party action in a job that holds it is pinned
+  `python-publish.yml`'s `pypi-publish` job (PyPI, environment `pypi`) authenticate by Trusted Publishing. They and
+  `pages.yml`'s `deploy` job, which GitHub Pages requires to hold one, are the only jobs in any workflow that hold
+  `id-token: write`; a third-party action in a job that holds it is pinned
   to a full commit SHA, and no workflow may name the retired upload tokens `melder_api_token` or `PYPI_API_TOKEN`.
 - Artifact names carry `${{ github.run_id }}-${{ github.run_attempt }}`, so a rerun never picks up another
   attempt's files by accident. A job that downloads a build made earlier in the same run names it from the build
@@ -1979,7 +1994,7 @@ END FILE: .github/ci_cd/validating.md
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/ci_cd/workflows.md
-CONTENT SHA256: ae709284b8dec663bfbfd6c2b9298a6d90dbe1b81f10cf850c74a32b5bb5e75b
+CONTENT SHA256: e35cc6fa0760c6bfc7bfe821a4aeb7e6f9eb376817c232455684a11ce2c58014
 SOURCE ENCODING: utf-8
 ================================================================================
 # Workflows
@@ -2050,7 +2065,7 @@ midway.
 | `authorize` (RC / authorize) | Refuses a stale or moved head (`ci_policy.py candidate-head`), builds the release matrix from the test manifests (`python_runtime_matrix.py discover`) and keeps it as an artifact. |
 | `source-qualification` | Reuses the full CI evidence for this tree (`verify-source-qualification.yml`). |
 | `build` | Builds and verifies the wheel and sdist (`build-distributions.yml`). |
-| `publish` (RC / publish-to-TestPyPI) | In the `pypitest` environment: compares the files with what TestPyPI already has, retrying a TestPyPI outage up to six times, and stages only the missing ones (`testpypi_candidate.py prepare-upload`), checks the head again and uploads them by Trusted Publishing with a PEP 740 attestation each (`pypa/gh-action-pypi-publish`, pinned to its commit). It is the only job that holds `id-token: write`, uses no secret, and reports the files it staged and its run attempt as outputs. |
+| `publish` (RC / publish-to-TestPyPI) | In the `pypitest` environment: compares the files with what TestPyPI already has, retrying a TestPyPI outage up to six times, and stages only the missing ones (`testpypi_candidate.py prepare-upload`), checks the head again and uploads them by Trusted Publishing with a PEP 740 attestation each (`pypa/gh-action-pypi-publish`, pinned to its commit). It is this workflow's only job that holds `id-token: write`, uses no secret, and reports the files it staged and its run attempt as outputs. |
 | `provenance` (RC / provenance) | On the helper release, for every built file: reads its provenance from TestPyPI's Integrity API and checks it in five layers - a provenance exists; its publisher is this workflow in `pypitest`; Sigstore verifies the attestation; the signing certificate names this repository, workflow, commit, environment and run claim by claim; the statement names the file's sha256 (`testpypi_provenance.py verify`). The pinned verifier first verifies a recorded genuine attestation and refuses two tampered copies. Keeps `candidate-provenance-<run>-<attempt>`. |
 | `install` (RC / installed-package / ...) | After `provenance`, for every test-manifest release on Linux, Windows and macOS: downloads the exact uploaded wheel by its hash and Melder's runtime dependencies from PyPI at that release's test-manifest pins, installs them together into a fresh environment with no resolver, checks the set with `pip check` and runs `smoke_wheel.py` (`testpypi_candidate.py probe-install`). |
 | `package-ready` (RC / package-ready) | Requires all six stages to have succeeded and the head to be unchanged (`ci_policy.py candidate-ready`, `candidate-head`). |
@@ -2070,12 +2085,25 @@ Publication runs are serialized.
 | `release-gate` (Require current prod HEAD) | The event, the checkout and the current `prod` head (and the live release tag) are one commit (`ci_policy.py release-head`), and that commit's candidate passed TestPyPI qualification (`check_candidate_run.py`). |
 | `hygiene`, `source-assets`, `repo-assets` | Hygiene and both asset checks again, fresh. The runtime tests do not run again: full CI and the release candidate tested this exact tree, and `release-gate` refuses any other (owner, 2026-10-24). |
 | `release-build` | Builds and verifies the distributions and compares the release tag with the package version (`build-distributions.yml`). |
-| `pypi-publish` (Publish to PyPI) | In the `pypi` environment: refuses a failed-jobs re-run, because publication never reuses an earlier attempt's build (use **Re-run all jobs**), then rechecks the files, the candidate and the release head immediately before uploading them by Trusted Publishing with a PEP 740 attestation each (`pypa/gh-action-pypi-publish`, pinned to the commit the release candidate pins). With the release candidate's `publish` it is one of the two jobs that hold `id-token: write`; it uses no secret and reports its run attempt as an output. |
+| `pypi-publish` (Publish to PyPI) | In the `pypi` environment: refuses a failed-jobs re-run, because publication never reuses an earlier attempt's build (use **Re-run all jobs**), then rechecks the files, the candidate and the release head immediately before uploading them by Trusted Publishing with a PEP 740 attestation each (`pypa/gh-action-pypi-publish`, pinned to the commit the release candidate pins). With the release candidate's `publish` it is one of the two upload jobs that hold `id-token: write`; it uses no secret and reports its run attempt as an output. |
 | `pypi-provenance` (Release / provenance) | After the upload, on the helper release, for every released file: reads its provenance from PyPI's Integrity API and checks it in the five layers `RC / provenance` uses, with the release's identity - its publisher is this workflow in `pypi`, and the signing certificate names this repository, the workflow at the run's ref (the release tag, or `prod` for a manual dispatch), the released commit, this run's upload attempt and its event (`pypi_provenance.py verify`). The files are on PyPI by then: a refusal fails the run, before the release is announced, but cannot unpublish them. Keeps `release-provenance-<run>-<attempt>`. |
 
 `pypi-provenance` downloads the build `release-build` reports and reads the attempt `pypi-publish` recorded, so
 after a PyPI lookup that ran out of retries **Re-run failed jobs** runs the check alone on the same files; it
 never uploads anything.
+
+### `pages.yml`: the landing page on GitHub Pages (Pages)
+
+Runs on a push to `prod` that changes `pages/` or the workflow itself, and on manual dispatch on `prod`. Nothing
+runs for a pull request, so a page change is never public before it reaches `prod`. Runs are serialized and never
+cancelled midway.
+
+| Job | What it does |
+| --- | --- |
+| `deploy` (Pages / deploy) | In the `github-pages` environment: uploads the static files in `pages/` as they are, with no build, and deploys them to https://synaptic724.github.io/melder/ (`actions/upload-pages-artifact`, `actions/deploy-pages`). It holds `pages: write` and `id-token: write`, which GitHub Pages requires to prove where a deployment comes from, and runs no repository script and no third-party action. |
+
+The repository's Pages source must be **GitHub Actions** (Settings > Pages), or the deployment is refused. Read the
+Docs builds from `.readthedocs.yaml` and does not depend on this workflow.
 
 ## Reusable workflows
 
@@ -7099,6 +7127,61 @@ jobs:
           retention-days: 14
 ================================================================================
 END FILE: .github/workflows/docs.yml
+================================================================================
+================================================================================
+BEGIN FILE: .github/workflows/pages.yml
+CONTENT SHA256: 73c03e94e61469029dd874593ecaedfe7f719eecd0014322bde453a3bf3e4ef7
+SOURCE ENCODING: utf-8
+================================================================================
+name: Pages
+
+# Publishes the landing page in pages/ to https://synaptic724.github.io/melder/. The documentation itself is built
+# and hosted by Read the Docs and does not depend on this workflow.
+on:
+  push:
+    branches: [prod]
+    paths:
+      - pages/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Pages / deploy
+    if: github.ref == 'refs/heads/prod'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      # GitHub Pages checks this token to prove which repository and branch a deployment comes from.
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Package the static files as they are
+        uses: actions/upload-pages-artifact@v5
+        with:
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          path: pages/
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+================================================================================
+END FILE: .github/workflows/pages.yml
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/workflows/persistent-runtime-gauntlet.yml
@@ -81430,6 +81513,316 @@ A minimal prototype was executed against **Python 3.14.7 free-threading (`MSC v.
 3. **Go / No-Go Findings Note:** Document any C-extension or `importlib` edge cases discovered and decide exact ownership between `Aether`, `Nexus` (`Rift`), and `Crystallizer`.
 ================================================================================
 END FILE: new_tickets/investigation_scoped_sys_modules.md
+================================================================================
+================================================================================
+BEGIN FILE: pages/assets/fonts/LICENSE-lato.txt
+CONTENT SHA256: 9648253641ec1d1f8ba2fbe8997909f7bfc48cc38537946f6272321788465b84
+SOURCE ENCODING: utf-8
+================================================================================
+Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1. Lato-HairlineItalic.ttf: Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1. Lato-Light.ttf: Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1. Lato-LightItalic.ttf: Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1. Lato-Regular.ttf: Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1. Lato-Italic.ttf: Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1. Lato-Bold.ttf: Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1. Lato-BoldItalic.ttf: Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1. Lato-Black.ttf: Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1. Lato-BlackItalic.ttf: Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+================================================================================
+END FILE: pages/assets/fonts/LICENSE-lato.txt
+================================================================================
+================================================================================
+BEGIN FILE: pages/assets/fonts/LICENSE-roboto-slab.txt
+CONTENT SHA256: 58fde637cb64b89166884b28067832233d8440e409b1666d6455c578bf135cf8
+SOURCE ENCODING: utf-8
+================================================================================
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright 2018 The Roboto Slab Project Authors (https://github.com/googlefonts/robotoslab)
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+================================================================================
+END FILE: pages/assets/fonts/LICENSE-roboto-slab.txt
 ================================================================================
 ================================================================================
 BEGIN FILE: pyproject.toml
