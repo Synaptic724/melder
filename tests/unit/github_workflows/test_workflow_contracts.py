@@ -769,11 +769,11 @@ def test_candidate_provenance_is_verified_before_any_probe_installs(policy: Modu
     assert set(jobs["package-ready"]["needs"]) == set(policy.CIPolicy.CANDIDATE_JOBS)
 
 
-def test_only_the_two_upload_jobs_can_request_an_oidc_token() -> None:
-    """id-token: write lets a job mint a credential and sign as this repository; only the two uploads hold it.
+def test_only_the_uploads_and_the_pages_deployment_can_request_an_oidc_token() -> None:
+    """id-token: write lets a job mint a credential and sign as this repository; only three jobs hold it.
 
     They are the TestPyPI upload of the release candidate and the PyPI upload of a final release, each its index's
-    Trusted Publisher. No workflow grants it at the top level.
+    Trusted Publisher, and the landing page's deployment, which GitHub Pages requires to hold one. No workflow grants it at the top level.
     """
     root = pathlib.Path(__file__).resolve().parents[3]
     holders: list[tuple[str, str]] = []
@@ -786,7 +786,33 @@ def test_only_the_two_upload_jobs_can_request_an_oidc_token() -> None:
             assert isinstance(permissions, dict), (path.name, name)
             if permissions.get("id-token") == "write":
                 holders.append((path.name, name))
-    assert holders == [("python-publish.yml", "pypi-publish"), ("release-candidate.yml", "publish")]
+    assert holders == [("pages.yml", "deploy"), ("python-publish.yml", "pypi-publish"), ("release-candidate.yml", "publish")]
+
+
+def test_the_landing_page_deploys_only_from_prod_and_runs_no_repository_code() -> None:
+    """A page change is public only once it reaches prod, and the job that can sign as the repository stays minimal.
+
+    No pull request starts the workflow, a manual run elsewhere is skipped, and the job uploads `pages/` and nothing
+    else: no script, no installed package and no third-party action runs beside its OIDC token.
+    """
+    document = workflow("pages.yml")
+    assert document["on"] == {"push": {"branches": ["prod"], "paths": ["pages/**", ".github/workflows/pages.yml"]},
+                              "workflow_dispatch": ""}
+    assert document["permissions"] == {"contents": "read"}
+    assert document["concurrency"] == {"group": "pages", "cancel-in-progress": "false"}
+    assert set(document["jobs"]) == {"deploy"}
+    job = document["jobs"]["deploy"]
+    assert job["if"] == "github.ref == 'refs/heads/prod'"
+    assert job["runs-on"] == "ubuntu-24.04" and "timeout-minutes" in job
+    assert job["permissions"] == {"contents": "read", "pages": "write", "id-token": "write"}
+    assert job["environment"] == {"name": "github-pages", "url": "${{ steps.deployment.outputs.page_url }}"}
+    assert [step["uses"].split("@")[0] for step in job["steps"]] == [
+        "actions/checkout", "actions/upload-pages-artifact", "actions/deploy-pages"]
+    checkout, upload, deploy = job["steps"]
+    assert checkout["with"] == {"persist-credentials": "false"}
+    artifact = "github-pages-${{ github.run_id }}-${{ github.run_attempt }}"
+    assert upload["with"] == {"name": artifact, "path": "pages/"}
+    assert deploy["id"] == "deployment" and deploy["with"] == {"artifact_name": artifact}
 
 
 def test_no_workflow_names_a_retired_upload_token() -> None:

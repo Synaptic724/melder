@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 2e46f9191f48a61f9c4cf0b089cc6fd6c4ec4676d835a0680e9cd184b5666682
-FILE COUNT: 1231
+SOURCE FINGERPRINT: a5f0c4e207adc3120171ce273efcf372e6288c53148ed96210cab9f49b236412
+FILE COUNT: 1232
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -194089,6 +194089,93 @@ def test_version_assignment_is_literal_and_never_executed(distributions: ModuleT
 END FILE: tests/unit/github_workflows/test_distributions.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/unit/github_workflows/test_landing_page.py
+CONTENT SHA256: 36886798215e8bb1daa94f1f5e7d9f1532d67be6ea131f6b76203a0d4a2ca608
+SOURCE ENCODING: utf-8
+================================================================================
+"""Keep the static landing page in pages/ honest: its program, its files and what a visitor's browser may load."""
+
+from html.parser import HTMLParser
+import pathlib
+import re
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+PAGES = ROOT / "pages"
+
+
+class LandingPage(HTMLParser):
+    """Collect the first program's text, every id and every address the page names."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.program = ""
+        self.ids: set[str] = set()
+        self.links: list[str] = []
+        self.loaded: list[str] = []
+        self._in_program = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = {name: value or "" for name, value in attrs}
+        if "id" in values:
+            self.ids.add(values["id"])
+        if tag == "pre" and values.get("id") == "hello":
+            self._in_program = True
+        if tag == "a":
+            self.links.append(values["href"])
+        elif tag == "link" and values["rel"] != "canonical":
+            self.loaded.append(values["href"])
+        elif "src" in values:
+            self.loaded.append(values["src"])
+        self.loaded.extend(entry.split()[0] for entry in values.get("srcset", "").split(",") if entry.strip())
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "pre":
+            self._in_program = False
+
+    def handle_data(self, data: str) -> None:
+        if self._in_program:
+            self.program += data
+
+
+def landing_page() -> LandingPage:
+    page = LandingPage()
+    page.feed((PAGES / "index.html").read_text(encoding="utf-8"))
+    return page
+
+
+def test_the_page_shows_the_readme_program_unchanged() -> None:
+    """The README's first program is the tested wording; the page's highlighted copy must not drift from it."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    match = re.search(r"```python\n(.*?)```", readme, re.DOTALL)
+    assert match is not None
+    assert landing_page().program.strip() == match.group(1).strip()
+
+
+def test_the_page_loads_only_files_it_ships() -> None:
+    """No tracker, CDN or remote font: everything a visit loads is a file in pages/, and every anchor exists."""
+    page = landing_page()
+    css = (PAGES / "site.css").read_text(encoding="utf-8")
+    loaded = page.loaded + re.findall(r"url\(([^)]+)\)", css)
+    assert loaded
+    for name in loaded:
+        assert "//" not in name and (PAGES / name).is_file(), name
+    assert "@import" not in css
+    assert {link[1:] for link in page.links if link.startswith("#")} <= page.ids
+
+
+def test_documentation_links_name_pages_that_exist() -> None:
+    """Every link into the hosted documentation has its source page in docs/, or is one the documentation build generates."""
+    base = "https://melder.readthedocs.io/en/latest/"
+    names = [link.removeprefix(base) for link in landing_page().links if link.startswith(base)]
+    generated = {"", "contents.html", "reference/architecture.html"}
+    assert set(names) - generated
+    for name in set(names) - generated:
+        source = ROOT / "docs" / name.removesuffix(".html")
+        assert any(source.with_suffix(suffix).is_file() for suffix in (".md", ".rst")), name
+================================================================================
+END FILE: tests/unit/github_workflows/test_landing_page.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/unit/github_workflows/test_python_runtime_matrix.py
 CONTENT SHA256: d7b99cb4443333e3bbca0ed557b3d96c300dcb6fcae20f30a95a2b5bb320bc78
 SOURCE ENCODING: utf-8
@@ -195826,7 +195913,7 @@ END FILE: tests/unit/github_workflows/test_source_qualification.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/github_workflows/test_workflow_contracts.py
-CONTENT SHA256: ea1a912ffe98b3aabba2351e562044dca61d6bceb0d3faaf4eb6c3c0aacec090
+CONTENT SHA256: 3d0eac84502b6be6d321cee87f56c385a15409e5b2783e2db7459d414de3d035
 SOURCE ENCODING: utf-8
 ================================================================================
 """Prove safety-relevant workflow wiring using parsed YAML rather than substring matches."""
@@ -196600,11 +196687,11 @@ def test_candidate_provenance_is_verified_before_any_probe_installs(policy: Modu
     assert set(jobs["package-ready"]["needs"]) == set(policy.CIPolicy.CANDIDATE_JOBS)
 
 
-def test_only_the_two_upload_jobs_can_request_an_oidc_token() -> None:
-    """id-token: write lets a job mint a credential and sign as this repository; only the two uploads hold it.
+def test_only_the_uploads_and_the_pages_deployment_can_request_an_oidc_token() -> None:
+    """id-token: write lets a job mint a credential and sign as this repository; only three jobs hold it.
 
     They are the TestPyPI upload of the release candidate and the PyPI upload of a final release, each its index's
-    Trusted Publisher. No workflow grants it at the top level.
+    Trusted Publisher, and the landing page's deployment, which GitHub Pages requires to hold one. No workflow grants it at the top level.
     """
     root = pathlib.Path(__file__).resolve().parents[3]
     holders: list[tuple[str, str]] = []
@@ -196617,7 +196704,33 @@ def test_only_the_two_upload_jobs_can_request_an_oidc_token() -> None:
             assert isinstance(permissions, dict), (path.name, name)
             if permissions.get("id-token") == "write":
                 holders.append((path.name, name))
-    assert holders == [("python-publish.yml", "pypi-publish"), ("release-candidate.yml", "publish")]
+    assert holders == [("pages.yml", "deploy"), ("python-publish.yml", "pypi-publish"), ("release-candidate.yml", "publish")]
+
+
+def test_the_landing_page_deploys_only_from_prod_and_runs_no_repository_code() -> None:
+    """A page change is public only once it reaches prod, and the job that can sign as the repository stays minimal.
+
+    No pull request starts the workflow, a manual run elsewhere is skipped, and the job uploads `pages/` and nothing
+    else: no script, no installed package and no third-party action runs beside its OIDC token.
+    """
+    document = workflow("pages.yml")
+    assert document["on"] == {"push": {"branches": ["prod"], "paths": ["pages/**", ".github/workflows/pages.yml"]},
+                              "workflow_dispatch": ""}
+    assert document["permissions"] == {"contents": "read"}
+    assert document["concurrency"] == {"group": "pages", "cancel-in-progress": "false"}
+    assert set(document["jobs"]) == {"deploy"}
+    job = document["jobs"]["deploy"]
+    assert job["if"] == "github.ref == 'refs/heads/prod'"
+    assert job["runs-on"] == "ubuntu-24.04" and "timeout-minutes" in job
+    assert job["permissions"] == {"contents": "read", "pages": "write", "id-token": "write"}
+    assert job["environment"] == {"name": "github-pages", "url": "${{ steps.deployment.outputs.page_url }}"}
+    assert [step["uses"].split("@")[0] for step in job["steps"]] == [
+        "actions/checkout", "actions/upload-pages-artifact", "actions/deploy-pages"]
+    checkout, upload, deploy = job["steps"]
+    assert checkout["with"] == {"persist-credentials": "false"}
+    artifact = "github-pages-${{ github.run_id }}-${{ github.run_attempt }}"
+    assert upload["with"] == {"name": artifact, "path": "pages/"}
+    assert deploy["id"] == "deployment" and deploy["with"] == {"artifact_name": artifact}
 
 
 def test_no_workflow_names_a_retired_upload_token() -> None:

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Melder: the AI-native dependency graph runtime for Python</title>
+<meta name="description" content="Melder wires ordinary Python objects into a live dependency graph you can inspect, snapshot, restore, and change while the process is running.">
+<link rel="canonical" href="https://synaptic724.github.io/melder/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Melder: the AI-native dependency graph runtime for Python">
+<meta property="og:description" content="Build, inspect, and control your Python application's dependency graph.">
+<meta property="og:url" content="https://synaptic724.github.io/melder/">
+<meta property="og:image" content="https://synaptic724.github.io/melder/assets/melder-social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#152033">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <button id="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="side" aria-expanded="false" hidden>☰</button>
+  <a class="name" href="#main">Melder</a>
+  <a class="action" href="https://melder.readthedocs.io/en/latest/">Docs</a>
+  <a class="action" href="https://github.com/Synaptic724/melder">GitHub</a>
+</header>
+
+<nav class="side" id="side" aria-label="Site">
+  <div class="side-head">
+    <a class="brand" href="#main"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 1 12.5h3V21h6v-6h4v6h6v-8.5h3L19 9V4h-3v2.5z"/></svg>Melder</a>
+    <p>The AI-Native Dependency Graph Runtime</p>
+  </div>
+  <h2>On this page</h2>
+  <ul>
+    <li><a href="#first-program">Your first program</a></li>
+    <li><a href="#what-it-is">What Melder is</a></li>
+    <li><a href="#three-verbs">Three verbs</a></li>
+    <li><a href="#levels">Choose your level</a></li>
+    <li><a href="#agents">Open it to an agent</a></li>
+    <li><a href="#fit">When not to use it</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+  </ul>
+  <h2>Documentation</h2>
+  <ul>
+    <li><a href="https://melder.readthedocs.io/en/latest/">Read the documentation</a></li>
+    <li><a href="https://melder.readthedocs.io/en/latest/examples/index.html">Examples</a></li>
+    <li><a href="https://melder.readthedocs.io/en/latest/reference/architecture.html">Architecture &amp; Drawings</a></li>
+    <li><a href="https://melder.readthedocs.io/en/latest/reference/api.html">API Reference</a></li>
+    <li><a href="https://melder.readthedocs.io/en/latest/contents.html">Full Contents</a></li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="https://github.com/Synaptic724/melder">GitHub</a></li>
+    <li><a href="https://pypi.org/project/melder">PyPI</a></li>
+    <li><a href="https://github.com/Synaptic724/melder/issues">Issues</a></li>
+  </ul>
+</nav>
+
+<div class="content">
+<main class="column" id="main" tabindex="-1">
+  <img class="banner" src="assets/melder-banner-1600.webp" srcset="assets/melder-banner-800.webp 800w, assets/melder-banner-1600.webp 1600w" sizes="(max-width: 768px) 100vw, 1024px" width="1600" height="640" fetchpriority="high" alt="Melder: two mages channeling aether in a modern city">
+
+  <h1>The AI-Native Dependency Graph Runtime</h1>
+  <p class="lead">Build, inspect, and control your Python application’s dependency graph.</p>
+
+  <div class="code install" data-copy="Copy the install command"><pre>pip install melder</pre></div>
+  <p><strong>One dependency: pip.</strong> Nothing else comes with it. Requires Python 3.14+.</p>
+
+  <div class="buttons">
+    <a class="button main" href="https://melder.readthedocs.io/en/latest/">Read the documentation</a>
+    <a class="button" href="https://melder.readthedocs.io/en/latest/examples/index.html">Browse the examples</a>
+    <a class="button" href="https://github.com/Synaptic724/melder">View on GitHub</a>
+  </div>
+
+  <section id="first-program">
+    <h2>Your first program</h2>
+    <p>Save this as <code>hello.py</code> and run it. Your classes stay plain Python, and leaving the block cleans up.</p>
+    <div class="code" data-copy="Copy the first program"><pre tabindex="0" id="hello"><span class="kn">import</span> <span class="nn">melder</span> <span class="k">as</span> <span class="nn">md</span>
+
+
+<span class="k">class</span> <span class="nc">Greeter</span>:
+    <span class="sd">"""A plain class — no base class, no metaclass, no decorator."""</span>
+
+    <span class="k">def</span> <span class="nf">greet</span>(<span class="bp">self</span>) <span class="o">-&gt;</span> <span class="nb">str</span>:
+        <span class="k">return</span> <span class="s2">"hello from a melded instance"</span>
+
+
+book <span class="o">=</span> md<span class="o">.</span>Spellbook()
+book<span class="o">.</span>bind(spell<span class="o">=</span>Greeter, existence<span class="o">=</span><span class="s2">"unique"</span>)
+
+<span class="k">with</span> book<span class="o">.</span>conjure() <span class="k">as</span> conduit:
+    greeter: Greeter <span class="o">=</span> conduit<span class="o">.</span>meld(<span class="s2">"Greeter"</span>)
+    <span class="nb">print</span>(greeter<span class="o">.</span>greet())
+    <span class="k">assert</span> conduit<span class="o">.</span>meld(<span class="s2">"Greeter"</span>) <span class="ow">is</span> greeter   <span class="c1"># `unique` → same instance</span>
+<span class="c1"># Leaving the block cleans the root conduit and its owned Spellbook.</span>
+</pre></div>
+    <p class="label">It prints:</p>
+    <div class="code"><pre>hello from a melded instance</pre></div>
+  </section>
+
+  <section id="what-it-is">
+    <h2>What Melder is</h2>
+    <p>Melder wires your application together (services, config, connections, handlers) and hands you instances when you ask for them. If you’ve used a DI container, that part will feel familiar.</p>
+    <p><strong>Dependency injection frameworks build your object graph and then forget it. Melder keeps it</strong> as a live, inspectable, permissioned structure you can query, snapshot, restore, and change while the process is running.</p>
+  </section>
+
+  <section id="three-verbs">
+    <h2>Three verbs</h2>
+    <ul class="cards">
+      <li class="card"><h3><code>bind</code></h3><p>Register what exists: classes, functions, and instances.</p></li>
+      <li class="card"><h3><code>conjure</code></h3><p>Compile and validate the graph, checking for cycles and ambiguity.</p></li>
+      <li class="card"><h3><code>meld</code></h3><p>Resolve instances, as often as you like.</p></li>
+    </ul>
+  </section>
+
+  <section id="levels">
+    <h2>Choose your level</h2>
+    <p>Read in order, or enter where your question belongs. Later capabilities stay optional.</p>
+    <ul class="cards two">
+      <li class="card beginner"><h3><a href="https://melder.readthedocs.io/en/latest/beginner/index.html">🟢 Beginner</a></h3><p>The core runtime. Bind, resolve, categorize, scope, and clean up.</p></li>
+      <li class="card intermediate"><h3><a href="https://melder.readthedocs.io/en/latest/intermediate/index.html">🟡 Intermediate</a></h3><p>Connection. Register modules, configure scopes, and link independent subsystems.</p></li>
+      <li class="card advanced"><h3><a href="https://melder.readthedocs.io/en/latest/advanced/index.html">🟠 Advanced</a></h3><p>Isolation and inspection. Work with separate worlds, runtime views, and precise overrides.</p></li>
+      <li class="card expert"><h3><a href="https://melder.readthedocs.io/en/latest/expert/index.html">🔵 Expert</a></h3><p>Agent rooms, transactions, checkpoints, research, and governed change.</p></li>
+    </ul>
+  </section>
+
+  <section id="agents">
+    <h2>Open it to an agent when you’re ready</h2>
+    <p>Hand an AI a permission-bounded room over a live system. Before anything changes, it can ask what the change would do:</p>
+    <ul class="plain">
+      <li><strong>What’s the blast radius?</strong> Everything the change would affect, directly or not.</li>
+      <li><strong>What drifted?</strong> How the running world differs from the sealed one.</li>
+      <li><strong>What would happen?</strong> A read-only preview: nothing executes, binds, or records.</li>
+    </ul>
+    <p>None of it is on your critical path. Read <a href="https://melder.readthedocs.io/en/latest/expert/agent-rooms.html">agent rooms</a> and <a href="https://melder.readthedocs.io/en/latest/expert/governed-change.html">governed change</a> when you need them.</p>
+  </section>
+
+  <section id="fit">
+    <h2>When not to use it</h2>
+    <ul class="plain">
+      <li><strong>You need Python 3.13 or older.</strong> The concurrency model assumes free-threading.</li>
+      <li><strong>You want autowiring by magic.</strong> Melder is explicit: you bind what exists.</li>
+      <li><strong>You have three objects and a <code>main()</code>.</strong> Just construct them.</li>
+    </ul>
+  </section>
+
+  <section id="roadmap">
+    <h2>Roadmap</h2>
+    <p>The planned path from API stabilization to a supported runtime and the Mojo migration. <a href="https://github.com/Synaptic724/melder/blob/prod/roadmap/melder-roadmap-expanded.md">Read the detailed roadmap</a>.</p>
+    <img class="art" src="assets/melder-roadmap-1600.webp" srcset="assets/melder-roadmap-800.webp 800w, assets/melder-roadmap-1600.webp 1600w" sizes="(max-width: 768px) 100vw, 1024px" width="1600" height="900" loading="lazy" alt="Melder roadmap: API stabilization, a supported 1.0 runtime, and staged Mojo migration through 2.0">
+  </section>
+
+  <footer>
+    <p>© Copyright 2026, Mark Thomas Geleta. Melder™ is a trademark of Mark Thomas Geleta / Synaptic AI Systems. Released under the <a href="https://github.com/Synaptic724/melder/blob/prod/LICENSE">Apache License 2.0</a>.</p>
+  </footer>
+</main>
+</div>
+</body>
+</html>
