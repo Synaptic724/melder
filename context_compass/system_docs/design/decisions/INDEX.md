@@ -1,0 +1,359 @@
+<!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
+     value. -->
+
+# Melder: the owner's decisions
+
+These are the decisions that several parts build on. Each one was made by the owner, on the day and in the record
+that stand with it, and all of them hold today.
+
+- **A number never changes.** A new decision gets the next number, whatever its subject is.
+- **When a decision is replaced,** it stays here, and says which one took its place.
+- **What was turned down** stands with the decision, so that nobody builds it again by accident.
+- ***Not built yet*** means that the code doesn't do it, or not in full.
+- **What only one part has to know** isn't here. It goes into the design entry of that part.
+- A number with # is a ticket in this repository. An epic or a story is a file in `context_compass/tickets/`.
+
+## What Melder is
+
+### D1. The structure is the contract
+
+2026-10-14, epic `slotted_lifetime_ownership_fixes`, and 2026-10-17, #209. For all parts.
+
+Melder is a graph that runs, and wiring objects together is only one thing that it does. What has to be right is the
+structure, and not the objects that come out of it. A defect is structure that Melder records wrong or leaves stuck.
+The user's own objects aren't policed. So an old version that is still alive, or an object that keeps what it was
+built with, is no defect.
+
+### D2. Melder doesn't manage agents
+
+2026-12-12 and 2026-12-15, #371. For all parts.
+
+It gives them an interface to understand the system. When the changes of two agents collide, that is theirs to
+settle, and Melder describes what was left broken. Turned down: sending `cleanup_spell` through admission to keep
+two agents apart (#273).
+
+### D32. Melder is built for agents, and a person's program lives by the same rules
+
+2026-10-14, epic `slotted_lifetime_ownership_fixes`, and 2026-12-20, #209 (note 7893136054). For all parts.
+
+When a bind fails in a running world, a person's program stops at the error, and the person corrects the wiring. An
+agent repairs the objects, binds them again, and has the graph checked. There is no second set of rules.
+
+## Worlds
+
+### D3. The first conjure settles the mode of a world
+
+2026-07-20, named in #381. For AethericFrame, Spellbook, Conduit.
+
+Every later conjure inherits it, and a wish for the other mode isn't treated as a mistake.
+
+### D4. Nothing changes in an automatic world after conjure
+
+2026-12-22, #392. For AethericFrame, Spellbook, Conduit.
+
+So it never needs a later check, and it has no gates. The code keeps this for each Spellbook: what it has bound,
+which version is active, what it shares and what it owns. The world itself can still gain a root from another
+Spellbook, and lose one. *Open:* whether the decision means the Book or the whole world.
+
+### D5. Conjure refuses a broken graph, in both kinds of world
+
+2026-12-15, #372. For Spellbook, SpellCompiler.
+
+It raises its report, and makes no conduit. Turned down on the same day: a dynamic conjure that hands out a broken
+conduit.
+
+## Registering
+
+### D6. A spell's id is the code of the registered object
+
+2026-10-18, epic `spell_identity_is_the_code`. For Binding Pipeline.
+
+How it is bound isn't part of the id, and has a hash of its own. The same object registers once, and a second bind
+is refused.
+
+### D7. One registry owns the ids
+
+2026-12-09, #361, and 2026-12-16, #209. For Aether, AethericFrame, Spellbook.
+
+There is one for the whole process, or one for each world, as configured. The first world that is born settles which
+of the two it is, whoever creates it. A spell gets in at its bind. Turned down: claims in the admission plane, which
+would be slower.
+
+### D8. A spellframe is an interface
+
+2026-10-03, story `annotation_type_vs_category_matching`, and 2026-11-07, #212. For Binding Pipeline, SpellCompiler.
+
+A string only groups. A Protocol groups, and is a contract as well. A class isn't allowed as a frame. What is bound
+under a spellframe or a binding name is reached that way, and never by its class. Conjure refuses a consumer that
+asks for the class, and names the place where it is bound. Turned down: a second address by class.
+
+### D9. What is unclear is refused, and what is missing waits
+
+2026-11-16, #328. For SpellCompiler, Meld.
+
+Several candidates for one place are an error. A dependency without a provider waits as an input, at conjure and at
+a late bind.
+
+### D10. Every version of an index is bound the way its first one was
+
+2026-10-25, story `notch_moves_signature_by_incoming_key_only`. For Binding Pipeline.
+
+So a notch never moves the address.
+
+### D42. Melder leaves the user's own modules alone
+
+2026-08-02, epic `agent_authored_synthetic_modules`. For Crystallizer, Nexus.
+
+It takes none into its care, and replaces none. Agents add code as modules that Melder builds, through a codegen
+room. Turned down: taking over the import of ordinary modules.
+
+## Who owns what
+
+### D11. An object belongs to the scope that built it
+
+2026-10-19, #209, and 2026-10-24, epic `reassess_many_child_disposal_ownership`. For Creations, Meld.
+
+Cleaning up a spell never disposes what it built. An object doesn't own the `many` objects that it was given.
+
+### D12. A spell owns its own parts, and a Spellbook owns its spells
+
+2026-12-22, #384. For Spellbook, Binding Pipeline, SpellCompiler.
+
+What a run builds for the whole Book belongs to that run, and ends with it.
+
+### D43. Whoever gets a managed object gives it back
+
+2026-10-13, epic `managed_spell_quantity`. For Creations.
+
+Melder trusts that. It doesn't track who holds one, and never takes one back by itself. An object that nobody gives
+back keeps its place until the root ends.
+
+## Changing a running world
+
+### D13. A late bind that fails its check stays bound and broken
+
+2026-12-09, #362. For Spellbook, SpellCompiler, Meld.
+
+It registers and commits, and the check follows in the same call. Turned down: undoing the bind, which was built for
+#330 and taken back before a release had it.
+
+### D14. A notch to a version that fails its check stands
+
+2026-12-13 and 2026-12-14, #209. For Conduit, Spellbook, Meld.
+
+The call raises, and names the version to go back to. Every notch checks its version anew. `validate=False` leaves
+the check to the first meld. Looking ahead, and going back, are the caller's. It replaces the refusal of 2026-10-17.
+
+### D15. A spell is retired by one route
+
+2026-10-19 (#209) and 2026-11-30 (#343). For Spellbook, Conduit, ConduitWard.
+
+One at a time, and only in a dynamic world that allows binding. Every contract that holds the version lets go of it
+first, and then it is disposed.
+
+### D16. A transfer hands over stewardship, and not a working setup
+
+2026-10-14, epic `slotted_lifetime_ownership_fixes`, and 2026-12-13, #209. For ConduitWard, Creations.
+
+By default the objects move along, and nothing is disposed. When a transfer fails halfway, it takes back what it
+can, and the error and an incident say what it couldn't.
+
+### D17. Fixing one spell never stops the others
+
+2026-12-23, #392. For SpellCompiler, Meld, Conduit.
+
+Turned down: holding a whole Book while it is checked. That had landed as 0.2.8347, and was taken back.
+
+### D18. The meld path and its lock stay as they are
+
+2026-12-22, #392. For Meld.
+
+Whoever replaces a spell's plan goes through that spell's creation gate: close, drain, replace, open. A check waits
+there for one second at most, and then raises. Turned down: a flag beside the lock.
+
+### D19. A meld that meets a spell in the middle of another thread's bind is refused at once
+
+2026-11-22, #330. For Meld, Spellbook.
+
+The caller tries again. Turned down: waiting for the bind.
+
+### D20. A cleanup tells the system what it affects
+
+2026-12-21, #209. For Spellbook, DevOps Control Plane.
+
+*Not built yet* in full: #386 and #387.
+
+### D21. The end of a root waits for one second at most
+
+2026-12-12, #209. For Conduit.
+
+It closes its gates for good, gives the melds inside that second, and goes on with a warning.
+
+### D33. A borrower follows the lender's index
+
+2026-10-17 (#209), 2026-10-25 (epic `notch_fanout_inflight_melds`) and 2026-12-13 (#209). For ConduitWard, Meld.
+
+Who shares an index shares its active version. Who shares a spell by its id shares exactly that one. At a notch, the
+borrowers come along in the same step, and each checks the new version itself, at its own meld.
+
+## Marks and checks
+
+### D34. A Book has one flag for "a check is owed"
+
+2026-12-15, #372. For DevOps Control Plane, Spellbook, Meld.
+
+It is off only when the Book has no open incident and nothing that waits for a check. Turned down: a quick way
+around it for a single spell while it is up. A better signal is a talk of its own (#342).
+
+### D35. A recheck is lazy
+
+2026-12-16, #209 (note 7779866738). For DevOps Control Plane, Meld.
+
+A change marks the spell, and the next meld reads the mark. There is no list of work to do. Turned down: a set of
+changed indexes, which every mark filled and nothing read.
+
+### D36. The check of the whole system and the check of one spell stay apart
+
+2026-09-26, epic `comptime_ir_phase_pipeline`. For SpellCompiler.
+
+Each can be run without the other. Turned down: fusing the phases 5 to 7 into one.
+
+## Order, and who acts
+
+### D22. Melder is identity-first
+
+2026-12-19, #209 and #382. For Aetheric Mediator, Aether.
+
+An identity is one actor on one thread. Above the worlds, a claim belongs to an identity, and a call inside its own
+open session joins that session. A call of another identity gets in only when it names the session. Turned down:
+claims that belong to a transaction.
+
+### D23. The admission plane keeps changes apart, and no new lock does
+
+2026-08-03 (epic `conflict_manager_zombie`) and 2026-12-06 (#359). For Transaction Admission Plane.
+
+Every request ends in one of three ways. It gets in, it waits, or it's refused with the name of who holds the place.
+Slower binds are fine for it. `cleanup_spell` doesn't go through it (D2).
+
+### D24. The Aetheric Mediator doesn't depend on the Aether
+
+2026-07-31, epic `aetheric_mediator_subsystem`. For Aetheric Mediator, Aether.
+
+It stands above the planes of the worlds, and doesn't replace them.
+
+### D37. A load keeps its claim as long as it runs
+
+2026-12-19, #209. For Crystallizer, Aetheric Mediator, Aether.
+
+Finding a world that exists never waits for it. Creating one on another thread does, for 30 seconds at most, and is
+then refused. A recorded mode that doesn't fit the live world is reported, and the live one stays.
+
+## What Melder tells
+
+### D25. Every broken spell has an incident, and the root cause has one that they point to
+
+2026-12-15, #372. For DevOps Control Plane.
+
+Melder opens and closes them itself. An automatic world has none.
+
+### D26. Melder remembers who changed what, and why
+
+2026-12-15, #372. For DevOps Control Plane.
+
+The last 256 changes of each world, and its latest 256 closed incidents, in memory. *Not built yet* in full: only a
+notch records why, a bind doesn't name its spell, and no public call reads the records. Creating or deleting a
+cluster, a new link policy and the end of a root leave none.
+
+### D27. Agents reach DevOps through their room
+
+2026-12-16 and 2026-12-17, #379 and #380. For Nexus, DevOps Control Plane.
+
+The `devops_` commands serve only the conduits that the agent's Rift gives it. The codegen and the capability room
+have them, and the static room doesn't. Turned down: an accessor on the Conduit.
+
+## Recording and building again
+
+### D28. The Crystallizer is for dynamic worlds
+
+2026-07-05, epic `agent_object_persistence_loop`. For Crystallizer.
+
+An automatic world records nothing.
+
+### D29. A world is built again through the normal public calls
+
+2026-07-05, epic `agent_object_persistence_loop`, and 2026-07-11, epic `crystallizer_v3_horizon_iteration`. For
+Crystallizer.
+
+There are no special loaders. Only configurations are loaded directly, because they have to come back as recorded.
+Ids that belong to one run are recorded, and never brought back.
+
+### D30. What was recorded comes back as it was
+
+2026-10-17, #219. For Crystallizer.
+
+That includes a version that is parked alone in its index. *Not built yet.*
+
+### D38. A world that isn't recorded isn't touched by the Crystallizer
+
+2026-07-05, epic `agent_object_persistence_loop`. For Crystallizer, and for every part that reports to it.
+
+It only listens. While it's off, nothing is different. While it's on, a dynamic conjure is refused when something
+was bound before the configuration was final, because a recorded world must not start out wrong. A later text says
+that recording never changes how Melder runs. That goes further than the decision did (#300).
+
+### D39. The services are set up in one order
+
+2026-07-05, epic `agent_object_persistence_loop`. For Aether, Crystallizer, MutationResearch, Nexus.
+
+Aether, Crystallizer, MutationResearch, Nexus, and then the worlds. In what order they restore and end is still open
+(#321).
+
+### D40. One profile is active, and everything that is recorded goes there
+
+2026-07-05, epic `agent_object_persistence_loop`. For Crystallizer.
+
+There is always one called "default". A new profile becomes the active one, unless the caller says otherwise. It's
+one for the whole process. *Open:* whether that still fits D22 when several agents record.
+
+### D41. MutationResearch derives, and doesn't act
+
+2026-07-02, epic `agent_object_persistence_loop`. For MutationResearch.
+
+It answers from what the Crystallizer holds: which version is active, how two of them differ, and how far a change
+reaches. It works in dynamic worlds only.
+
+### D47. A plan that an older Melder cached is never used
+
+2026-09-23, epic `invalidate_creation_cache_on_melder_version_change`. For SpellCompiler.
+
+A new release makes its plans anew.
+
+## Rooms
+
+### D31. The docs say what a codegen profile really limits
+
+2026-11-21, #337. For Nexus.
+
+That is the Python that a room may run. What a profile says about conduits and spells doesn't hold for room code
+yet. The owner designs that with the architect (#338).
+
+### D44. Nexus creates a world through a Spellbook, and hands out a conduit
+
+2026-04-21, epic `refactor_nexus_frame_realization_into_spellbook_mediated_rooted_creation`. For Nexus.
+
+It never hands out the frame. The caller can choose the name.
+
+### D45. A world can have several sets of access rules
+
+2026-04-11, epic `frame_scoped_contract_registries_and_rift_binding`. For Nexus.
+
+A Rift chooses one of them. Turned down: one set of rules for everybody in a world.
+
+## What comes later
+
+### D46. Async comes later, as a kind of conduit that belongs to a thread
+
+2026-10-05, epic `melder_services_and_pools`. For Conduit, Creations.
+
+*Not built yet.* Until then, nothing in the design may stand in its way. Turned down: following the running task
+from the inside, and cleanup by `yield`.
