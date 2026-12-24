@@ -47,3 +47,60 @@ said yet that it was meant.
     meld fails with Python's own error. Should conjure say it?
   - With #390 repaired, a subclass can no longer redirect what its base asks for by giving that name to something
     else. That works today when the annotations are text. It has to stand in the release note.
+
+### Component: ConduitWard
+
+Only what #403 rests on is worked out here. The rest of this entry comes with its next piece.
+
+- **Job:** Says which conduit may borrow which spell, and carries the links and the contracts. It ends no object.
+- **Promises:**
+  - Sharing is a pull: the borrower asks, and names the owner (*published*).
+  - A borrower follows the lender's index (D33).
+  - After a failed link, pull, removal or sever, nothing has changed (*recovered*).
+- **What people see:** After a pull, a removal or a sever, the next meld of a class that takes what has changed
+  builds a new object. It is refused when nothing provides it any more.
+- **Always holds:**
+  - A pull, a removal and a sever drop the stored objects whose class takes what has changed. They are taken out of
+    the borrower's store, and aren't disposed. Whoever works in the world cleans them up (D48).
+  - They drop no other object (*proposed*). *Not kept today:* a sever also drops an object whose class takes
+    something through another link.
+  - When a conduit ends, letting go of its links takes nothing out of its store before it has been disposed (D11).
+    *Not kept today:* #403.
+- **Used by, and uses:** Used by Conduit. Uses Spellbook, DevOps Control Plane and AethericFrame. It may take an
+  object out of Creations only for the first line above.
+- **How we'll know:** `tests_components_design.md`
+- **State:** Built. Known differences: #403, #404, and the second line under "Always holds".
+- **Made with:** Plain.
+- **Details:** None.
+- **Why:** `decisions/INDEX.md`, D11, D33 and D48. The runs stand on #399, in melder_0's comment of 2026-12-24.
+- **Still open,** asked of the owner on #403: the lender ends before the borrower. Today, that takes the borrower's
+  objects out of its store, also those that take something from another lender, and nobody ever disposes them (run
+  by melder_0, #403). Is that a contract change (D48)? Or do they stay with the borrower, and end with it (D11)?
+  *Proposed:* the second. No meld gets such an object any more, and it's kept for its end.
+
+### Component: Creations
+
+Only what #403 rests on is worked out here. The rest of this entry comes with its next piece.
+
+- **Job:** Keeps the live objects of a scope, one store for each lifetime, and ends them. It doesn't decide whether
+  an object gets built.
+- **Promises:**
+  - When a scope ends, every object in its stores gets its disposal methods, once, in their declared order, and the
+    newest object comes first (*published*, D11). What its class takes, and from whom, makes no difference. That
+    goes for an idle object in a managed pool, too. *Not kept today:* #403.
+  - When a disposal method fails, the others still run, and all the failures are raised together (*published*).
+  - Cleaning up a spell, or a notch, disposes no object (D11).
+- **What people see:** Nothing, when all goes well. Otherwise one ExceptionGroup with every failure, once the scope
+  has ended.
+- **Always holds:**
+  - Four things take an object out of a store: the end of its scope, a purge, a transfer (D16), and a contract
+    change while the conduit goes on (D48). Nothing else does.
+  - When the scope itself ends, no object leaves the store before its disposal methods have run.
+- **Used by, and uses:** Meld puts objects in. Conduit ends the stores of its scope. ConduitWard takes objects out,
+  as its entry says. Uses Binding Pipeline, for the lifetime of a spell and its disposal methods.
+- **How we'll know:** `tests_components_design.md`
+- **State:** Built. Known differences: #403 and #404.
+- **Made with:** Plain.
+- **Details:** None.
+- **Why:** `decisions/INDEX.md`, D11, D16, D43 and D48. README, "Teardown Is Part of Registration".
+- **Still open:** Nobody has looked yet at the objects in a cluster's store. The plan of #403 does.

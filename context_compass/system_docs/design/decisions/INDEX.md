@@ -127,7 +127,8 @@ What a run builds for the whole Book belongs to that run, and ends with it.
 
 When a pull, a removal or the end of a link makes a stored object useless, Melder lets go of it and leaves it as it
 is. Whoever works in the world cleans it up. The owner was shown the case, a consumer that is dropped undisposed,
-and said that it is meant. It says nothing about the end of a conduit: there, D11 counts.
+and said that it is meant. It says nothing about the end of a conduit: there, D11 counts. It says nothing either
+about objects that the change doesn't concern.
 
 ### D43. Whoever gets a managed object gives it back
 

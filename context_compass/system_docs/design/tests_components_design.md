@@ -1,0 +1,52 @@
+<!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
+     value. -->
+
+# tests_components_design.md: the checks for each part
+
+**Draft, 2026-12-24.** Each promise of a part, with the case that shows whether it's kept, and what has to come out.
+The promises stand in `src_components_design.md`. Which test does it is the developer's choice.
+
+## C3 Components Catalog
+
+### Component: SpellCompiler
+
+The seven cases for #390 stand in `constructor_parameters.md`, at the end.
+
+### Component: ConduitWard
+
+For **"a pull, a removal and a sever drop the objects that they concern, and don't dispose them"** (D48). A world
+with a lender, a borrower, and a class of the borrower that takes something through a `SpellContract` and has
+`close` as its disposal method:
+
+1. Meld the class, then sever. `close` hasn't run, neither then nor after both conduits have ended. The next meld is
+   refused.
+2. Meld the class, then pull another version of what it takes. `close` hasn't run on the old object. The next meld
+   gives a new one. When the borrower ends, `close` runs on the new one, once.
+
+For **"they drop no other object"** (*proposed*, not kept today):
+
+3. The borrower has two lenders, and one class for each. Sever one link. The next meld of the other class gives the
+   same object as before.
+
+### Component: Creations
+
+For **"when a scope ends, every object in its stores gets its disposal methods"** (D11). The same world, and nobody
+severs anything:
+
+1. Meld the class, end the borrower, and then the lender. `close` has run once. The same for `unique`, `many` and
+   `unique_per_conduit`. *Today* it never runs, and no error says so.
+2. Two lenders, one class for each, and a third class that is built on the first one. End the borrower. All three
+   are closed, once each, and the one that was built last comes first.
+3. In case 1, `close` uses what the class has borrowed. It works, because the lender still lives.
+4. In case 2, one `close` raises. The other two still run, and the failure is in the ExceptionGroup.
+5. In case 1, purge the class before the end. `close` has run once, and not again at the end.
+6. The class is bound as a managed spell, after the pull. Lease an object, give it back, and end the borrower.
+   `close` has run once.
+7. The object was made in a child conduit. As today: it's closed when the child ends.
+8. The world has no links. Everything is as it is today.
+
+*Open,* until the owner has answered on #403:
+
+9. The borrower has two lenders, and one class for each. The first lender ends, and then the borrower. *Proposed:*
+   both objects are closed at the borrower's end, once each. The class that borrows from the second lender still
+   gives the same object in between. *Today* neither is closed, and the second class gives a new object.

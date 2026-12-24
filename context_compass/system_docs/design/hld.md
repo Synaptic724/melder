@@ -348,7 +348,8 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
    the process. And when the research record of a notch fails, lender and borrower can't meld any more (#402).
 10. `unrestricted_module_mutations`, a setting of MutationResearch, is required, and nothing reads it.
 11. When a conduit ends, an object whose class takes something through a `SpellContract` isn't disposed, and no
-    error says so (#403). D11 and the README promise that it is.
+    error says so. The same goes for a borrower whose lender ends first (#403). D11 and the README promise that it
+    is. A sever also drops objects that borrow through another link.
 12. A managed spell that takes something through a `SpellContract` loses its pool after a pull or the end of a link,
     and can't be melded any more (#404).
 

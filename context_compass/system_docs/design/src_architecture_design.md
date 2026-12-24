@@ -23,10 +23,9 @@ context docs.
 - **SpellCompiler** owns what each step of its work found out about a spell, and the result of the check. It has a
   draft of its entry.
 - **Conduit** owns its child scopes, their pools, its spell spaces and its hooks. No entry yet.
-- **ConduitWard** owns the contracts, the rules for links, and who is whose parent. No entry yet. The first one is
-  needed for #403.
+- **ConduitWard** owns the contracts, the rules for links, and who is whose parent. Its entry has what #403 needs.
 - **Meld** owns the creation context of a spell, and its own lookup caches. No entry yet.
-- **Creations** owns the live objects, their order, and the managed pools. No entry yet.
+- **Creations** owns the live objects, their order, and the managed pools. Its entry has what #403 needs.
 - **DevOps Control Plane** owns what is valid, what owes a check, the incidents and the change records. No entry
   yet.
 - **Transaction Admission Plane** owns the open changes of a world and their claims. No entry yet.
