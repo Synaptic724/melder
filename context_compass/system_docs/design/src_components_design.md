@@ -187,30 +187,32 @@ Only what #403 rests on is worked out here. The rest of this entry comes with it
 Only the access rules are worked out here, for #419, #421, #423 and #425. The rest of this entry comes with the talk
 about rooms, question 6 on #398.
 
-- **Job:** Gives agents and tools limited access to a live world, through rooms, and decides what each room may see
-  and do. It's no protection against code that means harm (*published*).
+- **Job:** Gives agents and tools a room on a live world. A room is a container of policies and features. Through
+  them, the user decides how tools work with it, and Melder makes that easy (D51). It's no protection against code
+  that means harm (*published*).
 - **Promises:**
-  - What a rule hides from a room is out of reach for every call in that room: for the views, also over several
-    worlds, for the commands, and for what gives out code (*published* for the views of one world, *proposed* for
-    the rest). *Not kept today:* #419, #421 and #428.
+  - A policy does what its name says, in every call of the room: in the views, also over several worlds, in the
+    commands, and in what gives out code. Otherwise, it isn't the user who decides (*proposed*, from D51). *Not kept
+    today:* #419, #421, #425 and #428.
+  - What is hidden is out of reach. A hidden spell gives no description, no permissions, no members, no code and no
+    live object.
   - A room reaches only the worlds that it's linked to, through every call (*published*). *Not kept today* by the
     research commands: #428.
   - A room can ask what is withheld from it. It learns that something is there, by its name or its id, and never
     what's inside: no description, no permissions, no members (*published*).
-  - The code of a class counts as what's inside it, and so does a part of the code, or the path of its file. A room
-    gets the code when the rules show it the class, and none of its members is denied (*proposed*, #419). The names
-    that begin with `__`, which the ready-made profiles deny, don't count here, because the lists leave them out
-    anyway.
-  - It gets the code of the spell that it asked for. The whole file is only for a room from which nothing is hidden
-    (*proposed*, #419).
+  - Source code has a policy of its own, and a room gets it until the user turns it off (*proposed*, #419). So
+    hiding the class of a spell, or one of its members, doesn't touch the code, and the texts of these policies say
+    so. The first lines of a class and the path of its file count as code.
+  - A room gets the code of the spell that it asked for. The whole file is only for a room from which nothing is
+    hidden, because a hidden spell can stand in the same file.
   - A room reads one set of rules for each world: the one that its Rift has chosen, or "default" (D45). A change
     takes hold at once in every room that reads that set. When it names none, it changes "default". *Not kept
     today:* #423.
   - A rule above closes everything below it (D50). So a hidden world hides its conduits and its spells, and a denied
-    member is left out wherever members are listed. *Not kept today:* #425.
+    member stands in no list, and no command reaches it. *Not kept today:* #425.
 - **What people see:** A read leaves out what is hidden, and doesn't say so. Whoever wants to know asks what is
-  missing (*published*). A call for code that is withheld says that it's withheld. A rule that can't take hold
-  raises.
+  missing (*published*). A call for code that is withheld says that it's withheld. Setting a policy takes one call.
+  When it can't take hold, the call raises, and says what to do.
 - **Always holds:** One place decides what a room may see, and every call goes through it (*proposed*).
 - **Used by, and uses:** Used by agents and tools. Spellbook tells it what has changed. Uses Aether, Conduit,
   Spellbook, DevOps Control Plane, MutationResearch and Crystallizer.
@@ -221,7 +223,6 @@ about rooms, question 6 on #398.
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** What is published stands in the lesson "What you cannot see" (Advanced 15) and in the API reference.
-  `decisions/INDEX.md`, D27, D31, D44, D45 and D50. The runs stand on #417, #419, #423 and #425.
-- **Still open,** for the owner: whether the first promise holds for every call, also for the ones that give out
-  code (#419, #421). The price: every world starts with the rules of the profile `safe`, which doesn't show classes.
-  So a new room gets no code any more, until somebody chooses `hybrid` or `permissive` for that world.
+  `decisions/INDEX.md`, D27, D31, D44, D45, D50 and D51. The runs stand on #417, #419, #423 and #425.
+- **Still open:** how the policies of a codegen room hold for the code that runs in it (#338). The owner designs
+  that with the architect (D31).

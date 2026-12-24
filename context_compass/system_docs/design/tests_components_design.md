@@ -113,10 +113,10 @@ call). `Store` and `Vault` stand in one file. The room may see `Store` with its 
 2. Ask what is missing. `Vault` is named by its id, and nothing else about it comes out.
 3. The same two calls over two worlds that have both. The answers are those for one world. *Today*, the permissions
    and the description of `Vault` come out.
-4. Ask for the code of `Store`. It comes, and nothing of `Vault` with it. *Today*, the whole file comes. In a room
-   from which nothing is hidden, the whole file can be had, too.
-5. The room may see `Store`, and not its class. Ask for the code of `Store`. The answer says that it's withheld.
-   *Today*, the code comes. The same in all three kinds of room, and through every command that gives out code.
+4. Ask for the code of `Store`. It comes, also when its class is hidden, and nothing of `Vault` comes with it.
+   *Today*, the whole file comes. In a room from which nothing is hidden, the whole file can be had, too.
+5. Turn source code off for the room, and ask for the code of `Store`. The answer says that it's withheld. The same
+   in all three kinds of room, and through every command that gives out code. *Today*, nothing can turn it off.
 
 For **"a room reads one set of rules"** (D45) and **"a rule above closes everything below it"** (D50):
 
@@ -126,8 +126,8 @@ For **"a room reads one set of rules"** (D45) and **"a rule above closes everyth
    "default". *Today*, no Rift can choose.
 8. Hide the world. None of its conduits and spells shows, in any call. A rule that opens one of its spells is
    refused, and the error names both rules. *Today*, everything shows (#425).
-9. Deny one method of `Store`. It stands in no list of members, neither for the class nor for its binding, and the
-   code of `Store` is withheld. *Today*, it stands in all of them (#425).
+9. Deny one method of `Store`. It stands in no list of members, neither for the class nor for its binding. The code
+   of `Store` still comes, as long as nobody turns it off. *Today*, the method stands in all the lists (#425).
 
 For **"what a rule hides from a room is out of reach for every call in that room"** (*proposed*), and **"a room
 reaches only the worlds that it's linked to"** (*published*). The answers of *today* stand on #428:
@@ -137,7 +137,7 @@ reaches only the worlds that it's linked to"** (*published*). The answers of *to
     to. Both are refused, and no list gives out the id of the second one. *Today*, both come.
 12. Take each ready-made profile, and close one spell for commands. It's accepted, and no command reaches that
     spell. *Today*, it's refused.
-13. Hide the class of `Store`. Its binding details come without the first lines of the code, and without the path of
-    its file. *Today*, both are there.
+13. Turn source code off. The binding details of `Store` come without the first lines of the code, and without the
+    path of its file. *Today*, both are always there.
 14. Deny one attribute of `Store` for commands. No command reads or sets it, and the other attributes still work.
     *Today*, the rule does nothing.

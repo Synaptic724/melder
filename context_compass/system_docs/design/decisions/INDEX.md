@@ -351,6 +351,13 @@ A new release makes its plans anew.
 
 ## Rooms
 
+### D51. A room is a container of policies and features, and the user decides
+
+2026-12-24, #428. For Nexus.
+
+Through the policies of a room, the user defines how tools work with it. That is what a room is for. Melder's job is
+to make that convenient and easy.
+
 ### D31. The docs say what a codegen profile really limits
 
 2026-11-21, #337. For Nexus.

@@ -60,7 +60,8 @@ pip along. The license is Apache 2.0.
 
 1. What a change marks for a recheck, and how far a check reaches (#392, #385, #386, #387). The owner takes this up
    after the design docs.
-2. What an agent may see and do in a room, and what holds it back (#419, #421, #338, #344, #345).
+2. How the policies of a room hold for the code that runs in it, and what a room lacks for an agent's work (#338,
+   #344, #345). What a room is for is decided (D51).
 3. How the core and the three services on top work together, and what one agent may change for all the others in a
    process (#315, #317, #319, #321).
 4. How long something written for today's version keeps working. The roadmap proposes a promise from 0.5 on.
@@ -207,7 +208,8 @@ melder_design_eng's answer on #398.
 
 - **Crystallizer** records the structure of a world as plain data, and builds it again.
 - **MutationResearch** keeps the history of versions, and shows what a candidate would change before it's bound.
-- **Nexus** gives agents and tools limited access to a live world, through rooms.
+- **Nexus** gives agents and tools limited access to a live world, through rooms. The user decides with policies
+  what a room gives them (D51).
 
 ### Rules between the parts
 
