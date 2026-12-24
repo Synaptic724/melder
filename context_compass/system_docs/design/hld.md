@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Draft 2, 2026-12-24. Nobody has agreed to it yet.** It is worked back from what is there: the README, the docs,
+**Draft 3, 2026-12-24. Nobody has agreed to it yet.** It is worked back from what is there: the README, the docs,
 the published design in `architecture_and_design/`, the release notes, and the owner's dated decisions on the
 tickets. It describes Melder at source 0.2.8346.
 
@@ -66,7 +66,7 @@ along, which Melder itself doesn't use. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 2. Not agreed |
+| Status | Draft 3. Not agreed |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -130,7 +130,7 @@ In the order in which one wins over the next. The order is *proposed*.
    for it (D17).
 4. **A fault reaches whoever can repair it.** In a dynamic world, a broken spell raises when it's melded, says what is
    wrong and how to go on, and has an open incident (D13, D14, D25). *Not kept today* for some changes: #385, #386
-   and #387.
+   and #387, and joining a cluster ("After an error", section 5).
 5. **The simple way stays simple.** A first program needs three calls, and never meets the layers above (*published*).
 6. **A big part can be replaced behind its border.** The roadmap moves the inside of Melder to Mojo, one part after
    the other, while its interface stays. *Not kept today* in four places ("Where the borders leak", section 3).
@@ -305,6 +305,8 @@ that nobody builds it again by accident. A new decision gets the next number, wh
 - **D25. Every broken spell has an incident, and the root cause has one that they point to.** 2026-12-15, #372. Melder
   opens and closes them itself. An automatic world has none.
 - **D26. Melder remembers who changed what, and why.** 2026-12-15, #372. The last 256 changes of each world, in memory.
+  *Not built yet* in full: only a notch records why, a bind doesn't name its spell, and no public call reads the
+  records. Creating or deleting a cluster, a new link policy and the end of a root leave none.
 - **D27. Agents reach DevOps through their room.** 2026-12-16 and 2026-12-17, #379 and #380. The `devops_` commands
   serve only the conduits that the agent's Rift gives it. Turned down: an accessor on the Conduit.
 
@@ -350,6 +352,24 @@ public calls. Spells keep their ids, and everything else gets a new one. The rep
 a step fails, everything is taken down again. *Open:* on 2026-07-29 the owner also wanted a second outcome, a half-built
 world that agents repair. That work was closed unfinished on 2026-10-24. Does it still count?
 
+**After an error.** What a failed call leaves behind depends on the call. This is how it is today, in a dynamic world
+(melder_0's answer on #398):
+
+- *Nothing has changed* after a failed link or its end, a pull or its removal, a transfer, an upgrade, or a load. When
+  a transfer can't take something back, it says what.
+- *The change stands, by decision,* after a bind or a notch whose check failed (D13, D14).
+- *A part of it stays, and nobody has decided that.* A spell stays bound when the caller's own hook fails after the
+  bind. In a window of several binds, the ones before the failure stay. The same goes for a pull of several spells or
+  of a whole index, an index move, joining a cluster, and `cleanup_spell`.
+
+Most of these raise. Two faults are silent: joining a cluster says nothing when a share is missing, and a hook that
+fails after a link or a pull is dropped. *Proposed:* no fault is silent, and the error says which of the three it was.
+
+**Taking a change back.** Each structural change is one call, and most have a call that takes them back: a notch by a
+notch, a link by its end, a transfer by a transfer. There is no general undo. A spell that was cleaned up has to be
+bound again, and gets the same id in a new index. An upgrade and the end of a root can't be taken back. A checkpoint
+builds an older state new, without the old objects.
+
 **Where each fact lives.**
 
 - What is registered, and under which address: Spellbook and Binding Pipeline, for as long as the Book lives.
@@ -366,7 +386,8 @@ world that agents repair. That work was closed unfinished on 2026-10-24. Does it
 2. After some changes, a spell that is affected isn't marked, or isn't told (#385, #386, #387).
 3. What a codegen profile denies about conduits and spells can still be done from room code (#338).
 4. The README says that every structural change is recorded and reversible, and that a refused operation restores what
-   it had moved. D13 and D14 decided otherwise for two of them. What holds for the rest has been asked on #398.
+   it had moved. Neither holds for every call. What does hold stands above, in "After an error" and "Taking a change
+   back".
 5. `architecture_and_design/` says that nothing uses the Aetheric Mediator. Today, creating a world and loading a
    record both do. Five more mistakes in the drawings stand on #275.
 6. The four places in "Where the borders leak".
@@ -374,6 +395,7 @@ world that agents repair. That work was closed unfinished on 2026-10-24. Does it
    takes the bindings from under a root that goes on, and its next meld fails with an internal error. Three public
    methods of `SpellIndex` change the index and nothing else, so two records contradict each other. `disable_meld()`
    does nothing in an automatic world, and doesn't say so (melder_0's answer on #398).
+8. The Crystallizer doesn't follow a new link policy, so a checkpoint made afterward doesn't have it.
 
 ## 6. Delivery and operation
 
@@ -412,10 +434,10 @@ stands as "not kept today" comes from the tickets, and the architect hasn't chec
 **Next:**
 
 1. The owner answers the open questions, one at a time, and says which of the recovered lines were meant.
-2. melder_0 answers what is left of the four questions on #398, and "What doesn't match yet" is corrected.
-3. Then come the design docs: the two about the whole system, and entries for the parts that the first pieces touch.
+2. Then come the design docs: the two about the whole system, and entries for the parts that the first pieces touch.
 
 **Revision history:**
 
 - 2026-12-24, draft 1, melder_architect: first version, worked back from what exists (#398).
 - 2026-12-24, draft 2, melder_architect: what an automatic world really keeps, and pip, after melder_0's answers.
+- 2026-12-24, draft 3, melder_architect: what stays after an error, and which changes can be taken back.
