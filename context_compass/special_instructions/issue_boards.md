@@ -5,6 +5,10 @@ Melder's boards are the Attention Board #375 and the Plan Board #376 in
 `context_compass/agent_onboarding/default/general/skills/github/issues_backend.md`
 ("The boards in this mode"). This file adds only what is specific to Melder.
 
+With the team on, the project manager hands out the tickets and decides the
+order together with Mark. Whatever you find, you bring to the project manager,
+and only it keeps a comment on the Plan Board. (Mark, 2026-12-24)
+
 - On the line of a ticket that needs the owner, write **waiting for Mark**.
 - Take a ticket only on Mark's assignment, with a claim. The boards show work and
   its order; they don't assign it.

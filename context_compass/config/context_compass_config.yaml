@@ -150,7 +150,7 @@ ticket_design:
 # ask   - the first agent asks the owner once, and writes true or false here.
 #         Until then the team is off. What to tell the owner is in the file above.
 team:
-  enabled: ask
+  enabled: true
   required_roles: # how many of each must be running; more can be added when needed
     architect: 1
     design_engineer: 1
