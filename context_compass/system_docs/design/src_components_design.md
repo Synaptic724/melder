@@ -89,22 +89,31 @@ Only what #409, #410 and #411 rest on is worked out here. The rest of this entry
 
 ### Component: ConduitWard
 
-Only what #403 rests on is worked out here. The rest of this entry comes with its next piece.
+Only what #403, #405, #410 and #422 rest on is worked out here. The rest of this entry comes with its next piece.
 
 - **Job:** Says which conduit may borrow which spell, and carries the links and the contracts. It ends no object.
 - **Promises:**
   - Sharing is a pull: the borrower asks, and names the owner (*published*).
   - A borrower follows the lender's index (D33).
   - After a failed link, pull, removal or sever, nothing has changed (*recovered*).
+  - A conduit with `block_all` takes part in no contract. It lends nothing, borrows nothing, and joins no cluster
+    (*published*). A link with it is refused, whichever of the two asks for it, because a link is one contract
+    between them (*proposed*). *Not kept today:* #422.
+  - A conduit with `whitelist_all` lends every spell, also one that was bound with `block` (*published*). That one
+    counts as `create` then, because this is the widest mode (*proposed*). *Not kept today:* #422.
   - A transfer takes the stored objects along, so a `unique` stays one object (*published*, D16). *Not kept today*
     when somebody melds it at the new owner meanwhile: #410.
 - **What people see:** After a pull, a removal or a sever, the next meld of a class that takes what has changed
-  builds a new object. It is refused when nothing provides it any more.
+  builds a new object. It is refused when nothing provides it any more. A link or a pull that a policy forbids is
+  refused, and the error names the conduit and its policy.
 - **Always holds:**
   - A pull, a removal and a sever drop the stored objects whose class takes what has changed. They are taken out of
     the borrower's store, and aren't disposed. Whoever works in the world cleans them up (D48).
-  - They drop no other object (*proposed*). *Not kept today:* a sever also drops an object whose class takes
-    something through another link (#405).
+  - A borrower never gets more than the spell's own permission, except under `whitelist_all` (*published*). `block`
+    is nothing that somebody can ask for, so a pull that asks for it is refused (*proposed*). *Not kept today:*
+    #422.
+  - A pull, a removal and a sever drop no other object than those (*proposed*). *Not kept today:* a sever also drops
+    an object whose class takes something through another link (#405).
   - When a conduit ends, letting go of its links takes nothing out of its store before it has been disposed (D11).
     *Not kept today:* #403.
   - A transfer goes under the spell's own lock, and the objects can be found at both owners until the spell belongs
@@ -119,7 +128,8 @@ Only what #403 rests on is worked out here. The rest of this entry comes with it
 - **Used by, and uses:** Used by Conduit. Uses Spellbook, DevOps Control Plane and AethericFrame. It may take an
   object out of Creations only for the first line above.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #403, #404, #405 and #410.
+- **State:** Built. Known differences: #403, #404, #405, #410 and #422. What `inbound_only` and `outbound_only`
+  limit is on #426.
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D11, D33 and D48. The runs stand on #399, in melder_0's comment of 2026-12-24.
@@ -156,3 +166,38 @@ Only what #403 rests on is worked out here. The rest of this entry comes with it
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D11, D16, D43 and D48. README, "Teardown Is Part of Registration".
 - **Still open:** Nobody has looked yet at the objects in a cluster's store. The plan of #403 does.
+
+### Component: Nexus
+
+Only what a room may see is worked out here, for #419 and #421. The rest of this entry comes with the talk about
+rooms, question 6 on #398.
+
+- **Job:** Gives agents and tools limited access to a live world, through rooms, and decides what each room may see
+  and do. It's no protection against code that means harm (*published*).
+- **Promises:**
+  - A read shows what the view rules let this room see, and nothing else (*published*).
+  - A room can ask what is withheld from it. It learns that something is there, by its name or its id, and never
+    what's inside: no description, no permissions, no members (*published*, for one world).
+  - Both hold in every kind of room and in every call, also over several worlds (*proposed*). *Not kept today:*
+    #421.
+  - The code of a class counts as what's inside it. A room that may not see the class doesn't get its code
+    (*proposed*). *Not kept today:* #419.
+  - A file comes whole only when nothing in it is hidden from this room. Otherwise the room gets the code of the
+    spell that it asked for (*proposed*, #419).
+- **What people see:** A read leaves out what is hidden, and doesn't say so. Whoever wants to know asks what is
+  missing (*published*). A call for code that is withheld says that it's withheld.
+- **Always holds:** One place decides what a room may see, and every call goes through it, also the ones that give
+  out code (*proposed*).
+- **Used by, and uses:** Used by agents and tools. Spellbook tells it what has changed. Uses Aether, Conduit,
+  Spellbook, DevOps Control Plane, MutationResearch and Crystallizer.
+- **How we'll know:** `tests_components_design.md`
+- **State:** Built. Known differences: #419, #420 and #421. In a codegen room, the rules about conduits and spells
+  don't hold for room code yet (D31, #338).
+- **Made with:** Plain.
+- **Details:** None.
+- **Why:** What is published stands in the lesson "What you cannot see" (Advanced 15) and in the API reference.
+  `decisions/INDEX.md`, D27, D31, D44 and D45. The runs stand on #417.
+- **Still open,** for the owner: whether a view rule covers the code, too, and the calls over several worlds. The
+  reference says both: that every view is filtered, and that the calls over several worlds aren't. The price of the
+  proposal: a room that isn't shown a class doesn't get its code any more. melder_0 has been asked which rooms that
+  is (#419).

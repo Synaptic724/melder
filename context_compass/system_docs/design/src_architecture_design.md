@@ -33,7 +33,8 @@ context docs.
 - **Crystallizer** owns the profiles, the checkpoints, the crystals and the modules that Melder builds. No entry
   yet.
 - **MutationResearch** owns the research sets, the active campaign and the staged parents. No entry yet.
-- **Nexus** owns the Rifts, the rooms, the access rules, and what is published about a world. No entry yet.
+- **Nexus** owns the Rifts, the rooms, the access rules, and what is published about a world. Its entry has what a
+  room may see (#419, #421).
 
 ## Who may use what
 

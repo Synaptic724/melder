@@ -60,7 +60,7 @@ pip along. The license is Apache 2.0.
 
 1. What a change marks for a recheck, and how far a check reaches (#392, #385, #386, #387). The owner takes this up
    after the design docs.
-2. What an agent may do in a room, and what holds it back (#338, #344, #345).
+2. What an agent may see and do in a room, and what holds it back (#419, #421, #338, #344, #345).
 3. How the core and the three services on top work together, and what one agent may change for all the others in a
    process (#315, #317, #319, #321).
 4. How long something written for today's version keeps working. The roadmap proposes a promise from 0.5 on.
@@ -364,6 +364,11 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     is (#210, set aside by the owner on 2026-11-08).
 18. A bind takes names of disposal methods for an object that exists already, and drops them without a word. The
     configuration guide says that they are only looked for on a class. The README doesn't (#214).
+19. Two link policies don't do what the reference says. With `block_all`, a conduit still links and borrows. With
+    `whitelist_all`, a spell that was bound with `block` still can't be borrowed in the ordinary way (#422).
+20. A view rule hides the class of a spell, and its code comes out all the same (#419). The calls over several
+    worlds give out the description and the permissions of what is hidden (#421). The docs promise that a room
+    learns what is withheld by its name, and never what's inside.
 
 ## 6. Delivery and operation
 

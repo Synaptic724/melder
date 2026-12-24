@@ -64,6 +64,16 @@ For **"a transfer takes the stored objects along"** (D16):
    works, as it does after a bind. *Today* it goes on raising `UnresolvedInputError`, until `validate_resolution()`
    has run.
 
+For **"`block_all` takes part in no contract"** and **"`whitelist_all` lends every spell"** (*published*, not kept
+today: #422). Two roots, A and B:
+
+7. A has `block_all`. `A.link(B)` and `B.link(A)` are both refused, and each error names A and its policy. A can't
+   join a cluster. With `default`, all three work. *Today*, only lending is refused.
+8. A has `whitelist_all`, and `Vault` is bound there with `block`. B links, and pulls `Vault` with `create`. The
+   meld at B gives A's `Vault`. With `default` at A, the pull is refused. *Today* it's refused both times.
+9. B pulls a spell from A, and asks for `block`. It's refused, whatever policy A has. *Today*, B gets a blocked
+   spell that way under `whitelist_all`, and can meld it.
+
 ### Component: Creations
 
 For **"when a scope ends, every object in its stores gets its disposal methods"** (D11). The same world, and nobody
@@ -91,3 +101,16 @@ For **"disposal methods are only looked for on a class"** (*published*):
 
 10. Bind an object that exists already, name `close` at its bind, and end the root. `close` hasn't run, because the
     program ends such an object itself. That stays so, unless #214 changes it.
+
+### Component: Nexus
+
+For **"a room learns what is withheld, and never what's inside"** (*published* for one world, *proposed* for every
+call). `Store` and `Vault` stand in one file. The room may see `Store` with its class, and `Vault` is hidden:
+
+1. Ask for what the room may see. `Store` is there, `Vault` isn't, and nothing says that something is missing.
+2. Ask what is missing. `Vault` is named by its id, and nothing else about it comes out.
+3. The same two calls over two worlds that have both. The answers are those for one world. *Today*, the permissions
+   and the description of `Vault` come out.
+4. Ask for the code of `Store`. It comes, and nothing of `Vault` with it. *Today*, the whole file comes.
+5. The room may see `Store`, and not its class. Ask for the code of `Store`. The answer says that it's withheld.
+   *Today*, the code comes. The same in all three kinds of room, and through every command that gives out code.
