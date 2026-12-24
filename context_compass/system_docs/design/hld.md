@@ -96,7 +96,8 @@ something that the running program does and describes (*published*).
 - **Agent,** and the harness that drives it. Works in a room on a live world: reads the graph, runs code, adds
   versions, switches between them, and repairs what is broken. Needs names that it can find, errors that say what to
   do next, and a world that goes on while it works (D2, D13).
-- **Operator.** Looks at a running system through a room that can change nothing.
+- **Operator.** Looks at a running system through a static room. It changes nothing in the structure. *Open:*
+  whether it may use live objects (#428).
 - **Platform builder,** such as MelderOps. Runs agents on top of Melder. Needs the record, the rebuild, and an
   interface that doesn't shift underneath (roadmap, #315).
 
@@ -370,7 +371,8 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     `whitelist_all`, a spell that was bound with `block` still can't be borrowed in the ordinary way (#422).
 20. The rules of a room don't hold everywhere (#428). What a rule hides still comes out in some places: the code of
     a class (#419), and descriptions and permissions in the calls over several worlds (#421). Three rules hide
-    nothing (#425). And a change of the rules that names no set takes no effect once a room has been opened (#423).
+    nothing (#425). A change of the rules that names no set takes no effect once a room has been opened (#423). And
+    a static room can call the methods of live objects, although the README says that it can change nothing (#428).
     The docs promise that a room learns what is withheld by its name, and never what's inside.
 
 ## 6. Delivery and operation

@@ -224,5 +224,9 @@ about rooms, question 6 on #398.
 - **Details:** None.
 - **Why:** What is published stands in the lesson "What you cannot see" (Advanced 15) and in the API reference.
   `decisions/INDEX.md`, D27, D31, D44, D45, D50 and D51. The runs stand on #417, #419, #423 and #425.
-- **Still open:** how the policies of a codegen room hold for the code that runs in it (#338). The owner designs
-  that with the architect (D31).
+- **Still open:**
+  - For the owner: a static room changes nothing in the structure. But it hands out live objects, and calls their
+    methods. The README says that it can change nothing. *Proposed:* the README says what holds, and one policy
+    closes live objects for a room (#428, point 5).
+  - How the policies of a codegen room hold for the code that runs in it (#338). The owner designs that with the
+    architect (D31).

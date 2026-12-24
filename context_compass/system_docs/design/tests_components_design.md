@@ -141,3 +141,5 @@ reaches only the worlds that it's linked to"** (*published*). The answers of *to
     path of its file. *Today*, both are always there.
 14. Deny one attribute of `Store` for commands. No command reads or sets it, and the other attributes still work.
     *Today*, the rule does nothing.
+15. Close live objects for a static room, with one policy. No call hands one out, neither by id nor by name, and
+    there is nothing whose methods it could call. *Today*, no policy does that.
