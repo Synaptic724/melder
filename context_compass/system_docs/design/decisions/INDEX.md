@@ -201,7 +201,8 @@ The caller tries again. Turned down: waiting for the bind.
 
 2026-12-21, #209. For Spellbook, DevOps Control Plane.
 
-*Not built yet* in full: #386 and #387.
+On 2026-11-07 (#221), the owner had said that what a consumer meets after a cleanup is no defect, and the agent's
+matter. This goes further: Melder has to say what is affected. *Not built yet* in full: #386 and #387.
 
 ### D21. The end of a root waits for one second at most
 

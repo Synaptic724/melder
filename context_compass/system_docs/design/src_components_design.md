@@ -114,8 +114,8 @@ Only what #403 rests on is worked out here. The rest of this entry comes with it
     child conduit can wait for each other forever (*proposed*, #410).
   - A transfer marks every spell that it affects, at both owners, and the next meld of each reads the mark
     (*proposed*, D20, D35). *Not kept today:* nobody is marked at the new owner. A class that waits there for the
-    spell goes on waiting, until somebody checks the whole Book (#399). The mark that a transfer leaves on a conduit
-    isn't needed, because nothing reads it.
+    spell goes on waiting, until somebody checks the whole Book (#210, set aside by the owner on 2026-11-08). The
+    mark that a transfer leaves on a conduit isn't needed, because nothing reads it.
 - **Used by, and uses:** Used by Conduit. Uses Spellbook, DevOps Control Plane and AethericFrame. It may take an
   object out of Creations only for the first line above.
 - **How we'll know:** `tests_components_design.md`
