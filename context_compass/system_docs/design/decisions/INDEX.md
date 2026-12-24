@@ -77,8 +77,10 @@ conduit.
 
 2026-10-18, epic `spell_identity_is_the_code`. For Binding Pipeline.
 
-How it is bound isn't part of the id, and has a hash of its own. The same object registers once, and a second bind
-is refused.
+An object that exists already is identified by the code of its class and by its data. Values in the body of a class
+count, and so does the name of a local variable. A package that is installed counts with its version. How something
+is bound isn't part of the id, and has a hash of its own. The same object registers once, and a second bind is
+refused.
 
 ### D7. One registry owns the ids
 

@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-24T14:27:05Z |
-| line_count | 58 |
+| generated_at | 2026-12-24T14:28:11Z |
+| line_count | 76 |
 | line_ending | lf |
-| content_sha256 | `212dbcf6f76feccb848143581594d5c7ab319511f329846f42972de0d59c86aa` |
-| sections | 4 |
+| content_sha256 | `b441d2a26e8a86f1fe000158b96815c495e831650b1c82f74b6a55a03b6d6c34` |
+| sections | 5 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -27,7 +27,8 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 9-58 | 2 | C3 Components Catalog |
+| 9-76 | 2 | C3 Components Catalog |
 | 11-14 | 3 | C3 Components Catalog > Component: SpellCompiler |
-| 15-36 | 3 | C3 Components Catalog > Component: ConduitWard |
-| 37-58 | 3 | C3 Components Catalog > Component: Creations |
+| 15-32 | 3 | C3 Components Catalog > Component: Binding Pipeline |
+| 33-54 | 3 | C3 Components Catalog > Component: ConduitWard |
+| 55-76 | 3 | C3 Components Catalog > Component: Creations |

@@ -12,6 +12,24 @@ The promises stand in `src_components_design.md`. Which test does it is the deve
 
 The seven cases for #390 stand in `constructor_parameters.md`, at the end.
 
+### Component: Binding Pipeline
+
+For **"the same data gives the same id, and different data gives a different one"** (D6):
+
+1. Two objects of one class, each at the head of a chain of 1,000 objects, that differ only in the last one. They
+   get two ids, and both can be bound. *Today* the second bind is refused, from about 250 on.
+2. The same object is asked for at the top of the program, and from 500 calls deep. The id is the same. *Today* it
+   isn't, from about 150 objects on.
+3. Two objects that know each other, `a` and `b`. The id of `a` is the same, however often it's asked for, and
+   whether or not `b` was read before.
+
+For **"time by the number of things"** (*proposed*):
+
+4. The chain from #409, in which each node knows the next one twice, with 18 and with 36 nodes. The second takes
+   about twice as long. *Today* each further node doubles the time.
+5. Nine, and then 18 objects that all know each other. The number of things that are read grows with the references,
+   and not without a bound.
+
 ### Component: ConduitWard
 
 For **"a pull, a removal and a sever drop the objects that they concern, and don't dispose them"** (D48). A world

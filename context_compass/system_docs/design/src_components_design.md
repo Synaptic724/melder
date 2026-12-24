@@ -52,6 +52,35 @@ said yet that it was meant.
   - With #390 repaired, a subclass can no longer redirect what its base asks for by giving that name to something
     else. That works today when the annotations are text. It has to stand in the release note.
 
+### Component: Binding Pipeline
+
+Only what #409, #410 and #411 rest on is worked out here. The rest of this entry comes with its next piece.
+
+- **Job:** Makes a spell out of a class, a function or an object that exists already. It decides the spell's
+  identity and address, and holds which version of an index is active.
+- **Promises:**
+  - A spell's id is the code of what is bound. For an object that exists already, it's the code of its class and its
+    data at the moment of the bind (D6, *published*).
+  - The same code and the same data give the same id, whoever asks, from however deep in the program, and in every
+    process. Different data gives a different id. *Not kept today:* #411.
+  - The same object registers once (D6).
+  - Working an id out takes time by the number of things that hang on the object, and not by the number of ways to
+    reach them (*proposed*). *Not kept today:* #409.
+- **What people see:** A second bind of the same thing is refused, and the error names what is bound already.
+- **Always holds:**
+  - Every version of an index is bound the way its first one was (D10).
+  - Only a parked version can be moved to another index (*recovered*). No meld builds a parked version, so a move
+    needs no pause (#410).
+- **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses SpellCompiler, which reads
+  what a constructor asks for.
+- **How we'll know:** `tests_components_design.md`
+- **State:** Built. Known differences: #409 and #411.
+- **Made with:** Plain.
+- **Details:** None.
+- **Why:** `decisions/INDEX.md`, D6, D7 and D10. The runs stand on #409 and #410.
+- **Still open:** the data of a living object changes after its bind. Is it still the same object for
+  `check_if_bound`, `ensure_bound` and a second bind? melder_0 has been asked on #409.
+
 ### Component: ConduitWard
 
 Only what #403 rests on is worked out here. The rest of this entry comes with its next piece.

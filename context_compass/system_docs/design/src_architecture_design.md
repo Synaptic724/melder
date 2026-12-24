@@ -18,8 +18,8 @@ context docs.
   and the clusters. It leaves order among changes to the Transaction Admission Plane. No entry yet.
 - **Spellbook** owns the spells of one Book, active, parked and borrowed, and its open bind windows. No entry yet.
   The first one is needed for #402.
-- **Binding Pipeline** owns the identity of a spell, how it's bound, and which version of an index is active. No
-  entry yet.
+- **Binding Pipeline** owns the identity of a spell, how it's bound, and which version of an index is active. Its
+  entry has what #409, #410 and #411 need.
 - **SpellCompiler** owns what each step of its work found out about a spell, and the result of the check. It has a
   draft of its entry.
 - **Conduit** owns its child scopes, their pools, its spell spaces and its hooks. No entry yet.

@@ -356,6 +356,8 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     raises (#408). The README promises "only the spell of that class".
 14. When a `unique` is transferred while somebody melds it at the new owner, a second object can appear, and nobody
     ever closes it (#410). The docs promise that it stays one.
+15. Binding an object that exists already can take a time that doubles with each shared reference (#409). And when
+    its data is nested too deep, from about 150 objects on, the data doesn't count for its id (#411).
 
 ## 6. Delivery and operation
 
