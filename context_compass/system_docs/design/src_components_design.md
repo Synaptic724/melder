@@ -71,7 +71,8 @@ Only what #409, #410 and #411 rest on is worked out here. The rest of this entry
 - **Always holds:**
   - Every version of an index is bound the way its first one was (D10).
   - Only a parked version can be moved to another index (*recovered*). No meld builds a parked version, so a move
-    needs no pause (#410).
+    needs no pause (*proposed*, #410). On 2026-07-12, a pause was planned for moves and transfers, too, so that they
+    work like a notch. It was never switched on.
 - **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses SpellCompiler, which reads
   what a constructor asks for.
 - **How we'll know:** `tests_components_design.md`
@@ -120,7 +121,9 @@ Only what #403, #405, #410 and #422 rest on is worked out here. The rest of this
   - A transfer marks every spell that it affects, at both owners, and the next meld of each reads the mark
     (*proposed*, D20, D35). *Not kept today:* nobody is marked at the new owner. A class that waits there for the
     spell goes on waiting, until somebody checks the whole Book (#210, set aside by the owner on 2026-11-08). The
-    mark that a transfer leaves on a conduit isn't needed, because nothing reads it.
+    mark that a transfer leaves on a conduit is left over from June 2026. On 2026-06-30, the owner had the mark put
+    on the spell instead, for a notch and a cleanup. The transfer kept the old one, and nothing reads it
+    (*proposed:* it goes, once this entry is agreed).
 - **Used by, and uses:** Used by Conduit. Uses Spellbook, DevOps Control Plane and AethericFrame. It may take an
   object out of Creations only for the first line above.
 - **How we'll know:** `tests_components_design.md`

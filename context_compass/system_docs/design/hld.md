@@ -427,8 +427,9 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 **Next:**
 
 1. The owner answers the open questions, one at a time, and says which of the recovered lines were meant.
-2. The design docs are begun: the overview of the parts, and the entry for SpellCompiler with the table of a
-   constructor's parameters. Next come the entries that #402 and #403 wait for.
+2. Every object of the runtime gets a canvas first: a short sheet about it as it is today, and why (#430). Its
+   design document comes after that, and is agreed with the owner. Only then does the object change. That is the
+   owner's rule of 2026-12-24. What stands in the design docs so far is a draft for these talks.
 
 **Revision history:**
 
