@@ -6804,7 +6804,9 @@ Failure Modes:
   probe reports it not live.
 - RuntimeError("<spell> must be built from a spellspace.") when a spellspace-request spell (a
   `unique_per_spell_space` lineage) reaches the conduit door: `ConduitMeld.meld`, `meld_existing_spell` and
-  `describe_live_creation_status` refuse it before any lookup of stored objects.
+  `describe_live_creation_status` refuse it before any lookup of stored objects. The refusal reads a flag that only a
+  spell which nothing else is built on gets; on any other such spell the meld ends with an internal AttributeError
+  (run, GitHub #412).
   EVIDENCE: `src/melder/aether/conduit/meld/conduit_meld.py:ConduitMeld.meld`,
   `ConduitMeld.meld_existing_spell` and `ConduitMeld.describe_live_creation_status`.
 - MeldExecutionError for invalid spell state or dirty root gating.
@@ -15538,7 +15540,8 @@ payloads are byte-compatible supersets (the "admission" key is additive).
   rewrites frame identity COPY-ON-WRITE in the detached window only (frame twin re-key + journal frame rows +
   book/cluster frame_name edges; multi-frame windows refuse - formations are single-frame slices); _preflight_host
   reads the frame REGISTRY (never _ensure_frame - a probe must not birth the frame it checks): frame_missing=info,
-  posture_conflict=warning, conduit/cluster name collisions=blockers via the PUBLIC cloud probes has_conduit_name /
+  posture_conflict=warning (never raised: it reads `system_state`, the frame record names it `system_state_name`;
+  run, GitHub #412), conduit/cluster name collisions=blockers via the PUBLIC cloud probes has_conduit_name /
   has_cluster_name; execute_plan refuses host blockers PRE-ENGINE or downgrades them to "skipped_existing" under the
   skip flag; the admission view carries the additive "host" key.
 - Engine skip lanes (skip_existing): taken conduit name -> conjure

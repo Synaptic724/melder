@@ -75,7 +75,7 @@
     "owns the cluster's team store (_team_store, 0.2.8237): binds every member root's ClusterCreations facade to it with the elected leader's id at election and on join, unbinds at unelect and a leader's exit, keeps its instances across leader changes, and disposes it once in cleanup, raising the failures as an ExceptionGroup",
     "runs every leave as one ordered exit (release_member, 0.2.8236): unelect first when the leaver leads, unshare both directions while its share record exists, then remove the membership",
     "drop_member is the exit without transactions, for a root torn down with its frame or whose exit failed: it unelects a leaving leader, removes the membership and share record and unbinds the facade, and removes no contract from any peer",
-    "join, leave, elect and unelect each run in their own change-control transaction; other share and unshare calls open one cluster_link transaction per pair",
+    "join, leave, elect and unelect each run in their own change-control transaction; other share and unshare calls open one cluster_link transaction for each shared spell of a pair",
     "a share or unshare that fails for one spell or peer is swallowed and the pass goes on",
     "cleanup, and so ConduitCloud.delete_cluster, removes no contract between former members",
     "emits a ClusterCrystal on membership, share and leader changes, and records its removal, when the Crystallizer is activated"

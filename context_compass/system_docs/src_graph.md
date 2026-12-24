@@ -653,7 +653,7 @@ descriptors and reassemble.
   - hosts ReleaseManagedSpell, the class-keyed registry of managed pools: builds it last at boot (ReleaseManagedSpell(aether=self), after Nexus) and cleans it right after the frames, whose root stores unregister their pools as they are torn down (0.2.8244)
   - drops a torn-down root's whole spell-registry entry through _remove_spells_from_aether(conduit_id, aetheric_frame_name), which takes no index set and forwards AethericFrame.unregister_conduit_spells; one index leaves through _remove_single_spell_index
   - is a process singleton; cleanup() resets the class, so the next Aether() builds a new root
-  - creates frames directly when the LoadGate admits the calling thread and it holds no mediator session, else inside a FRAME_CREATE transaction on the root AethericMediator; _ensure_frame returns an existing frame, _create_frame raises ValueError for one
+  - creates a frame directly only on a thread of a running load that holds no mediator session (with no load running the gate admits nobody), else inside a FRAME_CREATE transaction on the root AethericMediator; _ensure_frame returns an existing frame, _create_frame raises ValueError for one
   - holds load authority over frame transactions: acquire_load_authority takes the LoadGate and waits until no frame's change-control mediator reports an active session (RuntimeError after drain_timeout); release_load_authority returns it, enroll/withdraw_load_worker forward to the gate
   - activate() validates the configuration and applies its logger settings to AetherUtilitySystem
   - detaches a frame that cleaned itself (_detach_cleaned_frame) and tells Nexus through check_for_aetheric_frame
@@ -4894,7 +4894,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - owns the cluster's team store (_team_store, 0.2.8237): binds every member root's ClusterCreations facade to it with the elected leader's id at election and on join, unbinds at unelect and a leader's exit, keeps its instances across leader changes, and disposes it once in cleanup, raising the failures as an ExceptionGroup
   - runs every leave as one ordered exit (release_member, 0.2.8236): unelect first when the leaver leads, unshare both directions while its share record exists, then remove the membership
   - drop_member is the exit without transactions, for a root torn down with its frame or whose exit failed: it unelects a leaving leader, removes the membership and share record and unbinds the facade, and removes no contract from any peer
-  - join, leave, elect and unelect each run in their own change-control transaction; other share and unshare calls open one cluster_link transaction per pair
+  - join, leave, elect and unelect each run in their own change-control transaction; other share and unshare calls open one cluster_link transaction for each shared spell of a pair
   - a share or unshare that fails for one spell or peer is swallowed and the pass goes on
   - cleanup, and so ConduitCloud.delete_cluster, removes no contract between former members
   - emits a ClusterCrystal on membership, share and leader changes, and records its removal, when the Crystallizer is activated
@@ -5058,7 +5058,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - cleanup severs every link, permanently cleans the lesser conduits and calls cleanup() on the SafeLogger it shares with its conduit
   - with link_dependencies, preflights binding-key collisions over the dependency closure, contracts each dependency another conduit owns (linking to that owner first) and removes the root's sources when that fails
   - index links (_add_index_to_contract) contract the current and later members of a SpellIndex; a member of an index link is neither re-granted at another permission nor released on its own
-  - a release that empties a contract severs the link (_remove_spell_from_contract, _remove_root_from_contracts)
+  - a release that empties a contract severs the link (_remove_spell_from_contract, _remove_root_from_contracts); releasing a root spell from every contract also severs links whose contracts were already empty
   - transfers spell ownership through a TransferOfOwnership (dynamic mode only)
 - owns_state: `_lock`, `_contracts`, `_initiated_index`, `_received_index`, `_lesser_conduits`, `_parent_conduit`, `_root_conduit`, `_policy`, `_devops_identity`
 - phases: `init`, `runtime`, `cleanup`
@@ -18447,7 +18447,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - execute_plan runs the engine with refuse_on_blockers=True always
   - adjudicates conduit/frame scopes: frame_posture and mutation_research_composition warnings become expected_for_scope in the additive admission view
   - retargets a formation to target_frame_name: renames the one frame twin (more than one refuses), rewrites frame_name on book, cluster and spell custody payloads and re-keys frame-scoped custody keys
-  - before the engine, checks a conduit or frame scope against the live host: a taken conduit or cluster name refuses the load unless skip_existing (the rows become skipped_existing); a different live frame posture is a warning
+  - before the engine, checks a conduit or frame scope against the live host: a taken conduit or cluster name refuses the load unless skip_existing (the rows become skipped_existing); a different live frame posture is meant to be a warning that never comes: the check reads system_state and the frame record names it system_state_name
 - phases: `runtime`
 - public methods: `cleanup`, `execute_plan`, `plan_checkpoint_load`, `plan_formation_load`
 
@@ -27683,7 +27683,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - raised by SpellSpace when a space released to its pool is asked to meld or purge
   - raised by SpellSpaceThreadState.pop_expected when the space being exited is not the top of the thread's stack
-  - a spell that needs a SpellSpace and is melded through a conduit is refused with a plain RuntimeError, not this class
+  - a spell that needs a SpellSpace and is melded through a conduit is refused with a plain RuntimeError, not this class, while nothing else in the Book is built on it; otherwise the meld fails with an internal AttributeError
 - phases: `runtime`
 
 <!-- END FILE: src/melder/utilities/custom_exceptions/spell_space_scope_error.py -->

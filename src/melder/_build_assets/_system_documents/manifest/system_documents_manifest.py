@@ -20,7 +20,7 @@ Regenerate with:
 
 MANIFEST_VERSION = "2.0.0"
 BUILT_FOR_VERSION = "0.2.8346"
-SOURCE_SHA256 = "933c2bceef8fec0613630965fb25ee1cda88c3a8b46c895798238feacc12ae0f"
+SOURCE_SHA256 = "24891350dca82ea01c188f87e5625b3864f3e5f4fb47568561e48aad8dac0caf"
 DOCUMENT_COUNT = 4
 
 READ_ORDER = (
@@ -52,8 +52,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_components.md',
         'payload_module': 'src_components_payload',
-        'line_count': 16235,
-        'content_sha256': '02d83e3896abe3c927f0b1b5cbbb2f39b534befbdf7e5966c8b5048896ee9748',
+        'line_count': 16238,
+        'content_sha256': '465d309f7db8c23c99e4ea784f724f154ef04d812eaee11ec0f6868361c8d36e',
     },
     '__graph_network__': {
         'name': '__graph_network__',
@@ -65,7 +65,7 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 29360,
-        'content_sha256': '4df1b6a6765f10c5fbdd4e82da2d3e227a5fee24ccef49e8fe4c57d76b52577f',
+        'content_sha256': '63cc93d36ce2c6712062be3be02311098b5d3fc39139c1aab1de847def037f08',
     },
     '__graph_details__': {
         'name': '__graph_details__',
@@ -77,6 +77,6 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 29360,
-        'content_sha256': '4df1b6a6765f10c5fbdd4e82da2d3e227a5fee24ccef49e8fe4c57d76b52577f',
+        'content_sha256': '63cc93d36ce2c6712062be3be02311098b5d3fc39139c1aab1de847def037f08',
     },
 }

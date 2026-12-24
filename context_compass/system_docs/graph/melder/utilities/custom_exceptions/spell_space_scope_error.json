@@ -42,7 +42,7 @@
    "responsibilities": [
     "raised by SpellSpace when a space released to its pool is asked to meld or purge",
     "raised by SpellSpaceThreadState.pop_expected when the space being exited is not the top of the thread's stack",
-    "a spell that needs a SpellSpace and is melded through a conduit is refused with a plain RuntimeError, not this class"
+    "a spell that needs a SpellSpace and is melded through a conduit is refused with a plain RuntimeError, not this class, while nothing else in the Book is built on it; otherwise the meld fails with an internal AttributeError"
    ],
    "phases": [
     "runtime"

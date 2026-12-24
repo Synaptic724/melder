@@ -92,7 +92,7 @@
     "hosts ReleaseManagedSpell, the class-keyed registry of managed pools: builds it last at boot (ReleaseManagedSpell(aether=self), after Nexus) and cleans it right after the frames, whose root stores unregister their pools as they are torn down (0.2.8244)",
     "drops a torn-down root's whole spell-registry entry through _remove_spells_from_aether(conduit_id, aetheric_frame_name), which takes no index set and forwards AethericFrame.unregister_conduit_spells; one index leaves through _remove_single_spell_index",
     "is a process singleton; cleanup() resets the class, so the next Aether() builds a new root",
-    "creates frames directly when the LoadGate admits the calling thread and it holds no mediator session, else inside a FRAME_CREATE transaction on the root AethericMediator; _ensure_frame returns an existing frame, _create_frame raises ValueError for one",
+    "creates a frame directly only on a thread of a running load that holds no mediator session (with no load running the gate admits nobody), else inside a FRAME_CREATE transaction on the root AethericMediator; _ensure_frame returns an existing frame, _create_frame raises ValueError for one",
     "holds load authority over frame transactions: acquire_load_authority takes the LoadGate and waits until no frame's change-control mediator reports an active session (RuntimeError after drain_timeout); release_load_authority returns it, enroll/withdraw_load_worker forward to the gate",
     "activate() validates the configuration and applies its logger settings to AetherUtilitySystem",
     "detaches a frame that cleaned itself (_detach_cleaned_frame) and tells Nexus through check_for_aetheric_frame"

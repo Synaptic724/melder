@@ -51,7 +51,7 @@
     "execute_plan runs the engine with refuse_on_blockers=True always",
     "adjudicates conduit/frame scopes: frame_posture and mutation_research_composition warnings become expected_for_scope in the additive admission view",
     "retargets a formation to target_frame_name: renames the one frame twin (more than one refuses), rewrites frame_name on book, cluster and spell custody payloads and re-keys frame-scoped custody keys",
-    "before the engine, checks a conduit or frame scope against the live host: a taken conduit or cluster name refuses the load unless skip_existing (the rows become skipped_existing); a different live frame posture is a warning"
+    "before the engine, checks a conduit or frame scope against the live host: a taken conduit or cluster name refuses the load unless skip_existing (the rows become skipped_existing); a different live frame posture is meant to be a warning that never comes: the check reads system_state and the frame record names it system_state_name"
    ],
    "phases": [
     "runtime"

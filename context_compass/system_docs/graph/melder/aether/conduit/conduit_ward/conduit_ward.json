@@ -63,7 +63,7 @@
     "cleanup severs every link, permanently cleans the lesser conduits and calls cleanup() on the SafeLogger it shares with its conduit",
     "with link_dependencies, preflights binding-key collisions over the dependency closure, contracts each dependency another conduit owns (linking to that owner first) and removes the root's sources when that fails",
     "index links (_add_index_to_contract) contract the current and later members of a SpellIndex; a member of an index link is neither re-granted at another permission nor released on its own",
-    "a release that empties a contract severs the link (_remove_spell_from_contract, _remove_root_from_contracts)",
+    "a release that empties a contract severs the link (_remove_spell_from_contract, _remove_root_from_contracts); releasing a root spell from every contract also severs links whose contracts were already empty",
     "transfers spell ownership through a TransferOfOwnership (dynamic mode only)"
    ],
    "owns_state": [
