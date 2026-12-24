@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-24T17:20:32Z |
-| line_count | 145 |
+| generated_at | 2026-12-24T17:23:18Z |
+| line_count | 147 |
 | line_ending | lf |
-| content_sha256 | `99195e77ebca1af5efbf4e3698ddcca3a9f12fbe7d65421d9440f4292e1194b0` |
+| content_sha256 | `0f2301542becc088f05ba15d1e689549f5253ea9593df06d32707f2af7337b2e` |
 | sections | 6 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,9 +27,9 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 9-145 | 2 | C3 Components Catalog |
+| 9-147 | 2 | C3 Components Catalog |
 | 11-14 | 3 | C3 Components Catalog > Component: SpellCompiler |
 | 15-38 | 3 | C3 Components Catalog > Component: Binding Pipeline |
 | 39-78 | 3 | C3 Components Catalog > Component: ConduitWard |
 | 79-106 | 3 | C3 Components Catalog > Component: Creations |
-| 107-145 | 3 | C3 Components Catalog > Component: Nexus |
+| 107-147 | 3 | C3 Components Catalog > Component: Nexus |

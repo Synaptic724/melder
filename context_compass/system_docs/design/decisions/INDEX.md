@@ -358,6 +358,17 @@ A new release makes its plans anew.
 Through the policies of a room, the user defines how tools work with it. That is what a room is for. Melder's job is
 to make that convenient and easy.
 
+### D52. The kind of room says how much an agent may change
+
+2026-12-24, #428. For Nexus.
+
+- **A static room** is for agents that should change less. It uses the objects that exist already, and creates none.
+  It can still change what is inside them.
+- **A capability room** has what a static one has, and more. It runs no code.
+- **A codegen room** is the most open one, and runs code.
+
+Turned down: a static room that only looks.
+
 ### D31. The docs say what a codegen profile really limits
 
 2026-11-21, #337. For Nexus.

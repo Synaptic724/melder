@@ -143,3 +143,5 @@ reaches only the worlds that it's linked to"** (*published*). The answers of *to
     *Today*, the rule does nothing.
 15. Close live objects for a static room, with one policy. No call hands one out, neither by id nor by name, and
     there is nothing whose methods it could call. *Today*, no policy does that.
+16. In a static room, call a method of an object that exists already. It works (D52). No command of that room
+    creates an object or a link. As today.

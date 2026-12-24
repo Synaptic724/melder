@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Draft 6, 2026-12-24. Nobody has agreed to it yet.** It is worked back from what is there: the README, the docs,
+**Draft 7, 2026-12-24. Nobody has agreed to it yet.** It is worked back from what is there: the README, the docs,
 the published design in `architecture_and_design/`, the release notes, and the owner's dated decisions on the
 tickets. It describes Melder at source 0.2.8346.
 
@@ -69,7 +69,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 6. Not agreed |
+| Status | Draft 7. Not agreed |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -96,8 +96,8 @@ something that the running program does and describes (*published*).
 - **Agent,** and the harness that drives it. Works in a room on a live world: reads the graph, runs code, adds
   versions, switches between them, and repairs what is broken. Needs names that it can find, errors that say what to
   do next, and a world that goes on while it works (D2, D13).
-- **Operator.** Looks at a running system through a static room. It changes nothing in the structure. *Open:*
-  whether it may use live objects (#428).
+- **Operator.** Works on a running system through a static room. That room creates nothing and links nothing, and
+  can use the objects that are there (D52).
 - **Platform builder,** such as MelderOps. Runs agents on top of Melder. Needs the record, the rebuild, and an
   interface that doesn't shift underneath (roadmap, #315).
 
@@ -140,7 +140,7 @@ In the order in which one wins over the next. The order is *proposed*.
 5. **The simple way stays simple.** A first program needs three calls, and never meets the layers above
    (*published*).
 6. **A big part can be replaced behind its border.** The roadmap moves the inside of Melder to Mojo, one part after
-   the other, while its interface stays. *Not kept today* in four places ("Where the borders leak", section 3).
+   the other, while its interface stays. *Not kept today* in ten places ("Where the borders leak", section 3).
 7. **Little to install.** Melder needs Python 3.14 or newer, and nothing else (D49). *Not kept today:* it still
    requires pip.
 
@@ -227,16 +227,22 @@ melder_design_eng's answer on #398.
 
 ### Where the borders leak
 
-The design engineer searched the source for one part that writes another's private data. There are four such places:
+The design engineer compared this with the source on 2026-12-24 (#398). Ten places write another part's private
+data. The first search had found four of them.
 
 1. ConduitWard writes the maps of two Spellbooks, and the spell's owner, when a spell is transferred.
 2. Conduit writes ConduitWard's data when a scope is created or goes back to its pool, and when an upgrade fails.
 3. Spellbook writes Meld's lookup fields when it wires a conduit.
 4. SpellCompiler writes the finished plan into the creation context, which belongs to Meld.
+5. Conduit writes Meld's lookup fields, too.
+6. Spellbook writes fields of a Conduit, and the link policy in ConduitWard, when it wires the two.
+7. Spellbook writes marks on its spells, such as the one for active, which belong to the Binding Pipeline.
+8. Meld writes marks on a spell, and so does a transfer in ConduitWard.
+9. Aether writes the configuration of a world.
+10. Nexus writes into a Spellbook.
 
-Some parts also use each other in a circle: Spellbook, SpellCompiler and DevOps Control Plane do, and so do
-Crystallizer, MutationResearch and Nexus. This matters for the roadmap. Its first Mojo step, in 1.2, takes the
-compiler and the resolution out, and both the third and the fourth place lie on that border.
+And every part except the Aetheric Mediator is in one circle of uses. This matters for the roadmap. Its first Mojo
+step, in 1.2, takes the compiler and the resolution out, and places 3, 4, 5 and 8 lie on that border.
 
 ## 4. Alternatives and decisions
 
@@ -322,13 +328,19 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
 **Where each fact lives.**
 
 - What is registered, and under which address: Spellbook and Binding Pipeline, for as long as the Book lives.
-- Which version is active: the index of the spell, in the Binding Pipeline.
-- Whether a spell may run: DevOps Control Plane.
-- The live objects: Creations, until their scope ends.
+  AethericFrame knows which addresses of its world are taken, and the registry of spell ids knows which Book owns an
+  id.
+- Which version is active: the index of the spell, in the Binding Pipeline. The Book's map and the mark on each
+  version are copies.
+- Whether a spell may run: the verdict is in the DevOps Control Plane. A meld also reads marks on the spell and on
+  the Book.
+- The live objects: Creations, until their scope ends. A `many` without a disposal method isn't kept anywhere. An
+  object that exists already is held by its spell, too.
 - What is broken, and who changed what: DevOps Control Plane. It is gone with the world.
 - The history of versions: MutationResearch, while it is active, and only for what was bound once the world was
   dynamic. A number in its journal is no identity, because it can be given again after a load (#400).
-- The recorded structure: Crystallizer. It is in memory until somebody flushes a checkpoint.
+- The recorded structure: Crystallizer. It is in memory until somebody flushes a checkpoint, or until an automatic
+  one is written, when `auto_flush_checkpoints` is on.
 
 **What doesn't match yet.** These are known, and none of them gets repaired without the owner's word:
 
@@ -340,7 +352,7 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
    change back".
 5. `architecture_and_design/` says that nothing uses the Aetheric Mediator. Today, creating a world and loading a
    record both do. Five more mistakes in the drawings stand on #275.
-6. The four places in "Where the borders leak".
+6. The ten places in "Where the borders leak", and the one circle of uses.
 7. Three calls go past the line that D4 draws, and the first two do so in a dynamic world as well.
    `Spellbook.cleanup()` takes the bindings from under a root that goes on, and its next meld fails with an internal
    error. Three public methods of `SpellIndex` change the index and nothing else, so two records contradict each
@@ -372,8 +384,9 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
 20. The rules of a room don't hold everywhere (#428). What a rule hides still comes out in some places: the code of
     a class (#419), and descriptions and permissions in the calls over several worlds (#421). Three rules hide
     nothing (#425). A change of the rules that names no set takes no effect once a room has been opened (#423). And
-    a static room can call the methods of live objects, although the README says that it can change nothing (#428).
-    The docs promise that a room learns what is withheld by its name, and never what's inside.
+    the README says that a static room can change nothing. It creates and links nothing, but it can use live
+    objects, and that is meant (D52, #428). The docs promise that a room learns what is withheld by its name, and
+    never what's inside.
 
 ## 6. Delivery and operation
 
@@ -428,3 +441,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 - 2026-12-24, draft 5, melder_architect: the design docs are begun. One rule for telling the others about a change
   is proposed, after melder_0's answers A and B.
 - 2026-12-24, draft 6, melder_architect: the owner decided that Melder requires no other package (D49).
+- 2026-12-24, draft 7, melder_architect: corrected after the first comparison with the code (#398): ten places that
+  write another part's data, and one circle of uses. New are the decisions about rooms, D50 to D52.
