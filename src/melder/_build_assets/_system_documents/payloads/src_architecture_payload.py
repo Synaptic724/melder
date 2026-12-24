@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7337
-CONTENT_SHA256 = '768798f2dfa048fc76eea51261d20a25b28613d8a69242a154ac989ad73f56fe'
+LINE_COUNT = 7339
+CONTENT_SHA256 = '4c8b0d2918c2c5b53df93a9ecc356c644fd3cede33feda7422110779a193eca7'
 
 TEXT = """# Src Architecture (C4)
 
@@ -720,7 +720,9 @@ Melder runtime flow is layered:
    the Melder-owned object world.
 6) Tooling/introspection layers centered on `SpellExaminer` build reflective
    profile views over live runtime truth.
-7) Package-root hardcopy document and helper exports expose agent-facing
+7) Two process-wide records stand beside the runtime, both hosted by `Aether`: `Crystallizer` keeps the world's
+   structure as data and rebuilds it, and `MutationResearch` keeps the history of its versions.
+8) Package-root hardcopy document and helper exports expose agent-facing
    `StaticSystemDocument` objects plus root configuration/protocol tooling
    without entering the runtime graph itself.
 

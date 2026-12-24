@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-24T11:53:02Z |
-| line_count | 7337 |
+| generated_at | 2026-12-24T11:53:03Z |
+| line_count | 7339 |
 | line_ending | lf |
-| content_sha256 | `768798f2dfa048fc76eea51261d20a25b28613d8a69242a154ac989ad73f56fe` |
+| content_sha256 | `4c8b0d2918c2c5b53df93a9ecc356c644fd3cede33feda7422110779a193eca7` |
 | sections | 66 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -39,57 +39,57 @@ which you did.
 | 287-303 | 2 | System Context (C4) |
 | 304-456 | 2 | Glossary and Core Terms |
 | 457-689 | 2 | System Boundary and External Interfaces |
-| 690-758 | 2 | Architecture Summary (C4) |
-| 759-797 | 2 | Entrypoints and Runtime Guardrails |
-| 798-891 | 2 | Boot and Configuration Sequence |
-| 892-1731 | 2 | Data Flows and Sequences |
-| 893-899 | 3 | Data Flows and Sequences > Sequence: Import to Ready |
-| 900-911 | 3 | Data Flows and Sequences > Sequence: Spellbook Initialization |
-| 912-984 | 3 | Data Flows and Sequences > Sequence: Bind Spell |
-| 985-1023 | 3 | Data Flows and Sequences > Sequence: Conjure Conduit |
-| 1024-1062 | 3 | Data Flows and Sequences > Sequence: Meld Resolution |
-| 1063-1158 | 3 | Data Flows and Sequences > Sequence: Meld-Time Validation Gate |
-| 1159-1236 | 3 | Data Flows and Sequences > Sequence: What a Change Marks, and How Far a Check Reaches |
-| 1237-1251 | 3 | Data Flows and Sequences > Sequence: Create Lesser Conduit |
-| 1252-1265 | 3 | Data Flows and Sequences > Sequence: Upgrade Lesser to Normal |
-| 1266-1275 | 3 | Data Flows and Sequences > Sequence: Link and Sever Conduits |
-| 1276-1319 | 3 | Data Flows and Sequences > Sequence: Transfer Spell Ownership |
-| 1320-1485 | 3 | Data Flows and Sequences > Sequence: SpellIndex Mutation Entry |
-| 1486-1494 | 3 | Data Flows and Sequences > Sequence: Change-Control Revalidation |
-| 1495-1584 | 3 | Data Flows and Sequences > Sequence: Incident Lifecycle |
-| 1585-1623 | 3 | Data Flows and Sequences > Sequence: Change Records |
-| 1624-1665 | 3 | Data Flows and Sequences > Sequence: Validate Pending |
-| 1666-1675 | 3 | Data Flows and Sequences > Sequence: SpellSpace Usage |
-| 1676-1731 | 3 | Data Flows and Sequences > Sequence: Cleanup |
-| 1732-1754 | 2 | Runtime Type Names (Concrete, No Interface Layer) |
-| 1755-1764 | 2 | Extension Points |
-| 1765-3997 | 2 | Operational Invariants |
-| 3998-5037 | 2 | Failure Modes and Error Paths |
-| 5038-5235 | 2 | Promoted Patch Decisions (re-absorbed 2026-08-02) |
-| 5044-5093 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
-| 5094-5150 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
-| 5151-5209 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > V3 Horizon Architecture (promoted 2026-07-12 from six patch dirs; owner-run full-tree green) |
-| 5210-5235 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11; owner-directed finish of the public_cloud_seams, source_drift_preflight, and spell_index_graft lanes) |
-| 5236-6462 | 2 | C1 Code Map (Core Only) |
-| 6463-6866 | 2 | Diagrams |
-| 6464-6478 | 3 | Diagrams > Creation Cache Compatibility |
-| 6479-6497 | 3 | Diagrams > Named Scope Discovery and Replay |
-| 6498-6514 | 3 | Diagrams > Pooled Hook Lifecycle |
-| 6515-6530 | 3 | Diagrams > Bind Lifecycle |
-| 6531-6569 | 3 | Diagrams > Incident Lifecycle Diagram |
-| 6570-6584 | 3 | Diagrams > Scoped Purge |
-| 6585-6603 | 3 | Diagrams > Registration Capability Foundation |
-| 6604-6632 | 3 | Diagrams > Unresolved Input Resolution |
-| 6633-6650 | 3 | Diagrams > Override Key-Set Plans |
-| 6651-6667 | 3 | Diagrams > Conduit Lookup Coverage |
-| 6668-6704 | 3 | Diagrams > Frame Lookups |
-| 6705-6729 | 3 | Diagrams > Scope Exit and Pool Return |
-| 6730-6758 | 3 | Diagrams > Managed Lease and Release |
-| 6759-6775 | 3 | Diagrams > ASCII Context Diagram (C4) |
-| 6776-6792 | 3 | Diagrams > Mermaid Context Diagram (C4) |
-| 6793-6804 | 3 | Diagrams > ASCII Conjure Pipeline Diagram |
-| 6805-6822 | 3 | Diagrams > Mermaid Meld Flow |
-| 6823-6842 | 3 | Diagrams > Mermaid Conduit Upgrade |
-| 6843-6866 | 3 | Diagrams > Ordered Disposal Data Flow |
-| 6867-7082 | 2 | Information Sources |
-| 7083-7337 | 2 | Context / Handoff Summary |
+| 690-760 | 2 | Architecture Summary (C4) |
+| 761-799 | 2 | Entrypoints and Runtime Guardrails |
+| 800-893 | 2 | Boot and Configuration Sequence |
+| 894-1733 | 2 | Data Flows and Sequences |
+| 895-901 | 3 | Data Flows and Sequences > Sequence: Import to Ready |
+| 902-913 | 3 | Data Flows and Sequences > Sequence: Spellbook Initialization |
+| 914-986 | 3 | Data Flows and Sequences > Sequence: Bind Spell |
+| 987-1025 | 3 | Data Flows and Sequences > Sequence: Conjure Conduit |
+| 1026-1064 | 3 | Data Flows and Sequences > Sequence: Meld Resolution |
+| 1065-1160 | 3 | Data Flows and Sequences > Sequence: Meld-Time Validation Gate |
+| 1161-1238 | 3 | Data Flows and Sequences > Sequence: What a Change Marks, and How Far a Check Reaches |
+| 1239-1253 | 3 | Data Flows and Sequences > Sequence: Create Lesser Conduit |
+| 1254-1267 | 3 | Data Flows and Sequences > Sequence: Upgrade Lesser to Normal |
+| 1268-1277 | 3 | Data Flows and Sequences > Sequence: Link and Sever Conduits |
+| 1278-1321 | 3 | Data Flows and Sequences > Sequence: Transfer Spell Ownership |
+| 1322-1487 | 3 | Data Flows and Sequences > Sequence: SpellIndex Mutation Entry |
+| 1488-1496 | 3 | Data Flows and Sequences > Sequence: Change-Control Revalidation |
+| 1497-1586 | 3 | Data Flows and Sequences > Sequence: Incident Lifecycle |
+| 1587-1625 | 3 | Data Flows and Sequences > Sequence: Change Records |
+| 1626-1667 | 3 | Data Flows and Sequences > Sequence: Validate Pending |
+| 1668-1677 | 3 | Data Flows and Sequences > Sequence: SpellSpace Usage |
+| 1678-1733 | 3 | Data Flows and Sequences > Sequence: Cleanup |
+| 1734-1756 | 2 | Runtime Type Names (Concrete, No Interface Layer) |
+| 1757-1766 | 2 | Extension Points |
+| 1767-3999 | 2 | Operational Invariants |
+| 4000-5039 | 2 | Failure Modes and Error Paths |
+| 5040-5237 | 2 | Promoted Patch Decisions (re-absorbed 2026-08-02) |
+| 5046-5095 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
+| 5096-5152 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
+| 5153-5211 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > V3 Horizon Architecture (promoted 2026-07-12 from six patch dirs; owner-run full-tree green) |
+| 5212-5237 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11; owner-directed finish of the public_cloud_seams, source_drift_preflight, and spell_index_graft lanes) |
+| 5238-6464 | 2 | C1 Code Map (Core Only) |
+| 6465-6868 | 2 | Diagrams |
+| 6466-6480 | 3 | Diagrams > Creation Cache Compatibility |
+| 6481-6499 | 3 | Diagrams > Named Scope Discovery and Replay |
+| 6500-6516 | 3 | Diagrams > Pooled Hook Lifecycle |
+| 6517-6532 | 3 | Diagrams > Bind Lifecycle |
+| 6533-6571 | 3 | Diagrams > Incident Lifecycle Diagram |
+| 6572-6586 | 3 | Diagrams > Scoped Purge |
+| 6587-6605 | 3 | Diagrams > Registration Capability Foundation |
+| 6606-6634 | 3 | Diagrams > Unresolved Input Resolution |
+| 6635-6652 | 3 | Diagrams > Override Key-Set Plans |
+| 6653-6669 | 3 | Diagrams > Conduit Lookup Coverage |
+| 6670-6706 | 3 | Diagrams > Frame Lookups |
+| 6707-6731 | 3 | Diagrams > Scope Exit and Pool Return |
+| 6732-6760 | 3 | Diagrams > Managed Lease and Release |
+| 6761-6777 | 3 | Diagrams > ASCII Context Diagram (C4) |
+| 6778-6794 | 3 | Diagrams > Mermaid Context Diagram (C4) |
+| 6795-6806 | 3 | Diagrams > ASCII Conjure Pipeline Diagram |
+| 6807-6824 | 3 | Diagrams > Mermaid Meld Flow |
+| 6825-6844 | 3 | Diagrams > Mermaid Conduit Upgrade |
+| 6845-6868 | 3 | Diagrams > Ordered Disposal Data Flow |
+| 6869-7084 | 2 | Information Sources |
+| 7085-7339 | 2 | Context / Handoff Summary |

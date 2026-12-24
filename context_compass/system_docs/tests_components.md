@@ -1803,13 +1803,17 @@ Key Files (C1):
 ### Subcomponent: MutationResearch Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
-- cover the mutation-research root/configuration surface, session management,
-  and placeholder mutation-conduit/frame cleanup guards
+- cover the root and its configuration, one research set with its lanes, journal, residence and snapshots, the
+  comparisons, the synthesizer and the views over recorded source
 Protects:
 - configuration defaults and a value-typed payload; a guaranteed default research
   set and unique set names; composition emission only while active
 - activation that hydrates an untouched registry from the record and never
   clobbers live research; idempotent world-entry recording
+- a staged parent that isn't declared (`test_mutation_research_root.py`): the root refuses the entry with ValueError and
+  keeps the parents staged for a retry. No test: what that refusal does to a `Spellbook.bind`
+- the reads over recorded source, candidates and parts (`test_mutation_research_foresight.py`, 23 tests), and the
+  compositions: identity, comparison, impact, drift, history (`test_mutation_research_compositions.py`, 12 tests)
 - appends at constant cost (0.2.8306, #331): an append mints no undo-ring snapshot until the ring is
   read, `join` and `archive` mint the organization they start from (a restore brings it back), describing
   and reading the set mint nothing, and an append describes only its own node; the twin emitted from views
@@ -1821,6 +1825,12 @@ Key Files (C1):
 - `tests/unit/melder/mutation_research/test_mutation_research_root_matrix.py`
 - `tests/unit/melder/mutation_research/research_set/test_research_set_lazy_ring.py`
 - `tests/unit/melder/mutation_research/test_mutation_research_twin_views.py`
+- `tests/unit/melder/mutation_research/test_mutation_research_foresight.py`
+- `tests/unit/melder/mutation_research/test_mutation_research_compositions.py`
+- `tests/unit/melder/mutation_research/research_set/test_research_set.py`
+- `tests/unit/melder/mutation_research/diff/test_diff_engine.py`
+- `tests/unit/melder/mutation_research/group_diff/test_group_diff_engine.py`
+- `tests/unit/melder/mutation_research/synthesis/test_structural_synthesizer.py`
 
 ### Subcomponent: Spellbook Runtime And Binding Unit Cluster
 Parent Component: Unit Test Suite
@@ -2866,8 +2876,7 @@ Key Files (C1):
 ### Subcomponent: MutationResearch Component Cluster
 Parent Component: Component Test Suite
 Purpose:
-- validate the Aether-owned mutation-research root and placeholder
-  mutation-conduit/frame surfaces against live spellbook and conduit state
+- validate the Aether-owned mutation-research root against live spellbook and conduit state
 Protects:
 - the Aether-owned root reachable from a real conduit, its default set ready on a
   real Aether, and the configuration/activation matrix

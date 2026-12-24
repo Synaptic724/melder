@@ -2571,18 +2571,7 @@ Key Files (C1):
 - `src/melder/aether/aether_configuration_builder.py`
 - `src/melder/utilities/synchronization/load_gate.py` (the hosted LoadGate; its admission query, 0.2.8340)
 - `src/melder/crystallizer/crystallizer.py`
-- `src/melder/mutation_research/mutation_research.py`
-- `src/melder/mutation_research/mutation_configuration.py`
-- `src/melder/mutation_research/mutation_configuration_builder.py`
-- `src/melder/mutation_research/research_set/network_versioner.py`
-- `src/melder/mutation_research/research_set/research_composition_view.py`
-- `src/melder/mutation_research/research_set/research_journal.py`
-- `src/melder/mutation_research/research_set/research_lane.py`
-- `src/melder/mutation_research/research_set/research_node.py`
-- `src/melder/mutation_research/research_set/research_set.py`
-- `src/melder/mutation_research/research_set/residence_registry.py`
-- `src/melder/mutation_research/research_set/transition_entry.py`
-- `src/melder/mutation_research/synthesis/structural_synthesizer.py`
+- `src/melder/mutation_research/mutation_research.py` (hosted; Component: MutationResearch)
 
 
 #### Architecture narrative
@@ -3327,6 +3316,156 @@ Key Files (C1):
   crystallized code is activated into the runtime.
 - The loader, analysis, and asset-management packages are REAL subsystems since 2026-07-10; the pod-boot lane is
   `crystal_loader_system/bootstrap_loader.py`.
+
+### Component: MutationResearch
+Purpose:
+- Keep the record of the versions that a world has had: which spell versions entered it, in which line of work they
+  stand, which ones belong together, and what differs between them. It records and answers. It never binds, notches or
+  executes anything, and no meld reads it. Read from the code at 34566a98d (0.2.8346).
+
+Responsibilities:
+- Hold the research sets. A `ResearchSet` holds lanes, a lane holds version records in the order in which they came, and
+  each set has one journal and one register of which lane holds which version. The set "default" always exists.
+- Record what the runtime does, while it is active: every bind in a frame that is dynamic at that moment
+  (`registered`), every `bind_inactive` (`staged`) and every notch that stands (`promoted`). These go to the set
+  "default" only. Two binds leave no entry: one before the `conjure(dynamic=True)` that makes its frame dynamic, and
+  one of a version that has its record already, such as after a `cleanup_spell`.
+- Record what an agent declares: lanes, anchors, joins, archives, compositions (`GroupedResearchNode`, a list of
+  versions that belong together) and campaigns.
+- Answer questions by joining that record with two others: the live frames (which version is active or parked) and the
+  Crystallizer's stored crystals (source text, imports, what a change would reach).
+- Compare versions (`DiffEngine`: source, structural, parts), compare compositions (`GroupDiffEngine`: members), and
+  put together or preview a candidate's source without running it (`StructuralSynthesizer`, `preview_candidate`).
+- Hand its whole record to the Crystallizer after every change, and take it back at `activate()` or from a restore.
+
+Inputs:
+- `MutationResearchConfiguration`, activated before the root is. Both of its properties are required.
+- Spell ids from `Spellbook.bind`, `bind_inactive` and the notch, through `_record_research_world_entry` and
+  `_record_research_promotion`. Both do nothing unless the root is active.
+- Agent calls from a Nexus room: 34 `research_*` commands in the codegen room, 21 of them, all reads, in the
+  capability room, and none in the static room. A room reaches the set "default" only, because no command takes the
+  name of a set. `ViewSpell` reads two of the same views, residency and source. An application reaches the same root
+  through `Aether`, `Spellbook` or `Conduit.mutation_research`.
+- The recorded composition, from the active Crystallizer profile or from a restore.
+
+Outputs:
+- Detached dicts for every view, comparison and preview.
+- One `MutationResearchCrystal` per change, while the root and the Crystallizer are both active.
+
+Owned State:
+- `MutationResearch`: `_research_sets_by_name`, `_active_campaign`, `_staged_ancestry`, the configuration, and the two
+  comparison engines and the synthesizer, each built at its first use.
+- `ResearchSet`: its lanes, `_journal`, `_residence` (spell id -> lane), `_versioner` (the last 64 snapshots of the
+  organization) and the lane-type policy.
+- No other part writes these directly (searched). Three write through the public verbs: Spellbook (above), the codegen
+  room's commands, and the Crystallizer's restore (`RestoreEngine._replay_mutation_research`), which deactivates an
+  active root, configures it anew and replaces every set.
+
+Lifecycle/Cleanup:
+- One per process. `Aether` builds it in its own constructor, and `MutationResearch()` returns that one. A first
+  construction without an Aether raises ValueError.
+- `configure` -> `activate` -> `deactivate`. `configure` is refused while active. The verbs of the root and of its sets
+  work before `activate()` too; what is missing then is the runtime's own record, the crystals and the room commands.
+- `activate()` takes the recorded composition back only while the registry is untouched: one set, one empty lane.
+- It does not look at what is bound already. A version bound before `activate()` has no record until a notch selects
+  it (`record_promotion` declares it first) or somebody declares it.
+- `cleanup` ends the sets, the engines, the synthesizer and the configuration. Called by itself, it records `CLEANED`
+  first. When Aether ends, it cleans the Crystallizer before this root, so nothing is recorded.
+
+Concurrency/Threading:
+- `MutationResearch._lock` (an RLock of the class) guards the registry and the two ambient values. `_emission_lock`
+  is taken before it. The order is emission -> root -> set -> lane, register, journal -> Crystallizer.
+- A set tells the root about a change after it has released its own lock.
+- `_active_campaign` and `_staged_ancestry` belong to the process, and not to a thread or an agent. The next new
+  version that anybody binds, in any Book, takes the staged parents.
+
+Invariants/Guarantees:
+- A version stands in one lane of a set. Declaring it again raises "Rediscovery"; `record_world_entry` returns None
+  instead. Only `join` moves it, and `restore_network` replaces the whole organization.
+- While a set lives, its journal only grows, and no sequence number is used twice. `restore_network` winds the
+  organization back and adds an entry; versions declared after the snapshot lose their lane, and `campaign_view` shows
+  them as missing. A set taken back from a record (`activate()`, or a restore by the Crystallizer) has the journal of
+  that record instead, and the numbers given since then are given again.
+- A composition's id is the SHA256 of its sorted members, so the same members are the same composition. Its members and
+  parents have to be declared.
+- The lane "default" can't be archived, but `join` takes it (OPEN FINDING below). A joined or archived lane takes no
+  more work.
+- Reads that take either a version or a composition look for the composition in the set "default" only. `impact_view`
+  and `residency_view` look in the set they are given.
+- "The compositions that pin a version" means the latest composition of every lane, joined and archived lanes included
+  (`_current_compositions`).
+- Nothing here holds source text. Every read of source, impact or drift, and every comparison of two versions, needs
+  an active Crystallizer. Comparing two compositions doesn't: it reads the lanes.
+
+Failure Modes:
+- RuntimeError when a read that needs the Crystallizer finds it inactive; for an undeclared composition; when a room
+  command finds the root inactive; when `configure` or an unconfigured `activate` is refused; when a join diverges, or
+  mixes lane types while that policy is on, without `force=True`; and when a preview or a synthesis gets a composition's
+  id in place of a version's.
+- KeyError for an unknown set, lane, snapshot, comparison strategy or undeclared version, and when the Crystallizer has
+  no crystal of a version whose source is asked for. ValueError for undeclared parents or members, and when a version
+  is compared with a composition. A candidate that doesn't parse is answered with `parse_error`, and not raised.
+- OPEN FINDING (GitHub #402, run at 34566a98d): a refused record stops binds. `Spellbook.bind` records after it has put
+  the spell into the Book's maps, and before the frame hears of it. When the record raises, the bind raises, but the
+  spell stays: it melds by its name, while the frame's index registration, the Nexus record and the post hooks don't
+  run, and the change record says "aborted". `bind_inactive` raises after its version has joined the index, and a notch
+  to a version without a record raises although the notch stands. A `cleanup_spell` and a new bind make the
+  half-bound spell whole. Two ways lead there, and each stops every later bind of something new, in every Book and on
+  every thread:
+  1. Staged parents of which one isn't declared, or is a composition: `stage_ancestry` and
+     `synthesize_candidate(stage_ancestry=True)` don't check it (ValueError, "Parent identity ..."). A parent bound
+     before `activate()` is such a case. The parents stay staged until `clear_staged_ancestry()`, or until the parent
+     is declared.
+  2. The lane "default" joined into another one: `archive` refuses that lane, `join` doesn't, with `force=True` or when
+     "default" is anchored at the other lane's tip (RuntimeError, "Lane 'default' ... is joined"). In a codegen room,
+     `research_join` can do it, and no room command takes it back. `restore_network` to a snapshot from before does.
+  `deactivate()` ends both. The docstring of `record_world_entry` says that the runtime never fails on research
+  bookkeeping.
+
+Observability:
+- No logger of its own. The journal says what was done, by whom and why, as far as the caller gave it
+  (`recent_activity_view`, `history`, `campaign_view`). The crystal carries its last 200 entries. An older one stands
+  only in a checkpoint that was made while it was among those 200, and only as long as that checkpoint is kept.
+
+Extension Points:
+- `DiffEngine.register_strategy` and `GroupDiffEngine.register_strategy`. The root's own engines aren't public;
+  `create_diff_engine()` gives a caller one of their own.
+- The property `unrestricted_module_mutations` is required and has builder methods, and nothing in src/melder reads it
+  (searched 2026-12-24).
+
+Key Files (C1):
+- `src/melder/mutation_research/mutation_research.py`
+- `src/melder/mutation_research/mutation_configuration.py`
+- `src/melder/mutation_research/mutation_configuration_builder.py`
+- `src/melder/mutation_research/research_set/research_set.py`
+- `src/melder/mutation_research/research_set/research_lane.py`
+- `src/melder/mutation_research/research_set/research_node.py`
+- `src/melder/mutation_research/research_set/grouped_research_node.py`
+- `src/melder/mutation_research/research_set/transition_entry.py`
+- `src/melder/mutation_research/research_set/research_journal.py`
+- `src/melder/mutation_research/research_set/residence_registry.py`
+- `src/melder/mutation_research/research_set/network_versioner.py`
+- `src/melder/mutation_research/research_set/research_composition_view.py`
+- `src/melder/mutation_research/diff/diff_engine.py`
+- `src/melder/mutation_research/group_diff/group_diff_engine.py`
+- `src/melder/mutation_research/synthesis/structural_synthesizer.py`
+
+EVIDENCE:
+- src/melder/mutation_research/mutation_research.py:646-788 (`activate`, `_registry_is_untouched`,
+  `_hydrate_from_record`), src/melder/mutation_research/mutation_research.py:1161-1371 (`stage_ancestry`,
+  `record_world_entry`, `record_promotion`) and src/melder/mutation_research/mutation_research.py:3530-3566
+  (`_current_compositions`)
+- src/melder/mutation_research/research_set/research_set.py:1735-1877 (`record_world_entry`),
+  src/melder/mutation_research/research_set/research_set.py:2186-2304 (`_join_locked`) and
+  src/melder/mutation_research/research_set/research_set.py:2477-2596 (`restore_network`)
+- src/melder/aether/spellbook/spellbook.py:7839-7906 (`_record_research_world_entry`, `_record_research_promotion`),
+  their callers at src/melder/aether/spellbook/spellbook.py:8300-8314 (`bind`),
+  src/melder/aether/spellbook/spellbook.py:7823-7829 (`bind_inactive`) and
+  src/melder/aether/spellbook/spellbook.py:4534-4540 (`_notch_spell`), and
+  src/melder/crystallizer/crystal_loader_system/restore_engine.py:1615-1706 (`_replay_mutation_research`)
+
+The verbs in full stand in the subcomponents "MutationResearch Root (ResearchSet Registry)" and "MutationResearch
+ResearchSet Package".
 
 ### Component: AR Runtime Surface (Nexus, Rift, RiftSpace)
 Purpose:
@@ -10418,7 +10557,7 @@ Key Files (C1):
   synthetic-module rebuild consumer)
 
 ### Subcomponent: MutationResearch Root (ResearchSet Registry)
-Parent Component: Aether Singleton (Global Runtime)
+Parent Component: MutationResearch
 Purpose:
 - Own the formal research declaration record over the live spell world from
   the Aether-hosted singleton root.
@@ -10505,11 +10644,16 @@ Concurrency/Threading:
   one-way lock order is emission -> root -> set -> crystallizer.
 - `_emit_research_composition` serializes its whole read-and-publish body under
   the emission lock. `create_research_set` and `load_recorded_composition` take
-  emission BEFORE root, as NESTED acquisitions one line apart - :886 then :887,
-  and :1000 then :1001.
-- WHY EMISSION MUST BE THE OUTER LOCK: inside both nested blocks the code
-  constructs `ResearchSet(name, on_mutation=self._emit_research_composition)` and
-  then CALLS `self._emit_research_composition()` directly, still holding both.
+  emission BEFORE root, as NESTED acquisitions one line apart - :889 then :890,
+  and :1003 then :1004.
+- WHY EMISSION MUST BE THE OUTER LOCK: inside both nested blocks the code can
+  construct `ResearchSet(name, on_mutation=self._emit_research_composition)`, whose
+  constructor calls `on_mutation` as its last step, while both locks are held.
+  `create_research_set` always does. `load_recorded_composition` does it only for a
+  record without a set "default": the sets that `ResearchSet.from_payload` rebuilds
+  get their callback last and stay silent (corrected 2026-12-24). The
+  direct call to the emitter comes after the root lock is released, under the
+  emission lock alone (corrected 2026-12-24: this said it still held both).
   The emitter therefore re-enters `_emission_lock` from inside the root lock -
   safe only because it is an RLock AND because emission was acquired first.
   Reverse the order and the shape becomes the classic inversion: this path would
@@ -10519,12 +10663,13 @@ Concurrency/Threading:
   by the `on_mutation` callback reaching back into the emitter from inside the
   registry mutation.
   EVIDENCE:
-  - src/melder/mutation_research/mutation_research.py:263 (`_emission_lock` created)
-  - src/melder/mutation_research/mutation_research.py:886-887 (emission then root)
-  - src/melder/mutation_research/mutation_research.py:893-896 (the `on_mutation` wiring)
-  - src/melder/mutation_research/mutation_research.py:901 (emitter called under both)
-  - src/melder/mutation_research/mutation_research.py:1000-1001 (same order on the load path)
-  - src/melder/mutation_research/mutation_research.py:3971 (`_emission_lock` re-entered)
+  - src/melder/mutation_research/mutation_research.py:266 (`_emission_lock` created)
+  - src/melder/mutation_research/mutation_research.py:889-890 (emission then root)
+  - src/melder/mutation_research/mutation_research.py:896-899 (the `on_mutation` wiring)
+  - src/melder/mutation_research/research_set/research_set.py:235-241 (the constructor's last step)
+  - src/melder/mutation_research/mutation_research.py:904 (emitter called under emission alone)
+  - src/melder/mutation_research/mutation_research.py:1003-1004 (same order on the load path)
+  - src/melder/mutation_research/mutation_research.py:3980 (`_emission_lock` re-entered)
 Key Files (C1):
 - `src/melder/mutation_research/mutation_research.py`
 - `src/melder/mutation_research/mutation_configuration.py`
@@ -10532,7 +10677,7 @@ Key Files (C1):
 - `src/melder/mutation_research/synthesis/structural_synthesizer.py`
 
 ### Subcomponent: MutationResearch ResearchSet Package
-Parent Component: Aether Singleton (Global Runtime)
+Parent Component: MutationResearch
 Purpose:
 - Hold one research network as the graph of candidate runtime futures:
   full-object version records organized into lanes, forward-only history,
@@ -10557,8 +10702,9 @@ Contract/Interface:
   public by name (its docstring calls it set-internal) and clears both anchor fields without a journal entry;
   `ResearchSet.detach` is the journalled path that calls it.
   EVIDENCE:
-  - src/melder/mutation_research/research_set/research_lane.py:395-859
-  - src/melder/mutation_research/research_set/research_set.py:1902-1951
+  - src/melder/mutation_research/research_set/research_lane.py:608-899 (`_add_node`, `_detach_nodes`, `_set_anchor`,
+    `clear_anchor`, `_mark_joined`, `_mark_archived`)
+  - src/melder/mutation_research/research_set/research_set.py:2036-2098 (`detach`)
 - Lane TYPE vocabulary (2026-07-11): the `LaneType` enum
   (development/experiment/production/test) - names stay freeform, the type
   is the policy word; freeform lanes default `experiment`, the guaranteed
@@ -10655,7 +10801,8 @@ Contract/Interface:
   NetworkVersioner undo ring (`"network_versioner"` key), so
   `restore_network` reaches pre-death organization states after hydration or
   engine reload; the twin journal window stays bounded at 200 (owner P1
-  precedent; full history rides the checkpoint sequence). `restored` journal
+  precedent; an older entry stands only in a kept checkpoint that was made while
+  the window still held it, corrected 2026-12-24). `restored` journal
   events carry the snapshot address in `metadata["snapshot_address"]`.
 - Threadsafety (2026-07-11; BUG-031): lock order is one-way
   spellbook -> emission -> root -> set -> child/crystallizer; every set verb notifies
@@ -10678,10 +10825,12 @@ Contract/Interface:
   visible spells with research residency and recorded module source. Both rooms ADVERTISE the family through
   `list_supported_command_methods` (discoverability law).
 - `ResearchJournal`: monotonic append-only; bounded describe window;
-  `from_payload` continues minting without sequence reuse.
+  `from_payload` continues minting from the recorded `next_sequence`.
 - `ResidenceRegistry`: SINGLE RESIDENCE invariant - one SHA lives in exactly
-  ONE lane network-wide, permanently; claim collisions raise the rediscovery
-  signal naming the holding lane; no release verb exists.
+  ONE lane of its set; claim collisions raise the rediscovery signal naming the
+  holding lane; no release verb exists. `join` moves it, and `restore_network`
+  installs the snapshot's registry, so a version declared after that snapshot has
+  no lane until it is declared again (corrected 2026-12-24: this said permanently).
 - `NetworkVersioner`: content-addressed (canonical-JSON SHA256) organization
   snapshots with dedupe and a FIFO retention ring (64 slots).
 - Constant-cost appends (0.2.8306, #331, owner decisions 2026-11-17): `record_world_entry`, `register_spell` and
@@ -10721,7 +10870,7 @@ Key Files (C1):
 - `src/melder/mutation_research/research_set/research_composition_view.py`
 
 ### Subcomponent: MutationResearch Configuration
-Parent Component: Aether Singleton (Global Runtime)
+Parent Component: MutationResearch
 Purpose:
 - Hold mutation-research-wide policy before the hosted root is activated.
 Contract/Interface:
@@ -10736,7 +10885,7 @@ Key Files (C1):
 - `src/melder/mutation_research/mutation_configuration.py`
 
 ### Subcomponent: MutationResearch Configuration Builder
-Parent Component: Aether Singleton (Global Runtime)
+Parent Component: MutationResearch
 Purpose:
 - Own one mutable mutation-research configuration during assembly and hand it
   off through one-shot builder calls.

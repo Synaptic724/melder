@@ -701,7 +701,9 @@ Melder runtime flow is layered:
    the Melder-owned object world.
 6) Tooling/introspection layers centered on `SpellExaminer` build reflective
    profile views over live runtime truth.
-7) Package-root hardcopy document and helper exports expose agent-facing
+7) Two process-wide records stand beside the runtime, both hosted by `Aether`: `Crystallizer` keeps the world's
+   structure as data and rebuilds it, and `MutationResearch` keeps the history of its versions.
+8) Package-root hardcopy document and helper exports expose agent-facing
    `StaticSystemDocument` objects plus root configuration/protocol tooling
    without entering the runtime graph itself.
 
