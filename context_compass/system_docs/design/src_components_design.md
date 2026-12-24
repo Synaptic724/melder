@@ -63,13 +63,13 @@ Only what #403 rests on is worked out here. The rest of this entry comes with it
   - A pull, a removal and a sever drop the stored objects whose class takes what has changed. They are taken out of
     the borrower's store, and aren't disposed. Whoever works in the world cleans them up (D48).
   - They drop no other object (*proposed*). *Not kept today:* a sever also drops an object whose class takes
-    something through another link.
+    something through another link (#405).
   - When a conduit ends, letting go of its links takes nothing out of its store before it has been disposed (D11).
     *Not kept today:* #403.
 - **Used by, and uses:** Used by Conduit. Uses Spellbook, DevOps Control Plane and AethericFrame. It may take an
   object out of Creations only for the first line above.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #403, #404, and the second line under "Always holds".
+- **State:** Built. Known differences: #403, #404 and #405.
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D11, D33 and D48. The runs stand on #399, in melder_0's comment of 2026-12-24.

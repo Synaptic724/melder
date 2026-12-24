@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Draft 5, 2026-12-24. Nobody has agreed to it yet.** It is worked back from what is there: the README, the docs,
+**Draft 6, 2026-12-24. Nobody has agreed to it yet.** It is worked back from what is there: the README, the docs,
 the published design in `architecture_and_design/`, the release notes, and the owner's dated decisions on the
 tickets. It describes Melder at source 0.2.8346.
 
@@ -53,8 +53,8 @@ the wiring.
 - It doesn't save live objects, only the structure that builds them (*published*).
 
 **What it runs on.** Python 3.14 or newer, inside the program that uses it. So there is no server and no monthly
-bill. It is meant for the free-threaded build. While it runs, it needs nothing else. Installing it also brings pip
-along, which Melder itself doesn't use. The license is Apache 2.0.
+bill. It is meant for the free-threaded build. It needs no other package (D49). Today, installing it still brings
+pip along. The license is Apache 2.0.
 
 **What is still open.**
 
@@ -64,12 +64,11 @@ along, which Melder itself doesn't use. The license is Apache 2.0.
 3. How the core and the three services on top work together, and what one agent may change for all the others in a
    process (#315, #317, #319, #321).
 4. How long something written for today's version keeps working. The roadmap proposes a promise from 0.5 on.
-5. Whether installing Melder has to bring pip along (section 6).
 
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 5. Not agreed |
+| Status | Draft 6. Not agreed |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -140,7 +139,8 @@ In the order in which one wins over the next. The order is *proposed*.
    (*published*).
 6. **A big part can be replaced behind its border.** The roadmap moves the inside of Melder to Mojo, one part after
    the other, while its interface stays. *Not kept today* in four places ("Where the borders leak", section 3).
-7. **Little to install.** While it runs, Melder needs Python 3.14 and nothing else (melder_0's answer on #398).
+7. **Little to install.** Melder needs Python 3.14 or newer, and nothing else (D49). *Not kept today:* it still
+   requires pip.
 
 Three clashes are settled already:
 
@@ -358,11 +358,9 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
 Melder is a library, so nobody runs it but the people who install it.
 
 - **What it runs on.** Python 3.14 or newer. Older versions aren't supported, on purpose (*published*).
-- **What comes along.** pip, 26.3 or later. Melder doesn't use it while it runs. The owner chose the minimum on
-  2026-11-09 to keep pip current (#286). It has a price: where another package needs an older pip, the two can't be
-  installed together. And on Windows, the README's own `pip install melder` stops when the pip there is older,
-  because pip can't replace itself that way (melder_0's answer on #398). *Open:* whether Melder should bring it at
-  all.
+- **What comes along.** Nothing (D49). *Not built yet:* today, Melder still requires pip 26.3 or later, which it
+  never uses. Where another package needs an older pip, the two can't be installed together. And on Windows, the
+  README's own `pip install melder` stops when the pip there is older (melder_0's answer on #398).
 - **What is public.** The API reference in `docs/reference/`. *Open:* whether the reference, the exports, the
   underscores and the types agree on it.
 - **How long it holds.** Today nothing is promised. A break is announced in the release note under "Breaking
@@ -407,3 +405,4 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   shares.
 - 2026-12-24, draft 5, melder_architect: the design docs are begun. One rule for telling the others about a change
   is proposed, after melder_0's answers A and B.
+- 2026-12-24, draft 6, melder_architect: the owner decided that Melder requires no other package (D49).

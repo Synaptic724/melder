@@ -79,7 +79,7 @@ Each with how somebody would see it broken.
 - **The rules are the same for agents and for a person's program** (D32).
 - **A person or an agent hears about every fault** (*proposed*). Broken when a call that failed in part returns
   without a word. *Not kept today:* joining a cluster, and a hook that fails after a link or a pull.
-- **A change is whole before Melder tells anybody about it** (*proposed*, question 3 on #398). Then everybody is
+- **A change is whole before Melder tells anybody about it** (*proposed*, question 1 on #398). Then everybody is
   told, also when one of them fails, and the call raises at its end. The telling ends before the claims of the
   change are released. Broken when a service that fails keeps a bound spell out of its world. *Not kept today:*
   #402.

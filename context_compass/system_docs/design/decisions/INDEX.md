@@ -39,6 +39,15 @@ two agents apart (#273).
 When a bind fails in a running world, a person's program stops at the error, and the person corrects the wiring. An
 agent repairs the objects, binds them again, and has the graph checked. There is no second set of rules.
 
+### D49. Melder requires no other package
+
+2026-12-24, #398. For the package as a whole.
+
+It needs Python, and nothing else. It replaces the choice of 2026-11-09 to require pip 26.3 or later (#286): Melder
+never uses pip, and on Windows that requirement stops the README's own install command when the pip there is older.
+The price: installing Melder no longer brings anybody's pip up to date. *Not built yet:* the requirement is still
+there. Taking it out needs the owner's approval of that change.
+
 ## Worlds
 
 ### D3. The first conjure settles the mode of a world
