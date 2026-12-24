@@ -354,6 +354,8 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     and can't be melded any more (#404).
 13. A class annotation is matched by the class's name alone. So an object of another class can arrive, and nothing
     raises (#408). The README promises "only the spell of that class".
+14. When a `unique` is transferred while somebody melds it at the new owner, a second object can appear, and nobody
+    ever closes it (#410). The docs promise that it stays one.
 
 ## 6. Delivery and operation
 

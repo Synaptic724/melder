@@ -28,6 +28,12 @@ For **"they drop no other object"** (*proposed*, not kept today):
 3. The borrower has two lenders, and one class for each. Sever one link. The next meld of the other class gives the
    same object as before.
 
+For **"a transfer takes the stored objects along"** (D16):
+
+4. Two roots, and a `unique` that is built already. Hand the spell back and forth, while several threads meld it at
+   both roots. There is one object in the end, and it's closed once. No meld fails with an internal error, and a
+   refused one says that the spell is being transferred. *Today* a second object can appear, and nobody closes it.
+
 ### Component: Creations
 
 For **"when a scope ends, every object in its stores gets its disposal methods"** (D11). The same world, and nobody

@@ -61,6 +61,8 @@ Only what #403 rests on is worked out here. The rest of this entry comes with it
   - Sharing is a pull: the borrower asks, and names the owner (*published*).
   - A borrower follows the lender's index (D33).
   - After a failed link, pull, removal or sever, nothing has changed (*recovered*).
+  - A transfer takes the stored objects along, so a `unique` stays one object (*published*, D16). *Not kept today*
+    when somebody melds it at the new owner meanwhile: #410.
 - **What people see:** After a pull, a removal or a sever, the next meld of a class that takes what has changed
   builds a new object. It is refused when nothing provides it any more.
 - **Always holds:**
@@ -70,10 +72,12 @@ Only what #403 rests on is worked out here. The rest of this entry comes with it
     something through another link (#405).
   - When a conduit ends, letting go of its links takes nothing out of its store before it has been disposed (D11).
     *Not kept today:* #403.
+  - In a transfer, the owner changes last, once the objects have moved. Until then, the old owner refuses to meld
+    the spell, and the new one doesn't have it yet (*proposed*, #410).
 - **Used by, and uses:** Used by Conduit. Uses Spellbook, DevOps Control Plane and AethericFrame. It may take an
   object out of Creations only for the first line above.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #403, #404 and #405.
+- **State:** Built. Known differences: #403, #404, #405 and #410.
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D11, D33 and D48. The runs stand on #399, in melder_0's comment of 2026-12-24.
