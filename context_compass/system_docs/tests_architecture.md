@@ -882,9 +882,9 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   verified_at: 2026-11-02T12:02:57Z
 - path: `tests/unit/melder/spellbook/spell_compiler/test_socket_kind_strenum_657.py`
   start_line: 1
-  end_line: 129
-  loc: 129
-  verified_at: 2026-11-02T12:02:57Z
+  end_line: 147
+  loc: 147
+  verified_at: 2026-12-24T11:21:14Z
 - path: `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_state_strenum_657.py`
   start_line: 1
   end_line: 85
@@ -1023,9 +1023,9 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   verified_at: 2026-11-02T12:02:57Z
 - path: `tests/unit/melder/aether/aetheric_mediator/test_aetheric_mediator_unit.py`
   start_line: 1
-  end_line: 1148
-  loc: 1148
-  verified_at: 2026-11-01T23:25:22Z
+  end_line: 1191
+  loc: 1191
+  verified_at: 2026-12-24T11:21:14Z
 - path: `tests/unit/melder/utilities/helpers/test_general_helpers.py`
   start_line: 1
   end_line: 204

@@ -5,7 +5,7 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-22T19:07:23Z
+- Updated: 2026-12-24T11:14:08Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -2073,6 +2073,12 @@ Protects:
 - the compiler system's owned surfaces and phase delegation; Phase 1 building once
   and honouring cancellation; the phase 2-5 codegen IR shape and deterministic
   signature hashing; the validation-strategy registry and Phase-6 validity gating
+- requirements extraction, Phase 1's read of a constructor (`test_spell_requirements_finder.py` and
+  `test_spell_requirements_finder_future_strings.py`): the order of the shapes, quoted and `|` annotations, names
+  that stay text and count as a dependency, builtins that stay plain, an unreadable signature that gives no
+  parameters, cancellation and cleanup. No test: a constructor inherited from another module (GitHub #390)
+- `*args` and `**kwargs` in Phase 4 (`test_parameter_policy_strategy.py`): an injectable annotation is refused with
+  VARIADIC_DI_UNSUPPORTED, `typing.Any` and builtins are not
 - key-set plan lowering (`test_site_plan_lowering.py`): demand, placement, guard
   order, call shape, unresolved inputs, and the store a miss's `many` children register in (the meld's
   innermost scope, as at the plan top, with no adoption line; 0.2.8267)
@@ -2160,6 +2166,9 @@ Key Files (C1):
 - `tests/unit/melder/spellbook/spell_crafter/validation/test_hidden_provider_report.py` (2026-11-07)
 - `tests/unit/melder/spellbook/spell_crafter/system/validation/test_empty_collection_strategy.py` (2026-11-07)
 - `tests/unit/melder/spellbook/spell_crafter/system/test_resolution_run_artifacts.py` (#384, 0.2.8346)
+- `tests/unit/melder/spellbook/spell_crafter/spell_examiner/spell_requirements_finder/test_spell_requirements_finder.py`
+- `tests/unit/melder/spellbook/spell_crafter/spell_examiner/spell_requirements_finder/test_spell_requirements_finder_future_strings.py`
+- `tests/unit/melder/spellbook/spell_crafter/validation/strategies/test_parameter_policy_strategy.py`
 
 ### Subcomponent: Package Root Unit Cluster
 Parent Component: Unit Test Suite
@@ -4043,9 +4052,9 @@ Key Files (C1):
   verified_at: 2026-11-02T12:02:57Z
 - path: `tests/unit/melder/spellbook/spell_compiler/test_socket_kind_strenum_657.py`
   start_line: 1
-  end_line: 129
-  loc: 129
-  verified_at: 2026-11-02T12:02:57Z
+  end_line: 147
+  loc: 147
+  verified_at: 2026-12-24T11:21:14Z
 - path: `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_state_strenum_657.py`
   start_line: 1
   end_line: 85
@@ -4221,9 +4230,9 @@ Key Files (C1):
   note: ten cluster concurrency cases, including natural and forced same-conduit admission schedules.
 - path: `tests/unit/melder/aether/aetheric_mediator/test_aetheric_mediator_unit.py`
   start_line: 1
-  end_line: 1148
-  loc: 1148
-  verified_at: 2026-11-01T23:26:08Z
+  end_line: 1191
+  loc: 1191
+  verified_at: 2026-12-24T11:21:14Z
   note: mediator contracts including owner-driven cleanup, owned records and public use-after-clean guards.
 
 - path: `tests/integration/melder/spellbook/test_spellbook_qualified_same_name_regressions.py`
@@ -4284,9 +4293,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/_codegen_system_support.py`
   start_line: 1
-  end_line: 254
-  loc: 254
-  verified_at: 2026-11-08T12:43:38Z
+  end_line: 259
+  loc: 259
+  verified_at: 2026-12-24T11:21:14Z
   note: remeasured 2026-11-08 (it read 248): its builders take `static_only_denied_builtin_names` (2026-10-25).
 - path: `tests/_nexus_viewer_matrix_support.py`
   start_line: 1
@@ -4719,9 +4728,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/spellbook/test_spellbook.py`
   start_line: 1
-  end_line: 5849
-  loc: 5849
-  verified_at: 2026-12-16T11:10:08Z
+  end_line: 5869
+  loc: 5869
+  verified_at: 2026-12-24T11:21:14Z
   note: remeasured 2026-11-08 (it read 5605): the lanes of 0.2.8276 onward added cases this map does not
     describe yet. Since 0.2.8335 (#372; it read 5668) three tests cover the bind-window record and the flag's
     two writers, and since 0.2.8336 (C14 of #209; it read 5801) two cover a reactivated copy's announcement
@@ -5050,9 +5059,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: an anchored lane and its versions leave the running selection, residency and meld result unchanged.
 - path: `tests/integration/melder/spellbook/test_spellbook_integration_core.py`
   start_line: 1
-  end_line: 1459
-  loc: 1459
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 1460
+  loc: 1460
+  verified_at: 2026-12-24T11:21:14Z
 - path: `tests/integration/melder/spellbook/test_spellbook_integration_scan_bind.py`
   start_line: 1
   end_line: 522
@@ -5595,9 +5604,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: the meld doors' purge, existing-object and live-probe answers for a managed spell (0.2.8243).
 - path: `tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_owner_stamps.py`
   start_line: 1
-  end_line: 484
-  loc: 484
-  verified_at: 2026-10-16T11:13:43Z
+  end_line: 495
+  loc: 495
+  verified_at: 2026-12-24T11:21:14Z
   note: the owner stamp through a transfer's flip, migration and rollback (0.2.8246).
 - path: `tests/unit/melder/aether/test_static_rooms_managed_spell_quantity.py`
   start_line: 1
@@ -5832,9 +5841,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     `cleanup_spell`'s text and the Book's door is the private `_cleanup_and_remove_spell`.
 - path: `tests/integration/melder/spellbook/test_separated_version_is_known_to_its_frame_integration.py`
   start_line: 1
-  end_line: 435
-  loc: 435
-  verified_at: 2026-10-25T11:55:34Z
+  end_line: 436
+  loc: 436
+  verified_at: 2026-12-24T11:21:14Z
   note: a version moved into an index of its own is found by spell_id, granted, transferred and guarded
     against a second bind; the root's teardown takes its index; residency reads it parked (0.2.8259).
     Rewritten for one binding per index (0.2.8273): French goes active once English is disposed.
@@ -6257,9 +6266,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: both raise sites raise the typed error; `registered_spell_id` agrees with bind case by case (#356).
 - path: `tests/component/melder/spellbook/test_spellbook_component_ensure_bound.py`
   start_line: 1
-  end_line: 380
-  loc: 380
-  verified_at: 2026-12-06T15:01:03Z
+  end_line: 383
+  loc: 383
+  verified_at: 2026-12-24T11:21:14Z
   note: ensure_bound binds once and then finds; hits in the Book, parked, in another Book and across frames by the
     regime; no callback on a hit; racing threads; the posture; a refused late bind; check_if_bound (#358).
 - path: `tests/component/melder/spellbook/test_spellbook_component_spell_id_registry.py`

@@ -46,12 +46,12 @@
     "error on VARIADIC_DI_UNSUPPORTED, DI_MISSING_ANNOTATION, DI_BUILTIN_ANNOTATION, DI_COLLECTION_MISSING_ELEMENT and DI_COLLECTION_NON_FRAME",
     "validate only - mutate nothing",
     "applies constructor-DI restrictions only to resolvable registrations",
-    "treats typing.Any as not injectable, matching Phase 1, so *args: Any / **kwargs: Any are not variadic DI"
+    "treats typing.Any as not injectable, matching Phase 1, so *args: Any / **kwargs: Any are not variadic DI once Any is resolved; a remaining text such as \"Any\" counts as injectable (GitHub #390)"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "d0369ac7f6ae250e913d62f275f579cd00e818e399723b17772e66d56070977d"
+   "semantics_authored_against": "e00a765c5ffe36e7cee8476bb3f72fab5b6ec1e0b872eeff6daacd34d6468df8"
   }
  },
  "edges_out": [

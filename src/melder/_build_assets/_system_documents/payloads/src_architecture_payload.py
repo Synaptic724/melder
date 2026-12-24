@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7249
-CONTENT_SHA256 = 'de3ea77e3aecf90e8cd8c0ea8fa75a9f777f43ad4460495d6ac937b821df9846'
+LINE_COUNT = 7337
+CONTENT_SHA256 = '768798f2dfa048fc76eea51261d20a25b28613d8a69242a154ac989ad73f56fe'
 
 TEXT = """# Src Architecture (C4)
 
@@ -79,7 +79,7 @@ and ask the owner when the intent is unclear.
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-22T19:04:55Z
+- Updated: 2026-12-24T11:14:08Z
 
 ## Scope and Intent
 This document describes the Melder core architecture at the C4 level for
@@ -732,7 +732,7 @@ used by Meld to gate execution and trigger revalidation. The RiskManager folds e
 validation-required flag per Book, which it alone writes, under its lock (0.2.8335). In a dynamic frame the
 IncidentManager records what is broken, or still owes its full check, as incidents that melder's producers open and
 that resolve when the RiskManager announces a lineage settled; the ChangeControlManager keeps one change record per
-change that ended (0.2.8335, GitHub #372; Sequences: Incident Lifecycle, Change Records). Agents reach those
+transaction that ended (0.2.8335, GitHub #372; Sequences: Incident Lifecycle, Change Records). Agents reach those
 incidents and the owed checks through Nexus room commands, not through Conduit (0.2.8338, GitHub #380): each
 capability and codegen room owns one `RiftDevOpsSystem`, which its `devops_list_incidents` and
 `devops_validate_pending` commands hand a conduit the room's lookup admitted (at 0.2.8338 the capability room served
@@ -788,7 +788,7 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
   read through inheritance would make every user subclass of a guarded base unbindable.
 - `INTERNAL_MANIFEST` is a `frozenset` of `(module, qualname)` pairs imported from the hand-written loader
   `melder._build_assets._bind_guard.bind_guard`, which re-exports it alongside `MANIFEST_VERSION`, `BUILT_FOR_VERSION`
-  and `MANIFEST_ENTRY_COUNT` (639 entries at 0.2.8330). The TRUTH is the COMMITTED manifest
+  and `MANIFEST_ENTRY_COUNT` (645 entries at 0.2.8346). The TRUTH is the COMMITTED manifest
   `_bind_guard/manifest/bind_guard_manifest.py`; the loader hydrates it through a `.meldercache` under
   `__melder_cache__/__bind_guard__/` that is an ACCELERATOR and never the source. The manifest module is imported
   lazily on cache miss only, so a warm process never parses it. `_builder.py` is build-time only and is regenerated
@@ -806,7 +806,7 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
   those `monkeypatch.setattr` calls uses `raising=True`, so if the enforcement seam is ever renamed or moved again,
   the tests fail immediately instead of silently creating an attribute nothing reads. That matters because
   `test_bind.py` neutralizes the guard for its whole file via an autouse fixture; a silently-dead patch would let the
-  real manifest (639 entries) begin refusing binds mid-suite with no signal pointing back at the fixture. Preserve
+  real manifest (645 entries) begin refusing binds mid-suite with no signal pointing back at the fixture. Preserve
   `raising=True` if these sites are ever touched.
 - The guard is entirely absent from the package root: `melder/__init__.py` neither
   imports nor instantiates any guard, and exports no guard symbol.
@@ -1175,6 +1175,84 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
      dependents, the post-open check) and src/melder/aether/conduit/meld/meld.py:2209-2268
      (`_restates_broken_dependency`, `_recorded_diagnostics`)
 
+### Sequence: What a Change Marks, and How Far a Check Reaches
+Read at 9758736c4 (0.2.8346). It holds for a dynamic frame and a conjured Book: an automatic frame refuses these
+changes after conjure, and before conjure no consumer is marked, because conjure checks every spell.
+1. A mark gates a lineage's own state and raises its Book's validation flag. It builds nothing and disposes nothing:
+   the next meld of that spell runs the check (Sequence: Meld-Time Validation Gate). A mark has one of three reaches:
+   - *own* - the changed lineage alone (`register_index`, `mark_structural_change`);
+   - *downstream* - everything built on it, however far. `mark_dependents_for_revalidation` follows the registry edges
+     and, in every Book of the frame, the SpellContract consumers of each reached binding key.
+     `compute_impact_closure` follows the edges only;
+   - *waiting* - in ONE Book, the consumers that wait at an address or collect it: `list[...]`, UNRESOLVED_INPUT,
+     AMBIGUOUS_INPUT and OVERRIDE_REQUIRED sockets (`mark_collection_dependents_dirty`). It stops at those consumers.
+2. Which change marks what:
+   - Late bind: own at once; waiting at the window's commit, under the spell's frame key and, for a spell bound under
+     a spellframe or a binding name, its class's name too. Incident: `validation_required`, or `spell_broken`.
+   - Notch: own, with the version's old verdicts retired; downstream; waiting at the commit. Incident: as a late bind.
+   - A borrowed copy arrives or becomes active again (grant, link, a lender's notch): in the borrower's Book, waiting,
+     then the SpellContract consumers of the copy's key and everything downstream of those. No incident.
+   - A borrowed copy is parked or leaves (a lender's notch, uncontract, clear, sever): the SpellContract consumers of
+     its key and everything downstream of those. A sever marks every SpellContract consumer of the Book that borrowed,
+     also those of another lender's copies, and a clear does so in the Book of the conduit that asked. No waiting, no
+     incident.
+   - A pull, an uncontract, a clear and a sever do more than mark: they take the stored objects of the SpellContract
+     consumers they mark out of the borrowing conduit's own store, so the next meld of a `unique` consumer builds a new
+     object, or is refused when nothing provides its contract any more. The disposal record goes with the object, so
+     Melder never runs its disposal methods. That is meant: what a contract change drops isn't disposed, and whoever
+     works in the world cleans it up (the owner, 2026-10-14; D48 in system_docs/design/decisions/INDEX.md). Objects
+     further downstream stay stored, and can still hold the dropped one. A lender's notch only marks.
+   - Ownership transfer: own; downstream by the edges; waiting in the SOURCE Book, the one its commit names
+     (`Conduit._build_transfer_transaction_metadata`, `TransferOwnershipTransactionStrategy`). It also sets a "dirty"
+     flag on each conduit it touches (`mark_conduit_dirty`), which nothing in src/melder reads.
+   - `cleanup_spell` of the version that an index serves: own, then downstream by the edges, taken before they go
+     (`unregister_index`). No waiting, no incident.
+   - `bind_inactive`: nothing, also not a consumer that collects its address. The notch to that version marks.
+   - `cleanup_spell` of a parked version, and the two index moves: nothing, unless an index ends empty. That one goes
+     through `unregister_index` as above.
+3. How far each check reaches:
+   - A meld: its own spell, and the stale dependencies that its plan expands, one at a time, each behind its own gate.
+   - The end of a late-bind window, and a notch with `validate=True`: phases 1-4 of the version it made active.
+   - `devops_validate_pending`: the active version of each lineage with an unresolved `validation_required` incident,
+     each checked as a meld checks it and then, in any case, by its full pass (`Meld._run_full_target_pass`). A lineage
+     that is marked but has no incident isn't in the batch.
+   - `Conduit.validate_resolution()`: the whole Book, whatever is marked. Phases 1-4 run over every active spell that
+     the Book owns, unless `refresh_structural=False`. When they refuse a single spell, it raises there, and phases
+     5-11 don't start for any. Otherwise those run for the root conduit, also when a lesser asked. It enters no rebuild
+     window and takes no gate, in both frame modes.
+4. OPEN FINDINGS, each with its ticket:
+   - #385: "waiting" stops one level up. A new provider reaches the consumer that waits for it, and not what is built
+     on that consumer, whose old plan keeps building without the provider.
+   - #386: `cleanup_spell` announces no address, so a spell refused over two providers stays refused after one is
+     cleaned up, until `validate_resolution()` runs.
+   - #387: `cleanup_spell` opens no incident for the spells it marks, so `devops_list_incidents` and
+     `devops_validate_pending` don't show them.
+   - #392: `validate_resolution()` beside other threads of the same Book can fail, or leave a spell that no meld gets
+     through (Failure Modes and Error Paths, known, not fixed).
+   - #210: a consumer that waits in the target Book of a transfer isn't marked, so its meld keeps raising
+     UnresolvedInputError although the provider can be melded there, until `validate_resolution()` runs; a contract or
+     link that ends leaves a refused borrower refused; and what was melded while its dependency was refused stays
+     invalid afterward.
+   - #403 (run at 34566a98d): a SpellContract consumer in the store of a root that borrows isn't disposed when that
+     root ends, because a root severs its links before it empties its store (Sequence: Cleanup, step 1). An ordinary
+     consumer, which takes the borrowed class by its type, is disposed, and so is an object made in a child conduit.
+   - #404 (run at 34566a98d): a managed SpellContract consumer loses its whole pool where another one loses its object.
+     Bound before the pull that it needs, it can't be melded after it; bound later, it can't after any sever of its
+     root. The lease raises "has no pool to lease from", and `validate_resolution()` doesn't bring the pool back.
+   EVIDENCE:
+   - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1182-1375 (the downstream
+     walk), src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1970-2031 (waiting) and
+     src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1461-1571 (`unregister_index`)
+   - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py:866-914
+     (`_default_dirty_marker`, the mark of every commit)
+   - src/melder/aether/spellbook/spellbook.py:5967-6155 (`_dispose_spell`) and
+     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:800-837 (`_gate_transfer_impacts`)
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2783-2841 (`_invalidate_contract_consumers`), called by the
+     sever at src/melder/aether/conduit/conduit_ward/conduit_ward.py:1233-1248 (`_remove_contract`), and at a root's end
+     by src/melder/aether/conduit/conduit_ward/conduit_ward.py:1458-1497 (`_sever_all_linked_conduits`)
+   - src/melder/aether/conduit/conduit.py:7406-7493 (`validate_resolution`) and
+     src/melder/aether/conduit/conduit.py:7627-7769 (`_validate_pending`, `_pending_validation_targets`)
+
 ### Sequence: Create Lesser Conduit
 1. Parent Conduit fires pre-create hook.
 2. Acquires a pooled shell or constructs a lesser with the shared Book/configuration.
@@ -1524,8 +1602,8 @@ records none, and conjure opens none in either mode: it still raises for a broke
      (`test_the_full_pass_clears_the_case_a_direct_meld_leaves_open`, the known limit)
 
 ### Sequence: Change Records
-Since 0.2.8335 (GitHub #372; #371 P3) every change that ends leaves one `ChangeRecord`, a frozen value record kept by
-the frame's ChangeControlManager.
+Since 0.2.8335 (GitHub #372; #371 P3) every root transaction that ends, and every `cleanup_spell`, leaves one
+`ChangeRecord`, a frozen value record kept by the frame's ChangeControlManager. Four changes leave none (step 3).
 1. Every root transaction that ends writes exactly one, through the TransactionMediator's injected
    `record_change_fn` - the ChangeControlManager's bound `record_change` - after the strategy's `on_end`, in a nested
    `finally`, on every exit path: `committed` once the orchestrator committed (also when `on_end` raises after it -
@@ -1541,7 +1619,9 @@ the frame's ChangeControlManager.
    disposal and the index-destroy emission returned, else `failed` with the disposal's error unchanged. Everything
    but the outcome and the index id, the writer included, is read before the disposal, so a root teardown that lands
    meanwhile cannot stop the record. A call refused before its target resolved writes none.
-3. No record: a refused admission (no session exists), a nested leave, a session that never ends, and the checks - a
+3. No record: four changes that run no transaction - `create_cluster`, `delete_cluster`, `set_new_policy` and the
+   cleanup of a root conduit (run at 9758736c4, GitHub #398) - as well as
+   a refused admission (no session exists), a nested leave, a session that never ends, and the checks - a
    meld, `validate_resolution()`, the owed checks a capability or codegen room's `devops_validate_pending` runs
    (`Conduit._validate_pending`; the capability room's since 0.2.8339) - which run no transaction. A late bind's
    post-commit compile and window end run after their session ended and belong to its record.
@@ -1619,7 +1699,9 @@ what it owns while it can still report a failure, and only then loses the abilit
 to report.
 
 1. `Conduit.cleanup()` on a root, and `permanent_cleanup()` on a lesser, fire hooks and tear down
-   Meld, ConduitWard (the lesser lineage), SpellSpaces and Creations, clear hooks, logger last, and
+   Meld, ConduitWard (the lesser lineage, and the links: a root severs each of them here, which takes its SpellContract
+   consumers out of its store before step 7 could dispose them - OPEN FINDING, GitHub #403), SpellSpaces and
+   Creations, clear hooks, logger last, and
    then raise the collected disposal failures as one ExceptionGroup (0.2.8203). A root first closes every creation
    gate it owns - its own, its lessers' and its Book's indexes' - so a meld that arrives afterwards is refused, and
    gives the melds already inside up to one second (0.2.8331, C10 of GitHub #209; Operational Invariants). A lesser's
@@ -1786,8 +1868,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:24-125 (the contract and
   threading), src/melder/aether/spellbook/spellbook.py:7103-7135 (`_settle_incident_if_nothing_left_to_check`) and
   src/melder/aether/conduit/meld/meld.py:2123-2159 (the meld's pin, dependents filter and post-open check).
-- Every change that ends leaves exactly one change record, and a check leaves none (0.2.8335, GitHub #372; Sequence:
-  Change Records): the TransactionMediator writes one at every root end, on every exit path, after the strategy's
+- Every root transaction that ends leaves exactly one change record, and a check leaves none (0.2.8335, GitHub #372;
+  Sequence: Change Records, which also names the four changes that run no transaction and leave none): the
+  TransactionMediator writes one at every root end, on every exit path, after the strategy's
   `on_end`; `cleanup_spell` writes its own once its target resolved; a meld, `validate_resolution()` and the owed
   checks of a capability or codegen room's `devops_validate_pending` (`Conduit._validate_pending`; the capability
   room's since 0.2.8339; `validate_pending()` until 0.2.8338) run no transaction and write none. The frame keeps the
@@ -2219,7 +2302,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   still make one mark call per commit and per grant, and the watch keys are computed at topology registration. Open
   LIVE != FRESH
   gaps, each pinned by a strict xfail on EPIC-2026-10-25-dependency_watchers_listen_for_names (GitHub #210): a
-  transfer that brings a framed provider of the class into the consumer's root announces only its frame key (cell H2
+  transfer that brings a framed provider of the class into the consumer's root announces only its frame key, and
+  that to the source Book, so nothing in the target is marked (corrected 2026-12-24; cell H2
   of the epic's S1 matrix), so the waiting consumer melds as UNRESOLVED_INPUT (its UnresolvedInputError names where
   the class is bound) while a fresh twin is refused; three contract and link departures -
   `remove_spell_from_contract`, `remove_index_from_contract` and `sever_link` - mark no collection dependents, so a
@@ -2229,7 +2313,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   once the refusal lifts. Not a gap: a refused consumer whose hidden provider is disposed by `cleanup_spell` - in the
   consumer's own Book, or by a lender of a granted provider - also keeps its refusal, and that is accepted behaviour
   under the owner's ruling (2026-11-07): the errors a consumer meets after its provider's `cleanup_spell` are the
-  caller's to handle.
+  caller's to handle. His direction of 2026-12-21, that a cleanup flags what it affects, isn't built yet (GitHub #386).
   EVIDENCE: `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py:CompilerPhase3._hidden_type_key`,
   `CompilerPhase3._build_candidate_index`, `CompilerPhase3._hidden_class_candidates`,
   `CompilerPhase3._record_unresolved_miss`, `CompilerPhase3._resolve_spellmap_default`,
@@ -2985,7 +3069,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   marks nothing. Every path that changes an active copy ends in those five: a grant and its dependency copies, an
   index link and its members, a lender's notch on its linked peers and on its index-link receivers, a member's
   removal, an index destroy, an uncontract, a remove-all, a root's dependency fallout and an ownership transfer; a
-  sever marks both sides through `ConduitWard._invalidate_contract_consumers`. A version grant's copy is active
+  sever marks each side that borrowed through `ConduitWard._invalidate_contract_consumers`, and there every
+  SpellContract consumer, not only those of the copies that left. A version grant's copy is active
   exactly while its version is the lineage's active member: a notch away parks it on every linked peer, and a notch to
   it - back, or to a version granted while parked - makes it active again (`Conduit._activate_borrowed_spell`, after
   the deactivate fan-out and before the index emission; D3). A notch also marks everything downstream of the notched
@@ -3624,10 +3709,12 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/conduit/meld/meld.py:Meld._rebuild_window`, `Meld._execute_admitted` and
   `src/melder/aether/conduit/meld/creation_context/creation_context_factory.py:CreationContextFactory.get_or_build_for_spell`.
 - Phase 1 decides injection (2026-09-26): only a single class-like annotation or `list[T]` is injected; a
-  set, frozenset, dict or tuple parameter, and `typing.Any`, never are. Phase-4 validation judges only what
-  Phase 1 decided and never breaks a spell over a caller input: such parameters are REQUIRED_HOLE warnings
-  (for containers of user classes the message names list-only collection injection) and the caller supplies
-  them through meld overrides.
+  set, frozenset, dict or tuple parameter, and `typing.Any`, never are. A name that can't be resolved counts as a
+  dependency, also when it reads "Any": OPEN FINDING, GitHub #390, for a constructor inherited from another module
+  (src_components, Requirements Extraction (Phase 1)). Phase-4 validation judges only what Phase 1 decided and never
+  breaks a spell over a caller input: such parameters are REQUIRED_HOLE warnings (for containers of user classes the
+  message names list-only collection injection) and the caller supplies them through meld overrides. Only a `*args`
+  or `**kwargs` annotated with an injectable type is refused (VARIADIC_DI_UNSUPPORTED).
   EVIDENCE: `src/melder/aether/spellbook/spell_compiler/validation/strategies/annotation_shape_guard_strategy.py:AnnotationShapeGuardStrategy`
   and `src/melder/aether/spellbook/spell_compiler/validation/strategies/required_holes_strategy.py:RequiredHolesStrategy`.
 - Annotation reflection (2026-09-26): Melder reads user and library annotations without evaluating
@@ -4153,10 +4240,11 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - src/melder/aether/aetheric_mediator/claim_table.py:711-748 (`ClaimTable._collect_blocks`) and :573-607
     (`ClaimTable.release_holder`)
   - src/melder/aether/aetheric_mediator/admission_orchestrator.py:274-309 (`AdmissionOrchestrator.release`)
-- Known, not fixed: `Conduit.validate_resolution()` beside other threads on the same Book (GitHub #209 note 7963861035;
-  measured on 0.2.8345 and 0.2.8346). (1) Two calls at once: each cleans the Book's structural artifacts after it has
-  released `Spellbook._phase_run_lock`, so it can clean the ones the other is still using; that call raises
-  PhaseExecutionError from phase 2 or 3, and a call on a quiet Book passes again. (2) A call beside a meld that
+- Known, not fixed: `Conduit.validate_resolution()` beside other threads on the same Book (GitHub #392, first found in
+  #209 note 7963861035; measured on 0.2.8345 and 0.2.8346). (1) Two calls at once: each cleans the Book's structural
+  artifacts after it has released `Spellbook._phase_run_lock`, so it can clean the ones the other is still using; that
+  call raises PhaseExecutionError from phase 2 or 3, and a call on a quiet Book passes again.
+  (2) A call beside a meld that
   recompiles: the meld holds the spell's rebuild window and lock and waits for the run lock, while the check holds the
   run lock and its phase 3 worker waits for the spell's lock; the phase barrier
   (`phase_scheduler_barrier_timeout_milliseconds`, 60 s by default) ends it and the check raises PhaseTimeoutError.
@@ -5281,11 +5369,11 @@ Package root:
     committed manifest via an accelerator cache.
 - path: `src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py`
   start_line: 1
-  end_line: 661
-  loc: 661
-  verified_at: 2026-12-09T22:47:00Z
+  end_line: 667
+  loc: 667
+  verified_at: 2026-12-24T11:21:14Z
   note: GENERATED DURABLE BUILD ASSET holding `ENTRIES`; committed, do not
-    edit by hand; 639 entries.
+    edit by hand; 645 entries.
 - path: `src/melder/_build_assets/_bind_guard/_builder.py`
   start_line: 1
   end_line: 387

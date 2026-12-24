@@ -318,59 +318,54 @@
   {
    "from": "melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer",
    "to": "melder.nexus.rift.frame_viewer.view_conduit.ViewConduit",
-   "relation": "owns_lifecycle_of",
-   "why": "FrameViewer owns the conduit-scoped helper surface built over the selected frame helper.",
-   "cardinality": "one_to_one",
+   "relation": "uses",
+   "why": "Every get_view_conduit call builds a new ViewConduit over a new ViewFrame. The caller owns it; FrameViewer keeps and cleans none.",
+   "cardinality": "one_to_many",
    "phase": [
-    "runtime",
-    "cleanup"
+    "runtime"
    ],
-   "strength": "hard"
+   "strength": "soft"
   },
   {
    "from": "melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer",
    "to": "melder.nexus.rift.frame_viewer.view_frame.ViewFrame",
-   "relation": "owns_lifecycle_of",
-   "why": "FrameViewer owns the selected-frame helper surface for one active frame projection.",
-   "cardinality": "one_to_one",
+   "relation": "uses",
+   "why": "Every get_view_frame call builds a new ViewFrame over the frame's current descriptor, ACL configuration and access surface. The caller owns it; FrameViewer keeps and cleans none.",
+   "cardinality": "one_to_many",
    "phase": [
-    "runtime",
-    "cleanup"
+    "runtime"
    ],
-   "strength": "hard"
+   "strength": "soft"
   },
   {
    "from": "melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer",
    "to": "melder.nexus.rift.frame_viewer.view_multiframe.ViewMultiFrame",
-   "relation": "owns_lifecycle_of",
-   "why": "FrameViewer owns the cross-frame helper surface for descriptor inventory and comparisons.",
-   "cardinality": "one_to_one",
+   "relation": "uses",
+   "why": "Every get_view_multiframe call builds a new ViewMultiFrame, which borrows this viewer and reads through it later. The caller owns it; FrameViewer keeps and cleans none.",
+   "cardinality": "one_to_many",
    "phase": [
-    "runtime",
-    "cleanup"
+    "runtime"
    ],
-   "strength": "hard"
+   "strength": "soft"
   },
   {
    "from": "melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer",
    "to": "melder.nexus.rift.frame_viewer.view_spell.ViewSpell",
-   "relation": "owns_lifecycle_of",
-   "why": "FrameViewer owns the spell-scoped helper surface built over the selected frame helper.",
-   "cardinality": "one_to_one",
+   "relation": "uses",
+   "why": "Every get_view_spell call builds a new ViewSpell over a new ViewFrame. The caller owns it; FrameViewer keeps and cleans none.",
+   "cardinality": "one_to_many",
    "phase": [
-    "runtime",
-    "cleanup"
+    "runtime"
    ],
-   "strength": "hard"
+   "strength": "soft"
   },
   {
    "from": "melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer",
    "to": "melder.nexus.rift.projection.frame_projection_set.FrameProjectionSet",
-   "relation": "borrows",
-   "why": "FrameViewer holds borrowed projection-set references from the owning Rift instead of owning projection lifecycle itself.",
+   "relation": "uses",
+   "why": "Each read takes the frame's current view projection from the borrowed Rift (_get_required_view_projection), whose FrameProjectionSet holds it. FrameViewer keeps no projection.",
    "cardinality": "one_to_many",
    "phase": [
-    "refresh",
     "runtime"
    ],
    "strength": "borrowed"
@@ -384,6 +379,19 @@
    "phase": [
     "runtime",
     "refresh"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer",
+   "to": "melder.nexus.rift.rift.Rift",
+   "relation": "borrows",
+   "why": "FrameViewer is built with its owning Rift (TypeError without one), reads projections and the gate through it, and only drops the reference at cleanup.",
+   "cardinality": "many_to_one",
+   "phase": [
+    "init",
+    "runtime",
+    "cleanup"
    ],
    "strength": "borrowed"
   }

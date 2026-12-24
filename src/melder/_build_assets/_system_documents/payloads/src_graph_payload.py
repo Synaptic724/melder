@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29173
-CONTENT_SHA256 = '902f905b37e7421f68234c2c785a4672537b838ad0cb13671b78848889d390c2'
+LINE_COUNT = 29177
+CONTENT_SHA256 = 'a2ff4b1c0b7ecb0715e8c36397d35f343ab0a6722ed1cfb2f415742d3017cc42'
 
 TEXT = """# src_graph
 
@@ -13478,6 +13478,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Enum classifying how one parameter is satisfied during resolution.
 - responsibilities:
   - labels the current IGNORE, PLAIN, SINGLE_BY_ANNOTATION, COLLECTION_BY_ANNOTATION, SPELLMAP_DEFAULT, SPELL_CONTRACT categories
+  - reads a recorded integer from 1 to 6 as the member it stood for (_missing_); any other value raises ValueError
 - owns_state: `IGNORE`, `PLAIN`, `SINGLE_BY_ANNOTATION`, `COLLECTION_BY_ANNOTATION`, `SPELLMAP_DEFAULT`, `SPELL_CONTRACT`
 - phases: `validation`, `runtime`
 
@@ -13556,7 +13557,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - stores ordered parameter requirements for the primary call target
   - separates DI-resolved sockets from plain caller-supplied holes
   - feeds later symbolic-graph and validation phases
-- owns_state: `_spell_id`, `_spell_type`, `_existence`, `_spellframe`, `_parameters`
+  - cleans its parameter records with itself and swallows a record's cleanup error
+- owns_state: `_spell_id`, `_spell_type`, `_existence`, `_spellframe`, `_binding_name`, `_parameters`
 - phases: `validation`, `runtime`, `cleanup`
 - public methods: `binding_name`, `cleanup`, `existence`, `has_required_holes`, `iter_di_parameters`, `iter_plain_parameters`, `iter_required_holes`, `parameters`, `spell_id`, `spell_type`, `spellframe`
 
@@ -15915,7 +15917,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - error on VARIADIC_DI_UNSUPPORTED, DI_MISSING_ANNOTATION, DI_BUILTIN_ANNOTATION, DI_COLLECTION_MISSING_ELEMENT and DI_COLLECTION_NON_FRAME
   - validate only - mutate nothing
   - applies constructor-DI restrictions only to resolvable registrations
-  - treats typing.Any as not injectable, matching Phase 1, so *args: Any / **kwargs: Any are not variadic DI
+  - treats typing.Any as not injectable, matching Phase 1, so *args: Any / **kwargs: Any are not variadic DI once Any is resolved; a remaining text such as "Any" counts as injectable (GitHub #390)
 - phases: `compile`
 - public methods: `validate`
 
@@ -25563,20 +25565,22 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | --- | --- | --- | --- | --- | --- |
 | `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
 | `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | uses | `melder.nexus.rift.frame_viewer.view_action_hooks` | one_to_one | runtime | authored |
-| `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | owns_lifecycle_of | `melder.nexus.rift.frame_viewer.view_conduit.ViewConduit` | one_to_one | runtime,cleanup | authored |
-| `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | owns_lifecycle_of | `melder.nexus.rift.frame_viewer.view_frame.ViewFrame` | one_to_one | runtime,cleanup | authored |
-| `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | owns_lifecycle_of | `melder.nexus.rift.frame_viewer.view_multiframe.ViewMultiFrame` | one_to_one | runtime,cleanup | authored |
-| `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | owns_lifecycle_of | `melder.nexus.rift.frame_viewer.view_spell.ViewSpell` | one_to_one | runtime,cleanup | authored |
-| `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | borrows | `melder.nexus.rift.projection.frame_projection_set.FrameProjectionSet` | one_to_many | refresh,runtime | authored |
+| `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | uses | `melder.nexus.rift.frame_viewer.view_conduit.ViewConduit` | one_to_many | runtime | authored |
+| `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | uses | `melder.nexus.rift.frame_viewer.view_frame.ViewFrame` | one_to_many | runtime | authored |
+| `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | uses | `melder.nexus.rift.frame_viewer.view_multiframe.ViewMultiFrame` | one_to_many | runtime | authored |
+| `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | uses | `melder.nexus.rift.frame_viewer.view_spell.ViewSpell` | one_to_many | runtime | authored |
+| `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | uses | `melder.nexus.rift.projection.frame_projection_set.FrameProjectionSet` | one_to_many | runtime | authored |
 | `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | borrows | `melder.nexus.rift.rift_gate.rift_gate.RiftGate` | many_to_one | runtime,refresh | authored |
+| `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | borrows | `melder.nexus.rift.rift.Rift` | many_to_one | init,runtime,cleanup | authored |
 
 - `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` -> `melder.nexus.rift.frame_viewer.view_action_hooks`: FrameViewer uses the shared view-action hook wrapper module for public viewer actions and the no-op action scope fallback.
-- `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` -> `melder.nexus.rift.frame_viewer.view_conduit.ViewConduit`: FrameViewer owns the conduit-scoped helper surface built over the selected frame helper.
-- `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` -> `melder.nexus.rift.frame_viewer.view_frame.ViewFrame`: FrameViewer owns the selected-frame helper surface for one active frame projection.
-- `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` -> `melder.nexus.rift.frame_viewer.view_multiframe.ViewMultiFrame`: FrameViewer owns the cross-frame helper surface for descriptor inventory and comparisons.
-- `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` -> `melder.nexus.rift.frame_viewer.view_spell.ViewSpell`: FrameViewer owns the spell-scoped helper surface built over the selected frame helper.
-- `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` -> `melder.nexus.rift.projection.frame_projection_set.FrameProjectionSet`: FrameViewer holds borrowed projection-set references from the owning Rift instead of owning projection lifecycle itself.
+- `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` -> `melder.nexus.rift.frame_viewer.view_conduit.ViewConduit`: Every get_view_conduit call builds a new ViewConduit over a new ViewFrame. The caller owns it; FrameViewer keeps and cleans none.
+- `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` -> `melder.nexus.rift.frame_viewer.view_frame.ViewFrame`: Every get_view_frame call builds a new ViewFrame over the frame's current descriptor, ACL configuration and access surface. The caller owns it; FrameViewer keeps and cleans none.
+- `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` -> `melder.nexus.rift.frame_viewer.view_multiframe.ViewMultiFrame`: Every get_view_multiframe call builds a new ViewMultiFrame, which borrows this viewer and reads through it later. The caller owns it; FrameViewer keeps and cleans none.
+- `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` -> `melder.nexus.rift.frame_viewer.view_spell.ViewSpell`: Every get_view_spell call builds a new ViewSpell over a new ViewFrame. The caller owns it; FrameViewer keeps and cleans none.
+- `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` -> `melder.nexus.rift.projection.frame_projection_set.FrameProjectionSet`: Each read takes the frame's current view projection from the borrowed Rift (_get_required_view_projection), whose FrameProjectionSet holds it. FrameViewer keeps no projection.
 - `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` -> `melder.nexus.rift.rift_gate.rift_gate.RiftGate`: Every viewer read takes and releases the calling thread's ticket on the owning Rift's gate, reached through the borrowed Rift (rift.rift_gate) and held in a local for the read.
+- `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` -> `melder.nexus.rift.rift.Rift`: FrameViewer is built with its owning Rift (TypeError without one), reads projections and the gate through it, and only drops the reference at cleanup.
 
 ### Edge candidates (8, unconfirmed)
 

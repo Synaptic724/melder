@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16204
-CONTENT_SHA256 = '27fbb968760929fb406d98030a02c74bee4bab4717cf23b50b8840753156fd2e'
+LINE_COUNT = 16278
+CONTENT_SHA256 = 'f2487d399b3a0ed128bc6056d0262384e28b35984bee18036c4fc15e08824878'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -24,7 +24,7 @@ TEXT = """# Src Components (C3/C2/C1)
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-22T19:06:37Z
+- Updated: 2026-12-24T11:14:08Z
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -714,7 +714,7 @@ consumer refused because of the copy stays refused after it leaves - an open gap
 EPIC-2026-10-25-dependency_watchers_listen_for_names (GitHub #210), each departure pinned by a strict xfail. A
 lender's `cleanup_spell` of the granted provider leaves the refusal standing too, and that is accepted behaviour,
 not a gap: under the owner's ruling (2026-11-07) a consumer's errors after its provider is cleaned are the caller's
-to handle.
+to handle. His direction of 2026-12-21, that a cleanup flags what it affects, isn't built yet (GitHub #386).
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._add_contracted_spell`.
 
 A reactivated copy announces the same keys (2026-12-16, 0.2.8336, C14 of GitHub #209; the owner's go of that day;
@@ -931,11 +931,12 @@ EVIDENCE: `src/melder/utilities/caching_system/caching_system.py:CachingSystem`,
 `src/melder/aether/spellbook/spellbook.py:Spellbook._emit_cache_file_if_required` and
 `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem._build_conjure_cache_state`.
 
-Configured-Book recording (2026-09-23): normal _conjure_logic re-enters the origin-aware frozen
+Configured-Book recording (2026-09-23): a normal conjure
+(`_conjure_within_transaction_window`) re-enters the origin-aware frozen
 configuration path and binds frame posture when public configure_aether_frame or shared policy
 already locked the Book. This preserves Book and frame twins, including Rift policy, without
 changing rich configuration values. The existing-conduit route retains its equivalent Book-emission
-step. EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._conjure_logic` and
+step. EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._conjure_within_transaction_window` and
 `Spellbook._validate_and_freeze_configuration`.
 
 Purpose:
@@ -2714,7 +2715,8 @@ Owned State:
 - `_conduits`, `_spell_registry` (`_selected_spell_registry` was retired at 0.2.8327).
 - `_spell_id_registry` and `_owns_spell_id_registry` (0.2.8327): the uniqueness scope's `SpellIdRegistry`, owned
   only under per-frame spell ids.
-- `_devops_information_registry`, `_conduit_cloud`, `_conduit_clusters`.
+- `_devops_information_registry` and `_conduit_cloud`. The `ConduitCloud` owns the frame's named conduits and its
+  clusters (`_conduit_clusters`).
 - `_spell_system_states`, `_dev_ops_manager`.
 - `_lookup_container`: the frame's active binding-signature claims (`LookupContainer`).
 - `_configuration` (bound by Spellbook), `_frame_configuration`.
@@ -4498,8 +4500,8 @@ Owned State:
 - `Workstation`: strong/weak binding stores, active target name/store,
   default weak-ref posture, and optional event publisher.
 - `CommandSystem`: owning room reference, workstation reference, one stable
-  command-system id, and one nested public-command call-depth counter used to
-  suppress duplicate memory emission from internal command-to-command calls.
+  command-system id, and the borrowed `_devops_system`. No call depth is counted: each public command that enters
+  `_entered_command_action` and succeeds emits its own memory record, while room memory is on.
 - `CodegenCommandSystem`: the base command-system state above plus one
   attached `_codegen_system` reference.
 - `CommandSystem._devops_system` (0.2.8338): the room's `RiftDevOpsSystem`, borrowed - None from construction until
@@ -5440,8 +5442,13 @@ grant's docstring said lookups resolve to each new version, which only an index 
 `_emit_index_notch`'s docstring names both conduit fan-outs. Every change these make to a borrower's active copy ends
 in the borrower Book's contracted-map mutators, which mark the copy's SpellContract consumers for revalidation (rule
 2; see Spellbook Core). `_invalidate_contract_consumers` keeps marking and extracting on grant, uncontract, sever and
-remove-all, and its registry mark now walks on to what depends on the consumers. `_get_spell_contract_keys`'s
-comment names the Phase 8 analyzer's signature read it mirrors, since Meld's copy is gone.
+remove-all, and its registry mark now walks on to what depends on the consumers. A grant and an uncontract name the
+copy's key; a sever (on each side that borrowed) and a remove-all (on the side that asked) name none, so they reach
+every SpellContract consumer of that Book, whichever lender it borrows from. What it extracts leaves the store together
+with its disposal record, so nothing disposes it; for a contract change that is meant (the owner, 2026-10-14; D48 in
+system_docs/design/decisions/INDEX.md). A root's own end severs its links before it empties its store, so its
+SpellContract consumers aren't disposed there either: OPEN FINDING, GitHub #403. `_get_spell_contract_keys`'s comment
+names the Phase 8 analyzer's signature read it mirrors, since Meld's copy is gone.
 EVIDENCE: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._add_spell_to_contract`,
 `ConduitWard._emit_index_notch`, `ConduitWard._get_spell_contract_keys` and
 `src/melder/aether/conduit/conduit.py:Conduit._activate_borrowed_spell`.
@@ -6109,7 +6116,9 @@ Lifecycle/Cleanup:
 - A pool is composed at owner stamping (conjure - the active versions and, since 0.2.8248, the versions parked with
   `bind_inactive` before it - a post-conjure bind or bind_inactive, an ownership transfer's stamps) and lives in the root store's `_managed_quantities` until the store gives it up: an extract (a transfer's
   move or no-move) unregisters it, a restore installs it in another store, `discard_managed_quantity` removes one a
-  failed transfer's stamp composed, and the store's cleanup cleans it before the disposable registry.
+  failed transfer's stamp composed, and the store's cleanup cleans it before the disposable registry. When the managed
+  class is itself a SpellContract consumer, a pull, an uncontract, a clear or a sever that marks it extracts its pool
+  as well, and later melds of that class fail: OPEN FINDING, GitHub #404.
 - The registry is built last by `Aether.__init__` and cleaned by `Aether.cleanup` right after the frames; its
   cleanup publishes empty maps as tombstones and resets the singleton bookkeeping; `_reset_singleton_for_tests()`
   clears it for a fresh world.
@@ -6996,7 +7005,8 @@ Conjure validation report (2026-09-26):
   `details["cycle"]` are unchanged.
   EVIDENCE: `src/melder/aether/spellbook/spell_compiler/validation/strategies/circular_dependency_strategy.py:CircularDependencyStrategy._cycle_message`.
 - ParameterPolicyStrategy matches Phase 1: `typing.Any` is not a DI target, so `*args: Any` / `**kwargs: Any` are
-  not reported as variadic DI (VARIADIC_DI_UNSUPPORTED). LIST_ELEMENT_NOT_DI_TARGET fires only when a user class
+  not reported as variadic DI (VARIADIC_DI_UNSUPPORTED) - once `Any` is resolved. One inherited as text from another
+  module can stay text, and is refused (GitHub #390). LIST_ELEMENT_NOT_DI_TARGET fires only when a user class
   sits inside the element (`list[Optional[Plugin]]`), never for `list[str]` or `list[Any]`; the REQUIRED_HOLE
   list-only hint appears only when a set/frozenset/dict/tuple holds a user class.
 - EVIDENCE: `src/melder/utilities/custom_exceptions/spellbook_validation_error.py:SpellbookValidationError`,
@@ -7162,9 +7172,10 @@ Ambiguous providers reported through Phase 4 (2026-10-04, 0.2.8224):
   `src/melder/utilities/helpers/general_helpers.py:SpellInputUtils.normalize_frame_key`.
 
 Caller-supplied container parameters (2026-09-26):
-- Phase 1 is the single decider of injection: it injects only a single class-like annotation
-  (SINGLE_BY_ANNOTATION) or `list[T]` (COLLECTION_BY_ANNOTATION). A set, frozenset, dict or tuple parameter is
-  always PLAIN, a caller input, and `typing.Any` is never a DI target.
+- Phase 1 is the single decider of injection: it injects only a single class-like annotation, or a name it could
+  not resolve (SINGLE_BY_ANNOTATION), or a `list` of either (COLLECTION_BY_ANNOTATION). A set, frozenset, dict or
+  tuple parameter is always PLAIN, a caller input. `typing.Any` is no DI target, but the text "Any" is one while it
+  can't be resolved (Subcomponent: Requirements Extraction (Phase 1), its open finding).
 - Phase 4 agrees: AnnotationShapeGuardStrategy judges only `list[T]` elements and forward references (warnings) and
   treats `typing.Any` as not injectable. A default-less container parameter is a REQUIRED_HOLE whose message adds
   that Melder injects collections only as `list[T]`. Such spells conjure; the value is supplied through meld
@@ -9281,7 +9292,9 @@ Data Structures:
 - `INTERNAL_MANIFEST`: `FrozenSet[Tuple[str, str]]` of `(module, qualname)` pairs,
   imported from the hand-written loader `melder._build_assets._bind_guard.bind_guard`,
   which also re-exports `MANIFEST_VERSION`, `BUILT_FOR_VERSION` and
-  `MANIFEST_ENTRY_COUNT` (639 at 0.2.8327, `SpellIdRegistry` joined, GitHub #361; 638 at 0.2.8326, `_ThreadMint`
+  `MANIFEST_ENTRY_COUNT` (645 at 0.2.8346: `BindWindow`, `ChangeRecord`, `IncidentRecord`, `RiftDevOpsSystem`,
+  `NestedTransactionJoiner` and `ResolutionRunArtifacts` joined; 639 at 0.2.8327, `SpellIdRegistry` joined,
+  GitHub #361; 638 at 0.2.8326, `_ThreadMint`
   joined, GitHub #360; 637 at 0.2.8324,
   `SpellIdCollisionError` joined, GitHub #356; 631 at 0.2.8281, `HiddenProviderStrategy` and
   `HiddenProviderReport` joined; 629 at
@@ -9700,6 +9713,60 @@ Concurrency/Threading:
 Key Files (C1):
 - `src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/parameter_di_shape.py`
 
+### Subcomponent: Requirements Extraction (Phase 1)
+Parent Component: SpellCompiler and Validation Pipeline
+Purpose:
+- Turn one spell's constructor, or its callable, into the ordered parameter records that every later phase reads.
+  Described from the code at 9758736c4 (0.2.8346).
+Contract/Interface:
+- `SpellRequirementsFinder(spell).build_requirements()` reads the call target once and returns `SpellRequirements`:
+  one `SpellParameterRequirement` per visible parameter, in signature order, `*args` and `**kwargs` included. An
+  existing-creation spell gets an empty list. It looks up no spell and builds no graph.
+- When it runs: once at bind (`SpellGeneralProfile.complete_with_spell`, after the bind_activation hooks), kept on the
+  spell's resolution profile. `CompilerPhase1.run` borrows that result while it is live and carries the spell's id, and
+  runs the finder again only when it isn't. So what a constructor requires is normally decided at bind, not at conjure.
+- Signature: the class profile's FORWARDREF signature when it was taken from the same object, otherwise
+  `inspect.signature(..., annotation_format=FORWARDREF)`. A target with no readable signature (TypeError, ValueError)
+  gets no parameters.
+- Annotations that hold no string and no ForwardRef are used as they are. Otherwise `_resolve_parameter_annotations`
+  evaluates them, for a class those of its `__init__`:
+  1. For a class, a name is looked up in the bound class's own attributes, then in the module of the bound class
+     (`inspect.getmodule(call_target)`). For a function, in its `__globals__`. Builtins come after both; `typing` and
+     ten of its names (`Optional`, `Union`, `List` and others, not `Any`) are added where the module has no such name.
+  2. If evaluating any one of them raises, all are read again unevaluated and resolved one by one: plain and dotted
+     names, subscripts and `|`.
+  3. What still can't be resolved stays as its source text. Nothing is raised.
+- `_classify_parameter` then gives each one its `ParameterDIShape` (the entry above). `_looks_like_di_target` counts a
+  class outside `builtins`, a ForwardRef and any remaining text as a DI target; `typing.Any`, the builtin scalars and
+  `object` aren't one. So a name that couldn't be resolved, `"Any"` included, becomes a dependency on that name.
+- OPEN FINDING (GitHub #390): for a constructor inherited from another module, step 1 looks in the subclass's module,
+  while the names belong to the module that the constructor is written in. It shows for annotations that are text (that
+  module imports `annotations` from `__future__`, or quotes them), and for a name that it imports only under
+  `TYPE_CHECKING`: Python hands that one out as a ForwardRef, with no text anywhere.
+  - A name that the subclass's module lacks stays text. `value: Any` becomes a dependency on "Any", and `**kwargs: Any`
+    makes Phase 4 refuse the spell with VARIADIC_DI_UNSUPPORTED (both reported on #390).
+  - A name that the subclass's module, or the class body, gives to something else resolves to that other object, and
+    conjure doesn't report it. Run with a base constructor that asks for `Engine`: another class called `Engine` in the
+    subclass's module changes nothing, because a class is looked up by its name; with `Motor as Engine` there, a Motor
+    is injected, or the meld raises UnresolvedInputError when none is bound; with `Engine = int` in the class body it
+    is a plain parameter, and the meld fails with Python's TypeError about a missing argument.
+Data Structures:
+- `SpellRequirements` (spell id, type, existence, frame, binding name, parameters) and `SpellParameterRequirement`
+  (name, position, kind, annotation, default, shape, optional flag, list element, SpellMap default). The spell's
+  resolution profile owns the bind-time one; a compiler artifact that borrowed it never cleans it
+  (`_requirements_borrowed`).
+Concurrency/Threading:
+- The finder's RLock covers its cleanup only. `build_requirements` takes no lock; each caller builds its own finder.
+Failure Modes:
+- OperationCancelledError when the cancel event is set. RuntimeError "SpellRequirementsFinder requires a live SpellIndex
+  current id." A bind whose extraction raises publishes no spell (`Bind` cleans the unpublished one).
+Key Files (C1):
+- `src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements_finder.py`
+- `src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements.py`
+- `src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_parameter_requirements.py`
+- `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_1.py`
+- `src/melder/aether/spellbook/spell_compiler/spell_examiner/strategies/resolution_profile_strategy.py`
+
 ### Subcomponent: SpellMap Descriptor
 Parent Component: DI Descriptors and Contract Sockets
 Purpose:
@@ -9805,7 +9872,9 @@ Purpose:
 Contract/Interface:
 - `SpellValidationSystem.validate_spell(...)`.
 - Strategies judge what Phase 1 decided and never break a spell over a parameter Phase 1 made a caller input
-  (2026-09-26: container parameters are REQUIRED_HOLE warnings, not shape errors).
+  (2026-09-26: container parameters are REQUIRED_HOLE warnings, not shape errors). `*args` and `**kwargs` are the
+  exception: Phase 1 marks them IGNORE, and one annotated with an injectable type breaks its spell
+  (`ParameterPolicyStrategy`, VARIADIC_DI_UNSUPPORTED).
 - User-fixable messages name spells (never bare ids) and end with what to change; internal consistency codes
   are listed in `SpellbookValidationError.INTERNAL_CODES` (2026-09-26).
 - DuplicateSpellNameStrategy uses the same case-insensitive frame/binding key as registration and Meld
@@ -10847,8 +10916,10 @@ Key Files (C1):
 Parent Component: DevOps Control Plane
 Purpose:
 - Track lineage validity, dependencies and per-conduit resolution state; a mark gates the lineage's own state.
-- The collection-frame sensitivity index also tracks OVERRIDE_REQUIRED consumers. Bind/notch/removal notifications
-  invalidate those consumers without executable dependency IDs. False roots publish no watched constructor key;
+- The collection-frame sensitivity index also tracks OVERRIDE_REQUIRED consumers and, since 0.2.8224, AMBIGUOUS_INPUT
+  ones. A bind, a notch, and a borrowed copy that arrives or becomes active again invalidate those consumers without
+  executable dependency IDs. No removal does (corrected 2026-12-24: this said removals did; src_architecture,
+  Sequence: What a Change Marks, and How Far a Check Reaches). False roots publish no watched constructor key;
   Optional/ForwardRef keys normalize as matching does.
   EVIDENCE: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:SpellSystemStates._extract_collection_frame_keys`.
 - UNRESOLVED_INPUT consumers (2026-09-26) are watched the same way, under the expected type's frame key,
@@ -10863,6 +10934,8 @@ Purpose:
   LIVE != FRESH gap on EPIC-2026-10-25-dependency_watchers_listen_for_names (GitHub #210), each pinned by a strict
   xfail; for `cleanup_spell`, in the consumer's Book or a lender's of a granted provider, it is accepted behaviour
   under the owner's ruling (2026-11-07): a consumer's errors after its provider is cleaned are the caller's to handle.
+  The owner's direction of 2026-12-21 is another one: a cleanup flags what it affects. The code doesn't do so yet,
+  and GitHub #386 holds what is open.
   EVIDENCE: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:SpellSystemStates._extract_collection_frame_keys`.
 Contract/Interface:
 - `register_index`, `update_dependencies` and the marks: `mark_structural_change`,
@@ -11254,8 +11327,7 @@ Purpose:
   assets in sync.
 Contract/Interface:
 - `space`, `list_assigned_frame_names`, `get_selected_contract_names(...)`,
-  `create_frame_link(...)`, `refresh_runtime_projections(...)`, `get_frame_viewer()`,
-  and `event_configuration`.
+  `create_frame_link(...)`, `refresh_runtime_projections(...)` and `get_frame_viewer()`.
 - Agent doors (0.2.8301, GitHub #274, step 3), each holding the calling thread's gate ticket for the call through
   `_entered_door`: `get_frame_link_contract`, `create_frame_link`, `get_frame_viewer`, `get_nexus_frame`,
   `create_nexus_frame`, `list_accessible_nexus_frame_names`, `list_accessible_non_nexus_frame_names`. Untagged,
@@ -11265,8 +11337,8 @@ Contract/Interface:
   `_create_frame_link` that untagged paths use.
 Data Structures:
 - one owned `_space`, `_is_registered`, `_is_active`, `_metadata`, one
-  `FrameLinkContract` per engaged frame, one `RiftGate`, plus the room-local
-  `_event_configuration`. The room borrows the gate (`RiftSpace._rift_gate`) and hands it to its workstation.
+  `FrameLinkContract` per engaged frame and one `RiftGate`. The room owns its event system, and borrows the gate
+  (`RiftSpace._rift_gate`) and hands it to its workstation.
 Concurrency/Threading:
 - `Rift` uses an `RLock`; `RiftSpace` also owns an `RLock` because it manages attached viewer state, event-system
   state, memory-system state, workstation state, and command-system state. Each cleanup takes its own lock only to
@@ -12552,9 +12624,9 @@ EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.cleanup`, `Conduit._perm
   verified_at: 2026-11-02T12:02:57Z
 - path: `src/melder/aether/spellbook/spell_compiler/dag/socket_kind.py`
   start_line: 1
-  end_line: 108
-  loc: 108
-  verified_at: 2026-11-07T20:43:01Z
+  end_line: 110
+  loc: 110
+  verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/nexus/configuration/rift_access_mode.py`
   start_line: 1
   end_line: 52
@@ -12577,9 +12649,9 @@ EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.cleanup`, `Conduit._perm
   verified_at: 2026-11-01T23:24:09Z
 - path: `src/melder/nexus/configuration/rift_configuration.py`
   start_line: 1
-  end_line: 573
-  loc: 573
-  verified_at: 2026-11-01T23:24:09Z
+  end_line: 742
+  loc: 742
+  verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/aether/spellbook/spellframe_kind/spellframe_kind.py`
   start_line: 1
   end_line: 51
@@ -12751,9 +12823,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/conduit/meld/contracts/spell_map.py`
   start_line: 1
-  end_line: 382
-  loc: 382
-  verified_at: 2026-11-07T15:20:59Z
+  end_line: 388
+  loc: 388
+  verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/aether/conduit/meld/contracts/spell_contract.py`
   start_line: 1
   end_line: 351
@@ -12989,9 +13061,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-12-17T14:48:54Z
 - path: `src/melder/nexus/rift/command_system/static_command_system.py`
   start_line: 1
-  end_line: 789
-  loc: 789
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 810
+  loc: 810
+  verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/nexus/rift/command_system/capability_command_system.py`
   start_line: 1
   end_line: 1714
@@ -13009,9 +13081,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-11-22T16:11:43Z
 - path: `src/melder/nexus/rift/codegen_system/codegen_system.py`
   start_line: 1
-  end_line: 591
-  loc: 591
-  verified_at: 2026-10-25T12:02:52Z
+  end_line: 615
+  loc: 615
+  verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/nexus/acl/builder/frame_acl_builder.py`
   start_line: 1
   end_line: 773
@@ -13024,9 +13096,9 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/nexus/rift/codegen_system/namespace/codegen_namespace_builder.py`
   start_line: 1
-  end_line: 235
-  loc: 235
-  verified_at: 2026-10-25T12:02:52Z
+  end_line: 282
+  loc: 282
+  verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/nexus/rift/codegen_system/namespace/codegen_namespace_configuration.py`
   start_line: 1
   end_line: 397
@@ -13049,19 +13121,19 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/nexus/rift/codegen_system/execution/codegen_compiler.py`
   start_line: 1
-  end_line: 102
-  loc: 102
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 170
+  loc: 170
+  verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/nexus/rift/codegen_system/execution/codegen_executor.py`
   start_line: 1
-  end_line: 127
-  loc: 127
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 215
+  loc: 215
+  verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/nexus/rift/codegen_system/execution/codegen_execution_result.py`
   start_line: 1
-  end_line: 355
-  loc: 355
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 437
+  loc: 437
+  verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/nexus/rift/codegen_system/observability/codegen_monitor.py`
   start_line: 1
   end_line: 182
@@ -13191,14 +13263,14 @@ description of the file; what changed in a file is recorded in the Context / Han
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/utilities/custom_exceptions/unresolved_input_error.py`
   start_line: 1
-  end_line: 417
-  loc: 417
-  verified_at: 2026-11-07T20:43:01Z
+  end_line: 548
+  loc: 548
+  verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py`
   start_line: 1
-  end_line: 1775
-  loc: 1775
-  verified_at: 2026-11-07T20:43:01Z
+  end_line: 1815
+  loc: 1815
+  verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py`
   start_line: 1
   end_line: 772
@@ -13758,9 +13830,9 @@ Modules of `src/melder/nexus/acl/`:
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py`
   start_line: 1
-  end_line: 661
-  loc: 661
-  verified_at: 2026-12-09T22:47:00Z
+  end_line: 667
+  loc: 667
+  verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/_build_assets/_build_asset_runner.py`
   start_line: 1
   end_line: 399
@@ -13955,58 +14027,12 @@ unbreakable tokens (`configuration_standards.md`).
 REGENERATION: this section is a derived inventory. Re-walk the package rather
 than hand-editing entries, so it cannot drift silently from source.
 
-PARTIAL WALK, 2026-08-01, DECLARED RATHER THAN SILENT. The 2026-07-30 walk
-above predates `aether/aetheric_mediator/`, which was created 2026-07-31. That
-package was walked on 2026-08-01 under the same rule (module docstring, then
-`__agent_purpose__`, then first class docstring) and its 14 entries appear in
-their own block below. THE REST OF THIS INVENTORY IS STILL THE 2026-07-30 WALK
-and has not been re-verified since. The count below is a MEASURED total of
-`src/melder/**/*.py` excluding `__init__.py` at 2026-08-01, not 560 plus an
-assumption - it happens to reconcile exactly (560 + 14), which is itself
-evidence that no other module moved in between. A full re-walk is still owed
-and is the only thing that can confirm the other 560 entries.
+2026-12-24, at 9758736c4: compared with a full walk of `src/melder/**/*.py`, `__init__.py` excluded. The
+26 modules created since the first walk that nobody had added are in now, each with its text by the rule above, and
+no listed module is gone. The purpose lines that stood here already were not generated again. The notes on the
+partial updates between 2026-08-01 and 2026-12-22 are in git history.
 
-Module count: 574 (excluding `__init__.py`), measured 2026-08-01.
-
-2026-10-15: the five managed-spell modules (0.2.8242-0.2.8244) were added by hand, each with its first class
-docstring line by the same rule; the rest of the walk is unchanged and the count above is not remeasured.
-
-PARTIAL UPDATE, 2026-09-26, DECLARED. The override site-plan lane removed the entries of the 20
-modules it deleted and added its 5 new modules under the same rule. Modules other lanes created or deleted
-since 2026-08-01 are not reflected here; group counts below are counts of the listed entries. A full re-walk is
-still owed.
-
-2026-11-08: the entry of `generalized_cache_runtime_rows_SCRATCH.py`, a 35-byte scratch marker deleted from source in
-0.2.8284 (GitHub #256), was removed by hand, and the aether group's header now counts its 286 listed entries (it read
-285 against 287 listed before the removal); the rest of the walk is unchanged and the module count above is not
-remeasured.
-
-2026-12-06: the entry of `utilities/helpers/package.py`, deleted from source at 0.2.8321 (GitHub #353), was removed
-by hand, and the utilities group's header now counts its 45 listed entries (it read 46); the rest of the walk is
-unchanged and the module count above is not remeasured.
-
-2026-12-15: the three modules 0.2.8335 created (GitHub #372) - `spellbook/bind_window.py`,
-`aetheric_frame/dev_ops/change_control_manager/change_record/change_record.py` and
-`aetheric_frame/dev_ops/incident_manager/incident_record.py` - were added by hand, each with its first class
-docstring line by the same rule (none has a module docstring or `__agent_purpose__`), and the aether group's header
-now counts its 289 listed entries (it read 286); the rest of the walk is unchanged and the module count above is not
-remeasured.
-
-2026-12-17: the module 0.2.8338 created (GitHub #380), `nexus/rift/rift_space/devops_system/rift_devops_system.py`,
-was added by hand with its first class docstring line by the same rule (it has no module docstring or
-`__agent_purpose__`), and the nexus group's header now counts its 125 listed entries (it read 122 against 124 listed
-before this addition); the rest of the walk is unchanged and the module count above is not remeasured.
-
-2026-12-19: the module 0.2.8341 created (GitHub #382), `aether/aetheric_mediator/nested_transaction_joiner.py`, was
-added by hand with its module docstring's first line by the same rule, and the aetheric_mediator group's header now
-counts its 15 listed entries (it read 14); `participation.py` and `unwind_conflict_error.py` (2026-08-03) and the
-`strategies/` modules are still not listed there. The rest of the walk is unchanged and the module count above is not
-remeasured.
-
-2026-12-22: the module 0.2.8346 created (GitHub #384), `spell_compiler/system/resolution_run_artifacts.py`, was added by
-hand with its first class docstring line by the same rule (it has no module docstring or `__agent_purpose__`), and the
-aether group's header now counts its 290 listed entries (it read 289); the rest of the walk is unchanged and the module
-count above is not remeasured.
+Module count: 604, measured 2026-12-24. Each group's count is that of its listed entries.
 
 **Package root** - 9 modules
 
@@ -14020,7 +14046,7 @@ count above is not remeasured.
 - `src/melder/__version__.py` - Version metadata exposed by the top-level Melder package
 - `src/melder/system_document.py` - Top-level hardcopy system document object for agent-facing Melder surfaces
 
-**_build_assets/ - generated durable build assets** - 10 modules
+**_build_assets/ - generated durable build assets** - 15 modules
 
 - `src/melder/_build_assets/_agent_documentation/_builder.py` - Agent-metadata harvester and durable asset builder
 - `src/melder/_build_assets/_agent_documentation/agent_documentation.py`
@@ -14035,7 +14061,17 @@ count above is not remeasured.
 - `src/melder/_build_assets/_build_asset_runner.py` - Discovery-driven runner for every durable build asset melder ships
 - `src/melder/_build_assets/_system_documents/_builder.py`
   System documents: template source and committed-manifest builder
+- `src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py`
+  GENERATED BUILD ASSET - DO NOT EDIT MANUALLY
+- `src/melder/_build_assets/_system_documents/manifest/system_documents_index.py`
+  GENERATED BUILD ASSET - DO NOT EDIT MANUALLY
 - `src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py`
+  GENERATED BUILD ASSET - DO NOT EDIT MANUALLY
+- `src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py`
+  GENERATED BUILD ASSET - DO NOT EDIT MANUALLY
+- `src/melder/_build_assets/_system_documents/payloads/src_components_payload.py`
+  GENERATED BUILD ASSET - DO NOT EDIT MANUALLY
+- `src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py`
   GENERATED BUILD ASSET - DO NOT EDIT MANUALLY
 - `src/melder/_build_assets/_system_documents/system_documents.py`
   Loader for melder's four package-root system documents
@@ -14045,7 +14081,7 @@ count above is not remeasured.
 - `src/melder/__melder_cache__/__melder_cache__.py`
   This module serves as a cache for Melder-related data and functions
 
-**aether/ - substrate, spellbook, conduit, dev-ops control plane** - 290 modules
+**aether/ - substrate, spellbook, conduit, dev-ops control plane** - 297 modules
 
 - `src/melder/aether/aether.py` - The global singleton root that owns all `AethericFrame` instances
 - `src/melder/aether/aether_configuration.py` - Mutable-to-frozen configuration surface for Aether root policy
@@ -14197,6 +14233,8 @@ count above is not remeasured.
   Build spell-bound `CreationContext` objects from phase-11 creation inputs
 - `src/melder/aether/conduit/meld/creation_context/creation_context_factory.py`
   Produce spell-shaped `CreationContext` instances
+- `src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py`
+  Rare-path ownership of shared context input replacement and publication
 - `src/melder/aether/conduit/meld/meld.py`
   ## Meld: Spell Activation and Dependency Resolution Meld is the **shared runtime core** for s...
 - `src/melder/aether/conduit/meld/spellspace_meld.py` - Concrete spellspace-facing meld front door
@@ -14417,8 +14455,6 @@ count above is not remeasured.
   Live compiler phase-11 wrapper over `CodegenCreationSystem`
 - `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_2.py` - Compiler phase 2 surface
 - `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py` - Compiler phase 3 surface
-- `src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py` - Structural
-  snapshot seam: capture, classify and replay of phase 3-4 rows (2026-09-26)
 - `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_4.py` - Compiler phase 4 surface
 - `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py` - Compiler phase 5 surface
 - `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_6.py` - Compiler phase 6 surface
@@ -14433,6 +14469,8 @@ count above is not remeasured.
   Shared static generic helper surface for compiler phases
 - `src/melder/aether/spellbook/spell_compiler/profiles/resolution_profile.py`
   Placeholder representation of a symbolic node in a spell's dependency graph
+- `src/melder/aether/spellbook/spell_compiler/shared_assets/codegen_signature.py`
+  Single implementation of the compiler's codegen signature path
 - `src/melder/aether/spellbook/spell_compiler/spell_analyzer/data/spell_existence_occurrence_analysis.py`
   One visible spell-id to existence row captured during the phase-8 spell walk
 - `src/melder/aether/spellbook/spell_compiler/spell_analyzer/data/spell_occurrence_graph_analysis.py`
@@ -14480,6 +14518,8 @@ count above is not remeasured.
   Phase 1 **per-spell requirements artifact**
 - `src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements_finder.py`
   Build the Phase 1 requirement artifact for one bound: class: 'Spell`
+- `src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py` - Structural
+  snapshot seam: capture, classify and replay of phase 3-4 rows (2026-09-26)
 - `src/melder/aether/spellbook/spell_compiler/symbolic_graph/spell_symbolic_dependency.py`
   Phase 2 representation of a **single constructor socket** for a spell
 - `src/melder/aether/spellbook/spell_compiler/symbolic_graph/spell_symbolic_graph.py`
@@ -14550,12 +14590,15 @@ count above is not remeasured.
   Guard that spellbook visibility filtering has not silently amputated needed dependencies from...
 - `src/melder/aether/spellbook/spell_compiler/topology/spell_local_topology.py`
   Internal Immutable description of a single constructor socket on a spell
+- `src/melder/aether/spellbook/spell_compiler/validation/hidden_provider_report.py` - Internal
 - `src/melder/aether/spellbook/spell_compiler/validation/spell_validation_context.py`
   Per-spell context passed to each validation strategy
 - `src/melder/aether/spellbook/spell_compiler/validation/spell_validation_issue.py`
   Single validation issue (error or warning) produced by a strategy
 - `src/melder/aether/spellbook/spell_compiler/validation/spell_validation_result.py`
   Aggregate validation result for a single spell
+- `src/melder/aether/spellbook/spell_compiler/validation/strategies/ambiguous_provider_strategy.py`
+  Refuse a spell whose single typed parameter has several registered providers, and say which
 - `src/melder/aether/spellbook/spell_compiler/validation/strategies/annotation_shape_guard_strategy.py`
   Warn about list elements and forward references Melder cannot inject (containers are caller inputs)
 - `src/melder/aether/spellbook/spell_compiler/validation/strategies/binding_resolution_cycle_strategy.py`
@@ -14572,6 +14615,8 @@ count above is not remeasured.
   Detect visible spells sharing a canonical frame/binding address; distinct addresses may share names.
 - `src/melder/aether/spellbook/spell_compiler/validation/strategies/existing_creation_compatibility_strategy.py`
   Validate existing-creation spells are wired with valid instances and policies
+- `src/melder/aether/spellbook/spell_compiler/validation/strategies/hidden_provider_strategy.py`
+  Refuse a spell whose class lookup finds its class only where the lookup cannot reach it,...
 - `src/melder/aether/spellbook/spell_compiler/validation/strategies/parameter_policy_strategy.py`
   Enforce parameter policies around DI usage
 - `src/melder/aether/spellbook/spell_compiler/validation/strategies/required_holes_strategy.py`
@@ -14593,8 +14638,9 @@ count above is not remeasured.
 - `src/melder/aether/spellbook/spellbook.py`
   Public API The `Spellbook` is the primary local authority for spell binding, spell lookup, co...
 - `src/melder/aether/spellbook/spellbook_creation_system.py` - Internal conjure orchestration system for Spellbook
+- `src/melder/aether/spellbook/spellframe_kind/spellframe_kind.py` - What kind of thing a spell's `spellframe` is
 
-**aether/aetheric_mediator/ - Aether-held top-level transaction plane** - 15 modules
+**aether/aetheric_mediator/ - Aether-held top-level transaction plane** - 25 modules
 (walked 2026-08-01; created 2026-07-31. WIRED since: `Aether` constructs,
 owns, and cleans the plane and frame creation submits `FRAME_CREATE`
 through it; since 0.2.8340 a frame birth only, and the crystallizer's load
@@ -14615,9 +14661,26 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
 - `src/melder/aether/aetheric_mediator/mediator.py` - The mediator plane root - the object Aether holds
 - `src/melder/aether/aetheric_mediator/nested_transaction_joiner.py`
   Nested transactions on the Aetheric Mediator plane (GitHub #382, 0.2.8341).
+- `src/melder/aether/aetheric_mediator/participation.py` - The participation vocabulary for the mediator plane
 - `src/melder/aether/aetheric_mediator/scope_keys.py` - Canonical scope-key construction for the mediator plane
 - `src/melder/aether/aetheric_mediator/staged_transaction.py`
   The immutable post-admission record for the mediator plane
+- `src/melder/aether/aetheric_mediator/strategies/agent_repair_transaction_strategy.py`
+  The repair family: the only one whose claim set is supplied, not derived
+- `src/melder/aether/aetheric_mediator/strategies/checkpoint_load_transaction_strategy.py`
+  The whole-world load family: one thread takes everything
+- `src/melder/aether/aetheric_mediator/strategies/formation_load_transaction_strategy.py`
+  The frame-scoped load family: the primary case for parallelism on this plane
+- `src/melder/aether/aetheric_mediator/strategies/frame_create_transaction_strategy.py`
+  The founding family: admitting the creation of a frame
+- `src/melder/aether/aetheric_mediator/strategies/index_graft_transaction_strategy.py`
+  The graft family: the lane that takes no authority at all today
+- `src/melder/aether/aetheric_mediator/strategies/subsystem_activate_transaction_strategy.py`
+  The activation family: the edge the owner named as the wiring gate
+- `src/melder/aether/aetheric_mediator/strategies/subsystem_configure_transaction_strategy.py`
+  The configuration family: declaring how a subsystem would run, without running
+- `src/melder/aether/aetheric_mediator/strategies/subsystem_deactivate_transaction_strategy.py`
+  The deactivation family: the inverse edge, and the harder one
 - `src/melder/aether/aetheric_mediator/strategy_builder.py`
   The registry that resolves a transaction type to its strategy class
 - `src/melder/aether/aetheric_mediator/transaction_request.py`
@@ -14626,8 +14689,9 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
 - `src/melder/aether/aetheric_mediator/transaction_strategy.py`
   The dispatch contract every plane transaction family implements
 - `src/melder/aether/aetheric_mediator/transaction_type.py` - The closed transaction vocabulary for the mediator plane
+- `src/melder/aether/aetheric_mediator/unwind_conflict_error.py` - The one error type this plane defines
 
-**nexus/ - AR runtime surface** - 125 modules
+**nexus/ - AR runtime surface** - 126 modules
 
 - `src/melder/nexus/acl/builder/frame_acl_builder.py`
   Purpose: Provide the frame-local mutable ACL authoring surface for one `FrameACLContainer`
@@ -14713,6 +14777,8 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
 - `src/melder/nexus/acl/validator/profiles/view/safe_strategy.py`
   UNKNOWN - no module docstring, `__agent_purpose__`, or class docstring
 - `src/melder/nexus/configuration/nexus_configuration.py` - Internal Process-wide configuration for `Nexus`
+- `src/melder/nexus/configuration/nexus_configuration_builder.py`
+  One-shot ownership helper for Nexus configuration authoring
 - `src/melder/nexus/configuration/nexus_frame_mode.py` - Internal Topology mode for Nexus-assigned internal frames
 - `src/melder/nexus/configuration/rift_access_mode.py` - Internal System-level policy for direct Rift retrieval
 - `src/melder/nexus/configuration/rift_configuration.py`
@@ -14840,7 +14906,7 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
   Internal Purpose: Represent the lower-risk concrete room type
 - `src/melder/nexus/rift/rift_space/workstation.py` - Internal Room-local binding canvas owned by one `RiftSpace`
 
-**crystallizer/ - persistence record, assets, loader** - 59 modules
+**crystallizer/ - persistence record, assets, loader** - 62 modules
 
 - `src/melder/crystallizer/asset_management/adapters/sqlite_mesh_adapter.py`
   First-party SQLite provider for the external persistence mesh
@@ -14858,6 +14924,8 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
   Authoring surface for crystallizer capture and durability policy
 - `src/melder/crystallizer/configuration/crystallizer_configuration_builder.py`
   One-shot ownership helper for crystallizer configuration authoring
+- `src/melder/crystallizer/crystal_analysis/conduit_hierarchy.py`
+  Validate recorded conduit structure and expand unnamed ancestor values
 - `src/melder/crystallizer/crystal_analysis/crystal_analysis_result.py`
   Value-only carrier for one crystal analysis pass
 - `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py`
@@ -14880,6 +14948,8 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
   Process-wide stat-guarded physical-source fingerprint cache
 - `src/melder/crystallizer/crystal_analysis/preflight/cluster_membership_strategy.py`
   Detect cluster members missing from the bundle
+- `src/melder/crystallizer/crystal_analysis/preflight/conduit_hierarchy_strategy.py`
+  Refuse malformed named-scope topology before restore builds runtime objects
 - `src/melder/crystallizer/crystal_analysis/preflight/configuration_loss_strategy.py`
   Surface configuration facts a record can never fully rebuild
 - `src/melder/crystallizer/crystal_analysis/preflight/contract_peer_strategy.py`
@@ -14956,7 +15026,7 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
   Record schema versioning for the persistence mesh (owner ruling 2026-07-12: "keep version con...
 - `src/melder/crystallizer/synthetic_module.py` - Loader bridge from importlib into the `SyntheticModule` registry
 
-**mutation_research/ - research record and diff engines** - 20 modules
+**mutation_research/ - research record and diff engines** - 21 modules
 
 - `src/melder/mutation_research/diff/diff_engine.py`
   Strategy-dispatched derived-diff computation over custody material
@@ -14998,12 +15068,14 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
 - `src/melder/mutation_research/synthesis/structural_synthesizer.py`
   AST-guided source composition over two recorded version texts
 
-**utilities/ - shared primitives and helpers** - 45 modules
+**utilities/ - shared primitives and helpers** - 48 modules
 
 - `src/melder/utilities/ai_native_support_tools/agent_text_reader.py`
   Bounded, resumable text reader for agent consumption of large documents
 - `src/melder/utilities/ai_native_support_tools/protocol_crafter.py`
   Purpose: Generate protocol code from a target class or object and maintain protocol blocks in...
+- `src/melder/utilities/ai_native_support_tools/system_document_view.py`
+  Query objects for melder's shipped system documents
 - `src/melder/utilities/caching_system/asset_cache.py`
   Shared hydration lane for durable build assets: committed manifest -> hot cache
 - `src/melder/utilities/caching_system/caching_system.py` - Conduit-scoped cache persistence utility
@@ -15033,6 +15105,8 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
   Purpose: Signal that a SpellSpace scoping rule was violated - a lifetime or ownership failure...
 - `src/melder/utilities/custom_exceptions/spellbook_validation_error.py`
   Raised when the Spellbook resolution pipeline (requirements -> symbolic graph -> local frame...
+- `src/melder/utilities/custom_exceptions/unresolved_input_error.py`
+  Purpose: Signal that a meld had to construct an object whose typed constructor
 - `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py`
   Dynamic keys view over the live-key surface of a WeakConcurrentDict
 - `src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py`
@@ -15618,14 +15692,14 @@ sequenceDiagram
   participant C as Conduit
   participant M as Meld
   participant CC as CreationContext
-  participant P12 as Phase12 Compiled Executors
+  participant P11 as Phase-11 executor doors
   participant CR as Creations
   C->>M: meld(spell_id/input)
   M->>CC: get/build creation context
-  M->>CC: invoke _execute_*_compiled(...)
-  CC->>P12: dispatch compiled lane
-  P12->>CR: reuse/construct/register
-  P12-->>CC: instance
+  M->>CC: execute / execute_no_hooks(meld, overrides)
+  CC->>P11: no-overrides or overrides door
+  P11->>CR: reuse/construct/register
+  P11-->>CC: instance
   CC-->>M: instance
   M-->>C: instance
 ```
