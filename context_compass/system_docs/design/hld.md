@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Draft 1, 2026-12-24. Nobody has agreed to it yet.** It is worked back from what is there: the README, the docs,
+**Draft 2, 2026-12-24. Nobody has agreed to it yet.** It is worked back from what is there: the README, the docs,
 the published design in `architecture_and_design/`, the release notes, and the owner's dated decisions on the
 tickets. It describes Melder at source 0.2.8346.
 
@@ -34,7 +34,7 @@ Who comes first when two of them want different things is *open*. It is the firs
 **What it promises.**
 
 - Nothing is wired by magic. What isn't registered isn't found, and two candidates for one place are an error (D9).
-- An automatic world is finished at conjure. Nothing in it changes afterward (D3, D4).
+- In an automatic world, what a Spellbook has bound stays as it is from conjure until its root ends (D3, D4).
 - In a dynamic world, a change goes through, also when it leaves something broken. Melder then says what is broken,
   and how to go on (D13, D14, D25).
 - What Melder records about its own structure is never wrong, and never stuck (D1).
@@ -46,12 +46,12 @@ Who comes first when two of them want different things is *open*. It is the firs
 
 - It doesn't manage agents, plan their work, or settle it when two of them collide (D2).
 - It doesn't police the user's own objects (D1).
-- It doesn't hold hostile code. Its rooms are no sandbox (*published*).
+- It is no protection against hostile code. Its rooms are no sandbox (*published*).
 - It doesn't save live objects, only the structure that builds them (*published*).
 
 **What it runs on.** Python 3.14 or newer, inside the program that uses it. So there is no server and no monthly
-bill. It is meant for the free-threaded build. Installing it brings one other package along, pip. The license is
-Apache 2.0.
+bill. It is meant for the free-threaded build. While it runs, it needs nothing else. Installing it also brings pip
+along, which Melder itself doesn't use. The license is Apache 2.0.
 
 **What is still open.**
 
@@ -61,11 +61,12 @@ Apache 2.0.
 3. What an agent may do in a room, and what holds it back (#338, #344, #345).
 4. How the core and the three services on top work together (#315, #317, #319, #321).
 5. How long something written for today's version keeps working. The roadmap proposes a promise from 0.5 on.
+6. Whether installing Melder has to bring pip along (section 6).
 
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 1. Not agreed |
+| Status | Draft 2. Not agreed |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -77,9 +78,9 @@ Apache 2.0.
 
 ## 1. Outcome and limits
 
-**Why it exists.** A container builds a program's objects once, and then nobody can ask it anything. When something
+**Why it exists.** Other containers build a program's objects, and then forget how they hang together. When something
 has to change, the program is stopped, changed and started again. Melder treats a change of structure as something
-that the running program does and describes.
+that the running program does and describes (*published*).
 
 **Who uses it, and what counts for them.** All of this is *published*, unless it says otherwise.
 
@@ -133,7 +134,7 @@ In the order in which one wins over the next. The order is *proposed*.
 5. **The simple way stays simple.** A first program needs three calls, and never meets the layers above (*published*).
 6. **A big part can be replaced behind its border.** The roadmap moves the inside of Melder to Mojo, one part after
    the other, while its interface stays. *Not kept today* in four places ("Where the borders leak", section 3).
-7. **Little to install.** Python 3.14 and one package (*published*).
+7. **Little to install.** While it runs, Melder needs Python 3.14 and nothing else (melder_0's answer on #398).
 
 Three clashes are settled already:
 
@@ -157,7 +158,7 @@ whole design.
 | --- | --- | --- |
 | Meant for (*proposed*) | A program whose wiring is known at the start | A program that changes while it runs |
 | Checked | Once, at conjure | At conjure, at a late bind or a notch, and when a meld finds a check owed |
-| After conjure | Nothing changes (D4) | New spells and versions, links, transfers, cleanups |
+| After conjure | A Book's structure stays (D4). Whole roots come and go | Spells, versions, links, transfers |
 | A fault at conjure | It refuses, and there is no conduit (D5) | The same |
 | A fault later | Not possible in the structure, by D4 | The change stands, and an incident describes it |
 | Who repairs | The developer, before the next start | An agent, while everything else goes on |
@@ -241,7 +242,9 @@ that nobody builds it again by accident. A new decision gets the next number, wh
 
 - **D3. The first conjure settles the mode of a world.** 2026-07-20, named in #381. Every later conjure inherits it.
 - **D4. Nothing changes in an automatic world after conjure.** 2026-12-22, #392. So it never needs a later check, and it
-  has no gates. Which calls keep to this today has been asked on #398.
+  has no gates. The code keeps this for each Spellbook: what it has bound, which version is active, what it shares and
+  what it owns. The world itself can still gain a root from another Spellbook, and lose one (melder_0's answer on
+  #398). *Open:* whether the decision means the Book or the whole world. The architect reads it as the Book.
 - **D5. Conjure refuses a broken graph, in both kinds of world.** 2026-12-15, #372. It raises its report, and makes no
   conduit. Turned down on the same day: a dynamic conjure that hands out a broken conduit.
 
@@ -367,14 +370,20 @@ world that agents repair. That work was closed unfinished on 2026-10-24. Does it
 5. `architecture_and_design/` says that nothing uses the Aetheric Mediator. Today, creating a world and loading a
    record both do. Five more mistakes in the drawings stand on #275.
 6. The four places in "Where the borders leak".
+7. Three calls go past the line that D4 draws, and the first two do so in a dynamic world as well. `Spellbook.cleanup()`
+   takes the bindings from under a root that goes on, and its next meld fails with an internal error. Three public
+   methods of `SpellIndex` change the index and nothing else, so two records contradict each other. `disable_meld()`
+   does nothing in an automatic world, and doesn't say so (melder_0's answer on #398).
 
 ## 6. Delivery and operation
 
 Melder is a library, so nobody runs it but the people who install it.
 
 - **What it runs on.** Python 3.14 or newer. Older versions aren't supported, on purpose (*published*).
-- **What comes along.** One package, pip, at a version that Melder pins (*published*). Why it is needed, and what that
-  means for a program that needs another pip, has been asked on #398.
+- **What comes along.** pip, 26.3 or later. Melder doesn't use it while it runs. The owner chose the minimum on
+  2026-11-09 to keep pip current (#286). It has a price: where another package needs an older pip, the two can't be
+  installed together. And on Windows, the README's own `pip install melder` stops when the pip there is older, because
+  pip can't replace itself that way (melder_0's answer on #398). *Open:* whether Melder should bring it at all.
 - **What is public.** The API reference in `docs/reference/`. *Open:* whether the reference, the exports, the
   underscores and the types agree on it.
 - **How long it holds.** Today nothing is promised. A break is announced in the release note under "Breaking change",
@@ -403,9 +412,10 @@ stands as "not kept today" comes from the tickets, and the architect hasn't chec
 **Next:**
 
 1. The owner answers the open questions, one at a time, and says which of the recovered lines were meant.
-2. melder_0 answers the four questions on #398, and "What doesn't match yet" is corrected.
+2. melder_0 answers what is left of the four questions on #398, and "What doesn't match yet" is corrected.
 3. Then come the design docs: the two about the whole system, and entries for the parts that the first pieces touch.
 
 **Revision history:**
 
 - 2026-12-24, draft 1, melder_architect: first version, worked back from what exists (#398).
+- 2026-12-24, draft 2, melder_architect: what an automatic world really keeps, and pip, after melder_0's answers.
