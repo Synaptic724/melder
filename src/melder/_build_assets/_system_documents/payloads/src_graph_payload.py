@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29177
-CONTENT_SHA256 = 'a2ff4b1c0b7ecb0715e8c36397d35f343ab0a6722ed1cfb2f415742d3017cc42'
+LINE_COUNT = 29185
+CONTENT_SHA256 = 'a2932f6325566f866e9f2939ff10ec6f3462714a90bd3a56d576a5889ee02faa'
 
 TEXT = """# src_graph
 
@@ -1280,6 +1280,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - tracks temporary embargoes opened by admitted requests
   - answers whether requested scope is currently embargoed
   - records a request's late scope keys exclusively only when no other request holds any of them, refusing the whole extension with nothing recorded otherwise, so no key is held exclusively twice (extend_embargoes; #361, 0.2.8327)
+  - admits one request's moded claims all or none (try_acquire), returning the blocking holders on refusal; two requests share a key only when both claim it SHARED or both INTENT
+  - wakes the waiting requests when an owner releases its claims
 - owns_state: `_embargoes_by_scope`, `_embargoes_by_owner`
 - phases: `runtime`, `cleanup`
 - public methods: `apply_implicit_embargoes`, `cleanup`, `close_embargo`, `collect_scope_claims`, `collect_scope_keys`, `collect_scope_keys_from_staged`, `describe`, `extend_embargoes`, `find_embargoes`, `list_advisory_hints`, `open_embargo`, `release_implicit_embargoes` (+3 more)
@@ -1326,8 +1328,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Serialized control-plane coordinator for change-control requests.
 - responsibilities:
-  - serializes admission, staging, commit, and abort flows
-  - owns staged mutation records and commit/abort hooks
+  - serializes admission and staging under its lock; the commit validator and the commit and abort hooks run outside it, so two requests' commits can overlap
+  - owns the staged mutation records, the commit validator and the commit and abort hooks
 - owns_state: `_staged`, `_commit_validator`, `_commit_hook`, `_abort_hook`
 - phases: `runtime`, `cleanup`
 - public methods: `abort_request`, `admit_request`, `cleanup`, `commit_request`, `get_staged`, `list_staged`, `set_abort_hook`, `set_commit_hook`, `set_commit_validator`, `update_staged`
@@ -1344,7 +1346,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.aetheric_frame.dev_ops.change_control_manager.orchestrator.orchestrator.ChangeControlOrchestrator` | creates | `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request.ChangeControlAdmissionResult` | one_to_many | runtime | authored |
 
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.orchestrator.orchestrator.ChangeControlOrchestrator` -> `melder.aether.aetheric_frame.dev_ops.change_control_manager.conflict_manager.conflict_manager.ChangeControlConflictManager`: ChangeControlOrchestrator accepts the conflict manager for SIGNATURE COMPATIBILITY ONLY - admit_request never references it. The legacy in-flight conflict scan was retired 2026-06-12 when admission collapsed into a single atomic moded acquisition carrying holder evidence.
-- `melder.aether.aetheric_frame.dev_ops.change_control_manager.orchestrator.orchestrator.ChangeControlOrchestrator` -> `melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager.ChangeControlEmbargoManager`: ChangeControlOrchestrator borrows the embargo manager to enforce staged scope embargoes.
+- `melder.aether.aetheric_frame.dev_ops.change_control_manager.orchestrator.orchestrator.ChangeControlOrchestrator` -> `melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager.ChangeControlEmbargoManager`: ChangeControlOrchestrator borrows the embargo manager to admit a request's claims all or none and to release them when the request commits or aborts.
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.orchestrator.orchestrator.ChangeControlOrchestrator` -> `melder.aether.aetheric_frame.dev_ops.change_control_manager.orchestrator.staged_mutation.ChangeControlStagedMutation`: ChangeControlOrchestrator stores staged mutation records for admitted requests.
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.orchestrator.orchestrator.ChangeControlOrchestrator` -> `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_manager.ChangeControlTransactionManager`: ChangeControlOrchestrator borrows the transaction manager during admission and cleanup flows.
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.orchestrator.orchestrator.ChangeControlOrchestrator` -> `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request.ChangeControlAdmissionResult`: ChangeControlOrchestrator returns ChangeControlAdmissionResult payloads when evaluating admission.
@@ -1425,7 +1427,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - seal both the borrower conduit and the provider peer, and their wards, EXCLUSIVE - the mutation writes the borrower ward and reads the provider surface
   - block link, unlink, transfer, cluster and other contract work on either side for the duration
-  - claim the owning spellbook(s) alongside the conduit scope
+  - claim the owning spellbook INTENT and the contract's binding key EXCLUSIVE, when the metadata names them
 - phases: `runtime`
 - public methods: `build_start_plan`, `on_end`, `on_start`
 
@@ -1459,9 +1461,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `TransactionStrategy`
 - role: Move-in flow of the three SpellIndex mutations: a spell leaves its current index and joins the target.
 - responsibilities:
-  - seal both owning spellbooks and both owning conduits EXCLUSIVE (deduped when the same), plus the moved spell's binding key
-  - run the move and the source-index GC inside the same held window - no empty index ever rests
-  - need no runtime gate freeze: this flow is structural only, unlike notch
+  - seal both owning spellbooks and conduits EXCLUSIVE (deduped when the same), the conduits linked to them, and the moved spell's binding key
+  - plans the claims only: the move and the removal of an emptied source index run in the Spellbook, inside the window
+  - on_start would pause the lineages of the sealed conduits, but only when the metadata carries conduit_lineage_gate_ops; Conduit's add_to_spell_index sends none, so no creation gate is frozen
 - phases: `runtime`
 - public methods: `build_start_plan`, `on_end`, `on_start`
 
@@ -1497,7 +1499,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - builds pre-conjure and post-conjure bind admission plans from live topology
   - derives spellbook, conduit, conduit-ward, and cluster scopes for bind-family requests
-  - runs Spellbook-local bind transaction start/end effects after admission and finalization
+  - claims the Spellbook and the clusters INTENT, and the conduit, its ward and the transaction-owner scopes EXCLUSIVE; on_start and on_end do nothing
 - phases: `runtime`
 - public methods: `build_start_plan`, `on_end`, `on_start`
 
@@ -1512,7 +1514,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.bind_transaction_strategy.BindTransactionStrategy` -> `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transaction_strategy.TransactionStrategy`: BindTransactionStrategy specializes the shared transaction strategy contract for bind-family requests.
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.bind_transaction_strategy.BindTransactionStrategy` -> `melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity`: BindTransactionStrategy reads submitter and participant DevopsIdentity data to derive transaction-owner scopes.
-- `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.bind_transaction_strategy.BindTransactionStrategy` -> `melder.aether.aetheric_frame.dev_ops.devops_information_registry.DevopsInformationRegistry`: BindTransactionStrategy borrows the frame registry to resolve the paired root conduit, cluster memberships, and live spellbook objects for bind-family planning.
+- `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.bind_transaction_strategy.BindTransactionStrategy` -> `melder.aether.aetheric_frame.dev_ops.devops_information_registry.DevopsInformationRegistry`: BindTransactionStrategy borrows the frame registry to resolve the paired root conduit, its identity and its cluster memberships for bind-family planning.
 
 ### Edge candidates (1, unconfirmed)
 
@@ -1681,7 +1683,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - claim the owning spellbook EXCLUSIVE for the whole creation pipeline, so genesis is admitted through the mediator rather than riding the Spellbook lock alone
   - claim NO conduit, ward or cluster scope - the root conduit id is minted mid-pipeline and does not exist to claim
   - leave disjoint spellbooks free to conjure in parallel
-- phases: `bind`
+- phases: `runtime`
 - public methods: `build_start_plan`, `on_end`, `on_start`
 
 ### Edges out
@@ -1800,10 +1802,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `TransactionStrategy`
 - role: Intra-index active-spell repoint - the one SpellIndex flow that needs a real runtime freeze, not just structural isolation.
 - responsibilities:
-  - seal the owning spellbook and its conduit EXCLUSIVE plus the targeted binding key, isolated to exactly those surfaces
+  - seal the owning spellbook, the acting conduit, every conduit linked to it (linked_root_conduit_ids included) and the targeted binding key EXCLUSIVE; the notch is the index move for which Conduit passes conduit_lineage_gate_ops, so it is the one that freezes
   - drain conduit lineage gates in on_start and reopen them in on_end on EVERY exit path, including the drain-timeout abort
-  - repoint the SpellIndex to a different active, resolvable spell
-  - adds the acting conduit's linked_root_conduit_ids to the conduits it seals EXCLUSIVE and quiesces, so every lineage the borrower fan-out moves is parked while it runs (design 2, 0.2.8275)
+  - plans the claims and the freeze only; the repoint to another version runs in the Spellbook, inside the window
 - phases: `runtime`
 - public methods: `build_start_plan`, `on_end`, `on_start`
 
@@ -1837,9 +1838,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `TransactionStrategy`
 - role: Move-out counterpart to add-to-index: a removal is a move to a fresh index established in the same transaction, because a spell is always in exactly one index.
 - responsibilities:
-  - seal the owning spellbook and conduit EXCLUSIVE plus the moved spell's binding key
-  - establish the fresh index (the split) inside the held window via the Spellbook-owned apply verb
+  - seal the owning spellbook and conduit EXCLUSIVE, the conduits linked to it, and the moved spell's binding key
+  - plans the claims only: the split into a fresh index runs in the Spellbook, inside the window
   - preserve the one-index-per-spell invariant it shares with the move-in flow
+  - on_start would pause the lineages of the sealed conduits, but only when the metadata carries conduit_lineage_gate_ops; Conduit's remove_from_spell_index sends none, so no creation gate is frozen
 - phases: `runtime`
 - public methods: `build_start_plan`, `on_end`, `on_start`
 
@@ -1874,7 +1876,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Release half of the standalone contract-mutation pair and inverse of the grant, with matching claim modes because a release mutates the surfaces a grant does.
 - responsibilities:
   - seal both participating conduits and their wards EXCLUSIVE
-  - untrack the contracted spell or index on the borrower ward while touching the provider surface
+  - claim the owning spellbook INTENT and the contract's binding key EXCLUSIVE, when the metadata names them; the release itself runs in the ward, inside the window, and on_start and on_end do nothing
   - block link, unlink, transfer, cluster and other contract work on either side for the duration
 - phases: `runtime`
 - public methods: `build_start_plan`, `on_end`, `on_start`
@@ -2094,7 +2096,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unlink_transaction_strategy.UnlinkTransactionStrategy` -> `melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager.ClaimMode`: UnlinkTransactionStrategy emits ClaimMode values when shaping spellbook intent claims for sever-link work.
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unlink_transaction_strategy.UnlinkTransactionStrategy` -> `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transaction_strategy.TransactionStrategy`: UnlinkTransactionStrategy specializes the shared transaction-strategy contract for sever-link work.
-- `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unlink_transaction_strategy.UnlinkTransactionStrategy` -> `melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity`: UnlinkTransactionStrategy uses DevopsIdentity as the initiating owner and capability source for unlink requests.
+- `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unlink_transaction_strategy.UnlinkTransactionStrategy` -> `melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity`: UnlinkTransactionStrategy uses DevopsIdentity for the initiating owner and for each participant's available transactions, which become scope keys.
 - `melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unlink_transaction_strategy.UnlinkTransactionStrategy` -> `melder.aether.aetheric_frame.dev_ops.devops_information_registry.DevopsInformationRegistry`: UnlinkTransactionStrategy reads DevopsInformationRegistry to resolve participant conduits and owning spellbooks for unlink planning.
 
 ### Edge candidates (2, unconfirmed)
@@ -2130,6 +2132,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - builds immutable transaction requests before admission
   - tracks admitted in-flight requests and scope-key bookkeeping
+  - keeps a borrower mirror (register_link, list_borrowers_for_provider) that nothing in src/melder fills; the strategies ask the DevopsInformationRegistry instead
 - owns_state: `_in_flight`, `_link_mirror`, `_audit_log_fn`
 - phases: `runtime`, `cleanup`
 - public methods: `add_in_flight`, `build_request`, `cleanup`, `describe`, `get_in_flight`, `list_borrowers_for_provider`, `list_in_flight`, `make_scope_key_binding`, `make_scope_key_cluster`, `make_scope_key_conduit`, `make_scope_key_contract`, `make_scope_key_identity` (+6 more)
@@ -2305,8 +2308,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - markers: `StrEnum`
 - role: Enum of supported change-control transaction kinds.
 - responsibilities:
-  - labels bind, link, transfer ownership, mutation, and cluster link transactions
-- owns_state: `BIND`, `LINK`, `TRANSFER_OWNERSHIP`, `MUTATION`, `CLUSTER_LINK`
+  - labels the sixteen kinds of change-control transaction, from conjure and bind through contract, index, notch and transfer changes to the cluster kinds
+- owns_state: `BIND`, `CONJURE`, `LINK`, `TRANSFER_OWNERSHIP`, `MUTATION`, `CLUSTER_LINK`, `UNLINK`, `ADD_SPELL_OR_INDEX_TO_CONTRACT`, `REMOVE_SPELL_OR_INDEX_FROM_CONTRACT`, `NOTCH`, `ADD_TO_INDEX`, `REMOVE_FROM_INDEX`, `ELECT_CONDUIT_CLUSTER_LEADER`, `UNELECT_CONDUIT_CLUSTER_LEADER`, `CLUSTER_JOIN`, `CLUSTER_LEAVE`
 - phases: `runtime`
 - public methods: `wire_value`
 
@@ -3035,7 +3038,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - queries in-flight transaction ids by identity, scope, or transaction type
   - returns detached transaction-activity views without live object references
-  - adds freshness views for the touched regions when requested
+  - always adds a freshness view of the identity's or scope's region (none for the type axis), judged against max_age_in_seconds when one is given
 - phases: `runtime`
 - public methods: `execute`
 
@@ -3277,7 +3280,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Coarse latest-transition reason enum for one lineage.
 - responsibilities:
   - labels the latest event that changed a lineage state or validity posture
-- owns_state: `new_lineage`, `register_or_rebind`, `structure_changed`, `dependencies_changed`, `dependency_changed`, `impacted_by_dependency`, `contract_unvalidated`, `contract_violation`, `mutation_promoted`, `mutation_rolled_back`, `mutation_contract_set`, `mutation_contract_cleared`, `mutation_failed`, `mutation_candidate`, `mutation_quarantined`, `validation_passed`, `validation_failed`, `incident_opened`, `incident_resolved`, `config_missing`, `config_supplied`, `anchored_component`, `transfer_in_progress`, `explicit_mark`, `other`
+- owns_state: `new_index`, `register_or_rebind`, `structure_changed`, `dependencies_changed`, `dependency_changed`, `impacted_by_dependency`, `contract_unvalidated`, `contract_violation`, `mutation_promoted`, `mutation_rolled_back`, `selected_different_spell`, `mutation_contract_set`, `mutation_contract_cleared`, `mutation_failed`, `mutation_candidate`, `mutation_quarantined`, `validation_passed`, `validation_failed`, `incident_opened`, `incident_resolved`, `config_missing`, `config_supplied`, `anchored_component`, `transfer_in_progress`, `cleaned_up_spell`, `explicit_mark`, `other`
 - phases: `validation`, `runtime`
 
 <!-- END FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_state_change_reason.py -->
@@ -4741,21 +4744,23 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - leases a managed spell through managed_spell_meld (0.2.8245): resolves the target as meld does, refuses another existence and a version with no pool before melding, melds the version by id and returns ManagedSpellLease(object, pool)
   - names a notch's target by spell_id - the spell_id bind or bind_inactive returned - or by spell, exactly one; resolves a spell_id through the Book's _get_owned_spell to the exact owned version, active or parked; and refuses a version the Book does not own or one of another index before the notch transaction and again inside its seal, so a refused notch moves nothing (notch_spell, _resolve_notch_target, _owned_notch_target, 0.2.8249)
   - names the parked spell add_to_spell_index and remove_from_spell_index move by spell_id or by spell, exactly one, under the notch's argument rules; resolves a spell_id through the Book's _get_owned_spell and refuses one the Book does not own before the transaction, leaving the rest to the Spellbook seams (_resolve_spell_to_move, _check_spell_argument, _owned_spell_by_id, 0.2.8249)
-  - after a notch's transaction, between the deactivate fan-out and the index emission, has every linked peer make its parked copy of the incoming version active again, so a version grant is active exactly while its version is (_activate_borrowed_spell, 0.2.8250; corrected 2026-12-14: the fan-out runs inside the notch's window since design 2, 0.2.8275)
-  - answers get_spell_by_spell_id (renamed from get_spell_by_id with no alias, 0.2.8253) with exactly the spell the owner Book holds under the spell_id, active or parked, and get_spell_permissions with that version's own permissions; resolves a transfer's spell_id in two explicit steps - the member, then the spell its index has active here (_resolve_transfer_spell) - so a transfer still moves the index with its active version
+  - inside a notch's window, between the deactivate fan-out and the index emission, has every linked peer make its parked copy of the incoming version active again, so a version grant is active exactly while its version is (_activate_borrowed_spell, 0.2.8250)
+  - answers get_spell_by_spell_id with exactly the spell the owner Book holds under the spell_id, active or parked, and get_spell_permissions with this Book's version's own permissions; resolves a transfer's spell_id in two explicit steps - the member, then the spell its index has active here (_resolve_transfer_spell) - so a transfer still moves the index with its active version
   - takes a version out of every contract of its Book's root conduit before the Book disposes it: hands the root ward's _emit_spell_disposed to Spellbook._dispose_spell as release_contracts, from the root or a lesser of its lineage, and emits an index destroy with no member id when the index went too; the Spellbook's own cleanup_spell comes here once conjured (cleanup_spell, 0.2.8261)
   - files an existing-object spell's object in its store under the spell's store key (_register_to_creations), the key emitted plans read it by, so it is filed once; one bound again under another binding while its first filing is alive is filed under both keys and disposed with each binding's list when the store ends (0.2.8274)
-  - runs a notch's borrower fan-out inside the notch's transaction window, as Spellbook._notch_spell's after-switch hook, with its ward links' lineages sealed and frozen (linked_root_conduit_ids); on a failed fan-out moves the borrowers back after the Book's reversal (_undo_borrower_fan_out) so a notch stands whole or not at all (design 2, 0.2.8275)
-  - takes validate: bool = True on notch_spell, keyword-only (C15 of #209, 0.2.8334): a non-bool raises TypeError before the target is resolved or the transaction starts, and the value reaches Spellbook._notch_spell; when _notch_spell returns the SpellbookValidationError of a version that failed its structural check, ends the transaction committed (end_transaction(success=True)) and then raises it - the notch has committed with the version active and broken for its Spellbook and its borrowers, the first line naming the version to notch back to - and otherwise returns the Spell it resolved; with validate=False no Phases 1-4 run and the call never raises for a broken version, its first meld or validate_resolution() checking it (from 0.2.8262 to 0.2.8333 the Book refused a version that failed its check with nothing moved, the transaction ended failed, and the call returned the Book's result)
+  - runs a notch's borrower fan-out inside the notch's transaction window, as Spellbook._notch_spell's after-switch hook, with its ward links' lineages sealed and frozen (linked_root_conduit_ids); on a failed fan-out moves the borrowers back after the Book's reversal (_undo_borrower_fan_out) so a notch stands whole or not at all (0.2.8275)
+  - takes validate: bool = True on notch_spell, keyword-only (0.2.8334): a non-bool raises TypeError before the target is resolved or the transaction starts, and the value reaches Spellbook._notch_spell; when that returns the SpellbookValidationError of a version that failed its structural check, ends the transaction committed and then raises it - the notch has committed with the version active and broken for its Spellbook and its borrowers, the first line naming the version to notch back to - and otherwise returns the Spell it resolved; with validate=False no Phases 1-4 run and the call never raises for a broken version, whose first meld or validate_resolution() checks it
   - melds by spell_index_id in meld and managed_spell_meld: the keyword is tested once at entry, the Spellbook answers the index's active spell_id, and the meld continues in the id lane - under the creation-gate ticket on a dynamic conduit (_meld_by_spell_index_id) (#346, 0.2.8317)
   - is the agents' way into the spell-cleanup route: cleanup_spell refuses an automatic frame (__dynamic_environment__ False) and then a frame that refuses binding (Spellbook._refuse_spell_cleanup_where_bind_is_refused) before reading any ward, contract or spell; a conjured Book's cleanup_spell, and so a direct Spell.cleanup(), reaches the root conduit's (#343, 0.2.8318)
   - a lesser torn down for good (permanent_cleanup) leaves its parent's lesser registry through its ward's cleanup, as a pool return does through _detach_for_pool, so Aether.get_conduit_by_id stops answering it; cleanup_lesser_conduits tears every attached child down over a snapshot of that registry (#354, 0.2.8319)
   - facades ensure_bound with bind's refusals (a cleaned conduit, a conduit that is not normal, a posture that refuses binding) and answers check_if_bound from any live conduit, a lesser included, through its Spellbook (#358, 0.2.8325)
-  - closes every creation gate it owns before a root's teardown tears anything down - its own, its lessers' and its Book's indexes' (_close_gates_for_teardown -> CreationGateController.close_for_teardown): a meld that arrives afterwards at a lesser, or through a borrower at one of the indexes, is refused, and the melds already inside get up to one second (_TEARDOWN_DRAIN_SECONDS); gates still held are logged at WARNING and the teardown goes on (C10 of #209, 0.2.8331)
+  - closes every creation gate it owns - its own, its lessers' and its Book's indexes' - after it has left its cluster and before it disposes anything it holds (_close_gates_for_teardown -> CreationGateController.close_for_teardown): a meld that arrives afterwards at a lesser, or through a borrower at one of the indexes, is refused, and the melds already inside get up to one second (_TEARDOWN_DRAIN_SECONDS); gates still held are logged at WARNING and the teardown goes on (0.2.8331)
   - names the version cleanup_spell retires by spell or by spell_id, exactly one, after its posture refusals and before anything else: _resolve_spell_to_move runs the index moves' _check_spell_argument (ValueError for both or neither, TypeError for a non-str spell_id or a str given as spell) and resolves a spell_id through _owned_spell_by_id to the version its Book owns, active or parked, refusing one it does not own; a refused argument changes nothing, and the target conduit's cleanup_spell(spell_id=...) is the repair a failed transfer's incident names for a parked version left there (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)
   - keeps the incident read and the owed check beside its Meld and creation gate as private methods a Nexus room's RiftDevOpsSystem calls (GitHub #380, 0.2.8338; the public list_incidents and validate_pending from 0.2.8335): _list_incidents(status) lists the incidents pinned to its Book as detached records, open first, status already a member or None, and _validate_pending(spell_ids) runs the owed full checks of its Book's pending validation_required incidents in one call, one creation-gate ticket per check, raising one SpellbookValidationError after the batch whose first line names devops_validate_pending; records incidents for the broken spells validate_resolution()'s structural run finds in a dynamic frame and re-raises the same error (_record_broken_spells) (0.2.8335)
   - routes an untyped end_transaction whose innermost session is its Book's bind session to the Book's bind end; passes the NOTCH request id to Spellbook._notch_spell as change_id and the notch's change_reason into its transaction metadata; writes cleanup_spell's own ChangeRecord (op- id, committed or failed) once the disposal was reached, reading the writer and the identity before the disposal (0.2.8335)
-- owns_state: `_meld`, `_creations`, `_conduit_ward`, `_creation_gate`, `_spellspace_stack`, `_spellspace_pool`, `_conduit_pool`, `_transaction_identity`
+  - validate_resolution() runs Phases 1-4 over the Book's active spells (unless refresh_structural=False), then phases 5-11 for the root conduit, with no rebuild window and no gate (GitHub #392)
+  - OPEN FINDING #403: a root severs its links (the ward's cleanup) before it empties its store, so SpellContract consumers it holds are not disposed
+- owns_state: `_meld`, `_creations`, `_conduit_ward`, `_creation_gate`, `_spellspace_stack`, `_spellspace_pool`, `_conduit_pool`, `_cluster_creations`, `_transaction_identity`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `add_index_to_contract`, `add_spell_to_contract`, `add_spell_to_contract_with_dependencies`, `add_spells_to_contract`, `add_to_spell_index`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `check_spell_id`, `cleanup` (+69 more)
 
@@ -6046,7 +6051,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - takes each affected gate's transition lock in index-id order, records its posture, closes it and drains admitted tickets
   - clears the spell's recorded context failure on entry
-  - on success publishes a context for spells whose phase-11 plan is present, leaving plan-less spells unpublished without touching resolution flags
+  - on success publishes a context for spells with a phase-11 plan and for existing objects; the others stay unpublished and resolution flags aren't touched (finalize_contexts=False publishes nothing)
   - on failure records the cause on unpublished spells and idles their CounterSwitch; the error propagates
   - restores gate posture and releases locks in reverse order; never cleans a gate
 - owns_state: `_spells`, `_held_gates`, `_finalize_contexts`
@@ -6099,16 +6104,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - resolves target spells
   - discovers purge and probe targets through _resolve_probe_target: a spell_id reaches the version the door's Book can see, owned or borrowed, active or parked (_resolve_visible_version_by_id - the lock-free active read, then Spellbook._find_visible_version under the Book lock), any other selector the version an index has active through _resolve_spell; an instance resolves through its class; concrete doors own scope authority (0.2.8269)
   - enforces validity and dirty-root gates
-  - chooses reuse versus construction
+  - leaves reuse or construction to the compiled executor it dispatches into; the concrete doors pick the stores by existence
   - dispatches execution into CreationContext
-  - rechecks a SpellContract consumer only when a provider change marked it gated + contract_unvalidated: the structural branch, with Phase 4's presence check, is the recheck; the per-meld contract scan and its signature read are retired (0.2.8250)
+  - rechecks a SpellContract consumer only when a provider change marked it gated: the structural rerun, with Phase 4's presence check, is the recheck
   - gates conduit-local resolution after structural recompilation so changed selection rebuilds its executor
   - provides the common non-resolvable-registration error without restricting observational lookup
   - validates local or root-shared hook updates separately from trusted reference installation
-  - restores temporary map references at lease boundaries without adding work to ordinary concrete Meld execution
+  - puts the baseline hook map back when a pooled door is returned
   - runs a dynamic spell's structural, resolution and deferred rebuilds inside a CreationContextRebuild window entered before the spell lock (_rebuild_window)
   - executes a dynamic meld under one spell-index ticket held from before the context read until the executor returns (_execute_admitted)
-  - keeps the fast-door registry of (spell, captured context, door epoch, existing-object flag) entries, filled only after a successful full-lane meld; its four readers share one guard ladder
+  - keeps two success-only fast-door registries, by spell_id (_fast_meld_doors) and by name or class (_fast_input_doors), each entry (spell, captured context, door epoch, existing-object flag), filled only after a successful full-lane meld; their four readers share one guard ladder
   - routes a spell flagged resolution_required through the deferred lane: phases 8-11 for an existing creation or its current Phase 5 root, otherwise the full target pass 5-11 followed by a resolution-validity check for the conduit (_requires_own_target_pass, _raise_unless_resolution_valid)
   - answers the live-creation probe of a managed spell for both doors from its owner store's pool (_describe_managed_pool_status: live while the count is above 0, creation_count the count, storage scope managed_pool; 0 without a store or a pool) (0.2.8243)
   - before a spell compiles at a meld (_may_compile), and first in the deferred lane, refreshes each stale dependency its plan expands - socket targets and contracted providers, at their lineage's current version - with that dependency's owner Book under its rebuild window and lock, then resets its plan so its own next meld runs a full target pass; a broken or still-gated dependency raises SpellbookValidationError naming it (_refresh_stale_dependencies, _refresh_dependency_structure, 0.2.8250)
@@ -6116,8 +6121,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - checks a meld that names its target by spell_index_id for the three doors that take it (_check_spell_index_id_call: another selector is a ValueError, a non-str id a TypeError) (#346, 0.2.8317)
   - names a parked version's SpellIndex and the meld that reaches the index's active version when a spell_id meld misses a version its Book can see parked, own or borrowed (_missing_spell_id_error, built on the miss only, lock-free) (#346, 0.2.8317)
   - records the gate's failed checks in a dynamic frame as spell_broken incidents - P3 its own structural rerun, P4 a stale dependency's refresh (the melded consumer among the dependents), P5 a full check failing at resolution in the gate, the deferred lane or a Conduit._validate_pending pass, pinned to this Meld's Book - and raises the same error with a first line naming the incident and, since 0.2.8338, devops_list_incidents in a Nexus capability or codegen room; records nothing for an automatic Meld or a P5 failure that only restates a broken dependency, and turns a recording failure into a note (_report_broken_spell, _record_broken_spell, _run_reported_target_pass; 0.2.8335)
-  - runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit._validate_pending, the check behind a capability or codegen room's devops_validate_pending (a codegen room's alone at 0.2.8338, the capability room's too since 0.2.8339) (_run_full_target_pass, 0.2.8335)
-- owns_state: `_input_resolution_cache`, `_change_control_manager_by_frame`, `_spell_compiler_system`, `_fast_meld_doors`, `_meld_hooks`, `_baseline_meld_hooks`, `_meld_hooks_modified`
+  - runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit._validate_pending, the check behind a capability or codegen room's devops_validate_pending (_run_full_target_pass)
+- owns_state: `_input_resolution_cache`, `_change_control_manager_by_frame`, `_spell_compiler_system`, `_fast_meld_doors`, `_fast_input_doors`, `_meld_hooks`, `_baseline_meld_hooks`, `_meld_hooks_modified`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `describe_live_creation_status`, `has_live_creation`, `hooks_modified`, `meld`, `meld_existing_spell`, `purge`, `register_meld_hooks`, `set_meld_hooks`
 
@@ -6135,7 +6140,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - `melder.aether.conduit.meld.meld.Meld` -> `melder.aether.conduit.creations.creations.Creations`: Meld borrows the conduit-owned Creations manager to check reuse and register live instances.
 - `melder.aether.conduit.meld.meld.Meld` -> `melder.aether.conduit.meld.creation_context.creation_context.CreationContext`: Meld creates or retrieves per-spell CreationContext objects to execute spell resolution.
-- `melder.aether.conduit.meld.meld.Meld` -> `melder.aether.spellbook.existence.existence.Existence`: Meld interprets Existence to decide reuse versus construction routes.
+- `melder.aether.conduit.meld.meld.Meld` -> `melder.aether.spellbook.existence.existence.Existence`: Meld reports a spell's existence in the managed probe's status; the concrete doors pick the stores by it.
 - `melder.aether.conduit.meld.meld.Meld` -> `melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem`: Meld instantiates SpellCompilerSystem when lazy validation or resolution-phase reruns are required at meld time.
 - `melder.aether.conduit.meld.meld.Meld` -> `melder.aether.spellbook.spellbook.Spellbook`: Meld borrows Spellbook lookup maps and spell metadata for resolution.
 - `melder.aether.conduit.meld.meld.Meld` -> `melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild`: Meld creates one short-lived CreationContextRebuild per conduit-local rebuild of a dynamic spell so admitted melds drain before phases replace the shared plan and context.
@@ -11888,6 +11893,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - runs SpellValidationSystem over phase-1 to phase-3 artifacts
   - publishes SpellValidationResult and broken-state flags onto SpellCompilerArtifact
   - updates SpellSystemStates structural validity and contract gating when available
+  - reuses a stored result while the lineage is still valid, or when no states are tracked
 - phases: `validation`
 - public methods: `run`
 
@@ -12120,7 +12126,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - owns and reuses SpellAnalyzer as the live phase-8 collaborator
   - publishes analyzer-owned occurrence graph truth onto SpellCompilerArtifact
-  - bridges the current phase scheduler onto the analyzer seam without reviving old occurrence-plan code
+  - bridges the phase scheduler onto the analyzer seam
   - skips non-resolvable definitions before executable occurrence analysis
 - owns_state: `_spell_analyzer`
 - phases: `runtime`, `cleanup`
@@ -12171,7 +12177,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - owns and reuses SpellArtifactProcessor as the live phase-9 collaborator
   - publishes SpellCodegenModel onto SpellCompilerArtifact
-  - bridges the current phase scheduler onto the processor seam without reviving old injection-plan code
+  - bridges the phase scheduler onto the processor seam
   - skips non-resolvable definitions before executable model fitting
 - owns_state: `_artifact_processor`
 - phases: `runtime`, `cleanup`
@@ -12219,11 +12225,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:18`
 - role: Shared static execution helper surface for compiler phases.
 - responsibilities:
-  - owns deterministic schema-freezing and signature-hashing helpers reused across compiler phases
-  - captures and resets phase2_5 and phase8_11 codegen IR on SpellCompilerArtifact
-  - builds normalized schema rows for phase-5 DAG edges, phase-8 occurrence, phase-9 injection, and phase-11 step payloads (phase-5 socket rows retired in R1)
+  - holds the deterministic value-freezing and signature-hashing helpers (freeze_phase11_schema_value, hash_codegen_signature), which the compile path uses
+  - holds capture and reset helpers for the phase2_5 and phase8_11 codegen IR on SpellCompilerArtifact; only reset_phase2_5_codegen_ir is called elsewhere in src/melder, and no phase captures any more
+  - builds schema rows for phase-5 DAG edges, phase-8 occurrences, phase-9 injections and phase-11 steps; no other class in src/melder calls these builders
   - exports required-input position, kind and reference IDs in override_required injection rows without changing ordinary row shapes
   - exports position and parameter kind for unresolved_input injection rows
+  - reset_phase8_11_codegen_ir would also drop the occurrence analysis and the codegen outputs and set spell.resolution_complete False; it has no caller
 - phases: `validation`, `runtime`
 - public methods: `build_fast_transient_schema`, `build_fast_transient_signature`, `build_injection_instance_rows`, `build_no_overrides_codegen_creation_step_signature_row`, `build_occurrence_canonical_rows`, `build_occurrence_contract_override_rows`, `build_occurrence_contract_override_spell_rows`, `build_occurrence_graph_rows`, `build_occurrence_instance_key_rows`, `build_override_target_rows`, `build_phase11_injection_spec_signature_row`, `build_phase11_spell_signature_row` (+17 more)
 
@@ -12233,7 +12240,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.spell_compiler.phases.shared_compiler_executions.SharedCompilerExecutions` | uses | `melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellGeneralizedCodegenLanePlan` | one_to_one | validation,runtime | authored |
 
-- `melder.aether.spellbook.spell_compiler.phases.shared_compiler_executions.SharedCompilerExecutions` -> `melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellGeneralizedCodegenLanePlan`: SharedCompilerExecutions reads SpellGeneralizedCodegenLanePlan fast-transient payloads while exporting compiler-owned codegen IR.
+- `melder.aether.spellbook.spell_compiler.phases.shared_compiler_executions.SharedCompilerExecutions` -> `melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellGeneralizedCodegenLanePlan`: build_phase11_variant_ir_payload reads a SpellGeneralizedCodegenLanePlan's fast_transient_plan to export it as rows.
 
 <!-- END FILE: src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py -->
 
@@ -15634,6 +15641,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - leave dangling ids to DanglingDependenciesStrategy and never try to break cycles automatically
   - names the cycle's members (the loop closed once) and says how to break it; a spell outside the cycle is told which of its dependencies leads there and that it is not part of that cycle (_cycle_message)
   - builds its adjacency from a copy of the Spellbook spell pool taken in one call, because concurrent binds change the live dict
+  - also finds a direct self-dependency, as a cycle of one; the error report shows SELF_DEPENDENCY in its place
 - phases: `compile`
 - public methods: `validate`
 
@@ -16008,7 +16016,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `SpellValidationStrategy`
 - role: The most basic structural check of the Phase 4 family, run first in the default registration order.
 - responsibilities:
-  - verify Phase 3 produced the minimum runtime artifacts downstream resolution needs
+  - reports MISSING_RESOLUTION_FRAME when the spell has no Phase-3 resolution frame
   - emit issues into the supplied context; never rebuild missing graph artifacts
 - phases: `compile`
 - public methods: `validate`
@@ -16054,7 +16062,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - check only for direct self-dependency
   - emit issues into the context; never mutate the dependency graph
-  - names the constructor parameter(s) that resolve to the spell itself from its Phase-3 local topology (details parameter_names); the message stays generic without a topology; since 2026-09-26 Phase 3 records a self-resolution instead of aborting, so this check is what refuses such a spell
+  - names the constructor parameter(s) that resolve to the spell itself from its Phase-3 local topology (details parameter_names); the message stays generic without a topology. Phase 3 records a self-resolution and goes on, so this check is what refuses such a spell
 - phases: `compile`
 - public methods: `validate`
 
@@ -16359,7 +16367,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - registers the index remove_from_spell_index mints in the frame's spell registry as a post-conjure bind registers the index it creates (bind's guard and call, under the Book's root conduit), so the frame's lookups by spell_id find a version moved into an index of its own (0.2.8259); the root's teardown (_unregister_conduit_spells_from_aether) drops the root's whole frame entry whatever it holds (0.2.8318)
   - retires every parked version at Book teardown with the local teardown cleanup_spell's parked branch runs (_spellbook_cleanup set, then Spell.cleanup()) and then cleans every index only parked versions hold, one remove_from_spell_index minted, after the active loop; each step best-effort and logged (_cleanup_spells, 0.2.8260)
   - routes cleanup_spell through its root conduit's cleanup_spell once conjured, and _dispose_spell calls the caller's release_contracts hook with the spell_id after its decision and refusals and before anything is invalidated or disposed, with no Book lock held; a raising hook disposes nothing and the in-flight mark is cleared (0.2.8261)
-  - keeps a notch whose incoming version fails its structural check (C15 of #209, 0.2.8334): with validate True, the default, _notch_spell runs phases 1-4 for the version it made active once it is active - every time, fresh: _check_notched_version no longer skips a version with a Phase-4 result or a Phase-5 root blueprint - inside the held window, whose frozen creation gates hold every other meld of the sealed conduits; a check that raises SpellbookValidationError keeps the switch - the version stays active and broken with its Phase 1-4 result, the borrower fan-out runs and the promotion is journaled - and _notch_spell returns that error rebuilt with _notch_broken_line as its preface and chained from the check's (Optional[SpellbookValidationError]: None for a pass, for validate False, which runs no check, and for the no-op), which Conduit.notch_spell raises after the commit; any other error in the guarded section - the fan-out failing, or the check failing to run - puts the structure back before it propagates: the seam run back toward the outgoing version, its address claim with it, and the lineage's dependencies and topology registered again (_revert_refused_notch; the key it set back for a version at another address went on 2026-10-25, when every version of an index came to share its key); from 0.2.8262 to 0.2.8333 only a version never compiled was checked, and a failed check took that reversal too and raised SpellbookValidationError prefaced by the refusal line (_notch_refusal_line); a standing notch journals its promotion after the check and the fan-out
+  - keeps a notch whose incoming version fails its structural check (C15 of #209, 0.2.8334): with validate True, the default, _notch_spell runs phases 1-4 for the version it made active once it is active - every time, fresh: _check_notched_version no longer skips a version with a Phase-4 result or a Phase-5 root blueprint - inside the held window, whose frozen creation gates hold every other meld of the sealed conduits; a check that raises SpellbookValidationError keeps the switch - the version stays active and broken with its Phase 1-4 result, the borrower fan-out runs and the promotion is journaled - and _notch_spell returns that error rebuilt with _notch_broken_line as its preface and chained from the check's (Optional[SpellbookValidationError]: None for a pass, for validate False, which runs no check, and for the no-op), which Conduit.notch_spell raises after the commit; any other error in the guarded section - the fan-out failing, or the check failing to run - puts the structure back before it propagates: the seam run back toward the outgoing version, its address claim with it, and the lineage's dependencies and topology registered again (_revert_refused_notch); a standing notch journals its promotion after the check and the fan-out
   - destroys an index a parked member left empty without touching another spell's binding signature: _destroy_spell_index drops the Book route only when it routes the key to that index and releases only the departing member's frame claim, by spell_id, so staging, an index move back and a lone parked disposal keep the active version's claim and route (0.2.8263)
   - saves its creation-cache bundle through one seam (_emit_cache_file_if_required): clears the emit flag under the Book lock before the save, returns the save's bool and leaves the flag cleared after a refusal, so no meld door, conjure end or explicit save fails on or retries a refused save; any other exception restores the flag and propagates (0.2.8266)
   - answers the version it can see under a spell_id - owned or borrowed, active or parked - with one read of its four id maps under the Book lock alone, for the doors that build nothing; a version a notch is moving is in exactly one map under that lock (_find_visible_version, 0.2.8269)
@@ -16369,10 +16377,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - checks a notch's incoming version before anything moves: under the Book lock, after its no-op return and before the address claim moves, _apply_notch refuses a version that is not the one _inactive_spells holds under its spell_id, whose index (read through Spell._spell_index_unless_cleaned) is not the index notched, or that a cleanup_spell is disposing (its spell_id in _disposing_spell_ids: still parked while _dispose_spell releases its contracts with no Book lock held) (_refuse_unparked_incoming: RuntimeError naming the version still active, or that the index has none, and the remedy where one exists), so a cleanup_spell of the target racing the notch - it takes no transaction - leaves the index's active version, claim and routes in place, and a version parked in another index is no longer promoted under this one (0.2.8285)
   - marks a bind after conjure before publishing it: records it in this thread's window record (_current_bind_window, BindWindow.record_late_bind), opens the window's reason with the RiskManager (open_window_reason, which writes the flag up under the RiskManager's lock and raises rather than passing silently), registers the lineage with the binding thread's id, then publishes the Book maps (#330, 0.2.8316; a window record and a RiskManager reason instead of a Book-level list and a flag pin since 0.2.8335, C16 of #209)
   - compiles a late bind right after its window commits, in the call that bound it (_finish_bind_window pops the window's record -> _compile_committed_late_binds): Phases 1-4 of the window's own late-bound spells still active, every broken one raised as bound but broken and never undone, then the window's own marks come off and its reason closes (_end_bind_window) (#362, 0.2.8328; per window since 0.2.8335)
-  - ends every bind window at its outermost end, typed or untyped (an untyped end_transaction whose innermost session is the Book's bind session takes the bind branch, 0.2.8335): pops the window's record, clears its own late-bind marks and closes its own reason with the RiskManager, each failure logged at ERROR, then cleans the record (_end_bind_window); the flag is written only by the RiskManager through the plain setter _set_spellbook_validation_required (0.2.8335; until 0.2.8334 the setter ORed in a pin and the window end asked refresh_spellbook_flag)
+  - ends every bind window at its outermost end, typed or untyped (an untyped end_transaction whose innermost session is the Book's bind session takes the bind branch, 0.2.8335): pops the window's record, clears its own late-bind marks and closes its own reason with the RiskManager, each failure logged at ERROR, then cleans the record (_end_bind_window); the flag is written only by the RiskManager through the plain setter _set_spellbook_validation_required (0.2.8335)
   - keeps its own indexes by id in _spell_indexes_by_id, exactly the keys of _spells, written beside every _spells write under its lock (bind, the notch's park and promotion, index destruction - every lineage end, an active last version's retirement included since 0.2.8318 -, the unwind until 0.2.8328, teardown; the ownership transfer writes it for both Books) (#346, 0.2.8317)
   - answers a meld by index id with the spell_id of the version the index has active (_selected_spell_id_for_index_id: one lock-free read of _spell_indexes_by_id, then of _contracted_indexes), and an id it cannot answer with a KeyError naming the index's parked versions when it holds only those (_unknown_spell_index_id_error) (#346, 0.2.8317)
-  - retires a spell through one route whose ways in are cleanup_spell, the Book's (through the root conduit's once conjured), and Conduit.cleanup_spell, the agents' - a direct Spell.cleanup() enters cleanup_spell; every retiring step is private: _dispose_spell decides, releases the contracts and invalidates an active version only once conjured, and _cleanup_and_remove_spell (the public cleanup_and_remove_spell until then) retires an active last version, its index ending before the spell is cleaned (#343, 0.2.8318)
+  - retires a spell through one route whose ways in are cleanup_spell, the Book's (through the root conduit's once conjured), and Conduit.cleanup_spell, the agents' - a direct Spell.cleanup() enters cleanup_spell; every retiring step is private: _dispose_spell decides, releases the contracts and invalidates an active version only once conjured, and _cleanup_and_remove_spell retires an active last version, its index ending before the spell is cleaned (#343, 0.2.8318)
   - ends every lineage in one routine, _destroy_spell_index: the Book maps, the frame claim, the index's frame registration through the single-index verb (the frame keeps its link to the Book's spell ids), the lineage state, the index's creation gate (unregistered and cleaned once conjured, _release_unwound_gate), the index crystal and the index (#343, 0.2.8318)
   - re-points a moved version's creation gate to its new index's after the Book-locked move of an index move and before an emptied source ends (Spell._repoint_creation_gate, from _apply_add_to_index and _apply_remove_from_index; #343, 0.2.8318)
   - refuses to retire a spell one at a time where it refuses to bind one: before conjure cleanup_spell refuses an automatic posture, and both ways in refuse a frame that bind's own posture check refuses (_refuse_spell_cleanup_where_bind_is_refused: disable_bind, or disable_all_transactions_after_conjure once conjured), before anything changes (the owner's decisions, 2026-11-30; 0.2.8318)
@@ -16380,8 +16388,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - binds an object unless it is registered where bind would refuse it, in one step against every bind of the Book (ensure_bound: the posture refused first, a hit answered at once from the guard's test on the id Bind.spell_id_for gives, a miss tested again and bound inside one bind window; returns (spell_id, bound)), asks the same question as a bool (check_if_bound) and reads the Aether's spell-id regime through (process_wide_unique_spell_ids) (#358, 0.2.8325); a race lost to another Book's claim answers found (0.2.8327)
   - claims each spell_id it binds in its uniqueness scope's SpellIdRegistry at the duplicate guard of bind and bind_inactive, before conjure too (_claim_spell_id_or_refuse: another holder refuses the bind with SpellIdCollisionError), gives back the claim of a bind that failed before the id joined _spell_ids (_release_claim_not_yet_owned) and releases every id it drops - _unregister_owned_spell_id, the parked disposal, _refresh_local_spell_ids, its teardown - so the registry names it exactly for its _spell_ids; conjure runs no duplicate preflight (#361, 0.2.8327)
   - releases the creation gate of every index its teardown ends - each active index after its lineage unregistration, each parked-only index before its cleanup (_release_index_gate_for_teardown -> _release_unwound_gate, best-effort and logged) - and names its own versions' indexes, contracted copies excluded, for the root's teardown to close first (_own_spell_index_ids) (C10 of #209, 0.2.8331)
-  - registers a borrowed copy it makes active again with the RiskManager for its root conduit, as a first copy is: _reactivate_contracted_spell - reached from _activate_contract_spell and _ensure_contracted_active, a lender's notch fan-out and its undo after a failed notch - ends, once conjured and after its rule-2 mark, outside the Book lock, with _register_spell_with_risk_manager (best-effort, logged), so that conduit's verdict for the version now active - unknown for one it never compiled - raises the Book's validation flag and its next meld compiles the version through the meld-time gate (C9 of #209, 0.2.8333)
-  - records incidents for its late binds and notches in a dynamic frame (0.2.8335): spell_broken for each broken late-bound spell, with the window's request id and the dependents_of pairs, and validation_required for each clean resolvable one (_record_late_bind_incidents); spell_broken for a notched version that failed its check, with the NOTCH request id and the dependents the seam's marking returned, else validation_required (_record_notch_incident); each pinned to the lineage's owner Book or this Book, dependents kept only with an open reason in their own Book, then the post-open check; a recording failure is a note on the producer's error or an ERROR log line (_report_incident_failure); a validation_required summary names what runs the owed check - the version's next direct meld or devops_validate_pending in a Nexus capability or codegen room (_notch_pending_summary, _late_bind_passed_summary; GitHub #380, 0.2.8339; a Nexus codegen room at 0.2.8338)
+  - registers a borrowed copy it makes active again with the RiskManager for its root conduit, as a first copy is: _reactivate_contracted_spell - reached from _activate_contract_spell and _ensure_contracted_active, a lender's notch fan-out and its undo after a failed notch - ends, once conjured and after its rule-2 mark, outside the Book lock, with _register_spell_with_risk_manager (which reaches the RiskManager directly, so a failure propagates; 0.2.8344), so that conduit's verdict for the version now active - unknown for one it never compiled - raises the Book's validation flag and its next meld compiles the version through the meld-time gate (C9 of #209, 0.2.8333)
+  - records incidents for its late binds and notches in a dynamic frame (0.2.8335): spell_broken for each broken late-bound spell, with the window's request id and the dependents_of pairs, and validation_required for each clean resolvable one (_record_late_bind_incidents); spell_broken for a notched version that failed its check, with the NOTCH request id and the dependents the seam's marking returned, else validation_required (_record_notch_incident); each pinned to the lineage's owner Book or this Book, dependents kept only with an open reason in their own Book, then the post-open check; a recording failure is a note on the producer's error or an ERROR log line (_report_incident_failure); a validation_required summary names what runs the owed check - the version's next direct meld or devops_validate_pending in a Nexus capability or codegen room (_notch_pending_summary, _late_bind_passed_summary; GitHub #380, 0.2.8339)
 - owns_state: `_bind`, `_spells`, `_spells_by_id`, `_lookup_spells`, `_contracted_spells`, `_configuration`, `_conduit`, `_spell_indexes_by_id`, `_spell_id_registry`, `_bind_windows`
 - phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells` (+20 more)

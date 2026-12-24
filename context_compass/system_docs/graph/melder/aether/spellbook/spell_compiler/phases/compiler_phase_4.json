@@ -35,12 +35,13 @@
    "responsibilities": [
     "runs SpellValidationSystem over phase-1 to phase-3 artifacts",
     "publishes SpellValidationResult and broken-state flags onto SpellCompilerArtifact",
-    "updates SpellSystemStates structural validity and contract gating when available"
+    "updates SpellSystemStates structural validity and contract gating when available",
+    "reuses a stored result while the lineage is still valid, or when no states are tracked"
    ],
    "phases": [
     "validation"
    ],
-   "semantics_authored_against": "23783ed315b3f002902eebd256034996f149503bc1ae620b9cb3b5d1a9fb3c8d"
+   "semantics_authored_against": "fbe46c980d656a185495fb79e6ed127369df951d63f529e174b60001587fd1a4"
   }
  },
  "edges_out": [],

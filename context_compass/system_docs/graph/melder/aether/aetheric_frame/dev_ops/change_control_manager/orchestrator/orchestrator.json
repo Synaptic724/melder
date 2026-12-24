@@ -44,8 +44,8 @@
    "span_sha256": "83da43bf951e0eeded263c96e929d54a12cc56b659a6ccad4cea96b56ec49c9e",
    "role": "Serialized control-plane coordinator for change-control requests.",
    "responsibilities": [
-    "serializes admission, staging, commit, and abort flows",
-    "owns staged mutation records and commit/abort hooks"
+    "serializes admission and staging under its lock; the commit validator and the commit and abort hooks run outside it, so two requests' commits can overlap",
+    "owns the staged mutation records, the commit validator and the commit and abort hooks"
    ],
    "owns_state": [
     "_staged",
@@ -57,7 +57,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "28b70c0a9917331fe9563a8194a45c6edc465f45b0628b4e5ff0e48d9324bd70"
+   "semantics_authored_against": "83da43bf951e0eeded263c96e929d54a12cc56b659a6ccad4cea96b56ec49c9e"
   }
  },
  "edges_out": [
@@ -119,7 +119,7 @@
    "from": "melder.aether.aetheric_frame.dev_ops.change_control_manager.orchestrator.orchestrator.ChangeControlOrchestrator",
    "to": "melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager.ChangeControlEmbargoManager",
    "relation": "borrows",
-   "why": "ChangeControlOrchestrator borrows the embargo manager to enforce staged scope embargoes.",
+   "why": "ChangeControlOrchestrator borrows the embargo manager to admit a request's claims all or none and to release them when the request commits or aborts.",
    "cardinality": "many_to_one",
    "phase": [
     "runtime"

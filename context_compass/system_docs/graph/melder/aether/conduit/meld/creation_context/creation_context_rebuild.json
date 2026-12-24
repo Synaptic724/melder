@@ -44,7 +44,7 @@
    "responsibilities": [
     "takes each affected gate's transition lock in index-id order, records its posture, closes it and drains admitted tickets",
     "clears the spell's recorded context failure on entry",
-    "on success publishes a context for spells whose phase-11 plan is present, leaving plan-less spells unpublished without touching resolution flags",
+    "on success publishes a context for spells with a phase-11 plan and for existing objects; the others stay unpublished and resolution flags aren't touched (finalize_contexts=False publishes nothing)",
     "on failure records the cause on unpublished spells and idles their CounterSwitch; the error propagates",
     "restores gate posture and releases locks in reverse order; never cleans a gate"
    ],
@@ -57,7 +57,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "19632f94cea23c21a95aecf07d859901fd0fbfefe29ca53a1879947b605be2dd"
+   "semantics_authored_against": "ef0274781b6b0d841daea4117f332fbadf4871d4ad3e8a99251f2b2b1db42326"
   }
  },
  "edges_out": [

@@ -38,14 +38,14 @@
    "include": true,
    "role": "Move-in flow of the three SpellIndex mutations: a spell leaves its current index and joins the target.",
    "responsibilities": [
-    "seal both owning spellbooks and both owning conduits EXCLUSIVE (deduped when the same), plus the moved spell's binding key",
-    "run the move and the source-index GC inside the same held window - no empty index ever rests",
-    "need no runtime gate freeze: this flow is structural only, unlike notch"
+    "seal both owning spellbooks and conduits EXCLUSIVE (deduped when the same), the conduits linked to them, and the moved spell's binding key",
+    "plans the claims only: the move and the removal of an emptied source index run in the Spellbook, inside the window",
+    "on_start would pause the lineages of the sealed conduits, but only when the metadata carries conduit_lineage_gate_ops; Conduit's add_to_spell_index sends none, so no creation gate is frozen"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "54b9e898d664905a7452447f634d0d85247c9d5072654c69e6c9b75266e0bd7c"
+   "semantics_authored_against": "14c99598851baafab8057a3f849c62f67469532320ea61725e0915a2ba174270"
   }
  },
  "edges_out": [

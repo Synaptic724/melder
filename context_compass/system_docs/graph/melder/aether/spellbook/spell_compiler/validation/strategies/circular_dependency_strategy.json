@@ -47,12 +47,13 @@
     "report only cycles reachable from the spell under validation",
     "leave dangling ids to DanglingDependenciesStrategy and never try to break cycles automatically",
     "names the cycle's members (the loop closed once) and says how to break it; a spell outside the cycle is told which of its dependencies leads there and that it is not part of that cycle (_cycle_message)",
-    "builds its adjacency from a copy of the Spellbook spell pool taken in one call, because concurrent binds change the live dict"
+    "builds its adjacency from a copy of the Spellbook spell pool taken in one call, because concurrent binds change the live dict",
+    "also finds a direct self-dependency, as a cycle of one; the error report shows SELF_DEPENDENCY in its place"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "a2a55eb55eed75f014eebf6a8aacfa4266d55eb3c4f0ec21684fbbc4a148dc28"
+   "semantics_authored_against": "c612d52af68f605a8ef87f7bf458bafc6656c00f8459fb6d9e84e052182308b9"
   }
  },
  "edges_out": [

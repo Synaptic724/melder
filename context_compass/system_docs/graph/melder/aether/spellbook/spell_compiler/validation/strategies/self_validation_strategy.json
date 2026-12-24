@@ -45,12 +45,12 @@
    "responsibilities": [
     "check only for direct self-dependency",
     "emit issues into the context; never mutate the dependency graph",
-    "names the constructor parameter(s) that resolve to the spell itself from its Phase-3 local topology (details parameter_names); the message stays generic without a topology; since 2026-09-26 Phase 3 records a self-resolution instead of aborting, so this check is what refuses such a spell"
+    "names the constructor parameter(s) that resolve to the spell itself from its Phase-3 local topology (details parameter_names); the message stays generic without a topology. Phase 3 records a self-resolution and goes on, so this check is what refuses such a spell"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "ed5b80b57f3f74429ba1fed7849a988d63517d60b8325de91a1ae2dd401e143e"
+   "semantics_authored_against": "07d2d7fad27244b2d32d0bcd76ebc17b40abea27a19dcec327983c9544878206"
   }
  },
  "edges_out": [

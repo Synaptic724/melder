@@ -43,13 +43,13 @@
    "include": true,
    "role": "The most basic structural check of the Phase 4 family, run first in the default registration order.",
    "responsibilities": [
-    "verify Phase 3 produced the minimum runtime artifacts downstream resolution needs",
+    "reports MISSING_RESOLUTION_FRAME when the spell has no Phase-3 resolution frame",
     "emit issues into the supplied context; never rebuild missing graph artifacts"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "7404fef520effc4293fd33c90abcfe9b125a1bf9066363072b33ff43cc8ef5f4"
+   "semantics_authored_against": "50ca022ba37806ab9ac6120f3461d9def183698767e4cf275ef078d9e4275ea5"
   }
  },
  "edges_out": [

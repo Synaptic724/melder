@@ -39,13 +39,13 @@
    "role": "Release half of the standalone contract-mutation pair and inverse of the grant, with matching claim modes because a release mutates the surfaces a grant does.",
    "responsibilities": [
     "seal both participating conduits and their wards EXCLUSIVE",
-    "untrack the contracted spell or index on the borrower ward while touching the provider surface",
+    "claim the owning spellbook INTENT and the contract's binding key EXCLUSIVE, when the metadata names them; the release itself runs in the ward, inside the window, and on_start and on_end do nothing",
     "block link, unlink, transfer, cluster and other contract work on either side for the duration"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "2dcf660177498f9d595a01db4c2fcf91ef37095297ff63a5be80a8945258ce4b"
+   "semantics_authored_against": "f3b6e61419709ef26de44b74fa05c0f873033b0bec6e511e70f1c6d40fc5e8df"
   }
  },
  "edges_out": [

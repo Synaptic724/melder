@@ -46,7 +46,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "f59d1882e92e8da251d50f19be9b9c701f5077e82e2b9ad74541e1fbb57e82ab"
+   "semantics_authored_against": "fc2f6c3168b7160359aa45d060987974b76b626261528287fbc012cfd40adc7b"
   },
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager.ChangeControlEmbargoRecord": {
    "id": "melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager.ChangeControlEmbargoRecord",
@@ -139,7 +139,9 @@
    "responsibilities": [
     "tracks temporary embargoes opened by admitted requests",
     "answers whether requested scope is currently embargoed",
-    "records a request's late scope keys exclusively only when no other request holds any of them, refusing the whole extension with nothing recorded otherwise, so no key is held exclusively twice (extend_embargoes; #361, 0.2.8327)"
+    "records a request's late scope keys exclusively only when no other request holds any of them, refusing the whole extension with nothing recorded otherwise, so no key is held exclusively twice (extend_embargoes; #361, 0.2.8327)",
+    "admits one request's moded claims all or none (try_acquire), returning the blocking holders on refusal; two requests share a key only when both claim it SHARED or both INTENT",
+    "wakes the waiting requests when an owner releases its claims"
    ],
    "owns_state": [
     "_embargoes_by_scope",
@@ -149,7 +151,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "d56f597729dc932206e6598ee0e9876536aae21e76a3075ac683620ccc8668af"
+   "semantics_authored_against": "97e17c1eb155f6e2c0ab9a36fd9007fac6ba81a9c0960bb993cf372b2b3d3e5b"
   }
  },
  "edges_out": [

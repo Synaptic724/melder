@@ -43,9 +43,9 @@
     "leave disjoint spellbooks free to conjure in parallel"
    ],
    "phases": [
-    "bind"
+    "runtime"
    ],
-   "semantics_authored_against": "b5e7a4b0f8ac7d6b9a93bce0cbd7fb28610fe6b884915f7f5488148be49506cb"
+   "semantics_authored_against": "685511e67c841258e7eea9c6f4b60067d92c2eec5559ba15f1ea2392268a4501"
   }
  },
  "edges_out": [

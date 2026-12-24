@@ -53,7 +53,8 @@
    "role": "Transaction-bookkeeping root for change-control admission.",
    "responsibilities": [
     "builds immutable transaction requests before admission",
-    "tracks admitted in-flight requests and scope-key bookkeeping"
+    "tracks admitted in-flight requests and scope-key bookkeeping",
+    "keeps a borrower mirror (register_link, list_borrowers_for_provider) that nothing in src/melder fills; the strategies ask the DevopsInformationRegistry instead"
    ],
    "owns_state": [
     "_in_flight",
@@ -64,7 +65,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "42fe43c76a5907e06e6f2ea2f71474d3e4cb446028f7abdc080d1a251258d5c0"
+   "semantics_authored_against": "b8dc69fe13ae727108d8e7e07d491f8925a4922bc4cde325ddd76d2caec113e1"
   }
  },
  "edges_out": [

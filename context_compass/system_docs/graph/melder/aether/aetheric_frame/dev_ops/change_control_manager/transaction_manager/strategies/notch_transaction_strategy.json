@@ -38,15 +38,14 @@
    "include": true,
    "role": "Intra-index active-spell repoint - the one SpellIndex flow that needs a real runtime freeze, not just structural isolation.",
    "responsibilities": [
-    "seal the owning spellbook and its conduit EXCLUSIVE plus the targeted binding key, isolated to exactly those surfaces",
+    "seal the owning spellbook, the acting conduit, every conduit linked to it (linked_root_conduit_ids included) and the targeted binding key EXCLUSIVE; the notch is the index move for which Conduit passes conduit_lineage_gate_ops, so it is the one that freezes",
     "drain conduit lineage gates in on_start and reopen them in on_end on EVERY exit path, including the drain-timeout abort",
-    "repoint the SpellIndex to a different active, resolvable spell",
-    "adds the acting conduit's linked_root_conduit_ids to the conduits it seals EXCLUSIVE and quiesces, so every lineage the borrower fan-out moves is parked while it runs (design 2, 0.2.8275)"
+    "plans the claims and the freeze only; the repoint to another version runs in the Spellbook, inside the window"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "452e134cff043cd5107b10e2474fa50a7243dfbff0a2eaceb417ecb5f845b8cd"
+   "semantics_authored_against": "59a5d48ead0d52f5aff346532c1b582e8cbb099d08fde62a35e277fd1c520a4e"
   }
  },
  "edges_out": [

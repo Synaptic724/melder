@@ -35,19 +35,30 @@
    "span_sha256": "84572745014e081b34775c7192243d8460b0568cab09bc90536c67095e96df45",
    "role": "Enum of supported change-control transaction kinds.",
    "responsibilities": [
-    "labels bind, link, transfer ownership, mutation, and cluster link transactions"
+    "labels the sixteen kinds of change-control transaction, from conjure and bind through contract, index, notch and transfer changes to the cluster kinds"
    ],
    "owns_state": [
     "BIND",
+    "CONJURE",
     "LINK",
     "TRANSFER_OWNERSHIP",
     "MUTATION",
-    "CLUSTER_LINK"
+    "CLUSTER_LINK",
+    "UNLINK",
+    "ADD_SPELL_OR_INDEX_TO_CONTRACT",
+    "REMOVE_SPELL_OR_INDEX_FROM_CONTRACT",
+    "NOTCH",
+    "ADD_TO_INDEX",
+    "REMOVE_FROM_INDEX",
+    "ELECT_CONDUIT_CLUSTER_LEADER",
+    "UNELECT_CONDUIT_CLUSTER_LEADER",
+    "CLUSTER_JOIN",
+    "CLUSTER_LEAVE"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "5d58de41ab5662aa2681bcc5983593ed8cb0af2f8815e57f804ac87c2264d9b6"
+   "semantics_authored_against": "84572745014e081b34775c7192243d8460b0568cab09bc90536c67095e96df45"
   },
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request.ChangeControlTransactionRequest": {
    "id": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request.ChangeControlTransactionRequest",

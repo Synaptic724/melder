@@ -59,16 +59,16 @@
     "resolves target spells",
     "discovers purge and probe targets through _resolve_probe_target: a spell_id reaches the version the door's Book can see, owned or borrowed, active or parked (_resolve_visible_version_by_id - the lock-free active read, then Spellbook._find_visible_version under the Book lock), any other selector the version an index has active through _resolve_spell; an instance resolves through its class; concrete doors own scope authority (0.2.8269)",
     "enforces validity and dirty-root gates",
-    "chooses reuse versus construction",
+    "leaves reuse or construction to the compiled executor it dispatches into; the concrete doors pick the stores by existence",
     "dispatches execution into CreationContext",
-    "rechecks a SpellContract consumer only when a provider change marked it gated + contract_unvalidated: the structural branch, with Phase 4's presence check, is the recheck; the per-meld contract scan and its signature read are retired (0.2.8250)",
+    "rechecks a SpellContract consumer only when a provider change marked it gated: the structural rerun, with Phase 4's presence check, is the recheck",
     "gates conduit-local resolution after structural recompilation so changed selection rebuilds its executor",
     "provides the common non-resolvable-registration error without restricting observational lookup",
     "validates local or root-shared hook updates separately from trusted reference installation",
-    "restores temporary map references at lease boundaries without adding work to ordinary concrete Meld execution",
+    "puts the baseline hook map back when a pooled door is returned",
     "runs a dynamic spell's structural, resolution and deferred rebuilds inside a CreationContextRebuild window entered before the spell lock (_rebuild_window)",
     "executes a dynamic meld under one spell-index ticket held from before the context read until the executor returns (_execute_admitted)",
-    "keeps the fast-door registry of (spell, captured context, door epoch, existing-object flag) entries, filled only after a successful full-lane meld; its four readers share one guard ladder",
+    "keeps two success-only fast-door registries, by spell_id (_fast_meld_doors) and by name or class (_fast_input_doors), each entry (spell, captured context, door epoch, existing-object flag), filled only after a successful full-lane meld; their four readers share one guard ladder",
     "routes a spell flagged resolution_required through the deferred lane: phases 8-11 for an existing creation or its current Phase 5 root, otherwise the full target pass 5-11 followed by a resolution-validity check for the conduit (_requires_own_target_pass, _raise_unless_resolution_valid)",
     "answers the live-creation probe of a managed spell for both doors from its owner store's pool (_describe_managed_pool_status: live while the count is above 0, creation_count the count, storage scope managed_pool; 0 without a store or a pool) (0.2.8243)",
     "before a spell compiles at a meld (_may_compile), and first in the deferred lane, refreshes each stale dependency its plan expands - socket targets and contracted providers, at their lineage's current version - with that dependency's owner Book under its rebuild window and lock, then resets its plan so its own next meld runs a full target pass; a broken or still-gated dependency raises SpellbookValidationError naming it (_refresh_stale_dependencies, _refresh_dependency_structure, 0.2.8250)",
@@ -76,13 +76,14 @@
     "checks a meld that names its target by spell_index_id for the three doors that take it (_check_spell_index_id_call: another selector is a ValueError, a non-str id a TypeError) (#346, 0.2.8317)",
     "names a parked version's SpellIndex and the meld that reaches the index's active version when a spell_id meld misses a version its Book can see parked, own or borrowed (_missing_spell_id_error, built on the miss only, lock-free) (#346, 0.2.8317)",
     "records the gate's failed checks in a dynamic frame as spell_broken incidents - P3 its own structural rerun, P4 a stale dependency's refresh (the melded consumer among the dependents), P5 a full check failing at resolution in the gate, the deferred lane or a Conduit._validate_pending pass, pinned to this Meld's Book - and raises the same error with a first line naming the incident and, since 0.2.8338, devops_list_incidents in a Nexus capability or codegen room; records nothing for an automatic Meld or a P5 failure that only restates a broken dependency, and turns a recording failure into a note (_report_broken_spell, _record_broken_spell, _run_reported_target_pass; 0.2.8335)",
-    "runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit._validate_pending, the check behind a capability or codegen room's devops_validate_pending (a codegen room's alone at 0.2.8338, the capability room's too since 0.2.8339) (_run_full_target_pass, 0.2.8335)"
+    "runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit._validate_pending, the check behind a capability or codegen room's devops_validate_pending (_run_full_target_pass)"
    ],
    "owns_state": [
     "_input_resolution_cache",
     "_change_control_manager_by_frame",
     "_spell_compiler_system",
     "_fast_meld_doors",
+    "_fast_input_doors",
     "_meld_hooks",
     "_baseline_meld_hooks",
     "_meld_hooks_modified"
@@ -91,7 +92,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "e695786869484956b86f196f3c7c89d65fb4140d48d2acce95992bc61f126ad2"
+   "semantics_authored_against": "ad657394c7ef8ad319dbe51f3c4c643f1cc206868a27a70741d47b2b683af871"
   }
  },
  "edges_out": [
@@ -244,7 +245,7 @@
    "from": "melder.aether.conduit.meld.meld.Meld",
    "to": "melder.aether.spellbook.existence.existence.Existence",
    "relation": "uses",
-   "why": "Meld interprets Existence to decide reuse versus construction routes.",
+   "why": "Meld reports a spell's existence in the managed probe's status; the concrete doors pick the stores by it.",
    "cardinality": "many_to_one",
    "phase": [
     "runtime"

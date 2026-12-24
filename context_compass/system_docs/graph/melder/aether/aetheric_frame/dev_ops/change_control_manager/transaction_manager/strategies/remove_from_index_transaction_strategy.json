@@ -38,14 +38,15 @@
    "include": true,
    "role": "Move-out counterpart to add-to-index: a removal is a move to a fresh index established in the same transaction, because a spell is always in exactly one index.",
    "responsibilities": [
-    "seal the owning spellbook and conduit EXCLUSIVE plus the moved spell's binding key",
-    "establish the fresh index (the split) inside the held window via the Spellbook-owned apply verb",
-    "preserve the one-index-per-spell invariant it shares with the move-in flow"
+    "seal the owning spellbook and conduit EXCLUSIVE, the conduits linked to it, and the moved spell's binding key",
+    "plans the claims only: the split into a fresh index runs in the Spellbook, inside the window",
+    "preserve the one-index-per-spell invariant it shares with the move-in flow",
+    "on_start would pause the lineages of the sealed conduits, but only when the metadata carries conduit_lineage_gate_ops; Conduit's remove_from_spell_index sends none, so no creation gate is frozen"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "461ab87b61a05d9e437b0b649d3faef805334aee9bd8fe0d50803c77be9ba853"
+   "semantics_authored_against": "c275990733ca2c2950c5a355be6138a73354fc19b74b4844747a220cf091321b"
   }
  },
  "edges_out": [
