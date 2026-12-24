@@ -4214,7 +4214,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
 
 - `Nexus.remove_rift` and `Nexus.cleanup` tear a Rift down only after the threads inside its agent doors have left
   (0.2.8301, GitHub #274, step 3). The doors are every public `Workstation` method, every viewer read (one place,
-  `FrameViewer._entered_view_action`, covers every viewer method and the helpers it builds), every room command,
+  `FrameViewer._entered_view_action`, covers every viewer method and the helpers it builds, except the static room's
+  `StaticFrameViewer.clone` and `list_spell_source_ids_for_frame`: run, GitHub #417), every room command,
   the room's hook registration methods and seven Rift methods (`get_frame_link_contract`, `create_frame_link`,
   `get_frame_viewer`, `get_nexus_frame`, `create_nexus_frame`, `list_accessible_nexus_frame_names`,
   `list_accessible_non_nexus_frame_names`). Each holds the calling thread's ticket on the Rift's `RiftGate` while it

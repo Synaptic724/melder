@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-24T16:26:54Z |
-| line_count | 7392 |
+| generated_at | 2026-12-24T16:31:07Z |
+| line_count | 7393 |
 | line_ending | lf |
-| content_sha256 | `7633e75d60a6df011a6ce75471518eef958da1cf6ebbac3206e7661b118ef406` |
+| content_sha256 | `a497eae747c337eb375328fb162e35cfa8d8e48e1b7a8275d9f6bf0ecd2c8a55` |
 | sections | 166 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -63,7 +63,7 @@ which you did.
 | 1684-1739 | 3 | Data Flows and Sequences > Sequence: Cleanup |
 | 1740-1762 | 2 | Runtime Type Names (Concrete, No Interface Layer) |
 | 1763-1772 | 2 | Extension Points |
-| 1773-4308 | 2 | Operational Invariants |
+| 1773-4309 | 2 | Operational Invariants |
 | 1775-1809 | 3 | Operational Invariants > Late bind: it compiles after its commit and stays bound when it fails |
 | 1810-1829 | 3 | Operational Invariants > Validation-required flag: only the RiskManager writes it |
 | 1830-1854 | 3 | Operational Invariants > Bind window: it owns its record, reason and marks |
@@ -162,34 +162,34 @@ which you did.
 | 4178-4185 | 3 | Operational Invariants > Method and lambda spells are unique |
 | 4186-4202 | 3 | Operational Invariants > Rift target attachment: what it requires |
 | 4203-4212 | 3 | Operational Invariants > Rift rooms: the capability posture and the event system |
-| 4213-4245 | 3 | Operational Invariants > Rift teardown: it waits for the threads inside its doors |
-| 4246-4293 | 3 | Operational Invariants > Rift rooms: agents share them and teardown does not freeze them |
-| 4294-4308 | 3 | Operational Invariants > Where component mechanics live |
-| 4309-5348 | 2 | Failure Modes and Error Paths |
-| 5349-5546 | 2 | Promoted Patch Decisions (re-absorbed 2026-08-02) |
-| 5355-5404 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
-| 5405-5461 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
-| 5462-5520 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > V3 Horizon Architecture (promoted 2026-07-12 from six patch dirs; owner-run full-tree green) |
-| 5521-5546 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11; owner-directed finish of the public_cloud_seams, source_drift_preflight, and spell_index_graft lanes) |
-| 5547-6773 | 2 | C1 Code Map (Core Only) |
-| 6774-7177 | 2 | Diagrams |
-| 6775-6789 | 3 | Diagrams > Creation Cache Compatibility |
-| 6790-6808 | 3 | Diagrams > Named Scope Discovery and Replay |
-| 6809-6825 | 3 | Diagrams > Pooled Hook Lifecycle |
-| 6826-6841 | 3 | Diagrams > Bind Lifecycle |
-| 6842-6880 | 3 | Diagrams > Incident Lifecycle Diagram |
-| 6881-6895 | 3 | Diagrams > Scoped Purge |
-| 6896-6914 | 3 | Diagrams > Registration Capability Foundation |
-| 6915-6943 | 3 | Diagrams > Unresolved Input Resolution |
-| 6944-6961 | 3 | Diagrams > Override Key-Set Plans |
-| 6962-6978 | 3 | Diagrams > Conduit Lookup Coverage |
-| 6979-7015 | 3 | Diagrams > Frame Lookups |
-| 7016-7040 | 3 | Diagrams > Scope Exit and Pool Return |
-| 7041-7069 | 3 | Diagrams > Managed Lease and Release |
-| 7070-7086 | 3 | Diagrams > ASCII Context Diagram (C4) |
-| 7087-7103 | 3 | Diagrams > Mermaid Context Diagram (C4) |
-| 7104-7115 | 3 | Diagrams > ASCII Conjure Pipeline Diagram |
-| 7116-7133 | 3 | Diagrams > Mermaid Meld Flow |
-| 7134-7153 | 3 | Diagrams > Mermaid Conduit Upgrade |
-| 7154-7177 | 3 | Diagrams > Ordered Disposal Data Flow |
-| 7178-7392 | 2 | Information Sources |
+| 4213-4246 | 3 | Operational Invariants > Rift teardown: it waits for the threads inside its doors |
+| 4247-4294 | 3 | Operational Invariants > Rift rooms: agents share them and teardown does not freeze them |
+| 4295-4309 | 3 | Operational Invariants > Where component mechanics live |
+| 4310-5349 | 2 | Failure Modes and Error Paths |
+| 5350-5547 | 2 | Promoted Patch Decisions (re-absorbed 2026-08-02) |
+| 5356-5405 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
+| 5406-5462 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
+| 5463-5521 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > V3 Horizon Architecture (promoted 2026-07-12 from six patch dirs; owner-run full-tree green) |
+| 5522-5547 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11; owner-directed finish of the public_cloud_seams, source_drift_preflight, and spell_index_graft lanes) |
+| 5548-6774 | 2 | C1 Code Map (Core Only) |
+| 6775-7178 | 2 | Diagrams |
+| 6776-6790 | 3 | Diagrams > Creation Cache Compatibility |
+| 6791-6809 | 3 | Diagrams > Named Scope Discovery and Replay |
+| 6810-6826 | 3 | Diagrams > Pooled Hook Lifecycle |
+| 6827-6842 | 3 | Diagrams > Bind Lifecycle |
+| 6843-6881 | 3 | Diagrams > Incident Lifecycle Diagram |
+| 6882-6896 | 3 | Diagrams > Scoped Purge |
+| 6897-6915 | 3 | Diagrams > Registration Capability Foundation |
+| 6916-6944 | 3 | Diagrams > Unresolved Input Resolution |
+| 6945-6962 | 3 | Diagrams > Override Key-Set Plans |
+| 6963-6979 | 3 | Diagrams > Conduit Lookup Coverage |
+| 6980-7016 | 3 | Diagrams > Frame Lookups |
+| 7017-7041 | 3 | Diagrams > Scope Exit and Pool Return |
+| 7042-7070 | 3 | Diagrams > Managed Lease and Release |
+| 7071-7087 | 3 | Diagrams > ASCII Context Diagram (C4) |
+| 7088-7104 | 3 | Diagrams > Mermaid Context Diagram (C4) |
+| 7105-7116 | 3 | Diagrams > ASCII Conjure Pipeline Diagram |
+| 7117-7134 | 3 | Diagrams > Mermaid Meld Flow |
+| 7135-7154 | 3 | Diagrams > Mermaid Conduit Upgrade |
+| 7155-7178 | 3 | Diagrams > Ordered Disposal Data Flow |
+| 7179-7393 | 2 | Information Sources |

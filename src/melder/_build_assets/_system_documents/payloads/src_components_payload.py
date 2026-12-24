@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16300
-CONTENT_SHA256 = '8d4b9e6e88a61be3e41731ceeb5e89e37e8f44e19e3afa08ec44f2f03b91cdc5'
+LINE_COUNT = 16302
+CONTENT_SHA256 = 'e757f0840efb25265ec5e3072410c1663dea7b03413f797014f665d4dcf74993'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -11638,7 +11638,9 @@ Concurrency/Threading:
   through its scope factory, `ViewMultiFrame` through the viewer, `ViewConduit` and `ViewSpell` through their frame
   view - takes the calling thread's ticket on the Rift's gate before the room's hook scope and releases it last;
   nested reads pass by re-entry. A removal therefore waits for in-flight reads and refuses new ones, and an ACL
-  refresh with the gate on waits for them before it swaps a projection.
+  refresh with the gate on waits for them before it swaps a projection. Except the static room's own `clone` and
+  `list_spell_source_ids_for_frame`: `StaticFrameViewer` isn't decorated, so they take no ticket and run no hooks,
+  and nothing waits for them (run, GitHub #417; to be changed by #420).
 - A read that overlaps a frame link or an ACL refresh of its frame can raise the cleaned RuntimeError of the
   projection object it read - the Rift cleans the set it replaces - and changes nothing; a retry reads the new
   projection (0.2.8292, the class Threading; GitHub #274, V1; the owner, 2026-11-08). Narrowed in 0.2.8301 to a
