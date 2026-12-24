@@ -192,7 +192,9 @@ about rooms, question 6 on #398.
 - **Promises:**
   - What a rule hides from a room is out of reach for every call in that room: for the views, also over several
     worlds, for the commands, and for what gives out code (*published* for the views of one world, *proposed* for
-    the rest). *Not kept today:* #419 and #421.
+    the rest). *Not kept today:* #419, #421 and #428.
+  - A room reaches only the worlds that it's linked to, through every call (*published*). *Not kept today* by the
+    research commands: #428.
   - A room can ask what is withheld from it. It learns that something is there, by its name or its id, and never
     what's inside: no description, no permissions, no members (*published*).
   - The code of a class counts as what's inside it, and so does a part of the code, or the path of its file. A room
@@ -213,9 +215,9 @@ about rooms, question 6 on #398.
 - **Used by, and uses:** Used by agents and tools. Spellbook tells it what has changed. Uses Aether, Conduit,
   Spellbook, DevOps Control Plane, MutationResearch and Crystallizer.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #419, #420, #421, #423, #424 and #425. #428 collects them. Some more are
-  known, and aren't described in public yet. In a codegen room, the rules about conduits and spells don't hold for
-  room code yet (D31, #338).
+- **State:** Built. Known differences: #419, #420, #421, #423, #424 and #425. #428 collects them, with four more
+  that have no ticket of their own. In a codegen room, the rules about conduits and spells don't hold for room code
+  yet (D31, #338).
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** What is published stands in the lesson "What you cannot see" (Advanced 15) and in the API reference.

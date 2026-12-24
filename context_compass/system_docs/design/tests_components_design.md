@@ -128,3 +128,16 @@ For **"a room reads one set of rules"** (D45) and **"a rule above closes everyth
    refused, and the error names both rules. *Today*, everything shows (#425).
 9. Deny one method of `Store`. It stands in no list of members, neither for the class nor for its binding, and the
    code of `Store` is withheld. *Today*, it stands in all of them (#425).
+
+For **"what a rule hides from a room is out of reach for every call in that room"** (*proposed*), and **"a room
+reaches only the worlds that it's linked to"** (*published*). The answers of *today* stand on #428:
+
+10. `Vault` is hidden. Ask a command for its live object by its id. It's refused. *Today*, the room gets it.
+11. Ask each research command for the code of `Vault`, and then for a spell in a world that the room isn't linked
+    to. Both are refused, and no list gives out the id of the second one. *Today*, both come.
+12. Take each ready-made profile, and close one spell for commands. It's accepted, and no command reaches that
+    spell. *Today*, it's refused.
+13. Hide the class of `Store`. Its binding details come without the first lines of the code, and without the path of
+    its file. *Today*, both are there.
+14. Deny one attribute of `Store` for commands. No command reads or sets it, and the other attributes still work.
+    *Today*, the rule does nothing.
