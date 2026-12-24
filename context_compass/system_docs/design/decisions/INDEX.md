@@ -368,7 +368,17 @@ It never hands out the frame. The caller can choose the name.
 
 2026-04-11, epic `frame_scoped_contract_registries_and_rift_binding`. For Nexus.
 
-A Rift chooses one of them. Turned down: one set of rules for everybody in a world.
+A Rift chooses one of them. When it names none, it gets the one called "default". Turned down: one set of rules for
+everybody in a world. *Not kept today:* on 2026-04-21, a task took the choice out, and no word of the owner about
+that is on record. Since then, every Rift reads a set that has the name of its world (#423).
+
+### D50. A rule above closes everything below it
+
+2026-04-04, task `design_profile_contracts_and_access_boundaries`. For Nexus.
+
+Access rules stand on several levels: the world, a conduit, a Spellbook, a spell and its members. A room gets
+something only when every level above it allows it. A lower rule can take away more. When it opens what a higher one
+has closed, it's refused, and the error names the contradiction. Turned down: the lower rule wins.
 
 ## What comes later
 

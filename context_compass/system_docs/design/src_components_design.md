@@ -96,11 +96,7 @@ Only what #403, #405, #410 and #422 rest on is worked out here. The rest of this
   - Sharing is a pull: the borrower asks, and names the owner (*published*).
   - A borrower follows the lender's index (D33).
   - After a failed link, pull, removal or sever, nothing has changed (*recovered*).
-  - A conduit with `block_all` takes part in no contract. It lends nothing, borrows nothing, and joins no cluster
-    (*published*). A link with it is refused, whichever of the two asks for it, because a link is one contract
-    between them (*proposed*). *Not kept today:* #422.
-  - A conduit with `whitelist_all` lends every spell, also one that was bound with `block` (*published*). That one
-    counts as `create` then, because this is the widest mode (*proposed*). *Not kept today:* #422.
+  - A policy says what a conduit takes part in. The table below has all five.
   - A transfer takes the stored objects along, so a `unique` stays one object (*published*, D16). *Not kept today*
     when somebody melds it at the new owner meanwhile: #410.
 - **What people see:** After a pull, a removal or a sever, the next meld of a class that takes what has changed
@@ -128,8 +124,7 @@ Only what #403, #405, #410 and #422 rest on is worked out here. The rest of this
 - **Used by, and uses:** Used by Conduit. Uses Spellbook, DevOps Control Plane and AethericFrame. It may take an
   object out of Creations only for the first line above.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #403, #404, #405, #410 and #422. What `inbound_only` and `outbound_only`
-  limit is on #426.
+- **State:** Built. Known differences: #403, #404, #405, #410, #422 and #426.
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D11, D33 and D48. The runs stand on #399, in melder_0's comment of 2026-12-24.
@@ -137,6 +132,26 @@ Only what #403, #405, #410 and #422 rest on is worked out here. The rest of this
   objects out of its store, also those that take something from another lender, and nobody ever disposes them (run
   by melder_0, #403). Is that a contract change (D48)? Or do they stay with the borrower, and end with it (D11)?
   *Proposed:* the second. No meld gets such an object any more, and it's kept for its end.
+
+**The five link policies** (*published*, in the API reference and the lesson "Ward policies"):
+
+| Policy | Starts a link | Is linked to | Borrows | Lends |
+| --- | --- | --- | --- | --- |
+| `default` | yes | yes | yes | by the spell's own permission |
+| `whitelist_all` | yes | yes | yes | every spell, a blocked one as `create` |
+| `block_all` | no | no | no | nothing |
+| `inbound_only` | no | yes | yes | by the spell's own permission |
+| `outbound_only` | yes | no | yes | by the spell's own permission |
+
+- *Not kept today:* `block_all` only refuses to lend, and `whitelist_all` still refuses a blocked spell in the
+  ordinary way (#422).
+- `inbound_only` and `outbound_only` say who may start a link, and nothing about what flows afterward (*recovered*).
+  With that reading, the reference, the lesson and the code agree. Read as limits on borrowing and lending, the
+  reference contradicts itself: `outbound_only` would lend, and refuse everybody who asks. The texts have to say it
+  plainly (#426).
+- *Proposed*, where the texts are silent: a link with a `block_all` conduit is refused from both sides, because a
+  link is one contract between the two. It joins no cluster. And a blocked spell counts as `create` under
+  `whitelist_all`, because that is the widest mode.
 
 ### Component: Creations
 
@@ -169,35 +184,42 @@ Only what #403 rests on is worked out here. The rest of this entry comes with it
 
 ### Component: Nexus
 
-Only what a room may see is worked out here, for #419 and #421. The rest of this entry comes with the talk about
-rooms, question 6 on #398.
+Only the access rules are worked out here, for #419, #421, #423 and #425. The rest of this entry comes with the talk
+about rooms, question 6 on #398.
 
 - **Job:** Gives agents and tools limited access to a live world, through rooms, and decides what each room may see
   and do. It's no protection against code that means harm (*published*).
 - **Promises:**
-  - A read shows what the view rules let this room see, and nothing else (*published*).
+  - What a rule hides from a room is out of reach for every call in that room: for the views, also over several
+    worlds, for the commands, and for what gives out code (*published* for the views of one world, *proposed* for
+    the rest). *Not kept today:* #419 and #421.
   - A room can ask what is withheld from it. It learns that something is there, by its name or its id, and never
-    what's inside: no description, no permissions, no members (*published*, for one world).
-  - Both hold in every kind of room and in every call, also over several worlds (*proposed*). *Not kept today:*
-    #421.
-  - The code of a class counts as what's inside it. A room that may not see the class doesn't get its code
-    (*proposed*). *Not kept today:* #419.
-  - A file comes whole only when nothing in it is hidden from this room. Otherwise the room gets the code of the
-    spell that it asked for (*proposed*, #419).
+    what's inside: no description, no permissions, no members (*published*).
+  - The code of a class counts as what's inside it, and so does a part of the code, or the path of its file. A room
+    gets the code when the rules show it the class, and none of its members is denied (*proposed*, #419). The names
+    that begin with `__`, which the ready-made profiles deny, don't count here, because the lists leave them out
+    anyway.
+  - It gets the code of the spell that it asked for. The whole file is only for a room from which nothing is hidden
+    (*proposed*, #419).
+  - A room reads one set of rules for each world: the one that its Rift has chosen, or "default" (D45). A change
+    takes hold at once in every room that reads that set. When it names none, it changes "default". *Not kept
+    today:* #423.
+  - A rule above closes everything below it (D50). So a hidden world hides its conduits and its spells, and a denied
+    member is left out wherever members are listed. *Not kept today:* #425.
 - **What people see:** A read leaves out what is hidden, and doesn't say so. Whoever wants to know asks what is
-  missing (*published*). A call for code that is withheld says that it's withheld.
-- **Always holds:** One place decides what a room may see, and every call goes through it, also the ones that give
-  out code (*proposed*).
+  missing (*published*). A call for code that is withheld says that it's withheld. A rule that can't take hold
+  raises.
+- **Always holds:** One place decides what a room may see, and every call goes through it (*proposed*).
 - **Used by, and uses:** Used by agents and tools. Spellbook tells it what has changed. Uses Aether, Conduit,
   Spellbook, DevOps Control Plane, MutationResearch and Crystallizer.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #419, #420 and #421. In a codegen room, the rules about conduits and spells
-  don't hold for room code yet (D31, #338).
+- **State:** Built. Known differences: #419, #420, #421, #423, #424 and #425. Some more are known, and aren't
+  described in public yet. In a codegen room, the rules about conduits and spells don't hold for room code yet (D31,
+  #338).
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** What is published stands in the lesson "What you cannot see" (Advanced 15) and in the API reference.
-  `decisions/INDEX.md`, D27, D31, D44 and D45. The runs stand on #417.
-- **Still open,** for the owner: whether a view rule covers the code, too, and the calls over several worlds. The
-  reference says both: that every view is filtered, and that the calls over several worlds aren't. The price of the
-  proposal: a room that isn't shown a class doesn't get its code any more. melder_0 has been asked which rooms that
-  is (#419).
+  `decisions/INDEX.md`, D27, D31, D44, D45 and D50. The runs stand on #417, #419, #423 and #425.
+- **Still open,** for the owner: whether the first promise holds for every call, also for the ones that give out
+  code (#419, #421). The price: every world starts with the rules of the profile `safe`, which doesn't show classes.
+  So a new room gets no code any more, until somebody chooses `hybrid` or `permissive` for that world.

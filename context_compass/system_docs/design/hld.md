@@ -366,9 +366,10 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     configuration guide says that they are only looked for on a class. The README doesn't (#214).
 19. Two link policies don't do what the reference says. With `block_all`, a conduit still links and borrows. With
     `whitelist_all`, a spell that was bound with `block` still can't be borrowed in the ordinary way (#422).
-20. A view rule hides the class of a spell, and its code comes out all the same (#419). The calls over several
-    worlds give out the description and the permissions of what is hidden (#421). The docs promise that a room
-    learns what is withheld by its name, and never what's inside.
+20. What a rule hides from a room still comes out in some places: the code of a class (#419), and descriptions and
+    permissions in the calls over several worlds (#421). Three rules hide nothing (#425). And a change of the rules
+    that names no set takes no effect once a room has been opened (#423). The docs promise that a room learns what
+    is withheld by its name, and never what's inside.
 
 ## 6. Delivery and operation
 

@@ -73,6 +73,8 @@ today: #422). Two roots, A and B:
    meld at B gives A's `Vault`. With `default` at A, the pull is refused. *Today* it's refused both times.
 9. B pulls a spell from A, and asks for `block`. It's refused, whatever policy A has. *Today*, B gets a blocked
    spell that way under `whitelist_all`, and can meld it.
+10. A has `inbound_only`. `A.link(B)` is refused, and `B.link(A)` works. After that, both can borrow from each
+    other. With `outbound_only`, it's the other way around. As today (#426).
 
 ### Component: Creations
 
@@ -111,6 +113,18 @@ call). `Store` and `Vault` stand in one file. The room may see `Store` with its 
 2. Ask what is missing. `Vault` is named by its id, and nothing else about it comes out.
 3. The same two calls over two worlds that have both. The answers are those for one world. *Today*, the permissions
    and the description of `Vault` come out.
-4. Ask for the code of `Store`. It comes, and nothing of `Vault` with it. *Today*, the whole file comes.
+4. Ask for the code of `Store`. It comes, and nothing of `Vault` with it. *Today*, the whole file comes. In a room
+   from which nothing is hidden, the whole file can be had, too.
 5. The room may see `Store`, and not its class. Ask for the code of `Store`. The answer says that it's withheld.
    *Today*, the code comes. The same in all three kinds of room, and through every command that gives out code.
+
+For **"a room reads one set of rules"** (D45) and **"a rule above closes everything below it"** (D50):
+
+6. Open a room, and then hide `Store` without naming a set. It's gone from that room at once, and from the next one.
+   *Today*, the change is accepted, and `Store` still shows (#423).
+7. One world has two sets, and a Rift for each. Each room follows its own set. A Rift that names none follows
+   "default". *Today*, no Rift can choose.
+8. Hide the world. None of its conduits and spells shows, in any call. A rule that opens one of its spells is
+   refused, and the error names both rules. *Today*, everything shows (#425).
+9. Deny one method of `Store`. It stands in no list of members, neither for the class nor for its binding, and the
+   code of `Store` is withheld. *Today*, it stands in all of them (#425).
