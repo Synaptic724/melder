@@ -213,9 +213,9 @@ about rooms, question 6 on #398.
 - **Used by, and uses:** Used by agents and tools. Spellbook tells it what has changed. Uses Aether, Conduit,
   Spellbook, DevOps Control Plane, MutationResearch and Crystallizer.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #419, #420, #421, #423, #424 and #425. Some more are known, and aren't
-  described in public yet. In a codegen room, the rules about conduits and spells don't hold for room code yet (D31,
-  #338).
+- **State:** Built. Known differences: #419, #420, #421, #423, #424 and #425. #428 collects them. Some more are
+  known, and aren't described in public yet. In a codegen room, the rules about conduits and spells don't hold for
+  room code yet (D31, #338).
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** What is published stands in the lesson "What you cannot see" (Advanced 15) and in the API reference.
