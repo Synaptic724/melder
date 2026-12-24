@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7089
-CONTENT_SHA256 = '04293dd9627e0a1cf92ce2a28926eb62980327ba6c765fba336e6a32105352df'
+LINE_COUNT = 7392
+CONTENT_SHA256 = '7633e75d60a6df011a6ce75471518eef958da1cf6ebbac3206e7661b118ef406'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1790,6 +1790,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
 - Validation strategies registered in `SpellValidationSystem`.
 
 ## Operational Invariants
+
+### Late bind: it compiles after its commit and stays bound when it fails
+
 - A late bind compiles right after its commit, and one that fails stays bound and broken (0.2.8328, #362, C6 of #209):
   a bind after conjure registers its spell and its window commits; the commit compiles nothing (ChangeControlManager's
   structural validator served notches only until 0.2.8333 and compiles nothing for any transaction since 0.2.8334, C15
@@ -1822,6 +1825,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py:ChangeControlManager._default_structural_validator`,
   `ChangeControlManager._dispatch_commit_validator` and
   `tests/component/melder/spellbook/test_spellbook_component_failed_late_bind_stays_bound.py`.
+
+### Validation-required flag: only the RiskManager writes it
+
 - A Book's validation-required flag is written only by the RiskManager, under its lock, computed from the open
   reasons at every change (0.2.8335, GitHub #372): after construction (True) the only writer is the RiskManager,
   through the Book's plain setter `_set_spellbook_validation_required` - one store, no lock, no callback - in the lock
@@ -1839,6 +1845,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:374-456 (`register_conduit`: the seeding
   fail-safe) and src/melder/aether/spellbook/spellbook.py:8842-8873
   (`_set_spellbook_validation_required`).
+
+### Bind window: it owns its record, reason and marks
+
 - A bind window owns its record, its reason and its marks, and nothing of it outlives its end (0.2.8335; closes C16 of
   GitHub #209): one `BindWindow` per root bind session, created at its start and popped once at its outermost end on
   its thread, whichever end - typed or untyped - finishes it; its late binds open only its own reason (keyed by its
@@ -1861,6 +1870,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `tests/component/melder/spellbook/test_spellbook_component_bind_window_per_request.py` (the C16 interleaving) and
   `tests/component/melder/aether/conduit/test_conduit_component_untyped_bind_end.py`; `success`:
   src/melder/aether/spellbook/spellbook.py:6308-6434 and src/melder/aether/conduit/conduit.py:3763-3838.
+
+### Incidents: what is broken or owed
+
 - Incidents are melder's own record of what is broken or owed (0.2.8335, GitHub #372; Sequence: Incident Lifecycle):
   every incident opens with an open reason in its Book - each producer runs the post-open check, and a dependent is
   named only while its lineage has an open reason in its own Book - so a Book with an open incident has its flag up,
@@ -1876,6 +1888,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:24-125 (the contract and
   threading), src/melder/aether/spellbook/spellbook.py:7103-7135 (`_settle_incident_if_nothing_left_to_check`) and
   src/melder/aether/conduit/meld/meld.py:2123-2159 (the meld's pin, dependents filter and post-open check).
+
+### Change records: one per root transaction
+
 - Every root transaction that ends leaves exactly one change record, and a check leaves none (0.2.8335, GitHub #372;
   Sequence: Change Records, which also names the four changes that run no transaction and leave none): the
   TransactionMediator writes one at every root end, on every exit path, after the strategy's
@@ -1886,6 +1901,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE:
   src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py:1069-1137
   and `tests/integration/melder/aether/test_aether_integration_change_records.py`.
+
+### Verdict paths: no error is swallowed
+
 - No error is swallowed on the verdict paths (0.2.8335, GitHub #372): the seven verdict publishers of
   `SpellSystemState` and `ConduitResolutionState` call the RiskManager with no try/except - a bulk publish stops at
   the first entry that raises - the RiskManager's seeding and selected-id read propagate, and Phase 6's verdict
@@ -1908,6 +1926,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   :1573-1610 and :1612-1635 (`cleanup`, `set_risk_manager`, `drop_conduit_resolution_state`);
   src/melder/utilities/data_structures/weak_data_structures/weak_ref_node.py:160-246 and :574-610
   (`_weakref_callback`, `_run_callbacks`, `fire_callbacks`).
+
+### Local topology: shared, never cleaned when replaced
+
 - A local topology is shared, and never cleaned when replaced or dropped (0.2.8345, GitHub #209; the owner's
   decision of 2026-12-20). `SpellSystemStates` hands its Phase 3 topologies out by reference, and their readers -
   the meld's planned-dependency walk, the site-graph build, Phase 5-6 strategies, Nexus publication, error
@@ -1916,6 +1937,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   only what its map still holds. Its public reads of every lineage and every topology (`adjacency_rows`,
   `local_topologies_by_spell_id`) are taken under its lock. EVIDENCE:
   src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2117-2190 and :2266-2332.
+
+### Resolution run: what a whole-Book run builds belongs to that run
+
 - What a whole-Book resolution run builds for the Book belongs to that run, and a spell owns its own parts only
   (0.2.8346, GitHub #384; the owner's rule of 2026-12-22: a spell owns its own parts, and a Spellbook owns its
   spells). Conjure and `validate_resolution()` run phases 5-7 over every visible spell through one
@@ -1938,6 +1962,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem.run_resolution_phases_for_conduit`
   and `SpellbookCreationSystem._collect_target_resolution_scope`, and
   `tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_leaves_other_spells_working.py`.
+
+### Spell-id registry: one Book owns a spell_id
+
 - One registry decides which Book owns a spell_id (0.2.8327, #361 under epic #359): a `SpellIdRegistry` maps each
   spell_id to the Spellbook that owns it within one uniqueness scope - one the Aether owns and every frame borrows
   under process-wide unique spell ids (the default), one each frame owns under per-frame ones, picked when the frame
@@ -1977,6 +2004,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `TransferOfOwnership._rollback_inactive_members`,
   `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/embargo_manager/embargo_manager.py:ChangeControlEmbargoManager.extend_embargoes`
   and `tests/component/melder/spellbook/test_spellbook_component_spell_id_registry.py`.
+
+### Ensure bound: bind or find in one step
+
 - An object is bound or found in one step (0.2.8325, #358): `Spellbook.ensure_bound(spell=..., ...)` and
   `Conduit.ensure_bound(...)` take `bind`'s arguments and return `(spell_id, bound)`. They refuse a frame posture that
   refuses binding first, then run the duplicate spell-ID guard's own test (`Spellbook._spell_id_registered`) on the id
@@ -1998,6 +2028,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `Spellbook.process_wide_unique_spell_ids`, `src/melder/aether/conduit/conduit.py:Conduit.ensure_bound`,
   `Conduit.check_if_bound`, `src/melder/aether/spellbook/bind/bind.py:Bind.spell_id_for` and
   `tests/component/melder/spellbook/test_spellbook_component_ensure_bound.py`.
+
+### Spell-ID collision: its type and the registration question
+
 - A spell-ID collision has a type, and the question has an answer (0.2.8324, #356): the duplicate spell-ID guard of
   `Spellbook.bind` and `bind_inactive` raises `SpellIdCollisionError` - a `RuntimeError` subclass from
   `melder.utilities.custom_exceptions.spell_id_collision_error`, exported from the package root, carrying the
@@ -2011,6 +2044,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `Spellbook._spell_id_registered`,
   `src/melder/utilities/custom_exceptions/spell_id_collision_error.py:SpellIdCollisionError.already_registered`
   and `tests/component/melder/spellbook/test_spellbook_component_spell_id_collision_and_registered_lookup.py`.
+
+### Unions in Melder's annotations: Optional and Union
+
 - Melder's own annotations spell unions with `Optional` and `Union` (0.2.8323, #357): no annotation in src/melder - of
   a parameter, a return or an annotated assignment, quoted or not - spells a union with PEP 604's `|`, no comment
   holds `type: ignore`, and no module imports `annotations` from `__future__`; `test_source_follows_the_code_rules.py`
@@ -2027,6 +2063,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `SpellCodeDigest._function_digest`,
   `src/melder/nexus/rift/command_system/command_catalog.py:CommandCatalog._read_text_signature` and
   `src/melder/utilities/helpers/ulid_factory.py:ULID_Factory.is_ulid`.
+
+### Elastic managed binding: its pool retention
+
 - An elastic managed binding chooses its pool's retention (0.2.8322, #351): `Spellbook.bind` / `bind_inactive`, the
   Conduit facades, `SpellBinder.as_managed_spell_quantity` and `scan_bind` take five keyword-only settings of an
   `elastic` managed binding - the parameters of the kernel pools' elastic retention (the elastic pool retention entry
@@ -2056,6 +2095,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/crystallizer/crystals/spell_crystal.py:SpellCrystal.managed_bind_options`,
   `src/melder/crystallizer/persistence/record_version.py:RecordVersion.CURRENT` and
   `tests/component/melder/aether/conduit/test_conduit_component_managed_elastic_retention.py`.
+
+### ULID minting: per-thread state
+
 - `new_ulid()` mints from per-thread state (0.2.8326, #360): each minting thread keeps a `_ThreadMint`, reached
   through one read of a module-level `threading.local()` - a batch of 256 random 16-character suffixes cut from one
   `os.urandom(4096)` draw (each byte's low 5 bits pick one Crockford character, and every character has exactly 8 of
@@ -2077,6 +2119,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   only when its module is loaded from bytecode, so the encoding loads none. The table costs about 0.2 ms at import.
   EVIDENCE: `src/melder/utilities/helpers/ulid_factory.py:new_ulid`, `_ThreadMint`, `_forget_thread_mint` and
   `tests/unit/melder/utilities/helpers/test_ulid_factory.py`.
+
+### Lesser registry: a lesser torn down for good leaves it
+
 - A lesser torn down for good leaves its parent's lesser registry (0.2.8319, #354): `ConduitWard.cleanup()` - which
   `permanent_cleanup()` runs through `Conduit._cleanup_lesser_conduit` - pops its conduit from the parent ward's
   `_lesser_conduits` after cleaning its own children and before it deletes its parent pointer, as a pool return does
@@ -2090,6 +2135,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `ConduitWard.cleanup_all_lesser_conduits`, `ConduitWard._get_lesser_conduit`,
   `src/melder/aether/aether.py:Aether.get_conduit_by_id` and
   `tests/component/melder/aether/conduit/test_conduit_component_hard_retired_lesser_leaves_id_lookup.py`.
+
+### Spell cleanup route: one route retires a spell
+
 - One route retires a spell (0.2.8318, #343, C1-C3 of #209): its two ways in are `Conduit.cleanup_spell`, the agents',
   and `Spellbook.cleanup_spell`, the Book's, which goes through the root conduit's once the Book is conjured. A direct
   `Spell.cleanup()` of a live spell enters `Spellbook.cleanup_spell(spell=self)`, under the spell's removal lock, so
@@ -2143,6 +2191,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/aetheric_frame/aetheric_frame.py:AethericFrame.unregister_conduit_spells`,
   `AethericFrame.unregister_spell_index` and
   `tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py`.
+
+### Meld by SpellIndex id
+
 - A meld names its target by SpellIndex id (0.2.8317, #346, C8 of #209): `Conduit.meld`, `SpellSpace.meld` and
   `Conduit.managed_spell_meld` take a keyword-only `spell_index_id=` beside `spell_id=`. The conduit's Spellbook
   answers the id with the spell_id of the version the index has active - `Spellbook._selected_spell_id_for_index_id`
@@ -2187,6 +2238,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   of a notched version (0.2.8333),
   `src/melder/aether/spellbook/spellbook.py:Spellbook._reactivate_contracted_spell` and
   `tests/component/melder/aether/conduit/test_conduit_component_borrower_melds_lender_notched_version.py`.
+
+### Notch seam-check: the incoming version is checked first
+
 - A notch's seam checks its incoming version before anything moves (0.2.8285, #254): `Spellbook._apply_notch`, under
   the Book lock, right after its no-op return for the active version and before the address claim moves (its step 0a),
   runs `_refuse_unparked_incoming`. The incoming version must be the one `_inactive_spells` holds under its spell_id,
@@ -2239,6 +2293,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/conduit/meld/meld.py:Meld._ensure_lineage_resolvable` and
   `tests/component/melder/spellbook/test_spellbook_component_notch_seam_checks_incoming_first.py` (the overlapping
   disposal: `test_notch_landing_while_cleanup_spell_disposes_its_target_is_refused`).
+
+### Hidden provider: a class lookup that cannot reach its class refuses the consumer
+
 - A class lookup that finds its class only where it cannot reach refuses its consumer and says where (0.2.8281,
   HIDDEN_PROVIDER, #245): Phase 3 resolves as it would without them - no socket gains a target, no NORMAL socket
   changes kind - and when a class lookup (a class annotation, the type part of a single string annotation,
@@ -2339,6 +2396,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py:StructuralSnapshot.PAYLOAD_FORMAT`,
   `src/melder/utilities/caching_system/caching_system.py:CachingSystem.CACHE_VERSION_HISTORY` and
   `tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py`.
+
+### Stewardship: it stays inside one aetheric frame
+
 - A spell's stewardship stays inside one aetheric frame, as its links do (0.2.8280; the owner's ruling of 2026-11-07):
   `Conduit.transfer_spell_ownership` refuses a target conduit whose aetheric frame is not this conduit's, as
   `ConduitWard._link` refuses a cross-frame peer, with RuntimeError "Cannot transfer spell ownership across different
@@ -2353,6 +2413,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.transfer_spell_ownership`,
   `Conduit._build_transfer_transaction_metadata` and
   `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._link`.
+
+### Class lookup: it reaches only a spell bound bare
+
 - A class lookup reaches only a spell bound bare (0.2.8278; the owner's ruling of 2026-11-07): a class lookup - a
   class annotation on a single or a `list[...]` socket, the type part of a single string annotation (a `TYPE_CHECKING`
   name) and `SpellMap(spell=X)` without a spellframe - reaches a spell only when it is bound bare, with no spellframe
@@ -2392,6 +2455,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py:StructuralSnapshot.structural_key`,
   `StructuralSnapshot.world_stamp` and
   `src/melder/utilities/caching_system/caching_system.py:CachingSystem.CACHE_VERSION_HISTORY`.
+
+### String-backed enums: Rift modes, SpellframeKind, research enums
+
 - String-backed enum compatibility: the five Nexus/Rift modes, SpellframeKind and the three
   research lane/transition enums retain their existing names and string values as StrEnum members.
   String and same-valued cross-family equality is intentional. Nexus and Rift configuration reject
@@ -2425,6 +2491,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/aetheric_mediator/information_registry.py:InformationRegistry._render_participant_locked`,
   `src/melder/aether/aetheric_mediator/transaction_session.py:TransactionSession.describe` and
   `src/melder/aether/aetheric_mediator/scope_keys.py:ScopeKey`.
+
+### Terminal enum attributes: CLEANED
+
 - Terminal Python attributes are `SpellValidity.CLEANED`, `ConduitState.CLEANED` and
   `RecordedUnitState.CLEANED` (0.2.8276), with no lowercase Python aliases. Names and order stay;
   values now match member names. Historical numeric validity/conduit values and the recorded
@@ -2440,6 +2509,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `PersistenceProfile.record_mutation_research_state`, `PersistenceProfile.capture_segment_since`,
   `src/melder/crystallizer/crystal_loader_system/restore_engine.py:RestoreEngine._replay_nexus` and
   `RestoreEngine._replay_mutation_research`.
+
+### Creation stores: one shelf per spell_id
+
 - A store files each binding's objects apart, on one shelf per spell_id (0.2.8274): a Creations store files an object,
   its disposal record and its build guard under the Spell's store key, `Spell.store_key` -
   `<spell_id>:<binding_hash>`, built right after the binding manifest and kept after cleanup - so each binding of one
@@ -2477,6 +2549,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/conduit/meld/conduit_meld.py:ConduitMeld._describe_spell_live_creation_status`,
   `ConduitMeld.meld_existing_spell`, `src/melder/aether/conduit/conduit.py:Conduit._register_to_creations` and
   `src/melder/utilities/caching_system/caching_system.py:CachingSystem.CACHE_VERSION_HISTORY`.
+
+### Index binding: every version is bound as the first
+
 - Every version of a SpellIndex is bound the way its first version was (0.2.8273): an index keeps the binding of the
   version it was built for - the kind of its spellframe (none, a string category, a Protocol) and the address that
   gives (frame key and binding key, case-insensitive) - as `SpellIndex.binding_signature`, written once by
@@ -2515,6 +2590,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/crystallizer/persistence/record_version.py:RecordVersion.check_readable`,
   `src/melder/utilities/caching_system/caching_system.py:CachingSystem.CACHE_VERSION_HISTORY` and
   `src/melder/crystallizer/crystal_loader_system/graft_runner.py:GraftRunner._merge_members`.
+
+### spell_id reaches every version where nothing is built
+
 - A spell_id reaches every version in the doors that build nothing (0.2.8269): `Conduit.purge(spell_id=...)`,
   `Conduit.has_live_creation(spell=<spell_id>)`, `Conduit.describe_live_creation_status(spell=<spell_id>)` and
   `SpellSpace.purge(spell_id=...)` - on a root, a lesser and a SpellSpace's door - resolve a spell_id to the exact
@@ -2542,6 +2620,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/spellbook/spellbook.py:Spellbook._find_visible_version`,
   `src/melder/aether/conduit/conduit.py:Conduit.purge` and
   `src/melder/aether/conduit/spell_space/spell_space.py:SpellSpace.purge`.
+
+### Codegen presets: file posture
+
 - Codegen presets hold their file posture (0.2.8270, defect D-10): the safe, hybrid and precision codegen presets - a
   frame's profile, or precision as its overlay - deny the builtins of one tuple, `SAFE_DENIED_BUILTIN_NAMES`, and
   `open` is on it. Room code under those presets that calls `open` is refused at validation by the builtin gate
@@ -2566,6 +2647,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/nexus/rift/codegen_system/validation/strategies/codegen_builtin_policy_strategy.py:CodegenBuiltinPolicyStrategy.validate`,
   `src/melder/nexus/rift/codegen_system/validation/strategies/codegen_name_resolution_strategy.py:CodegenNameResolutionStrategy.validate`
   and `src/melder/nexus/rift/codegen_system/namespace/strategies/codegen_builtins_strategy.py:CodegenBuiltinsStrategy.build_namespace_entries`.
+
+### Codegen dynamic imports: the import gate
+
 - Dynamic imports answer to the codegen import gate (0.2.8271, defect D-11): wherever a codegen preset enables imports
   with an allow or deny list - hybrid, the precision overlay and permissive - a `__import__` call or bare reference is
   refused at validation, and the room's runtime `__import__` is a wrapper that checks each import's root against the
@@ -2591,6 +2675,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/nexus/rift/codegen_system/namespace/strategies/codegen_builtins_strategy.py:CodegenBuiltinsStrategy._install_import_guard`,
   `CodegenBuiltinsStrategy._build_guarded_import` and
   `src/melder/nexus/rift/codegen_system/codegen_system.py:CodegenSystem._build_default_namespace_configuration`.
+
+### Codegen room code: the contract from the agent's side
+
 - Codegen room code's contract from the agent's side (0.2.8311-0.2.8313, #337). Name resolution counts every Python
   binding form: besides assignment-style stores, definitions, parameters and import aliases, also `except ... as` and
   `except* ... as`, the match captures and PEP 695 type parameters (0.2.8311), so valid code binding a name those ways
@@ -2609,6 +2696,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/nexus/rift/codegen_system/namespace/codegen_namespace_builder.py:CodegenNamespaceBuilder.build`,
   `src/melder/nexus/configuration/rift_configuration.py:RiftConfiguration.with_codegen_output_capture` and
   `src/melder/nexus/acl/frame_acl_compiler.py:FrameACLCompiler._compile_allowed_commands`.
+
+### Room command line: failed codegen room code
+
 - A room's command line, and where codegen room code failed (0.2.8314-0.2.8315, #339). Every room's `CommandSystem`
   serves its commands as a command line read from their live signatures and docstrings through the stateless kernel
   class `CommandCatalog` (0.2.8314): `describe_commands()` (`command`, `signature` and `summary` per listed command)
@@ -2632,6 +2722,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `CommandSystem.tool_definitions`, `src/melder/nexus/rift/command_system/command_catalog.py:CommandCatalog`,
   `src/melder/nexus/rift/codegen_system/codegen_system.py:CodegenSystem.execute_codegen_request` and
   `src/melder/nexus/rift/codegen_system/execution/codegen_executor.py:CodegenExecutor._locate_room_code_failure`.
+
+### Room DevOps commands
+
 - A room's DevOps commands (0.2.8338, GitHub #380; patch devops_room_commands_2026_12_17). The base `CommandSystem`
   carries `devops_list_incidents` and `devops_validate_pending` and their name group, `_DEVOPS_COMMAND_METHOD_NAMES`.
   The capability and codegen rooms' lists add both, in that order, right before `describe_commands` and
@@ -2670,6 +2763,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - `tests/unit/melder/aether/test_command_system_devops_commands.py`,
     `tests/unit/melder/aether/test_rift_devops_system.py` and
     `tests/component/melder/aether/test_rift_devops_commands_component.py`
+
+### Lender's notch: borrowers move inside its frozen window
+
 - A lender's notch moves its borrowers inside its frozen window (0.2.8275; the owner's design 2, undo on failure).
   `Conduit.notch_spell` passes the lineage roots of its ward links as `linked_root_conduit_ids`;
   `NotchTransactionStrategy.build_start_plan` adds them to the conduits it seals EXCLUSIVE and quiesces, so every
@@ -2687,6 +2783,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`,
   `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell` and
   `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:NotchTransactionStrategy.build_start_plan`.
+
+### materialize_codegen: it never replaces a live module
+
 - `materialize_codegen` never replaces a live module and gives back what it touched (0.2.8272, defect D-20; the
   owner's decisions of 2026-10-25). After validation accepts and before anything is registered or published, the verb
   refuses, under every posture, a name already in `sys.modules`, a name under the protected core root `melder`, a
@@ -2708,6 +2807,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `SyntheticModule._detach_from_parent_package`,
   `src/melder/nexus/acl/frame_acl_compiler.py:FrameACLCompiler._compile_codegen_generation_controls` and
   `src/melder/nexus/rift/codegen_system/codegen_system.py:CodegenSystem.build_materialize_builtins`.
+
+### A many belongs to the scope that built it
+
 - A `many` belongs to the scope that built it (0.2.8267; the owner's decision of 2026-10-24, after Autofac): every
   disposal-bearing `many` a site plan builds - a `many` root, the `many` child of a `many`, or one built inside a
   slotted holder's first build (`_miss{i}`) - registers through `many_store`, the meld's innermost scope (the
@@ -2733,6 +2835,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/conduit/creations/creations.py:Creations.register_many`, `Creations._dispose_disposable_registry`,
   `Creations._dispose_entry`, `Creations.purge`, `Creations.extract_spell_creations`,
   `Creations.restore_spell_creations`.
+
+### Cache saves: best-effort
+
 - Cache saves are best-effort (0.2.8266): a creation-cache bundle is an accelerator - a missing or unreadable one
   already only made the cache cold - so a save the operating system refuses does not fail the call that triggered it.
   `CachingSystem.emit()` returns True when the bundle was written and False when the folder, the temp write or the
@@ -2755,12 +2860,18 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `CachingSystem._log_refused_save_locked`,
   `src/melder/aether/spellbook/spellbook.py:Spellbook._emit_cache_file_if_required` and
   `src/melder/aether/spellbook/spell.py:Spell.emit_cache_file`.
+
+### Cluster admission: one conduit at a time
+
 - Cluster admission reserves one conduit at a time (0.2.8265): ConduitCloud checks registered membership and pending
   admissions under its own lock, reserves the conduit id, then registers it outside that lock. The reservation is
   released in finally after registration; recording callbacks and the join's sharing transaction run without the Cloud
   lock. Competing calls to the same or different clusters admit one caller and reject the others with the existing
   exclusivity ValueError. A failure before registration leaves admission available for retry.
   EVIDENCE: `src/melder/aether/aetheric_frame/conduit_cloud.py:ConduitCloud.add_conduit_to_cluster`.
+
+### Binding signatures: parked version moves keep other spells'
+
 - Staging, moving or disposing a parked version keeps every other spell's binding signature (0.2.8263):
   `Spellbook._destroy_spell_index` destroys an index a PARKED member just left empty - the index Bind mints for every
   `bind_inactive` (folded off by `_apply_add_to_index`), a source index an index move emptied, or the index a lone
@@ -2778,6 +2889,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `Spellbook._apply_add_to_index`, `Spellbook._dispose_spell`, `Spellbook.bind_inactive`,
   `Spellbook._cleanup_and_remove_spell` and
   `src/melder/aether/aetheric_frame/lookup_container.py:LookupContainer.release_by_spell_id`.
+
+### Notch and compile: compiling never undoes a notch
+
 - Compiling never undoes a notch (0.2.8334, C15 of GitHub #209; the late bind's approach, #362): a notch to a version
   that fails its structural check stands, the version active and broken. `Spellbook._notch_spell`, inside the
   conduit's held window, reads the before-state under the Book lock - the index's active version, its selected
@@ -2844,6 +2958,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   (a broken spell's lineage set `invalid`),
   `tests/integration/melder/aether/conduit/test_notch_refused_at_commit_integration.py` and
   `tests/component/melder/aether/conduit/test_conduit_component_notch_check_holds_other_melds.py`.
+
+### Disposed version: it leaves every contract first
+
 - A disposed version leaves every contract first (0.2.8261): every `cleanup_spell` door - `Conduit.cleanup_spell` on
   the root conduit or a lesser of its lineage, and `Spellbook.cleanup_spell`, which a conjured Book routes through its
   root conduit's - runs `Spellbook._dispose_spell` with `release_contracts`, the `_emit_spell_disposed` of the Book's
@@ -2868,6 +2985,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `Spellbook._add_inactive_contracted_spell` and
   `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._emit_spell_disposed`,
   `ConduitWard._uncontract_member_spell`, `ConduitWard._emit_index_destroy`.
+
+### Book teardown: it retires its parked versions
+
 - A Book's teardown retires its parked versions (0.2.8260): `Spellbook._cleanup_spells`, after its loop over the
   active versions (unregister each index from SpellSystemStates, clean the Spell, clean its index), walks
   `_inactive_spells`. For each parked version it reads the version's index while the version is live and notes the
@@ -2884,6 +3004,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._cleanup_spells`, `Spellbook._cleanup_components`,
   `Spellbook._dispose_spell`, `src/melder/aether/spellbook/spell.py:Spell.cleanup` and
   `src/melder/aether/spellbook/bind/spell_index.py:SpellIndex.cleanup`.
+
+### Root teardown: it cleans only what the root holds
+
 - A root's teardown cleans only what the root holds (the owner's rule, 2026-10-18): what its stores record and what
   its managed pools keep - their idle objects and the `many` children recorded with their objects, objects still out
   included, since the pool holds those children (`_children_by_object`). An object a holder leased from a pool is the
@@ -2911,6 +3034,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `ManagedSpellQuantity.put_back` and
   `src/melder/aether/conduit/creations/release_managed_spell.py:ReleaseManagedSpell.release`,
   `ReleaseManagedSpell._resolve_pool`.
+
+### Moved version: its frame knows its new index
+
 - A version moved into an index of its own is known to its frame (0.2.8259; the owner's rule of 2026-10-18 that it
   follow bind's index creation and registration): `Spellbook._apply_remove_from_index` mints the fresh index as Bind
   creates one (`SpellIndex(initial_id=spell_id)`) and, right after its Book-locked move, registers it in the frame's
@@ -2934,6 +3060,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `AethericFrame.unregister_conduit_spells`, `src/melder/aether/conduit/conduit.py:Conduit._cleanup_normal_conduit`,
   `src/melder/mutation_research/mutation_research.py:MutationResearch._locate_live_membership` and
   `src/melder/aether/spellbook/spell.py:Spell._spell_index_unless_cleaned`.
+
+### The spell_id is the code; the binding is a manifest
+
 - A spell_id is the object's code; its binding is a manifest (0.2.8257-0.2.8258; the owner's rule that any change to
   the code is a change of identity): `Bind._bind_logic` takes the spell_id from `SpellCodeDigest.spell_id(target)`,
   the SHA256 of `v5-code`, the interpreter's cache tag and the target's encoding. A class encodes as its module,
@@ -2972,6 +3101,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py:StructuralSnapshot.world_stamp`,
   `src/melder/crystallizer/crystals/spell_crystal.py:SpellCrystal.binding_hash` and
   `src/melder/crystallizer/crystal_loader_system/restore_engine.py:RestoreEngine._record_binding_change`.
+
+### Active version: an index keeps one while it holds parked ones
+
 - An index keeps an active version while it holds parked ones (0.2.8256; the owner's choice of 2026-10-18):
   `cleanup_spell` - and a direct `Spell.cleanup()`, which enters it - refuses the active member of an index that also
   holds parked versions before anything is unregistered, and changes nothing; the sole member of an index is removed
@@ -2989,6 +3121,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `Spellbook._dispose_spell`, `Spellbook.cleanup_spell`, `Spellbook._cleanup_spells`,
   `src/melder/aether/spellbook/spell.py:Spell.cleanup`, `Spell._direct_removal_route` and
   `src/melder/aether/spellbook/bind/spell_index.py:SpellIndex.is_sole_member`.
+
+### Managed settings: not part of the spell_id
+
 - A managed spell's settings are not part of its spell_id (0.2.8254; the spell_id is the code alone since 0.2.8257,
   the spell_id entry above): one class bound managed has one spell_id whatever its mode, limit, queue timeout, reset
   methods or retention settings. A settings-only re-stage therefore meets the collision refusal, and a rebind under
@@ -3008,6 +3143,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/conduit/creations/managed_spell_quantity.py:ManagedSpellQuantity._rebind_spell`,
   `ManagedSpellQuantity._retention_for` and
   `src/melder/aether/conduit/creations/creations.py:Creations.ensure_managed_quantity`.
+
+### Lookup by spell_id is exact
+
 - Lookup by spell_id is exact (0.2.8253; the owner's rule of 2026-10-17: a spell_id - the SHA256 `bind` and
   `bind_inactive` return - and a SpellIndex - its ULID - are separate things; sharing an index follows whatever spell
   it has active, sharing a spell by spell_id is exactly that spell, and a spell_id lookup never answers with the spell
@@ -3052,6 +3190,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/nexus/rift/command_system/command_system.py:CommandSystem._get_spell_by_record_locked`,
   `CommandSystem.get_spell_by_spell_id` and
   `src/melder/nexus/rift/command_system/static_command_system.py:StaticCommandSystem._meld_live_spell_from_records_locked`.
+
+### One version, one copy
+
 - One version, one copy (0.2.8251; the owner's rule of 2026-10-16): a borrower Book holds each borrowed copy, by
   spell_id, either among its active contracted copies or among its parked ones, and
   `Spellbook._remove_contracted_spell` removes exactly the copy of the spell_id it is given - the active copy only
@@ -3067,6 +3208,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._uncontract_member_spell`,
   `ConduitWard._remove_index_from_contract`, `ConduitWard._remove_root_from_contracts` and
   `ConduitWard._remove_spell_from_contract`.
+
+### Provider change: contract consumers and dependents follow
+
 - Contract consumers and dependents follow a provider change (0.2.8250; rule 2 of the owner's direction of
   2026-10-15): a satisfied SpellContract is not checked on every meld, and a change of what a spell resolves marks it
   for revalidation instead. Every change of a conjured Book's ACTIVE contracted copy - added, parked, reactivated,
@@ -3112,6 +3256,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `Meld._may_compile`, `Meld._refresh_stale_dependencies`, `Meld._iter_planned_dependencies`,
   `Meld._refresh_dependency_structure`, `Meld._ensure_runtime_resolution_ready` and
   `src/melder/aether/conduit/conduit.py:Conduit._activate_borrowed_spell`.
+
+### Notch target: named and checked
+
 - The notch names its target and checks it (0.2.8249): `Conduit.notch_spell(*, spell_index, spell=None, spell_id=None,
   change_reason=...)` takes exactly one of `spell_id` and `spell`. `_resolve_notch_target` refuses both or neither
   (ValueError) and a non-str spell_id or a str given as `spell` (TypeError); `_owned_notch_target` resolves the
@@ -3148,6 +3295,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `Spellbook._apply_notch`, `Spellbook._refuse_unparked_incoming` (0.2.8285), `Spellbook._reactivate_owned_spell`,
   `Spellbook._apply_add_to_index`, `Spellbook._apply_remove_from_index` and
   `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:NotchTransactionStrategy._seal_scope_keys`.
+
+### Parked versions: wired at conjure
+
 - Parked versions are wired at conjure (0.2.8248): after conjure every version a Book owns carries the owner stamp -
   `Spell._add_owned_conduit` with the root's id, name and store, its dynamic flag and gate controller and the Book's
   caching posture, which configures the version's CreationContextFactory and, for a managed version, composes its pool
@@ -3166,6 +3316,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/spellbook/spell.py:Spell._add_owned_conduit`,
   `src/melder/aether/spellbook/bind/bind.py:Bind._bind_logic` and
   `src/melder/crystallizer/crystal_loader_system/restore_engine.py:RestoreEngine._bind_one_staged`.
+
+### Non-resolvable definitions: no Book flag
+
 - Non-resolvable definitions hold no Book flag (0.2.8247): `SpellState.non_resolvable` is the capability flag on the
   explanation axis, set exactly while a lineage's registered selected version was bound resolvable=False.
   `SpellSystemStates.register_index(..., *, resolvable=None)` writes it from the caller's `Spell.resolvable` - bind
@@ -3201,6 +3354,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:RiskManager._validation_required_locked`,
   `RiskManager._has_unexcluded_risk` and
   `src/melder/aether/spellbook/spellbook.py:Spellbook._reactivate_contracted_spell` (0.2.8333).
+
+### Managed pools follow an ownership transfer
+
 - Managed pools follow an ownership transfer's owner stamps (0.2.8246): a spell version's owner stamp - root id, name
   and store, dynamic flag, gate controller and the Book's caching posture, written by `Spell._add_owned_conduit` -
   follows the transfer's lineage both ways. The flip stamps the active member and `_migrate_inactive_members` every
@@ -3216,6 +3372,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `TransferOfOwnership._stamp_owner`, `TransferOfOwnership._discard_composed_pool`,
   `TransferOfOwnership._migrate_inactive_members` and
   `src/melder/aether/conduit/creations/creations.py:Creations.discard_managed_quantity`.
+
+### Managed leases in emitted plans
+
 - Managed leases in emitted plans (0.2.8245): a managed site is per path - both sharedness predicates answer False for
   it, as for `many` - so each injection is its own lease. A LEASING site (no winning override key on its own
   parameters) is placed like a shared site and feeds exactly one consumer. Its value is an inline pop of the pool's
@@ -3237,6 +3396,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `SitePlanRuntimeHelpers.return_leases`,
   `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/generalized/compilers/generalized_manifest_no_overrides_compiler.py:rows_contain_managed_step`
   and `src/melder/aether/conduit/conduit.py:Conduit.managed_spell_meld`.
+
+### ReleaseManagedSpell
+
 - ReleaseManagedSpell (0.2.8244): a process singleton with the hosted roots' shape - a double-checked `__new__` under
   a class lock, a once-only `__init__(*, aether=...)` that refuses a first construction without its host, `cleanup()`
   and `_reset_singleton_for_tests()` - built last by `Aether.__init__` and cleaned by `Aether.cleanup` right after the
@@ -3252,6 +3414,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `ReleaseManagedSpell._resolve_pool`, `ReleaseManagedSpell.register`, `ReleaseManagedSpell.unregister`,
   `src/melder/aether/conduit/creations/managed_spell_lease.py:ManagedSpellLease` and
   `src/melder/aether/aether.py:Aether.__init__`.
+
+### Managed spell pools
+
 - Managed spell pools (0.2.8241-0.2.8243): `Existence.managed_spell_quantity` (the seventh member, appended, so the
   six keep their values) binds classes only and ranks 0 with `unique` in Phase 6 (it may depend on unique, managed and
   many spells; any holder may depend on it). Its bind options are normalized once in
@@ -3270,6 +3435,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/conduit/creations/creations.py:Creations.ensure_managed_quantity`, `Creations.cleanup`,
   `src/melder/aether/spellbook/bind/bind.py:Bind._normalize_managed_options` and
   `src/melder/aether/spellbook/spell_compiler/system/validation/scope_ordering_strategy.py:ScopeOrderingStrategy`.
+
+### Ownership transfer: it moves by default and disposes nothing
+
 - Ownership transfer moves by default and disposes nothing (0.2.8239-0.2.8240, owner ruling):
   `Conduit.transfer_spell_ownership` and `ConduitWard._transfer_spell_ownership` default to `move_creations=True`, so
   `TransferOfOwnership._move_creations` extracts every index member's entries from the source root's store and
@@ -3285,6 +3453,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._transfer_spell_ownership`,
   `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:TransferOfOwnership.execute`,
   `TransferOfOwnership._move_creations` and `TransferOfOwnership._teardown_creations`.
+
+### Failed transfer: its own error and what rollback left
+
 - A failed ownership transfer re-raises its own error and reports what its rollback could not undo (0.2.8332, C11 of
   GitHub #209; the owner's go of 2026-12-12). The rollback stays best-effort: `TransferOfOwnership.execute`'s failure
   path runs `_rollback()`, which pops and runs every registered undo step, newest first, whatever the steps before it
@@ -3330,6 +3501,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `TransferOfOwnership._report_incomplete_rollback`, `TransferOfOwnership._record_incident`,
   `TransferOfOwnership._record_revalidation_reminder` (0.2.8335) and
   `tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_rollback_reports.py`.
+
+### Cluster team store
+
 - The cluster owns its team store (0.2.8237): `ConduitCluster._team_store` is a `Creations` the cluster owns (owner
   and scope id the cluster id). `bind_elected_leader` binds every member root's `ClusterCreations` facade to it with
   the elected leader's id, which is the purge authority (`ConduitMeld._get_purge_creations`), and a root that joins
@@ -3343,6 +3517,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/conduit/creations/cluster_creations.py:ClusterCreations.resolved_store`,
   `src/melder/aether/aetheric_frame/conduit_cloud.py:ConduitCloud.delete_cluster` and
   `src/melder/aether/aetheric_frame/aetheric_frame.py:AethericFrame._cleanup_data_structures`.
+
+### Root teardown: it leaves its cluster
+
 - A root's teardown leaves its cluster (0.2.8236): `Conduit._cleanup_normal_conduit` first calls
   `_leave_cluster_for_teardown`, which finds the root's cluster through the frame's DevOps conduit->cluster index (one
   keyed read; membership is exclusive) and, while the frame is live, runs `ConduitCluster.release_member`: unelect
@@ -3358,6 +3535,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `ConduitCluster.drop_member`,
   `src/melder/aether/aetheric_frame/conduit_cloud.py:ConduitCloud.remove_conduit_from_cluster` and
   `ConduitCloud.get_clusters_for_conduit`.
+
+### Teardown closes creation gates first
+
 - A root's teardown closes its creation gates before anything else ends, and its Book's teardown ends its indexes'
   gates (0.2.8331, C10 of GitHub #209; the owner's decisions of 2026-12-12). Right after it leaves its cluster and its
   Nexus record, `Conduit._cleanup_normal_conduit` runs `_close_gates_for_teardown`: it reads the ids of the indexes
@@ -3387,6 +3567,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/spellbook/spellbook.py:Spellbook._own_spell_index_ids`, `Spellbook._cleanup_spells`,
   `Spellbook._release_index_gate_for_teardown`, `Spellbook._release_unwound_gate` and
   `tests/component/melder/aether/conduit/test_conduit_component_root_teardown_gates.py`.
+
+### Elastic pool retention
+
 - Elastic pool retention (0.2.8234): the kernel pools keep what demand needed and let it go when demand falls. Every
   conduit's `SpellSpacePool` and every normal root's `ConduitPool` are built with `baseline_idle` 20 and `max_idle`
   256. A miss always builds (live objects are never capped) and records pressure (`_note_miss`); a return that leaves
@@ -3403,6 +3586,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/conduit/spell_space/spell_space_pool.py:SpellSpacePool.release`,
   `src/melder/aether/conduit/conduit_pool.py:ConduitPool.return_lesser_conduit` and
   `src/melder/aether/conduit/conduit.py:Conduit.__init__`.
+
+### Direct spell cleanup
+
 - Direct spell cleanup (0.2.8233): `Spell.cleanup()` never holds the spell lock while it waits for or holds the Book,
   frame or Nexus locks. A direct call on a live spell (its Book is not driving the cleanup) decides under the spell
   lock (`Spell._direct_removal_route`), leaves it, and runs `Spellbook.cleanup_spell` - the spell cleanup route -
@@ -3417,6 +3603,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: `src/melder/aether/spellbook/spell.py:Spell.cleanup`, `Spell._direct_removal_route`,
   `src/melder/aether/spellbook/spellbook.py:Spellbook.cleanup_spell`, `Spellbook._cleanup_spells` and
   `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem.define_conduit_into_spells`.
+
+### Lock residuals: contracted lookups and others
+
 - Lock residuals (0.2.8232): `Conduit.find_contracted_spell` takes no lock and walks a one-call copy of the Book's
   contracted peer ids, which a link or sever the peer starts writes under the Book lock while holding the peer's
   conduit lock, not this one; each peer is answered by the keyed, lock-free `_find_contracted_spell_by_id`.
@@ -3432,6 +3621,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.find_contracted_spell`, `Conduit.inspect_spell`,
   `src/melder/aether/spellbook/spellbook.py:Spellbook.inspect_spell`, `Spellbook._dispose_spell`,
   `Spellbook._cleanup_spells` and `src/melder/aether/aetheric_frame/aetheric_frame.py:AethericFrame.cleanup`.
+
+### Cross-object locks
+
 - Cross-object locks (0.2.8231): a reader and a writer of one map take the same lock, or the reader takes a view its
   writers publish whole. The owner-side index emissions (`ConduitWard._emit_index_notch`, `_emit_index_destroy`,
   `_emit_index_member_added`, `_emit_index_member_removed`) walk the ward's contract registry under the ward lock, the
@@ -3449,6 +3641,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._emit_index_destroy`,
   `ConduitWard._get_spells_in_contract_by_conduit`, `src/melder/aether/conduit/conduit.py:Conduit.cleanup_spell`
   and `src/melder/aether/spellbook/spellbook.py:Spellbook._dispose_spell`.
+
+### Spell-map walks
+
 - Spell-map walks (0.2.8230): every writer of `Spellbook._spells`, `_lookup_spells`, `_spells_by_id` and
   `_spell_id_pool` holds the Book lock - bind publishes all four inside one `with self._lock` block (its frame lookup
   claim and its callbacks stay outside), as removal, notch, index destruction and ownership transfer do - so a walk
@@ -3466,6 +3661,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/spellbook/bind/spell_index.py:SpellIndex.has_spell`, `SpellIndex._has_spell_unless_cleaned`,
   `src/melder/aether/conduit/conduit_ward/contract/details.py:Detail.has_spell`, `IndexDetail.has_spell` and
   `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem.cleanup_phase_artifacts_after_resolution`.
+
+### Scan declarations
+
 - Scan declarations (0.2.8228): a module scan registers what the module's source declares, through the one bind
   pipeline. `scan_bind` takes every target option `Spellbook.bind` takes - `resolvable`, per-target
   `disposal_method_names` and keyword application metadata, with bind's defaults (`permissions` stays required);
@@ -3482,6 +3680,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   fails one, and the error names the broken ones (0.2.8328).
   EVIDENCE: `src/melder/aether/spellbook/bind/scan.py:scan_bind`, `ScanBindMetadata.to_bind_kwargs`,
   `Scan._own_scan_bind_metadata`, `Scan.scan_module` and `src/melder/aether/spellbook/spellbook.py:Spellbook.scan`.
+
+### Descriptor binding names
+
 - Descriptor binding names (0.2.8226): `SpellMap` and `SpellContract` keep `binding_name` exactly as written, as Bind
   keeps a spell's, and every match goes through the normalized address key bind registers and meld resolves by. Phase
   3 compares a SpellMap default's binding name by `normalize_binding_name` on both sides (None and "" are the default
@@ -3493,6 +3694,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py:CompilerPhase3._resolve_spellmap_default`,
   `CompilerPhase3._spellmap_frame_matches` and
   `src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py:StructuralSnapshot.annotation_refs`.
+
+### Annotation matching by kind
+
 - Annotation matching by kind (0.2.8222): a spellframe is a string category or a `typing.Protocol` contract and
   nothing else: `Bind._classify_spellframe` records the kind (`SpellframeKind.none` / `category` / `contract`) and the
   Protocol on the Spell (`spellframe_kind`, `implemented_protocols`) and raises `TypeError` for a concrete class or
@@ -3512,6 +3716,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `CompilerPhase3._spell_keys_for`, `CompilerPhase3._matches_annotation`, `CompilerPhase3._build_candidate_index`,
   `src/melder/crystallizer/crystal_loader_system/restore_engine.py:RestoreEngine._hydrate_spellframe` and
   `src/melder/crystallizer/crystal_loader_system/graft_runner.py:GraftRunner._hydrate_spellframe`.
+
+### Per-conduit verdicts retire with their definition
+
 - Per-conduit verdicts retire with their definition (0.2.8219): a spell id that no registered `SpellSystemState`
   carries has no resolution verdict in any `ConduitResolutionState` of the frame, and a version id that
   `register_index` publishes starts with none. A spell_id is the object's code, so a rebind of the same class after
@@ -3532,6 +3739,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:RiskManager.on_resolution_verdicts_retired`
   (0.2.8335) and
   `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/conduit_resolution_state.py:ConduitResolutionState.forget_spell`.
+
+### Root configuration guards for hosts
+
 - Root configuration guards for hosts (0.2.8209-0.2.8212): a host that embeds Melder next to another Melder user gets
   root configuration it can trust. While any frame exists, the installed Aether configuration's
   `process_wide_unique_spell_ids` equals the regime sealed at the first frame: `Aether.configure` and
@@ -3551,6 +3761,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/spellbook/spellbook.py:Spellbook._effective_conjure_mode`,
   `Spellbook._refuse_recorded_conjure_after_mutable_binds` and
   `src/melder/aether/aether_configuration.py:AetherConfiguration.get_configuration_dictionary`.
+
+### Frame lookups never create a frame
+
 - Frame lookups never create a frame (0.2.8208). `find_frame`, `get_frame` and `list_frame_names` read the frame
   registry and nothing else: an absent frame - "default" included - is None (ValueError from `get_frame`), no plane
   claim is taken, and the Aether configuration is neither installed nor frozen. Every other frame-scoped call (the
@@ -3567,6 +3780,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `Aether._find_registered_frame`, `Aether.get_conduit_cloud`, `Aether._collapse_configuration_on_first_frame`,
   `Aether._detach_cleaned_frame` and
   `src/melder/aether/aetheric_frame/aetheric_frame.py:AethericFrame.shared_spellbook_configuration`.
+
+### Plane load claims: a load holds its claim for its whole span
+
 - A crystallizer load holds its Aetheric Mediator claim for its whole span, and a frame birth through either of
   Aether's doors takes FRAME_CREATE unless the active load admits its thread with no plane session of its own -
   nested, since 0.2.8341, under the session its thread already holds (0.2.8340, GitHub #209; patch
@@ -3636,6 +3852,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
     parallel driver's frame units run on the pool's workers)
   - `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py` and
     `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
+
+### Nested transactions
+
 - The Aetheric Mediator plane nests a transaction begun inside another on the same thread (0.2.8341, GitHub #382, a
   story under #209; patch aetheric_mediator_nested_transactions_2026_12_19; the owner's direction of 2026-12-19 to
   model it on the frame-level DevOps mediator, `TransactionMediator`, each responsibility in its own class).
@@ -3675,11 +3894,17 @@ each entry in `src_components.md`; this list is the set that crosses components.
     :607-680 (the frame-level counterparts)
   - `tests/unit/melder/aether/aetheric_mediator/test_claim_table_extend_unit.py` and
     `tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_nested_transactions_component.py`
+
+### Qualified spell identity
+
 - Qualified spell identity (2026-09-28): Phase 4 checks the normalized `(frame_key, binding_key)` that
   registration and Meld use. Same-named classes at distinct frames or bindings can coexist, including
   discoverable and contracted registrations. Case/default normalization and frame-wide address ownership
   remain enforced; no global uniqueness of display names or class-identity lookup change is introduced.
   EVIDENCE: `src/melder/aether/spellbook/spell_compiler/validation/strategies/duplicate_spell_name_strategy.py:DuplicateSpellNameStrategy.validate`.
+
+### Scope exits: finish, then raise
+
 - Scope exits finish, then raise (0.2.8203): `with conduit:` disposes - `Conduit.__enter__` returns the conduit and
   takes no lock, `__exit__` calls `cleanup()` - so a lesser returns to its root's pool and a root is torn down;
   Spellbook, Aether, AethericFrame, ConduitWard and SpellIndex keep `with` as a lock. Every scope exit (SpellSpace
@@ -3696,12 +3921,18 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `Conduit._permanent_cleanup`, `src/melder/aether/conduit/spell_space/spell_space.py:SpellSpace.__exit__`,
   `SpellSpace.cleanup`, `src/melder/aether/conduit/spell_space/spell_space_pool.py:SpellSpacePool.release`
   and `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._cleanup_children_for_pool`.
+
+### Disposal failures
+
 - Disposal failures (0.2.80): Creations runs every declared disposal method of every object, in declared order, even
   after one raises. Each failing method is one `RuntimeError` in the `ExceptionGroup` that cleanup, clear_all and
   purge raise, chained from the exception the method raised; a refused late publication chains its errors the same
   way. The error text never trusts the object's `__str__`, so one failing object cannot strand the rest of a scope.
   EVIDENCE: `src/melder/aether/conduit/creations/creations.py:Creations._attempt_cleanup` and
   `Creations._describe_for_disposal_error`.
+
+### Shared context rebuild windows
+
 - Shared context rebuild windows (2026-09-26): a dynamic spell's CreationContext and phase-11 plan are shared by every
   conduit that melds it, and a conduit-local rebuild (structural 1-4, resolution 5-11, deferred 8-11) replaces them.
   Each such rebuild runs inside a CreationContextRebuild window that freezes and drains the spell-index gate BEFORE
@@ -3716,6 +3947,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: `src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py:CreationContextRebuild`,
   `src/melder/aether/conduit/meld/meld.py:Meld._rebuild_window`, `Meld._execute_admitted` and
   `src/melder/aether/conduit/meld/creation_context/creation_context_factory.py:CreationContextFactory.get_or_build_for_spell`.
+
+### Phase 1 decides injection
+
 - Phase 1 decides injection (2026-09-26): only a single class-like annotation or `list[T]` is injected; a
   set, frozenset, dict or tuple parameter, and `typing.Any`, never are. A name that can't be resolved counts as a
   dependency, also when it reads "Any": OPEN FINDING, GitHub #390, for a constructor inherited from another module
@@ -3725,6 +3959,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   or `**kwargs` annotated with an injectable type is refused (VARIADIC_DI_UNSUPPORTED).
   EVIDENCE: `src/melder/aether/spellbook/spell_compiler/validation/strategies/annotation_shape_guard_strategy.py:AnnotationShapeGuardStrategy`
   and `src/melder/aether/spellbook/spell_compiler/validation/strategies/required_holes_strategy.py:RequiredHolesStrategy`.
+
+### Annotation reflection
+
 - Annotation reflection (2026-09-26): Melder reads user and library annotations without evaluating
   names that are unbound at runtime (a `TYPE_CHECKING`-only import; Python 3.14 evaluates annotations
   when they are read). Code that needs only parameters or defaults reads signatures in
@@ -3736,6 +3973,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: `src/melder/utilities/helpers/signature_reflection.py:SignatureReflection`,
   `src/melder/aether/spellbook/spell_compiler/spell_examiner/strategies/binding_profile_strategy.py:BindingProfileStrategy._read_class_annotations`
   and `tests/unit/melder/test_annotation_integrity.py`.
+
+### Creation build locks
+
 - Creation build locks (2026-09-25): build-once exclusion is per SLOT (a store key - one binding of a spell id,
   since 0.2.8274 - whose Existence promises one object in a store). unique_per_conduit, unique_per_spell_space,
   lineage and cluster slots use the target store's slot guard; unique uses its Spell lock (its one slot is
@@ -3748,6 +3988,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: `src/melder/aether/conduit/creations/creations.py:Creations.slot_guard`,
   `Creations.add_creation`, `Creations.purge` and
   `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/creation_runtime_door_compiler.py:_build_no_overrides_lines`.
+
+### Named lesser scopes
+
 - Named lesser scopes (2026-09-23): create_lesser_conduit(logger=None, *, name=None) names only the
   current use. Exact nonempty names are frame-wide unique across roots and active lessers, in both
   automatic and dynamic mode. Cloud owns a named directory separate from frame-owned normal-root
@@ -3757,6 +4000,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: `src/melder/aether/aetheric_frame/conduit_cloud.py:ConduitCloud`,
   `src/melder/aether/conduit/conduit.py:Conduit._link_new_lesser_under_lock`,
   `Conduit._prepare_named_for_pool` and `Conduit.upgrade_to_normal`.
+
+### Conduit lookups: what they cover
+
 - Conduit lookup coverage (0.2.79): Aether's lookups name what they cover. The `*_root_*` family reads the frame's
   root maps only; `get_conduit_by_name` reads the frame Cloud's named directory, so a live named lesser resolves by
   name at any depth and returns the same object as the Cloud; `get_conduit_by_id` reads the root map, then every root
@@ -3768,6 +4014,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: `src/melder/aether/aether.py:Aether.get_conduit_by_name`, `Aether.get_conduit_by_id`,
   `Aether._find_live_conduit` and
   `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._get_lesser_conduit`.
+
+### Native registration capability
+
 - Native registration capability (S2 foundation, 2026-09-19): bind/bind_inactive default to
   resolvable=True and retain the bool on each Spell version, independently of active/parked state.
   Since 0.2.8258 resolvable is a binding-manifest field and no part of the spell_id. Application
@@ -3778,6 +4027,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   Nexus publishes capability and typed references, and Crystallizer preserves the bool on replay.
   EVIDENCE: `src/melder/aether/spellbook/bind/bind.py:Bind` and
   `src/melder/aether/spellbook/spell.py:Spell.resolvable`.
+
+### Unresolved inputs
+
 - Unresolved inputs (2026-09-26): only Phase 3 creates an UNRESOLVED_INPUT socket, for a SINGLE_BY_ANNOTATION
   parameter of a resolvable spell that no registration a lookup reaches provides; ambiguity still fails. The socket
   adds no DAG edge, dependency id or construction step and keeps its frame key for the existing watcher; for a class
@@ -3793,11 +4045,17 @@ each entry in `src_components.md`; this list is the set that crosses components.
   way, and such a socket is also watched under its `hidden_frame_keys`.
   EVIDENCE: `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py:CompilerPhase3._build_local_frame_dag`
   and `src/melder/utilities/custom_exceptions/unresolved_input_error.py:UnresolvedInputError.for_unsupplied`.
+
+### Parameter defaults suppress inferred DI
+
 - Ordinary Python parameter defaults suppress inferred DI: the constructor retains its chosen
   value even when a matching provider is registered. Phase 1 classifies these parameters as PLAIN.
   Explicit SpellMap/SpellContract defaults retain their descriptor semantics; annotations without
   defaults retain existing DI inference.
   EVIDENCE: `src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements_finder.py:SpellRequirementsFinder._classify_parameter`.
+
+### Aether is a process singleton
+
 - Aether is a process singleton enforced in `__new__` under a double-checked
   class-level guard on `_instance`, so concurrent first construction on a
   free-threaded interpreter yields one object rather than a race. Construction
@@ -3813,6 +4071,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - src/melder/aether/aether.py:139-143 (double-checked construction)
   - src/melder/aether/aether.py:265-271 (identity-checked rollback when construction fails)
   - src/melder/aether/aether.py:305-309, 357-366 (cleanup's `_cleaned` return; the unconditional reset)
+
+### One root Conduit per Spellbook
+
 - A Spellbook conjures ONE root Conduit for its lifetime, tracked by the
   `_conjured` flag rather than by a lock, and read again at the Conduit
   ownership checks. The flag is deleted in `cleanup` along with the other
@@ -3822,15 +4083,24 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - src/melder/aether/spellbook/spellbook.py:284 (`_conjured` initialised)
   - src/melder/aether/spellbook/spellbook.py:916 (ownership check reads it)
   - src/melder/aether/spellbook/spellbook.py:955 (deleted on cleanup)
+
+### SpellbookConfiguration is frozen before a Conduit exists
+
 - `SpellbookConfiguration` must be frozen before Conduit creation.
   EVIDENCE:
   `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem._prepare_spellbook_for_conjure` and
   `src/melder/aether/spellbook/spellbook.py:Spellbook._validate_and_freeze_configuration`.
+
+### Disposal order is set at bind
+
 - Disposal order is established at bind: both groups contribute and book order owns shared
   names. `enforce_priority_disposal_methods=False` puts the book block last; True puts it first.
   Runtime carriers retain the established list; persisted crystals retain ordered values.
   No post-bind mutation protocol or disposal-time configuration matching is introduced.
   EVIDENCE: `src/melder/aether/spellbook/bind/bind.py:Bind._bind_logic`.
+
+### Supplied objects: unique existence and the Protocol check
+
 - Existing-object spells must use `Existence.unique` for Creations registration.
   EVIDENCE: `src/melder/aether/spellbook/bind/bind.py:Bind._validate_binding`.
 - A supplied object declared under a Protocol must pass Bind's direct-public-member presence/callability
@@ -3838,13 +4108,22 @@ each entry in `src_components.md`; this list is the set that crosses components.
   and rejecting non-callable shadows. Successful injection returns the supplied reference without
   construction. Inherited Protocol declarations, annotation-only fields and signatures remain unchecked.
   EVIDENCE: `src/melder/aether/spellbook/bind/bind.py:Bind._bind_logic` and `Bind._structurally_implements_protocol`.
+
+### SpellIndex identity is immutable
+
 - SpellIndex identity (ULID) is immutable; the active selected spell it targets can change, and a superseded
   version stays a member of its index, parked in its Book. MutationResearch records the versions' history.
   EVIDENCE: `src/melder/aether/spellbook/bind/spell_index.py:SpellIndex.id`, `SpellIndex.update`,
   `SpellIndex.__hash__`, `src/melder/aether/spellbook/spellbook.py:Spellbook._record_research_world_entry` and
   `Spellbook._record_research_promotion`.
+
+### Automatic conjure allows only Policies.default
+
 - `dynamic=False` conjure only allows `Policies.default`.
   EVIDENCE: `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem.check_system_state`.
+
+### Settle then inherit: the conduit takes the world's mode
+
 - SETTLE-THEN-INHERIT: THE CONDUIT INHERITS THE WORLD'S MODE. Conjure does not
   police the `dynamic` flag against the frame posture.
   - UNSETTLED world (frame posture still the unfrozen birth default):
@@ -3887,11 +4166,17 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - src/melder/aether/spellbook/spellbook_creation_system.py:1294-1341
     (`SpellbookCreationSystem.check_system_state`: missing-posture refusal and
     the non-dynamic default-policy-only rule)
+
+### SpellSpace: it melds and purges only while leased
+
 - A SpellSpace melds and purges only while leased: a space released to its pool refuses both with
   SpellSpaceScopeError, and a destroyed one raises the cleaned RuntimeError. There is no active-scope
   check - a leased space melds whether or not it is the top of its thread's stack.
   EVIDENCE: `src/melder/aether/conduit/spell_space/spell_space.py:SpellSpace.meld` and
   `SpellSpace._refuse_released`.
+
+### Dynamic posture gates four operations
+
 - FOUR OPERATIONS ARE GATED ON DYNAMIC POSTURE AS A SET, not individually:
   linking, severing, ownership transfer, and lesser-to-normal upgrade. They
   share one rationale - an `automatic` world promises ONE SELF-CONTAINED GRAPH
@@ -3908,11 +4193,17 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE:
   - src/melder/aether/spellbook/configuration/system_state.py:SystemState
   - src/melder/aether/spellbook/spellbook_creation_system.py:1294-1341
+
+### Method and lambda spells are unique
+
 - Method/lambda spells must use `Existence.unique`, because a method or lambda
   has no stable identity to share: two resolutions of a non-unique existence
   would have to return the same object, and there is no object to return until
   it is bound to an instance.
   EVIDENCE: `src/melder/aether/spellbook/bind/bind.py:Bind._validate_binding`.
+
+### Rift target attachment: what it requires
+
 - Bare Rift creation does not require an initial target frame.
   EVIDENCE: `src/melder/nexus/nexus.py:Nexus.create_rift`.
 - Rift target attachment requires descriptor truth before the frame is accepted
@@ -3927,6 +4218,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `dynamic` member).
   EVIDENCE: `src/melder/nexus/nexus.py:Nexus._validate_target_frame_runtime_requirements` and
   `src/melder/nexus/configuration/rift_space_type.py:RiftSpaceType`.
+
+### Rift rooms: the capability posture and the event system
+
 - `RiftSpaceType.capability` is a real broad-manual room posture.
   EVIDENCE: `src/melder/nexus/configuration/rift_space_type.py:RiftSpaceType` and
   `src/melder/nexus/rift/rift_space/capability_rift_space.py:CapabilityRiftSpace`.
@@ -3934,6 +4228,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   not the same thing as a Rift-level event orchestrator.
   EVIDENCE: `src/melder/nexus/rift/rift_space/rift_space.py:RiftSpace.event_system` and
   `src/melder/nexus/rift/rift_space/event_system/rift_event_system.py:RiftEventSystem`.
+
+### Rift teardown: it waits for the threads inside its doors
+
 - `Nexus.remove_rift` and `Nexus.cleanup` tear a Rift down only after the threads inside its agent doors have left
   (0.2.8301, GitHub #274, step 3). The doors are every public `Workstation` method, every viewer read (one place,
   `FrameViewer._entered_view_action`, covers every viewer method and the helpers it builds), every room command,
@@ -3964,6 +4261,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - `src/melder/nexus/rift/frame_viewer/frame_viewer.py:6669-6716` (`_entered_view_action`)
   - `src/melder/nexus/rift/rift_space/workstation.py:763-793` (`_entered_door`)
   - `src/melder/nexus/rift/rift_space/rift_space.py:774-888` (`_entered_door`, `_entered_action_hook_scope`)
+
+### Rift rooms: agents share them and teardown does not freeze them
+
 - Agents share a Rift's room, and its teardown does not freeze against them (0.2.8288-0.2.8291, #271 and #274).
   Agent code runs outside Melder's locks: `Workstation.call_target` resolves its target through `get_target` under
   the workstation lock and calls it holding none, binding a requested result through `_bind`, which raises the
@@ -4009,6 +4309,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - `tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py`,
     `tests/component/melder/aether/test_rift_component_concurrent_attach_and_refresh.py` and
     `tests/unit/melder/aether/test_frame_link_contract_profiles.py`
+
+### Where component mechanics live
+
 - Component mechanics live in their src_components entries, not here: the creation-cache envelope (generations 9, 12,
   15 and 19 - release admission, complete bundles, the structural snapshot, the executor world stamp) in Component:
   Spellbook Core (Binding and Conjure); site-plan emission (the key-set plan runtime, door-held roots, lazy

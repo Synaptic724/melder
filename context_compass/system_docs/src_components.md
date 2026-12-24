@@ -37,6 +37,8 @@ Heading discipline this document obeys, and why:
   at consistent depth - the `Component: ` prefix is load-bearing, it is how a
   reader greps the index for units rather than front matter
 - names unique and stable - index rows are selected BY NAME
+- a large component keeps its entry short: its dated notes and long fields stand in H3 sections named
+  `<component>: <subject>` after the entry, and the field there names its section
 - `## C3 Components Catalog` and `## C2 Subcomponents Catalog` are CONTAINERS.
   NEVER select them. A container wraps only other headings, so it indexes as a
   range covering every component beneath it: selecting the C3 catalog here loads
@@ -421,6 +423,109 @@ Key Files (C1):
 - `src/melder/utilities/ai_native_support_tools/protocol_crafter.py`
 
 ### Component: Spellbook Core (Binding and Conjure)
+Purpose:
+- Provide the primary binding and conjure surface for the DGR.
+
+Responsibilities:
+- In the section "Spellbook Core: responsibilities".
+
+Inputs:
+- User spell objects, configuration inputs, policy/automatic flags.
+- Module objects passed to `scan(...)`.
+
+Outputs:
+- Spell IDs from `bind()`.
+- Spell ID lists from `scan(...)`.
+- SpellIndex mutation transaction results, returned back through the calling
+  `Conduit` verb (`notch_spell(...)`, `add_to_spell_index(...)`,
+  `remove_from_spell_index(...)`) rather than produced by a Spellbook verb. For a notch, since 0.2.8334 (C15 of
+  GitHub #209), `_notch_spell` returns the report of a failed structural check, or None, and the Conduit returns
+  the Spell it resolved, or raises that report once the notch has committed.
+- Conduit instances from `conjure()`.
+
+Owned State:
+- Spell registries (`_spells`, `_lookup_spells`, `_contracted_spells`).
+- Index-id maps (`_spell_indexes_by_id`, the keys of `_spells` by id, 0.2.8317; `_contracted_indexes`, the borrowed
+  indexes).
+- Spell_id maps (`_spells_by_id`, `_inactive_spells`, `_contracted_spells_by_id`, `_inactive_contracted_spells`).
+- Spell-id caches (`_spell_ids`, `_contracted_spell_ids`).
+- `_spell_id_registry`: the uniqueness scope's `SpellIdRegistry`, borrowed from the frame (0.2.8327); `_spell_ids`
+  mirrors this Book's entries in it.
+- `_spell_validator`, `_spell_system_states`.
+- `_configuration`, `_configuration_locked`.
+- `_conduit`, `_conjured`, `_bind`.
+- `_bind_windows` (0.2.8335): request id of a window's root bind session -> its `BindWindow` (the spells it staged
+  and the spell ids it late-bound, in bind order), read and written under the Book lock. Until 0.2.8334 three
+  Book-level collections held the window's state - `_pending_binding_frame_keys`, `_pending_structural_spells` and
+  `_pending_late_bind_spell_ids` (0.2.8316, #330; non-empty pinned the validation flag); the three only the undo
+  read (`_pending_inactive_spells`, `_pending_composed_pool_ids`, `_pending_registered_slot_keys`) are retired at
+  0.2.8328 (#362).
+
+Lifecycle/Cleanup:
+- `SpellbookConfiguration` is validated/frozen before conjure.
+- Cleanup is idempotent, unregisters local lineages from SpellSystemStates, cleans its spells - the parked
+  versions and the indexes only they hold included since 0.2.8260 - releases the creation gate of every index it
+  ends since 0.2.8331 (C10 of GitHub #209), and clears configuration, validators, and logger. EVIDENCE:
+  src/melder/aether/spellbook/spellbook.py:_cleanup_spells
+- A window's record is created at its root start (`begin_transaction`), popped once at its outermost end
+  (`_finish_bind_window`) and cleaned by `_end_bind_window` after its marks are cleared and its reason closed; the
+  Book's cleanup cleans every record a never-ended session left and deletes the map, the record's reason leaving with
+  the conduit's RiskManager bucket and its marks with the lineages (0.2.8335; until 0.2.8334 the Book-level lists were
+  reset at a window's start by `_prepare_bind_transaction_state` and cleared at its end by
+  `_clear_bind_transaction_state`, both removed). EVIDENCE: src/melder/aether/spellbook/spellbook.py:609-615.
+
+Concurrency/Threading:
+- In the section "Spellbook Core: concurrency and threading".
+
+Invariants/Guarantees:
+- In the section "Spellbook Core: invariants and guarantees".
+
+Failure Modes:
+- In the section "Spellbook Core: failure modes".
+
+Observability:
+- `SafeLogger` on the Spellbook instance, used at `error` level on the failure
+  branches rather than as a trace log - the configuration-mismatch path logs
+  with `exc_info=True` and the originating method name as context before it
+  raises, so the raised `RuntimeError` and the log entry can be correlated.
+  There is no info/debug narration of the happy path; absence of log output is
+  the normal state, not a sign that nothing ran.
+  EVIDENCE:
+  - src/melder/aether/spellbook/spellbook.py:8687-8693 (`Spellbook._initialize_configuration`, the
+    configuration-mismatch branch; corrected 2026-12-16 at 0.2.8336 - it pointed into another method's docstring)
+
+Extension Points:
+- Conduit lifecycle hooks pulled from `SpellbookConfiguration`.
+- Spell-level hooks (pre, activation, post).
+- SpellBinder fluent binding surface.
+
+Key Files (C1):
+- `src/melder/aether/spellbook/spellbook.py`
+- `src/melder/aether/spellbook/bind_window.py`
+- `src/melder/utilities/custom_exceptions/spell_id_collision_error.py`
+- `src/melder/aether/spellbook/spellbinder.py`
+- `src/melder/aether/spellbook/bind/scan.py`
+- `src/melder/utilities/caching_system/caching_system.py`
+- `src/melder/aether/spellbook/spellbook_creation_system.py`
+
+
+#### Architecture narrative
+
+*Spellbook Root Responsibilities:*
+
+- Owns local spell registries and lookup maps.
+- Maintains owned and contracted spell_id maps for O(1) resolution by current id.
+- Binds spells using `Bind` and tracks spell identifiers.
+- Interfaces with Aether for shared configuration and spell registry updates.
+- Serves the Conduit-admitted transaction-backed SpellIndex mutation flows
+  for active-member switch, move-in, and move-out operations (entry plus
+  apply seam; admission belongs to the Conduit).
+- Runs SpellCompiler phases and validation before Conduit creation.
+- Conjures a single Conduit per Spellbook instance.
+- Provides a `SpellBinder` fluent adapter for binding.
+
+### Spellbook Core: the spell cleanup route
+
 The spell-cleanup route (2026-11-30, 0.2.8318; TASK-2026-11-23-frame_link_and_staged_gate, GitHub #343, items C1-C3
 of #209; the owner's decisions of 2026-11-30; patch spell_cleanup_route_2026_11_30): `cleanup_spell(*, spell)` is
 the Book's way into the one route that retires a spell and `Conduit.cleanup_spell` the agents'; a direct
@@ -473,6 +578,8 @@ EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.cleanup_spell`, `S
 `Spellbook._unregister_conduit_spells_from_aether` and
 `tests/component/melder/spellbook/test_spellbook_component_spell_cleanup_route.py`.
 
+### Spellbook Core: index id to its active spell_id
+
 Index id to its active spell_id (2026-11-28, 0.2.8317; TASK-2026-11-28-meld_by_spell_index_id, GitHub #346; patch
 meld_by_spell_index_id_2026_11_28): the Book keeps its own indexes by id in `_spell_indexes_by_id` (index id ->
 SpellIndex), exactly the keys of `_spells` - the indexes it owns that have an active version - the local twin of
@@ -496,6 +603,8 @@ EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._selected_spell_id
 `Spellbook._unknown_spell_index_id_error`, `Spellbook.bind`, `Spellbook._reactivate_owned_spell`,
 `Spellbook._deactivate_owned_spell`, `Spellbook.cleanup_and_remove_spell`, `Spellbook._destroy_spell_index`,
 `Spellbook._pop_unwound_book_maps` and `Spellbook._cleanup_components`.
+
+### Spellbook Core: the notch seam checks its incoming version first
 
 Notch seam checks its incoming version first (2026-11-08, 0.2.8285;
 TASK-2026-10-16-notch_seam_checks_incoming_before_parking, GitHub #254; patch small_fixes_2026_11_08): `_apply_notch`,
@@ -529,6 +638,8 @@ GitHub #273), and src_architecture's notch seam invariant records what it leaves
 lock is taken under `_lock` (Book -> spell, the order Book teardown takes); no lock-order edge is added.
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._apply_notch`, `Spellbook._refuse_unparked_incoming`,
 `Spellbook._dispose_spell` and `src/melder/aether/spellbook/spell.py:Spell._spell_index_unless_cleaned`.
+
+### Spellbook Core: an index keeps its first binding
 
 Index keeps its first binding (2026-10-25, 0.2.8273; index_keeps_its_first_binding_2026_10_25): `bind_inactive`,
 right after its spell_id collision check and before `_add_hooks_to_spell` and the registration, runs
@@ -564,6 +675,8 @@ EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.bind_inactive`, `S
 `Spellbook._apply_notch`, `Spellbook._refuse_taken_address`, `Spellbook._revert_refused_notch` and
 `Spellbook._apply_remove_from_index`.
 
+### Spellbook Core: visible-version lookup
+
 Visible-version lookup (2026-10-25, 0.2.8269; probe_and_purge_reach_every_version_2026_10_25):
 `_find_visible_version(spell_id)` answers the version this Book can see under a spell_id - its four id maps read
 once, in order, `_spells_by_id` (owned, active), `_inactive_spells` (owned, parked), each lender's
@@ -576,6 +689,8 @@ under Concurrency/Threading.
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._find_visible_version` and
 `src/melder/aether/conduit/meld/meld.py:Meld._resolve_visible_version_by_id`.
 
+### Spellbook Core: spell-ID collision and the registration question
+
 Typed spell-ID collision and the registration question (2026-12-06, 0.2.8324; GitHub #356; patch
 spell_id_collision_error_2026_12_06): the duplicate spell-ID guard of `bind` and `bind_inactive` is one private test,
 `_spell_id_registered(spell_id)` - the Book owns a version under it, active or parked (`_spell_ids`), or
@@ -587,6 +702,8 @@ never disagree when they read; it registers nothing, takes no Book lock and chec
 Book's spell counts once that Book is conjured.
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.registered_spell_id`, `Spellbook._spell_id_registered` and
 `src/melder/utilities/custom_exceptions/spell_id_collision_error.py:SpellIdCollisionError.already_registered`.
+
+### Spellbook Core: one owner per spell_id, claimed at bind
 
 One owner per spell_id, claimed at bind (2026-12-09, 0.2.8327; GitHub #361; patch spell_id_registry_2026_12_09): the
 duplicate spell-ID guard of `bind` and `bind_inactive` is `_claim_spell_id_or_refuse(spell_id, verb)`, one
@@ -610,6 +727,8 @@ EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._claim_spell_id_or
 `Spellbook._dispose_spell`, `Spellbook._refresh_local_spell_ids`, `Spellbook._cleanup_components` and
 `Spellbook.ensure_bound`.
 
+### Spellbook Core: bind or find in one step
+
 Bind or find in one step (2026-12-06, 0.2.8325; GitHub #358; patch ensure_bound_2026_12_06):
 `ensure_bound(*, spell, existence, ...)` takes `bind`'s keyword arguments and returns `(spell_id, bound)`. After
 `check_cleaned()` it refuses a posture that refuses binding (`_bind_family_disabled_for_current_posture`: RuntimeError
@@ -629,6 +748,8 @@ EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.ensure_bound`, `Sp
 `Spellbook.process_wide_unique_spell_ids` and
 `tests/component/melder/spellbook/test_spellbook_component_ensure_bound.py`.
 
+### Spellbook Core: exact lookup by spell_id
+
 Exact lookup by spell_id (2026-10-17, 0.2.8253; find_spell_by_spell_id_2026_10_17): `find_spell_by_id` is renamed
 `find_spell_by_spell_id(spell_id)` - the owner's name, with no alias - and answers the Spell bound under the
 spell_id: a read of `_spells_by_id` (the active versions), else of `_inactive_spells` (the parked ones), or None.
@@ -644,6 +765,8 @@ Subcomponent: Ownership Transfer).
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.find_spell_by_spell_id` and
 `Spellbook._get_spell_by_id_via_aether`.
 
+### Spellbook Core: one version, one copy
+
 One version, one copy (2026-10-16, 0.2.8251; contracted_copy_removal_by_version): `_remove_contracted_spell(spell_id,
 conduit_id)` removes the copy of exactly the spell_id it is given. Under the Book lock it walks the peer's active map
 (index -> copy) for the copy whose own `spell_id` is `spell_id`, for a live or a cleaned index alike, taking the
@@ -657,6 +780,8 @@ every member id of a live index, a parked one its own id; the add paths record e
 stays on the active branch.
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._remove_contracted_spell`,
 `Spellbook._add_contracted_spell` and `Spellbook._add_inactive_contracted_spell`.
+
+### Spellbook Core: contract consumers marked on a provider change
 
 Contract consumers marked on a provider change (2026-10-16, 0.2.8250; rule 2 of contract_recheck_on_notch): the five
 mutators of a Book's ACTIVE contracted (borrowed) copies - `_add_contracted_spell`, `_deactivate_contracted_spell`,
@@ -686,6 +811,8 @@ EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._mark_contract_dep
 `Spellbook._remove_contracted_spell`, `Spellbook._clear_contracted_spells_for_conduit`, `Spellbook.bind`,
 `Spellbook._notch_spell` and `Spellbook._apply_notch`.
 
+### Spellbook Core: a contract grant announces a framed copy's type key
+
 A contract grant announces a framed copy's type key (2026-11-07, 0.2.8281, the owner's D1 = B; patch
 hidden_provider_2026_11_07): inside its Book-lock block `_add_contracted_spell` takes the copy's
 `CompilerPhase3._hidden_type_key(spell)` beside `frame_key = spell.key[0]` and, once conjured and after the lock,
@@ -700,6 +827,8 @@ lender's `cleanup_spell` of the granted provider leaves the refusal standing too
 not a gap: under the owner's ruling (2026-11-07) a consumer's errors after its provider is cleaned are the caller's
 to handle. His direction of 2026-12-21, that a cleanup flags what it affects, isn't built yet (GitHub #386).
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._add_contracted_spell`.
+
+### Spellbook Core: a reactivated copy announces the same keys
 
 A reactivated copy announces the same keys (2026-12-16, 0.2.8336, C14 of GitHub #209; the owner's go of that day;
 patch first_frame_seal_and_copy_reactivation_2026_12_16): `_reactivate_contracted_spell` reads `frame_key =
@@ -727,6 +856,8 @@ the D2 seed at :4732), src/melder/aether/spellbook/spell_compiler/phases/compile
 src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:963-1043
 (`SpellSystemStates.update_dependencies`) and :1182-1234 (`mark_dependents_for_revalidation`).
 
+### Spellbook Core: parked versions wired at conjure
+
 Parked versions wired at conjure (2026-10-16, 0.2.8248): `SpellbookCreationSystem.define_conduit_into_spells`, the
 conjure tail's owner wiring, stamps every version in `_inactive_spells` after the active versions, under the same
 Book lock and with the same `Spell._add_owned_conduit` arguments (the root's id, name and store, its dynamic flag and
@@ -739,6 +870,8 @@ conduit into parked spell_id=<id>: <error>") and the loop goes on.
 EVIDENCE: `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem.define_conduit_into_spells`
 and `src/melder/aether/spellbook/spellbook.py:Spellbook.bind_inactive`.
 
+### Spellbook Core: managed bind options
+
 Managed bind options (2026-10-15, 0.2.8242-0.2.8243): `bind` and `bind_inactive` take the keyword-only
 `managed_spell_mode`, `managed_spell_limit`, `managed_spell_timeout_seconds` and `managed_spell_reset_methods` (all
 None by default) and pass them to Bind, which normalizes and refuses them; they are binding-manifest fields since
@@ -748,6 +881,8 @@ post-conjure bind paths, an ownership transfer's stamps - composes a managed ver
 through `Spell._add_owned_conduit`.
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.bind`, `Spellbook.bind_inactive` and
 `src/melder/aether/spellbook/spell.py:Spell._add_owned_conduit`.
+
+### Spellbook Core: elastic retention options
 
 Elastic retention options (2026-12-06, 0.2.8322; GitHub #351; patch elastic_retention_and_small_fixes_2026_12_06):
 `bind` and `bind_inactive` take five more keyword-only managed options - `managed_spell_baseline_idle`,
@@ -761,6 +896,8 @@ existing bundle stays warm; a binding that sets one has its own hash.
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.bind`, `Spellbook.bind_inactive` and
 `src/melder/aether/spellbook/bind/binding_manifest.py:BindingManifest.__init__`.
 
+### Spellbook Core: conjure validation warnings
+
 Conjure validation warnings (2026-09-26): `conjure(..., validation_warnings=False)` is the only public
 opt-in. `_conjure_within_transaction_window` threads it into `SpellbookCreationSystem`, whose
 `_prepare_spellbook_for_conjure` calls `_report_validation_warnings` after the structural phases only when
@@ -771,6 +908,8 @@ True: one WARNING event through the Book logger, a `Conjure validation warnings 
 True. Reporting only: validity, phase results and conjure success are unchanged.
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.conjure` and
 `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem._report_validation_warnings`.
+
+### Spellbook Core: release-bound creation cache
 
 Release-bound creation cache (2026-09-24):
 - The Book owns one CachingSystem for its selected frame/conduit cache path when caching is enabled.
@@ -915,6 +1054,8 @@ EVIDENCE: `src/melder/utilities/caching_system/caching_system.py:CachingSystem`,
 `src/melder/aether/spellbook/spellbook.py:Spellbook._emit_cache_file_if_required` and
 `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem._build_conjure_cache_state`.
 
+### Spellbook Core: configured-Book recording
+
 Configured-Book recording (2026-09-23): a normal conjure
 (`_conjure_within_transaction_window`) re-enters the origin-aware frozen
 configuration path and binds frame posture when public configure_aether_frame or shared policy
@@ -923,8 +1064,7 @@ changing rich configuration values. The existing-conduit route retains its equiv
 step. EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._conjure_within_transaction_window` and
 `Spellbook._validate_and_freeze_configuration`.
 
-Purpose:
-- Provide the primary binding and conjure surface for the DGR.
+### Spellbook Core: bind extension ownership
 
 Bind extension ownership (2026-09-22): add_bind_hooks and clear_bind_hooks delegate to the Book-owned
 Bind registry. Active and inactive binding retain one callback set, complete native registration and
@@ -933,6 +1073,8 @@ the outer transaction's completion. Book cleanup calls Bind.cleanup before disca
 hook changes refresh the complete Book twin through _emit_bind_hook_presence when recording applies.
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.add_bind_hooks`,
 `Spellbook.bind`, `Spellbook.bind_inactive` and `Spellbook.cleanup`.
+
+### Spellbook Core: existing-conduit conjure
 
 Existing-conduit conjure (2026-09-22): `_conjure_existing_conduit` is a separate private route owned
 by Spellbook. The caller supplies a prepared normal, detached, unregistered Conduit. Configuration,
@@ -943,6 +1085,8 @@ creates an empty Book, so no former definitions or root verdicts transfer. Const
 captured once from selected configuration, and identity publication follows successful initialization.
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.__init__` and
 `Spellbook._conjure_existing_conduit`.
+
+### Spellbook Core: native registration capability
 
 Native registration capability foundation (2026-09-19):
 - bind/bind_inactive explicitly forward resolvable: bool = True into Bind. The value belongs to
@@ -955,7 +1099,8 @@ Native registration capability foundation (2026-09-19):
 - EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.bind`, `Spellbook.bind_inactive`,
   `Spellbook.describe_spells_in_spellbook`; `src/melder/aether/spellbook/spellbinder.py:SpellBinder`.
 
-Responsibilities:
+### Spellbook Core: responsibilities
+
 - Manage configuration lifecycle and logger initialization.
 - Register spells into local maps and spell-id caches.
 - Maintain spell_id maps for O(1) spell_id resolution.
@@ -1060,52 +1205,8 @@ Responsibilities:
   name it. EVIDENCE: src/melder/aether/spellbook/spellbook.py:9881 and
   src/melder/aether/spellbook/spellbook_creation_system.py:223-229.
 
-Inputs:
-- User spell objects, configuration inputs, policy/automatic flags.
-- Module objects passed to `scan(...)`.
+### Spellbook Core: concurrency and threading
 
-Outputs:
-- Spell IDs from `bind()`.
-- Spell ID lists from `scan(...)`.
-- SpellIndex mutation transaction results, returned back through the calling
-  `Conduit` verb (`notch_spell(...)`, `add_to_spell_index(...)`,
-  `remove_from_spell_index(...)`) rather than produced by a Spellbook verb. For a notch, since 0.2.8334 (C15 of
-  GitHub #209), `_notch_spell` returns the report of a failed structural check, or None, and the Conduit returns
-  the Spell it resolved, or raises that report once the notch has committed.
-- Conduit instances from `conjure()`.
-
-Owned State:
-- Spell registries (`_spells`, `_lookup_spells`, `_contracted_spells`).
-- Index-id maps (`_spell_indexes_by_id`, the keys of `_spells` by id, 0.2.8317; `_contracted_indexes`, the borrowed
-  indexes).
-- Spell_id maps (`_spells_by_id`, `_inactive_spells`, `_contracted_spells_by_id`, `_inactive_contracted_spells`).
-- Spell-id caches (`_spell_ids`, `_contracted_spell_ids`).
-- `_spell_id_registry`: the uniqueness scope's `SpellIdRegistry`, borrowed from the frame (0.2.8327); `_spell_ids`
-  mirrors this Book's entries in it.
-- `_spell_validator`, `_spell_system_states`.
-- `_configuration`, `_configuration_locked`.
-- `_conduit`, `_conjured`, `_bind`.
-- `_bind_windows` (0.2.8335): request id of a window's root bind session -> its `BindWindow` (the spells it staged
-  and the spell ids it late-bound, in bind order), read and written under the Book lock. Until 0.2.8334 three
-  Book-level collections held the window's state - `_pending_binding_frame_keys`, `_pending_structural_spells` and
-  `_pending_late_bind_spell_ids` (0.2.8316, #330; non-empty pinned the validation flag); the three only the undo
-  read (`_pending_inactive_spells`, `_pending_composed_pool_ids`, `_pending_registered_slot_keys`) are retired at
-  0.2.8328 (#362).
-
-Lifecycle/Cleanup:
-- `SpellbookConfiguration` is validated/frozen before conjure.
-- Cleanup is idempotent, unregisters local lineages from SpellSystemStates, cleans its spells - the parked
-  versions and the indexes only they hold included since 0.2.8260 - releases the creation gate of every index it
-  ends since 0.2.8331 (C10 of GitHub #209), and clears configuration, validators, and logger. EVIDENCE:
-  src/melder/aether/spellbook/spellbook.py:_cleanup_spells
-- A window's record is created at its root start (`begin_transaction`), popped once at its outermost end
-  (`_finish_bind_window`) and cleaned by `_end_bind_window` after its marks are cleared and its reason closed; the
-  Book's cleanup cleans every record a never-ended session left and deletes the map, the record's reason leaving with
-  the conduit's RiskManager bucket and its marks with the lineages (0.2.8335; until 0.2.8334 the Book-level lists were
-  reset at a window's start by `_prepare_bind_transaction_state` and cleared at its end by
-  `_clear_bind_transaction_state`, both removed). EVIDENCE: src/melder/aether/spellbook/spellbook.py:609-615.
-
-Concurrency/Threading:
 - TWO DISTINCT RLocks with different scopes, and the second one is the
   non-obvious one:
   - `_lock` is the general instance lock (63 acquisition sites) guarding
@@ -1262,7 +1363,8 @@ Concurrency/Threading:
   GitHub #209, by `tests/component/melder/aether/conduit/test_conduit_component_notch_check_holds_other_melds.py`).
   A failed check moves nothing back since then; the reversal runs only for an aborted window.
 
-Invariants/Guarantees:
+### Spellbook Core: invariants and guarantees
+
 - Conjure allowed once per Spellbook instance, tracked by the `_conjured` flag
   rather than by a lock; it is set on first conjure and read at the Conduit
   ownership checks, and `cleanup` deletes it along with the rest of the slots.
@@ -1419,7 +1521,8 @@ Invariants/Guarantees:
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._compile_committed_late_binds` and
   `Spellbook._end_bind_window`.
 
-Failure Modes:
+### Spellbook Core: failure modes
+
 - `SpellbookValidationError` when Phase 1-4 produces broken spells.
 - ValueError from `bind_inactive` and `add_to_spell_index` for a version bound another way than its index
   (`SpellIndex.check_admits`; 0.2.8273), and RuntimeError "bind_inactive: target index <id> is not owned by this
@@ -1538,47 +1641,6 @@ Failure Modes:
   log line.
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._compile_committed_late_binds`,
   `Spellbook._late_bind_broken_line`, `Spellbook._report_incident_failure`.
-
-Observability:
-- `SafeLogger` on the Spellbook instance, used at `error` level on the failure
-  branches rather than as a trace log - the configuration-mismatch path logs
-  with `exc_info=True` and the originating method name as context before it
-  raises, so the raised `RuntimeError` and the log entry can be correlated.
-  There is no info/debug narration of the happy path; absence of log output is
-  the normal state, not a sign that nothing ran.
-  EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:8687-8693 (`Spellbook._initialize_configuration`, the
-    configuration-mismatch branch; corrected 2026-12-16 at 0.2.8336 - it pointed into another method's docstring)
-
-Extension Points:
-- Conduit lifecycle hooks pulled from `SpellbookConfiguration`.
-- Spell-level hooks (pre, activation, post).
-- SpellBinder fluent binding surface.
-
-Key Files (C1):
-- `src/melder/aether/spellbook/spellbook.py`
-- `src/melder/aether/spellbook/bind_window.py`
-- `src/melder/utilities/custom_exceptions/spell_id_collision_error.py`
-- `src/melder/aether/spellbook/spellbinder.py`
-- `src/melder/aether/spellbook/bind/scan.py`
-- `src/melder/utilities/caching_system/caching_system.py`
-- `src/melder/aether/spellbook/spellbook_creation_system.py`
-
-
-#### Architecture narrative
-
-*Spellbook Root Responsibilities:*
-
-- Owns local spell registries and lookup maps.
-- Maintains owned and contracted spell_id maps for O(1) resolution by current id.
-- Binds spells using `Bind` and tracks spell identifiers.
-- Interfaces with Aether for shared configuration and spell registry updates.
-- Serves the Conduit-admitted transaction-backed SpellIndex mutation flows
-  for active-member switch, move-in, and move-out operations (entry plus
-  apply seam; admission belongs to the Conduit).
-- Runs SpellCompiler phases and validation before Conduit creation.
-- Conjures a single Conduit per Spellbook instance.
-- Provides a `SpellBinder` fluent adapter for binding.
 
 ### Component: Binding Pipeline (Bind, Spell, SpellIndex)
 Purpose:
