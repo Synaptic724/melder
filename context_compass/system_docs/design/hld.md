@@ -358,6 +358,8 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     Its melds can also freeze for good, as in #392 (#410). The docs promise that it stays one object.
 15. Binding an object that exists already can take a time that doubles with each shared reference (#409). And when
     its data is nested too deep, from about 150 objects on, the data doesn't count for its id (#411).
+16. An object that was bound isn't known any more once its data has changed, and can then become several spells
+    (#409). D6 says that it registers once.
 
 ## 6. Delivery and operation
 

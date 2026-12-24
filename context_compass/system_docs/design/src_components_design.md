@@ -78,8 +78,10 @@ Only what #409, #410 and #411 rest on is worked out here. The rest of this entry
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D6, D7 and D10. The runs stand on #409 and #410.
-- **Still open:** the data of a living object changes after its bind. Is it still the same object for
-  `check_if_bound`, `ensure_bound` and a second bind? melder_0 has been asked on #409.
+- **Still open,** for the owner (#409): the data of a living object changes after its bind. Today, Melder then
+  doesn't know the object any more. `check_if_bound` says no, `ensure_bound` raises, and under another name the same
+  object becomes a second spell. *Proposed:* whoever asks with an object is asked first whether this very object is
+  bound, and only then by its data. Its id stays the one from its bind.
 
 ### Component: ConduitWard
 

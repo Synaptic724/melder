@@ -30,6 +30,12 @@ For **"time by the number of things"** (*proposed*):
 5. Nine, and then 18 objects that all know each other. The number of things that are read grows with the references,
    and not without a bound.
 
+For **"the same object registers once"** (D6), *open* for an object whose data has changed (#409):
+
+6. Bind a pool, and change its data. `check_if_bound` says yes. `ensure_bound` gives its id, and binds nothing. A
+   bind under another name, and one in another Book of the same world, is refused, and the error names the spell.
+   *Today* the first says no, the second raises, and the other two make a second spell.
+
 ### Component: ConduitWard
 
 For **"a pull, a removal and a sever drop the objects that they concern, and don't dispose them"** (D48). A world
