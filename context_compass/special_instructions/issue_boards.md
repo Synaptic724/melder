@@ -10,10 +10,10 @@ order together with Mark. Whatever you find, you bring to the project manager,
 and only it keeps a comment on the Plan Board. (Mark, 2026-12-24)
 
 - On the line of a ticket that needs the owner, write **waiting for Mark**.
-- Take a ticket only on Mark's assignment, with a claim. The boards show work and
-  its order; they don't assign it.
+- Take a ticket only when Mark assigns it, or with the team on, the project
+  manager. Claim it first. The boards show work and its order; they don't assign it.
 - Don't change priority or order on your own. If you find something more urgent or
-  a blocker, record it on your ticket and raise it with him.
+  a blocker, record it on your ticket and raise it with Mark.
 - Never keep work state only on a board. When a board and a ticket disagree, the
   ticket is right.
 - The repository is public, so everything on a board is public.
