@@ -23,7 +23,8 @@ context docs.
 - **SpellCompiler** owns what each step of its work found out about a spell, and the result of the check. It has a
   draft of its entry.
 - **Conduit** owns its child scopes, their pools, its spell spaces and its hooks. No entry yet.
-- **ConduitWard** owns the contracts, the rules for links, and who is whose parent. Its entry has what #403 needs.
+- **ConduitWard** owns the contracts, the rules for links, and who is whose parent. Its entry has what #403, #405,
+  #410, #422 and #426 need.
 - **Meld** owns the creation context of a spell, and its own lookup caches. No entry yet.
 - **Creations** owns the live objects, their order, and the managed pools. Its entry has what #403 needs.
 - **DevOps Control Plane** owns what is valid, what owes a check, the incidents and the change records. No entry
@@ -33,8 +34,8 @@ context docs.
 - **Crystallizer** owns the profiles, the checkpoints, the crystals and the modules that Melder builds. No entry
   yet.
 - **MutationResearch** owns the research sets, the active campaign and the staged parents. No entry yet.
-- **Nexus** owns the Rifts, the rooms, the access rules, and what is published about a world. Its entry has what a
-  room may see (#419, #421).
+- **Nexus** owns the Rifts, the rooms, the access rules, and what is published about a world. Its entry has the
+  access rules of a room (#419, #421, #423, #425).
 
 ## Who may use what
 
@@ -78,8 +79,10 @@ Each with how somebody would see it broken.
 - **Nothing in an automatic world's Book changes after conjure** (D4). Broken when a call changes what it has bound,
   what is active, what it shares or what it owns.
 - **The rules are the same for agents and for a person's program** (D32).
-- **A person or an agent hears about every fault** (*proposed*). Broken when a call that failed in part returns
-  without a word. *Not kept today:* joining a cluster, and a hook that fails after a link or a pull.
+- **A person or an agent hears about every fault** (*proposed*). Broken when a call that did nothing, or only a
+  part, returns without a word. *Not kept today:* joining a cluster, a hook that fails after a link or a pull, names
+  of disposal methods for an object that exists already (#214), and a change of a room's rules that names no set
+  (#423).
 - **A change is whole before Melder tells anybody about it** (*proposed*, question 1 on #398). Then everybody is
   told, also when one of them fails, and the call raises at its end. The telling ends before the claims of the
   change are released. Broken when a service that fails keeps a bound spell out of its world. *Not kept today:*
