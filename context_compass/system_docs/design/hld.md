@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Draft 4, 2026-12-24. Nobody has agreed to it yet.** It is worked back from what is there: the README, the docs,
+**Draft 5, 2026-12-24. Nobody has agreed to it yet.** It is worked back from what is there: the README, the docs,
 the published design in `architecture_and_design/`, the release notes, and the owner's dated decisions on the
 tickets. It describes Melder at source 0.2.8346.
 
@@ -69,10 +69,11 @@ along, which Melder itself doesn't use. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 4. Not agreed |
+| Status | Draft 5. Not agreed |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
+| Design docs | `src_architecture_design.md` and `src_components_design.md`, begun |
 | Earlier design | `architecture_and_design/`, last checked against 0.1.2 on 2026-08-29. It stays the public one |
 
 **Decision requested:** none yet. The questions come first, one at a time.
@@ -218,6 +219,7 @@ melder_design_eng's answer on #398.
 - Nexus creates a world through a Spellbook, and hands out a conduit (D44).
 - A borrower follows the lender's index (D33).
 - *Proposed:* only one part writes a piece of data, and the others go through its methods.
+- *Proposed:* a change is whole before Melder tells anybody about it ("After an error", section 5).
 - *Open:* which service may call which, and through which gate (#321).
 
 ### Where the borders leak
@@ -295,8 +297,13 @@ world (melder_0's answer on #398):
   or of a whole index, an index move, joining a cluster, and `cleanup_spell`.
 
 Most of these raise. Two faults are silent: joining a cluster says nothing when a share is missing, and a hook that
-fails after a link or a pull is dropped. *Proposed:* no fault is silent, and the error says which of the three it
-was.
+fails after a link or a pull is dropped.
+
+*Proposed,* as one rule for every structural change: a change is whole before Melder tells anybody about it. Then
+everybody is told, also when one of them fails. That ends before the claims of the change are released, so that two
+changes can't be told in the wrong order. The call raises at its end, and the error says that the change stands, and
+who failed. The end of a scope works like that already (*published*). *Open:* what holds when a step of the change
+itself fails, such as the one that puts a new spell into its world.
 
 **Taking a change back.** Each structural change is one call, and most have a call that takes them back: a notch by
 a notch, a link by its end, a transfer by a transfer. There is no general undo. A spell that was cleaned up has to
@@ -316,7 +323,8 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
 - Whether a spell may run: DevOps Control Plane.
 - The live objects: Creations, until their scope ends.
 - What is broken, and who changed what: DevOps Control Plane. It is gone with the world.
-- The history of versions: MutationResearch, while it is active.
+- The history of versions: MutationResearch, while it is active, and only for what was bound once the world was
+  dynamic. A number in its journal is no identity, because it can be given again after a load (#400).
 - The recorded structure: Crystallizer. It is in memory until somebody flushes a checkpoint.
 
 **What doesn't match yet.** These are known, and none of them gets repaired without the owner's word:
@@ -335,8 +343,9 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
    error. Three public methods of `SpellIndex` change the index and nothing else, so two records contradict each
    other. `disable_meld()` does nothing in an automatic world, and doesn't say so (melder_0's answer on #398).
 8. The Crystallizer doesn't follow a new link policy, so a checkpoint made afterward doesn't have it.
-9. A parent that is staged for the next version, and that nobody has declared, stops every later bind of something
-   new in the process, until somebody clears it (#400).
+9. A bind and a notch tell the others while they are still in the middle. When one of them fails, the rest is
+   skipped. A wrong parent that somebody has staged in MutationResearch then stops every bind of something new in
+   the process. And when the research record of a notch fails, lender and borrower can't meld any more (#402).
 10. `unrestricted_module_mutations`, a setting of MutationResearch, is required, and nothing reads it.
 11. When a conduit ends, an object whose class takes something through a `SpellContract` isn't disposed, and no
     error says so (#403). D11 and the README promise that it is.
@@ -384,7 +393,8 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 **Next:**
 
 1. The owner answers the open questions, one at a time, and says which of the recovered lines were meant.
-2. Then come the design docs: the two about the whole system, and entries for the parts that the first pieces touch.
+2. The design docs are begun: the overview of the parts, and the entry for SpellCompiler with the table of a
+   constructor's parameters. Next come the entries that #402 and #403 wait for.
 
 **Revision history:**
 
@@ -394,3 +404,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 - 2026-12-24, draft 4, melder_architect: 16 more decisions, from the old notes (#401) and a second search, among
   them who Melder is built for. All of them stand in `decisions/INDEX.md` now. New: what everybody in one process
   shares.
+- 2026-12-24, draft 5, melder_architect: the design docs are begun. One rule for telling the others about a change
+  is proposed, after melder_0's answers A and B.
