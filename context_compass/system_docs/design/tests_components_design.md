@@ -3,8 +3,10 @@
 
 # tests_components_design.md: the checks for each part
 
-**Draft, 2026-12-24.** Each promise of a part, with the case that shows whether it's kept, and what has to come out.
-The promises stand in `src_components_design.md`. Which test does it is the developer's choice.
+The checks of a part are signed off together with its entry in `src_components_design.md`. None is yet.
+
+Each promise of a part, with the case that shows whether it's kept, and what has to come out. The promises stand in
+`src_components_design.md`. Which test does it is the developer's choice.
 
 ## C3 Components Catalog
 

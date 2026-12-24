@@ -3,9 +3,10 @@
 
 # Melder: high-level design
 
-**Draft 7, 2026-12-24. Nobody has agreed to it yet.** It is worked back from what is there: the README, the docs,
-the published design in `architecture_and_design/`, the release notes, and the owner's dated decisions on the
-tickets. It describes Melder at source 0.2.8346.
+**Signed off:** Not yet. This is a draft. It's draft 7, of 2026-12-24.
+
+It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
+release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
 
 How to read it:
 
@@ -69,7 +70,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 7. Not agreed |
+| Status | Draft 7. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |

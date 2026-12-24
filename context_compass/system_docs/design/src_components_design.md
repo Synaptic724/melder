@@ -3,14 +3,16 @@
 
 # src_components_design.md: one entry for each part
 
-**Draft, 2026-12-24. The owner hasn't agreed to it yet.** A line with a D-number is one of the owner's decisions
-(`decisions/INDEX.md`). *Proposed* is the architect's. *Recovered* means that the code does it today, and nobody has
-said yet that it was meant.
+Each entry says in its first line whether the owner has signed it off. A yes to the HLD signs off no entry.
+
+A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *Proposed* is the architect's.
+*Recovered* means that the code does it today, and nobody has said yet that it was meant.
 
 ## C3 Components Catalog
 
 ### Component: SpellCompiler
 
+- **Signed off:** Not yet. This is a draft.
 - **Job:** Works out what a spell needs, checks the graph, and prepares how an object is built. It never builds one,
   and it doesn't decide who may meld.
 - **Promises:**
@@ -56,6 +58,7 @@ said yet that it was meant.
 
 Only what #409, #410 and #411 rest on is worked out here. The rest of this entry comes with its next piece.
 
+- **Signed off:** Not yet. This is a draft.
 - **Job:** Makes a spell out of a class, a function or an object that exists already. It decides the spell's
   identity and address, and holds which version of an index is active.
 - **Promises:**
@@ -92,6 +95,7 @@ Only what #409, #410 and #411 rest on is worked out here. The rest of this entry
 
 Only what #403, #405, #410 and #422 rest on is worked out here. The rest of this entry comes with its next piece.
 
+- **Signed off:** Not yet. This is a draft.
 - **Job:** Says which conduit may borrow which spell, and carries the links and the contracts. It ends no object.
 - **Promises:**
   - Sharing is a pull: the borrower asks, and names the owner (*published*).
@@ -160,6 +164,7 @@ Only what #403, #405, #410 and #422 rest on is worked out here. The rest of this
 
 Only what #403 rests on is worked out here. The rest of this entry comes with its next piece.
 
+- **Signed off:** Not yet. This is a draft.
 - **Job:** Keeps the live objects of a scope, one store for each lifetime, and ends them. It doesn't decide whether
   an object gets built.
 - **Promises:**
@@ -190,6 +195,7 @@ Only what #403 rests on is worked out here. The rest of this entry comes with it
 Only the access rules are worked out here, for #419, #421, #423 and #425. The rest of this entry comes with the talk
 about rooms, question 6 on #398.
 
+- **Signed off:** Not yet. This is a draft.
 - **Job:** Gives agents and tools a room on a live world. A room is a container of policies and features. Through
   them, the user decides how tools work with it, and Melder makes that easy (D51). It's no protection against code
   that means harm (*published*).

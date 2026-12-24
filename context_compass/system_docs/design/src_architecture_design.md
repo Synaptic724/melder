@@ -3,10 +3,11 @@
 
 # src_architecture_design.md: the whole system
 
-**Draft, 2026-12-24. The owner hasn't agreed to it yet.** It comes from the HLD (`hld.md`) and the owner's decisions
-(`decisions/INDEX.md`). A line with a D-number is a decision. *Proposed* is the architect's. Everything else was
-worked back from what exists, and nobody has said yet that it was meant. The names of the parts are those of the
-context docs.
+**Signed off:** Not yet. This is a draft.
+
+It comes from the HLD (`hld.md`) and the owner's decisions (`decisions/INDEX.md`). A line with a D-number is a
+decision. *Proposed* is the architect's. Everything else was worked back from what exists, and nobody has said yet
+that it was meant. The names of the parts are those of the context docs.
 
 ## Main parts
 
