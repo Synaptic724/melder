@@ -101,8 +101,11 @@ Only what #403 rests on is worked out here. The rest of this entry comes with it
     something through another link (#405).
   - When a conduit ends, letting go of its links takes nothing out of its store before it has been disposed (D11).
     *Not kept today:* #403.
-  - In a transfer, the owner changes last, once the objects have moved. Until then, the old owner refuses to meld
-    the spell, and the new one doesn't have it yet (*proposed*, #410).
+  - A transfer goes under the spell's own lock, and the objects can be found at both owners until the spell belongs
+    to the new one. Whoever builds a `unique` looks up its owner once more when it has that lock (*proposed*, #410).
+    The second half is in the meld path (D18), so it's the owner's.
+  - A transfer takes the spell's lock before those of the conduits. Otherwise it and a constructor that creates a
+    child conduit can wait for each other forever (*proposed*, #410).
 - **Used by, and uses:** Used by Conduit. Uses Spellbook, DevOps Control Plane and AethericFrame. It may take an
   object out of Creations only for the first line above.
 - **How we'll know:** `tests_components_design.md`

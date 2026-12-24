@@ -51,6 +51,9 @@ For **"a transfer takes the stored objects along"** (D16):
 4. Two roots, and a `unique` that is built already. Hand the spell back and forth, while several threads meld it at
    both roots. There is one object in the end, and it's closed once. No meld fails with an internal error, and a
    refused one says that the spell is being transferred. *Today* a second object can appear, and nobody closes it.
+   Melds of the spell can also freeze for good.
+5. As in 4, and the constructor of the `unique` creates a child conduit. Both the transfer and the meld come to an
+   end. *Today* they can wait for each other forever.
 
 ### Component: Creations
 
