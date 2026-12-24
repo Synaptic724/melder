@@ -15,8 +15,9 @@ already.
 
 ## What Melder fills in
 
-- **A class:** the spell of that class that was bound without a spellframe and without a name (*published*, D8).
-  *Not kept today:* the name of the class decides alone, so another class of that name is taken for it (#408).
+- **A class:** the spell of that class, or of another version of it, that was bound without a spellframe and without
+  a name (*published*, D8, D53). *Not kept today:* the name of the class decides alone, so another class of that
+  name is taken for it (#408).
   - Nothing is bound: conjure goes through, and the meld raises UnresolvedInputError. It names the parameter and the
     ways out (*published*).
   - It's bound only under a frame or a name: conjure refuses, and says where (D8).
@@ -83,10 +84,11 @@ and stands in another module.
 
 ## What counts as "that class" (#408)
 
-Not agreed. The owner has been asked on #408.
+The owner decided it on 2026-12-24 (D53): a class annotation takes the class that it names, or another version of
+the same index. When only a different class of that name is bound, an error says so. *Not built yet.*
 
-*Proposed:* the address finds the index, and the index answers only for its own. So a class annotation takes the
-class that it names, or another version of the same index. A Protocol goes the same way.
+How that is kept is *proposed*: the address finds the index, and the index answers only for its own. A Protocol goes
+the same way.
 
 - **Why not the name alone:** two classes called `Pool` have nothing to do with each other. Today, one arrives in
   place of the other, and nothing raises. Capital letters don't count either.

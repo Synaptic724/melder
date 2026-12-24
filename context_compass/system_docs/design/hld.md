@@ -368,7 +368,7 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
 12. A managed spell that takes something through a `SpellContract` loses its pool after a pull or the end of a link,
     and can't be melded any more (#404).
 13. A class annotation is matched by the class's name alone. So an object of another class can arrive, and nothing
-    raises (#408). The README promises "only the spell of that class".
+    raises (#408). By D53, it has to raise. The README promises "only the spell of that class".
 14. When a `unique` is transferred while somebody melds it, a second object can appear, and nobody ever closes it.
     Its melds can also freeze for good, as in #392 (#410). The docs promise that it stays one object.
 15. Binding an object that exists already can take a time that doubles with each shared reference (#409). And when
@@ -442,4 +442,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   is proposed, after melder_0's answers A and B.
 - 2026-12-24, draft 6, melder_architect: the owner decided that Melder requires no other package (D49).
 - 2026-12-24, draft 7, melder_architect: corrected after the first comparison with the code (#398): ten places that
-  write another part's data, and one circle of uses. New are the decisions about rooms, D50 to D52.
+  write another part's data, and one circle of uses. New are the decisions about rooms, D50 to D52, and about class
+  annotations, D53.

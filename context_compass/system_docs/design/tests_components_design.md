@@ -10,7 +10,7 @@ The promises stand in `src_components_design.md`. Which test does it is the deve
 
 ### Component: SpellCompiler
 
-The seven cases for #390 stand in `constructor_parameters.md`, at the end.
+The seven cases for #390 and the ten for #408 (D53) stand in `constructor_parameters.md`.
 
 ### Component: Binding Pipeline
 

@@ -15,6 +15,8 @@ said yet that it was meant.
   and it doesn't decide who may meld.
 - **Promises:**
   - A constructor gets what its annotations ask for, as `constructor_parameters.md` says (*recovered*).
+  - A class annotation gets the class that it names, or another version of the same index. When only a different
+    class of that name is bound, the meld raises, and says so (D53). *Not built yet:* #408.
   - An annotation means what it means where the constructor is written: in its class, and in that class's module.
     That holds for an inherited constructor and for `__new__`, too (*proposed*). *Not built yet:* #390.
   - What is unclear is refused, and the report names every candidate and the way out (D8, D9).
@@ -41,11 +43,9 @@ said yet that it was meant.
   - It writes the finished plan into the creation context, which belongs to Meld.
 - **Made with:** Plain. No pattern is fixed.
 - **Details:** `constructor_parameters.md`
-- **Why:** `decisions/INDEX.md`, D5, D8, D9, D13, D17, D18, D36 and D47. The facts stand on #398, in melder_0's
+- **Why:** `decisions/INDEX.md`, D5, D8, D9, D13, D17, D18, D36, D47 and D53. The facts stand on #398, in melder_0's
   answer A.
 - **Still open,** all for the owner, and as today until then:
-  - What counts as "that class"? *Proposed:* the class itself, or another version of the same index
-    (`constructor_parameters.md`, #408).
   - A class with both `__new__` and `__init__`: only `__new__` counts. Was that meant?
   - A shape that Melder doesn't read, such as `Sequence[Handler]` or two types in a union: nobody is told, and the
     meld fails with Python's own error. Should conjure say it?

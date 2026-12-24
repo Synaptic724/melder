@@ -105,6 +105,14 @@ asks for the class, and names the place where it is bound. Turned down: a second
 Several candidates for one place are an error. A dependency without a provider waits as an input, at conjure and at
 a late bind.
 
+### D53. A class annotation gets that class, or a version of it
+
+2026-12-24, #408. For SpellCompiler, Meld.
+
+When only a different class of the same name is bound, Melder raises an error, as it does for a class that isn't
+bound. Another version from the same index still counts, so a notch goes on working. Turned down: the name alone.
+*Not built yet.*
+
 ### D10. Every version of an index is bound the way its first one was
 
 2026-10-25, story `notch_moves_signature_by_incoming_key_only`. For Binding Pipeline.
