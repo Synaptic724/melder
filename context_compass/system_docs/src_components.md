@@ -3412,9 +3412,9 @@ Failure Modes:
   the spell into the Book's maps, and before the frame hears of it. When the record raises, the bind raises, but the
   spell stays: it melds by its name, while the frame's index registration, the Nexus record and the post hooks don't
   run, and the change record says "aborted". `bind_inactive` raises after its version has joined the index, and a notch
-  to a version without a record raises although the notch stands. A `cleanup_spell` and a new bind make the
-  half-bound spell whole. Two ways lead there, and each stops every later bind of something new, in every Book and on
-  every thread:
+  to a version without a record raises: the lender's switch stands, the borrowers are moved back, and their melds fail
+  until a notch back and forth. A `cleanup_spell` and a new bind make the half-bound spell whole. Two ways lead there,
+  and each stops every later bind of something new, in every Book and on every thread:
   1. Staged parents of which one isn't declared, or is a composition: `stage_ancestry` and
      `synthesize_candidate(stage_ancestry=True)` don't check it (ValueError, "Parent identity ..."). A parent bound
      before `activate()` is such a case. The parents stay staged until `clear_staged_ancestry()`, or until the parent
@@ -5026,6 +5026,7 @@ moved to it. With `validate` True the Book checks the version every time, fresh;
 the call never raises for a broken version, whose first meld - or `validate_resolution()` - checks it. An error the
 Book raises - a failed fan-out, a check that could not run, the seam's refusals - takes the `except` as before:
 `_undo_borrower_fan_out` when the fan-out had started, `end_transaction(success=False)`, and the error propagates.
+The research record's error takes the same path after the Book has kept the switch (OPEN FINDING, GitHub #402).
 Otherwise the transaction ends committed (`end_transaction(success=True)`), then `check_error` is raised when there
 is one, so the caller meets the error with the notch standing; the call returns the Spell it resolved, as `spell` or
 `spell_id` named it (the Book's result until 0.2.8333). The docstring's contract, Args and Raises say a broken
@@ -9781,8 +9782,8 @@ Behavior:
   phases 1-4 for an incoming version never compiled (`_check_notched_version`) and, when they fail, runs the
   seam back toward the outgoing version and restores what the check and the seam changed
   (`_revert_refused_notch`) before it raises; the research journal entry moved from `_apply_notch` to
-  `_notch_spell`, written only once the notch stands. A notch either stands or leaves the index as it was
-  (`src_architecture`, Operational Invariants). SUPERSEDED at 0.2.8334 (C15 of GitHub #209): a check that finds
+  `_notch_spell`, written only once the notch stands. A notch either stands or leaves the index as it was, except when
+  that record raises (GitHub #402) (`src_architecture`, Operational Invariants). SUPERSEDED at 0.2.8334 (C15 of GitHub #209): a check that finds
   the version broken keeps the switch - the version stays active and broken, the borrowers follow it, the
   promotion is journaled and `_notch_spell` returns the report (`_notch_broken_line` first), which
   `Conduit.notch_spell` raises after the commit; the reversal runs only when the window aborts, the borrower
@@ -12527,7 +12528,9 @@ are new; steps 3-7 were 1-5.)
    raise in steps 4-5 instead runs, when the fan-out had started,
    `Conduit._undo_borrower_fan_out(spell_index, outgoing_id, spell.spell_id)` after the
    revert (its own failure is a RuntimeError naming the index, a Melder bug), then
-   `end_transaction(success=False)` (`on_end` reopens the gates), and the raise propagates.
+   `end_transaction(success=False)` (`on_end` reopens the gates), and the raise propagates. A raise from the research
+   record in step 4 is the exception: the revert doesn't run for it, so the lender stays on the new version while the
+   borrowers are moved back (OPEN FINDING, GitHub #402; src_architecture, Sequence: SpellIndex Mutation Entry).
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`, `Conduit._undo_borrower_fan_out`,
 `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell`, `Spellbook._notch_broken_line` and
 `Spellbook._reactivate_contracted_spell`; src/melder/aether/spellbook/spellbook.py:4502-4552 and

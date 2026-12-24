@@ -1409,6 +1409,9 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    transaction ends as failed; the fan-out's error is raised, not a report step 6 built, and the reversal resets
    the version's Phase 1-4 artifacts. A notch that stands - a broken version's too, since 0.2.8334 - is then
    journaled to the research record (`_record_research_promotion`).
+   OPEN FINDING (GitHub #402, run at 0.2.8346): when that record raises, the notch is half done. The call raises and
+   nothing reverts the lender, which stays on the new version, while the Conduit moves the borrowers back. A borrower's
+   meld then fails with an internal error, and after that the lender's do too, until a notch back and forth.
    Every change of a borrower's active copy marks that copy's SpellContract consumers (0.2.8250), so
    borrowers build the new version at their next meld; objects built from older versions stay alive, so
    agents iterating on one object keep their work while it converges.
