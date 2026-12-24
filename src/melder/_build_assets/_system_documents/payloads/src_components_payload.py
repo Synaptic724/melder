@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16427
-CONTENT_SHA256 = 'f883bbc266fba838c909ca82701573d298556677f7cb56b687289266de2b0db4'
+LINE_COUNT = 16232
+CONTENT_SHA256 = '9c30608e5c78a55b6dd470646c145a5fb73d28af170abdf0782f0d2feba1a962'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -24,7 +24,10 @@ TEXT = """# Src Components (C3/C2/C1)
 - Status: in_progress
 - Owner:
 - Created: 2026-01-17
-- Updated: 2026-12-24T11:14:08Z
+- Updated: 2026-12-24T13:50:23Z
+- History: git keeps it, not this document. Commit d404fbac4 holds the hand-over notes that were taken out on
+  2026-12-24 (GitHub #401), c8034ebbc the document before the trim of 2026-12-11, and 9f240166f before the trim of
+  2026-10-24. The release notes in `release_docs/` say what each release changed.
 
 ## Scope
 This document defines C3 components, C2 subcomponents, and C1 code references
@@ -12831,7 +12834,7 @@ core set are catalogued under `### Full Package Inventory (exhaustive, retained)
 
 Ranges are MEASURED, never estimated: `start_line`/`end_line` are the file's own extent and `loc` its line count,
 read from disk at `verified_at`. A directory is never an entry; it is expanded into its modules. `note` is a short
-description of the file; what changed in a file is recorded in the Context / Handoff Summary, not in its note.
+description of the file; what changed in a file is recorded in git and the release notes, not in its note.
 
 - path: `src/melder/utilities/ai_native_support_tools/system_document_view.py`
   start_line: 1
@@ -16246,202 +16249,4 @@ Companion documents:
   which uses this same section contract.
 - the documentation tooling's open patch lanes (they do not ship with this document) -
   component and code-description patches are inputs to this document while a lane is open.
-
-## Context / Handoff Summary
-This document maps Melder's components as of 0.2.8346. Its change log - 59 dated entries, 2026-10-10 to 2026-12-09,
-each recording what one landing changed here - was removed on 2026-12-11 (GitHub #370) with the fixed items of
-Unknowns; no component contract changed. Git keeps them: commit c8034ebbc holds this document before that trim, and
-commit 9f240166f before the trim of 2026-10-24 (982698ecc), which had removed the entries for 0.2.8227 and earlier;
-the release notes under `release_docs/` record each release's changes.
-
-0.2.8334 (C15 of GitHub #209, 2026-12-14) changed three contracts: Spellbook Core's notch entry keeps a notch whose
-version fails its structural check, checks the version every time it is asked to (`validate` True, the default) and
-returns the report (`_notch_broken_line` first); Conduit Runtime's `notch_spell` takes a keyword-only
-`validate: bool = True` and raises that report after the commit; and the DevOps Control Plane's commit validator
-compiles nothing for a notch. The citations into the four files it changed were remapped to 0.2.8334's tree; the
-notch entry's, the index moves' entries' and their seams' citations, which pointed about ten lines into a docstring,
-and the `is_root_dirty` citation, which pointed into another method, were corrected to the method lines.
-
-0.2.8335 (GitHub #372, 2026-12-15; incidents and change records) changed these contracts: the DevOps Control Plane's
-RiskManager keeps each conduit's open reasons - structural, spell-level and root-level resolution on separate keys,
-and late-bind windows by request id - writes each Book's flag from them under its own lock, and announces a lineage
-settled in a Book or gone; SpellSystemStates reports every verdict retirement and answers `dependents_of` and
-`owner_spellbook_id`; the verdict publishers and Phase 6's recorder propagate their errors; the IncidentManager keeps
-and resolves the incidents of a dynamic frame and the ChangeControlManager the frame's change records, which the
-TransactionMediator writes at every root end. Spellbook Core holds one `BindWindow` per bind window (C16 of GitHub
-#209), stores the flag the RiskManager computes, routes an untyped bind end to the window's end and records the late
-bind's and the notch's incidents; the Meld Resolution Runtime's gate records P3-P5 and runs the full target pass for
-`validate_pending`; Conduit Runtime adds `list_incidents` and `validate_pending`, records `validate_resolution()`'s
-broken spells, passes the notch's change id and writes `cleanup_spell`'s change record. The citations into the
-sixteen source files it changed were remapped to 0.2.8335's tree; the three new modules joined Key Files, the C1 map
-and the package inventory.
-
-0.2.8336 (C13 and C14 of GitHub #209, 2026-12-16) changed two contracts: the Aether Singleton's `_create_frame` seals
-the spell-id regime on the process's first frame, as `_ensure_frame_locked` does, so the sealed-regime guarantee
-holds for a first frame Nexus creates; and Spellbook Core's `_reactivate_contracted_spell` announces a reactivated
-copy's frame key, and a framed copy's type key, to the Book's collection-dependent watchers before its rule-2 mark,
-as `_add_contracted_spell` does for a new copy. The citations into the two source files it changed were remapped to
-0.2.8336's tree; two that pointed at the wrong line - `_phase_run_lock`'s creation and the configuration-mismatch
-branch of `_initialize_configuration` - were corrected.
-
-0.2.8337 (C4 and C7 of GitHub #209, 2026-12-16) changed one contract and one docstring: the DevOps Control Plane's
-SpellSystemStates no longer keeps the dirty-index set every mark also wrote, nor its drain `consume_dirty_indexes()`
-- nothing in src read either; each mark still gates the lineage's own state and the broad marks return what they
-marked (Subcomponent: SpellSystemStates Registry) - and Spellbook's `_run_post_conjure_structural_phases` says its
-callers hold no Spellbook lock. The citations into the two source files it changed were remapped to 0.2.8337's
-tree.
-
-0.2.8338 (GitHub #380, 2026-12-17; patch devops_room_commands_2026_12_17) moved the agent's side of incidents into
-the Nexus rooms and changed four contracts. The RiftSpace Workstation And Command Surface's base `CommandSystem`
-gains `devops_list_incidents` and `devops_validate_pending`, two name groups, `attach_devops_system` and
-`_require_devops_system`; the capability room lists the read and the codegen room both, right before the help
-commands, the static room neither, and `devops_validate_pending` runs its checks with the command lock released. The
-new Subcomponent: Rift DevOps System - `RiftDevOpsSystem`, one per capability and codegen room, built and attached
-after the base room initialization and cleaned before the base teardown (Component: AR Runtime Surface (Nexus, Rift,
-RiftSpace)) - holds the commands' argument checks and calls the conduit. Conduit Runtime's `list_incidents` and
-`validate_pending` (0.2.8335, never released) became the private `_list_incidents(status)` and
-`_validate_pending(spell_ids)`, their argument checks moved to the DevOps system; the batch error's preface, the
-meld gate's incident line (Meld Resolution Runtime) and the notch's and late bind's owed-check summaries (Spellbook
-Core) name the room commands. The flow "Conduit.validate_pending -> Meld Full Checks -> Incidents Settled" is now
-"Flow: devops_validate_pending -> RiftDevOpsSystem -> Meld Full Checks -> Incidents Settled". The citations into the
-twelve source files it changed were remapped to 0.2.8338's tree; the new module joined Key Files, the C1 map, the
-package inventory (whose nexus header now counts its listed entries) and Information Sources.
-
-0.2.8339 (GitHub #380, 2026-12-17; the owner's decision of 2026-12-17) gave the capability room
-`devops_validate_pending` too, because notches happen there through the live conduits it hands out, and changed two
-contracts. The RiftSpace Workstation And Command Surface's capability list composes `_DEVOPS_COMMAND_METHOD_NAMES`,
-as the codegen list does, so both rooms list both commands right before the help commands, and the base
-`CommandSystem` drops `_DEVOPS_READ_COMMAND_METHOD_NAMES`; Spellbook Core's notch and late-bind owed-check summaries
-end "... which its next direct meld or devops_validate_pending in a Nexus capability or codegen room runs." The rest
-of the change is docstrings and comments. The entries that said the capability room serves the read alone, or that
-named a codegen room's `devops_validate_pending`, now say both rooms and keep what 0.2.8338 did: Spellbook Core's
-summaries, the AR Runtime Surface's room-mode matrix and split and its command-system line, the RiftSpace
-Workstation And Command Surface's DevOps responsibility and command-list state, Subcomponent: RiftSpace Command
-System, Subcomponent: Rift DevOps System, the Meld Resolution Runtime's and the SpellCompiler pipeline's full-check
-lines, Subcomponent: Meld Runtime Gating, the flows "Meld-Time Validation Gate" and "devops_validate_pending ->
-RiftDevOpsSystem -> Meld Full Checks -> Incidents Settled". The citations into the six source files it changed were
-remapped to 0.2.8339's tree, and the C1 map remeasures them.
-
-0.2.8340 (C17 of GitHub #209, 2026-12-19; patch plane_load_claims_2026_12_17; the owner's decisions of 2026-12-19)
-changed four contracts. The Aether Singleton's two frame doors meet the Aetheric Mediator plane for a birth only:
-`_ensure_frame` returns a live frame with no claim, `_create_frame` refuses a live name at once and then takes
-FRAME_CREATE as `_ensure_frame` does for a birth, both re-check the name after admission (`_existing_frame_locked`,
-`_create_frame_locked`), and `_frame_creation_is_already_admitted` also covers a thread the active load admits
-through the LoadGate's new read-only `admits_calling_thread()`. The Crystallizer Root's `CrystalLoaderSystem` owns a
-plane `Identity` and holds CHECKPOINT_LOAD or FORMATION_LOAD around each load's LoadGate span, and its restore engine
-reports a recorded frame posture it cannot apply (`live_frame_posture_kept_recorded_posture_skipped`). The Aetheric
-Mediator Plane has three live families (its title and status say so) and its `Identity` contract states one actor
-on one thread. Recorded, not fixed: frame births share Aether's one identity, so concurrent births share their
-claims (the Aether Singleton's Failure Modes and the plane's Known Gaps). Two new call flows - Aether Frame Birth and
-Crystallizer Load Span - merge the patch's code descriptions; `load_gate.py` joins the Aether Singleton's Key Files
-and the C1 map; the citations into the seven source files it changed were remapped to 0.2.8340's tree, and the C1
-map remeasures them (`mediator.py` 1223 lines, `identity.py` 347). Subcomponent: Aether Frame Registry, the package
-inventory's plane header and the promoted V3 LoadGate detail say the same, keeping what was true before, and
-Information Sources lists `load_gate.py` and the two new test modules.
-
-0.2.8341 (GitHub #382, a story under #209, 2026-12-19; patch aetheric_mediator_nested_transactions_2026_12_19; the
-owner's direction of 2026-12-19 to model it on the frame-level DevOps mediator, each responsibility in its own class)
-changed three contracts. The Aetheric Mediator Plane nests transactions: `Mediator.begin(..., existing_request_id=)`
-joins the open session that request names on the calling thread, whatever the caller's identity, or else the
-caller identity's own session as before; the new `NestedTransactionJoiner` - owned by `Mediator`, cleaned first,
-borrowing its strategy registry, orchestrator and claim table - claims the joined call's plan into the session's
-identity through the new `AdmissionOrchestrator.extend` and `ClaimTable.try_extend`, all or nothing and never
-waiting, refusing another holder's claim and an upgrade at once and putting the session's depth back on a refusal
-or when the extension itself raises (until 0.2.8341 a join claimed nothing); and `Mediator.get_active_session()`
-replaces `has_any_active_session`. The Aether Singleton's frame doors nest a birth on
-a thread inside a plane session - a crystallizer load's own thread - under that session, where at 0.2.8340 they
-skipped the plane there, and clean the birth's identity on every path, a refused `begin` included (it was not since
-2026-08-03). The Crystallizer Root's nested load now claims its plan into the outer session, so one needing an upgrade
-is refused by the plane before the LoadGate. The plane's component names each piece's frame-level counterpart, in
-its Responsibilities and in a new nesting section of its narrative, with the differences by design; its census is
-recounted (28 classes; it read 24, a count of 2026-08-01) and its Owned State no longer gives `Mediator` the
-information registry's `_participants`. A new call flow - Aetheric Mediator Nested Begin - joins the frame-birth and
-load-span flows, which say the same; `nested_transaction_joiner.py` joins Key Files, the C1 map, the package
-inventory and Information Sources with the two new test modules; the citations into the four source files it
-changed were remapped to 0.2.8341's tree, and the C1 map remeasures them (`aether.py` 3109 lines, `mediator.py`
-1259, `claim_table.py` 775, `admission_orchestrator.py` 377; `nested_transaction_joiner.py` 166, remeasured on
-2026-12-20 after its extension-raises depth restore). Subcomponent: Aether Frame Registry says the same, keeping
-what was true at 0.2.8340.
-
-0.2.8342 (GitHub #209, 2026-12-20; patch aether_always_present_fields_2026_12_20; the owner's direction of that day)
-changed no contract. The Aether Singleton reads the objects it builds in `__init__` directly: every `getattr`,
-`hasattr` and `None` guard on its plane, LoadGate, frame registry, Crystallizer, Nexus, utility system and logger
-went, with the two RuntimeErrors only those guards raised, and its admitted check answers True only for a cleaned
-plane. The Aetheric Mediator Plane's joiner and the Crystallizer Root's restore engine and loader changed their
-typing only. The component's admission text no longer names an absent plane or an unavailable registry, the
-citations into `aether.py`, `restore_engine.py` and `nested_transaction_joiner.py` follow 0.2.8342's lines, and the
-C1 map remeasures them (3070, 3195 and 168 lines).
-
-0.2.8343 (GitHub #209, 2026-12-20; patch side_findings_swallow_and_prune_2026_12_20; the owner's direction of that day)
-changed one failure mode: Subcomponent: SpellSystemStates Registry swallows no error - `cleanup`, `set_risk_manager`
-and `drop_conduit_resolution_state` raise a child's failing cleanup or RiskManager attach. `WeakConcurrentDict` walks
-a copy of its entries while it prunes, and `Meld._refuse_open_late_bind`'s docstring is corrected; neither changes a
-contract here. The citations into `spell_system_states.py` follow 0.2.8343's lines - three that had drifted a line
-late now name their methods exactly - and the C1 map remeasures it (2324 lines).
-
-0.2.8344 (GitHub #209, 2026-12-20; patch risk_manager_lookup_and_dead_guards_2026_12_20; the owner's go of that day)
-changed two contracts. Component: Spellbook Core reaches its frame's RiskManager directly, and a RiskManager error
-reaches the helper's caller (`_get_risk_manager` is gone; the reactivated copy's registration says so too).
-Subcomponent: SpellSystemStates Registry types its nine dict fields as the dicts its constructor builds and tests
-none for None. `WeakConcurrentDict` drops its dead `_dict` tests, its `clear()` and `batch_update()` walk a copy,
-and its collect callback releases its lock through the reference it took. The citations into `spellbook.py`,
-`conduit.py` and `spell_system_states.py` follow 0.2.8344's lines, and the C1 map remeasures them (10557, 8971
-and 2398 lines).
-
-0.2.8345 (GitHub #209, 2026-12-20; patch weak_callback_errors_and_topology_reads_2026_12_20; the owner's decisions
-of that day) changed two contracts. Subcomponent: SpellSystemStates Registry answers `adjacency_rows()` and
-`local_topologies_by_spell_id()` under its lock and owns its topology map entries, not the topologies, which it
-never cleans on replace or drop. Component: SpellCompiler and Validation Pipeline reads through them in Phase 5
-(the adjacency builder, whose snapshot now holds dependency copies) and Phase 8, whose topology rows no longer
-fall back to `None`. The weak containers, which no component here owns, report their callbacks' failures after
-their own work and fix their auto-prune removals (src_architecture, the 0.2.8345 entry). The citations into
-`spell_system_states.py` and the occurrence-graph analyzer follow 0.2.8345's lines, and the C1 map remeasures
-`spell_system_states.py` (2508 lines).
-
-0.2.8346 (GitHub #384, a story under #209, 2026-12-22; patch resolution_run_owns_its_results_2026_12_22; the owner's
-rule and go of that day) changed two contracts. Component: SpellCompiler and Validation Pipeline: what Phase 5 of a
-whole-Book run builds for the Book belongs to the new `ResolutionRunArtifacts`, owned by the run's
-`SpellCompilerSystem`, instead of staying on spells whose cleanup ended it; Phases 6 and 7 of the run read it there,
-and a spell keeps its own blueprint only (its first block, Owned State, Lifecycle, Failure Modes, and Subcomponents:
-SpellCompiler Phase Artifacts, System Validation (Phase 6) and Change-Control Revalidation Wiring, whose component-of
-evidence now names the file its filter lives in). Component: Spellbook Core's resolution scope is read from the target's
-own blueprint (Meld Resolution Runtime, Injected dependencies). Its lock section now says a spell's lock and the run
-lock meet in both orders, which the probes of that work showed (known, not fixed; src_architecture, Failure Modes). The
-citations into four source files follow 0.2.8346's lines; `spell_compiler_system.py` and
-`resolution_run_artifacts.py` joined Key Files and the C1 map, which remeasures four others, and the new module joined
-the package inventory.
-
-Still unknown: see Unknowns. The two points 0.2.8336 left open on #209 (Component: Aether Singleton (Global Runtime);
-Component: Spellbook Core (Binding and Conjure)) are settled: `_create_frame`'s missing FRAME_CREATE plane claim did
-matter during a checkpoint load and is fixed at 0.2.8340, and a collection consumer does not keep a parked borrowed
-copy in its plan (probed on 0.2.8339, no defect). Known, not fixed, and recorded in src_architecture: the LIVE !=
-FRESH watcher gaps (GitHub #210), a lent consumer's Book-local provider loss, Rift and room concurrency (GitHub #274,
-#284 and #285, which Unknowns here details), since 0.2.8340 the frame births' shared plane claims (GitHub #209
-note 7874824768), and `validate_resolution()` beside other threads on one Book (GitHub #209 note 7963861035).
-
-Open questions the removed log carried, each waiting on the owner or on a lane of its own:
-- Fix B of STORY-2026-10-25-creations_store_slots_by_binding: the teardown order of one object filed under several
-  of a spell_id's store keys (0.2.8274; Component: Creations and SpellSpace).
-- Whether `meld_existing_spell`, the one door that hands out a stored object, should reach a parked version too
-  (0.2.8269; Component: Meld Resolution Runtime).
-- Whether a codegen request naming a frame its room holds no projection for should run at all (0.2.8270; Component:
-  Codegen Internal Engine).
-- Which Windows process held a creation-cache bundle open when the owner's save was refused (0.2.8266; Component:
-  Spellbook Core (Binding and Conjure); never identified).
-
-Where to start: a component by name through the components index, then its Key Files (C1). Verify next: the open
-questions above, then Component: Aether Singleton (Global Runtime), Component: Crystallizer Root, Persistence
-Record, And Module-World Surfaces and Component: Aetheric Mediator Plane, which 0.2.8340 changed and 0.2.8341
-(story #382, nested transactions on the plane) changed again - then Component: RiftSpace
-Workstation And Command Surface and Subcomponent: Rift DevOps System, which 0.2.8338 and 0.2.8339 changed,
-Component: Aether Singleton (Global Runtime) and Component: Spellbook Core (Binding and Conjure), which 0.2.8336
-changed, Component:
-DevOps Control Plane, which 0.2.8335 changed most, and the 0.2.8335 unknowns in src_architecture (whether a real
-notch reaches the direct meld's known limit; a verdict published for an old spell id of a removed lineage). Not
-decided at 0.2.8338: whether host code outside a room gets a batch check again; and a capability room hands out live
-conduits (`get_conduit_by_id`) whose own `notch_spell` and binds stay callable although none of its commands notches
-or binds (Component: AR Runtime Surface (Nexus, Rift, RiftSpace), the room-mode split). Decided at 0.2.8339 (the
-owner, 2026-12-17): the second point - since notches happen in a capability room through those live conduits, the
-room serves `devops_validate_pending` too. Still not decided: whether host code outside a room gets a batch check
-again.
 """
