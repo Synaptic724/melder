@@ -121,6 +121,14 @@ Cleaning up a spell never disposes what it built. An object doesn't own the `man
 
 What a run builds for the whole Book belongs to that run, and ends with it.
 
+### D48. What a contract change drops isn't disposed
+
+2026-10-14, epic `slotted_lifetime_ownership_fixes`. For ConduitWard, Creations.
+
+When a pull, a removal or the end of a link makes a stored object useless, Melder lets go of it and leaves it as it
+is. Whoever works in the world cleans it up. The owner was shown the case, a consumer that is dropped undisposed,
+and said that it is meant. It says nothing about the end of a conduit: there, D11 counts.
+
 ### D43. Whoever gets a managed object gives it back
 
 2026-10-13, epic `managed_spell_quantity`. For Creations.

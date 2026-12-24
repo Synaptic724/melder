@@ -235,9 +235,8 @@ compiler and the resolution out, and both the third and the fourth place lie on 
 
 ## 4. Alternatives and decisions
 
-The owner's 47 decisions stand in `decisions/INDEX.md`, each with its day, its record, and what was turned down.
-These are the ones that shape the whole. What would open one of them again is *proposed*, because it isn't on
-record.
+The owner's decisions stand in `decisions/INDEX.md`, each with its day, its record, and what was turned down. These
+are the ones that shape the whole. What would open one of them again is *proposed*, because it isn't on record.
 
 - **Who is it built for?** Agents. A person's program lives by the same rules (D32). *Open again when* people who
   only want links keep running into rules for repair.
@@ -339,6 +338,10 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
 9. A parent that is staged for the next version, and that nobody has declared, stops every later bind of something
    new in the process, until somebody clears it (#400).
 10. `unrestricted_module_mutations`, a setting of MutationResearch, is required, and nothing reads it.
+11. When a conduit ends, an object whose class takes something through a `SpellContract` isn't disposed, and no
+    error says so (#403). D11 and the README promise that it is.
+12. A managed spell that takes something through a `SpellContract` loses its pool after a pull or the end of a link,
+    and can't be melded any more (#404).
 
 ## 6. Delivery and operation
 
