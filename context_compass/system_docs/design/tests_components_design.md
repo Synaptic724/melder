@@ -60,6 +60,9 @@ For **"a transfer takes the stored objects along"** (D16):
    Melds of the spell can also freeze for good.
 5. As in 4, and the constructor of the `unique` creates a child conduit. Both the transfer and the meld come to an
    end. *Today* they can wait for each other forever.
+6. A class at the new owner waits for the spell, and the spell arrives by a transfer. The next meld of the class
+   works, as it does after a bind. *Today* it goes on raising `UnresolvedInputError`, until `validate_resolution()`
+   has run.
 
 ### Component: Creations
 
@@ -83,3 +86,8 @@ severs anything:
 9. The borrower has two lenders, and one class for each. The first lender ends, and then the borrower. *Proposed:*
    both objects are closed at the borrower's end, once each. The class that borrows from the second lender still
    gives the same object in between. *Today* neither is closed, and the second class gives a new object.
+
+For **"disposal methods are only looked for on a class"** (*published*):
+
+10. Bind an object that exists already, name `close` at its bind, and end the root. `close` hasn't run, because the
+    program ends such an object itself. That stays so, unless #214 changes it.

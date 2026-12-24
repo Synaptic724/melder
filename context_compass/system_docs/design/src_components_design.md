@@ -66,7 +66,8 @@ Only what #409, #410 and #411 rest on is worked out here. The rest of this entry
   - The same object registers once (D6).
   - Working an id out takes time by the number of things that hang on the object, and not by the number of ways to
     reach them (*proposed*). *Not kept today:* #409.
-- **What people see:** A second bind of the same thing is refused, and the error names what is bound already.
+- **What people see:** A second bind of the same thing is refused, and the error names what is bound already. Names
+  of disposal methods that are given for an object that exists already are dropped, and nothing says so.
 - **Always holds:**
   - Every version of an index is bound the way its first one was (D10).
   - Only a parked version can be moved to another index (*recovered*). No meld builds a parked version, so a move
@@ -82,6 +83,9 @@ Only what #409, #410 and #411 rest on is worked out here. The rest of this entry
   doesn't know the object any more. `check_if_bound` says no, `ensure_bound` raises, and under another name the same
   object becomes a second spell. *Proposed:* whoever asks with an object is asked first whether this very object is
   bound, and only then by its data. Its id stays the one from its bind.
+- **Parked by the owner** on 2026-09-19 (#214): whether disposal methods count that are named at the bind of an
+  object that exists already. That had been accepted once, before the whole subject was put aside. Nothing of it is
+  built.
 
 ### Component: ConduitWard
 
@@ -108,6 +112,10 @@ Only what #403 rests on is worked out here. The rest of this entry comes with it
     The second half is in the meld path (D18), so it's the owner's.
   - A transfer takes the spell's lock before those of the conduits. Otherwise it and a constructor that creates a
     child conduit can wait for each other forever (*proposed*, #410).
+  - A transfer marks every spell that it affects, at both owners, and the next meld of each reads the mark
+    (*proposed*, D20, D35). *Not kept today:* nobody is marked at the new owner. A class that waits there for the
+    spell goes on waiting, until somebody checks the whole Book (#399). The mark that a transfer leaves on a conduit
+    isn't needed, because nothing reads it.
 - **Used by, and uses:** Used by Conduit. Uses Spellbook, DevOps Control Plane and AethericFrame. It may take an
   object out of Creations only for the first line above.
 - **How we'll know:** `tests_components_design.md`
@@ -131,6 +139,8 @@ Only what #403 rests on is worked out here. The rest of this entry comes with it
     newest object comes first (*published*, D11). What its class takes, and from whom, makes no difference. That
     goes for an idle object in a managed pool, too. *Not kept today:* #403.
   - When a disposal method fails, the others still run, and all the failures are raised together (*published*).
+  - Disposal methods are only looked for on a class. What a function returns has none, and neither has an object
+    that exists already (*published*). The program ends those itself.
   - Cleaning up a spell, or a notch, disposes no object (D11).
 - **What people see:** Nothing, when all goes well. Otherwise one ExceptionGroup with every failure, once the scope
   has ended.

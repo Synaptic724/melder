@@ -360,6 +360,10 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     its data is nested too deep, from about 150 objects on, the data doesn't count for its id (#411).
 16. An object that was bound isn't known any more once its data has changed, and can then become several spells
     (#409). D6 says that it registers once.
+17. When a spell arrives at a new owner by a transfer, a class that waits for it there isn't told. After a bind, it
+    is (#399).
+18. A bind takes names of disposal methods for an object that exists already, and drops them without a word. The
+    configuration guide says that they are only looked for on a class. The README doesn't (#214).
 
 ## 6. Delivery and operation
 
