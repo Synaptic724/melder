@@ -48,7 +48,7 @@
    "responsibilities": [
     "carry both conduit endpoints",
     "carry per-side detail and index-detail projections",
-    "evict at sever through the single _remove_contract choke point"
+    "evicted at sever by ConduitWard._remove_contract (emit_contract_removed), and by the profile when a removed Book subtree holds an endpoint conduit"
    ],
    "owns_state": [
     "_contract_id",
@@ -63,7 +63,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "99aba51429c4719cc1070e7c5e09c22e40d7edd9a83bb4c5148d52b9dc60cdbe"
+   "semantics_authored_against": "3b7ac7b7ca1726edd66f2dc77fab32cec81bc1876cc3fc96ba7803b7266a0a00"
   }
  },
  "edges_out": [

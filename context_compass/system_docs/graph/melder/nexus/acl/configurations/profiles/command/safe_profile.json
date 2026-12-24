@@ -12,11 +12,12 @@
    "lineno": 1,
    "role": "Factory module for reusable safe command ACL profile.",
    "responsibilities": [
-    "constructs one reusable ACL profile variant"
+    "SafeCommandProfileStrategy.build() returns a new FrameACLCommandProfile 'safe' (validation strategy 'safe'): enables frame, conduit and spell; members are read-only (invoke_method, write_attribute, dunder_access denied); FrameACLCommandProfile.create_default() and create_safe() return it"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.nexus.acl.configurations.profiles.command.safe_profile.SafeCommandProfileStrategy": {
    "id": "melder.nexus.acl.configurations.profiles.command.safe_profile.SafeCommandProfileStrategy",

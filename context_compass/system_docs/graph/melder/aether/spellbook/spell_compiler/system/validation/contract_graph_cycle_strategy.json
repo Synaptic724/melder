@@ -41,15 +41,15 @@
    },
    "span_sha256": "1a40aa4a8c361d3eb8ac4df33a0c7dede72f3cff26fd118bc38bd281723d456e",
    "include": true,
-   "role": "Guard that SpellContract sockets do not introduce cycles the normal-dependency DAG check cannot see.",
+   "role": "Guard against dependency cycles made of SpellContract sockets, which the normal-dependency cycle check does not contain.",
    "responsibilities": [
-    "build the contract-only edge graph layered on top of the normal dependency structure",
-    "report cycles that exist only across contract edges"
+    "builds a contract-only edge graph: each SpellContract socket of an index spell points at the spells in the lookup whose key matches the socket's contract key; a socket without a key emits contract_key_missing",
+    "reports contract_cycle_detected for cycles of contract edges; a cycle mixing contract and normal edges is not found here, because normal edges are not in this graph"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "07611280cf9a1714b9fcab9255c6fe3cb2fd3938fd40963936322f509206e0f6"
+   "semantics_authored_against": "1a40aa4a8c361d3eb8ac4df33a0c7dede72f3cff26fd118bc38bd281723d456e"
   }
  },
  "edges_out": [

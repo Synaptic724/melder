@@ -35,20 +35,21 @@
    "span_sha256": "5a478e830b60290a330ec5f8cfb0477aab1dcae30be3d78a0ac954a3c144110d",
    "role": "Processor-owned occurrence contract-routing section for one spell model.",
    "responsibilities": [
-    "stores SpellContract-derived payload routing by occurrence and by spell id",
+    "stores SpellContract-derived payload routing by occurrence and by spell id, plus the reference tables by occurrence",
     "tracks contract dependency completeness and payload counts",
     "owns cleanup of the fitted contract-routing section state"
    ],
    "owns_state": [
     "contract_overrides_by_occurrence",
     "contract_overrides_by_spell_id",
+    "contract_override_refs_by_occurrence",
     "contract_dependencies_complete"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "5b9c383823f50994a3d904eb1cb1af247b563816d7072c53f51a22a3261990d8"
+   "semantics_authored_against": "5a478e830b60290a330ec5f8cfb0477aab1dcae30be3d78a0ac954a3c144110d"
   }
  },
  "edges_out": [

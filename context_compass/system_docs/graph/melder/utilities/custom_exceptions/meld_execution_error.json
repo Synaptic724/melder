@@ -40,12 +40,14 @@
    "span_sha256": "f9987e6ca5ca4827aff2c933fa9989c717ca58ae66b1f9ca731b11d2012be589",
    "role": "Runtime exception for meld execution failures.",
    "responsibilities": [
-    "captures spell/runtime context for meld execution errors"
+    "captures spell/runtime context for meld execution errors",
+    "carries spell_id, spell_name, node_id, param_name and the inner exception, and builds its message from them",
+    "spell-compiler strategies raise it too while they resolve SpellContract and injection payloads, not only a meld"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "9dd8280f0eadd35c8759313e893cae571a4f010fb202169c7283f4c513dd458f"
+   "semantics_authored_against": "f9987e6ca5ca4827aff2c933fa9989c717ca58ae66b1f9ca731b11d2012be589"
   }
  },
  "edges_out": [],

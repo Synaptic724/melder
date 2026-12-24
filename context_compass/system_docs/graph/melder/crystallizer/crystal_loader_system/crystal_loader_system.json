@@ -46,20 +46,27 @@
     "trivial": false
    },
    "span_sha256": "b48a38f9728b22be3f8097e9418db0d31584b380874218128f4ea951f8cdcff0",
-   "role": "The unfold owner (S4): mediated load verbs + durable last-load state over a borrowed record.",
+   "role": "Runs record loads (checkpoint and formation) over a borrowed record and keeps the last load's report.",
    "responsibilities": [
-    "load_checkpoint / restore_formation_record through the BootMediator admission pipeline",
-    "describe_last_load = durable detached last-load payload + admission view",
-    "requires caller quiescence of ordinary scope lifecycles during live structural restore"
+    "load_checkpoint / restore_formation_record: take a plane claim (CHECKPOINT_LOAD; FORMATION_LOAD with the target frame name), then the Aether load authority, around LoadAdmission's plan and execute; without an aether it takes neither",
+    "describe_last_load says whether a load ran and returns a shallow copy of its report, which carries the admission view",
+    "requires caller quiescence of ordinary scope lifecycles during live structural restore",
+    "holds its own lock for the whole load, so loads run one at a time",
+    "owns the optional restore PhaseScheduler (configure_restore_scheduler) and enrolls its worker threads in the load"
    ],
    "owns_state": [
-    "BootMediator",
-    "last-load payload"
+    "_lock",
+    "_load_admission",
+    "_restore_scheduler",
+    "_plane_identity",
+    "_last_load"
    ],
    "phases": [
-    "runtime"
+    "init",
+    "runtime",
+    "cleanup"
    ],
-   "semantics_authored_against": "e820ed1aac6dca31652b001f265e22dbcb5d45ca0a2c74d6d5078f2c25a31a98"
+   "semantics_authored_against": "b48a38f9728b22be3f8097e9418db0d31584b380874218128f4ea951f8cdcff0"
   }
  },
  "edges_out": [
@@ -139,7 +146,7 @@
    "from": "melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem",
    "to": "melder.crystallizer.persistence.persistence_system.PersistenceSystem",
    "relation": "borrows",
-   "why": "Chain detachment through detach_profile_chain (public verb).",
+   "why": "Borrowed at construction and passed to LoadAdmission, which plans from it.",
    "cardinality": "1",
    "phase": "runtime",
    "strength": "soft"
@@ -148,7 +155,7 @@
    "from": "melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem",
    "to": "melder.aether.aether.Aether",
    "relation": "uses",
-   "why": "Load verbs wrap plan+execute in acquire_load_authority/release_load_authority spans (borrowed aether; None = ungated unit posture)."
+   "why": "Each load takes a plane claim through aether.aetheric_mediator and then acquire_load_authority/release_load_authority around plan and execute (borrowed aether; None = neither)."
   }
  ]
 }

@@ -47,7 +47,7 @@
    "responsibilities": [
     "carry member conduit ids and the leader",
     "carry shared lineage entries",
-    "emit from the cluster's own mutators, having no crystallizer-bearing parent"
+    "built and emitted by ConduitCluster._emit_cluster_record (at construction and from its member, shared-spell and leader mutators), which reaches the Crystallizer singleton itself"
    ],
    "owns_state": [
     "_cluster_id",
@@ -61,7 +61,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "3540055b5a04799674bcd44c6d4048af9f05cbceeefb886c6cbfce0cf2e04330"
+   "semantics_authored_against": "e7dcb9d4d91aa12b6eb388202279ceea6257b6b64a0a2566112b417cd7763974"
   }
  },
  "edges_out": [

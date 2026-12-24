@@ -38,21 +38,24 @@
     "trivial": false
    },
    "span_sha256": "be967f38b511aa75c1af0b76221872a7d0cd9734725dc846ecaf4a56349bda9e",
-   "role": "Read-only blast-radius view over custody manifests (reverse import closure + source drift; spell_id vocabulary).",
+   "role": "Read-only blast-radius view over custody manifests (reverse import closure + source drift); affected spells are custody keys ('<id>@<frame>' under per-frame spell ids).",
    "responsibilities": [
-    "indexes module->spells and module->importers from detached custody payloads",
+    "indexes module->spells, module->importers, module fingerprints and module paths from custody payloads",
     "answers blast_radius_of_module/spell and describe_source_drift",
-    "answers a bare spell id through its lowest frame-scoped custody key (by payload id)"
+    "answers a bare spell id through its lowest frame-scoped custody key (by payload id)",
+    "describe() runs the drift check too, which reads the recorded source files from disk"
    ],
    "owns_state": [
+    "_custody_by_spell",
     "_spells_by_module",
     "_importers_by_module",
-    "_fingerprints_by_module"
+    "_fingerprints_by_module",
+    "_paths_by_module"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "2e552dc41808eec75ff996f434b70e07d75e8137dd0d1e8a141e1daa46d5f092"
+   "semantics_authored_against": "be967f38b511aa75c1af0b76221872a7d0cd9734725dc846ecaf4a56349bda9e"
   }
  },
  "edges_out": [

@@ -44,12 +44,13 @@
    "role": "Guard that the optional root-lineage metadata carried on version-id blueprints agrees with the index.",
    "responsibilities": [
     "emit root_lineage_mismatch when a root's lineage id disagrees with the index",
-    "skip the check when a blueprint intentionally carries no lineage metadata"
+    "skip the check when a blueprint intentionally carries no lineage metadata",
+    "cannot fire today: the only constructor of blueprints passes root_lineage_id None"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "811ef5af27c6f03191ff01e21f6162e442c9fa3a75ebc02ceebba21d1d81339e"
+   "semantics_authored_against": "7ba0e6417168956474f99bd393bc81f66d48b05fcbdde9cdaaa1dc0a7cc62454"
   }
  },
  "edges_out": [

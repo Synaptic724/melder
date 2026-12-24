@@ -12,12 +12,13 @@
    "lineno": 1,
    "role": "Shared public view-action hook wrapper surface.",
    "responsibilities": [
-    "wraps public viewer methods in a shared action-hook boundary",
+    "decorate_public_view_actions wraps every public method defined on the decorated class (not properties, not cleanup) to run inside self._entered_view_action; a subclass override is not wrapped unless its class is decorated too",
     "provides a no-op action scope when no hook owner is available"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],

@@ -25,7 +25,8 @@
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],
@@ -64,9 +65,31 @@
   },
   {
    "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache",
-   "to": "melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellGeneralizedCodegenLanePlan",
+   "to": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache",
    "relation": "uses",
-   "why": "manifest_creation_cache dispatches generalized lane-plan reload through the cached phase-11 row and transient-plan surfaces on SpellGeneralizedCodegenLanePlan.",
+   "why": "load_creation_context_lazy imports and calls the generalized family loader for its family id.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "runtime"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache",
+   "to": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.solo_creation_cache",
+   "relation": "uses",
+   "why": "load_creation_context_lazy imports and calls the solo family loader for its family id.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "runtime"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache",
+   "to": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.many_only.many_only_creation_cache",
+   "relation": "uses",
+   "why": "load_creation_context_lazy imports and calls the many_only family loader for its family id.",
    "cardinality": "one_to_one",
    "phase": [
     "runtime"

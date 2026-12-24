@@ -46,7 +46,7 @@
    "role": "Digital twin of one live SpellIndex: owner edge, selection and member set.",
    "responsibilities": [
     "carry selected spell id and all member ids",
-    "re-snapshot at bind, notch, disposal and transfer"
+    "re-snapshot at bind, bind_inactive, notch, add-to-index, remove-from-index, disposal, a refused activation's revert and ownership transfer"
    ],
    "owns_state": [
     "_index_id",
@@ -58,7 +58,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "0adca421023b96bba6604bc16e0530765cc3fee698f498ed17bd8b3fa345a8ad"
+   "semantics_authored_against": "c2889757952b94eb35679ba89c1b0ca5c1f8b3950117292a1c4bd3bde1dd53eb"
   }
  },
  "edges_out": [

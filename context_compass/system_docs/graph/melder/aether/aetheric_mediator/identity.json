@@ -43,8 +43,9 @@
    "role": "The immutable identity of one claimant - the pivot the whole plane turns on, since sessions are keyed per identity.",
    "responsibilities": [
     "name WHO holds or requests a claim, stably across a span, hashably enough to key a holder table, and legibly enough that a timeout message points at something actionable",
-    "compare and hash over (kind, identity_id) ONLY - label is presentation and deliberately excluded, so two references to one claimant compare equal",
-    "be CALLER-OWNED: the plane BORROWS it for the life of a transaction and never calls cleanup() on one"
+    "compare and hash over (kind, identity_id) only; label and thread_ident are presentation and excluded, so two references to one claimant compare equal",
+    "be CALLER-OWNED: the plane BORROWS it for the life of a transaction and never calls cleanup() on one",
+    "claims are matched by that equality with no thread part: two threads submitting equal identities are one holder to ClaimTable, which does not exclude them from each other, and releasing one drops the claims of both"
    ],
    "owns_state": [
     "_kind",
@@ -55,7 +56,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "34e37b0937139fa65b2af8bb8af7296e84517886dde35705318fe70149205881"
+   "semantics_authored_against": "2930d1867369cf615c342dc8aae2614b63a4d7e7a8f6ec8e724838d3d12af65d"
   }
  },
  "edges_out": [

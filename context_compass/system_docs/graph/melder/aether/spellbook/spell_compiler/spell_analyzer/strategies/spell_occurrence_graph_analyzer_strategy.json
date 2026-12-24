@@ -42,12 +42,14 @@
     "retains existing providers as consumer dependency leaves without inspecting constructor contracts",
     "signs complete required-input topology and refuses non-resolvable providers during late contract expansion",
     "walks a copy of the spell pool once per pass, so a concurrent bind cannot drop the existence-occurrence analysis",
-    "treats many and managed_spell_quantity as per path when collapsing shared occurrences (_is_shared_existence False), so each injection of a managed spell is its own occurrence (0.2.8245)"
+    "treats many and managed_spell_quantity as per path when collapsing shared occurrences (_is_shared_existence False), so each injection of a managed spell is its own occurrence (0.2.8245)",
+    "skips existing-creation roots, and keeps the artifact's graph when its fast key and input signature both match",
+    "resolves each SpellContract default against the contracted spells: more than one candidate raises MeldExecutionError; none raises it too, except in a dynamic frame, where no edge is added"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "eb9051eda3b622a90177b7c3e9324362ffc3c3364df773092371edeae85cd409"
+   "semantics_authored_against": "2cc972cf0d02bb421c5cb2a8810d13fbe44882135be95883861db056d0b2d4fa"
   }
  },
  "edges_out": [
@@ -143,7 +145,7 @@
    "from": "melder.aether.spellbook.spell_compiler.spell_analyzer.strategies.spell_occurrence_graph_analyzer_strategy.SpellOccurrenceGraphAnalyzerStrategy",
    "to": "melder.aether.spellbook.spell_compiler.phases.shared_compiler_executions.SharedCompilerExecutions",
    "relation": "uses",
-   "why": "SpellOccurrenceGraphAnalyzerStrategy uses SharedCompilerExecutions for deterministic schema freezing and signature hashing.",
+   "why": "The pool digest and the input signature are hashed through SharedCompilerExecutions.hash_codegen_signature.",
    "cardinality": "one_to_one",
    "phase": [
     "runtime"

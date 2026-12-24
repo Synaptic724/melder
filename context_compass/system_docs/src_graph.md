@@ -21,19 +21,19 @@ descriptors and reassemble.
 
 - id: `melder.__architecture__`
 - defined at: `src/melder/__architecture__.py:1`
-- role: Top-level packaged architecture hardcopy module.
+- role: Publishes `melder.__architecture__`, the SystemDocumentView of the packaged architecture document.
 - responsibilities:
-  - publishes the top-level packaged architecture document object
-- owns_state: `__architecture__`
+  - binds `__architecture__` at import to `system_documents.get('__architecture__')`, a SystemDocumentView
+  - melder/__init__.py imports the name and lists it in `__all__`
 - phases: `init`, `runtime`
 
 ### Edges out
 
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
-| `melder.__architecture__` | creates | `melder.system_document.StaticSystemDocument` | one_to_one | init,runtime | authored |
+| `melder.__architecture__` | borrows | `melder.utilities.ai_native_support_tools.system_document_view.SystemDocumentView` | one_to_one | init,runtime | authored |
 
-- `melder.__architecture__` -> `melder.system_document.StaticSystemDocument`: The packaged architecture module instantiates one top-level StaticSystemDocument for architecture hardcopy access.
+- `melder.__architecture__` -> `melder.utilities.ai_native_support_tools.system_document_view.SystemDocumentView`: The module binds `__architecture__` to the SystemDocumentView that system_documents.get returns from its DOCUMENTS map; it builds no document object.
 
 <!-- END FILE: src/melder/__architecture__.py -->
 
@@ -71,19 +71,19 @@ descriptors and reassemble.
 
 - id: `melder.__components__`
 - defined at: `src/melder/__components__.py:1`
-- role: Top-level packaged components hardcopy module.
+- role: Publishes `melder.__components__`, the SystemDocumentView of the packaged components document.
 - responsibilities:
-  - publishes the top-level packaged components document object
-- owns_state: `__components__`
+  - binds `__components__` at import to `system_documents.get('__components__')`, a SystemDocumentView
+  - melder/__init__.py imports the name and lists it in `__all__`
 - phases: `init`, `runtime`
 
 ### Edges out
 
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
-| `melder.__components__` | creates | `melder.system_document.StaticSystemDocument` | one_to_one | init,runtime | authored |
+| `melder.__components__` | borrows | `melder.utilities.ai_native_support_tools.system_document_view.SystemDocumentView` | one_to_one | init,runtime | authored |
 
-- `melder.__components__` -> `melder.system_document.StaticSystemDocument`: The packaged components module instantiates one top-level StaticSystemDocument for components hardcopy access.
+- `melder.__components__` -> `melder.utilities.ai_native_support_tools.system_document_view.SystemDocumentView`: The module binds `__components__` to the SystemDocumentView that system_documents.get returns from its DOCUMENTS map; it builds no document object.
 
 <!-- END FILE: src/melder/__components__.py -->
 
@@ -121,19 +121,19 @@ descriptors and reassemble.
 
 - id: `melder.__graph_details__`
 - defined at: `src/melder/__graph_details__.py:1`
-- role: Top-level packaged graph-details hardcopy module.
+- role: Publishes `melder.__graph_details__`, the SystemGraphView of the packaged graph details document.
 - responsibilities:
-  - publishes the top-level packaged graph-details document object
-- owns_state: `__graph_details__`
+  - binds `__graph_details__` at import to `system_documents.get('__graph_details__')`, a SystemGraphView
+  - melder/__init__.py imports the name and lists it in `__all__`
 - phases: `init`, `runtime`
 
 ### Edges out
 
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
-| `melder.__graph_details__` | creates | `melder.system_document.StaticSystemDocument` | one_to_one | init,runtime | authored |
+| `melder.__graph_details__` | borrows | `melder.utilities.ai_native_support_tools.system_document_view.SystemGraphView` | one_to_one | init,runtime | authored |
 
-- `melder.__graph_details__` -> `melder.system_document.StaticSystemDocument`: The packaged graph-details module instantiates one top-level StaticSystemDocument for graph-details hardcopy access.
+- `melder.__graph_details__` -> `melder.utilities.ai_native_support_tools.system_document_view.SystemGraphView`: The module binds `__graph_details__` to the SystemGraphView that system_documents.get returns from its DOCUMENTS map; it builds no document object.
 
 <!-- END FILE: src/melder/__graph_details__.py -->
 
@@ -150,19 +150,19 @@ descriptors and reassemble.
 
 - id: `melder.__graph_network__`
 - defined at: `src/melder/__graph_network__.py:1`
-- role: Top-level packaged graph-network hardcopy module.
+- role: Publishes `melder.__graph_network__`, the SystemGraphView of the packaged graph network document.
 - responsibilities:
-  - publishes the top-level packaged graph-network document object
-- owns_state: `__graph_network__`
+  - binds `__graph_network__` at import to `system_documents.get('__graph_network__')`, a SystemGraphView
+  - melder/__init__.py imports the name and lists it in `__all__`
 - phases: `init`, `runtime`
 
 ### Edges out
 
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
-| `melder.__graph_network__` | creates | `melder.system_document.StaticSystemDocument` | one_to_one | init,runtime | authored |
+| `melder.__graph_network__` | borrows | `melder.utilities.ai_native_support_tools.system_document_view.SystemGraphView` | one_to_one | init,runtime | authored |
 
-- `melder.__graph_network__` -> `melder.system_document.StaticSystemDocument`: The packaged graph-network module instantiates one top-level StaticSystemDocument for graph-network hardcopy access.
+- `melder.__graph_network__` -> `melder.utilities.ai_native_support_tools.system_document_view.SystemGraphView`: The module binds `__graph_network__` to the SystemGraphView that system_documents.get returns from its DOCUMENTS map; it builds no document object.
 
 <!-- END FILE: src/melder/__graph_network__.py -->
 
@@ -217,9 +217,9 @@ descriptors and reassemble.
 
 - id: `melder.__melder_cache__.__melder_cache__`
 - defined at: `src/melder/__melder_cache__/__melder_cache__.py:1`
-- role: Package-local marker module for the default Melder cache root.
+- role: Marker module of the package's `__melder_cache__` directory; holds a docstring and no code.
 - responsibilities:
-  - anchors the package-local cache-root fragment used by frame configuration defaults
+  - no module in src/melder imports it; the cache code and the frame configuration name the directory by its string `__melder_cache__`
 - phases: `runtime`
 
 <!-- END FILE: src/melder/__melder_cache__/__melder_cache__.py -->
@@ -308,7 +308,7 @@ descriptors and reassemble.
 - defined at: `src/melder/_build_assets/_agent_documentation/agent_documentation.py:50`
 - role: Static identity namespace for the agent-documentation asset.
 - responsibilities:
-  - carry asset name and version
+  - carries ASSET_NAME, MANIFEST_DIR_NAME and MANIFEST_MODULE_NAME as class constants; the version fields are module-level names filled from the hydrated payload
 - phases: `init`
 
 <!-- END FILE: src/melder/_build_assets/_agent_documentation/agent_documentation.py -->
@@ -387,7 +387,7 @@ descriptors and reassemble.
 - defined at: `src/melder/_build_assets/_bind_guard/bind_guard.py:31`
 - role: Static identity namespace for the bind-guard asset.
 - responsibilities:
-  - carry manifest version and entry count
+  - carries ASSET_NAME, MANIFEST_DIR_NAME and MANIFEST_MODULE_NAME as class constants; MANIFEST_VERSION and MANIFEST_ENTRY_COUNT are module-level names filled from the hydrated payload
 - phases: `init`
 
 <!-- END FILE: src/melder/_build_assets/_bind_guard/bind_guard.py -->
@@ -598,7 +598,19 @@ descriptors and reassemble.
 - id: `melder._build_assets._system_documents.system_documents.DocumentHit`
 - defined at: `src/melder/_build_assets/_system_documents/system_documents.py:153`
 - markers: `NamedTuple`
-- **UNSEMANTIC** - mechanical scaffold only, not yet authored
+- role: One match of a search across the packaged system documents: document name, SearchHit and citation.
+- responsibilities:
+  - NamedTuple with three fields: `document` (document name), `hit` (SearchHit) and `citation` (str, from the view's cite)
+  - built only by the module function search_all, which sorts matches by hit count, then READ_ORDER
+- phases: `runtime`
+
+### Edges out
+
+| from | relation | to | cardinality | phase | origin |
+| --- | --- | --- | --- | --- | --- |
+| `melder._build_assets._system_documents.system_documents.DocumentHit` | holds | `melder.utilities.ai_native_support_tools.system_document_view.SearchHit` | one_to_one | runtime | authored |
+
+- `melder._build_assets._system_documents.system_documents.DocumentHit` -> `melder.utilities.ai_native_support_tools.system_document_view.SearchHit`: search_all puts the SearchHit a view's search returned into the `hit` field.
 
 <!-- END FILE: src/melder/_build_assets/_system_documents/system_documents.py -->
 
@@ -630,17 +642,22 @@ descriptors and reassemble.
 - role: Global Melder substrate root.
 - responsibilities:
   - owns frames and frame registries
-  - hosts hidden support roots
-  - binds frame configuration
-  - registers conduits and spell lineage state
-  - answers frame-scoped conduit lookups: root maps (*_root_*), the frame Cloud's named scopes (get_conduit_by_name) and every live conduit via root-ward lineage snapshots (get_conduit_by_id), which never answer a pooled lesser or, since 0.2.8319 (#354), one torn down with permanent_cleanup(): both have left their parent's lesser registry
+  - builds and cleans its support roots: Crystallizer, AetherUtilitySystem, LoadGate, the root AethericMediator, MutationResearch, Nexus, ReleaseManagedSpell and the process-wide SpellIdRegistry
+  - binds a SpellbookConfiguration to a frame that has none (_bind_configuration)
+  - forwards a root conduit's SpellIndex registrations and removals to its frame; root conduits register themselves with their AethericFrame, not through Aether
+  - answers frame-scoped conduit lookups: root maps (*_root_*), the frame Cloud's named scopes (get_conduit_by_name) and any live conduit by id (get_conduit_by_id: the roots, then a snapshot of each root's lesser tree); a pooled or permanently cleaned lesser has left its parent's registry and is not answered. A missing named frame raises, but these lookups create the 'default' frame when it does not exist (_ensure_default_frame)
   - answers non-creating frame lookups (find_frame, get_frame, list_frame_names)
-  - seals the spell-id regime at the process's first frame, whichever creator inserts it - _ensure_frame_locked, or _create_frame, Nexus's strict path, since 0.2.8336 after its existing-name check (C13 of #209; until then a first frame born there sealed nothing) - in the Aether lock hold that inserts it, and refuses configure/activate of a configuration with a different process_wide_unique_spell_ids while frames exist
+  - seals the spell-id regime at the process's first frame, from either creator (_ensure_frame_locked, or _create_frame_locked on Nexus's strict path), in the Aether lock hold that inserts it: installs a default AetherConfiguration when none is set, records process_wide_unique_spell_ids and freezes the configuration; configure/activate then refuse a configuration with the other value while frames exist
   - reports the spell-id regime in force (process_wide_unique_spell_ids, lock-free): the sealed value once a frame exists, else the installed configuration's, else True
-  - owns the process-wide SpellIdRegistry every frame borrows under process-wide unique spell ids, built in __init__ and cleaned after ReleaseManagedSpell, and answers _check_for_spell as a bool from the named frame's registry, one lookup whatever the number of frames - the cross-frame sweeps, _get_all_spell_ids and the frame view they read are retired (#361, 0.2.8327)
+  - owns the process-wide SpellIdRegistry that every frame borrows under process-wide unique spell ids (built in __init__, cleaned after ReleaseManagedSpell); _check_for_spell answers a bool from the named frame's registry (SpellIdRegistry.owner_of)
   - hosts ReleaseManagedSpell, the class-keyed registry of managed pools: builds it last at boot (ReleaseManagedSpell(aether=self), after Nexus) and cleans it right after the frames, whose root stores unregister their pools as they are torn down (0.2.8244)
-  - drops a torn-down root's whole spell-registry entry through _remove_spells_from_aether(conduit_id, aetheric_frame_name), which forwards AethericFrame.unregister_conduit_spells and takes no index set; one index leaves through _remove_single_spell_index (#343, 0.2.8318); the entry is the root's SpellIndex set alone since 0.2.8327
-- owns_state: `_aetheric_frames`, `_default_frame`, `_logger`, `_spell_id_registry`
+  - drops a torn-down root's whole spell-registry entry through _remove_spells_from_aether(conduit_id, aetheric_frame_name), which takes no index set and forwards AethericFrame.unregister_conduit_spells; one index leaves through _remove_single_spell_index
+  - is a process singleton; cleanup() resets the class, so the next Aether() builds a new root
+  - creates frames directly when the LoadGate admits the calling thread and it holds no mediator session, else inside a FRAME_CREATE transaction on the root AethericMediator; _ensure_frame returns an existing frame, _create_frame raises ValueError for one
+  - holds load authority over frame transactions: acquire_load_authority takes the LoadGate and waits until no frame's change-control mediator reports an active session (RuntimeError after drain_timeout); release_load_authority returns it, enroll/withdraw_load_worker forward to the gate
+  - activate() validates the configuration and applies its logger settings to AetherUtilitySystem
+  - detaches a frame that cleaned itself (_detach_cleaned_frame) and tells Nexus through check_for_aetheric_frame
+- owns_state: `_aetheric_frames`, `_default_frame`, `_spell_id_registry`, `_configuration`, `_crystallizer`, `_aether_utility_system`, `_load_gate`, `_aetheric_mediator`, `_mutation_research`, `_nexus`, `_release_managed_spell`, `_logger`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `acquire_load_authority`, `activate`, `activated`, `aetheric_mediator`, `attach_logger`, `cleanup`, `cleanup_aetheric_frames`, `configuration`, `configure`, `configured`, `count_root_conduits`, `create_configuration` (+24 more)
 
@@ -656,22 +673,24 @@ descriptors and reassemble.
 | `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.crystallizer.crystallizer.Crystallizer` | one_to_one | init,runtime,cleanup | authored |
 | `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.mutation_research.mutation_research.MutationResearch` | one_to_one | init,runtime,cleanup | authored |
 | `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.nexus.nexus.Nexus` | one_to_one | init,runtime,cleanup | authored |
-| `melder.aether.aether.Aether` | uses | `melder.utilities.helpers.ulid_factory` | many_to_one | init,runtime | authored |
+| `melder.aether.aether.Aether` | uses | `melder.utilities.helpers.ulid_factory` | many_to_one | init | authored |
 | `melder.aether.aether.Aether` | creates | `melder.utilities.synchronization.load_gate.LoadGate` | - | - | authored |
 | `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.aether.conduit.creations.release_managed_spell.ReleaseManagedSpell` | one_to_one | init,runtime,cleanup | authored |
 | `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.aether.aetheric_frame.spell_id_registry.SpellIdRegistry` | one_to_one | init,cleanup | authored |
+| `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.aether.aetheric_mediator.mediator.Mediator` | one_to_one | init,runtime,cleanup | authored |
 
 - `melder.aether.aether.Aether` -> `melder.aether.aether_configuration.AetherConfiguration`: Aether installs and retains one root AetherConfiguration as its process-wide policy surface.
 - `melder.aether.aether.Aether` -> `melder.aether.aether_configuration_builder.AetherConfigurationBuilder`: Aether creates AetherConfigurationBuilder instances as the fluent assembly path for root configuration.
 - `melder.aether.aether.Aether` -> `melder.aether.aether_utility_system.AetherUtilitySystem`: Aether hosts the utility system as one hidden support root inside the global runtime lifecycle.
 - `melder.aether.aether.Aether` -> `melder.aether.aetheric_frame.aetheric_frame.AethericFrame`: Aether owns the frame registry and creates frame containers for the runtime substrate.
 - `melder.aether.aether.Aether` -> `melder.crystallizer.crystallizer.Crystallizer`: Aether hosts the crystallizer singleton root as one private runtime subsystem.
-- `melder.aether.aether.Aether` -> `melder.mutation_research.mutation_research.MutationResearch`: Aether lazily hosts the process-wide MutationResearch singleton root.
+- `melder.aether.aether.Aether` -> `melder.mutation_research.mutation_research.MutationResearch`: Aether builds the process-wide MutationResearch singleton in __init__ and cleans it at teardown.
 - `melder.aether.aether.Aether` -> `melder.nexus.nexus.Nexus`: Aether hosts Nexus as a hidden support root inside the global substrate lifecycle.
 - `melder.aether.aether.Aether` -> `melder.utilities.helpers.ulid_factory`: Aether uses the internal ulid_factory module when minting its runtime identifier.
 - `melder.aether.aether.Aether` -> `melder.utilities.synchronization.load_gate.LoadGate`: Aether constructs and owns the LoadGate BEFORE any frame can exist and drives acquire/release_load_authority (drain over live mediators).
 - `melder.aether.aether.Aether` -> `melder.aether.conduit.creations.release_managed_spell.ReleaseManagedSpell`: Aether builds the release registry last at boot and cleans it right after its frames; ReleaseManagedSpell() returns the instance it hosts.
 - `melder.aether.aether.Aether` -> `melder.aether.aetheric_frame.spell_id_registry.SpellIdRegistry`: Aether builds the process-wide spell-id registry in __init__ and cleans it at teardown, after the frames and ReleaseManagedSpell.
+- `melder.aether.aether.Aether` -> `melder.aether.aetheric_mediator.mediator.Mediator`: Aether builds the root mediator in __init__, runs FRAME_CREATE transactions on it and cleans it before its frames.
 
 ### Edge candidates (16, unconfirmed)
 
@@ -722,11 +741,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Mutable-to-frozen root configuration surface for process-wide Aether policy.
 - responsibilities:
-  - stores the root logger activation and resolver policy for AetherUtilitySystem
-  - validates, freezes, and activates the root configuration before Aether applies it
+  - stores the root policy: channel-logger activation flag, channel-logger resolver, default logger and process_wide_unique_spell_ids (default True); every setter raises RuntimeError once frozen
+  - freeze()/finalize() validate and seal the values; activate() freezes, marks the configuration activated and writes the Aether root twin when the Crystallizer is active
   - keeps root policy separate from frame-level AethericFrameConfiguration concerns
-  - exposes a lock-guarded value snapshot of its properties (get_configuration_dictionary) for host-side policy comparison
-  - records process_wide_unique_spell_ids in the Aether root twin and reloads it in from_recorded_payload (reported missing when absent)
+  - exposes a lock-guarded copy of its properties (get_configuration_dictionary)
+  - the root twin records the activation flag, the spell-id regime and whether a resolver and a default logger are present; from_recorded_payload rebuilds a frozen, not activated configuration and reports the missing fields and the code participations (resolver, default logger) the caller has to re-supply
 - owns_state: `_id`, `_frozen`, `_activated`, `_properties`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `activate`, `activated`, `channel_logger_activation_enabled`, `channel_logger_resolver`, `cleanup`, `default_logger`, `emit_configured_twin_when_recording`, `finalize`, `freeze`, `from_recorded_payload`, `frozen`, `get_configuration_dictionary` (+12 more)
@@ -781,8 +800,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: One-shot builder for Aether root configuration assembly.
 - responsibilities:
   - owns a mutable AetherConfiguration during fluent assembly
-  - applies default and explicit logger-policy builder steps
-  - finalizes and hands off configuration ownership to the caller
+  - applies with_defaults and the logger-policy steps; it has no step for process_wide_unique_spell_ids, so a built configuration keeps True
+  - build() freezes the configuration without activating it, hands it to the caller and cleans the builder; cleanup() before build() cleans the configuration it still owns
 - owns_state: `_id`, `_configuration`, `_finalized`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `build`, `cleanup`, `with_channel_logger_activation_enabled`, `with_channel_logger_resolver`, `with_default_logger`, `with_defaults`
@@ -839,8 +858,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - stores the channel-logger resolver
   - stores the default logger fallback
   - resolves SafeLogger-compatible providers for runtime objects
-  - re-emits the Aether root twin from live logger truth plus the Aether's regime in force, read only from an initialized, uncleaned Aether
-- owns_state: `_channel_logger_resolver`, `_default_logger`
+  - after each policy change (switch, resolver, default logger) re-emits the Aether root twin when the Crystallizer is active, adding the spell-id regime only from an initialized, uncleaned Aether
+  - holds the channel-logger activation switch (default off): while off, resolve_channel_logger answers a silent SafeLogger; while on it asks the resolver and falls back to the default logger when there is none or it raises
+  - is a process singleton; cleanup() resets the class
+- owns_state: `_channel_logger_activation_enabled`, `_channel_logger_resolver`, `_default_logger`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `clear_channel_logger_resolver`, `clear_default_logger`, `emit_root_twin_when_recording`, `has_channel_logger_resolver`, `has_default_logger`, `is_channel_logger_activation_enabled`, `register_channel_logger_resolver`, `register_default_logger`, `resolve_channel_logger`, `resolve_safe_logger`, `set_channel_logger_activation_enabled`
 
@@ -964,13 +985,19 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.aether.aetheric_frame.aetheric_frame_configuration.AethericFrameConfiguration`
 - defined at: `src/melder/aether/aetheric_frame/aetheric_frame_configuration.py:16`
 - extends: `Cleanable`
-- role: Narrow frame-level runtime posture object for AR-facing behavior.
+- role: Frame-level runtime posture of one AethericFrame: system state, ai-native, rift, caching, disable flags and transaction wait time; settled by freeze.
 - responsibilities:
-  - stores frame-level system state, ai-native, and rift posture
-  - carries provenance for the spellbook that first derived the frame posture
+  - stores system_state, ai_native_enabled, rift_enabled, shared_framewide_spellbook_configuration, system caching flag and root path, seven disable_* flags and max_transaction_wait_time_in_seconds
+  - carries origin_spellbook_id (constructor argument, or the one given to the freeze that settles it)
   - reports whether the posture is frozen, the world's settlement point, under its lock without changing it (frozen)
-- owns_state: `_origin_spellbook_id`, `_system_state`, `_ai_native_enabled`, `_rift_enabled`
-- phases: `init`, `runtime`, `cleanup`
+  - with_* methods and with_defaults, dynamic_defaults and automatic_defaults change the posture only before freeze and raise RuntimeError after it
+  - rejects ai_native_enabled without the dynamic system_state (constructor, validate, freeze)
+  - freeze with a frame name, in a dynamic world with an activated Crystallizer, emits an AethericFrameCrystal of the posture; finalize freezes without one
+  - from_recorded_posture builds a frozen posture from a recorded frame payload and returns the keys it had to default
+  - matches_posture compares the fourteen settings of two postures (not id, origin or frozen)
+  - resolves the cache root under the melder package root and rejects an absolute path; resolve_conjure_cache_root_path appends __conjure_cache__
+- owns_state: `_id`, `_lock`, `_frozen`, `_origin_spellbook_id`, `_system_state`, `_ai_native_enabled`, `_rift_enabled`, `_shared_framewide_spellbook_configuration`, `_system_caching_enabled`, `_system_cache_root_path`, `_disable_all_transactions_after_conjure`, `_disable_mutations`, `_disable_linking`, `_disable_bind`, `_disable_conduit_cluster`, `_disable_transfer_of_ownership`, `_disable_contract_mutation`, `_max_transaction_wait_time_in_seconds`
+- phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `ai_native_enabled`, `automatic_defaults`, `cleanup`, `describe_posture`, `disable_all_transactions_after_conjure`, `disable_bind`, `disable_conduit_cluster`, `disable_contract_mutation`, `disable_linking`, `disable_mutations`, `disable_transfer_of_ownership`, `dynamic_defaults` (+31 more)
 
 ### Edges out
@@ -980,7 +1007,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.aetheric_frame.aetheric_frame_configuration.AethericFrameConfiguration` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
 | `melder.aether.aetheric_frame.aetheric_frame_configuration.AethericFrameConfiguration` | uses | `melder.__melder_cache__.__melder_cache__` | one_to_one | runtime | authored |
 
-- `melder.aether.aetheric_frame.aetheric_frame_configuration.AethericFrameConfiguration` -> `melder.__melder_cache__.__melder_cache__`: AethericFrameConfiguration anchors its default system-cache root to the package-local __melder_cache__ fragment.
+- `melder.aether.aetheric_frame.aetheric_frame_configuration.AethericFrameConfiguration` -> `melder.__melder_cache__.__melder_cache__`: The default system-cache root is the literal relative path `__melder_cache__`, resolved against the melder package root; the marker module is not imported.
 
 ### Edge candidates (8, unconfirmed)
 
@@ -3584,7 +3611,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: The immutable verdict for one admission attempt - EVIDENCE, NOT A BOOL.
 - responsibilities:
-  - always carry at least one reason when admitted=False; a bare False is not a legal verdict
+  - refused() raises ValueError without at least one reason; the constructor itself does not check
   - carry the contended scopes and holders so a refusal is retryable by a caller, explicable to an operator, and reportable without reaching back into live plane state
   - hold value fields only - one bool and three tuples of strings, with no reference to the table, the session, or any holder
 - owns_state: `_admitted`, `_reasons`, `_blocked_scopes`, `_evidence`
@@ -3630,7 +3657,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - EXCLUSIVE ('x'): no other claim of ANY mode may coexist
   - SHARED ('s'): coexists with other SHARED claims only
-  - INTENT ('ix'): the HIERARCHICAL PARENT-SCOPE MARKER - hold ix on the parent while holding x on the child, so disjoint children proceed in parallel while a whole-unit writer is excluded
+  - INTENT ('ix'): the hierarchical parent-scope marker - coexists with INTENT only; held on 'world' while EXCLUSIVE is held on a child scope, so disjoint children proceed in parallel while a whole-world EXCLUSIVE is kept out
+  - no built-in strategy family claims SHARED
 - phases: `init`, `runtime`
 - public methods: `wire_value`
 
@@ -3755,8 +3783,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: The immutable identity of one claimant - the pivot the whole plane turns on, since sessions are keyed per identity.
 - responsibilities:
   - name WHO holds or requests a claim, stably across a span, hashably enough to key a holder table, and legibly enough that a timeout message points at something actionable
-  - compare and hash over (kind, identity_id) ONLY - label is presentation and deliberately excluded, so two references to one claimant compare equal
+  - compare and hash over (kind, identity_id) only; label and thread_ident are presentation and excluded, so two references to one claimant compare equal
   - be CALLER-OWNED: the plane BORROWS it for the life of a transaction and never calls cleanup() on one
+  - claims are matched by that equality with no thread part: two threads submitting equal identities are one holder to ClaimTable, which does not exclude them from each other, and releasing one drops the claims of both
 - owns_state: `_kind`, `_identity_id`, `_label`, `_thread_ident`
 - phases: `runtime`
 - public methods: `cleanup`, `describe`, `identity_id`, `identity_key`, `kind`, `label`, `thread_ident`
@@ -3808,13 +3837,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.aether.aetheric_mediator.information_registry.InformationRegistry`
 - defined at: `src/melder/aether/aetheric_mediator/information_registry.py:158`
 - extends: `Cleanable`
-- role: The reporting surface: answers 'what is happening right now', 'has this region changed since I last looked', and 'is this subsystem running' - all without touching live subsystem state.
+- role: The plane's reporting store: transactions in flight, the newest reported fact per region and each subsystem's participation state, read back as detached values.
 - responsibilities:
-  - stay CALLER-PAID - nothing in the runtime reports automatically, which keeps the admission hot path free of reporting cost
+  - be fed by the Mediator: begin registers the staged transaction, its end unregisters it, and commit runs the root family's apply_commit_delta, which by default reports one fact per granted scope and for the subsystem families also writes participation
   - return DETACHED results: values and strings, never a live StagedTransaction or Identity
   - copy under its RLock so a caller never holds a reference into live registry state
   - hold PARTICIPATION AS A STATE, not a presence: one ParticipationState per subsystem, so 'never wired in' and 'switched off on purpose' stay different answers
-  - be the ONLY store of that fact - Mediator's roster verbs delegate here rather than keeping a second map, which is how the two previously drifted apart
+  - be the only store of participation: the Mediator's roster verbs delegate here
+  - borrow the StagedTransaction records it indexes: cleanup() clears that map without cleaning them
 - owns_state: `_lock`, `_facts`, `_active`, `_participants`
 - phases: `runtime`, `cleanup`
 - public methods: `activity_by_scope`, `activity_by_submitter`, `activity_by_type`, `announce_participant`, `cleanup`, `describe`, `describe_participants`, `forget_participant`, `get_fact`, `is_participating`, `known_subsystems`, `participant_conditions` (+8 more)
@@ -3957,7 +3987,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.aether.aetheric_mediator.participation`
 - defined at: `src/melder/aether/aetheric_mediator/participation.py:1`
-- role: The participation vocabulary: four subsystem states, each written by exactly one edge, and the closed set of basic conditions a subsystem may announce about itself.
+- role: The participation vocabulary: the four subsystem states, and ParticipationConditions.DECLARED_KEYS, the five condition keys the configure and activate families copy from metadata.
 - phases: `runtime`
 
 #### `ParticipationState` (enum)
@@ -3970,8 +4000,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - REGISTERED: announced through Mediator.register_participant; known to the plane, running nothing, declaring nothing
   - CONFIGURED: a SUBSYSTEM_CONFIGURE commit; conditions recorded and trustworthy, still not running
   - ACTIVE: a SUBSYSTEM_ACTIVATE commit; THE ONLY STATE FOR WHICH `emits` IS TRUE
-  - INACTIVE: a SUBSYSTEM_DEACTIVATE commit; it ran and stopped, and KEEPS its last-known conditions because every subsystem `deactivate()` promises to stop without discarding configuration
+  - INACTIVE: a SUBSYSTEM_DEACTIVATE commit; it ran and stopped, and KEEPS its last-known conditions
   - NO transitional member exists: the edges run inside apply_commit_delta while the transaction still holds `subsystem:<name>` EXCLUSIVE, so the claim IS the transitional marker
+  - a configure commit on an ACTIVE subsystem replaces its conditions and leaves it ACTIVE
+  - nothing in src outside the plane announces a participant or reads is_participating
 - phases: `runtime`
 - public methods: `emits`
 
@@ -4058,8 +4090,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: The immutable post-admission record - the inverse of a request: a request is what was ASKED FOR, this is what was GRANTED.
 - responsibilities:
   - give commit-time work a fixed detached view of what was admitted, without handing it the live session or the claim table
-  - stay value-only, carrying metadata already validated through MetadataPolicy and re-copied rather than aliased
-  - be cleaned by ONE owner at ONE moment: TransactionSession.cleanup()
+  - stay value-only: it carries the request's read-only metadata mapping (normalized by MetadataPolicy in TransactionRequest.build), shared rather than copied
+  - be cleaned only by TransactionSession.cleanup(), which the Mediator calls on a failed begin and at its own teardown, not after a commit or fail
+  - granted_scopes is the root request's scope list; scopes a nested join adds through ClaimTable.try_extend are not in it, so commit reports no fact for them and activity_by_scope does not list the transaction under them
 - owns_state: `_request_id`, `_transaction_type`, `_submitter_kind`, `_submitter_id`, `_admitted_at`, `_granted_scopes`, `_metadata`
 - phases: `runtime`, `cleanup`
 - public methods: `admitted_at`, `cleanup`, `describe`, `from_request`, `granted_scopes`, `metadata`, `regions`, `request_id`, `submitter_id`, `submitter_kind`, `transaction_type`
@@ -4092,6 +4125,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.aether.aetheric_mediator.strategies.agent_repair_transaction_strategy`
 - defined at: `src/melder/aether/aetheric_mediator/strategies/agent_repair_transaction_strategy.py:1`
 - role: The repair family - the only one whose claim set is SUPPLIED rather than derived.
+- responsibilities:
+  - claims 'world' INTENT plus each usable string in metadata['repair_scopes'] EXCLUSIVE, or 'world' EXCLUSIVE when there is none
+  - nothing in src begins AGENT_REPAIR
 - phases: `init`, `runtime`
 
 #### `AgentRepairTransactionStrategy` (class)
@@ -4129,7 +4165,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.aether.aetheric_mediator.strategies.checkpoint_load_transaction_strategy`
 - defined at: `src/melder/aether/aetheric_mediator/strategies/checkpoint_load_transaction_strategy.py:1`
-- role: The whole-world load family - the plane's restatement of the crystallizer LoadGate.
+- role: The whole-world load family: claims 'world' EXCLUSIVE; CrystalLoaderSystem.load_checkpoint holds that claim beside the Aether load gate.
 - phases: `init`, `runtime`
 
 #### `CheckpointLoadTransactionStrategy` (class)
@@ -4167,6 +4203,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.aether.aetheric_mediator.strategies.formation_load_transaction_strategy`
 - defined at: `src/melder/aether/aetheric_mediator/strategies/formation_load_transaction_strategy.py:1`
 - role: The single-frame load family - the primary case for frame-scoped parallelism.
+- responsibilities:
+  - claims 'world' INTENT plus 'frame:<target_frame_name>' EXCLUSIVE, or 'world' EXCLUSIVE when no target frame name is given; CrystalLoaderSystem.restore_formation_record begins it
 - phases: `init`, `runtime`
 
 #### `FormationLoadTransactionStrategy` (class)
@@ -4241,7 +4279,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.aether.aetheric_mediator.strategies.index_graft_transaction_strategy`
 - defined at: `src/melder/aether/aetheric_mediator/strategies/index_graft_transaction_strategy.py:1`
-- role: The graft family: the only lane whose subsystem verb takes NO authority today.
+- role: The graft family: claims 'world' INTENT plus 'frame:<host_frame_name>' INTENT, or 'world' EXCLUSIVE without a host frame name.
+- responsibilities:
+  - nothing in src begins INDEX_GRAFT: Crystallizer.graft_index runs with no plane claim and takes no load authority
 - phases: `init`, `runtime`
 
 #### `IndexGraftTransactionStrategy` (class)
@@ -4279,7 +4319,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.aether.aetheric_mediator.strategies.subsystem_activate_transaction_strategy`
 - defined at: `src/melder/aether/aetheric_mediator/strategies/subsystem_activate_transaction_strategy.py:1`
-- role: The activation family: the edge the owner named as the wiring gate.
+- role: The activation family: claims 'world' INTENT plus 'subsystem:<name>' EXCLUSIVE and at commit records that subsystem ACTIVE.
+- responsibilities:
+  - replaces the recorded conditions only when the metadata carries at least one declared key
+  - nothing in src begins SUBSYSTEM_ACTIVATE
 - phases: `init`, `runtime`
 
 #### `SubsystemActivateTransactionStrategy` (class)
@@ -4318,6 +4361,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.aether.aetheric_mediator.strategies.subsystem_configure_transaction_strategy`
 - defined at: `src/melder/aether/aetheric_mediator/strategies/subsystem_configure_transaction_strategy.py:1`
 - role: The configuration family: declaring how a subsystem would run, without running it.
+- responsibilities:
+  - claims 'world' INTENT plus 'subsystem:<name>' EXCLUSIVE ('world' EXCLUSIVE without a name); commit calls InformationRegistry.record_conditions with the declared keys
+  - nothing in src begins SUBSYSTEM_CONFIGURE
 - phases: `init`, `runtime`
 
 #### `SubsystemConfigureTransactionStrategy` (class)
@@ -4356,7 +4402,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.aether.aetheric_mediator.strategies.subsystem_deactivate_transaction_strategy`
 - defined at: `src/melder/aether/aetheric_mediator/strategies/subsystem_deactivate_transaction_strategy.py:1`
-- role: The deactivation family: the inverse edge, and the harder one.
+- role: The deactivation family: claims as the configure family does and at commit records the subsystem INACTIVE, keeping its recorded conditions.
+- responsibilities:
+  - nothing in src begins SUBSYSTEM_DEACTIVATE
 - phases: `init`, `runtime`
 
 #### `SubsystemDeactivateTransactionStrategy` (class)
@@ -4406,8 +4454,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - make a MISSING answer a loud early failure rather than a silent default
   - store the type object itself, never an instance
   - let re-registration REPLACE the previous class deliberately, so a subsystem can override a default - silently keeping the first registration would be the worse behaviour
-  - SELF-SEED at construction with the plane's own family for every vocabulary member, so missing_types() is empty on a fresh registry and a gap is a build error rather than a runtime surprise
-  - import each family module DIRECTLY - there is no strategies/__init__.py, because every melder subpackage is a PEP 420 namespace package and the repo keeps exactly ONE __init__.py
+  - SELF-SEED at construction with one family per TransactionType member, so missing_types() is empty on a fresh registry
+  - import each family module directly: there is no strategies/__init__.py (src/melder holds exactly one __init__.py)
 - owns_state: `_lock`, `_strategies`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `describe`, `is_registered`, `missing_types`, `register`, `resolve`
@@ -4463,9 +4511,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: The immutable pre-admission record, FROZEN BEFORE ADMISSION so acquisition reads a fixed snapshot.
 - responsibilities:
   - state what is being done, by whom, over which scopes, in which modes
-  - stay frozen so the same request cannot admit differently depending on read timing - this is what makes admission deterministic and replayable
+  - stay frozen, so acquisition reads a fixed snapshot of the claims and metadata
   - store the submitter as its two identity STRINGS, holding no live references
-  - be cleaned by ONE owner at ONE moment: TransactionSession.cleanup()
+  - be cleaned only by TransactionSession.cleanup(), which the Mediator calls on a failed begin and at its own teardown, not after a commit or fail
 - owns_state: `_request_id`, `_transaction_type`, `_submitter_kind`, `_submitter_id`, `_created_at`, `_scope_claims`, `_metadata`
 - phases: `runtime`, `cleanup`
 - public methods: `build`, `claim_map`, `cleanup`, `created_at`, `describe`, `metadata`, `request_id`, `scope_claims`, `scope_keys`, `submitter_id`, `submitter_kind`, `transaction_type`
@@ -4511,8 +4559,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - markers: `StrEnum`
 - role: What a transaction does to the world when it fails - an EXPLICIT per-transaction choice rather than an accident of whichever path raised.
 - responsibilities:
-  - UNWIND: run registered rollback actions newest-first, then raise; the world is returned toward its prior shape
-  - LEAVE_BROKEN: run NO rollback actions, record precisely what was left in place, and mark the session BROKEN - the half-built world is a WORK SURFACE for a repairing agent, not debris
+  - UNWIND: TransactionSession.fail runs the registered inverses newest-first and ends ABORTED, returning the failures; it raises nothing
+  - LEAVE_BROKEN: run no inverses, keep their descriptions as residue and mark the session BROKEN - the half-built world is a WORK SURFACE for a repairing agent, not debris
 - phases: `runtime`
 
 #### `SessionStatus` (enum)
@@ -4554,7 +4602,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - carry the two-outcome policy: UNWIND runs the inverses, LEAVE_BROKEN records residue and stops, and BROKEN is its own terminal status rather than a flavour of ABORTED
   - latch abort-only STICKILY, first writer wins, checked inside mark_committing - a span that has learned it cannot commit must not be able to unlearn it
   - retain an UnwindConflictError when an inverse itself fails, PURELY ADDITIVELY: the status still ends ABORTED, because a partial unwind did move toward the prior shape
-- owns_state: `_lock`, `_request`, `_staged`, `_holder`, `_owner_thread_id`, `_depth`, `_status`, `_failure_reason`, `_outcome_policy`, `_rollback_actions`, `_unwind_failures`, `_leave_broken_residue`, `_abort_only_reason`, `_unwind_conflict`
+  - commit needs join depth 0: the root calls leave() before mark_committing
+  - nothing in src registers a rollback action or passes outcome_policy, so sessions begun there are UNWIND with no inverses
+- owns_state: `_lock`, `_request`, `_staged`, `_owner_thread_id`, `_depth`, `_status`, `_failure_reason`, `_outcome_policy`, `_rollback_actions`, `_unwind_failures`, `_leave_broken_residue`, `_abort_only_reason`, `_unwind_conflict`
 - phases: `runtime`, `cleanup`
 - public methods: `abort_only_reason`, `cleanup`, `depth`, `describe`, `discard_inverses`, `fail`, `failure_reason`, `holder`, `is_abort_only`, `join`, `leave`, `leave_broken_residue` (+9 more)
 
@@ -4602,8 +4652,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - keep build_start_plan PURE - it reads identity and metadata and returns a claim map, mutating nothing
   - be REGISTERED AS A CLASS, never an instance: every hook is static or class level, so there is no per-strategy state to guard and concurrency lives entirely in the mediator
   - run apply_commit_delta AT COMMIT WHILE CLAIMS ARE STILL HELD - that invariant is what makes any registry write it performs race-free, and it is where families that claim identically differ from one another
-  - DEFAULT on_start and on_end to nothing rather than making them abstract, so that an override MEANS SOMETHING: most families have no work there, and forcing empty overrides buries the few that freeze real state
+  - DEFAULT on_start and on_end to nothing rather than making them abstract; no built-in family does work in either (agent_repair, checkpoint_load and formation_load override them as no-ops)
   - keep build_start_plan ABSTRACT for the opposite reason - there is no defensible default claim set, and a guessed one is exactly how isolation is lost quietly
+  - apply_commit_delta has a default too: it reports one fact per granted scope through InformationRegistry.report_fact
+  - a nested join runs only the joined family's build_start_plan; on_start, on_end and apply_commit_delta run for the root transaction's family only
 - phases: `runtime`
 - public methods: `apply_commit_delta`, `build_start_plan`, `on_end`, `on_start`
 
@@ -4631,7 +4683,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - markers: `StrEnum`
 - role: The CLOSED set of top-level operations the plane admits, so admission, dispatch, activity indexes and logs all key on one stable vocabulary.
 - responsibilities:
-  - name every structural operation that can claim scopes at world level
+  - name the operations the plane has a strategy family for; src begins only FRAME_CREATE (Aether), CHECKPOINT_LOAD and FORMATION_LOAD (CrystalLoaderSystem)
   - stay closed: wanting to pass a non-member string is the signal a STRATEGY is missing, not a reason to widen the type
   - use exact member names as values; wire_value preserves lowercase reporting tokens and old lowercase values remain readable
 - phases: `init`, `runtime`
@@ -4652,7 +4704,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.aether.aetheric_mediator.unwind_conflict_error`
 - defined at: `src/melder/aether/aetheric_mediator/unwind_conflict_error.py:1`
-- role: The one error type the plane raises for itself: a failed transaction that could not be unwound.
+- role: The plane's one custom error class: TransactionSession.fail builds it and stores it on `unwind_conflict` when an inverse raises; nothing in src raises it.
+- responsibilities:
+  - not built when no inverse was registered: the session just ends ABORTED
 - phases: `runtime`
 
 #### `UnwindConflictError` (class)
@@ -4838,9 +4892,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - tracks shareable root spell lineages per owner
   - coordinates automatic sharing and teardown between cluster members
   - owns the cluster's team store (_team_store, 0.2.8237): binds every member root's ClusterCreations facade to it with the elected leader's id at election and on join, unbinds at unelect and a leader's exit, keeps its instances across leader changes, and disposes it once in cleanup, raising the failures as an ExceptionGroup
-  - runs every leave as one ordered exit (release_member, 0.2.8236): unelect first when the leaver leads, unshare both directions while its share record exists, then remove the membership; drop_member makes the same changes without transactions for a root torn down with its frame or whose exit failed
-- owns_state: `members`, `shared_spells`, `auto_link_dependencies`, `_devops_identity`, `_devops_information_registry`, `_team_store`
-- phases: `runtime`, `cleanup`
+  - runs every leave as one ordered exit (release_member, 0.2.8236): unelect first when the leaver leads, unshare both directions while its share record exists, then remove the membership
+  - drop_member is the exit without transactions, for a root torn down with its frame or whose exit failed: it unelects a leaving leader, removes the membership and share record and unbinds the facade, and removes no contract from any peer
+  - join, leave, elect and unelect each run in their own change-control transaction; other share and unshare calls open one cluster_link transaction per pair
+  - a share or unshare that fails for one spell or peer is swallowed and the pass goes on
+  - cleanup, and so ConduitCloud.delete_cluster, removes no contract between former members
+  - emits a ClusterCrystal on membership, share and leader changes, and records its removal, when the Crystallizer is activated
+- owns_state: `members`, `shared_spells`, `auto_link_dependencies`, `master_conduit_id`, `_lock`, `_devops_identity`, `_team_store`
+- phases: `init`, `runtime`, `cleanup`
 - public methods: `add_and_share_spell`, `add_member`, `add_shared_spell`, `bind_elected_leader`, `bind_member`, `cleanup`, `describe`, `drop_member`, `elect_leader`, `get_members`, `get_shared_spells`, `handle_join` (+15 more)
 
 ### Edges out
@@ -4850,9 +4909,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.conduit.conduit_cluster.ConduitCluster` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
 | `melder.aether.conduit.conduit_cluster.ConduitCluster` | owns_lifecycle_of | `melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity` | one_to_one | init,runtime,cleanup | authored |
 | `melder.aether.conduit.conduit_cluster.ConduitCluster` | borrows | `melder.aether.aetheric_frame.dev_ops.devops_information_registry.DevopsInformationRegistry` | one_to_one | runtime | authored |
+| `melder.aether.conduit.conduit_cluster.ConduitCluster` | owns_lifecycle_of | `melder.aether.conduit.creations.creations.Creations` | one_to_one | init,runtime,cleanup | authored |
 
 - `melder.aether.conduit.conduit_cluster.ConduitCluster` -> `melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity`: ConduitCluster creates and owns one cluster-scoped DevopsIdentity for membership reporting.
 - `melder.aether.conduit.conduit_cluster.ConduitCluster` -> `melder.aether.aetheric_frame.dev_ops.devops_information_registry.DevopsInformationRegistry`: ConduitCluster borrows the frame dev-ops information registry to publish cluster membership relations.
+- `melder.aether.conduit.conduit_cluster.ConduitCluster` -> `melder.aether.conduit.creations.creations.Creations`: The cluster builds its team store (_team_store) at construction and disposes it in cleanup.
 
 ### Edge candidates (7, unconfirmed)
 
@@ -4980,22 +5041,27 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Contract and lineage graph manager for a conduit.
 - responsibilities:
-  - manages peer contracts
+  - manages peer contracts: links two normal root conduits of one frame in dynamic mode, with one Contract held by both wards and a link bucket in each Book
   - manages lesser-conduit lineage
   - detaches both parent relationship directions when a childless lesser becomes an independent normal root
-  - applies policy to link creation and severing
+  - applies Policies to link creation (inbound_only, outbound_only) and to spell grants (the owner's block_all and whitelist_all); severing checks no policy
   - updates contracted spell visibility
-  - retains a descendant that could not finish its pool return and prevents ancestor pooling; a child that finished but raised disposal failures is returned to the pooling parent
-  - resolves attached lessers by id over per-level dict.copy() snapshots of its child map, skipping children whose ward was torn down; a pooled shell and, since 0.2.8319, a lesser torn down for good have left the map, so neither is found
+  - retains a descendant that could not finish its pool return and raises, so the ancestor is not pooled; disposal failures of a child that did finish go back to the pooling caller or are logged
+  - resolves attached lessers by id over per-level dict.copy() snapshots of its child map, skipping children whose ward was torn down; a pooled shell and a lesser torn down for good have left the map, so neither is found
   - raises its lesser children's disposal failures after finishing its own teardown
-  - walks its contract registry under its own lock when it tells index-link borrowers about the owner's notch, member moves and index destroy, so a concurrent link or sever waits (0.2.8231)
-  - reads and writes a contract's detail maps under that contract's lock, answers contract reads by key first and resolves contract listings through the Book's id maps without taking the conduit lock (0.2.8231)
+  - walks its contract registry under its own lock when it tells index-link borrowers about the owner's notch, member moves and index destroy, so a concurrent _link or _sever_link waits (0.2.8231)
+  - writes a contract's spell and index detail maps under that contract's lock; the keyed spell reads take it too, while listings of all spells, validation and _describe_contract read under the ward lock only; none of these takes the conduit's lock
   - grants one version per add_spell_to_contract - the borrower's copy active while that version is the lineage's active member, parked by a notch away and active again on a notch back - while an index link follows the lineage to every new version (_emit_index_notch); every change of a borrower's active copy ends in the borrower Book's marking mutators (0.2.8250)
   - resolves a grant's or release's spell_id exactly (_check_spell_id_and_spell), so a parked spell_id is granted or released as itself, and names each granted version's own Spell in the outbound half of a contract listing; the contract dependency walk and its preflight (_link_spell_dependencies, _preflight_contract_dependency_collisions) and the transfer's spell_id handle (_transfer_spell_ownership) take an explicit index step - the spell that owns the spell_id, then the spell its index has active in the owner's Book (0.2.8253)
   - releases a disposed version from every contract whose owner side holds its Detail - an index link's member Detail or a version grant, with the borrower's entry, active or parked, and its borrowed id - under its own lock, before the Book disposes it, and emits each changed contract's record afterwards (_emit_spell_disposed, 0.2.8261)
-  - takes its conduit out of its parent ward's _lesser_conduits in cleanup(), under its own lock, after its own children are cleaned and before _parent_conduit is deleted - pop with a default, so a child already detached is a no-op, and a root ward has no parent - so a lesser torn down for good leaves the registry as a pool return does; cleanup_all_lesser_conduits walks a list() snapshot because each child now removes itself while the walk runs (#354, 0.2.8319)
-- owns_state: `_contracts`, `_lesser_conduits`, `_parent_conduit`, `_root_conduit`
-- phases: `runtime`, `cleanup`
+  - takes its conduit out of its parent ward's _lesser_conduits in cleanup(), under its own lock and after its own children are cleaned, so a lesser torn down for good leaves the registry as a pool return does; cleanup_all_lesser_conduits walks a list() snapshot because each child removes itself during the walk (#354, 0.2.8319)
+  - cleanup severs every link, permanently cleans the lesser conduits and calls cleanup() on the SafeLogger it shares with its conduit
+  - with link_dependencies, preflights binding-key collisions over the dependency closure, contracts each dependency another conduit owns (linking to that owner first) and removes the root's sources when that fails
+  - index links (_add_index_to_contract) contract the current and later members of a SpellIndex; a member of an index link is neither re-granted at another permission nor released on its own
+  - a release that empties a contract severs the link (_remove_spell_from_contract, _remove_root_from_contracts)
+  - transfers spell ownership through a TransferOfOwnership (dynamic mode only)
+- owns_state: `_lock`, `_contracts`, `_initiated_index`, `_received_index`, `_lesser_conduits`, `_parent_conduit`, `_root_conduit`, `_policy`, `_devops_identity`
+- phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `cleanup_all_lesser_conduits`, `root_conduit`
 
 ### Edges out
@@ -5007,11 +5073,17 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` | owns_lifecycle_of | `melder.aether.conduit.conduit_ward.contract.contract.Contract` | one_to_many | runtime,cleanup | authored |
 | `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` | uses | `melder.aether.conduit.conduit_ward.permissions.permissions.Permissions` | many_to_one | runtime | authored |
 | `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` | uses | `melder.aether.conduit.conduit_ward.policies.policies.Policies` | many_to_one | runtime | authored |
+| `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` | owns_lifecycle_of | `melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` | owns_lifecycle_of | `melder.aether.conduit.conduit.Conduit` | one_to_many | runtime,cleanup | authored |
+| `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` | uses | `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership` | one_to_many | runtime | authored |
 
 - `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` -> `melder.aether.conduit.conduit_state.conduit_state.ConduitState`: ConduitWard uses ConduitState to interpret lineage mode and enforce lesser-versus-normal contract behavior.
 - `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` -> `melder.aether.conduit.conduit_ward.contract.contract.Contract`: ConduitWard owns the active contract objects linked to the conduit.
-- `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` -> `melder.aether.conduit.conduit_ward.permissions.permissions.Permissions`: ConduitWard checks and propagates Permissions when deciding whether a lineage may be contracted or borrowed.
+- `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` -> `melder.aether.conduit.conduit_ward.permissions.permissions.Permissions`: ConduitWard checks a spell's Permissions against the requested ones when it grants the spell into a contract.
 - `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` -> `melder.aether.conduit.conduit_ward.policies.policies.Policies`: ConduitWard uses Policies to govern dynamic contracting direction and whitelist/block overrides.
+- `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` -> `melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity`: A normal conduit's ward creates its own DevopsIdentity and cleans it in cleanup.
+- `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` -> `melder.aether.conduit.conduit.Conduit`: The ward's cleanup permanently cleans every lesser conduit in its child map.
+- `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` -> `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership`: _transfer_spell_ownership builds one per transfer, runs preflight, then execute.
 
 ### Edge candidates (11, unconfirmed)
 
@@ -5056,10 +5128,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Bidirectional contract between two conduit wards.
 - responsibilities:
-  - stores symmetric spell detail maps for both wards
+  - stores, per ward, one spell Detail map and one IndexDetail map (_details_a/_b, _index_details_a/_b)
   - tracks the two participating ward endpoints
   - owns the detail entries recorded for that contract
-- owns_state: `_ward_a`, `_ward_b`, `_details_a`, `_details_b`
+  - a second entry for one spell_id or index_id at another permission raises; at the same permission its root sources are merged
+  - _clear_contract drops the spell Details of both sides and leaves the IndexDetails
+- owns_state: `_lock`, `_id`, `_ward_a`, `_ward_b`, `_details_a`, `_details_b`, `_index_details_a`, `_index_details_b`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`
 
@@ -5073,10 +5147,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.conduit.conduit_ward.contract.contract.Contract` | owns_lifecycle_of | `melder.aether.conduit.conduit_ward.contract.details.Detail` | one_to_many | runtime,cleanup | authored |
 | `melder.aether.conduit.conduit_ward.contract.contract.Contract` | uses | `melder.aether.conduit.conduit_ward.permissions.permissions.Permissions` | many_to_one | runtime | authored |
 
-- `melder.aether.conduit.conduit_ward.contract.contract.Contract` -> `melder.aether.conduit.conduit_ward.contract.contract_types.contract_types.ContractTypes`: Contract uses ContractTypes when granting or reconstructing detail entries from each ward perspective.
-- `melder.aether.conduit.conduit_ward.contract.contract.Contract` -> `melder.aether.conduit.conduit_ward.contract.detail_reason.DetailReason`: Contract uses DetailReason when recording why a detail exists inside the peer relationship.
+- `melder.aether.conduit.conduit_ward.contract.contract.Contract` -> `melder.aether.conduit.conduit_ward.contract.contract_types.contract_types.ContractTypes`: Contract names ContractTypes only in _grant, which has no caller in src/melder; ConduitWard builds the Details its maps hold.
+- `melder.aether.conduit.conduit_ward.contract.contract.Contract` -> `melder.aether.conduit.conduit_ward.contract.detail_reason.DetailReason`: Contract names DetailReason only in _grant, which has no caller in src/melder; ConduitWard sets the reason on the Details its maps hold.
 - `melder.aether.conduit.conduit_ward.contract.contract.Contract` -> `melder.aether.conduit.conduit_ward.contract.details.Detail`: Contract owns the spell-level detail entries stored on each side of the contract.
-- `melder.aether.conduit.conduit_ward.contract.contract.Contract` -> `melder.aether.conduit.conduit_ward.permissions.permissions.Permissions`: Contract uses Permissions to record granted capability levels for contracted spell details.
+- `melder.aether.conduit.conduit_ward.contract.contract.Contract` -> `melder.aether.conduit.conduit_ward.permissions.permissions.Permissions`: Contract compares a new entry's Permissions with the stored one and refuses a different level.
 
 ### Edge candidates (4, unconfirmed)
 
@@ -5115,6 +5189,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Perspective enum for contract detail entries.
 - responsibilities:
   - labels whether a contract detail is initiated or received from one ward perspective
+  - ConduitWard builds every Detail and IndexDetail as received; initiated is written only by Contract._grant, which has no caller in src/melder
 - owns_state: `initiated`, `received`
 - phases: `runtime`
 
@@ -5146,6 +5221,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Reason enum for why one contract detail exists.
 - responsibilities:
   - labels root, dependency, manual, and other contract-detail causes
+  - stored on each Detail and recorded with the contract by the Crystallizer; no code in src/melder branches on it
 - owns_state: `root`, `dependency`, `manual`, `other`
 - phases: `runtime`
 
@@ -5176,10 +5252,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Spell-level permission entry stored inside a contract.
 - responsibilities:
-  - stores lineage identity, version-at-contract time, permission, and direction metadata
+  - holds the SpellIndex, the granted version's spell_id, the permission, the ContractTypes and the DetailReason
   - tracks source root spell ids for reversible dependency-linked sharing
   - answers lineage membership through SpellIndex._has_spell_unless_cleaned, so an index its owner cleaned answers False instead of raising
-- owns_state: `spell_index`, `spell_id`, `permissions`, `contract_type`, `reason`, `sources`
+- owns_state: `_lock`, `_id`, `spell_index`, `spell_id`, `permissions`, `contract_type`, `reason`, `sources`
 - phases: `runtime`, `cleanup`
 - public methods: `add_source`, `cleanup`, `has_spell`, `remove_source`
 
@@ -5190,10 +5266,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Index-level entry subscribing a peer to a whole SpellIndex rather than one version.
 - responsibilities:
-  - follow the index's selected member rather than pinning a version
+  - follows the index's selected member rather than pinning a version: selected_spell_id is rewritten by update_selected on a notch
   - answers lineage membership through SpellIndex._has_spell_unless_cleaned, so an index its owner cleaned answers False instead of raising
-- owns_state: `spell_index`, `selected_spell_id`, `permissions`, `contract_type`, `reason`, `sources`
-- phases: `runtime`
+- owns_state: `_lock`, `_id`, `spell_index`, `selected_spell_id`, `permissions`, `contract_type`, `reason`, `sources`
+- phases: `runtime`, `cleanup`
 - public methods: `add_source`, `cleanup`, `has_spell`, `index_id`, `remove_source`, `update_selected`
 
 ### Edges out
@@ -5278,6 +5354,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Runtime policy mode enum for conduit-to-conduit contracting.
 - responsibilities:
   - labels default, whitelist-all, block-all, inbound-only, and outbound-only contracting modes
+  - ConduitWard._link reads inbound_only and outbound_only; spell grants read block_all (refused) and whitelist_all (a Permissions.block spell passes only when the grant also asks for block); _link does not check block_all
+  - values equal the member names; the older numbers 1-5 are still accepted by value
 - owns_state: `default`, `whitelist_all`, `block_all`, `inbound_only`, `outbound_only`
 - phases: `runtime`
 
@@ -6746,8 +6824,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - owns default and per-Book hook registration for Meld, Conduit, link and contract events
   - supplies immutable initial Bind callbacks for independently adjustable Book registries
   - freezes hook seeds and records effective callback presence without serializing callables
-  - accepts origin Bind stage markers at freeze and re-freeze and preserves them in complete Book-twin emission
+  - freeze() validates, then emits a SpellbookCrystal at freeze and re-freeze when the origin Book is dynamic and the Crystallizer is activated, including the origin Bind stage markers passed in
   - reports its target frame (aether_frame, fixed at construction) and its freeze state (frozen, read under its lock) without changing either
+  - load_recorded_dictionary() replays recorded values through set_property, backfills missing defaults, freezes and returns the rejected and backfilled keys
 - owns_state: `_aether_frame`, `_properties`, `available_properties`, `_idempotent_keys`, `_conduit_hooks`, `_meld_hooks`, `_bind_hooks`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `add_disposal_methods`, `add_hook`, `add_hooks`, `aether_frame`, `build`, `cleanup`, `clear_bind_hooks`, `clear_properties`, `finalize`, `freeze`, `frozen` (+20 more)
@@ -6792,9 +6871,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.aether.spellbook.configuration.system_state.SystemState`
 - defined at: `src/melder/aether/spellbook/configuration/system_state.py:4`
 - markers: `StrEnum`
-- role: High-level runtime posture enum for a spellbook/system.
+- role: Frame posture enum (automatic or dynamic), held by the Aetheric frame configuration.
 - responsibilities:
   - labels automatic and dynamic runtime posture modes
+  - maps the legacy integer values 1 and 2 to automatic and dynamic
 - owns_state: `automatic`, `dynamic`
 - phases: `runtime`
 
@@ -7024,7 +7104,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - hold the dependency keys plus the override and contract keys for that parameter
   - carries override_required position, parameter kind and descriptive references without dependency instance keys
   - carries unresolved_input sources with override key, position and parameter kind and no dependency keys
-- owns_state: `kind`, `dependency_keys`, `override_key`, `contract_key`, `is_collection`
+- owns_state: `kind`, `dependency_keys`, `override_key`, `contract_key`, `is_collection`, `position`, `parameter_kind`, `referenced_spell_ids`
 - phases: `compile`
 
 #### `SpellInjectionInstanceSpec` (class)
@@ -7036,7 +7116,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - hold the parameter sources for one concrete instance key
   - carry the aggregation and positional-override posture and the contract payload alongside them
   - freezes required_override_params as name, position, kind and reference-ID value tuples
-- owns_state: `param_sources`, `allow_list_aggregation`, `uses_positional_override`, `contract_payload`, `collection_param_names`
+  - keeps the contract payload's reference table (contract_payload_refs) beside the payload
+- owns_state: `param_sources`, `allow_list_aggregation`, `uses_positional_override`, `contract_payload`, `contract_payload_refs`, `collection_param_names`, `required_override_params`
 - phases: `compile`
 
 #### `SpellInjectionAnalysis` (class)
@@ -7092,10 +7173,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Processor-owned occurrence contract-routing section for one spell model.
 - responsibilities:
-  - stores SpellContract-derived payload routing by occurrence and by spell id
+  - stores SpellContract-derived payload routing by occurrence and by spell id, plus the reference tables by occurrence
   - tracks contract dependency completeness and payload counts
   - owns cleanup of the fitted contract-routing section state
-- owns_state: `contract_overrides_by_occurrence`, `contract_overrides_by_spell_id`, `contract_dependencies_complete`
+- owns_state: `contract_overrides_by_occurrence`, `contract_overrides_by_spell_id`, `contract_override_refs_by_occurrence`, `contract_dependencies_complete`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`
 
@@ -7213,6 +7294,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - carry spell id/name, the spell and its call target, existence, and the kind flags
   - let planner strategies read runtime truth from the fitted model instead of the live book
+  - carries the disposal method names, has_disposal_methods and the user-created object
 - owns_state: `spell_id`, `spell_name`, `spell`, `call_target`, `existence`, `is_existing_creation`, `is_class_spell`
 - phases: `compile`
 
@@ -7605,6 +7687,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - derives root dependency and positional-override summary selectors for planning
   - emits required supplied-input sources from local topology even without occurrence dependency entries
   - emits unresolved_input sources from local topology so the planners treat those parameters as override targets
+  - gives a shared provider one contract payload; distinct payloads across its contract edges raise MeldExecutionError
+  - requires the graph, instance and contract sections first and cleans a superseded injection section
 - phases: `runtime`
 - public methods: `process`, `strategy_id`
 
@@ -7870,6 +7954,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - builds one parameter row per topology socket, falling back to the injection source
   - accumulates logical path counts parents first
   - fits model.site_graph_shape when a caller runs it as a processor strategy
+  - build_site_graph is also called by SitePlanLowering, with injection sources rebuilt from site-plan steps
 - phases: `runtime`
 - public methods: `build_site_graph`, `process`, `strategy_id`
 
@@ -7916,8 +8001,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Phase 5 rooted deep-DAG blueprint for one spell.
 - responsibilities:
   - stores the rooted deep DAG and stable execution order for one root spell
-  - owns the PathRegistry that Phase 8 mints root-relative path ids into (no socket references since S5a/R1)
+  - owns the PathRegistry (root-relative path ids with shared prefixes, no socket references) that Phase-8 occurrence analysis mints into
   - hands off rooted structure to system validation, change-control, and later planning phases
+  - carries the requires_spellspace_request flag that Phase 5 copies onto the root spell
 - owns_state: `_root_spell_id`, `_root_lineage_id`, `_dag`, `_ordered_node_ids`, `_requires_spellspace_request`, `_path_registry`
 - phases: `validation`, `runtime`, `cleanup`
 - public methods: `cleanup`, `dag`, `ordered_node_ids`, `path_registry`, `requires_spellspace_request`, `root_lineage_id`, `root_spell_id`
@@ -8159,11 +8245,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_cache_codegen_creation_discovery_strategy`
 - defined at: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/codegen_creation_discovery_system/strategies/generalized_cache_codegen_creation_discovery_strategy.py:1`
-- role: Phase-11 discovery strategy for the generalized_cache family.
+- role: Unregistered Phase-11 discovery strategy naming a generalized_cache creation family that does not exist.
 - responsibilities:
-  - claims generalized planner output for the manifest-first creation family
-  - selects one concrete codegen style from plan candidates
-  - sits ahead of the legacy generalized discovery strategy as the rollback seam
+  - discover() would claim generalized_codegen_plan output for the creation id generalized_cache_codegen_creation, which SpellCodegenStrategyBuilder does not register
+  - takes the first plan candidate style, else generalized_default; the model is not read
+  - not registered in CodegenCreationDiscoveryStrategyBuilder and imported by no module, so discovery never calls it
 - phases: `runtime`
 
 #### `GeneralizedCacheCodegenCreationDiscoveryStrategy` (class)
@@ -8184,11 +8270,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_cache_codegen_creation_discovery_strategy.GeneralizedCacheCodegenCreationDiscoveryStrategy` | specializes | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery_strategy.CodegenCreationDiscoveryStrategy` | - | - | derived |
-| `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_cache_codegen_creation_discovery_strategy` | uses | `melder.aether.spellbook.spell_compiler.artifact_processor.spell_codegen_model.SpellCodegenModel` | one_to_one | runtime | authored |
+| `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_cache_codegen_creation_discovery_strategy` | uses | `melder.aether.spellbook.spell_compiler.codegen_planner.spell_codegen_plan.SpellCodegenPlan` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_cache_codegen_creation_discovery_strategy` | creates | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery.CodegenCreationDiscovery` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_cache_codegen_creation_discovery_strategy` | specializes | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery_strategy.CodegenCreationDiscoveryStrategy` | one_to_one | runtime | authored |
 
-- `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_cache_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.artifact_processor.spell_codegen_model.SpellCodegenModel`: GeneralizedCacheCodegenCreationDiscoveryStrategy inspects the fitted SpellCodegenModel when deciding whether to claim the current pair.
+- `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_cache_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.codegen_planner.spell_codegen_plan.SpellCodegenPlan`: GeneralizedCacheCodegenCreationDiscoveryStrategy.discover() decides from the plan's metadata['selected_strategy_id'] and candidate_codegen_style_ids; the model argument is ignored.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_cache_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery.CodegenCreationDiscovery`: GeneralizedCacheCodegenCreationDiscoveryStrategy returns a CodegenCreationDiscovery when it claims the current model/plan pair.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_cache_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery_strategy.CodegenCreationDiscoveryStrategy`: GeneralizedCacheCodegenCreationDiscoveryStrategy specializes the abstract discovery-strategy contract.
 
@@ -8217,7 +8303,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - claims generalized planner output for the generalized creation family
   - selects one concrete codegen style from plan candidates
-  - preserves the previous generalized selection behavior behind an explicit strategy contract
+  - claims by the plan's selected_strategy_id and takes the first candidate style, else its own default; the model is not read
 - phases: `runtime`
 
 #### `GeneralizedCodegenCreationDiscoveryStrategy` (class)
@@ -8238,11 +8324,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_codegen_creation_discovery_strategy.GeneralizedCodegenCreationDiscoveryStrategy` | specializes | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery_strategy.CodegenCreationDiscoveryStrategy` | - | - | derived |
-| `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_codegen_creation_discovery_strategy` | uses | `melder.aether.spellbook.spell_compiler.artifact_processor.spell_codegen_model.SpellCodegenModel` | one_to_one | runtime | authored |
+| `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_codegen_creation_discovery_strategy` | uses | `melder.aether.spellbook.spell_compiler.codegen_planner.spell_codegen_plan.SpellCodegenPlan` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_codegen_creation_discovery_strategy` | creates | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery.CodegenCreationDiscovery` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_codegen_creation_discovery_strategy` | specializes | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery_strategy.CodegenCreationDiscoveryStrategy` | one_to_one | runtime | authored |
 
-- `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.artifact_processor.spell_codegen_model.SpellCodegenModel`: GeneralizedCodegenCreationDiscoveryStrategy inspects the fitted SpellCodegenModel when deciding whether to claim the current pair.
+- `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.codegen_planner.spell_codegen_plan.SpellCodegenPlan`: GeneralizedCodegenCreationDiscoveryStrategy.discover() decides from the plan's metadata['selected_strategy_id'] and candidate_codegen_style_ids; the model argument is ignored.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery.CodegenCreationDiscovery`: GeneralizedCodegenCreationDiscoveryStrategy returns a CodegenCreationDiscovery when it claims the current model/plan pair.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery_strategy.CodegenCreationDiscoveryStrategy`: GeneralizedCodegenCreationDiscoveryStrategy specializes the abstract discovery-strategy contract.
 
@@ -8272,6 +8358,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - claims many_only planner output
   - routes it to the dedicated many_only creation family
   - selects one concrete codegen style from plan candidates
+  - claims by the plan's selected_strategy_id and takes the first candidate style, else its own default; the model is not read
 - phases: `runtime`
 
 #### `ManyOnlyCodegenCreationDiscoveryStrategy` (class)
@@ -8291,11 +8378,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.many_only_codegen_creation_discovery_strategy.ManyOnlyCodegenCreationDiscoveryStrategy` | specializes | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery_strategy.CodegenCreationDiscoveryStrategy` | - | - | derived |
-| `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.many_only_codegen_creation_discovery_strategy` | uses | `melder.aether.spellbook.spell_compiler.artifact_processor.spell_codegen_model.SpellCodegenModel` | one_to_one | runtime | authored |
+| `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.many_only_codegen_creation_discovery_strategy` | uses | `melder.aether.spellbook.spell_compiler.codegen_planner.spell_codegen_plan.SpellCodegenPlan` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.many_only_codegen_creation_discovery_strategy` | creates | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery.CodegenCreationDiscovery` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.many_only_codegen_creation_discovery_strategy` | specializes | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery_strategy.CodegenCreationDiscoveryStrategy` | one_to_one | runtime | authored |
 
-- `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.many_only_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.artifact_processor.spell_codegen_model.SpellCodegenModel`: ManyOnlyCodegenCreationDiscoveryStrategy inspects the fitted SpellCodegenModel when deciding whether to claim the current pair.
+- `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.many_only_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.codegen_planner.spell_codegen_plan.SpellCodegenPlan`: ManyOnlyCodegenCreationDiscoveryStrategy.discover() decides from the plan's metadata['selected_strategy_id'] and candidate_codegen_style_ids; the model argument is ignored.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.many_only_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery.CodegenCreationDiscovery`: ManyOnlyCodegenCreationDiscoveryStrategy returns a CodegenCreationDiscovery when it claims the current model/plan pair.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.many_only_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery_strategy.CodegenCreationDiscoveryStrategy`: ManyOnlyCodegenCreationDiscoveryStrategy specializes the abstract discovery-strategy contract.
 
@@ -8325,6 +8412,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - claims solo planner output
   - routes it to the dedicated solo creation family
   - selects one concrete codegen style from plan candidates
+  - claims by the plan's selected_strategy_id and takes the first candidate style, else its own default; the model is not read
 - phases: `runtime`
 
 #### `SoloCodegenCreationDiscoveryStrategy` (class)
@@ -8344,11 +8432,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.solo_codegen_creation_discovery_strategy.SoloCodegenCreationDiscoveryStrategy` | specializes | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery_strategy.CodegenCreationDiscoveryStrategy` | - | - | derived |
-| `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.solo_codegen_creation_discovery_strategy` | uses | `melder.aether.spellbook.spell_compiler.artifact_processor.spell_codegen_model.SpellCodegenModel` | one_to_one | runtime | authored |
+| `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.solo_codegen_creation_discovery_strategy` | uses | `melder.aether.spellbook.spell_compiler.codegen_planner.spell_codegen_plan.SpellCodegenPlan` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.solo_codegen_creation_discovery_strategy` | creates | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery.CodegenCreationDiscovery` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.solo_codegen_creation_discovery_strategy` | specializes | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery_strategy.CodegenCreationDiscoveryStrategy` | one_to_one | runtime | authored |
 
-- `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.solo_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.artifact_processor.spell_codegen_model.SpellCodegenModel`: SoloCodegenCreationDiscoveryStrategy inspects the fitted SpellCodegenModel when deciding whether to claim the current pair.
+- `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.solo_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.codegen_planner.spell_codegen_plan.SpellCodegenPlan`: SoloCodegenCreationDiscoveryStrategy.discover() decides from the plan's metadata['selected_strategy_id'] and candidate_codegen_style_ids; the model argument is ignored.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.solo_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery.CodegenCreationDiscovery`: SoloCodegenCreationDiscoveryStrategy returns a CodegenCreationDiscovery when it claims the current model/plan pair.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.solo_codegen_creation_discovery_strategy` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.codegen_creation_discovery_strategy.CodegenCreationDiscoveryStrategy`: SoloCodegenCreationDiscoveryStrategy specializes the abstract discovery-strategy contract.
 
@@ -8470,9 +8558,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/codegen_creation_schema_helpers.py:12`
 - role: Shared phase-11 helper surface for codegen-creation families.
 - responsibilities:
-  - serializes deterministic signature parts and hashes phase-11 schema payloads
+  - delegates signature serialization, hashing, value freezing and contract-payload projection to CodegenSignature
   - normalizes transient plans and instance keys into schema-safe forms
   - builds reusable phase-11 step IR rows and no-overrides compile signatures
+  - memoizes the phase-11 step IR rows on the plan object it is given
+  - at hydration, resolves contract-override references back to live payload values from the consumer parameter's SpellContract or SpellMap default
 - phases: `runtime`
 - public methods: `build_fast_transient_schema`, `build_fast_transient_signature`, `build_no_overrides_codegen_creation_step_signature_row`, `build_phase11_step_ir_row`, `contract_payload_refs_from_row`, `freeze_phase11_schema_value`, `get_phase11_step_ir_rows`, `hash_codegen_signature`, `is_replayable_contract_payload_value`, `normalize_instance_key`, `project_contract_payload_entry`, `resolve_contract_override_ref` (+2 more)
 
@@ -8481,10 +8571,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.codegen_creation_schema_helpers.CodegenCreationSchemaHelpers` | uses | `melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellGeneralizedCodegenLanePlan` | one_to_one | runtime | authored |
-| `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.codegen_creation_schema_helpers.CodegenCreationSchemaHelpers` | uses | `melder.aether.spellbook.spell_compiler.executor_code_cache` | one_to_one | runtime | authored |
+| `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.codegen_creation_schema_helpers.CodegenCreationSchemaHelpers` | uses | `melder.aether.spellbook.spell_compiler.shared_assets.codegen_signature.CodegenSignature` | one_to_one | runtime | authored |
 
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.codegen_creation_schema_helpers.CodegenCreationSchemaHelpers` -> `melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellGeneralizedCodegenLanePlan`: CodegenCreationSchemaHelpers reads SpellGeneralizedCodegenLanePlan steps, memoized phase-11 rows, and fast-transient payloads when exporting schema-only phase-11 data.
-- `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.codegen_creation_schema_helpers.CodegenCreationSchemaHelpers` -> `melder.aether.spellbook.spell_compiler.executor_code_cache`: CodegenCreationSchemaHelpers shapes deterministic IR/signature payloads later consumed by emitted executor compilation and caching.
+- `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.codegen_creation_schema_helpers.CodegenCreationSchemaHelpers` -> `melder.aether.spellbook.spell_compiler.shared_assets.codegen_signature.CodegenSignature`: The serialize, hash, freeze and projection methods call CodegenSignature.
 
 ### Edge candidates (1, unconfirmed)
 
@@ -8555,11 +8645,15 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache` | creates | `melder.aether.conduit.meld.creation_context.creation_context.CreationContext` | one_to_many | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache` | uses | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation.spell_codegen_creation.SpellCodegenCreation` | one_to_one | runtime | authored |
-| `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache` | uses | `melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellGeneralizedCodegenLanePlan` | one_to_one | runtime | authored |
+| `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache` | uses | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` | one_to_one | runtime | authored |
+| `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache` | uses | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.solo_creation_cache` | one_to_one | runtime | authored |
+| `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache` | uses | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.many_only.many_only_creation_cache` | one_to_one | runtime | authored |
 
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache` -> `melder.aether.conduit.meld.creation_context.creation_context.CreationContext`: manifest_creation_cache dispatches lazy CreationContext reload through family-specific manifest cache loaders.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation.spell_codegen_creation.SpellCodegenCreation`: manifest_creation_cache builds package envelopes from live SpellCodegenCreation metadata and family ids.
-- `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache` -> `melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellGeneralizedCodegenLanePlan`: manifest_creation_cache dispatches generalized lane-plan reload through the cached phase-11 row and transient-plan surfaces on SpellGeneralizedCodegenLanePlan.
+- `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache`: load_creation_context_lazy imports and calls the generalized family loader for its family id.
+- `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.solo_creation_cache`: load_creation_context_lazy imports and calls the solo family loader for its family id.
+- `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.many_only.many_only_creation_cache`: load_creation_context_lazy imports and calls the many_only family loader for its family id.
 
 <!-- END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/manifest_creation_cache.py -->
 
@@ -8695,18 +8789,18 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Per-plan emission state: places steps at top level or inside shared-site misses and renders the plan source.
 - responsibilities:
-  - places many sites with their consumer and shared sites at their consumers' common context
+  - places each site at the lowest context common to its consumers (a many site at its one consumer's context); the root and a shared site that has a supplied value stay at the plan top
   - emits hit reads with out-of-line misses that build children before taking the build guard
   - chooses a direct call or generic construction per step and builds call arguments
-  - emits conflict guards and unresolved-input refusals at context tops
+  - emits conflict guards at the plan top and an unresolved-input refusal at the top of each context that needs one
   - leaves out the root miss's guard in a normal plan whose calling route door already holds it (unique_per_conduit and spellspace roots, 0.2.73)
-  - emits a dict literal of exactly the dependency values a generic construction reads, where it runs (lazy instance_results, 2026-10-03): no dict at the plan top, no per-step stores, no dict parameter on misses; _place passes a generic member's providers into its miss like a direct member's operands
-  - binds an automatic world's unique-site owner store as a plan constant (owner-store constants, 2026-10-03): _owner_store_constant admits a unique site whose provider spell is owned by an automatic conduit and has an owner store; _emit_shared_hit then binds c{i} in the namespace and emits no alias line, while dynamic, unowned and meld.<store> sites keep the per-creation read and the miss keeps its c{i} parameter
-  - registers every disposal-bearing many site through many_store, the meld's innermost scope (the spellspace store, else the conduit store), at the top level and inside a shared site's miss alike (0.2.8267): a function that registers one emits the store selection (_many_store_prologue) - the plan at its top, a miss after its unresolved-input check - so a slotted holder's many children belong to the scope that built them, never to the holder's owner (0.2.8235-0.2.8265 registered them in the holder's store and, from 0.2.8238, recorded them with the holder); warm _site_plan_executor bodies are unchanged
-  - emits managed sites (0.2.8245): a leasing site (no winning key on its own parameters) has its own miss and exactly one consumer, and its lease - an inline pop of a plan-constant pool on an automatic owner, else a per-creation pool read whose miss raises the named missing-pool error - is emitted in its consumer's lease group; the miss checks unresolved inputs, reserves, builds the children and the object inside a try whose handler abandons, then adopts the disposal-bearing many children; a fresh site (a winning key on its own parameters) is built like a many step and never pooled
-  - puts every lease of a consumer back when its construction region raises (_return_leases) and returns a lost cold race's unused leases (_return_unused_leases); a plan without a managed step is byte-identical and binds none of the three helpers (0.2.8245)
+  - emits a dict literal of exactly the dependency values a generic construction reads, where it runs (no dict at the plan top, no per-step stores, no dict parameter on misses); a generic member's providers are passed into its miss like a direct member's operands
+  - binds a unique site's owner store as a plan constant when its provider spell is not in a dynamic environment and has an owner store (_owner_store_constant): _emit_shared_hit puts c{i} in the namespace and emits no alias line; dynamic, unowned and meld.<store> sites keep the per-creation read; the miss keeps its c{i} parameter
+  - registers every disposal-bearing many site through many_store (the spellspace store, else the conduit store), at the plan top and inside a shared site's miss alike; a function that registers one emits the store selection (_many_store_prologue): the plan at its top, a miss after its unresolved-input check. A many built under a leasing site goes to that pool instead
+  - emits managed sites: a leasing site (no winning key on its own parameters) has its own miss and, unless it is the root, exactly one consumer; its lease - an inline pop of a plan-constant pool on an automatic owner, else a per-creation pool read whose miss raises the named missing-pool error - is emitted in its consumer's lease group; the miss checks unresolved inputs, reserves, builds the children and the object inside a try whose handler abandons, then adopts the disposal-bearing many children; a fresh site (a winning key on its own parameters) is built like a many step, never pooled and never registered for disposal
+  - puts every lease of a consumer back when its construction region raises (_return_leases) and returns a lost cold race's unused leases (_return_unused_leases); a plan with no leasing step binds none of the three lease helpers
   - binds each slotted and many site's sid{i} to its Spell's store key (<spell_id>:<binding_hash>) and publishes a no-disposal slotted miss through c{i}.register_slot(sid{i}, v{i}), so a plan reads, guards and files only its own binding's slot; a leasing managed site's sid{i} stays the spell id for its pool read (0.2.8274)
-- owns_state: `_lines`, `_miss_lines`, `_masked`, `_direct`, `_shared`, `_home`, `_children`, `_miss_value_params`, `_root_index`, `_context_params`, `_root_guard_held_by_door`, `_index_by_key`, `_leasing`, `_fresh`, `_has_miss`, `_leases_by_consumer`
+- owns_state: `_lines`, `_miss_lines`, `_masked`, `_direct`, `_shared`, `_home`, `_children`, `_miss_value_params`, `_root_index`, `_context_params`, `_root_guard_held_by_door`, `_index_by_key`, `_leasing`, `_fresh`, `_has_miss`, `_leases_by_consumer`, `_namespace`, `_local_by_key`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `render`
 
@@ -9109,6 +9203,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - builds the marshal-safe generalized manifest package for one spell
   - publishes lazy or eager CreationContext rebuilds from generalized manifest packages
   - routes generalized family reload through manifest validation and shared hydrators
+  - only load_creation_context_lazy is reached from src: export goes through manifest_creation_cache.build_package, and no src module calls this module's build_package or eager load
 - owns_state: `PACKAGE_VERSION`
 - phases: `runtime`
 
@@ -9118,15 +9213,13 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` | creates | `melder.aether.conduit.meld.creation_context.creation_context.CreationContext` | one_to_many | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` | uses | `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation.spell_codegen_creation.SpellCodegenCreation` | one_to_one | runtime | authored |
-| `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` | uses | `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` | uses | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.hydration.generalized_binding_resolver.SpellbookBindingResolver` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` | uses | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.hydration.generalized_hydrator` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` | uses | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.manifest.generalized_manifest` | one_to_one | runtime | authored |
 
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` -> `melder.aether.conduit.meld.creation_context.creation_context.CreationContext`: generalized_creation_cache publishes lazy or eager CreationContext instances from generalized manifest packages.
-- `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation.spell_codegen_creation.SpellCodegenCreation`: generalized_creation_cache builds and reloads packages from generalized-family SpellCodegenCreation artifacts.
-- `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache`: generalized_creation_cache uses the shared manifest cache envelope for generalized-family package export and reload.
-- `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.hydration.generalized_binding_resolver.SpellbookBindingResolver`: generalized_creation_cache constructs SpellbookBindingResolver for eager and lazy generalized cache reload.
+- `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation.spell_codegen_creation.SpellCodegenCreation`: build_package reads the manifest from the spell's SpellCodegenCreation metadata.
+- `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.hydration.generalized_binding_resolver.SpellbookBindingResolver`: load_creation_context constructs one for the eager rebuild; the lazy load passes none.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.hydration.generalized_hydrator`: generalized_creation_cache delegates generalized family hydration and lazy-door publication to generalized_hydrator.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.manifest.generalized_manifest`: generalized_creation_cache validates and interprets the generalized family manifest module during cache export and reload.
 
@@ -9893,7 +9986,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/solo/hydration/solo_hydrator.py:1`
 - role: Single executor hydrator for the solo codegen-creation family.
 - responsibilities:
-  - hydrates both final solo runtime doors from one manifest plus the root spell
+  - hydrates the three final solo runtime doors (no overrides, instance, overrides) from one manifest plus the root spell
   - publishes cold lazy doors that hydrate once at first meld and swap hot doors into the published CreationContext
   - wraps root-only no-overrides and overrides executors in the shared route-keyed CreationContext doors
 - phases: `runtime`
@@ -9917,7 +10010,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator.SoloHydratedExecutors` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
-| `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator` | creates | `melder.aether.conduit.meld.creation_context.creation_context.CreationContext` | one_to_many | runtime | authored |
+| `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator` | uses | `melder.aether.conduit.meld.creation_context.creation_context.CreationContext` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator` | uses | `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.creation_runtime_door_compiler` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator` | uses | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.compilers.solo_no_overrides_codegen_creation_compiler` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator` | uses | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.compilers.solo_overrides_codegen_creation_compiler` | one_to_one | runtime | authored |
@@ -9925,7 +10018,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator` | uses | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.manifest.solo_manifest` | one_to_one | runtime | authored |
 | `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator.SoloHydratedExecutors` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | one_to_one | runtime,cleanup | authored |
 
-- `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator` -> `melder.aether.conduit.meld.creation_context.creation_context.CreationContext`: solo_hydrator publishes CreationContext runtime doors from solo manifest truth.
+- `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator` -> `melder.aether.conduit.meld.creation_context.creation_context.CreationContext`: The cold doors replace the three executors on the spell's published CreationContext with the hydrated ones.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.creation_runtime_door_compiler`: solo_hydrator uses shared runtime-door compiler helpers to publish hook-wrapped solo runtime doors.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.compilers.solo_no_overrides_codegen_creation_compiler`: solo_hydrator delegates root-only no-overrides executor compilation to solo_no_overrides_codegen_creation_compiler.
 - `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator` -> `melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.compilers.solo_overrides_codegen_creation_compiler`: solo_hydrator delegates root-only overrides executor compilation to solo_overrides_codegen_creation_compiler.
@@ -9951,7 +10044,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Manifest builder for the solo codegen-creation family.
 - responsibilities:
   - builds a small primitive-only solo manifest from model and planner truth
-  - publishes root spell id, route key, emit key, and transient flag under the shared manifest metadata key
+  - returns root spell id, route key, emit key, transient flag and both lane ids; the solo manifest step stores it under the shared metadata key
   - validates decoded solo manifest payloads for cache and hydration paths
 - owns_state: `MANIFEST_VERSION`, `FAMILY_ID`, `__all__`
 - phases: `runtime`
@@ -10673,8 +10766,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - stores dependency resolution order and contract payload facts for emitted execution
   - stores override-match prefix metadata for many-only overrides planning
   - retains required_override_params as plain values for either many-only lane
-- owns_state: `_instance_key`, `_occurrence`, `_spell`, `_shared_instance`, `_dependency_resolution_order`, `_uses_positional_override`, `_contract_positional_override`, `_has_contract_payload`, `_contract_payload`, `_override_match_prefix`, `_override_match_prefix_len`
-- phases: `runtime`, `cleanup`
+- owns_state: `_instance_key`, `_occurrence`, `_spell`, `_shared_instance`, `_dependency_resolution_order`, `_collection_param_names`, `_required_override_params`, `_uses_positional_override`, `_contract_positional_override`, `_has_contract_payload`, `_contract_payload`, `_contract_payload_refs`, `_override_match_prefix`, `_override_match_prefix_len`
+- phases: `runtime`
 - public methods: `collection_param_names`, `contract_payload`, `contract_payload_refs`, `contract_positional_override`, `creations_target_kind`, `dependency_resolution_order`, `has_contract_payload`, `instance_key`, `occurrence`, `override_match_prefix`, `override_match_prefix_len`, `required_override_params` (+3 more)
 
 #### `ManyOnlyNoOverridesPlan` (class)
@@ -10687,7 +10780,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - stores ordered many-only steps plus root-step and fixed-arity dependency arrays
   - stores step spell and disposal metadata for no-overrides executor compilation
   - owns cleanup of the many-only no-overrides planner payload
-- owns_state: `_lane_id`, `_root_spell_id`, `_root_instance_key`, `_steps`, `_root_step_index`, `_step_call_targets`, `_step_call_modes`, `_metadata`
+- owns_state: `_lane_id`, `_root_spell_id`, `_root_instance_key`, `_steps`, `_root_step_index`, `_step_call_targets`, `_step_call_modes`, `_step_spell_ids`, `_step_has_disposal_methods`, `_step_disposal_methods`, `_metadata`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `has_any_disposal_methods`, `lane_id`, `metadata`, `root_instance_key`, `root_spell_id`, `root_step_index`, `step_call_modes`, `step_call_targets`, `step_dep1`, `step_dep2a`, `step_dep2b` (+37 more)
 
@@ -10714,7 +10807,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - builds ordered many-only planner steps from graph, order, instance, injection, and runtime model sections
   - derives fixed-arity call-mode arrays and root-step metadata for the no-overrides lane
   - returns the many-only no-overrides or overrides plan payload selected by variant
-- owns_state: `_state`, `_plan_variant`
+  - refuses with ValueError unless more than one spell is visible and every visible spell is Existence.many
+- owns_state: `_plan_variant`
 - phases: `runtime`
 - public methods: `build`
 
@@ -10816,10 +10910,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - stores generalized spell, occurrence, dependency, override, and contract payload metadata for one step
   - stores runtime lock, spellspace, owner-conduit, registration, and disposal metadata for later phase-11 compilation
-  - preserves the old execution-plan step semantics in planner-owned form
   - retains required_override_params independently of optional override metadata in either lane
-- owns_state: `_instance_key`, `_occurrence`, `_spell`, `_existence`, `_creations_target_kind`, `_shared_instance`, `_inject_spec`, `_dependency_keys`, `_dependency_keys_by_param`, `_dependency_resolution_order`, `_override_keys`, `_override_match_prefix`, `_override_match_prefix_len`, `_expects_overrides`, `_contract_keys`, `_allow_list_aggregation`, `_uses_positional_override`, `_contract_payload`, `_contract_positional_override`, `_has_contract_payload`, `_lock_hint`, `_use_spell_lock_hint`, `_requires_spellspace`, `_owner_conduit_required`, `_must_register`, `_disposal_method_names`
-- phases: `runtime`, `cleanup`
+- owns_state: `_instance_key`, `_occurrence`, `_spell`, `_existence`, `_creations_target_kind`, `_shared_instance`, `_inject_spec`, `_required_override_params`, `_dependency_keys`, `_dependency_keys_by_param`, `_dependency_resolution_order`, `_collection_param_names`, `_override_keys`, `_override_match_prefix`, `_override_match_prefix_len`, `_expects_overrides`, `_contract_keys`, `_allow_list_aggregation`, `_uses_positional_override`, `_contract_payload`, `_contract_payload_refs`, `_contract_positional_override`, `_has_contract_payload`, `_lock_hint`, `_use_spell_lock_hint`, `_requires_spellspace`, `_owner_conduit_required`, `_must_register`, `_disposal_method_names`
+- phases: `runtime`
 - public methods: `allow_list_aggregation`, `collection_param_names`, `contract_keys`, `contract_payload`, `contract_payload_refs`, `contract_positional_override`, `creations_target_kind`, `dependency_keys`, `dependency_keys_by_param`, `dependency_resolution_order`, `disposal_method_names`, `existence` (+17 more)
 
 #### `SpellGeneralizedCodegenLanePlan` (class)
@@ -10845,7 +10938,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - builds generalized lane-plan steps from graph, order, instance, injection, and runtime model sections
   - derives generalized fast-path arrays and transient-only plans for no-overrides lanes when eligible
   - creates the planner-owned generalized lane-plan carrier for the selected lane variant
-- owns_state: `_state`, `_plan_variant`
+  - build_dual() builds both lane plans from one model walk, sharing the step objects, and ignores the plan variant
+  - its fast-path and helper methods call the implementations on the subclass SpellManyOnlyCodegenPlanBuilder
+- owns_state: `_plan_variant`
 - phases: `runtime`
 - public methods: `build`, `build_dual`
 
@@ -11287,17 +11382,6 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.spell_compiler.dag.dag_index.PathRegistry` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
-| `melder.aether.spellbook.spell_compiler.dag.dag_index.DagIndex` | owns_lifecycle_of | `melder.aether.spellbook.spell_compiler.dag.dag_index.PathRegistry` | one_to_one | validation,runtime,cleanup | authored |
-| `melder.aether.spellbook.spell_compiler.dag.dag_index.DagIndex` | owns_lifecycle_of | `melder.aether.spellbook.spell_compiler.dag.dag_index.SocketRef` | one_to_many | validation,runtime | authored |
-| `melder.aether.spellbook.spell_compiler.dag.dag_index.DagIndexBuilder` | creates | `melder.aether.spellbook.spell_compiler.dag.dag_index.DagIndex` | one_to_many | validation | authored |
-| `melder.aether.spellbook.spell_compiler.dag.dag_index.DagTargetingEngine` | borrows | `melder.aether.spellbook.spell_compiler.dag.dag_index.DagIndex` | many_to_one | runtime | authored |
-| `melder.aether.spellbook.spell_compiler.dag.dag_index.DagTargetingEngine` | uses | `melder.aether.spellbook.spell_compiler.dag.target_spec.TargetSpec` | many_to_one | runtime | authored |
-
-- `melder.aether.spellbook.spell_compiler.dag.dag_index.DagIndex` -> `melder.aether.spellbook.spell_compiler.dag.dag_index.PathRegistry`: DagIndex owns the PathRegistry that interns rooted parameter paths.
-- `melder.aether.spellbook.spell_compiler.dag.dag_index.DagIndex` -> `melder.aether.spellbook.spell_compiler.dag.dag_index.SocketRef`: DagIndex stores SocketRef instances in its path and name buckets.
-- `melder.aether.spellbook.spell_compiler.dag.dag_index.DagIndexBuilder` -> `melder.aether.spellbook.spell_compiler.dag.dag_index.DagIndex`: DagIndexBuilder constructs DagIndex instances for rooted blueprints.
-- `melder.aether.spellbook.spell_compiler.dag.dag_index.DagTargetingEngine` -> `melder.aether.spellbook.spell_compiler.dag.dag_index.DagIndex`: DagTargetingEngine borrows a DagIndex as its socket-target resolution substrate.
-- `melder.aether.spellbook.spell_compiler.dag.dag_index.DagTargetingEngine` -> `melder.aether.spellbook.spell_compiler.dag.target_spec.TargetSpec`: DagTargetingEngine resolves parsed TargetSpec queries over indexed socket refs.
 
 ### Edge candidates (3, unconfirmed)
 
@@ -11571,7 +11655,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - wraps identity-free emitted executor source in shareable factory functions
   - deduplicates compile+exec of factory source by source hash
-  - splits static helper globals from per-spell bindings for shared executor hydration
+  - split_namespace_for_factory splits static helper globals from per-spell bindings; nothing in src calls it
+  - keeps one process-wide module-level store, inserted under a lock and capped at 4096 entries with the oldest evicted
+  - used by the generalized manifest no-overrides compiler
 - owns_state: `_factory_by_source_hash`, `_max_entries`
 - phases: `runtime`
 
@@ -12383,14 +12469,25 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.aether.spellbook.spell_compiler.shared_assets.codegen_signature`
 - defined at: `src/melder/aether/spellbook/spell_compiler/shared_assets/codegen_signature.py:1`
-- **UNSEMANTIC** - mechanical scaffold only, not yet authored
+- role: Module holding CodegenSignature, the one implementation of codegen signature hashing and contract-payload projection.
+- responsibilities:
+  - defines CodegenSignature only; imports the standard library alone
+- phases: `runtime`
 
 #### `CodegenSignature` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.shared_assets.codegen_signature.CodegenSignature`
 - defined at: `src/melder/aether/spellbook/spell_compiler/shared_assets/codegen_signature.py:7`
+- role: Stateless helpers that turn compiler IR parts into deterministic bytes and SHA256 signatures.
+- responsibilities:
+  - serialize_codegen_signature_part type-tags scalars and pickles containers as given (a top-level set is sorted first); callers freeze nested dicts and sets
+  - hash_codegen_signature is SHA256 over the serialized parts
+  - freeze_phase11_schema_value canonicalizes values: sorted dicts and sets, functions by module and qualified name, default-repr objects by their type
+  - defines the contract-override reference tuple ('__contract_override__', consumer spell id, parameter name, key)
+  - projects non-scalar contract payload values to their references for cache rows and raises RuntimeError when one has none
+  - SharedCompilerExecutions and CodegenCreationSchemaHelpers delegate to it
+- phases: `runtime`
 - public methods: `build_contract_override_ref`, `freeze_phase11_schema_value`, `hash_codegen_signature`, `is_contract_override_ref`, `is_replayable_contract_payload_value`, `project_contract_payload_entry`, `serialize_codegen_signature_part`
-- **UNSEMANTIC** - mechanical scaffold only, not yet authored
 
 ### Edge candidates (1, unconfirmed)
 
@@ -12657,6 +12754,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - signs complete required-input topology and refuses non-resolvable providers during late contract expansion
   - walks a copy of the spell pool once per pass, so a concurrent bind cannot drop the existence-occurrence analysis
   - treats many and managed_spell_quantity as per path when collapsing shared occurrences (_is_shared_existence False), so each injection of a managed spell is its own occurrence (0.2.8245)
+  - skips existing-creation roots, and keeps the artifact's graph when its fast key and input signature both match
+  - resolves each SpellContract default against the contracted spells: more than one candidate raises MeldExecutionError; none raises it too, except in a dynamic frame, where no edge is added
 - phases: `runtime`
 - public methods: `analyze`, `strategy_id`
 
@@ -12672,7 +12771,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.spellbook.spell_compiler.spell_analyzer.strategies.spell_occurrence_graph_analyzer_strategy.SpellOccurrenceGraphAnalyzerStrategy` | specializes | `melder.aether.spellbook.spell_compiler.spell_analyzer.spell_analyzer_strategy.SpellAnalyzerStrategy` | one_to_one | runtime | authored |
 
 - `melder.aether.spellbook.spell_compiler.spell_analyzer.strategies.spell_occurrence_graph_analyzer_strategy.SpellOccurrenceGraphAnalyzerStrategy` -> `melder.aether.conduit.meld.contracts.spell_contract.SpellContract`: SpellOccurrenceGraphAnalyzerStrategy inspects SpellContract defaults when adding contracted dependency edges to the occurrence graph.
-- `melder.aether.spellbook.spell_compiler.spell_analyzer.strategies.spell_occurrence_graph_analyzer_strategy.SpellOccurrenceGraphAnalyzerStrategy` -> `melder.aether.spellbook.spell_compiler.phases.shared_compiler_executions.SharedCompilerExecutions`: SpellOccurrenceGraphAnalyzerStrategy uses SharedCompilerExecutions for deterministic schema freezing and signature hashing.
+- `melder.aether.spellbook.spell_compiler.spell_analyzer.strategies.spell_occurrence_graph_analyzer_strategy.SpellOccurrenceGraphAnalyzerStrategy` -> `melder.aether.spellbook.spell_compiler.phases.shared_compiler_executions.SharedCompilerExecutions`: The pool digest and the input signature are hashed through SharedCompilerExecutions.hash_codegen_signature.
 - `melder.aether.spellbook.spell_compiler.spell_analyzer.strategies.spell_occurrence_graph_analyzer_strategy.SpellOccurrenceGraphAnalyzerStrategy` -> `melder.aether.spellbook.spell_compiler.spell_analyzer.data.spell_existence_occurrence_analysis.SpellExistenceOccurrenceAnalysis`: SpellOccurrenceGraphAnalyzerStrategy creates SpellExistenceOccurrenceAnalysis while walking the visible spell set for phase-8 occurrence work.
 - `melder.aether.spellbook.spell_compiler.spell_analyzer.strategies.spell_occurrence_graph_analyzer_strategy.SpellOccurrenceGraphAnalyzerStrategy` -> `melder.aether.spellbook.spell_compiler.spell_analyzer.data.spell_occurrence_graph_analysis.SpellOccurrenceGraphAnalysis`: SpellOccurrenceGraphAnalyzerStrategy creates SpellOccurrenceGraphAnalysis as its primary phase-8 output artifact.
 - `melder.aether.spellbook.spell_compiler.spell_analyzer.strategies.spell_occurrence_graph_analyzer_strategy.SpellOccurrenceGraphAnalyzerStrategy` -> `melder.aether.spellbook.spell_compiler.spell_analyzer.spell_analyzer_strategy.SpellAnalyzerStrategy`: SpellOccurrenceGraphAnalyzerStrategy specializes the abstract analyzer strategy contract.
@@ -13684,7 +13783,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Phase 2 symbolic representation of one constructor socket.
 - responsibilities:
   - stores the DI shape and target intent for one parameter without resolving concrete spell ids
-- owns_state: `_spell_id`, `_param_name`, `_di_shape`, `_target_annotation`, `_spellmap_default`, `_contract_key`
+- owns_state: `_spell_id`, `_param_name`, `_position`, `_di_shape`, `_is_optional`, `_target_annotation`, `_is_collection`, `_spellmap_default`, `_contract_key`
 - phases: `validation`, `runtime`, `cleanup`
 - public methods: `cleanup`, `contract_key`, `di_shape`, `is_collection`, `is_optional`, `param_name`, `position`, `spell_id`, `spellmap_default`, `target_annotation`
 
@@ -13728,7 +13827,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - records constructor sockets as symbolic dependencies
   - preserves DI shape, optionality, and contract metadata per parameter
   - stays independent from Spellbook resolution and concrete DAG state
-  - feeds Phase 3 local-frame and later plan generation
+  - feeds Phase 3 local-frame construction and Phase 4 validation
 - owns_state: `_spell_id`, `_dependencies`
 - phases: `validation`, `runtime`, `cleanup`
 - public methods: `cleanup`, `dependencies`, `spell_id`
@@ -13910,10 +14009,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex`
 - defined at: `src/melder/aether/spellbook/spell_compiler/system/spell_system_index.py:11`
 - extends: `Cleanable`
-- role: Frame-level Phase 5+ system index keyed by spell version id.
+- role: Phase 5+ index of SpellSystemNode entries for one adjacency snapshot, keyed by spell version id.
 - responsibilities:
   - stores spell-system nodes for a rooted frame view
-  - merges node metadata and dependencies across Phase 5 assembly
+  - upsert_node replaces the node for a spell id (the Phase 5 path); ensure_node merges metadata and dependencies into an existing node, and nothing in src calls it
   - feeds system validation and change-control analysis
 - owns_state: `_nodes`
 - phases: `validation`, `runtime`, `cleanup`
@@ -13962,7 +14061,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - stores one spell version id plus its lineage id
   - stores direct dependency spell ids and optional runtime metadata
   - acts as the node payload stored inside SpellSystemIndex
-- owns_state: `_spell_id`, `_lineage_id`, `_dependencies`, `existence`, `spell_type`, `conduit_id`, `ward_id`
+- owns_state: `_spell_id`, `_lineage_id`, `_dependencies`, `existence`, `spell_type`, `conduit_id`, `ward_id`, `is_root`
 - phases: `validation`, `runtime`, `cleanup`
 - public methods: `add_dependencies`, `add_dependency`, `cleanup`, `dependencies`, `lineage_id`, `spell_id`
 
@@ -14001,9 +14100,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/aether/spellbook/spell_compiler/system/spell_system_root_blueprint_builder.py:26`
 - role: Phase 5 structural rooted-blueprint builder.
 - responsibilities:
-  - builds rooted deep DAG blueprints from a frame-wide adjacency snapshot
+  - builds rooted deep DAG blueprints from an adjacency snapshot (frame-wide or scoped), with no root lineage id
   - computes reachable spell ids and deterministic topological order per root
-  - gives each blueprint a fresh PathRegistry and records no per-path socket references, so Phase 5 is linear in sites (S5a)
+  - leaves each blueprint its own fresh PathRegistry and records no per-path socket references
+  - computes per node whether its closure holds a spellspace-scoped spell, which becomes the blueprint's requires_spellspace_request
+  - caches the reachability closure for one snapshot object and spellspace-scoped set
 - phases: `validation`, `runtime`
 - public methods: `build_blueprint_for_spell_id`, `build_root_blueprints`
 
@@ -14015,7 +14116,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.spellbook.spell_compiler.system.spell_system_root_blueprint_builder.SpellSystemRootBlueprintBuilder` | borrows | `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot` | many_to_one | validation | authored |
 
 - `melder.aether.spellbook.spell_compiler.system.spell_system_root_blueprint_builder.SpellSystemRootBlueprintBuilder` -> `melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint.RootResolutionBlueprint`: SpellSystemRootBlueprintBuilder constructs RootResolutionBlueprint objects for structural roots or targeted spell ids.
-- `melder.aether.spellbook.spell_compiler.system.spell_system_root_blueprint_builder.SpellSystemRootBlueprintBuilder` -> `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot`: SpellSystemRootBlueprintBuilder consumes the frame-wide adjacency snapshot as its structural source of reachable spell ids and roots.
+- `melder.aether.spellbook.spell_compiler.system.spell_system_root_blueprint_builder.SpellSystemRootBlueprintBuilder` -> `melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot`: SpellSystemRootBlueprintBuilder reads an adjacency snapshot, frame-wide or scoped, as its source of dependencies and roots.
 
 ### Edge candidates (2, unconfirmed)
 
@@ -14243,10 +14344,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.aether.spellbook.spell_compiler.system.validation.contract_graph_cycle_strategy.ContractGraphCycleStrategy`
 - defined at: `src/melder/aether/spellbook/spell_compiler/system/validation/contract_graph_cycle_strategy.py:31`
 - extends: `SpellSystemValidationStrategy`
-- role: Guard that SpellContract sockets do not introduce cycles the normal-dependency DAG check cannot see.
+- role: Guard against dependency cycles made of SpellContract sockets, which the normal-dependency cycle check does not contain.
 - responsibilities:
-  - build the contract-only edge graph layered on top of the normal dependency structure
-  - report cycles that exist only across contract edges
+  - builds a contract-only edge graph: each SpellContract socket of an index spell points at the spells in the lookup whose key matches the socket's contract key; a socket without a key emits contract_key_missing
+  - reports contract_cycle_detected for cycles of contract edges; a cycle mixing contract and normal edges is not found here, because normal edges are not in this graph
 - phases: `compile`
 - public methods: `run`
 
@@ -14287,10 +14388,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.aether.spellbook.spell_compiler.system.validation.contracted_version_drift_strategy.ContractedVersionDriftStrategy`
 - defined at: `src/melder/aether/spellbook/spell_compiler/system/validation/contracted_version_drift_strategy.py:29`
 - extends: `SpellSystemValidationStrategy`
-- role: Guard that the visible system index has not drifted onto stale lineage versions, aimed at contracted spells.
+- role: Guard that no SpellSystemIndex node carries a version id that is not visible for its lineage.
 - responsibilities:
   - compare version ids stored on SpellSystemIndex nodes against the currently visible version for each lineage
-  - report drift so a contract is not silently served by a superseded version
+  - emits contracted_version_drift for any node, contracted or not, whose version id is not among its lineage's visible ones; a lineage with no visible version is skipped
 - phases: `compile`
 - public methods: `run`
 
@@ -14555,10 +14656,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.aether.spellbook.spell_compiler.system.validation.index_coverage_strategy.IndexCoverageStrategy`
 - defined at: `src/melder/aether/spellbook/spell_compiler/system/validation/index_coverage_strategy.py:30`
 - extends: `SpellSystemValidationStrategy`
-- role: Guard that the Phase 5 index and the rooted blueprints describe the same NODE SET, not just the same edges.
+- role: Guard that every SpellSystemIndex node is in at least one rooted blueprint.
 - responsibilities:
   - compare the frame-level catalog against the rooted structural view
-  - report nodes present in one view and absent from the other
+  - emits index_node_missing_from_blueprints for an index node that no blueprint holds; a blueprint node missing from the index is GraphConsistencyStrategy's missing_index_node
 - phases: `compile`
 - public methods: `run`
 
@@ -14602,7 +14703,6 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: The index-local counterpart to graph consistency: every dependency edge in the index must point at a real node.
 - responsibilities:
   - emit missing_index_dependency when a node depends on an absent id
-  - establish the internal self-consistency later reachability, lineage and viability strategies assume
   - leave diagnostics unchanged when every indexed dependency resolves
 - phases: `compile`
 - public methods: `run`
@@ -14648,6 +14748,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - emit root_lineage_mismatch when a root's lineage id disagrees with the index
   - skip the check when a blueprint intentionally carries no lineage metadata
+  - cannot fire today: the only constructor of blueprints passes root_lineage_id None
 - phases: `compile`
 - public methods: `run`
 
@@ -14731,10 +14832,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.aether.spellbook.spell_compiler.system.validation.missing_phase4_strategy.MissingPhase4Strategy`
 - defined at: `src/melder/aether/spellbook/spell_compiler/system/validation/missing_phase4_strategy.py:30`
 - extends: `SpellSystemValidationStrategy`
-- role: The bridge between spell-local and system-level validation: every node reachable through a root DAG must already carry a Phase 4 result.
+- role: Guard that every node of a root DAG is a key of the Phase 4 results map Phase 6 collected.
 - responsibilities:
-  - report nodes in a root blueprint with no Phase 4 spell-validation result
-  - catch the ordering failure where system validation runs over spells that were never locally validated
+  - emits missing_phase4_validation for a blueprint node whose spell id is not a key of phase4_results
+  - does not check the value: Phase 6 stores a key for every spell it looks up, so a spell whose Phase 4 result is None is not reported
 - phases: `compile`
 - public methods: `run`
 
@@ -14999,6 +15100,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - read the diagnostics accumulated by prior strategies rather than re-deriving structure
   - answer the system-level question of whether each root is still viable given what has been reported
   - depend on registration order - it must run after the strategies whose errors it folds
+  - counts only ERROR diagnostics that carry a root_id, so frame-level errors without one (such as cycle_detected or scope_ordering_violation) mark no root
 - phases: `compile`
 - public methods: `run`
 
@@ -15041,8 +15143,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `SpellSystemValidationStrategy`
 - role: Guard lifecycle-scope ordering across dependency edges - the leak check.
 - responsibilities:
-  - report broader-lived nodes depending on narrower-lived ones
-  - prevent per-conduit, per-spellspace or per-call instances from leaking upward into shared scopes
+  - reports a holder that ranks broader (a lower number) than its dependency: unique and managed 0, cluster 1, lineage 2, per conduit 3, per spellspace 4
+  - never reports a many dependency or a many holder, so a longer-lived holder may keep a many object
   - names holder and dependency with their existences and says which existence to change
   - ranks managed_spell_quantity 0 with unique: a managed spell may depend on unique, managed and many spells, and any holder may depend on it (0.2.8241)
 - phases: `compile`
@@ -15120,7 +15222,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `SpellSystemValidationStrategy`
 - role: Guard that the Phase 3 socket-aware per-spell topology agrees with the index-level edges.
 - responsibilities:
-  - compare local topology sockets against the broader system graph's dependency edges
+  - compares the targets of each node's NORMAL local-topology sockets with the node's index dependencies
   - report where the socket view and the graph view disagree
 - phases: `compile`
 - public methods: `run`
@@ -15165,7 +15267,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Guard that spellbook visibility filtering has not silently amputated dependencies a visible spell still needs.
 - responsibilities:
   - compare the direct dependencies SpellSystemStates recorded against the smaller visible SpellSystemIndex
-  - report dependencies dropped by filtering rather than by design
+  - reports every recorded direct dependency that the index node lacks
 - phases: `compile`
 - public methods: `run`
 
@@ -15220,7 +15322,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - stores immutable socket descriptors for one spell constructor
   - indexes sockets by parameter name for later lookup
   - captures direct target spell ids and contract metadata per socket
-  - feeds SpellSystemStates aggregation, change-control, and blueprint building
+  - is registered in SpellSystemStates, whose readers include the occurrence analyzer, the injection and site-graph processors and the Phase 4 and Phase 6 validators
 - owns_state: `_spell_id`, `_sockets`, `_by_param_name`
 - phases: `validation`, `runtime`, `cleanup`
 - public methods: `cleanup`, `get_sockets_for_param`, `iter_sockets`, `sockets`, `spell_id`
@@ -15232,7 +15334,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellLocalTopology` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
 | `melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellLocalTopology` | binds_into | `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates` | many_to_one | validation,runtime | authored |
 
-- `melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellLocalTopology` -> `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates`: Phase 3 publishes local topology into SpellSystemStates for aggregation, change-control, and later blueprint work.
+- `melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellLocalTopology` -> `melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates`: Phase 3 registers each spell's local topology in SpellSystemStates, where later phases and meld read it.
 
 ### Edge candidates (1, unconfirmed)
 
@@ -16542,11 +16644,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.aether.spellbook.spellframe_kind.spellframe_kind.SpellframeKind`
 - defined at: `src/melder/aether/spellbook/spellframe_kind/spellframe_kind.py:4`
 - markers: `StrEnum`
-- role: The kind of spellframe a Spell was bound under: none (no frame), category (a string label), contract (a typing.Protocol the spell was checked against).
+- role: The kind of spellframe a Spell was bound under: none (no frame), category (a string label), contract (a typing.Protocol, structurally checked for class and existing-object spells).
 - responsibilities:
   - names the three frame kinds Bind._classify_spellframe assigns; value == name so crystals carry the name
-  - read by CompilerPhase3 to decide what an annotation may match: a category never provides, a contract's implementers do
-  - recorded by SpellCrystal (spellframe_kind) and re-hydrated by RestoreEngine and GraftRunner
+  - carried as Spell.spellframe_kind; Phase 3 does not read it, and matches a contract's implementers through Spell.implemented_protocols
+  - recorded by SpellCrystal; RestoreEngine and GraftRunner read it to re-import a contract frame's Protocol
 - phases: `init`, `validation`, `runtime`
 
 <!-- END FILE: src/melder/aether/spellbook/spellframe_kind/spellframe_kind.py -->
@@ -17324,12 +17426,13 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.crystallizer.crystal_analysis.impact_engine.ImpactEngine`
 - defined at: `src/melder/crystallizer/crystal_analysis/impact_engine.py:24`
 - extends: `Cleanable`
-- role: Read-only blast-radius view over custody manifests (reverse import closure + source drift; spell_id vocabulary).
+- role: Read-only blast-radius view over custody manifests (reverse import closure + source drift); affected spells are custody keys ('<id>@<frame>' under per-frame spell ids).
 - responsibilities:
-  - indexes module->spells and module->importers from detached custody payloads
+  - indexes module->spells, module->importers, module fingerprints and module paths from custody payloads
   - answers blast_radius_of_module/spell and describe_source_drift
   - answers a bare spell id through its lowest frame-scoped custody key (by payload id)
-- owns_state: `_spells_by_module`, `_importers_by_module`, `_fingerprints_by_module`
+  - describe() runs the drift check too, which reads the recorded source files from disk
+- owns_state: `_custody_by_spell`, `_spells_by_module`, `_importers_by_module`, `_fingerprints_by_module`, `_paths_by_module`
 - phases: `runtime`
 - public methods: `blast_radius_of_module`, `blast_radius_of_spell`, `cleanup`, `describe`, `describe_source_drift`, `spells_touching_module`
 
@@ -17773,12 +17876,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Strategy-driven bootload pre-flight: runs the analysis set over a bundle and folds findings into a verdict.
 - responsibilities:
-  - run the ten-strategy default set in order, or an explicit caller-supplied sequence
-  - run the same default set at load time inside the RestoreEngine (owner ruling)
+  - run the eleven-strategy default set in order (ConduitHierarchyStrategy first), or an explicit caller-supplied sequence
+  - run the same default set at load time inside the RestoreEngine
   - drop the strategy list on cleanup; idempotent, and the stateless strategies need no teardown of their own
-  - applies the named conduit hierarchy preflight blocker strategy
 - owns_state: `_strategies`
-- phases: `restore`, `cleanup`
+- phases: `validation`, `cleanup`
 - public methods: `analyze`, `cleanup`
 
 ### Edges out
@@ -17933,7 +18035,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/crystallizer/crystal_analysis/strategies/base_strategy.py:1`
 - role: Fact-strategy ABC + FactContext: shared-walk node dispatch, per-module analyze, post-walk finalize.
 - responsibilities:
-  - implemented S1 (decomposition epic); see crystal_analysis component docs
+  - CrystalFactStrategy hooks default to no-ops (name is the one abstract member): visit_node per AST node, analyze_module after that module's walk, finalize once over the whole result
+  - FactContext carries one parsed module's source, tree and accumulators; CrystalAnalyzer builds and cleans one per parse
+  - with the default strategy set CrystalAnalyzer may answer from its memos without calling these hooks (a remembered module replays its facts; a remembered world skips the walk and finalize); a caller-supplied set turns the memos off
 - phases: `runtime`
 
 #### `FactContext` (class)
@@ -18026,9 +18130,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.crystallizer.crystal_analysis.strategies.export_surface_strategy`
 - defined at: `src/melder/crystallizer/crystal_analysis/strategies/export_surface_strategy.py:1`
-- role: Static __all__ + public top-level names per module (MR impact-engine prerequisite; honest under-claim on dynamic __all__).
+- role: Static __all__ and public top-level names per module; a non-literal __all__ is recorded as empty.
 - responsibilities:
-  - implemented S1 (decomposition epic); see crystal_analysis component docs
+  - lists def, class and plain-name assignment targets not starting with '_', from direct module-body statements only; imported names and names inside if/try blocks are not listed
+  - MutationResearch reads the recorded surfaces from crystal payloads
 - phases: `runtime`
 
 #### `ExportSurfaceStrategy` (class)
@@ -18067,7 +18172,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/crystallizer/crystal_analysis/strategies/from_import_statement_strategy.py:1`
 - role: Resolves from-imports (relative via package context), probes member submodules, keeps the member map.
 - responsibilities:
-  - implemented S1 (decomposition epic); see crystal_analysis component docs
+  - records one raw ('from', level, module, names) event per node, which CrystalAnalyzer's memo replays
+  - probes base.member with importlib.util.find_spec, which imports the parent package when it is not yet imported; a failed probe adds no submodule
 - phases: `runtime`
 
 #### `FromImportStatementStrategy` (class)
@@ -18106,7 +18212,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/crystallizer/crystal_analysis/strategies/import_statement_strategy.py:1`
 - role: Extracts plain import candidates in visit order.
 - responsibilities:
-  - implemented S1 (decomposition epic); see crystal_analysis component docs
+  - appends each alias name to the flat targets and records one ('import', 0, None, names) event for the memo
 - phases: `runtime`
 
 #### `ImportStatementStrategy` (class)
@@ -18206,13 +18312,15 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem`
 - defined at: `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:38`
 - extends: `Cleanable`
-- role: The unfold owner (S4): mediated load verbs + durable last-load state over a borrowed record.
+- role: Runs record loads (checkpoint and formation) over a borrowed record and keeps the last load's report.
 - responsibilities:
-  - load_checkpoint / restore_formation_record through the BootMediator admission pipeline
-  - describe_last_load = durable detached last-load payload + admission view
+  - load_checkpoint / restore_formation_record: take a plane claim (CHECKPOINT_LOAD; FORMATION_LOAD with the target frame name), then the Aether load authority, around LoadAdmission's plan and execute; without an aether it takes neither
+  - describe_last_load says whether a load ran and returns a shallow copy of its report, which carries the admission view
   - requires caller quiescence of ordinary scope lifecycles during live structural restore
-- owns_state: `BootMediator`, `last-load payload`
-- phases: `runtime`
+  - holds its own lock for the whole load, so loads run one at a time
+  - owns the optional restore PhaseScheduler (configure_restore_scheduler) and enrolls its worker threads in the load
+- owns_state: `_lock`, `_load_admission`, `_restore_scheduler`, `_plane_identity`, `_last_load`
+- phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `configure_restore_scheduler`, `describe_last_load`, `load_checkpoint`, `restore_formation_record`
 
 ### Edges out
@@ -18225,8 +18333,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem` | uses | `melder.aether.aether.Aether` | - | - | authored |
 
 - `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem` -> `melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission`: The loader owns its admission plane.
-- `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem` -> `melder.crystallizer.persistence.persistence_system.PersistenceSystem`: Chain detachment through detach_profile_chain (public verb).
-- `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem` -> `melder.aether.aether.Aether`: Load verbs wrap plan+execute in acquire_load_authority/release_load_authority spans (borrowed aether; None = ungated unit posture).
+- `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem` -> `melder.crystallizer.persistence.persistence_system.PersistenceSystem`: Borrowed at construction and passed to LoadAdmission, which plans from it.
+- `melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem` -> `melder.aether.aether.Aether`: Each load takes a plane claim through aether.aetheric_mediator and then acquire_load_authority/release_load_authority around plan and execute (borrowed aether; None = neither).
 
 ### Edge candidates (5, unconfirmed)
 
@@ -18332,13 +18440,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission`
 - defined at: `src/melder/crystallizer/crystal_loader_system/load_admission.py:36`
 - extends: `Cleanable`
-- role: Small admission plane for loads (owner design; renamed from BootMediator 2026-07-11): plan -> gated engine -> scope adjudication; no fold duplication.
+- role: Admission plane for record loads: plan, host preflight, gated RestoreEngine, scope adjudication; no fold of its own.
 - responsibilities:
   - plan_checkpoint_load via the record's detach_profile_chain
-  - plan_formation_load mints the canonical-kind-order synthetic window (moved from the ledger)
+  - plan_formation_load mints one synthetic window in FORMATION_KIND_ORDER (keys sorted within a kind)
   - execute_plan runs the engine with refuse_on_blockers=True always
-  - adjudicates conduit/frame scopes (frame_posture warnings -> expected_for_scope in the additive admission view)
-  - retargets spell custody: rewrites frame_name and re-keys frame-scoped custody keys for the target frame
+  - adjudicates conduit/frame scopes: frame_posture and mutation_research_composition warnings become expected_for_scope in the additive admission view
+  - retargets a formation to target_frame_name: renames the one frame twin (more than one refuses), rewrites frame_name on book, cluster and spell custody payloads and re-keys frame-scoped custody keys
+  - before the engine, checks a conduit or frame scope against the live host: a taken conduit or cluster name refuses the load unless skip_existing (the rows become skipped_existing); a different live frame posture is a warning
 - phases: `runtime`
 - public methods: `cleanup`, `execute_plan`, `plan_checkpoint_load`, `plan_formation_load`
 
@@ -18451,25 +18560,26 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine`
 - defined at: `src/melder/crystallizer/crystal_loader_system/restore_engine.py:437`
 - extends: `Cleanable`
-- role: Single-use all-or-nothing world restorer: folds a checkpoint chain and replays it through PUBLIC runtime verbs.
+- role: Single-use world restorer: folds a checkpoint chain, preflights it and replays it through the runtime's verbs; a failed replay cleans the units it recorded, newest first.
 - responsibilities:
   - fold: oldest-first later-wins with tombstones and custody routing; journal-without-payload is an honesty shortfall
-  - canonical stage order: aether -> crystallizer policy (report) -> MR reload -> nexus -> frames -> books/binds/conjure/staged/selections -> links -> clusters -> contracts
-  - configuration rebuilds ride the reload verbs (recorded truth, never defaults)
+  - replays aether -> crystallizer policy (report) -> MR reload -> nexus -> frames -> books/binds/conjure/staged/selections -> links -> clusters -> contracts; with a scheduler the stages after MR run as dependency levels (nexus and frames share the first)
+  - configuration rebuilds go through the recorded-payload reload verbs; rejected, missing or backfilled keys are filed as shortfalls
   - M3: rebuilds recorded synthetic modules (register->publish->execute) before hydration
   - forwards ordered disposal for active/staged binds; translated actual IDs drive anchors, exact selections, and contract grants
-  - fresh structural identities and changed Spell IDs are reported; failure tears down in reverse order
-  - forwards recorded resolution capability through active and staged binding with legacy True defaults
+  - reports fresh structural identities, changed spell ids and changed binding hashes; teardown covers spellbooks, conduits, rebuilt synthetic modules, MutationResearch and Nexus - frames, an activated AetherConfiguration and created clusters are left in place
+  - forwards the recorded resolution capability through active and staged binding, True when a payload has none
   - folds surviving named carriers before expanding and validating supporting ancestry
   - selects each Book root explicitly and replays parent-ordered lessers in the shared per-Book unit
   - deactivates an already-active live Nexus (as it does MutationResearch) before activating the reloaded Nexus configuration
   - stage 1 installs the recorded spell-id regime, files a shortfall when a fixed live regime differs, and refuses a record binding one spell id in two frames under process-wide ids
   - stage 6 keys bind order, member-index lookup and recorded-to-live spell translation per Book
   - hydrates each crystal's spellframe before the active and staged binds (_hydrate_spellframe): imports the recorded Protocol for a contract, passes the recorded name for a category, and on an import failure binds the name as a category and files a spell_crystal shortfall naming the Protocol and the spell (0.2.8222)
-  - replays a managed spell's recorded options through the active and staged binds (record 4.2.0, SpellCrystal.managed_bind_options), so it rebinds with its own options and spell id (0.2.8242)
-  - final CLEANED and legacy cleaned journal names skip Nexus and MutationResearch reconstruction with the original shortfalls; raw later-wins fold and record-major admission are unchanged
-- owns_state: `folded stores`, `built_stack`, `report`
-- phases: `runtime`
+  - replays a managed spell's recorded options through the active and staged binds (SpellCrystal.managed_bind_options), so it rebinds with its own options and spell id (0.2.8242)
+  - a recorded Nexus or MutationResearch state of CLEANED (or legacy cleaned) skips that rebuild with a shortfall; disabled rebuilds it and then deactivates it
+  - reports rather than replays: spellbook hooks, non-hydratable targets, cluster leader election and shared entries, contract index subscriptions
+- owns_state: `_report`, `_built_stack`, `_chain`, `_frames`, `_books`, `_conduits`, `_indexes`, `_contracts`, `_clusters`, `_custody_active`, `_custody_inactive`, `_spell_translation`, `_live_books`, `_live_conduits`, `_build_lock`
+- phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `restore`
 
 ### Edges out
@@ -18527,9 +18637,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Shared retained-text rebuild lane: reconstructs absent user modules from a custody crystal through the SyntheticModule lifecycle.
 - responsibilities:
   - rebuilds ABSENT user-module files only (the live file always wins)
-  - skips sys.modules residents and orders parents-first by dot depth
+  - skips sys.modules residents; follows the crystal's module_load_order, then any unlisted module parents-first by dot depth
   - routes every rebuild through the normal SyntheticModule register/publish/execute verbs
-  - reports honest shortfalls through caller callbacks (engine built-stack vs runner no-op)
+  - reports through callbacks: on_built per module (RestoreEngine records it for teardown, GraftRunner ignores it) and on_shortfall for each rebuild and for the first failure, which stops it
 - phases: `runtime`
 
 <!-- END FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py -->
@@ -18562,10 +18672,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - owns installed crystallizer configuration and activation state
   - builds SpellCrystal manifests from live spells under installed policy
-  - anchors crystallizer policy above retained and live module-world surfaces
+  - emit_spell_activity also publishes a synthetic root module, or under remove_inactive_synthmodules unpublishes it; it does not unpublish while live synthetic dependents exist
   - facades conduit-only structural retirement without evicting a shared Book
   - keys spell crystals per frame under per-frame spell ids; emit_spell_removed, emit_spell_activity and get_spell_crystal address one custody key through frame_name
-- owns_state: `_configuration`, `_configured`, `_activated`, `_aether`
+  - every emit verb is a no-op while inactive; an emit may seal an automatic checkpoint (checkpoint interval, flushed when auto_flush_checkpoints)
+  - record, checkpoint, formation, graft and load verbs require activation; the record and its cache go through the persistence, asset-management and crystal-loader systems it builds
+- owns_state: `_id`, `_configuration`, `_configured`, `_activated`, `_persistence_system`, `_asset_management_system`, `_crystal_loader_system`, `_checkpoint_interval_seconds`, `_last_automatic_checkpoint_monotonic`, `_auto_flush_checkpoints`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `activate`, `activated`, `active_profile_name`, `analyze_checkpoint`, `analyze_formation`, `analyze_impact`, `apply_external_retention`, `capture_index_graft`, `checkpoint_replay_data`, `cleanup`, `clear_profile`, `configuration` (+54 more)
 
@@ -18584,7 +18696,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.crystallizer.crystallizer.Crystallizer` | creates | `melder.crystallizer.crystal_loader_system.graft_runner.GraftRunner` | - | - | authored |
 
 - `melder.crystallizer.crystallizer.Crystallizer` -> `melder.crystallizer.configuration.crystallizer_configuration.CrystallizerConfiguration`: Crystallizer installs and cleans one active crystallizer configuration instance.
-- `melder.crystallizer.crystallizer.Crystallizer` -> `melder.crystallizer.configuration.crystallizer_configuration_builder.CrystallizerConfigurationBuilder`: Crystallizer is configured through the standalone builder path even though it does not expose a root-owned builder method.
+- `melder.crystallizer.crystallizer.Crystallizer` -> `melder.crystallizer.configuration.crystallizer_configuration_builder.CrystallizerConfigurationBuilder`: create_configuration_builder() returns a new builder, which the caller owns.
 - `melder.crystallizer.crystallizer.Crystallizer` -> `melder.crystallizer.crystals.spell_crystal.SpellCrystal`: Crystallizer creates SpellCrystal manifests from live spells under the installed policy.
 - `melder.crystallizer.crystallizer.Crystallizer` -> `melder.crystallizer.persistence.persistence_system.PersistenceSystem`: The crystallizer owns the persistence system; all record verbs facade through it.
 - `melder.crystallizer.crystallizer.Crystallizer` -> `melder.crystallizer.asset_management.asset_management_system.AssetManagementSystem`: S3 decomposition: the asset system is a same-rank child; cleaned before the record it borrows.
@@ -18726,7 +18838,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - carry member conduit ids and the leader
   - carry shared lineage entries
-  - emit from the cluster's own mutators, having no crystallizer-bearing parent
+  - built and emitted by ConduitCluster._emit_cluster_record (at construction and from its member, shared-spell and leader mutators), which reaches the Crystallizer singleton itself
 - owns_state: `_cluster_id`, `_cluster_name`, `_frame_name`, `_member_conduit_ids`, `_leader_conduit_id`, `_shared_spells`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `cluster_id`, `describe`, `frame_name`
@@ -18762,13 +18874,13 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.crystallizer.crystals.conduit_crystal.ConduitCrystal`
 - defined at: `src/melder/crystallizer/crystals/conduit_crystal.py:9`
 - extends: `Cleanable`
-- role: Pure-data twin of one ROOT conduit: identity, conjure posture and its initiated link edges.
+- role: Pure-data twin of one recorded conduit (a root or a named lesser): identity, conjure posture and its initiated link edges.
 - responsibilities:
-  - carry name / policy / dynamic as conjured
+  - carry the conduit name, the ward's current policy name and the dynamic flag
   - carry outbound link targets
-  - carries detached named lesser role, parent/root and required unnamed ancestry values
+  - carry a deep-copied configuration_payload: conduit_state, root_conduit_id, pool-presence flags and, for a named lesser, parent_conduit_id and lineage_ancestors
 - owns_state: `_conduit_id`, `_spellbook_id`, `_conduit_name`, `_policy_name`, `_dynamic`, `_link_targets`, `_configuration_payload`
-- phases: `init`, `runtime`
+- phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `conduit_id`, `conduit_name`, `configuration_payload`, `describe`, `dynamic`, `link_targets`, `policy_name`, `spellbook_id`
 
 ### Edges out
@@ -18812,7 +18924,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - carry both conduit endpoints
   - carry per-side detail and index-detail projections
-  - evict at sever through the single _remove_contract choke point
+  - evicted at sever by ConduitWard._remove_contract (emit_contract_removed), and by the profile when a removed Book subtree holds an endpoint conduit
 - owns_state: `_contract_id`, `_conduit_a_id`, `_conduit_b_id`, `_details_a`, `_details_b`, `_index_details_a`, `_index_details_b`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `conduit_a_id`, `conduit_b_id`, `contract_id`, `describe`
@@ -19076,7 +19188,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Digital twin of one live SpellIndex: owner edge, selection and member set.
 - responsibilities:
   - carry selected spell id and all member ids
-  - re-snapshot at bind, notch, disposal and transfer
+  - re-snapshot at bind, bind_inactive, notch, add-to-index, remove-from-index, disposal, a refused activation's revert and ownership transfer
 - owns_state: `_index_id`, `_spellbook_id`, `_selected_spell_id`, `_member_spell_ids`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `describe`, `index_id`, `spellbook_id`
@@ -19163,7 +19275,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - replay_data() feeds the restore engine
   - to_cached_item()/from_cached_item() is the JSON codec for cache/DB transport
   - deeply detaches nested captured values at sealed checkpoint input and export boundaries
-- owns_state: `journal_segment`, `captured_payloads`, `sequence_range`
+- owns_state: `_journal_segment`, `_captured_payloads`, `_sequence_range`
 - phases: `runtime`
 - public methods: `checkpoint_number`, `cleanup`, `created_at`, `describe`, `description`, `from_cached_item`, `id`, `profile_name`, `replay_data`, `sequence_range`, `to_cached_item`
 
@@ -19215,8 +19327,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - captures delta windows (capture_segment_since) with custody_location annotation
   - journals conduit-only tombstones and preserves pooled-ID chronology in captures
   - selects formation subtrees with required named/root ancestry and embedded unnamed support
-  - keys spell custody by custody key (the spell id, or "<spell_id>@<frame>" under per-frame spell ids); lookups, activity, removal and index grafts address one frame's copy
-- owns_state: `twin stores`, `emission_log`, `last_checkpoint_sequence`
+  - keys spell custody by custody key (the spell id, or "<spell_id>@<frame>" under per-frame spell ids); activity and removal address one frame's copy, and a lookup without frame_name answers the lowest frame key
+  - the emission journal is not trimmed by a checkpoint; only clear() empties it
+- owns_state: `_lock`, `_profile_name`, `_emission_sequence`, `_emission_log`, `_last_checkpoint_sequence`, `_aether_crystal`, `_crystallizer_crystal`, `_nexus_crystal`, `_mutation_research_crystal`, `_nexus_state`, `_mutation_research_state`, `_frame_crystals_by_name`, `_spellbook_crystals_by_id`, `_conduit_crystals_by_id`, `_spell_index_crystals_by_index_id`, `_contract_crystals_by_contract_id`, `_cluster_crystals_by_cluster_id`, `_spell_crystals_by_spell_id`, `_inactive_spell_crystals_by_spell_id`
 - phases: `runtime`
 - public methods: `capture_formation_slice`, `capture_index_graft`, `capture_segment_since`, `cleanup`, `clear`, `describe`, `describe_mutation_research_record`, `describe_spell_crystals`, `get_spell_crystal`, `last_checkpoint_sequence`, `mark_checkpoint`, `profile_name` (+12 more)
 
@@ -19264,17 +19377,17 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.crystallizer.persistence.persistence_system.PersistenceSystem`
 - defined at: `src/melder/crystallizer/persistence/persistence_system.py:14`
 - extends: `Cleanable`
-- role: Owns ALL persistence stores: profiles, the checkpoint ledger, and the cache.
+- role: Owns the in-memory persistence record: the named profiles (one active) and the checkpoint ledger.
 - responsibilities:
   - routes twin emissions to the ACTIVE profile
   - seals checkpoints (per-profile numbers minted highest+1)
   - verifies chain fold-safety (verify_checkpoint_chain)
-  - flushes/reloads the profile-scoped cache and enforces its FIFO cap
-  - constructs the RestoreEngine for load_checkpoint (chain detached under lock, engine runs outside it)
+  - create_checkpoint caps the ledger, all profiles together, at max_persistence_crystals by evicting the earliest inserted; insert_cached_items does not evict
+  - detach_profile_chain hands the loader a detached replay chain, copied under the lock
   - inserts cached items insert-if-absent (cache and external-manager import sinks)
   - routes conduit-only removal to the active profile without loader dependencies
   - passes custody keys and frame-aware custody lookups through to the active profile
-- owns_state: `profiles_by_name`, `checkpoint_crystals_by_id`, `crystallizer_cache`, `max_persistence_crystals`
+- owns_state: `_lock`, `_profiles_by_name`, `_active_profile_name`, `_checkpoint_crystals_by_id`, `_max_persistence_crystals`
 - phases: `runtime`
 - public methods: `active_profile`, `active_profile_name`, `cached_item_form`, `cached_item_forms`, `capture_formation_record`, `capture_index_graft`, `checkpoint_replay_data`, `cleanup`, `clear_profile`, `create_checkpoint`, `create_profile`, `default_profile` (+27 more)
 
@@ -20508,9 +20621,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.mutation_research.research_set.transition_entry.TransitionAct`
 - defined at: `src/melder/mutation_research/research_set/transition_entry.py:9`
 - markers: `StrEnum`
-- role: Vocabulary of world-entry acts; deliberately contains no rollback act.
+- role: Vocabulary of the acts a research journal entry records; it has no rollback act.
 - responsibilities:
-  - name lane_created, registered, staged, promoted, attached, detached, joined, archived, restored
+  - names lane_created, registered, staged, promoted, attached, detached, joined, archived, restored, group_registered and group_recomposed
 - phases: `runtime`
 
 #### `TransitionEntry` (class)
@@ -20518,11 +20631,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.mutation_research.research_set.transition_entry.TransitionEntry`
 - defined at: `src/melder/mutation_research/research_set/transition_entry.py:88`
 - extends: `Cleanable`
-- role: Immutable forward-only journal event; TransitionAct vocabulary is world-entry only (no checkout/rollback acts).
+- role: Immutable journal event of one act on a research lane; the TransitionAct vocabulary has no checkout or rollback act.
 - responsibilities:
-  - records act, subject lane, from/to identity, actor, campaign stamp, reason
+  - records sequence, act, subject lane, from/to spell_id, actor, campaign stamp, reason, created_at and a metadata copy
   - describe()/from_payload() exact-inverse persistence seam
-- owns_state: `_sequence`, `_act`, `_lane_id`, `_from_spell_id`, `_to_spell_id`, `_campaign`
+- owns_state: `_sequence`, `_act`, `_lane_id`, `_from_spell_id`, `_to_spell_id`, `_actor`, `_campaign`, `_reason`, `_created_at`, `_metadata`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `act`, `actor`, `campaign`, `cleanup`, `created_at`, `describe`, `from_payload`, `from_spell_id`, `lane_id`, `metadata`, `reason`, `sequence` (+2 more)
 
@@ -21545,7 +21658,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/configurations/profiles/command/hybrid_profile.py:1`
 - role: Factory module for reusable hybrid command ACL profile.
 - responsibilities:
-  - constructs one reusable ACL profile variant
+  - HybridCommandProfileStrategy.build() returns a new FrameACLCommandProfile 'hybrid' (validation strategy 'generic'): enables frame, conduit and spell; members may be read and invoked, not written; dunder access denied
 - phases: `runtime`
 
 #### `HybridCommandProfileStrategy` (class)
@@ -21590,7 +21703,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/configurations/profiles/command/permissive_profile.py:1`
 - role: Factory module for reusable permissive command ACL profile.
 - responsibilities:
-  - constructs one reusable ACL profile variant
+  - PermissiveCommandProfileStrategy.build() returns a new FrameACLCommandProfile 'permissive' (validation strategy 'generic'): enables frame, conduit and spell; members may be read, invoked and written; dunder access denied
 - phases: `runtime`
 
 #### `PermissiveCommandProfileStrategy` (class)
@@ -21635,7 +21748,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/configurations/profiles/command/precision.py:1`
 - role: Factory module for reusable precision command ACL profile.
 - responsibilities:
-  - constructs one reusable ACL profile variant
+  - PrecisionCommandProfileStrategy.build() returns a new FrameACLCommandProfile 'precision' with the hybrid rules; only the name and the validation strategy name ('precision') differ
 - phases: `runtime`
 
 #### `PrecisionCommandProfileStrategy` (class)
@@ -21680,7 +21793,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/configurations/profiles/command/safe_profile.py:1`
 - role: Factory module for reusable safe command ACL profile.
 - responsibilities:
-  - constructs one reusable ACL profile variant
+  - SafeCommandProfileStrategy.build() returns a new FrameACLCommandProfile 'safe' (validation strategy 'safe'): enables frame, conduit and spell; members are read-only (invoke_method, write_attribute, dunder_access denied); FrameACLCommandProfile.create_default() and create_safe() return it
 - phases: `runtime`
 
 #### `SafeCommandProfileStrategy` (class)
@@ -21977,7 +22090,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/configurations/profiles/view/hybrid_profile.py:1`
 - role: Factory module for reusable hybrid view ACL profile.
 - responsibilities:
-  - constructs one reusable ACL profile variant
+  - HybridViewProfileStrategy.build() returns a new FrameACLViewProfile 'hybrid' (spell payload 'general', validation strategy 'generic'): shows conduit policy, peer links and class/callable profiles; hides instance members, dynamic access and dunder members
 - phases: `runtime`
 
 #### `HybridViewProfileStrategy` (class)
@@ -22022,7 +22135,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/configurations/profiles/view/permissive_profile.py:1`
 - role: Factory module for reusable permissive view ACL profile.
 - responsibilities:
-  - constructs one reusable ACL profile variant
+  - PermissiveViewProfileStrategy.build() returns a new FrameACLViewProfile 'permissive' (spell payload 'general', validation strategy 'generic'): allows every frame, conduit and spell view operation; hides dunder members
 - phases: `runtime`
 
 #### `PermissiveViewProfileStrategy` (class)
@@ -22067,7 +22180,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/configurations/profiles/view/precision.py:1`
 - role: Factory module for reusable precision view ACL profile.
 - responsibilities:
-  - constructs one reusable ACL profile variant
+  - PrecisionViewProfileStrategy.build() returns a new FrameACLViewProfile 'precision' with the permissive rules, but spell payload 'detailed' and validation strategy 'precision'
 - phases: `runtime`
 
 #### `PrecisionViewProfileStrategy` (class)
@@ -22112,7 +22225,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/configurations/profiles/view/safe_profile.py:1`
 - role: Factory module for reusable safe view ACL profile.
 - responsibilities:
-  - constructs one reusable ACL profile variant
+  - SafeViewProfileStrategy.build() returns a new FrameACLViewProfile 'safe' (spell payload 'general', validation strategy 'safe'): hides conduit policy and peer links, spell class and callable profiles, instance members, dynamic access and dunder members; FrameACLViewProfile.create_default() and create_safe() return it
 - phases: `runtime`
 
 #### `SafeViewProfileStrategy` (class)
@@ -22562,16 +22675,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/validator/profiles/codegen/precision_strategy.py:1`
 - role: Validator strategy module for precision codegen-profile configuration.
 - responsibilities:
-  - provides one validator-side profile strategy or helper surface
-- phases: `validation`, `runtime`
+  - validate_profile_configuration() is FrameACLValidator's 'precision' codegen strategy: raises ValueError when the configuration's spell override ruleset allows local_create; the profile argument is ignored
+- phases: `validation`
 
 ### Edges out
 
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
-| `melder.nexus.acl.validator.profiles.codegen.precision_strategy` | validates | `melder.nexus.acl.configurations.profiles.codegen.frame_acl_codegen_profile.FrameACLCodegenProfile` | many_to_one | validation | authored |
+| `melder.nexus.acl.validator.profiles.codegen.precision_strategy` | validates | `melder.nexus.acl.configurations.frame_acl_codegen_configuration.FrameACLCodegenConfiguration` | many_to_one | validation | authored |
 
-- `melder.nexus.acl.validator.profiles.codegen.precision_strategy` -> `melder.nexus.acl.configurations.profiles.codegen.frame_acl_codegen_profile.FrameACLCodegenProfile`: The precision codegen validator strategy validates precision codegen profile configuration.
+- `melder.nexus.acl.validator.profiles.codegen.precision_strategy` -> `melder.nexus.acl.configurations.frame_acl_codegen_configuration.FrameACLCodegenConfiguration`: Checks the spell override ruleset of a codegen configuration whose profile names the 'precision' strategy.
 
 <!-- END FILE: src/melder/nexus/acl/validator/profiles/codegen/precision_strategy.py -->
 
@@ -22590,16 +22703,17 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/validator/profiles/codegen/safe_strategy.py:1`
 - role: Validator strategy module for safe codegen-profile configuration.
 - responsibilities:
-  - provides one validator-side profile strategy or helper surface
-- phases: `validation`, `runtime`
+  - validate_profile_configuration() is FrameACLValidator's 'safe' codegen strategy: raises ValueError when an override ruleset of the configuration allows a forbidden operation (conduit link, unlink, create_lesser_conduit, transfer_ownership; spell local_create, invoke_method, read_attribute, write_attribute; capability enable_imports, import_modules, dynamic_access, mutation, contract_override, unsafe_reflection, dunder_access, builtin_names); the profile argument is ignored
+  - its separate dangerous-builtin-name check never raises: an allowed builtin_names rule is already refused by the capability check before it runs
+- phases: `validation`
 
 ### Edges out
 
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
-| `melder.nexus.acl.validator.profiles.codegen.safe_strategy` | validates | `melder.nexus.acl.configurations.profiles.codegen.frame_acl_codegen_profile.FrameACLCodegenProfile` | many_to_one | validation | authored |
+| `melder.nexus.acl.validator.profiles.codegen.safe_strategy` | validates | `melder.nexus.acl.configurations.frame_acl_codegen_configuration.FrameACLCodegenConfiguration` | many_to_one | validation | authored |
 
-- `melder.nexus.acl.validator.profiles.codegen.safe_strategy` -> `melder.nexus.acl.configurations.profiles.codegen.frame_acl_codegen_profile.FrameACLCodegenProfile`: The safe codegen validator strategy validates safe codegen profile configuration.
+- `melder.nexus.acl.validator.profiles.codegen.safe_strategy` -> `melder.nexus.acl.configurations.frame_acl_codegen_configuration.FrameACLCodegenConfiguration`: Checks the conduit, spell and capability override rulesets of a codegen configuration whose profile names the 'safe' strategy.
 
 <!-- END FILE: src/melder/nexus/acl/validator/profiles/codegen/safe_strategy.py -->
 
@@ -22618,16 +22732,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/validator/profiles/command/precision_strategy.py:1`
 - role: Validator strategy module for precision command-profile configuration.
 - responsibilities:
-  - provides one validator-side profile strategy or helper surface
-- phases: `validation`, `runtime`
+  - validate_profile_configuration() is FrameACLValidator's 'precision' command strategy and refuses nothing: every path returns None
+- phases: `validation`
 
 ### Edges out
 
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
-| `melder.nexus.acl.validator.profiles.command.precision_strategy` | validates | `melder.nexus.acl.configurations.profiles.command.frame_acl_command_profile.FrameACLCommandProfile` | many_to_one | validation | authored |
+| `melder.nexus.acl.validator.profiles.command.precision_strategy` | uses | `melder.nexus.acl.configurations.frame_acl_command_configuration.FrameACLCommandConfiguration` | many_to_one | validation | authored |
 
-- `melder.nexus.acl.validator.profiles.command.precision_strategy` -> `melder.nexus.acl.configurations.profiles.command.frame_acl_command_profile.FrameACLCommandProfile`: The precision command validator strategy validates precision command profile configuration.
+- `melder.nexus.acl.validator.profiles.command.precision_strategy` -> `melder.nexus.acl.configurations.frame_acl_command_configuration.FrameACLCommandConfiguration`: Takes the command configuration and reads its spell override ruleset, but raises nothing.
 
 <!-- END FILE: src/melder/nexus/acl/validator/profiles/command/precision_strategy.py -->
 
@@ -22646,16 +22760,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/validator/profiles/command/safe_strategy.py:1`
 - role: Validator strategy module for safe command-profile configuration.
 - responsibilities:
-  - provides one validator-side profile strategy or helper surface
-- phases: `validation`, `runtime`
+  - validate_profile_configuration() is FrameACLValidator's 'safe' command strategy: raises ValueError when the configuration's member override ruleset allows invoke_method, write_attribute or dunder_access; the profile argument is ignored
+- phases: `validation`
 
 ### Edges out
 
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
-| `melder.nexus.acl.validator.profiles.command.safe_strategy` | validates | `melder.nexus.acl.configurations.profiles.command.frame_acl_command_profile.FrameACLCommandProfile` | many_to_one | validation | authored |
+| `melder.nexus.acl.validator.profiles.command.safe_strategy` | validates | `melder.nexus.acl.configurations.frame_acl_command_configuration.FrameACLCommandConfiguration` | many_to_one | validation | authored |
 
-- `melder.nexus.acl.validator.profiles.command.safe_strategy` -> `melder.nexus.acl.configurations.profiles.command.frame_acl_command_profile.FrameACLCommandProfile`: The safe command validator strategy validates safe command profile configuration.
+- `melder.nexus.acl.validator.profiles.command.safe_strategy` -> `melder.nexus.acl.configurations.frame_acl_command_configuration.FrameACLCommandConfiguration`: Checks the member override ruleset of a command configuration whose profile names the 'safe' strategy.
 
 <!-- END FILE: src/melder/nexus/acl/validator/profiles/command/safe_strategy.py -->
 
@@ -22674,8 +22788,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/validator/profiles/common.py:1`
 - role: Shared no-op helper module for ACL profile validators.
 - responsibilities:
-  - provides one validator-side profile strategy or helper surface
-- phases: `validation`, `runtime`
+  - validate_noop_profile_configuration is FrameACLValidator's 'generic' strategy for view, command and codegen profiles
+  - validate_noop_profile_descriptor has no caller in src/melder
+- phases: `validation`
 
 <!-- END FILE: src/melder/nexus/acl/validator/profiles/common.py -->
 
@@ -22694,16 +22809,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/validator/profiles/view/precision_strategy.py:1`
 - role: Validator strategy module for precision view-profile configuration.
 - responsibilities:
-  - provides one validator-side profile strategy or helper surface
-- phases: `validation`, `runtime`
+  - validate_profile_configuration() is FrameACLValidator's 'precision' view strategy: raises ValueError unless the configuration's minimum_spell_payload_type is 'detailed'; the profile argument is ignored
+- phases: `validation`
 
 ### Edges out
 
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
-| `melder.nexus.acl.validator.profiles.view.precision_strategy` | validates | `melder.nexus.acl.configurations.profiles.view.frame_acl_view_profile.FrameACLViewProfile` | many_to_one | validation | authored |
+| `melder.nexus.acl.validator.profiles.view.precision_strategy` | validates | `melder.nexus.acl.configurations.frame_acl_view_configuration.FrameACLViewConfiguration` | many_to_one | validation | authored |
 
-- `melder.nexus.acl.validator.profiles.view.precision_strategy` -> `melder.nexus.acl.configurations.profiles.view.frame_acl_view_profile.FrameACLViewProfile`: The precision view validator strategy validates precision view profile configuration.
+- `melder.nexus.acl.validator.profiles.view.precision_strategy` -> `melder.nexus.acl.configurations.frame_acl_view_configuration.FrameACLViewConfiguration`: Checks the minimum spell payload type of a view configuration whose profile names the 'precision' strategy.
 
 <!-- END FILE: src/melder/nexus/acl/validator/profiles/view/precision_strategy.py -->
 
@@ -22722,16 +22837,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/acl/validator/profiles/view/safe_strategy.py:1`
 - role: Validator strategy module for safe view-profile configuration.
 - responsibilities:
-  - provides one validator-side profile strategy or helper surface
-- phases: `validation`, `runtime`
+  - validate_profile_configuration() is FrameACLValidator's 'safe' view strategy: raises ValueError when an override ruleset of the configuration allows conduit policy or peer links, spell class or callable profile, instance members or dynamic access, or a dunder member; the profile argument is ignored
+- phases: `validation`
 
 ### Edges out
 
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
-| `melder.nexus.acl.validator.profiles.view.safe_strategy` | validates | `melder.nexus.acl.configurations.profiles.view.frame_acl_view_profile.FrameACLViewProfile` | many_to_one | validation | authored |
+| `melder.nexus.acl.validator.profiles.view.safe_strategy` | validates | `melder.nexus.acl.configurations.frame_acl_view_configuration.FrameACLViewConfiguration` | many_to_one | validation | authored |
 
-- `melder.nexus.acl.validator.profiles.view.safe_strategy` -> `melder.nexus.acl.configurations.profiles.view.frame_acl_view_profile.FrameACLViewProfile`: The safe view validator strategy validates safe view profile configuration.
+- `melder.nexus.acl.validator.profiles.view.safe_strategy` -> `melder.nexus.acl.configurations.frame_acl_view_configuration.FrameACLViewConfiguration`: Checks the conduit, spell and member override rulesets of a view configuration whose profile names the 'safe' strategy.
 
 <!-- END FILE: src/melder/nexus/acl/validator/profiles/view/safe_strategy.py -->
 
@@ -22761,10 +22876,13 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Process-wide configuration for Nexus.
 - responsibilities:
   - stores typed process-wide Rift creation/access and frame-topology policy
-  - freezes into the active Nexus governance surface
+  - freeze() requires every property present and cross-checks them, then seals the object and writes the Nexus root twin when the Crystallizer is active; activate() freezes and marks it activated; Nexus.activate finalizes an unfrozen configuration it installs
   - exposes a lock-guarded value snapshot of its properties (get_configuration_dictionary)
-- owns_state: `_properties`, `available_properties`
-- phases: `init`, `runtime`, `cleanup`
+  - a new instance holds no property until with_defaults() (Nexus.create_configuration applies them); set_property accepts only the names in available_properties, checks their types and raises after freeze
+  - validate() refuses a frame budget other than 1 in single mode, a target-frame budget other than 1 without multiple targets, budgets below their minimum and non-positive refresh-gate durations
+  - load_recorded_dictionary lays the defaults, applies the recorded values, reports rejected and backfilled names and freezes without writing a twin
+- owns_state: `_properties`, `available_properties`, `_frozen`, `_activated`
+- phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `activate`, `activated`, `build`, `cleanup`, `emit_configured_twin_when_recording`, `finalize`, `freeze`, `frozen`, `get_configuration_dictionary`, `get_property`, `has_property`, `id` (+30 more)
 
 ### Edges out
@@ -22806,21 +22924,35 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.nexus.configuration.nexus_configuration_builder`
 - defined at: `src/melder/nexus/configuration/nexus_configuration_builder.py:1`
-- **UNSEMANTIC** - mechanical scaffold only, not yet authored
+- role: Module defining NexusConfigurationBuilder, the one-shot builder for NexusConfiguration.
+- responsibilities:
+  - NexusConfigurationBuilder is returned by Nexus.create_configuration_builder and exported by the melder package
+- phases: `init`
 
 #### `NexusConfigurationBuilder` (class)
 
 - id: `melder.nexus.configuration.nexus_configuration_builder.NexusConfigurationBuilder`
 - defined at: `src/melder/nexus/configuration/nexus_configuration_builder.py:9`
 - extends: `Cleanable`
+- role: One-shot builder that owns one NexusConfiguration until it hands it to the caller.
+- responsibilities:
+  - starts from an empty NexusConfiguration; without with_defaults() the finalize() and activate() exits fail validation
+  - mirrors only with_defaults and with_rift_creation_enabled; every other setting is made on the configuration that build() returns
+  - build() hands off the still-mutable configuration, finalize() a frozen one, activate() a frozen and activated one; each consumes the builder
+  - cleanup() cleans the configuration only while the builder still owns it
+  - does not activate Nexus: the caller passes the configuration to Nexus.configure or Nexus.activate
+- owns_state: `_id`, `_configuration`
+- phases: `init`, `runtime`, `cleanup`
 - public methods: `activate`, `build`, `cleanup`, `finalize`, `id`, `with_defaults`, `with_rift_creation_enabled`
-- **UNSEMANTIC** - mechanical scaffold only, not yet authored
 
 ### Edges out
 
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
 | `melder.nexus.configuration.nexus_configuration_builder.NexusConfigurationBuilder` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
+| `melder.nexus.configuration.nexus_configuration_builder.NexusConfigurationBuilder` | owns_lifecycle_of | `melder.nexus.configuration.nexus_configuration.NexusConfiguration` | one_to_one | init,runtime,cleanup | authored |
+
+- `melder.nexus.configuration.nexus_configuration_builder.NexusConfigurationBuilder` -> `melder.nexus.configuration.nexus_configuration.NexusConfiguration`: The builder constructs the configuration, cleans it if it was never handed off and gives it up at build(), finalize() or activate().
 
 ### Edge candidates (3, unconfirmed)
 
@@ -22858,6 +22990,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Topology mode enum for Nexus-assigned internal frames.
 - responsibilities:
   - labels single, indexed, and one-per-workspace Nexus frame allocation modes
+  - held by NexusConfiguration.nexus_frame_mode (default single); NexusFrameManager branches on the member name
 - owns_state: `single`, `indexed`, `one_per_workspace`
 - phases: `runtime`
 
@@ -22972,9 +23105,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.nexus.configuration.rift_creation_mode.RiftCreationMode`
 - defined at: `src/melder/nexus/configuration/rift_creation_mode.py:5`
 - markers: `StrEnum`
-- role: System-level policy enum for Rift creation/programming.
+- role: Enum of Rift creation postures: open, token_required, prebuilt_only.
 - responsibilities:
   - labels open, token-required, and prebuilt-only Rift creation modes
+  - no module in src/melder imports it: Nexus gates Rift creation with the NexusConfiguration booleans allow_rift_creation and creation_token_required
 - owns_state: `open`, `token_required`, `prebuilt_only`
 - phases: `runtime`
 
@@ -23034,9 +23168,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.nexus.configuration.rift_validation_mode.RiftValidationMode`
 - defined at: `src/melder/nexus/configuration/rift_validation_mode.py:5`
 - markers: `StrEnum`
-- role: Validation posture enum for Rift execution.
+- role: Validation posture enum (strict, relaxed, unsafe) carried by NexusConfiguration and RiftConfiguration.
 - responsibilities:
   - labels strict, relaxed, and unsafe Rift validation modes
+  - Nexus copies NexusConfiguration.default_validation_mode onto a new RiftConfiguration; no code in src/melder acts on the mode, so it changes no behaviour
 - owns_state: `strict`, `relaxed`, `unsafe`
 - phases: `runtime`
 
@@ -23172,7 +23307,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - stores published conduit identity and lineage anchor data
   - owns one conduit descriptor payload
-  - retains reusable published identity through named scope retirement and reuse
+  - is kept by conduit id in its FrameDescriptor: every publication builds a new record that replaces and cleans the previous one; a named pool return republishes pooled values instead of removing the entry
 - owns_state: `conduit_id`, `root_conduit_id`, `frame_name`, `origin_spellbook_id`, `payload`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`
@@ -23417,6 +23552,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - stores published spell identity, lineage, and provenance
   - owns one spell descriptor payload
+  - record_key is (origin_spellbook_id, spell_id); a publication under the same key replaces and cleans the previous record
 - owns_state: `origin_spellbook_id`, `owner_conduit_id`, `spell_id`, `spell_index_id`, `spell_name`, `payload`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `record_key`
@@ -23469,12 +23605,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - owns frame descriptors by frame name
   - publishes frame, conduit, and spell records
-  - owns Nexus-managed frame record creation and lookup
-  - refreshes frame posture cache from Aether
-  - publishes native resolution capability and value-only selected dependency, supplied-reference and base links
+  - creates one FrameDescriptor per frame name on first use and looks it up (_get_or_create_frame_descriptor, _get_required_frame_descriptor)
+  - caches each frame's AethericFrameConfiguration and frame handle from Aether on its descriptor, clearing them when Aether has no such frame
+  - adds to a published spell payload the resolvable flag and value-only links: dependency and override_required targets from the spell's local topology, and base links to bound base classes
   - publishes named lesser lifecycle and cleared pooled values for existing records only
   - keeps named Cloud summaries distinct from normal-root inventory
-- owns_state: `_frame_descriptors_by_name`, `_aether`
+  - publishes and removes records only for a frame whose posture has rift_enabled; otherwise the publish and remove methods return False
+  - refuses (RuntimeError) a spell whose profile yields no SpellGeneralProfile descriptor payload
+- owns_state: `_frame_descriptors_by_name`
 - phases: `init`, `runtime`, `refresh`, `cleanup`
 - public methods: `cleanup`, `list_published_frame_names`
 
@@ -23736,9 +23874,13 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - stores authored Nexus-frame configurations by frame name
   - creates NexusFrameBuilder authoring surfaces
-  - realizes rooted conduits for Nexus-managed frames
-  - tracks live Nexus-managed frames and their metadata
-- owns_state: `_nexus_frames_by_name`, `_frame_configurations_by_name`, `_nexus`
+  - realizes a managed frame: a new Aether frame (_create_frame), a bound dynamic, AI-native, rift-enabled frame configuration, a Spellbook and a dynamic root conduit; a failure tears the conduit and frame down and re-raises
+  - tracks live managed frames by name and registers each one's frame descriptor, ACL container and frame overview record; cleanup() drops the maps and cleans the stored configurations but leaves the frames
+  - applies the frame mode to Rift access and creation: single shares the default-named frame, one_per_workspace gives a Rift only '<default name>:<rift_id>', indexed exposes every managed frame and allocates '<default name>-N' when no name is given
+  - caps live plus in-creation frames at max_nexus_frame_count; raw create() is limited to the shared name in single mode and refused in one_per_workspace
+  - remove() cleans the frame, refusing an immutable frame or one a live Rift can access; tracking, publication state and the ACL container are dropped when that cleanup reaches handle_aether_frame_disposal
+  - names the frames that go with a removed Rift: the shared frame with the last Rift, a private frame with its Rift, never an immutable or an indexed one
+- owns_state: `_frames_by_name`, `_configurations_by_frame_name`, `_creating_frame_names`, `_next_indexed_frame_number`
 - phases: `runtime`, `cleanup`
 - public methods: `authorize_frame_link_for_rift`, `begin`, `cleanup`, `create`, `create_dynamic_frame`, `create_frame_for_rift`, `exists`, `get_frame_for_rift`, `get_frame_names_to_cleanup_for_removed_rift`, `handle_aether_frame_disposal`, `id`, `list_accessible_frame_names_for_rift` (+2 more)
 
@@ -25172,11 +25314,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `CommandSystem`
 - role: Capability-room specialization of the shared command surface.
 - responsibilities:
-  - preserves the shared broad runtime command behavior for CapabilityRiftSpace
+  - adds CapabilityRiftSpace's runtime commands to the shared surface: conduit discovery, lesser creation, cluster and link changes, link and contract reads, meld and meld_existing_spell, each inside the shared action scope (RiftGate ticket, action hooks)
   - owns the twenty-one research_* reads only (7 record, 8 foresight, 6 composition); other verbs are codegen-only
   - forwards optional creation names and uses lesser-aware authorized named lookup
-  - lists the shared names, its capability-owned names, the DevOps commands devops_list_incidents and devops_validate_pending (_DEVOPS_COMMAND_METHOD_NAMES; GitHub #380, both since 0.2.8339, the read alone at 0.2.8338), then describe_commands and describe_command (GitHub #339)
-  - documents research_heads' tip as the newest version recorded on its lane, not the active one (GitHub #339)
+  - lists the shared names, its own names, devops_list_incidents and devops_validate_pending (GitHub #380), then describe_commands and describe_command (GitHub #339)
+  - research_heads returns each open lane's tip, the newest version recorded on it, which need not be the active one (GitHub #339)
+  - checks the command ACL for the conduit ids passed in; lesser and peer conduits returned by the lesser, link and contract reads are handed back without their own check, and get_conduit_cloud hands back the raw Cloud after a frame-level check only
 - phases: `runtime`
 - public methods: `count_conduits`, `create_cluster`, `create_lesser_conduit`, `delete_cluster`, `find_conduit_id_by_name`, `get_conduit_by_id`, `get_conduit_by_name`, `get_conduit_cloud`, `get_contracted_conduits`, `get_initiated_conduit`, `get_initiated_conduits`, `get_lesser_conduit` (+39 more)
 
@@ -25189,7 +25332,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.nexus.rift.command_system.capability_command_system.CapabilityCommandSystem` | borrows | `melder.mutation_research.mutation_research.MutationResearch` | many_to_one | runtime | authored |
 
 - `melder.nexus.rift.command_system.capability_command_system.CapabilityCommandSystem` -> `melder.nexus.rift.command_system.command_system.CommandSystem`: CapabilityCommandSystem is the capability-room specialization of the shared command surface.
-- `melder.nexus.rift.command_system.capability_command_system.CapabilityCommandSystem` -> `melder.mutation_research.mutation_research.MutationResearch`: Capability rooms expose the twenty-one research reads (seven record incl. research_recent + eight foresight + six composition incl. the crystal-well module/part reads) through the same non-constructing peek; code-taking/producing verbs stay codegen-only. The family is ADVERTISED in list_supported_command_methods.
+- `melder.nexus.rift.command_system.capability_command_system.CapabilityCommandSystem` -> `melder.mutation_research.mutation_research.MutationResearch`: Capability rooms read the twenty-one research views (seven record, eight foresight, six composition) from Aether's MutationResearch when it is active; preview, synthesis, organization and campaign verbs exist only on the codegen surface.
 
 ### Edge candidates (1, unconfirmed)
 
@@ -25226,15 +25369,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - emits full-source codegen room-memory records for top-level codegen actions
   - owns the FULL research_* command family (34 commands: 7 record reads, 5 organization verbs, 2 campaign verbs, 9 foresight, 3 synthesis and 8 composition commands) via a non-constructing MutationResearch peek with teach-grade refusal
   - uses lesser-aware authorized named lookup without expanding room capabilities
-  - refuses, in materialize_codegen after validation accepts and before anything is registered or published, a name already in sys.modules, under the protected core root `melder`, a standard-library root or an installed import name, and per the frame's compiled surface a name under a denied generation root or outside its declared ones; runs the module with the room's filtered builtins and cleans the module and the parent shells it created when materialize fails (D-20, 0.2.8272)
+  - refuses, in materialize_codegen after validation accepts and before anything is registered or published (answered as materialized False with the reason), a name already in sys.modules, under the protected core root `melder`, a standard-library root or an installed import name, and per the frame's compiled surface a name under a denied generation root or outside its declared ones; runs the module with the room's filtered builtins and cleans the module and the parent shells it created when materialize fails (D-20, 0.2.8272)
   - runs execute_codegen's engine request after releasing the command lock, its RiftGate ticket held; materialize_codegen still runs its module under that lock
   - takes the RiftGate ticket of validate_codegen, execute_codegen and materialize_codegen before their action-hook scope and releases it after the codegen memory record and the post-hooks, skipping the record on a command system cleaned meanwhile
-  - states in execute_codegen's docstring how room code returns a value (`result`) and every payload key, `output` included (GitHub #337)
+  - execute_codegen returns CodegenExecutionResult.to_payload(): accepted, frame_name and run_id, and, when present, reason, validation_issues, the runtime-error keys, result (the room code's return value) and output (GitHub #337)
   - resolves an omitted frame_name on its three codegen commands to the room's default runtime frame (0.2.8314)
-  - lists link_frame, get_nexus_frame, its helpers, codegen and research commands, devops_list_incidents and devops_validate_pending (GitHub #380, 0.2.8338), then the two help commands
-  - documents execute_codegen's run_id, failure-location keys and keeping state on the workstation (0.2.8315)
-  - documents research_heads' tip as the newest version recorded on its lane, not the active one (GitHub #339)
-- owns_state: `_codegen_system`
+  - lists link_frame, get_nexus_frame, its helpers, codegen and research commands, devops_list_incidents and devops_validate_pending (GitHub #380), then the two help commands; run_command serves only listed names, while the other inherited CommandSystem methods stay callable in Python
+  - research_heads returns each open lane's tip, the newest version recorded on it, which need not be the active one (GitHub #339)
+  - checks the command ACL for the conduit ids passed in; peer conduits returned by the link and contract reads get no check of their own, and get_conduit_cloud hands back the raw Cloud after a frame-level check only
 - phases: `runtime`
 - public methods: `attach_codegen_system`, `cleanup`, `count_conduits`, `execute_codegen`, `find_conduit_id_by_name`, `get_conduit_by_id`, `get_conduit_by_name`, `get_conduit_cloud`, `get_contracted_conduits`, `get_links`, `get_spell_in_contracts`, `get_spells_in_contract_by_conduit_name` (+40 more)
 
@@ -25608,11 +25750,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `FrameViewer`
 - role: Static-room viewer specialization.
 - responsibilities:
-  - filters spell-facing visibility down to already-live spells
-  - rebuilds filtered compiled access surfaces from the base view surface
+  - filters spell-facing visibility down to already-live spells: overrides spell iteration, source-id listing and record lookup
+  - rebuilds each compiled view surface with only the live visible spell keys and index ids, so the ViewFrame and ViewSpell built from it see live spells only
   - resolves spell owners through Aether's live-conduit lookup, None on a miss
   - reports a many, unique_per_spell_space or managed_spell_quantity spell as never live statically - a managed spell's objects are leased from a pool (0.2.8243)
-- owns_state: `_base_compiled_access_surfaces_by_frame_name`, `_filtered_compiled_access_surfaces_by_frame_name`
+  - ViewMultiFrame reads that go straight to the descriptor (spell record counts, frame descriptions, topology, frame spell comparison) are not filtered by it
+  - is not decorated with decorate_public_view_actions: its clone and list_spell_source_ids_for_frame overrides run without the Rift gate ticket and the viewer hook scope
 - phases: `refresh`, `runtime`, `cleanup`
 - public methods: `clone`, `from_frame_viewer`, `list_spell_source_ids_for_frame`
 
@@ -25650,7 +25793,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/nexus/rift/frame_viewer/view_action_hooks.py:1`
 - role: Shared public view-action hook wrapper surface.
 - responsibilities:
-  - wraps public viewer methods in a shared action-hook boundary
+  - decorate_public_view_actions wraps every public method defined on the decorated class (not properties, not cleanup) to run inside self._entered_view_action; a subclass override is not wrapped unless its class is decorated too
   - provides a no-op action scope when no hook owner is available
 - phases: `runtime`
 
@@ -25729,7 +25872,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - converts one descriptor and compiled ACL surface into visible target links and frame summaries
   - returns ACL-filtered frame payload and inventory views
-- owns_state: `_frame_name`, `_frame_descriptor`, `_frame_acl_configuration`, `_compiled_access_surface`, `_default_detail_level`
+  - describe_missing_surface names what the view surface hides (payload fields and sections, conduit ids, spell source ids) without payload bodies
+  - is built per call by FrameViewer.get_view_frame; it borrows the descriptor, ACL configuration and compiled surface and cleanup() drops them uncleaned
+- owns_state: `_frame_name`, `_default_detail_level`, `_lock`
 - phases: `runtime`, `refresh`, `cleanup`
 - public methods: `cleanup`, `describe_frame`, `describe_frame_access_contract`, `describe_frame_brief`, `describe_frame_inventory`, `describe_frame_payload`, `describe_frame_topology`, `describe_missing_surface`, `describe_target_brief`, `describe_target_identity`, `describe_targets`, `describe_visible_collisions` (+21 more)
 
@@ -25778,7 +25923,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - reuses FrameViewer utilities for multi-frame inventory and comparison behavior
   - holds only a borrowed viewer reference
-- owns_state: `_viewer`
+  - reads each frame's live descriptor directly, bounded by the Rift's frame links and not filtered by the view ACL surface: hidden spells and conduits appear in its counts, record descriptions and comparisons (under StaticFrameViewer, reads through the viewer's spell iterator or record lookup list only visible live spells)
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `compare_conduit_records`, `compare_frame_conduits`, `compare_frame_spells`, `compare_frames`, `compare_frames_brief`, `compare_spell_records`, `count_conduit_records`, `count_frames`, `count_root_conduits`, `count_spell_records`, `count_spellbooks` (+39 more)
 
@@ -25826,11 +25971,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Spell-scoped helper surface for one selected frame view.
 - responsibilities:
-  - returns ACL-filtered spell links and spell descriptions
+  - returns ACL-filtered spell links and spell descriptions; describe_spell_index's related_source_ids also lists hidden records of the same index (visible_related_source_ids is the filtered list)
   - surfaces spell payload, lineage, and comparison behavior through the selected frame helper
-  - describe_spell_research joins viewer truth with the research record (residency payload or honest research_available=False)
+  - for a visible spell, describe_spell_research returns its MutationResearch residency and describe_spell_source its recorded module source, or research_available=False; neither is gated by a payload section of the view ACL
   - describes incoming and outgoing registered relationships while filtering hidden endpoints and sections
-- owns_state: `_frame_view`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `compare_spells`, `describe_spell`, `describe_spell_access_summary`, `describe_spell_binding`, `describe_spell_brief`, `describe_spell_callable_profile`, `describe_spell_class_profile`, `describe_spell_crosswalk`, `describe_spell_detail`, `describe_spell_dunder_members`, `describe_spell_dynamic_access` (+28 more)
 
@@ -26748,13 +26892,23 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.system_document.StaticSystemDocument`
 - defined at: `src/melder/system_document.py:19`
-- role: Packaged hardcopy system document object.
+- role: One packaged system document held in memory, readable whole or in bounded chunks.
 - responsibilities:
-  - stores one minified JSON hardcopy string for a system document
-  - renders both JSON and markdown views for agent-facing queries
-- owns_state: `_document_name`, `_document_json`, `_document_markdown`
+  - holds the document name and markdown text; the JSON hardcopy string is given to the constructor or built on the first render_json
+  - renders markdown and JSON whole, and serves line_count, char_count, reader, head, tail and lines through a lazily built IndexedText
+  - SystemDocumentView builds it through from_markdown; nothing in src/melder calls the JSON constructor
+  - agent_purpose is accepted and ignored
+- owns_state: `_document_name`, `_document_json`, `_document_markdown`, `_indexed`
 - phases: `init`, `runtime`
 - public methods: `char_count`, `document_name`, `from_markdown`, `head`, `line_count`, `lines`, `reader`, `render_json`, `render_markdown`, `tail`
+
+### Edges out
+
+| from | relation | to | cardinality | phase | origin |
+| --- | --- | --- | --- | --- | --- |
+| `melder.system_document.StaticSystemDocument` | owns | `melder.utilities.ai_native_support_tools.agent_text_reader.IndexedText` | one_to_one | runtime | authored |
+
+- `melder.system_document.StaticSystemDocument` -> `melder.utilities.ai_native_support_tools.agent_text_reader.IndexedText`: The document builds one IndexedText over its markdown on the first bounded read and keeps it.
 
 ### Edge candidates (2, unconfirmed)
 
@@ -26936,7 +27090,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: One section whose BODY matches a search term, with a ranking signal attached.
 - responsibilities:
   - carry the section key, usable directly with get()
-  - carry the match count - a section mentioning a term twenty times is usually the one wanted
+  - carry hits, the number of matching lines in the section, which search ranks by, plus first_line and a preview of that line (a line that is not a heading, comment or table rule when the section has one)
 - phases: `runtime`
 
 #### `Group` (record)
@@ -26946,7 +27100,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - markers: `NamedTuple`
 - role: A cluster of sections sharing a prefix, so a caller can see the cost of reading a whole group before asking for it.
 - responsibilities:
-  - carry the prefix - a directory path under source_path addressing, a top-level heading under section addressing
+  - carry the prefix - the first `depth` parts of a section key (headings under section addressing, directories under source_path addressing)
   - carry the section count and their combined line count
 - phases: `runtime`
 
@@ -26955,9 +27109,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.utilities.ai_native_support_tools.system_document_view.Edge`
 - defined at: `src/melder/utilities/ai_native_support_tools/system_document_view.py:187`
 - markers: `NamedTuple`
-- role: One outbound relationship between two graph nodes, as resolved at build time.
+- role: One directed relationship between two graph nodes, as resolved at build time.
 - responsibilities:
-  - carry source, relation, target, cardinality and the rest of the edge's authored shape
+  - carry source, relation, target, cardinality, phase, origin and why (why is filled for authored edges only)
 - phases: `runtime`
 
 #### `Impact` (record)
@@ -26965,7 +27119,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.utilities.ai_native_support_tools.system_document_view.Impact`
 - defined at: `src/melder/utilities/ai_native_support_tools/system_document_view.py:235`
 - markers: `NamedTuple`
-- **UNSEMANTIC** - mechanical scaffold only, not yet authored
+- role: One source file that depends on the node asked about, as SystemGraphView.impact reports it.
+- responsibilities:
+  - carry source (the file's path), hops (fewest hops from the target to a dependent node in that file), the dependent node ids and the number of inbound edges walked from them
+  - SystemGraphView.impact returns them ordered by hops, then path
+- phases: `runtime`
 
 #### `Node` (record)
 
@@ -26974,7 +27132,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - markers: `NamedTuple`
 - role: One graph node; its `source` path is also its section key in __graph_details__, which is the join between the two graph views.
 - responsibilities:
-  - carry node_id, source path, bare name and kind
+  - carry node_id, source path, bare name, kind, source line and the unsemantic flag
 - phases: `runtime`
 
 #### `SystemDocumentView` (class)
@@ -26999,7 +27157,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: A document view that is also a walkable graph; backs __graph_network__ and __graph_details__ over the same document.
 - responsibilities:
   - add build-time adjacency so a node's neighbours are a dict lookup rather than a parse
-  - import the adjacency module on FIRST graph access, never at construction - a process that never walks pays nothing
+  - imports the adjacency manifest on first graph access, not at construction
+  - answers node lookups, inbound and outbound edges, neighbors, a breadth-first walk and a per-file impact report; describe(node_id) returns the document section of the node's source file
 - phases: `runtime`
 - public methods: `describe`, `details_key`, `edge_count`, `edges_from`, `edges_to`, `find_nodes`, `impact`, `neighbors`, `node`, `node_at`, `node_count`, `node_ids` (+3 more)
 
@@ -27324,6 +27483,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Runtime exception for meld execution failures.
 - responsibilities:
   - captures spell/runtime context for meld execution errors
+  - carries spell_id, spell_name, node_id, param_name and the inner exception, and builds its message from them
+  - spell-compiler strategies raise it too while they resolve SpellContract and injection payloads, not only a meld
 - phases: `runtime`
 
 <!-- END FILE: src/melder/utilities/custom_exceptions/meld_execution_error.py -->
@@ -27518,9 +27679,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.utilities.custom_exceptions.spell_space_scope_error.SpellSpaceScopeError`
 - defined at: `src/melder/utilities/custom_exceptions/spell_space_scope_error.py:5`
 - markers: `RuntimeError`
-- role: Exception raised for missing spell-space scope.
+- role: Exception for a SpellSpace used outside its lease or left out of stack order.
 - responsibilities:
-  - signals illegal spellspace-scoped execution without an active spell space
+  - raised by SpellSpace when a space released to its pool is asked to meld or purge
+  - raised by SpellSpaceThreadState.pop_expected when the space being exited is not the top of the thread's stack
+  - a spell that needs a SpellSpace and is melded through a conduit is refused with a plain RuntimeError, not this class
 - phases: `runtime`
 
 <!-- END FILE: src/melder/utilities/custom_exceptions/spell_space_scope_error.py -->
@@ -28104,17 +28267,19 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/utilities/helpers/class_surface_ast_describer.py:106`
 - role: Helper for extracting structural class-surface descriptions via AST.
 - responsibilities:
-  - describes class surfaces structurally for tooling/AI use
-- phases: `validation`, `runtime`
+  - static methods only: parses the target object's class source with ast and returns its methods, properties, signatures and docstrings
+  - takes each class's access level and purpose from the generated agent-documentation asset, falling back to the AGENT_ACCESS and AGENT_PURPOSE docstring markers
+  - refuses the surface of a class marked private and raises ValueError for a class with no access level
+- phases: `runtime`
 - public methods: `describe_agent_onboarding_json`, `describe_agent_purpose_json`, `describe_class_surface_ast`, `describe_class_surface_ast_json`, `list_class_method_names_ast_json`
 
 ### Edges out
 
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
-| `melder.utilities.helpers.class_surface_ast_describer.ClassSurfaceAstDescriber` | uses | `melder.aether.spellbook.spell_compiler.spell_examiner.inspectors.profiles.class_profile.ClassProfile` | many_to_one | validation,runtime | authored |
+| `melder.utilities.helpers.class_surface_ast_describer.ClassSurfaceAstDescriber` | used_by | `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer` | one_to_many | runtime | authored |
 
-- `melder.utilities.helpers.class_surface_ast_describer.ClassSurfaceAstDescriber` -> `melder.aether.spellbook.spell_compiler.spell_examiner.inspectors.profiles.class_profile.ClassProfile`: ClassSurfaceAstDescriber operates over class-surface/profile-style structural data.
+- `melder.utilities.helpers.class_surface_ast_describer.ClassSurfaceAstDescriber` -> `melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer`: FrameViewer's class-surface, method-name, agent-purpose and onboarding methods call the describer's static methods.
 
 ### Edge candidates (2, unconfirmed)
 
@@ -28388,8 +28553,15 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.utilities.helpers.ulid_factory.ULID_Factory`
 - defined at: `src/melder/utilities/helpers/ulid_factory.py:286`
+- role: Public ULID namespace: new_ulid mints a 26-character id and the other methods read one back.
+- responsibilities:
+  - new_ulid is the module function: a 48-bit millisecond timestamp and 80 random bits in Crockford base32; IDBuilder and other Melder code call the function directly
+  - random suffixes come from os.urandom, drawn 4096 bytes at a time into a per-thread batch that a forked child drops
+  - ids minted in one millisecond are not ordered among themselves
+  - to_int checks length, alphabet (either case; I and L read as 1, O as 0) and the 128-bit range; timestamp_ms, timestamp, datetime and randomness decode through it, and is_ulid answers a bool
+  - holds no state; exported at the package root beside new_ulid
+- phases: `runtime`
 - public methods: `datetime`, `is_ulid`, `randomness`, `timestamp`, `timestamp_ms`, `to_int`
-- **UNSEMANTIC** - mechanical scaffold only, not yet authored
 
 ### Edge candidates (2, unconfirmed)
 
@@ -28831,12 +29003,15 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.utilities.synchronization.load_gate.LoadGate`
 - defined at: `src/melder/utilities/synchronization/load_gate.py:8`
 - extends: `Cleanable`
-- role: Exclusive system-wide load-authority gate (holder-thread passthrough; teach-grade timeout; tombstoned teardown).
+- role: Exclusive system-wide load-authority gate: while one load holds it, only its thread and enrolled workers start new transaction roots.
 - responsibilities:
-  - grants one crystallizer load exclusive authority
-  - parks foreign new-root transaction starts until release
-- owns_state: `_condition`, `_holder_thread_id`, `_holder_label`
-- phases: `runtime`
+  - grants one crystallizer load exclusive authority; a second acquire raises instead of waiting
+  - parks foreign new-root transaction starts until release, up to the timeout the caller passes (wait_for_passage), then raises RuntimeError
+  - the holder thread enrolls and withdraws restore workers, which pass like the holder
+  - admits_calling_thread tells Aether whether a frame birth on this thread is covered by the load
+  - cleanup opens the gate and wakes every waiter
+- owns_state: `_condition`, `_holder_thread_id`, `_holder_label`, `_cohort_thread_ids`
+- phases: `init`, `runtime`, `cleanup`
 - public methods: `acquire`, `admits_calling_thread`, `cleanup`, `describe`, `enroll_worker`, `is_held`, `release`, `wait_for_passage`, `withdraw_worker`
 
 ### Edges out

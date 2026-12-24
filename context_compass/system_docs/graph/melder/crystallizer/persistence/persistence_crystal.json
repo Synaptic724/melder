@@ -57,14 +57,14 @@
     "deeply detaches nested captured values at sealed checkpoint input and export boundaries"
    ],
    "owns_state": [
-    "journal_segment",
-    "captured_payloads",
-    "sequence_range"
+    "_journal_segment",
+    "_captured_payloads",
+    "_sequence_range"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "4678f6e7a44f17bd8667633eb886cb7058f8a486f10df9994af085008a18beed"
+   "semantics_authored_against": "271c63be43c2eaa0858e346aa3438eaa5ad8567f2d22a3c095d95d7da587889c"
   }
  },
  "edges_out": [

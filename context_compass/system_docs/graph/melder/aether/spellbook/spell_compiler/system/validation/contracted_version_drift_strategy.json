@@ -41,15 +41,15 @@
    },
    "span_sha256": "2d802485db19a858646f7c99cd6bdacfa77d28d569727c607bf97214c028b6b6",
    "include": true,
-   "role": "Guard that the visible system index has not drifted onto stale lineage versions, aimed at contracted spells.",
+   "role": "Guard that no SpellSystemIndex node carries a version id that is not visible for its lineage.",
    "responsibilities": [
     "compare version ids stored on SpellSystemIndex nodes against the currently visible version for each lineage",
-    "report drift so a contract is not silently served by a superseded version"
+    "emits contracted_version_drift for any node, contracted or not, whose version id is not among its lineage's visible ones; a lineage with no visible version is skipped"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "d26b29d0b48cf7059acdc94e4f215736b0bde7dddcc781ae23e593cfd3320563"
+   "semantics_authored_against": "2d802485db19a858646f7c99cd6bdacfa77d28d569727c607bf97214c028b6b6"
   }
  },
  "edges_out": [

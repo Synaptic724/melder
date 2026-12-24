@@ -43,12 +43,15 @@
     "dependency_keys",
     "override_key",
     "contract_key",
-    "is_collection"
+    "is_collection",
+    "position",
+    "parameter_kind",
+    "referenced_spell_ids"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "c411a37d3e5dd3f36b60598d04cddf6a7b9a6d544df2799f37e86b59ac8f3ff0"
+   "semantics_authored_against": "f1e16833299ab59bd77120f7a203cb2d1c02aa13dfb2808739da3f676d5f8325"
   },
   "melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_injection_analysis.SpellInjectionInstanceSpec": {
    "id": "melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_injection_analysis.SpellInjectionInstanceSpec",
@@ -70,19 +73,22 @@
    "responsibilities": [
     "hold the parameter sources for one concrete instance key",
     "carry the aggregation and positional-override posture and the contract payload alongside them",
-    "freezes required_override_params as name, position, kind and reference-ID value tuples"
+    "freezes required_override_params as name, position, kind and reference-ID value tuples",
+    "keeps the contract payload's reference table (contract_payload_refs) beside the payload"
    ],
    "owns_state": [
     "param_sources",
     "allow_list_aggregation",
     "uses_positional_override",
     "contract_payload",
-    "collection_param_names"
+    "contract_payload_refs",
+    "collection_param_names",
+    "required_override_params"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "db180f92525719d67afc328332c6b724023c2eaa4770ccc8e0edf43683d57b22"
+   "semantics_authored_against": "dcdbb390ed145845e7e3ce37090480a3e0cf35c042292b741fe1044328eaf200"
   },
   "melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_injection_analysis.SpellInjectionAnalysis": {
    "id": "melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_injection_analysis.SpellInjectionAnalysis",
@@ -120,7 +126,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "ac3a2c4493b7a477abba83c6ae0039d140e01364a562b8429aa5c82cd382fb7a"
+   "semantics_authored_against": "6a5473a026cbcb562cf2248d2757dcc8c40f1a2b8d8a2d2259988a550646e5fa"
   }
  },
  "edges_out": [

@@ -37,21 +37,19 @@
    "span_sha256": "d0df9b1ca6f29dfa58f7068b769a2ec66a39e7c0ce54554af5241cd13f6f8f91",
    "role": "Static-room viewer specialization.",
    "responsibilities": [
-    "filters spell-facing visibility down to already-live spells",
-    "rebuilds filtered compiled access surfaces from the base view surface",
+    "filters spell-facing visibility down to already-live spells: overrides spell iteration, source-id listing and record lookup",
+    "rebuilds each compiled view surface with only the live visible spell keys and index ids, so the ViewFrame and ViewSpell built from it see live spells only",
     "resolves spell owners through Aether's live-conduit lookup, None on a miss",
-    "reports a many, unique_per_spell_space or managed_spell_quantity spell as never live statically - a managed spell's objects are leased from a pool (0.2.8243)"
-   ],
-   "owns_state": [
-    "_base_compiled_access_surfaces_by_frame_name",
-    "_filtered_compiled_access_surfaces_by_frame_name"
+    "reports a many, unique_per_spell_space or managed_spell_quantity spell as never live statically - a managed spell's objects are leased from a pool (0.2.8243)",
+    "ViewMultiFrame reads that go straight to the descriptor (spell record counts, frame descriptions, topology, frame spell comparison) are not filtered by it",
+    "is not decorated with decorate_public_view_actions: its clone and list_spell_source_ids_for_frame overrides run without the Rift gate ticket and the viewer hook scope"
    ],
    "phases": [
     "refresh",
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "81ea639cded15e6fb1972823df7f38742feb783b3ea6cf061a0d3dafa1af8b59"
+   "semantics_authored_against": "d0df9b1ca6f29dfa58f7068b769a2ec66a39e7c0ce54554af5241cd13f6f8f91"
   }
  },
  "edges_out": [

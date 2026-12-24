@@ -55,7 +55,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "a9557f79f5a72eb60109650fc3ef3657a7e6110446cda8ba0fa85624a044a66f"
+   "semantics_authored_against": "469acda9181917606c4ce187b05304a1970cd789634fe2701b4afb60082701c4"
   },
   "melder.aether.aetheric_mediator.claim_table._GrantedClaim": {
    "id": "melder.aether.aetheric_mediator.claim_table._GrantedClaim",

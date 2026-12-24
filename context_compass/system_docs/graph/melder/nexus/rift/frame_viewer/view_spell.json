@@ -77,19 +77,16 @@
    "span_sha256": "41523b9db1102362f5fc15211a11f8504ac265235b16ae1f915f796a3d7c7bdc",
    "role": "Spell-scoped helper surface for one selected frame view.",
    "responsibilities": [
-    "returns ACL-filtered spell links and spell descriptions",
+    "returns ACL-filtered spell links and spell descriptions; describe_spell_index's related_source_ids also lists hidden records of the same index (visible_related_source_ids is the filtered list)",
     "surfaces spell payload, lineage, and comparison behavior through the selected frame helper",
-    "describe_spell_research joins viewer truth with the research record (residency payload or honest research_available=False)",
+    "for a visible spell, describe_spell_research returns its MutationResearch residency and describe_spell_source its recorded module source, or research_available=False; neither is gated by a payload section of the view ACL",
     "describes incoming and outgoing registered relationships while filtering hidden endpoints and sections"
-   ],
-   "owns_state": [
-    "_frame_view"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "63b3f2f77db21c67523d058565c9c50c5bc2e7f50849790d7eb879654d861ca9"
+   "semantics_authored_against": "41523b9db1102362f5fc15211a11f8504ac265235b16ae1f915f796a3d7c7bdc"
   }
  },
  "edges_out": [

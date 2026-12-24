@@ -86,16 +86,14 @@
    "role": "Cross-frame descriptor helper surface for FrameViewer.",
    "responsibilities": [
     "reuses FrameViewer utilities for multi-frame inventory and comparison behavior",
-    "holds only a borrowed viewer reference"
-   ],
-   "owns_state": [
-    "_viewer"
+    "holds only a borrowed viewer reference",
+    "reads each frame's live descriptor directly, bounded by the Rift's frame links and not filtered by the view ACL surface: hidden spells and conduits appear in its counts, record descriptions and comparisons (under StaticFrameViewer, reads through the viewer's spell iterator or record lookup list only visible live spells)"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "d2c991529e1e91c129e30dc0463a62ba0cbe6eaf2a12b75a2ddcbe881ab3bd7c"
+   "semantics_authored_against": "93bf31b92afdbb2198bbd228ca04da68af250dd19e35825c6c20e0b4448e7de2"
   }
  },
  "edges_out": [

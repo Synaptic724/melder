@@ -75,24 +75,45 @@
     "trivial": false
    },
    "span_sha256": "c88846dedf3acd5a0b981a49c7bbdbae9024a4063e07a4e041c61a6086714c43",
-   "role": "Narrow frame-level runtime posture object for AR-facing behavior.",
+   "role": "Frame-level runtime posture of one AethericFrame: system state, ai-native, rift, caching, disable flags and transaction wait time; settled by freeze.",
    "responsibilities": [
-    "stores frame-level system state, ai-native, and rift posture",
-    "carries provenance for the spellbook that first derived the frame posture",
-    "reports whether the posture is frozen, the world's settlement point, under its lock without changing it (frozen)"
+    "stores system_state, ai_native_enabled, rift_enabled, shared_framewide_spellbook_configuration, system caching flag and root path, seven disable_* flags and max_transaction_wait_time_in_seconds",
+    "carries origin_spellbook_id (constructor argument, or the one given to the freeze that settles it)",
+    "reports whether the posture is frozen, the world's settlement point, under its lock without changing it (frozen)",
+    "with_* methods and with_defaults, dynamic_defaults and automatic_defaults change the posture only before freeze and raise RuntimeError after it",
+    "rejects ai_native_enabled without the dynamic system_state (constructor, validate, freeze)",
+    "freeze with a frame name, in a dynamic world with an activated Crystallizer, emits an AethericFrameCrystal of the posture; finalize freezes without one",
+    "from_recorded_posture builds a frozen posture from a recorded frame payload and returns the keys it had to default",
+    "matches_posture compares the fourteen settings of two postures (not id, origin or frozen)",
+    "resolves the cache root under the melder package root and rejects an absolute path; resolve_conjure_cache_root_path appends __conjure_cache__"
    ],
    "owns_state": [
+    "_id",
+    "_lock",
+    "_frozen",
     "_origin_spellbook_id",
     "_system_state",
     "_ai_native_enabled",
-    "_rift_enabled"
+    "_rift_enabled",
+    "_shared_framewide_spellbook_configuration",
+    "_system_caching_enabled",
+    "_system_cache_root_path",
+    "_disable_all_transactions_after_conjure",
+    "_disable_mutations",
+    "_disable_linking",
+    "_disable_bind",
+    "_disable_conduit_cluster",
+    "_disable_transfer_of_ownership",
+    "_disable_contract_mutation",
+    "_max_transaction_wait_time_in_seconds"
    ],
    "phases": [
     "init",
+    "validation",
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "bc90065e83d256ac70fb22005b7381f26c632927fe36490709dff70a83e6a955"
+   "semantics_authored_against": "c88846dedf3acd5a0b981a49c7bbdbae9024a4063e07a4e041c61a6086714c43"
   }
  },
  "edges_out": [
@@ -182,7 +203,7 @@
    "from": "melder.aether.aetheric_frame.aetheric_frame_configuration.AethericFrameConfiguration",
    "to": "melder.__melder_cache__.__melder_cache__",
    "relation": "uses",
-   "why": "AethericFrameConfiguration anchors its default system-cache root to the package-local __melder_cache__ fragment.",
+   "why": "The default system-cache root is the literal relative path `__melder_cache__`, resolved against the melder package root; the marker module is not imported.",
    "cardinality": "one_to_one",
    "phase": [
     "runtime"

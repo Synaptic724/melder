@@ -91,22 +91,19 @@
     "emits full-source codegen room-memory records for top-level codegen actions",
     "owns the FULL research_* command family (34 commands: 7 record reads, 5 organization verbs, 2 campaign verbs, 9 foresight, 3 synthesis and 8 composition commands) via a non-constructing MutationResearch peek with teach-grade refusal",
     "uses lesser-aware authorized named lookup without expanding room capabilities",
-    "refuses, in materialize_codegen after validation accepts and before anything is registered or published, a name already in sys.modules, under the protected core root `melder`, a standard-library root or an installed import name, and per the frame's compiled surface a name under a denied generation root or outside its declared ones; runs the module with the room's filtered builtins and cleans the module and the parent shells it created when materialize fails (D-20, 0.2.8272)",
+    "refuses, in materialize_codegen after validation accepts and before anything is registered or published (answered as materialized False with the reason), a name already in sys.modules, under the protected core root `melder`, a standard-library root or an installed import name, and per the frame's compiled surface a name under a denied generation root or outside its declared ones; runs the module with the room's filtered builtins and cleans the module and the parent shells it created when materialize fails (D-20, 0.2.8272)",
     "runs execute_codegen's engine request after releasing the command lock, its RiftGate ticket held; materialize_codegen still runs its module under that lock",
     "takes the RiftGate ticket of validate_codegen, execute_codegen and materialize_codegen before their action-hook scope and releases it after the codegen memory record and the post-hooks, skipping the record on a command system cleaned meanwhile",
-    "states in execute_codegen's docstring how room code returns a value (`result`) and every payload key, `output` included (GitHub #337)",
+    "execute_codegen returns CodegenExecutionResult.to_payload(): accepted, frame_name and run_id, and, when present, reason, validation_issues, the runtime-error keys, result (the room code's return value) and output (GitHub #337)",
     "resolves an omitted frame_name on its three codegen commands to the room's default runtime frame (0.2.8314)",
-    "lists link_frame, get_nexus_frame, its helpers, codegen and research commands, devops_list_incidents and devops_validate_pending (GitHub #380, 0.2.8338), then the two help commands",
-    "documents execute_codegen's run_id, failure-location keys and keeping state on the workstation (0.2.8315)",
-    "documents research_heads' tip as the newest version recorded on its lane, not the active one (GitHub #339)"
-   ],
-   "owns_state": [
-    "_codegen_system"
+    "lists link_frame, get_nexus_frame, its helpers, codegen and research commands, devops_list_incidents and devops_validate_pending (GitHub #380), then the two help commands; run_command serves only listed names, while the other inherited CommandSystem methods stay callable in Python",
+    "research_heads returns each open lane's tip, the newest version recorded on it, which need not be the active one (GitHub #339)",
+    "checks the command ACL for the conduit ids passed in; peer conduits returned by the link and contract reads get no check of their own, and get_conduit_cloud hands back the raw Cloud after a frame-level check only"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "c78a17ef7759526230577a19ee311beed6c21db90b11f65f1e7c0bb696705c32"
+   "semantics_authored_against": "1c7f12e79762fa2b9f3652977a0eba0dd7dc04d19356dad208704a91f0491f71"
   }
  },
  "edges_out": [

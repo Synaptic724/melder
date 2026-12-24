@@ -46,14 +46,16 @@
    "span_sha256": "0393f21c7ec2f08bd9d10c2702875d8f4e75ce57eb5d6481a17a19643f8e54ab",
    "role": "Shared phase-11 helper surface for codegen-creation families.",
    "responsibilities": [
-    "serializes deterministic signature parts and hashes phase-11 schema payloads",
+    "delegates signature serialization, hashing, value freezing and contract-payload projection to CodegenSignature",
     "normalizes transient plans and instance keys into schema-safe forms",
-    "builds reusable phase-11 step IR rows and no-overrides compile signatures"
+    "builds reusable phase-11 step IR rows and no-overrides compile signatures",
+    "memoizes the phase-11 step IR rows on the plan object it is given",
+    "at hydration, resolves contract-override references back to live payload values from the consumer parameter's SpellContract or SpellMap default"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "66ab3028ffd7a6400a8e8c0f225fb4c07f2a8e57ed65abb05891ec6f888368bb"
+   "semantics_authored_against": "0393f21c7ec2f08bd9d10c2702875d8f4e75ce57eb5d6481a17a19643f8e54ab"
   }
  },
  "edges_out": [],
@@ -98,9 +100,9 @@
   },
   {
    "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.codegen_creation_schema_helpers.CodegenCreationSchemaHelpers",
-   "to": "melder.aether.spellbook.spell_compiler.executor_code_cache",
+   "to": "melder.aether.spellbook.spell_compiler.shared_assets.codegen_signature.CodegenSignature",
    "relation": "uses",
-   "why": "CodegenCreationSchemaHelpers shapes deterministic IR/signature payloads later consumed by emitted executor compilation and caching.",
+   "why": "The serialize, hash, freeze and projection methods call CodegenSignature.",
    "cardinality": "one_to_one",
    "phase": [
     "runtime"

@@ -11,10 +11,11 @@
    "file": "src/melder/aether/aetheric_mediator/participation.py",
    "lineno": 1,
    "include": true,
-   "role": "The participation vocabulary: four subsystem states, each written by exactly one edge, and the closed set of basic conditions a subsystem may announce about itself.",
+   "role": "The participation vocabulary: the four subsystem states, and ParticipationConditions.DECLARED_KEYS, the five condition keys the configure and activate families copy from metadata.",
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.aetheric_mediator.participation.ParticipationState": {
    "id": "melder.aether.aetheric_mediator.participation.ParticipationState",
@@ -41,13 +42,15 @@
     "REGISTERED: announced through Mediator.register_participant; known to the plane, running nothing, declaring nothing",
     "CONFIGURED: a SUBSYSTEM_CONFIGURE commit; conditions recorded and trustworthy, still not running",
     "ACTIVE: a SUBSYSTEM_ACTIVATE commit; THE ONLY STATE FOR WHICH `emits` IS TRUE",
-    "INACTIVE: a SUBSYSTEM_DEACTIVATE commit; it ran and stopped, and KEEPS its last-known conditions because every subsystem `deactivate()` promises to stop without discarding configuration",
-    "NO transitional member exists: the edges run inside apply_commit_delta while the transaction still holds `subsystem:<name>` EXCLUSIVE, so the claim IS the transitional marker"
+    "INACTIVE: a SUBSYSTEM_DEACTIVATE commit; it ran and stopped, and KEEPS its last-known conditions",
+    "NO transitional member exists: the edges run inside apply_commit_delta while the transaction still holds `subsystem:<name>` EXCLUSIVE, so the claim IS the transitional marker",
+    "a configure commit on an ACTIVE subsystem replaces its conditions and leaves it ACTIVE",
+    "nothing in src outside the plane announces a participant or reads is_participating"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "cd494ef645a0c9b3ff516123b86f920a3584050a8d981b07b4cd0e6eb4e24132"
+   "semantics_authored_against": "fc25427e6e7c9fc11109a47bab3600568b0e1750152dc25cca0e2f567f8654b1"
   },
   "melder.aether.aetheric_mediator.participation.ParticipationConditions": {
    "id": "melder.aether.aetheric_mediator.participation.ParticipationConditions",

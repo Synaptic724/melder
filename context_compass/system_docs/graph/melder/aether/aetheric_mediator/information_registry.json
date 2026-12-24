@@ -92,13 +92,14 @@
    },
    "span_sha256": "6f09ef3246397c25094b65a2bcbae618889cb0369ef62610c18f1d0435da4774",
    "include": true,
-   "role": "The reporting surface: answers 'what is happening right now', 'has this region changed since I last looked', and 'is this subsystem running' - all without touching live subsystem state.",
+   "role": "The plane's reporting store: transactions in flight, the newest reported fact per region and each subsystem's participation state, read back as detached values.",
    "responsibilities": [
-    "stay CALLER-PAID - nothing in the runtime reports automatically, which keeps the admission hot path free of reporting cost",
+    "be fed by the Mediator: begin registers the staged transaction, its end unregisters it, and commit runs the root family's apply_commit_delta, which by default reports one fact per granted scope and for the subsystem families also writes participation",
     "return DETACHED results: values and strings, never a live StagedTransaction or Identity",
     "copy under its RLock so a caller never holds a reference into live registry state",
     "hold PARTICIPATION AS A STATE, not a presence: one ParticipationState per subsystem, so 'never wired in' and 'switched off on purpose' stay different answers",
-    "be the ONLY store of that fact - Mediator's roster verbs delegate here rather than keeping a second map, which is how the two previously drifted apart"
+    "be the only store of participation: the Mediator's roster verbs delegate here",
+    "borrow the StagedTransaction records it indexes: cleanup() clears that map without cleaning them"
    ],
    "owns_state": [
     "_lock",
@@ -110,7 +111,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "3598d15f8e355cb3bd779c32d58ebfd0a5409e3645b93801f8ab72dc258c9480"
+   "semantics_authored_against": "6f09ef3246397c25094b65a2bcbae618889cb0369ef62610c18f1d0435da4774"
   }
  },
  "edges_out": [

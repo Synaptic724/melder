@@ -39,7 +39,8 @@
    "span_sha256": "b675360eb72b1e278fa1a8c1b25e728e13bac9ef035d9bdf401ded708b0353a6",
    "role": "Topology mode enum for Nexus-assigned internal frames.",
    "responsibilities": [
-    "labels single, indexed, and one-per-workspace Nexus frame allocation modes"
+    "labels single, indexed, and one-per-workspace Nexus frame allocation modes",
+    "held by NexusConfiguration.nexus_frame_mode (default single); NexusFrameManager branches on the member name"
    ],
    "owns_state": [
     "single",
@@ -49,7 +50,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "ca11c37faf31d096524bafdc92e747f65c1e1615f3f867b3fea115c41519f3d2"
+   "semantics_authored_against": "b675360eb72b1e278fa1a8c1b25e728e13bac9ef035d9bdf401ded708b0353a6"
   }
  },
  "edges_out": [],

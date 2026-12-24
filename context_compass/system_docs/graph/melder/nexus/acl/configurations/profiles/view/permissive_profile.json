@@ -12,11 +12,12 @@
    "lineno": 1,
    "role": "Factory module for reusable permissive view ACL profile.",
    "responsibilities": [
-    "constructs one reusable ACL profile variant"
+    "PermissiveViewProfileStrategy.build() returns a new FrameACLViewProfile 'permissive' (spell payload 'general', validation strategy 'generic'): allows every frame, conduit and spell view operation; hides dunder members"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.nexus.acl.configurations.profiles.view.permissive_profile.PermissiveViewProfileStrategy": {
    "id": "melder.nexus.acl.configurations.profiles.view.permissive_profile.PermissiveViewProfileStrategy",

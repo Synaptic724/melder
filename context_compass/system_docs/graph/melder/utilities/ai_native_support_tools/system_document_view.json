@@ -39,7 +39,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "8cc5681162b21fcad0222ea377e9734a024bfbb88b61e15b1eebe61627594a8e"
+   "semantics_authored_against": "0fb0ec1ec94dad51486dad37c208787b98c731ce2ab274d8ee3a3caf7e3da33a"
   },
   "melder.utilities.ai_native_support_tools.system_document_view.SearchHit": {
    "id": "melder.utilities.ai_native_support_tools.system_document_view.SearchHit",
@@ -62,12 +62,12 @@
    "role": "One section whose BODY matches a search term, with a ranking signal attached.",
    "responsibilities": [
     "carry the section key, usable directly with get()",
-    "carry the match count - a section mentioning a term twenty times is usually the one wanted"
+    "carry hits, the number of matching lines in the section, which search ranks by, plus first_line and a preview of that line (a line that is not a heading, comment or table rule when the section has one)"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "b136678f3f54be4bd4824e2e3b348298f5dcbb40565123f097e9d98245fe52ab"
+   "semantics_authored_against": "9c1d1779d329622dc5df30a434a1fcbb620d6563ac35780999d1346b57e23794"
   },
   "melder.utilities.ai_native_support_tools.system_document_view.Group": {
    "id": "melder.utilities.ai_native_support_tools.system_document_view.Group",
@@ -89,13 +89,13 @@
    "include": true,
    "role": "A cluster of sections sharing a prefix, so a caller can see the cost of reading a whole group before asking for it.",
    "responsibilities": [
-    "carry the prefix - a directory path under source_path addressing, a top-level heading under section addressing",
+    "carry the prefix - the first `depth` parts of a section key (headings under section addressing, directories under source_path addressing)",
     "carry the section count and their combined line count"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "b0b1bf7372dc0fd6f7cde4f91a9bd44486b790b69a99e753bb4211d674b72b53"
+   "semantics_authored_against": "52229cc8a1a591b22d9176d538e13ad61b1cd32f286a80eb310aeb2bb7646280"
   },
   "melder.utilities.ai_native_support_tools.system_document_view.Edge": {
    "id": "melder.utilities.ai_native_support_tools.system_document_view.Edge",
@@ -115,14 +115,14 @@
    },
    "span_sha256": "bc294fa3112f40a30c400a22dbe5a0294d076d68f7a8cbb50f96fd12b1bbac5c",
    "include": true,
-   "role": "One outbound relationship between two graph nodes, as resolved at build time.",
+   "role": "One directed relationship between two graph nodes, as resolved at build time.",
    "responsibilities": [
-    "carry source, relation, target, cardinality and the rest of the edge's authored shape"
+    "carry source, relation, target, cardinality, phase, origin and why (why is filled for authored edges only)"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "b11b0a349069c243e6fc6aac2b2ce0b98fa95e03719821dccdf61000cf59b694"
+   "semantics_authored_against": "bc294fa3112f40a30c400a22dbe5a0294d076d68f7a8cbb50f96fd12b1bbac5c"
   },
   "melder.utilities.ai_native_support_tools.system_document_view.Impact": {
    "id": "melder.utilities.ai_native_support_tools.system_document_view.Impact",
@@ -140,7 +140,16 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "bd662cec24cf98a91111eb5a8c1710ee9d204e312e6fd0af634cc16683279ef9"
+   "span_sha256": "bd662cec24cf98a91111eb5a8c1710ee9d204e312e6fd0af634cc16683279ef9",
+   "role": "One source file that depends on the node asked about, as SystemGraphView.impact reports it.",
+   "responsibilities": [
+    "carry source (the file's path), hops (fewest hops from the target to a dependent node in that file), the dependent node ids and the number of inbound edges walked from them",
+    "SystemGraphView.impact returns them ordered by hops, then path"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "bd662cec24cf98a91111eb5a8c1710ee9d204e312e6fd0af634cc16683279ef9"
   },
   "melder.utilities.ai_native_support_tools.system_document_view.Node": {
    "id": "melder.utilities.ai_native_support_tools.system_document_view.Node",
@@ -162,12 +171,12 @@
    "include": true,
    "role": "One graph node; its `source` path is also its section key in __graph_details__, which is the join between the two graph views.",
    "responsibilities": [
-    "carry node_id, source path, bare name and kind"
+    "carry node_id, source path, bare name, kind, source line and the unsemantic flag"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "3ac6279de6ab4924e8ac7804c5b7ffa8f3993c6142a92116e8213b240e1d9c04"
+   "semantics_authored_against": "94cf8318805a41a878d5d9f12d35ec772d22f5d25da73ed09d03b05149c2ec0d"
   },
   "melder.utilities.ai_native_support_tools.system_document_view.SystemDocumentView": {
    "id": "melder.utilities.ai_native_support_tools.system_document_view.SystemDocumentView",
@@ -262,12 +271,13 @@
    "role": "A document view that is also a walkable graph; backs __graph_network__ and __graph_details__ over the same document.",
    "responsibilities": [
     "add build-time adjacency so a node's neighbours are a dict lookup rather than a parse",
-    "import the adjacency module on FIRST graph access, never at construction - a process that never walks pays nothing"
+    "imports the adjacency manifest on first graph access, not at construction",
+    "answers node lookups, inbound and outbound edges, neighbors, a breadth-first walk and a per-file impact report; describe(node_id) returns the document section of the node's source file"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "0c799660bd0600044a41c96bfba107039c9bf5ca110f0664645a1b688d321362"
+   "semantics_authored_against": "638bdf60492cfe81b20a42779ff099beae7493d10e62c3c3c31066c8c573486a"
   }
  },
  "edges_out": [

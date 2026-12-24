@@ -47,8 +47,8 @@
    "role": "One-shot builder for Aether root configuration assembly.",
    "responsibilities": [
     "owns a mutable AetherConfiguration during fluent assembly",
-    "applies default and explicit logger-policy builder steps",
-    "finalizes and hands off configuration ownership to the caller"
+    "applies with_defaults and the logger-policy steps; it has no step for process_wide_unique_spell_ids, so a built configuration keeps True",
+    "build() freezes the configuration without activating it, hands it to the caller and cleans the builder; cleanup() before build() cleans the configuration it still owns"
    ],
    "owns_state": [
     "_id",
@@ -60,7 +60,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "22271c08f495c37067f7408d5f35c8b74ab83737f56f73c7ccef26d12021df3e"
+   "semantics_authored_against": "7bb000dc9365a4941555e1a3acd5d1535d1a9d6b9175fe7059c86de4bac76698"
   }
  },
  "edges_out": [

@@ -40,12 +40,14 @@
     "publishes SpellInjectionAnalysis onto SpellCodegenModel",
     "derives root dependency and positional-override summary selectors for planning",
     "emits required supplied-input sources from local topology even without occurrence dependency entries",
-    "emits unresolved_input sources from local topology so the planners treat those parameters as override targets"
+    "emits unresolved_input sources from local topology so the planners treat those parameters as override targets",
+    "gives a shared provider one contract payload; distinct payloads across its contract edges raise MeldExecutionError",
+    "requires the graph, instance and contract sections first and cleans a superseded injection section"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "c0f359d782a3be9164f16ca8bf9e53f9e23b3b6b97ac9a71e613df2a525cb9b8"
+   "semantics_authored_against": "787b5f2f503d7be8d36ad6d1d881007b07399aec7bf575c103a8a0262358c9b3"
   }
  },
  "edges_out": [

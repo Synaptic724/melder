@@ -15,7 +15,12 @@
    "phases": [
     "init",
     "runtime"
-   ]
+   ],
+   "responsibilities": [
+    "claims 'world' INTENT plus 'subsystem:<name>' EXCLUSIVE ('world' EXCLUSIVE without a name); commit calls InformationRegistry.record_conditions with the declared keys",
+    "nothing in src begins SUBSYSTEM_CONFIGURE"
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.aetheric_mediator.strategies.subsystem_configure_transaction_strategy.SubsystemConfigureTransactionStrategy": {
    "id": "melder.aether.aetheric_mediator.strategies.subsystem_configure_transaction_strategy.SubsystemConfigureTransactionStrategy",

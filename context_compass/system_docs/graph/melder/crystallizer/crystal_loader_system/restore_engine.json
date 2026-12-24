@@ -99,33 +99,47 @@
     "trivial": false
    },
    "span_sha256": "3f5b151f2a2677e137efedb88f1fcb7069f25c204e278a0712a00ba23f88f7d3",
-   "role": "Single-use all-or-nothing world restorer: folds a checkpoint chain and replays it through PUBLIC runtime verbs.",
+   "role": "Single-use world restorer: folds a checkpoint chain, preflights it and replays it through the runtime's verbs; a failed replay cleans the units it recorded, newest first.",
    "responsibilities": [
     "fold: oldest-first later-wins with tombstones and custody routing; journal-without-payload is an honesty shortfall",
-    "canonical stage order: aether -> crystallizer policy (report) -> MR reload -> nexus -> frames -> books/binds/conjure/staged/selections -> links -> clusters -> contracts",
-    "configuration rebuilds ride the reload verbs (recorded truth, never defaults)",
+    "replays aether -> crystallizer policy (report) -> MR reload -> nexus -> frames -> books/binds/conjure/staged/selections -> links -> clusters -> contracts; with a scheduler the stages after MR run as dependency levels (nexus and frames share the first)",
+    "configuration rebuilds go through the recorded-payload reload verbs; rejected, missing or backfilled keys are filed as shortfalls",
     "M3: rebuilds recorded synthetic modules (register->publish->execute) before hydration",
     "forwards ordered disposal for active/staged binds; translated actual IDs drive anchors, exact selections, and contract grants",
-    "fresh structural identities and changed Spell IDs are reported; failure tears down in reverse order",
-    "forwards recorded resolution capability through active and staged binding with legacy True defaults",
+    "reports fresh structural identities, changed spell ids and changed binding hashes; teardown covers spellbooks, conduits, rebuilt synthetic modules, MutationResearch and Nexus - frames, an activated AetherConfiguration and created clusters are left in place",
+    "forwards the recorded resolution capability through active and staged binding, True when a payload has none",
     "folds surviving named carriers before expanding and validating supporting ancestry",
     "selects each Book root explicitly and replays parent-ordered lessers in the shared per-Book unit",
     "deactivates an already-active live Nexus (as it does MutationResearch) before activating the reloaded Nexus configuration",
     "stage 1 installs the recorded spell-id regime, files a shortfall when a fixed live regime differs, and refuses a record binding one spell id in two frames under process-wide ids",
     "stage 6 keys bind order, member-index lookup and recorded-to-live spell translation per Book",
     "hydrates each crystal's spellframe before the active and staged binds (_hydrate_spellframe): imports the recorded Protocol for a contract, passes the recorded name for a category, and on an import failure binds the name as a category and files a spell_crystal shortfall naming the Protocol and the spell (0.2.8222)",
-    "replays a managed spell's recorded options through the active and staged binds (record 4.2.0, SpellCrystal.managed_bind_options), so it rebinds with its own options and spell id (0.2.8242)",
-    "final CLEANED and legacy cleaned journal names skip Nexus and MutationResearch reconstruction with the original shortfalls; raw later-wins fold and record-major admission are unchanged"
+    "replays a managed spell's recorded options through the active and staged binds (SpellCrystal.managed_bind_options), so it rebinds with its own options and spell id (0.2.8242)",
+    "a recorded Nexus or MutationResearch state of CLEANED (or legacy cleaned) skips that rebuild with a shortfall; disabled rebuilds it and then deactivates it",
+    "reports rather than replays: spellbook hooks, non-hydratable targets, cluster leader election and shared entries, contract index subscriptions"
    ],
    "owns_state": [
-    "folded stores",
-    "built_stack",
-    "report"
+    "_report",
+    "_built_stack",
+    "_chain",
+    "_frames",
+    "_books",
+    "_conduits",
+    "_indexes",
+    "_contracts",
+    "_clusters",
+    "_custody_active",
+    "_custody_inactive",
+    "_spell_translation",
+    "_live_books",
+    "_live_conduits",
+    "_build_lock"
    ],
    "phases": [
-    "runtime"
+    "runtime",
+    "cleanup"
    ],
-   "semantics_authored_against": "6a24fbc60557be28ebdbeb6e189b3deef113abd814145b527f10953abacf8bcd"
+   "semantics_authored_against": "3f5b151f2a2677e137efedb88f1fcb7069f25c204e278a0712a00ba23f88f7d3"
   }
  },
  "edges_out": [

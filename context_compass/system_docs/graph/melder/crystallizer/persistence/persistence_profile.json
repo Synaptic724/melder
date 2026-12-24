@@ -70,17 +70,34 @@
     "captures delta windows (capture_segment_since) with custody_location annotation",
     "journals conduit-only tombstones and preserves pooled-ID chronology in captures",
     "selects formation subtrees with required named/root ancestry and embedded unnamed support",
-    "keys spell custody by custody key (the spell id, or \"<spell_id>@<frame>\" under per-frame spell ids); lookups, activity, removal and index grafts address one frame's copy"
+    "keys spell custody by custody key (the spell id, or \"<spell_id>@<frame>\" under per-frame spell ids); activity and removal address one frame's copy, and a lookup without frame_name answers the lowest frame key",
+    "the emission journal is not trimmed by a checkpoint; only clear() empties it"
    ],
    "owns_state": [
-    "twin stores",
-    "emission_log",
-    "last_checkpoint_sequence"
+    "_lock",
+    "_profile_name",
+    "_emission_sequence",
+    "_emission_log",
+    "_last_checkpoint_sequence",
+    "_aether_crystal",
+    "_crystallizer_crystal",
+    "_nexus_crystal",
+    "_mutation_research_crystal",
+    "_nexus_state",
+    "_mutation_research_state",
+    "_frame_crystals_by_name",
+    "_spellbook_crystals_by_id",
+    "_conduit_crystals_by_id",
+    "_spell_index_crystals_by_index_id",
+    "_contract_crystals_by_contract_id",
+    "_cluster_crystals_by_cluster_id",
+    "_spell_crystals_by_spell_id",
+    "_inactive_spell_crystals_by_spell_id"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "da6b68be5badc366ea547582b21be41353aed38df4a5f15c2ecaafb36a4fe69b"
+   "semantics_authored_against": "04e1559c3964883905ad7f63d584445e374ebb13256056eff17cbb7a044cd5a2"
   }
  },
  "edges_out": [

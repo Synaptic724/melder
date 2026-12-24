@@ -85,16 +85,17 @@
    "span_sha256": "8641604a2c4454672079a8f076c1afd039edd2902ba3698c31551e30bb53c1b8",
    "role": "Capability-room specialization of the shared command surface.",
    "responsibilities": [
-    "preserves the shared broad runtime command behavior for CapabilityRiftSpace",
+    "adds CapabilityRiftSpace's runtime commands to the shared surface: conduit discovery, lesser creation, cluster and link changes, link and contract reads, meld and meld_existing_spell, each inside the shared action scope (RiftGate ticket, action hooks)",
     "owns the twenty-one research_* reads only (7 record, 8 foresight, 6 composition); other verbs are codegen-only",
     "forwards optional creation names and uses lesser-aware authorized named lookup",
-    "lists the shared names, its capability-owned names, the DevOps commands devops_list_incidents and devops_validate_pending (_DEVOPS_COMMAND_METHOD_NAMES; GitHub #380, both since 0.2.8339, the read alone at 0.2.8338), then describe_commands and describe_command (GitHub #339)",
-    "documents research_heads' tip as the newest version recorded on its lane, not the active one (GitHub #339)"
+    "lists the shared names, its own names, devops_list_incidents and devops_validate_pending (GitHub #380), then describe_commands and describe_command (GitHub #339)",
+    "research_heads returns each open lane's tip, the newest version recorded on it, which need not be the active one (GitHub #339)",
+    "checks the command ACL for the conduit ids passed in; lesser and peer conduits returned by the lesser, link and contract reads are handed back without their own check, and get_conduit_cloud hands back the raw Cloud after a frame-level check only"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "c5f1e02ed199a7046fc216050c37ed41e503629e2ecf6a0ac7c49452d80880e8"
+   "semantics_authored_against": "8641604a2c4454672079a8f076c1afd039edd2902ba3698c31551e30bb53c1b8"
   }
  },
  "edges_out": [
@@ -141,7 +142,7 @@
    "from": "melder.nexus.rift.command_system.capability_command_system.CapabilityCommandSystem",
    "to": "melder.mutation_research.mutation_research.MutationResearch",
    "relation": "borrows",
-   "why": "Capability rooms expose the twenty-one research reads (seven record incl. research_recent + eight foresight + six composition incl. the crystal-well module/part reads) through the same non-constructing peek; code-taking/producing verbs stay codegen-only. The family is ADVERTISED in list_supported_command_methods.",
+   "why": "Capability rooms read the twenty-one research views (seven record, eight foresight, six composition) from Aether's MutationResearch when it is active; preview, synthesis, organization and campaign verbs exist only on the codegen surface.",
    "cardinality": "many_to_one",
    "phase": [
     "runtime"

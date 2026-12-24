@@ -11,11 +11,16 @@
    "file": "src/melder/aether/aetheric_mediator/strategies/subsystem_activate_transaction_strategy.py",
    "lineno": 1,
    "include": true,
-   "role": "The activation family: the edge the owner named as the wiring gate.",
+   "role": "The activation family: claims 'world' INTENT plus 'subsystem:<name>' EXCLUSIVE and at commit records that subsystem ACTIVE.",
    "phases": [
     "init",
     "runtime"
-   ]
+   ],
+   "responsibilities": [
+    "replaces the recorded conditions only when the metadata carries at least one declared key",
+    "nothing in src begins SUBSYSTEM_ACTIVATE"
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.aetheric_mediator.strategies.subsystem_activate_transaction_strategy.SubsystemActivateTransactionStrategy": {
    "id": "melder.aether.aetheric_mediator.strategies.subsystem_activate_transaction_strategy.SubsystemActivateTransactionStrategy",

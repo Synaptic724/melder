@@ -39,12 +39,12 @@
    "include": true,
    "role": "Static identity namespace for the bind-guard asset.",
    "responsibilities": [
-    "carry manifest version and entry count"
+    "carries ASSET_NAME, MANIFEST_DIR_NAME and MANIFEST_MODULE_NAME as class constants; MANIFEST_VERSION and MANIFEST_ENTRY_COUNT are module-level names filled from the hydrated payload"
    ],
    "phases": [
     "init"
    ],
-   "semantics_authored_against": "32425561acc804038d7757dbce749e15d3ab7eeb45f154d7d92fa9312d0b3dbc"
+   "semantics_authored_against": "1c3ac647f4a648e5b6082c7938e506d4cf621ea8c79cc84c506a0b7851a1e0aa"
   }
  },
  "edges_out": [],

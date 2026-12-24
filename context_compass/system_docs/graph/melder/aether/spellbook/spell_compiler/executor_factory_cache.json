@@ -14,7 +14,9 @@
    "responsibilities": [
     "wraps identity-free emitted executor source in shareable factory functions",
     "deduplicates compile+exec of factory source by source hash",
-    "splits static helper globals from per-spell bindings for shared executor hydration"
+    "split_namespace_for_factory splits static helper globals from per-spell bindings; nothing in src calls it",
+    "keeps one process-wide module-level store, inserted under a lock and capped at 4096 entries with the oldest evicted",
+    "used by the generalized manifest no-overrides compiler"
    ],
    "owns_state": [
     "_factory_by_source_hash",
@@ -22,7 +24,8 @@
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],

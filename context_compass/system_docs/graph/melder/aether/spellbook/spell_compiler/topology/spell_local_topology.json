@@ -70,7 +70,7 @@
     "stores immutable socket descriptors for one spell constructor",
     "indexes sockets by parameter name for later lookup",
     "captures direct target spell ids and contract metadata per socket",
-    "feeds SpellSystemStates aggregation, change-control, and blueprint building"
+    "is registered in SpellSystemStates, whose readers include the occurrence analyzer, the injection and site-graph processors and the Phase 4 and Phase 6 validators"
    ],
    "owns_state": [
     "_spell_id",
@@ -82,7 +82,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "4b8c2228d97320f91fe65f6e08b47803d636e0dd8b7e6c87213947238b348045"
+   "semantics_authored_against": "7a80da7179e77f971078b5374450dec5fc262a781397c97d12bf1d3cf087de26"
   }
  },
  "edges_out": [
@@ -119,7 +119,7 @@
    "from": "melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellLocalTopology",
    "to": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates",
    "relation": "binds_into",
-   "why": "Phase 3 publishes local topology into SpellSystemStates for aggregation, change-control, and later blueprint work.",
+   "why": "Phase 3 registers each spell's local topology in SpellSystemStates, where later phases and meld read it.",
    "cardinality": "many_to_one",
    "phase": [
     "validation",

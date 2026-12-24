@@ -51,14 +51,15 @@
     "existence",
     "spell_type",
     "conduit_id",
-    "ward_id"
+    "ward_id",
+    "is_root"
    ],
    "phases": [
     "validation",
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "d70d2ef8d29b030f028d3c4d81d7fd58b2a2eadadb48030beae01db7778d8397"
+   "semantics_authored_against": "64fbd254922d5a92b5bd7bbcb931a87f0ea92bfeaf348fb8273fd1d4ab9cfd86"
   }
  },
  "edges_out": [

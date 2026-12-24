@@ -34,15 +34,17 @@
    "span_sha256": "0498791b3375f42e8723d7e0318bc81e54de37f95fe7441fbbac31a1a82faf2d",
    "role": "Phase 5 structural rooted-blueprint builder.",
    "responsibilities": [
-    "builds rooted deep DAG blueprints from a frame-wide adjacency snapshot",
+    "builds rooted deep DAG blueprints from an adjacency snapshot (frame-wide or scoped), with no root lineage id",
     "computes reachable spell ids and deterministic topological order per root",
-    "gives each blueprint a fresh PathRegistry and records no per-path socket references, so Phase 5 is linear in sites (S5a)"
+    "leaves each blueprint its own fresh PathRegistry and records no per-path socket references",
+    "computes per node whether its closure holds a spellspace-scoped spell, which becomes the blueprint's requires_spellspace_request",
+    "caches the reachability closure for one snapshot object and spellspace-scoped set"
    ],
    "phases": [
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "66384f3a3aee98bf91801703280f995338e7c5e4b03400510864f5b31907957b"
+   "semantics_authored_against": "0498791b3375f42e8723d7e0318bc81e54de37f95fe7441fbbac31a1a82faf2d"
   }
  },
  "edges_out": [],
@@ -99,7 +101,7 @@
    "from": "melder.aether.spellbook.spell_compiler.system.spell_system_root_blueprint_builder.SpellSystemRootBlueprintBuilder",
    "to": "melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot.SpellSystemAdjacencySnapshot",
    "relation": "borrows",
-   "why": "SpellSystemRootBlueprintBuilder consumes the frame-wide adjacency snapshot as its structural source of reachable spell ids and roots.",
+   "why": "SpellSystemRootBlueprintBuilder reads an adjacency snapshot, frame-wide or scoped, as its source of dependencies and roots.",
    "cardinality": "many_to_one",
    "phase": [
     "validation"

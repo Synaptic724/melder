@@ -84,7 +84,19 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "11ae6d90c88ddd1d7822ddd01db2277e8f39ccd6f00f59d974ea197505bbc003"
+   "span_sha256": "11ae6d90c88ddd1d7822ddd01db2277e8f39ccd6f00f59d974ea197505bbc003",
+   "role": "Public ULID namespace: new_ulid mints a 26-character id and the other methods read one back.",
+   "responsibilities": [
+    "new_ulid is the module function: a 48-bit millisecond timestamp and 80 random bits in Crockford base32; IDBuilder and other Melder code call the function directly",
+    "random suffixes come from os.urandom, drawn 4096 bytes at a time into a per-thread batch that a forked child drops",
+    "ids minted in one millisecond are not ordered among themselves",
+    "to_int checks length, alphabet (either case; I and L read as 1, O as 0) and the 128-bit range; timestamp_ms, timestamp, datetime and randomness decode through it, and is_ulid answers a bool",
+    "holds no state; exported at the package root beside new_ulid"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "11ae6d90c88ddd1d7822ddd01db2277e8f39ccd6f00f59d974ea197505bbc003"
   }
  },
  "edges_out": [],

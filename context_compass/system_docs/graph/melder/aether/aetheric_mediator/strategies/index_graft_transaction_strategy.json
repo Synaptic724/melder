@@ -11,11 +11,15 @@
    "file": "src/melder/aether/aetheric_mediator/strategies/index_graft_transaction_strategy.py",
    "lineno": 1,
    "include": true,
-   "role": "The graft family: the only lane whose subsystem verb takes NO authority today.",
+   "role": "The graft family: claims 'world' INTENT plus 'frame:<host_frame_name>' INTENT, or 'world' EXCLUSIVE without a host frame name.",
    "phases": [
     "init",
     "runtime"
-   ]
+   ],
+   "responsibilities": [
+    "nothing in src begins INDEX_GRAFT: Crystallizer.graft_index runs with no plane claim and takes no load authority"
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.aetheric_mediator.strategies.index_graft_transaction_strategy.IndexGraftTransactionStrategy": {
    "id": "melder.aether.aetheric_mediator.strategies.index_graft_transaction_strategy.IndexGraftTransactionStrategy",

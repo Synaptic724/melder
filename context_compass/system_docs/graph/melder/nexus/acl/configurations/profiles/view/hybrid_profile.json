@@ -12,11 +12,12 @@
    "lineno": 1,
    "role": "Factory module for reusable hybrid view ACL profile.",
    "responsibilities": [
-    "constructs one reusable ACL profile variant"
+    "HybridViewProfileStrategy.build() returns a new FrameACLViewProfile 'hybrid' (spell payload 'general', validation strategy 'generic'): shows conduit policy, peer links and class/callable profiles; hides instance members, dynamic access and dunder members"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.nexus.acl.configurations.profiles.view.hybrid_profile.HybridViewProfileStrategy": {
    "id": "melder.nexus.acl.configurations.profiles.view.hybrid_profile.HybridViewProfileStrategy",

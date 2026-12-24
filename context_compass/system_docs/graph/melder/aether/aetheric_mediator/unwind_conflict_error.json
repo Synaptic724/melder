@@ -11,10 +11,14 @@
    "file": "src/melder/aether/aetheric_mediator/unwind_conflict_error.py",
    "lineno": 1,
    "include": true,
-   "role": "The one error type the plane raises for itself: a failed transaction that could not be unwound.",
+   "role": "The plane's one custom error class: TransactionSession.fail builds it and stores it on `unwind_conflict` when an inverse raises; nothing in src raises it.",
    "phases": [
     "runtime"
-   ]
+   ],
+   "responsibilities": [
+    "not built when no inverse was registered: the session just ends ABORTED"
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.aetheric_mediator.unwind_conflict_error.UnwindConflictError": {
    "id": "melder.aether.aetheric_mediator.unwind_conflict_error.UnwindConflictError",

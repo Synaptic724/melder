@@ -15,7 +15,12 @@
    "phases": [
     "init",
     "runtime"
-   ]
+   ],
+   "responsibilities": [
+    "claims 'world' INTENT plus each usable string in metadata['repair_scopes'] EXCLUSIVE, or 'world' EXCLUSIVE when there is none",
+    "nothing in src begins AGENT_REPAIR"
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.aetheric_mediator.strategies.agent_repair_transaction_strategy.AgentRepairTransactionStrategy": {
    "id": "melder.aether.aetheric_mediator.strategies.agent_repair_transaction_strategy.AgentRepairTransactionStrategy",

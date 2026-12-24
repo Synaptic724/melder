@@ -80,27 +80,28 @@
     "trivial": false
    },
    "span_sha256": "2a2154dd7f3743b8127694c7eb5a0e74f469805a43a722d141f38a1ddc2458a9",
-   "role": "Owns ALL persistence stores: profiles, the checkpoint ledger, and the cache.",
+   "role": "Owns the in-memory persistence record: the named profiles (one active) and the checkpoint ledger.",
    "responsibilities": [
     "routes twin emissions to the ACTIVE profile",
     "seals checkpoints (per-profile numbers minted highest+1)",
     "verifies chain fold-safety (verify_checkpoint_chain)",
-    "flushes/reloads the profile-scoped cache and enforces its FIFO cap",
-    "constructs the RestoreEngine for load_checkpoint (chain detached under lock, engine runs outside it)",
+    "create_checkpoint caps the ledger, all profiles together, at max_persistence_crystals by evicting the earliest inserted; insert_cached_items does not evict",
+    "detach_profile_chain hands the loader a detached replay chain, copied under the lock",
     "inserts cached items insert-if-absent (cache and external-manager import sinks)",
     "routes conduit-only removal to the active profile without loader dependencies",
     "passes custody keys and frame-aware custody lookups through to the active profile"
    ],
    "owns_state": [
-    "profiles_by_name",
-    "checkpoint_crystals_by_id",
-    "crystallizer_cache",
-    "max_persistence_crystals"
+    "_lock",
+    "_profiles_by_name",
+    "_active_profile_name",
+    "_checkpoint_crystals_by_id",
+    "_max_persistence_crystals"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "603ec1f03735e3586da60b769e07801b616fda1b590bab71025df2258ff0d9b0"
+   "semantics_authored_against": "2a2154dd7f3743b8127694c7eb5a0e74f469805a43a722d141f38a1ddc2458a9"
   }
  },
  "edges_out": [

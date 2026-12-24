@@ -12,12 +12,13 @@
    "lineno": 1,
    "role": "Shared no-op helper module for ACL profile validators.",
    "responsibilities": [
-    "provides one validator-side profile strategy or helper surface"
+    "validate_noop_profile_configuration is FrameACLValidator's 'generic' strategy for view, command and codegen profiles",
+    "validate_noop_profile_descriptor has no caller in src/melder"
    ],
    "phases": [
-    "validation",
-    "runtime"
-   ]
+    "validation"
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],

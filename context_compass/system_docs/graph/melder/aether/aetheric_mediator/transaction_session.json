@@ -34,13 +34,13 @@
    "include": true,
    "role": "What a transaction does to the world when it fails - an EXPLICIT per-transaction choice rather than an accident of whichever path raised.",
    "responsibilities": [
-    "UNWIND: run registered rollback actions newest-first, then raise; the world is returned toward its prior shape",
-    "LEAVE_BROKEN: run NO rollback actions, record precisely what was left in place, and mark the session BROKEN - the half-built world is a WORK SURFACE for a repairing agent, not debris"
+    "UNWIND: TransactionSession.fail runs the registered inverses newest-first and ends ABORTED, returning the failures; it raises nothing",
+    "LEAVE_BROKEN: run no inverses, keep their descriptions as residue and mark the session BROKEN - the half-built world is a WORK SURFACE for a repairing agent, not debris"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "4b7ca53f4245fdd60f72983401ecbff1e26d814618e7539c6844a0d096d28a97"
+   "semantics_authored_against": "15495c0d9c2c9fcd7c9c5d71626d2e62f421cfe4f7aaab4146ad2b897d470fa4"
   },
   "melder.aether.aetheric_mediator.transaction_session.SessionStatus": {
    "id": "melder.aether.aetheric_mediator.transaction_session.SessionStatus",
@@ -68,7 +68,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "3d9974b7c7499d3740d62dc94cc148cf6c8556220abceb259d089aaae655059e"
+   "semantics_authored_against": "62136f3814860cdd01f6dfa6996ad87f60ed6460bb5cc5886e8082c1e7bd66dd"
   },
   "melder.aether.aetheric_mediator.transaction_session._RollbackAction": {
    "id": "melder.aether.aetheric_mediator.transaction_session._RollbackAction",
@@ -154,13 +154,14 @@
     "drop the rollback action list on cleanup WITHOUT running it: a session being cleaned is not a session being aborted, and quietly firing inverses during teardown would be an invisible mutation",
     "carry the two-outcome policy: UNWIND runs the inverses, LEAVE_BROKEN records residue and stops, and BROKEN is its own terminal status rather than a flavour of ABORTED",
     "latch abort-only STICKILY, first writer wins, checked inside mark_committing - a span that has learned it cannot commit must not be able to unlearn it",
-    "retain an UnwindConflictError when an inverse itself fails, PURELY ADDITIVELY: the status still ends ABORTED, because a partial unwind did move toward the prior shape"
+    "retain an UnwindConflictError when an inverse itself fails, PURELY ADDITIVELY: the status still ends ABORTED, because a partial unwind did move toward the prior shape",
+    "commit needs join depth 0: the root calls leave() before mark_committing",
+    "nothing in src registers a rollback action or passes outcome_policy, so sessions begun there are UNWIND with no inverses"
    ],
    "owns_state": [
     "_lock",
     "_request",
     "_staged",
-    "_holder",
     "_owner_thread_id",
     "_depth",
     "_status",
@@ -176,7 +177,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "6716ad1e4e127fb8f3a22590d2939c540f949bdf8ea4f27c9438408fd73926a0"
+   "semantics_authored_against": "ddad4a05dcb5851d7868ea92028434ac035cfc3bd78f4581e4fd369a0fed084b"
   }
  },
  "edges_out": [

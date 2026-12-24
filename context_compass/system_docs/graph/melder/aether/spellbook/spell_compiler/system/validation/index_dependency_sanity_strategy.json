@@ -44,13 +44,12 @@
    "role": "The index-local counterpart to graph consistency: every dependency edge in the index must point at a real node.",
    "responsibilities": [
     "emit missing_index_dependency when a node depends on an absent id",
-    "establish the internal self-consistency later reachability, lineage and viability strategies assume",
     "leave diagnostics unchanged when every indexed dependency resolves"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "0db70f6f287f8999bd106e18324942da7481c51c9002e5eb00285954ca265b41"
+   "semantics_authored_against": "c2ebdc4e04eb3a45e5c2128ef4738be5177d09929cea7cdf8a3f4915ee73c153"
   }
  },
  "edges_out": [

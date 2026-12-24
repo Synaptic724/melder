@@ -58,19 +58,24 @@
    "responsibilities": [
     "stores authored Nexus-frame configurations by frame name",
     "creates NexusFrameBuilder authoring surfaces",
-    "realizes rooted conduits for Nexus-managed frames",
-    "tracks live Nexus-managed frames and their metadata"
+    "realizes a managed frame: a new Aether frame (_create_frame), a bound dynamic, AI-native, rift-enabled frame configuration, a Spellbook and a dynamic root conduit; a failure tears the conduit and frame down and re-raises",
+    "tracks live managed frames by name and registers each one's frame descriptor, ACL container and frame overview record; cleanup() drops the maps and cleans the stored configurations but leaves the frames",
+    "applies the frame mode to Rift access and creation: single shares the default-named frame, one_per_workspace gives a Rift only '<default name>:<rift_id>', indexed exposes every managed frame and allocates '<default name>-N' when no name is given",
+    "caps live plus in-creation frames at max_nexus_frame_count; raw create() is limited to the shared name in single mode and refused in one_per_workspace",
+    "remove() cleans the frame, refusing an immutable frame or one a live Rift can access; tracking, publication state and the ACL container are dropped when that cleanup reaches handle_aether_frame_disposal",
+    "names the frames that go with a removed Rift: the shared frame with the last Rift, a private frame with its Rift, never an immutable or an indexed one"
    ],
    "owns_state": [
-    "_nexus_frames_by_name",
-    "_frame_configurations_by_name",
-    "_nexus"
+    "_frames_by_name",
+    "_configurations_by_frame_name",
+    "_creating_frame_names",
+    "_next_indexed_frame_number"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "84156e8ec83915b6f930e7958e7e57a98fc82eae0f7deebc235142abc7dcfba0"
+   "semantics_authored_against": "f7e3365b5000a650f2ca57e50199ee88d0ba2c88caf736a05f3a51b90d0498f8"
   }
  },
  "edges_out": [

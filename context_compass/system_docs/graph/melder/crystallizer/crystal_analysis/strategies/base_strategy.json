@@ -12,11 +12,14 @@
    "lineno": 1,
    "role": "Fact-strategy ABC + FactContext: shared-walk node dispatch, per-module analyze, post-walk finalize.",
    "responsibilities": [
-    "implemented S1 (decomposition epic); see crystal_analysis component docs"
+    "CrystalFactStrategy hooks default to no-ops (name is the one abstract member): visit_node per AST node, analyze_module after that module's walk, finalize once over the whole result",
+    "FactContext carries one parsed module's source, tree and accumulators; CrystalAnalyzer builds and cleans one per parse",
+    "with the default strategy set CrystalAnalyzer may answer from its memos without calling these hooks (a remembered module replays its facts; a remembered world skips the walk and finalize); a caller-supplied set turns the memos off"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.crystallizer.crystal_analysis.strategies.base_strategy.FactContext": {
    "id": "melder.crystallizer.crystal_analysis.strategies.base_strategy.FactContext",

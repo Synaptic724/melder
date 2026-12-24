@@ -39,12 +39,12 @@
    "include": true,
    "role": "Static identity namespace for the agent-documentation asset.",
    "responsibilities": [
-    "carry asset name and version"
+    "carries ASSET_NAME, MANIFEST_DIR_NAME and MANIFEST_MODULE_NAME as class constants; the version fields are module-level names filled from the hydrated payload"
    ],
    "phases": [
     "init"
    ],
-   "semantics_authored_against": "488eca11a70a3ec87bf390cdf44297faec49f1f06baabf6d96d436819d3619c8"
+   "semantics_authored_against": "32ea265e5f5aa64509b190571de07a20b938d646e4948762307372d23c0dc2ec"
   }
  },
  "edges_out": [],

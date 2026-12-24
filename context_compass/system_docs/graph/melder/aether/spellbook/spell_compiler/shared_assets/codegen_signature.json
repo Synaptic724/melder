@@ -9,7 +9,15 @@
    "label": "codegen_signature",
    "kind": "module",
    "file": "src/melder/aether/spellbook/spell_compiler/shared_assets/codegen_signature.py",
-   "lineno": 1
+   "lineno": 1,
+   "role": "Module holding CodegenSignature, the one implementation of codegen signature hashing and contract-payload projection.",
+   "responsibilities": [
+    "defines CodegenSignature only; imports the standard library alone"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.spellbook.spell_compiler.shared_assets.codegen_signature.CodegenSignature": {
    "id": "melder.aether.spellbook.spell_compiler.shared_assets.codegen_signature.CodegenSignature",
@@ -33,7 +41,20 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "dd58269eef7b2a355aefb7c6d24ec94b7b4c90cd20d41093a0a45fdb8e7e3e13"
+   "span_sha256": "dd58269eef7b2a355aefb7c6d24ec94b7b4c90cd20d41093a0a45fdb8e7e3e13",
+   "role": "Stateless helpers that turn compiler IR parts into deterministic bytes and SHA256 signatures.",
+   "responsibilities": [
+    "serialize_codegen_signature_part type-tags scalars and pickles containers as given (a top-level set is sorted first); callers freeze nested dicts and sets",
+    "hash_codegen_signature is SHA256 over the serialized parts",
+    "freeze_phase11_schema_value canonicalizes values: sorted dicts and sets, functions by module and qualified name, default-repr objects by their type",
+    "defines the contract-override reference tuple ('__contract_override__', consumer spell id, parameter name, key)",
+    "projects non-scalar contract payload values to their references for cache rows and raises RuntimeError when one has none",
+    "SharedCompilerExecutions and CodegenCreationSchemaHelpers delegate to it"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "dd58269eef7b2a355aefb7c6d24ec94b7b4c90cd20d41093a0a45fdb8e7e3e13"
   }
  },
  "edges_out": [],

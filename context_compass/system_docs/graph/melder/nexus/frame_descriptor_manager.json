@@ -47,15 +47,16 @@
    "responsibilities": [
     "owns frame descriptors by frame name",
     "publishes frame, conduit, and spell records",
-    "owns Nexus-managed frame record creation and lookup",
-    "refreshes frame posture cache from Aether",
-    "publishes native resolution capability and value-only selected dependency, supplied-reference and base links",
+    "creates one FrameDescriptor per frame name on first use and looks it up (_get_or_create_frame_descriptor, _get_required_frame_descriptor)",
+    "caches each frame's AethericFrameConfiguration and frame handle from Aether on its descriptor, clearing them when Aether has no such frame",
+    "adds to a published spell payload the resolvable flag and value-only links: dependency and override_required targets from the spell's local topology, and base links to bound base classes",
     "publishes named lesser lifecycle and cleared pooled values for existing records only",
-    "keeps named Cloud summaries distinct from normal-root inventory"
+    "keeps named Cloud summaries distinct from normal-root inventory",
+    "publishes and removes records only for a frame whose posture has rift_enabled; otherwise the publish and remove methods return False",
+    "refuses (RuntimeError) a spell whose profile yields no SpellGeneralProfile descriptor payload"
    ],
    "owns_state": [
-    "_frame_descriptors_by_name",
-    "_aether"
+    "_frame_descriptors_by_name"
    ],
    "phases": [
     "init",
@@ -63,7 +64,7 @@
     "refresh",
     "cleanup"
    ],
-   "semantics_authored_against": "fcfc90be29a0b333eae809c61104a01c42b145edca70a59d712c021ef2a8355e"
+   "semantics_authored_against": "589b359d33b11fb87d95d23052a6564dba49b20664d7cf03b994b7a04b964ba6"
   }
  },
  "edges_out": [

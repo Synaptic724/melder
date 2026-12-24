@@ -38,10 +38,10 @@
     "trivial": false
    },
    "span_sha256": "099e0bcd1cb995479c743a3db1f1de14389ebfca3d3b5efbb076eff255e3cb78",
-   "role": "Frame-level Phase 5+ system index keyed by spell version id.",
+   "role": "Phase 5+ index of SpellSystemNode entries for one adjacency snapshot, keyed by spell version id.",
    "responsibilities": [
     "stores spell-system nodes for a rooted frame view",
-    "merges node metadata and dependencies across Phase 5 assembly",
+    "upsert_node replaces the node for a spell id (the Phase 5 path); ensure_node merges metadata and dependencies into an existing node, and nothing in src calls it",
     "feeds system validation and change-control analysis"
    ],
    "owns_state": [
@@ -52,7 +52,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "d77f0518f46e8e99a00783af731d1279f49d0a57422a2daa2e96c9635feb34d2"
+   "semantics_authored_against": "099e0bcd1cb995479c743a3db1f1de14389ebfca3d3b5efbb076eff255e3cb78"
   }
  },
  "edges_out": [

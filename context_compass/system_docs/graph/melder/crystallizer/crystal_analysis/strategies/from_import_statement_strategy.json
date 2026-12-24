@@ -12,11 +12,13 @@
    "lineno": 1,
    "role": "Resolves from-imports (relative via package context), probes member submodules, keeps the member map.",
    "responsibilities": [
-    "implemented S1 (decomposition epic); see crystal_analysis component docs"
+    "records one raw ('from', level, module, names) event per node, which CrystalAnalyzer's memo replays",
+    "probes base.member with importlib.util.find_spec, which imports the parent package when it is not yet imported; a failed probe adds no submodule"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy.FromImportStatementStrategy": {
    "id": "melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy.FromImportStatementStrategy",

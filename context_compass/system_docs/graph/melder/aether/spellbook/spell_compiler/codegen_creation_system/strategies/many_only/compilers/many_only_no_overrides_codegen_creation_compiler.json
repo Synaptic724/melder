@@ -62,34 +62,6 @@
   "CodegenCreationSchemaHelpers": "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.codegen_creation_schema_helpers.CodegenCreationSchemaHelpers"
  },
  "collapse_candidate": null,
- "nodes_retired": {
-  "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.many_only.compilers.many_only_no_overrides_codegen_creation_compiler.ManyOnlyCodegenPlanTargetKind": {
-   "id": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.many_only.compilers.many_only_no_overrides_codegen_creation_compiler.ManyOnlyCodegenPlanTargetKind",
-   "label": "ManyOnlyCodegenPlanTargetKind",
-   "kind": "class",
-   "file": "src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/many_only/compilers/many_only_no_overrides_codegen_creation_compiler.py",
-   "lineno": 56,
-   "bases": [],
-   "markers": [],
-   "public_methods": [],
-   "shape": {
-    "method_count": 0,
-    "has_bases": false,
-    "trivial": true
-   },
-   "span_sha256": "3444f6ba507ad36eca9c3c858e4bffdc52282befc25ed7ff5d309868b3db736f",
-   "include": true,
-   "role": "Compiler-local target-kind labels for the many-only no-overrides compiler.",
-   "responsibilities": [
-    "name the target kinds this compiler emits, scoped to the compiler rather than shared vocabulary"
-   ],
-   "phases": [
-    "compile"
-   ],
-   "semantics_authored_against": "3444f6ba507ad36eca9c3c858e4bffdc52282befc25ed7ff5d309868b3db736f",
-   "retired_reason": "gone from source"
-  }
- },
  "edges_authored": [
   {
    "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.many_only.compilers.many_only_no_overrides_codegen_creation_compiler",

@@ -36,7 +36,7 @@
    "include": true,
    "role": "The CLOSED set of top-level operations the plane admits, so admission, dispatch, activity indexes and logs all key on one stable vocabulary.",
    "responsibilities": [
-    "name every structural operation that can claim scopes at world level",
+    "name the operations the plane has a strategy family for; src begins only FRAME_CREATE (Aether), CHECKPOINT_LOAD and FORMATION_LOAD (CrystalLoaderSystem)",
     "stay closed: wanting to pass a non-member string is the signal a STRATEGY is missing, not a reason to widen the type",
     "use exact member names as values; wire_value preserves lowercase reporting tokens and old lowercase values remain readable"
    ],
@@ -44,7 +44,7 @@
     "init",
     "runtime"
    ],
-   "semantics_authored_against": "f4de58e29173008ae045a7c520e0997356de5fb737116a819200a635df563d26"
+   "semantics_authored_against": "3f81d6ec9a6de6f264930ad9ceac9608c378ca75bf78d008ccdc01a469938862"
   }
  },
  "edges_out": [],

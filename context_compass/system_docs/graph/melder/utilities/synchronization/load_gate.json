@@ -58,20 +58,26 @@
     "trivial": false
    },
    "span_sha256": "2833738392eb5bf217f839f8c7da8da2e48c4f8dcf49c7b2257110ce12761ba0",
-   "role": "Exclusive system-wide load-authority gate (holder-thread passthrough; teach-grade timeout; tombstoned teardown).",
+   "role": "Exclusive system-wide load-authority gate: while one load holds it, only its thread and enrolled workers start new transaction roots.",
    "responsibilities": [
-    "grants one crystallizer load exclusive authority",
-    "parks foreign new-root transaction starts until release"
+    "grants one crystallizer load exclusive authority; a second acquire raises instead of waiting",
+    "parks foreign new-root transaction starts until release, up to the timeout the caller passes (wait_for_passage), then raises RuntimeError",
+    "the holder thread enrolls and withdraws restore workers, which pass like the holder",
+    "admits_calling_thread tells Aether whether a frame birth on this thread is covered by the load",
+    "cleanup opens the gate and wakes every waiter"
    ],
    "owns_state": [
     "_condition",
     "_holder_thread_id",
-    "_holder_label"
+    "_holder_label",
+    "_cohort_thread_ids"
    ],
    "phases": [
-    "runtime"
+    "init",
+    "runtime",
+    "cleanup"
    ],
-   "semantics_authored_against": "38972b6dce6d9b9c29a5072b366965e9b27793ae8f34a4ca0c4eeb841b992170"
+   "semantics_authored_against": "2833738392eb5bf217f839f8c7da8da2e48c4f8dcf49c7b2257110ce12761ba0"
   }
  },
  "edges_out": [

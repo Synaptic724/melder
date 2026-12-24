@@ -45,7 +45,7 @@
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "7f49f63d865c152ee4b5e11b87444c587a04061646da9cfbbba1127163ab691b"
+   "semantics_authored_against": "47e0b209d3dd537a7e45c8915b82713ecde6127fbff7054ca527670f925226c3"
   },
   "melder.aether.spellbook.spell_compiler.spell_examiner.profiles.binding_profile.SpellBindingProfile": {
    "id": "melder.aether.spellbook.spell_compiler.spell_examiner.profiles.binding_profile.SpellBindingProfile",

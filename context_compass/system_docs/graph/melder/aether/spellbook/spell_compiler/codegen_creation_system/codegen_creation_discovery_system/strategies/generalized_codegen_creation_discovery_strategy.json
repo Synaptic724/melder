@@ -14,11 +14,12 @@
    "responsibilities": [
     "claims generalized planner output for the generalized creation family",
     "selects one concrete codegen style from plan candidates",
-    "preserves the previous generalized selection behavior behind an explicit strategy contract"
+    "claims by the plan's selected_strategy_id and takes the first candidate style, else its own default; the model is not read"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_codegen_creation_discovery_strategy.GeneralizedCodegenCreationDiscoveryStrategy": {
    "id": "melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_codegen_creation_discovery_strategy.GeneralizedCodegenCreationDiscoveryStrategy",
@@ -85,9 +86,9 @@
  "edges_authored": [
   {
    "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation_discovery_system.strategies.generalized_codegen_creation_discovery_strategy",
-   "to": "melder.aether.spellbook.spell_compiler.artifact_processor.spell_codegen_model.SpellCodegenModel",
+   "to": "melder.aether.spellbook.spell_compiler.codegen_planner.spell_codegen_plan.SpellCodegenPlan",
    "relation": "uses",
-   "why": "GeneralizedCodegenCreationDiscoveryStrategy inspects the fitted SpellCodegenModel when deciding whether to claim the current pair.",
+   "why": "GeneralizedCodegenCreationDiscoveryStrategy.discover() decides from the plan's metadata['selected_strategy_id'] and candidate_codegen_style_ids; the model argument is ignored.",
    "cardinality": "one_to_one",
    "phase": [
     "runtime"

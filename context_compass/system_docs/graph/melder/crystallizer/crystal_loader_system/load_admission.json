@@ -44,18 +44,19 @@
     "trivial": false
    },
    "span_sha256": "3e6e5b23dd42db461fbcc76d9bac5b6f6a1f74c32d7480e082f2a5e5dddbfdcd",
-   "role": "Small admission plane for loads (owner design; renamed from BootMediator 2026-07-11): plan -> gated engine -> scope adjudication; no fold duplication.",
+   "role": "Admission plane for record loads: plan, host preflight, gated RestoreEngine, scope adjudication; no fold of its own.",
    "responsibilities": [
     "plan_checkpoint_load via the record's detach_profile_chain",
-    "plan_formation_load mints the canonical-kind-order synthetic window (moved from the ledger)",
+    "plan_formation_load mints one synthetic window in FORMATION_KIND_ORDER (keys sorted within a kind)",
     "execute_plan runs the engine with refuse_on_blockers=True always",
-    "adjudicates conduit/frame scopes (frame_posture warnings -> expected_for_scope in the additive admission view)",
-    "retargets spell custody: rewrites frame_name and re-keys frame-scoped custody keys for the target frame"
+    "adjudicates conduit/frame scopes: frame_posture and mutation_research_composition warnings become expected_for_scope in the additive admission view",
+    "retargets a formation to target_frame_name: renames the one frame twin (more than one refuses), rewrites frame_name on book, cluster and spell custody payloads and re-keys frame-scoped custody keys",
+    "before the engine, checks a conduit or frame scope against the live host: a taken conduit or cluster name refuses the load unless skip_existing (the rows become skipped_existing); a different live frame posture is a warning"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "d3f33ace60f03702a0ed7ce9edacec6c57e6b0699e6330183bbd4f235f9ac8f8"
+   "semantics_authored_against": "3e6e5b23dd42db461fbcc76d9bac5b6f6a1f74c32d7480e082f2a5e5dddbfdcd"
   }
  },
  "edges_out": [

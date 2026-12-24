@@ -111,22 +111,30 @@
    "responsibilities": [
     "owns installed crystallizer configuration and activation state",
     "builds SpellCrystal manifests from live spells under installed policy",
-    "anchors crystallizer policy above retained and live module-world surfaces",
+    "emit_spell_activity also publishes a synthetic root module, or under remove_inactive_synthmodules unpublishes it; it does not unpublish while live synthetic dependents exist",
     "facades conduit-only structural retirement without evicting a shared Book",
-    "keys spell crystals per frame under per-frame spell ids; emit_spell_removed, emit_spell_activity and get_spell_crystal address one custody key through frame_name"
+    "keys spell crystals per frame under per-frame spell ids; emit_spell_removed, emit_spell_activity and get_spell_crystal address one custody key through frame_name",
+    "every emit verb is a no-op while inactive; an emit may seal an automatic checkpoint (checkpoint interval, flushed when auto_flush_checkpoints)",
+    "record, checkpoint, formation, graft and load verbs require activation; the record and its cache go through the persistence, asset-management and crystal-loader systems it builds"
    ],
    "owns_state": [
+    "_id",
     "_configuration",
     "_configured",
     "_activated",
-    "_aether"
+    "_persistence_system",
+    "_asset_management_system",
+    "_crystal_loader_system",
+    "_checkpoint_interval_seconds",
+    "_last_automatic_checkpoint_monotonic",
+    "_auto_flush_checkpoints"
    ],
    "phases": [
     "init",
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "5a222f223ffa2379de04b360add034af3febfdd6742b83e295cbeffde631e8f8"
+   "semantics_authored_against": "14e20a534f183e6f96e8aadd058cd19a14b9d5429a2a8124a29584667d81c0e5"
   }
  },
  "edges_out": [
@@ -286,7 +294,7 @@
    "from": "melder.crystallizer.crystallizer.Crystallizer",
    "to": "melder.crystallizer.configuration.crystallizer_configuration_builder.CrystallizerConfigurationBuilder",
    "relation": "uses",
-   "why": "Crystallizer is configured through the standalone builder path even though it does not expose a root-owned builder method.",
+   "why": "create_configuration_builder() returns a new builder, which the caller owns.",
    "cardinality": "one_to_many",
    "phase": [
     "runtime"

@@ -10,13 +10,14 @@
    "kind": "module",
    "file": "src/melder/__melder_cache__/__melder_cache__.py",
    "lineno": 1,
-   "role": "Package-local marker module for the default Melder cache root.",
+   "role": "Marker module of the package's `__melder_cache__` directory; holds a docstring and no code.",
    "responsibilities": [
-    "anchors the package-local cache-root fragment used by frame configuration defaults"
+    "no module in src/melder imports it; the cache code and the frame configuration name the directory by its string `__melder_cache__`"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],

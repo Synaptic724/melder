@@ -38,13 +38,14 @@
    "responsibilities": [
     "EXCLUSIVE ('x'): no other claim of ANY mode may coexist",
     "SHARED ('s'): coexists with other SHARED claims only",
-    "INTENT ('ix'): the HIERARCHICAL PARENT-SCOPE MARKER - hold ix on the parent while holding x on the child, so disjoint children proceed in parallel while a whole-unit writer is excluded"
+    "INTENT ('ix'): the hierarchical parent-scope marker - coexists with INTENT only; held on 'world' while EXCLUSIVE is held on a child scope, so disjoint children proceed in parallel while a whole-world EXCLUSIVE is kept out",
+    "no built-in strategy family claims SHARED"
    ],
    "phases": [
     "init",
     "runtime"
    ],
-   "semantics_authored_against": "e1ccfe5d42fc232a89e5bd735ffd2a4a501bd26a404e791171e1ddd60a7b57ce"
+   "semantics_authored_against": "857576944956ad5e9a345b2fa48de6462851ea477de1469f951224521e0a648b"
   },
   "melder.aether.aetheric_mediator.claim_mode.ClaimCompatibility": {
    "id": "melder.aether.aetheric_mediator.claim_mode.ClaimCompatibility",

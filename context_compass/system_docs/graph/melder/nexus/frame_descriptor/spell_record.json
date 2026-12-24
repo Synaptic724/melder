@@ -43,7 +43,8 @@
    "role": "Canonical Nexus record for one published spell.",
    "responsibilities": [
     "stores published spell identity, lineage, and provenance",
-    "owns one spell descriptor payload"
+    "owns one spell descriptor payload",
+    "record_key is (origin_spellbook_id, spell_id); a publication under the same key replaces and cleans the previous record"
    ],
    "owns_state": [
     "origin_spellbook_id",
@@ -57,7 +58,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "04633b891e0002ff2619f0d0f54fc7ff97a6e545e14482f0b065e5e0e57e4bcd"
+   "semantics_authored_against": "1c0075b67ba9cfe35ba489efd0307e894bb16805c09d0071a1a8af4d557c8b32"
   }
  },
  "edges_out": [

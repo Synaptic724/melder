@@ -68,21 +68,21 @@
    "role": "Frame-scoped helper surface for one selected view projection.",
    "responsibilities": [
     "converts one descriptor and compiled ACL surface into visible target links and frame summaries",
-    "returns ACL-filtered frame payload and inventory views"
+    "returns ACL-filtered frame payload and inventory views",
+    "describe_missing_surface names what the view surface hides (payload fields and sections, conduit ids, spell source ids) without payload bodies",
+    "is built per call by FrameViewer.get_view_frame; it borrows the descriptor, ACL configuration and compiled surface and cleanup() drops them uncleaned"
    ],
    "owns_state": [
     "_frame_name",
-    "_frame_descriptor",
-    "_frame_acl_configuration",
-    "_compiled_access_surface",
-    "_default_detail_level"
+    "_default_detail_level",
+    "_lock"
    ],
    "phases": [
     "runtime",
     "refresh",
     "cleanup"
    ],
-   "semantics_authored_against": "41e7d58d4f9c5279a3564eb286d8bed005867efdf3c5a3466ce3f7929c37e993"
+   "semantics_authored_against": "acd62f1accaacb2d4503d0a502a62d57ae348df13fbaa551f9473661acf45684"
   }
  },
  "edges_out": [

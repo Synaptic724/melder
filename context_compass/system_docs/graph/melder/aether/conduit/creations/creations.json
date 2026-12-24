@@ -198,43 +198,6 @@
   "Spell": "melder.aether.spellbook.spell.Spell"
  },
  "collapse_candidate": null,
- "nodes_retired": {
-  "melder.aether.conduit.creations.creations.HolderDisposalEntry": {
-   "id": "melder.aether.conduit.creations.creations.HolderDisposalEntry",
-   "label": "HolderDisposalEntry",
-   "kind": "class",
-   "file": "src/melder/aether/conduit/creations/creations.py",
-   "lineno": 55,
-   "bases": [],
-   "markers": [],
-   "public_methods": [],
-   "shape": {
-    "method_count": 0,
-    "has_bases": false,
-    "trivial": true
-   },
-   "span_sha256": "144056027f8ba224a73f41e44906be9fc9330c197851c7a7f97d86db83468cec",
-   "include": true,
-   "role": "Cleanup-only record of one slotted holder and the disposal-bearing many children adopted for it (0.2.8238).",
-   "responsibilities": [
-    "item is the holder the store holds under the holder's spell id; methods is the holder Spell's ordered disposal list, borrowed (empty when the holder declares none, the record then exists for its children)",
-    "children lists (child, child_methods) pairs in build order; a child is in exactly one place, its spell's many bucket or one holder record",
-    "disposal runs the holder's methods, then each child's, newest child first, so a holder whose own disposal uses a child still finds it open",
-    "every field is borrowed: the owning Creations store detaches the record and disposes from it; the record owns nothing and needs no cleanup"
-   ],
-   "owns_state": [
-    "item",
-    "methods",
-    "children"
-   ],
-   "phases": [
-    "runtime",
-    "cleanup"
-   ],
-   "semantics_authored_against": "144056027f8ba224a73f41e44906be9fc9330c197851c7a7f97d86db83468cec",
-   "retired_reason": "gone from source"
-  }
- },
  "edges_authored": [
   {
    "from": "melder.aether.conduit.creations.creations.Creations",

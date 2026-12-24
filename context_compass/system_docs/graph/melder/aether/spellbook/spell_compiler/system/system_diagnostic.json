@@ -39,7 +39,7 @@
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "dc33b5438fc6931b6f461b44ddde5abffe1b2dae11baa42c95a9cbb08d5f305e"
+   "semantics_authored_against": "50af289398c5ed9bf2ad6103e0d32343101002c4a5fbebd33023ab5880a1ca90"
   },
   "melder.aether.spellbook.spell_compiler.system.system_diagnostic.SystemDiagnostic": {
    "id": "melder.aether.spellbook.spell_compiler.system.system_diagnostic.SystemDiagnostic",

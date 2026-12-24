@@ -12,12 +12,13 @@
    "lineno": 1,
    "role": "Validator strategy module for safe codegen-profile configuration.",
    "responsibilities": [
-    "provides one validator-side profile strategy or helper surface"
+    "validate_profile_configuration() is FrameACLValidator's 'safe' codegen strategy: raises ValueError when an override ruleset of the configuration allows a forbidden operation (conduit link, unlink, create_lesser_conduit, transfer_ownership; spell local_create, invoke_method, read_attribute, write_attribute; capability enable_imports, import_modules, dynamic_access, mutation, contract_override, unsafe_reflection, dunder_access, builtin_names); the profile argument is ignored",
+    "its separate dangerous-builtin-name check never raises: an allowed builtin_names rule is already refused by the capability check before it runs"
    ],
    "phases": [
-    "validation",
-    "runtime"
-   ]
+    "validation"
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],
@@ -33,9 +34,9 @@
  "edges_authored": [
   {
    "from": "melder.nexus.acl.validator.profiles.codegen.safe_strategy",
-   "to": "melder.nexus.acl.configurations.profiles.codegen.frame_acl_codegen_profile.FrameACLCodegenProfile",
+   "to": "melder.nexus.acl.configurations.frame_acl_codegen_configuration.FrameACLCodegenConfiguration",
    "relation": "validates",
-   "why": "The safe codegen validator strategy validates safe codegen profile configuration.",
+   "why": "Checks the conduit, spell and capability override rulesets of a codegen configuration whose profile names the 'safe' strategy.",
    "cardinality": "many_to_one",
    "phase": [
     "validation"

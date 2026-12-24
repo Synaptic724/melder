@@ -43,15 +43,15 @@
    "include": true,
    "role": "Guard lifecycle-scope ordering across dependency edges - the leak check.",
    "responsibilities": [
-    "report broader-lived nodes depending on narrower-lived ones",
-    "prevent per-conduit, per-spellspace or per-call instances from leaking upward into shared scopes",
+    "reports a holder that ranks broader (a lower number) than its dependency: unique and managed 0, cluster 1, lineage 2, per conduit 3, per spellspace 4",
+    "never reports a many dependency or a many holder, so a longer-lived holder may keep a many object",
     "names holder and dependency with their existences and says which existence to change",
     "ranks managed_spell_quantity 0 with unique: a managed spell may depend on unique, managed and many spells, and any holder may depend on it (0.2.8241)"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "2a2654a9e3c597f8e6852e45ed426b66abeedc41dfab8ddf0255086e24b8bae8"
+   "semantics_authored_against": "35fd97530d90657a1a2131f3251271b19aa76c3268d3b003259daf263a75d9cc"
   }
  },
  "edges_out": [

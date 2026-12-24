@@ -44,12 +44,12 @@
    "role": "Guard that spellbook visibility filtering has not silently amputated dependencies a visible spell still needs.",
    "responsibilities": [
     "compare the direct dependencies SpellSystemStates recorded against the smaller visible SpellSystemIndex",
-    "report dependencies dropped by filtering rather than by design"
+    "reports every recorded direct dependency that the index node lacks"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "859e9c89b1b1f2e8d4ee8303aba1cb56e960399a785b016b65f44a02f369f6f5"
+   "semantics_authored_against": "aa82258ff17b6ce55505a07b48e12ca117bf44953654b2c8a94613a7e0063afb"
   }
  },
  "edges_out": [

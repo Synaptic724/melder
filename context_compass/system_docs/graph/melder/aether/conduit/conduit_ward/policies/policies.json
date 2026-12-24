@@ -39,7 +39,9 @@
    "span_sha256": "b85b62eba44c5b418b7c0aa04d9855d1a9d8273add0d42f3b2e7348c27fee711",
    "role": "Runtime policy mode enum for conduit-to-conduit contracting.",
    "responsibilities": [
-    "labels default, whitelist-all, block-all, inbound-only, and outbound-only contracting modes"
+    "labels default, whitelist-all, block-all, inbound-only, and outbound-only contracting modes",
+    "ConduitWard._link reads inbound_only and outbound_only; spell grants read block_all (refused) and whitelist_all (a Permissions.block spell passes only when the grant also asks for block); _link does not check block_all",
+    "values equal the member names; the older numbers 1-5 are still accepted by value"
    ],
    "owns_state": [
     "default",
@@ -51,7 +53,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "96dad8d05ea517930a2367b7e4535a2f5a96f7da854e4d0df4dda1ae0a1db322"
+   "semantics_authored_against": "b85b62eba44c5b418b7c0aa04d9855d1a9d8273add0d42f3b2e7348c27fee711"
   }
  },
  "edges_out": [],

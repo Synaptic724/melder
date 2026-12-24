@@ -65,11 +65,11 @@
    "span_sha256": "1bd95dac3cabbc1c0283353056e425b789808bf813e865bf826b3f28e35d8641",
    "role": "Mutable-to-frozen root configuration surface for process-wide Aether policy.",
    "responsibilities": [
-    "stores the root logger activation and resolver policy for AetherUtilitySystem",
-    "validates, freezes, and activates the root configuration before Aether applies it",
+    "stores the root policy: channel-logger activation flag, channel-logger resolver, default logger and process_wide_unique_spell_ids (default True); every setter raises RuntimeError once frozen",
+    "freeze()/finalize() validate and seal the values; activate() freezes, marks the configuration activated and writes the Aether root twin when the Crystallizer is active",
     "keeps root policy separate from frame-level AethericFrameConfiguration concerns",
-    "exposes a lock-guarded value snapshot of its properties (get_configuration_dictionary) for host-side policy comparison",
-    "records process_wide_unique_spell_ids in the Aether root twin and reloads it in from_recorded_payload (reported missing when absent)"
+    "exposes a lock-guarded copy of its properties (get_configuration_dictionary)",
+    "the root twin records the activation flag, the spell-id regime and whether a resolver and a default logger are present; from_recorded_payload rebuilds a frozen, not activated configuration and reports the missing fields and the code participations (resolver, default logger) the caller has to re-supply"
    ],
    "owns_state": [
     "_id",
@@ -82,7 +82,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "3f76e67618dc71cdc8fd79b6b81f130e5b79427c4a41c433280c24e3f77d0f97"
+   "semantics_authored_against": "1bd95dac3cabbc1c0283353056e425b789808bf813e865bf826b3f28e35d8641"
   }
  },
  "edges_out": [

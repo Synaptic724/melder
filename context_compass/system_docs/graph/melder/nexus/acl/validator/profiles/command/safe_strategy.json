@@ -12,12 +12,12 @@
    "lineno": 1,
    "role": "Validator strategy module for safe command-profile configuration.",
    "responsibilities": [
-    "provides one validator-side profile strategy or helper surface"
+    "validate_profile_configuration() is FrameACLValidator's 'safe' command strategy: raises ValueError when the configuration's member override ruleset allows invoke_method, write_attribute or dunder_access; the profile argument is ignored"
    ],
    "phases": [
-    "validation",
-    "runtime"
-   ]
+    "validation"
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],
@@ -33,9 +33,9 @@
  "edges_authored": [
   {
    "from": "melder.nexus.acl.validator.profiles.command.safe_strategy",
-   "to": "melder.nexus.acl.configurations.profiles.command.frame_acl_command_profile.FrameACLCommandProfile",
+   "to": "melder.nexus.acl.configurations.frame_acl_command_configuration.FrameACLCommandConfiguration",
    "relation": "validates",
-   "why": "The safe command validator strategy validates safe command profile configuration.",
+   "why": "Checks the member override ruleset of a command configuration whose profile names the 'safe' strategy.",
    "cardinality": "many_to_one",
    "phase": [
     "validation"

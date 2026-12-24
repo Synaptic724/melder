@@ -40,7 +40,7 @@
     "records constructor sockets as symbolic dependencies",
     "preserves DI shape, optionality, and contract metadata per parameter",
     "stays independent from Spellbook resolution and concrete DAG state",
-    "feeds Phase 3 local-frame and later plan generation"
+    "feeds Phase 3 local-frame construction and Phase 4 validation"
    ],
    "owns_state": [
     "_spell_id",
@@ -51,7 +51,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "b38a71bdaf4b6b7753beef3212c952c7cc75c6cc6d8788fbeb7934dd5b929d17"
+   "semantics_authored_against": "15287af92d79175a1bc34115eb1a1ef2f42e2acef5a00daeebafed6db97db9a1"
   }
  },
  "edges_out": [

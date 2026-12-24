@@ -84,19 +84,25 @@
    "role": "Process-wide configuration for Nexus.",
    "responsibilities": [
     "stores typed process-wide Rift creation/access and frame-topology policy",
-    "freezes into the active Nexus governance surface",
-    "exposes a lock-guarded value snapshot of its properties (get_configuration_dictionary)"
+    "freeze() requires every property present and cross-checks them, then seals the object and writes the Nexus root twin when the Crystallizer is active; activate() freezes and marks it activated; Nexus.activate finalizes an unfrozen configuration it installs",
+    "exposes a lock-guarded value snapshot of its properties (get_configuration_dictionary)",
+    "a new instance holds no property until with_defaults() (Nexus.create_configuration applies them); set_property accepts only the names in available_properties, checks their types and raises after freeze",
+    "validate() refuses a frame budget other than 1 in single mode, a target-frame budget other than 1 without multiple targets, budgets below their minimum and non-positive refresh-gate durations",
+    "load_recorded_dictionary lays the defaults, applies the recorded values, reports rejected and backfilled names and freezes without writing a twin"
    ],
    "owns_state": [
     "_properties",
-    "available_properties"
+    "available_properties",
+    "_frozen",
+    "_activated"
    ],
    "phases": [
     "init",
+    "validation",
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "09f177db4e31f762d9166ce246f29588bb001e16ca4511506cbdc0fd68dddcf4"
+   "semantics_authored_against": "0f103b62abc7e967f2738643967e63e0a35489b2856d0eefe3a93080fb1ce4d3"
   }
  },
  "edges_out": [

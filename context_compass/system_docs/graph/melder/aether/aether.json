@@ -81,29 +81,42 @@
    "role": "Global Melder substrate root.",
    "responsibilities": [
     "owns frames and frame registries",
-    "hosts hidden support roots",
-    "binds frame configuration",
-    "registers conduits and spell lineage state",
-    "answers frame-scoped conduit lookups: root maps (*_root_*), the frame Cloud's named scopes (get_conduit_by_name) and every live conduit via root-ward lineage snapshots (get_conduit_by_id), which never answer a pooled lesser or, since 0.2.8319 (#354), one torn down with permanent_cleanup(): both have left their parent's lesser registry",
+    "builds and cleans its support roots: Crystallizer, AetherUtilitySystem, LoadGate, the root AethericMediator, MutationResearch, Nexus, ReleaseManagedSpell and the process-wide SpellIdRegistry",
+    "binds a SpellbookConfiguration to a frame that has none (_bind_configuration)",
+    "forwards a root conduit's SpellIndex registrations and removals to its frame; root conduits register themselves with their AethericFrame, not through Aether",
+    "answers frame-scoped conduit lookups: root maps (*_root_*), the frame Cloud's named scopes (get_conduit_by_name) and any live conduit by id (get_conduit_by_id: the roots, then a snapshot of each root's lesser tree); a pooled or permanently cleaned lesser has left its parent's registry and is not answered. A missing named frame raises, but these lookups create the 'default' frame when it does not exist (_ensure_default_frame)",
     "answers non-creating frame lookups (find_frame, get_frame, list_frame_names)",
-    "seals the spell-id regime at the process's first frame, whichever creator inserts it - _ensure_frame_locked, or _create_frame, Nexus's strict path, since 0.2.8336 after its existing-name check (C13 of #209; until then a first frame born there sealed nothing) - in the Aether lock hold that inserts it, and refuses configure/activate of a configuration with a different process_wide_unique_spell_ids while frames exist",
+    "seals the spell-id regime at the process's first frame, from either creator (_ensure_frame_locked, or _create_frame_locked on Nexus's strict path), in the Aether lock hold that inserts it: installs a default AetherConfiguration when none is set, records process_wide_unique_spell_ids and freezes the configuration; configure/activate then refuse a configuration with the other value while frames exist",
     "reports the spell-id regime in force (process_wide_unique_spell_ids, lock-free): the sealed value once a frame exists, else the installed configuration's, else True",
-    "owns the process-wide SpellIdRegistry every frame borrows under process-wide unique spell ids, built in __init__ and cleaned after ReleaseManagedSpell, and answers _check_for_spell as a bool from the named frame's registry, one lookup whatever the number of frames - the cross-frame sweeps, _get_all_spell_ids and the frame view they read are retired (#361, 0.2.8327)",
+    "owns the process-wide SpellIdRegistry that every frame borrows under process-wide unique spell ids (built in __init__, cleaned after ReleaseManagedSpell); _check_for_spell answers a bool from the named frame's registry (SpellIdRegistry.owner_of)",
     "hosts ReleaseManagedSpell, the class-keyed registry of managed pools: builds it last at boot (ReleaseManagedSpell(aether=self), after Nexus) and cleans it right after the frames, whose root stores unregister their pools as they are torn down (0.2.8244)",
-    "drops a torn-down root's whole spell-registry entry through _remove_spells_from_aether(conduit_id, aetheric_frame_name), which forwards AethericFrame.unregister_conduit_spells and takes no index set; one index leaves through _remove_single_spell_index (#343, 0.2.8318); the entry is the root's SpellIndex set alone since 0.2.8327"
+    "drops a torn-down root's whole spell-registry entry through _remove_spells_from_aether(conduit_id, aetheric_frame_name), which takes no index set and forwards AethericFrame.unregister_conduit_spells; one index leaves through _remove_single_spell_index",
+    "is a process singleton; cleanup() resets the class, so the next Aether() builds a new root",
+    "creates frames directly when the LoadGate admits the calling thread and it holds no mediator session, else inside a FRAME_CREATE transaction on the root AethericMediator; _ensure_frame returns an existing frame, _create_frame raises ValueError for one",
+    "holds load authority over frame transactions: acquire_load_authority takes the LoadGate and waits until no frame's change-control mediator reports an active session (RuntimeError after drain_timeout); release_load_authority returns it, enroll/withdraw_load_worker forward to the gate",
+    "activate() validates the configuration and applies its logger settings to AetherUtilitySystem",
+    "detaches a frame that cleaned itself (_detach_cleaned_frame) and tells Nexus through check_for_aetheric_frame"
    ],
    "owns_state": [
     "_aetheric_frames",
     "_default_frame",
-    "_logger",
-    "_spell_id_registry"
+    "_spell_id_registry",
+    "_configuration",
+    "_crystallizer",
+    "_aether_utility_system",
+    "_load_gate",
+    "_aetheric_mediator",
+    "_mutation_research",
+    "_nexus",
+    "_release_managed_spell",
+    "_logger"
    ],
    "phases": [
     "init",
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "63e2ba66406c03ae226fd6631684ea72ff00c56fec2a5fcd0b50072ed6cfe1b4"
+   "semantics_authored_against": "2af1484b1bdf6f3e85ada76fd4a434452ec266574dcc6f734136780e19874158"
   }
  },
  "edges_out": [
@@ -324,7 +337,7 @@
    "from": "melder.aether.aether.Aether",
    "to": "melder.mutation_research.mutation_research.MutationResearch",
    "relation": "owns_lifecycle_of",
-   "why": "Aether lazily hosts the process-wide MutationResearch singleton root.",
+   "why": "Aether builds the process-wide MutationResearch singleton in __init__ and cleans it at teardown.",
    "cardinality": "one_to_one",
    "phase": [
     "init",
@@ -353,8 +366,7 @@
    "why": "Aether uses the internal ulid_factory module when minting its runtime identifier.",
    "cardinality": "many_to_one",
    "phase": [
-    "init",
-    "runtime"
+    "init"
    ],
    "strength": "borrowed"
   },
@@ -388,6 +400,18 @@
     "cleanup"
    ],
    "strength": "hard"
+  },
+  {
+   "from": "melder.aether.aether.Aether",
+   "to": "melder.aether.aetheric_mediator.mediator.Mediator",
+   "relation": "owns_lifecycle_of",
+   "cardinality": "one_to_one",
+   "phase": [
+    "init",
+    "runtime",
+    "cleanup"
+   ],
+   "why": "Aether builds the root mediator in __init__, runs FRAME_CREATE transactions on it and cleans it before its frames."
   }
  ]
 }

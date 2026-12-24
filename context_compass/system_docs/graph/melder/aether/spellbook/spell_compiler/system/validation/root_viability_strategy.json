@@ -45,12 +45,13 @@
    "responsibilities": [
     "read the diagnostics accumulated by prior strategies rather than re-deriving structure",
     "answer the system-level question of whether each root is still viable given what has been reported",
-    "depend on registration order - it must run after the strategies whose errors it folds"
+    "depend on registration order - it must run after the strategies whose errors it folds",
+    "counts only ERROR diagnostics that carry a root_id, so frame-level errors without one (such as cycle_detected or scope_ordering_violation) mark no root"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "53e2f92bf7fcd74b246f78a896a9141388e57ee20666bfec6e6165219fbc9fa7"
+   "semantics_authored_against": "f011f66763895a50a81f3993dd6d66724ad876c8d110211cb3835f96b5edbf56"
   }
  },
  "edges_out": [

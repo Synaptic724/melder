@@ -124,18 +124,20 @@
     "_spell",
     "_shared_instance",
     "_dependency_resolution_order",
+    "_collection_param_names",
+    "_required_override_params",
     "_uses_positional_override",
     "_contract_positional_override",
     "_has_contract_payload",
     "_contract_payload",
+    "_contract_payload_refs",
     "_override_match_prefix",
     "_override_match_prefix_len"
    ],
    "phases": [
-    "runtime",
-    "cleanup"
+    "runtime"
    ],
-   "semantics_authored_against": "2171587a1fa060b2ddedc4b253b93f97c46fab74f23517b86cc4850054b81299"
+   "semantics_authored_against": "457f4bb75486b36e739d293b6da03f7f5b58c0a3177083e53e06377103dec588"
   },
   "melder.aether.spellbook.spell_compiler.codegen_planner.data.many_only_codegen_plan.ManyOnlyNoOverridesPlan": {
    "id": "melder.aether.spellbook.spell_compiler.codegen_planner.data.many_only_codegen_plan.ManyOnlyNoOverridesPlan",
@@ -218,13 +220,16 @@
     "_root_step_index",
     "_step_call_targets",
     "_step_call_modes",
+    "_step_spell_ids",
+    "_step_has_disposal_methods",
+    "_step_disposal_methods",
     "_metadata"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "b017ff5961d2e226f64b03bd143a626d7508f56fdf35127ff95b7395cc5ff30e"
+   "semantics_authored_against": "42d13e85e5ba9fbb4597412dd5eaef67d21d26fad76dc32dd1c84480cfcb6b70"
   },
   "melder.aether.spellbook.spell_compiler.codegen_planner.data.many_only_codegen_plan.ManyOnlyOverridesPlan": {
    "id": "melder.aether.spellbook.spell_compiler.codegen_planner.data.many_only_codegen_plan.ManyOnlyOverridesPlan",
@@ -290,16 +295,16 @@
    "responsibilities": [
     "builds ordered many-only planner steps from graph, order, instance, injection, and runtime model sections",
     "derives fixed-arity call-mode arrays and root-step metadata for the no-overrides lane",
-    "returns the many-only no-overrides or overrides plan payload selected by variant"
+    "returns the many-only no-overrides or overrides plan payload selected by variant",
+    "refuses with ValueError unless more than one spell is visible and every visible spell is Existence.many"
    ],
    "owns_state": [
-    "_state",
     "_plan_variant"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "4b67448637de42ed96b67772317bedd261c75f81bf47a26a61474c2b97b46dfd"
+   "semantics_authored_against": "b12b66b65b0e66974033c23c0bb5311ee395a0fde026413e072289cfe4d3e36f"
   }
  },
  "edges_out": [

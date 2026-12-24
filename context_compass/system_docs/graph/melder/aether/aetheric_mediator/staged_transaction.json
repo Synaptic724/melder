@@ -47,8 +47,9 @@
    "role": "The immutable post-admission record - the inverse of a request: a request is what was ASKED FOR, this is what was GRANTED.",
    "responsibilities": [
     "give commit-time work a fixed detached view of what was admitted, without handing it the live session or the claim table",
-    "stay value-only, carrying metadata already validated through MetadataPolicy and re-copied rather than aliased",
-    "be cleaned by ONE owner at ONE moment: TransactionSession.cleanup()"
+    "stay value-only: it carries the request's read-only metadata mapping (normalized by MetadataPolicy in TransactionRequest.build), shared rather than copied",
+    "be cleaned only by TransactionSession.cleanup(), which the Mediator calls on a failed begin and at its own teardown, not after a commit or fail",
+    "granted_scopes is the root request's scope list; scopes a nested join adds through ClaimTable.try_extend are not in it, so commit reports no fact for them and activity_by_scope does not list the transaction under them"
    ],
    "owns_state": [
     "_request_id",
@@ -63,7 +64,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "74d9cc0fd1c4f9fc0a29f8fb52f915fca9a379615295910294f73e539faa76cc"
+   "semantics_authored_against": "79b646b500fd28695bee94feddc9deee5cbe734a329c2b74d6b7caaa6dd86b98"
   }
  },
  "edges_out": [

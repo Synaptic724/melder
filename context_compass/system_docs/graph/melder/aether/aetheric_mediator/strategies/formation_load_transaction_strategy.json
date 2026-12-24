@@ -15,7 +15,11 @@
    "phases": [
     "init",
     "runtime"
-   ]
+   ],
+   "responsibilities": [
+    "claims 'world' INTENT plus 'frame:<target_frame_name>' EXCLUSIVE, or 'world' EXCLUSIVE when no target frame name is given; CrystalLoaderSystem.restore_formation_record begins it"
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.aetheric_mediator.strategies.formation_load_transaction_strategy.FormationLoadTransactionStrategy": {
    "id": "melder.aether.aetheric_mediator.strategies.formation_load_transaction_strategy.FormationLoadTransactionStrategy",

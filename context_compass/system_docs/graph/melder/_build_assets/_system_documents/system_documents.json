@@ -37,7 +37,16 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f9abd49473d8a6598b2e02c6bcd1efeede461cfeac8296549561f19cef5a4ee9"
+   "span_sha256": "f9abd49473d8a6598b2e02c6bcd1efeede461cfeac8296549561f19cef5a4ee9",
+   "role": "One match of a search across the packaged system documents: document name, SearchHit and citation.",
+   "responsibilities": [
+    "NamedTuple with three fields: `document` (document name), `hit` (SearchHit) and `citation` (str, from the view's cite)",
+    "built only by the module function search_all, which sorts matches by hit count, then READ_ORDER"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "f9abd49473d8a6598b2e02c6bcd1efeede461cfeac8296549561f19cef5a4ee9"
   }
  },
  "edges_out": [],
@@ -53,5 +62,18 @@
   "SystemDocumentView": "melder.utilities.ai_native_support_tools.system_document_view.SystemDocumentView",
   "SystemGraphView": "melder.utilities.ai_native_support_tools.system_document_view.SystemGraphView"
  },
- "collapse_candidate": null
+ "collapse_candidate": null,
+ "edges_authored": [
+  {
+   "from": "melder._build_assets._system_documents.system_documents.DocumentHit",
+   "to": "melder.utilities.ai_native_support_tools.system_document_view.SearchHit",
+   "relation": "holds",
+   "cardinality": "one_to_one",
+   "phase": [
+    "runtime"
+   ],
+   "strength": "borrowed",
+   "why": "search_all puts the SearchHit a view's search returned into the `hit` field."
+  }
+ ]
 }

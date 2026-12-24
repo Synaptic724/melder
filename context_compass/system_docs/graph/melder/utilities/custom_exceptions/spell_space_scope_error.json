@@ -38,14 +38,16 @@
     "trivial": false
    },
    "span_sha256": "415fc9c6c24c2d69d047a00c2c8b0368b2c56be6445e5b9e9af233760496bc85",
-   "role": "Exception raised for missing spell-space scope.",
+   "role": "Exception for a SpellSpace used outside its lease or left out of stack order.",
    "responsibilities": [
-    "signals illegal spellspace-scoped execution without an active spell space"
+    "raised by SpellSpace when a space released to its pool is asked to meld or purge",
+    "raised by SpellSpaceThreadState.pop_expected when the space being exited is not the top of the thread's stack",
+    "a spell that needs a SpellSpace and is melded through a conduit is refused with a plain RuntimeError, not this class"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "ee31aee1f0264c6591371e457ce737cd0797442adc5dbc51b04c24cc460c84e2"
+   "semantics_authored_against": "415fc9c6c24c2d69d047a00c2c8b0368b2c56be6445e5b9e9af233760496bc85"
   }
  },
  "edges_out": [],

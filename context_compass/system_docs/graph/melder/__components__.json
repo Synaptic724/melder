@@ -10,17 +10,17 @@
    "kind": "module",
    "file": "src/melder/__components__.py",
    "lineno": 1,
-   "role": "Top-level packaged components hardcopy module.",
+   "role": "Publishes `melder.__components__`, the SystemDocumentView of the packaged components document.",
    "responsibilities": [
-    "publishes the top-level packaged components document object"
+    "binds `__components__` at import to `system_documents.get('__components__')`, a SystemDocumentView",
+    "melder/__init__.py imports the name and lists it in `__all__`"
    ],
-   "owns_state": [
-    "__components__"
-   ],
+   "owns_state": [],
    "phases": [
     "init",
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],
@@ -33,15 +33,15 @@
  "edges_authored": [
   {
    "from": "melder.__components__",
-   "to": "melder.system_document.StaticSystemDocument",
-   "relation": "creates",
-   "why": "The packaged components module instantiates one top-level StaticSystemDocument for components hardcopy access.",
+   "to": "melder.utilities.ai_native_support_tools.system_document_view.SystemDocumentView",
+   "relation": "borrows",
    "cardinality": "one_to_one",
    "phase": [
     "init",
     "runtime"
    ],
-   "strength": "hard"
+   "strength": "borrowed",
+   "why": "The module binds `__components__` to the SystemDocumentView that system_documents.get returns from its DOCUMENTS map; it builds no document object."
   }
  ]
 }
