@@ -35,6 +35,8 @@ said yet that it was meant.
 - **State:** Built. Known differences:
   - #390: an inherited constructor's names are looked up in the subclass. A class then can't be bound, or gets
     another object than it asked for.
+  - #408: a class annotation is matched by the class's name alone. Another class of that name can arrive, and
+    nothing raises.
   - #392: the check of a whole Book replaces every plan, also beside melds, and can freeze a spell.
   - It writes the finished plan into the creation context, which belongs to Meld.
 - **Made with:** Plain. No pattern is fixed.
@@ -42,6 +44,8 @@ said yet that it was meant.
 - **Why:** `decisions/INDEX.md`, D5, D8, D9, D13, D17, D18, D36 and D47. The facts stand on #398, in melder_0's
   answer A.
 - **Still open,** all for the owner, and as today until then:
+  - What counts as "that class"? *Proposed:* the class itself, or another version of the same index
+    (`constructor_parameters.md`, #408).
   - A class with both `__new__` and `__init__`: only `__new__` counts. Was that meant?
   - A shape that Melder doesn't read, such as `Sequence[Handler]` or two types in a union: nobody is told, and the
     meld fails with Python's own error. Should conjure say it?

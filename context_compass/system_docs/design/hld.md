@@ -352,6 +352,8 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     is. A sever also drops objects that borrow through another link.
 12. A managed spell that takes something through a `SpellContract` loses its pool after a pull or the end of a link,
     and can't be melded any more (#404).
+13. A class annotation is matched by the class's name alone. So an object of another class can arrive, and nothing
+    raises (#408). The README promises "only the spell of that class".
 
 ## 6. Delivery and operation
 

@@ -16,6 +16,7 @@ already.
 ## What Melder fills in
 
 - **A class:** the spell of that class that was bound without a spellframe and without a name (*published*, D8).
+  *Not kept today:* the name of the class decides alone, so another class of that name is taken for it (#408).
   - Nothing is bound: conjure goes through, and the meld raises UnresolvedInputError. It names the parameter and the
     ways out (*published*).
   - It's bound only under a frame or a name: conjure refuses, and says where (D8).
@@ -79,3 +80,46 @@ and stands in another module.
 6. `__new__(cls, size: int)`, with the annotations as text. The size is left to the caller. *Today* Melder looks for
    something that is called "int".
 7. The same base without text annotations. Everything is as it is today.
+
+## What counts as "that class" (#408)
+
+Not agreed. The owner has been asked on #408.
+
+*Proposed:* the address finds the index, and the index answers only for its own. So a class annotation takes the
+class that it names, or another version of the same index. A Protocol goes the same way.
+
+- **Why not the name alone:** two classes called `Pool` have nothing to do with each other. Today, one arrives in
+  place of the other, and nothing raises. Capital letters don't count either.
+- **Why not the class alone:** a new version is another class object, and often from another module. After a notch,
+  everybody who asks for the old class has to get the new version (D10, D14).
+- **An index remembers what it has served,** also after a version was cleaned up (D15). Otherwise its consumers
+  would lose their provider at that moment.
+- **When only a name is known,** because a type is imported only for the type checker, the name decides, as today.
+  The docs say so.
+- **What has no provider waits as an input** (D9). The error names the class that was asked for, with its module,
+  and says that another one of that name is bound.
+- **`meld(TheClass)`, `purge` and `has_live_creation` follow the same rule,** because the README says that an
+  annotation gives exactly what `meld(TheClass)` returns. A warm meld may not get slower for it (D18).
+
+**#390 comes first, or together with this one.** Today, an inherited constructor can name another class of the same
+name from the subclass's module, and the right object arrives all the same, because only the name counts.
+
+Cases, with what has to come out. `Work.Pool` and `Garden.Pool` are two classes, and `Store` asks for `pool:
+Work.Pool`:
+
+1. Only `Garden.Pool` is bound. The meld of `Store` raises UnresolvedInputError. *Today* it gets a `Garden.Pool`.
+2. `Garden.Pool` is bound plainly, and `Work.Pool` under a binding name. Conjure refuses `Store`, and names the
+   place (D8). *Today* it gets a `Garden.Pool`.
+3. `Work.Pool` is bound. A new version of it from another module is staged and notched. `Store` gets the new
+   version. As today.
+4. As in 3, and then the old version is cleaned up. `Store` still gets the new one. As today.
+5. `Store` asks for `list[Work.Pool]`. A `Garden.Pool` isn't in the list, and neither is a function called `Pool`.
+   *Today* both are.
+6. Two Protocols of one name. A consumer of one doesn't get what is bound under the other. *Today* it does, and
+   fails at the first call.
+7. `Work.Pool` is imported only for the type checker. The name decides. As today.
+8. A borrower has pulled the lender's `Garden.Pool`. Its `Store` doesn't get it. *Today* it does.
+9. Only `Garden.Pool` is bound. `meld(Work.Pool)` and `purge(Work.Pool)` find nothing. *Today* the first returns a
+   `Garden.Pool`, and the second closes it.
+10. A warm meld takes as long as in the version before.
+
