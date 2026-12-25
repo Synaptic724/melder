@@ -51,4 +51,6 @@ ticket. Whether it works like that today, or isn't built yet.>
 
 **Still to work out,** by the team:
 
-- <Each question that the owner has left open, with its ticket. The sign-off doesn't cover these.>
+- <Each question that the owner has left open, with its ticket. The sign-off doesn't cover these. None of them moves
+  into the design entry before it's settled. Until then, it stands at the end of the design document, under "Open
+  questions".>

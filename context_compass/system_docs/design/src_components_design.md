@@ -7,7 +7,9 @@ Each entry says in its first line whether the owner has signed it off. A yes to 
 names are those of the context docs, so Ownership Transfer, a part of ConduitWard, and ConduitCluster Auto-Sharing,
 a part of AethericFrame, stand at the end.
 
-All questions that are still open stand at the end of this document, sorted by part.
+**What is settled stands in the entries. What still has to be worked out doesn't move in there.** It stands at the
+end of this document, under "Open questions", sorted by part. That place stays, also for a single thing that the
+owner still has up in the air (the owner, 2026-12-25).
 
 A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *Proposed* is the architect's.
 *Recovered* means that the code does it today, and nobody has said yet that it was meant.

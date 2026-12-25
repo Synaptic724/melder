@@ -3,18 +3,19 @@
 
 # Canvases
 
-One sheet for each part of the runtime, as it is today. Whoever designs or changes a part reads its sheet first, to its
-end. Nobody reads them at the start, and nobody reads all of them. The form is `canvas_template.md`. All parts stand on
-the epic #430.
+One sheet for each part of the runtime, as it is today. Whoever designs or changes a part reads its sheet first, and
+to its end. Nobody reads them at the start, and nobody reads all of them. The form is `canvas_template.md`. All
+parts stand on the epic #430.
 
 What the owner decides while reading moves on into the design entry of the part, in
-`../design/src_components_design.md`.
+`../design/src_components_design.md`. What still has to be worked out doesn't. It stands at the end of that document
+until it's settled.
 
-| Part | Canvas | Story | Signed off by the owner |
-| --- | --- | --- | --- |
-| Binding Pipeline | [binding_pipeline.md](binding_pipeline.md) | #441 | Not yet. Read on 2026-12-25, and what was decided stands in the design entry |
-| Spellbook | [spellbook.md](spellbook.md) | #440 | Not yet |
-| Meld | [meld.md](meld.md) | #439 | Not yet |
-| Creations | [creations.md](creations.md) | #438 | Not yet |
-| Conduit, with the clusters | [conduit.md](conduit.md) | #436 | Not yet |
-| ConduitWard, with the transfer of a spell | [conduit_ward.md](conduit_ward.md) | #437 | Not yet |
+| Part | Canvas | Story | Read by the owner | Still to work out | Signed off |
+| --- | --- | --- | --- | --- | --- |
+| Binding Pipeline | [binding_pipeline.md](binding_pipeline.md) | #441 | 2026-12-25 | 6 questions | Not yet |
+| Spellbook | [spellbook.md](spellbook.md) | #440 | Not yet | | Not yet |
+| Meld | [meld.md](meld.md) | #439 | Not yet | | Not yet |
+| Creations | [creations.md](creations.md) | #438 | Not yet | | Not yet |
+| Conduit, with the clusters | [conduit.md](conduit.md) | #436 | Not yet | | Not yet |
+| ConduitWard, with the transfer of a spell | [conduit_ward.md](conduit_ward.md) | #437 | Not yet | | Not yet |
