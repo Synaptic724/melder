@@ -22,7 +22,7 @@ that it was meant. The names of the parts are those of the context docs.
 - **Spellbook** owns the spells of one Book, active, parked and borrowed, and its open bind windows. No entry yet.
   The first one is needed for #402.
 - **Binding Pipeline** owns the identity of a spell, how it's bound, and the index, which says which version is
-  active. Spellbook changes that at a notch. Its entry has what #409, #410 and #411 need.
+  active. Spellbook changes that at a notch. Its entry is written out, after its canvas.
 - **SpellCompiler** owns what each step of its work found out about a spell, and the result of the check. It has a
   draft of its entry.
 - **Conduit** owns its child scopes, their pools, its spell spaces and its hooks. Its entry is written out, after

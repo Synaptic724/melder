@@ -1,0 +1,151 @@
+<!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
+     value. -->
+
+# Canvas: Binding Pipeline
+
+The five modules and six classes of story #441, as they are today, at source 0.2.8346. A canvas says what an object
+does, why it was built like that, who relies on it, and what looks odd. It changes nothing, and it promises nothing.
+What the part has to do stands in its design entry, "Binding Pipeline", in `../design/src_components_design.md`. The
+class `Spell` belongs to the story of the Spellbook (#440).
+
+- **Read by** melder_architect on 2026-12-25, at commit b9c3d7386: every module to its end, the places in Spellbook
+  that call them, the names of their tests, and the closed tickets for the reasons. The architect ran nothing. Where
+  a line comes from a run, it says so.
+- **A reason** is a decision of the owner with its day, or the fault that something prevents. A D-number stands in
+  `../design/decisions/INDEX.md`. An epic, a story or a task without a number is a file in
+  `context_compass/tickets/`.
+- **What looks odd** has a number that never changes, so that a ticket can name it.
+- **The words:** the *id* of a spell says what was bound. The *binding* says how: under which address, with which
+  lifetime, and with which settings.
+- **The context docs** have the rest: "Binding Pipeline (Bind, Spell, SpellIndex)" and "SpellIndex Mutation Surface"
+  in `../src_components.md`.
+
+## In one look
+
+| Object | In one sentence | What looks odd |
+| --- | --- | --- |
+| `Bind` | Checks what somebody wants to register, and makes a spell out of it | 1 to 4 |
+| `SpellCodeDigest` | Works out the id: the code of what is bound, and the data of an object | 5 to 10 |
+| `BindingManifest` | Keeps how a spell was bound, with a hash of its own | 11 |
+| `SpellIndex` | Holds the versions of a spell, and says which one is active | 12 |
+| `Scan` | Binds what a module has marked | 13 |
+| `ScanBindMetadata` | The mark itself: what the decorator `scan_bind` was given | nothing |
+
+**New finds:** 3, 4, 7, 8 and 9. **With a ticket:** 2 (#214), 5 and 10 (#409), 6 (#411), and 11 (#241). **Known
+before, without a ticket:** 1, 12 and 13.
+
+## The objects
+
+### `Bind`
+
+- **What it does:** Takes a class, a function or an object, and makes a spell of it. It refuses what can't be one,
+  reads its constructor, works out its id, checks it against a Protocol, picks its disposal methods, and runs the
+  hooks. It publishes nothing. That is done by Spellbook.
+- **Why it's like that:**
+  - *What can't work is refused at the bind,* next to the mistake: a module, a Protocol as a provider, an object
+    with another lifetime than `unique`, a lambda without a name.
+  - *A spellframe is a word or a Protocol, and never a class* (D8).
+  - *Melder's own classes can't be bound,* each by its exact name. A user's class that is built on one of them can.
+  - *Something can be registered without being resolvable,* such as a Protocol (2026-09-19, epic
+    `discoverable_non_resolvable_registrations`).
+  - *There are three hooks:* before, with the new spell, and after. An error in one of the first two stops the bind.
+    They run without a lock, because a hook may bind something itself (the owner, 2026-09-21 and 2026-09-22, epic
+    `bind_lifecycle_hooks_and_reference_strategies`).
+  - *The settings of a managed spell belong to the binding,* and not to the id (the owner, 2026-10-17).
+- **Who relies on it:** Spellbook, for every bind, and through it everybody who registers something. What it
+  refuses, and why, is what people read first when they make a mistake.
+- **What looks odd:**
+  1. **A misspelled argument isn't refused.** `bind` takes every name that it doesn't know as metadata for the
+     spell. So `disposal_method_name=["close"]` goes through, and `close` never runs. That own names become metadata
+     is the owner's decision of 2026-07-19, and the README says it. That a typing error disappears that way was
+     noted on the same day (epic `object_contract_enrichment_program`). No answer about it was found.
+  2. **Names of disposal methods are dropped for an object that exists already.** Nothing says so (#214). *Run by
+     melder_0 on 2026-12-24 (#409).*
+  3. **A Protocol that is built on another one is only checked in part.** `bind` looks at the members that the
+     Protocol itself declares, and not at those that it inherits. Data without a value isn't looked at either. So a
+     class can be bound under a contract that it doesn't keep, and it fails at the first call. What speaks for
+     leaving it: the README says that only the Protocol's own members count. *From reading.*
+  4. **One way in can't be reached.** Without a spell, `Bind.bind` gives back a decorator. The public `bind` refuses
+     a missing spell before that. *From reading.*
+
+### `SpellCodeDigest`
+
+- **What it does:** Reads the code of a class or a function, and makes its id from it. For an object that exists
+  already, it reads the code of its class and its data. Comments, docstrings and line numbers don't count. The name
+  of a local variable does.
+- **Why it's like that:**
+  - *The id says what is bound, and never how* (the owner, 2026-10-18, D6). Before, a changed method kept its id,
+    and one class under two names was two spells.
+  - *An installed package counts with its version,* and isn't read (the owner, 2026-10-18). Reading a large one took
+    up to 3 milliseconds, and an upgrade would have changed the ids of the user's own classes.
+  - *Two processes get the same id for the same thing.* So a recorded world can be compared with a running one. The
+    version of Python counts, too, because the compiled code differs.
+  - *It runs none of the user's code,* except the text that an object gives of itself.
+- **Who relies on it:** `Bind`. Then everything that uses an id: the registry of ids, the records, the cache of
+  plans, and `check_if_bound` and `ensure_bound`.
+- **What looks odd:**
+  5. **Shared data takes a time that doubles with each step** (#409). *Run by melder_0 on 2026-12-24.* All binds of
+     that Spellbook wait meanwhile.
+  6. **Data that is nested very deep doesn't count** (#411). *Run by melder_0 on 2026-12-24.*
+  7. **Two library objects that look alike are the same spell.** For an object of Python's own library, or of an
+     installed package, only its class counts and the text that it gives of itself, without its address. Many say
+     nothing about themselves. So two `queue.Queue` objects have one id, and the second one is refused as registered
+     already, also under another name. The same goes for two clients of one package with different settings. For
+     installed packages, the owner accepted the rule on 2026-10-18, and heard that it doesn't see settings inside
+     such objects. That a second one can't be bound at all isn't on record. *From reading, not run.*
+  8. **For some packages, the version of another one counts.** Several packages can share the first part of their
+     name, such as `google`. Then the version is taken from the one that comes first in the alphabet. So an upgrade
+     of the package that is really used doesn't change the id, and one of the other does. *From reading, not run.*
+  9. **The order in which an object got its attributes counts.** So two objects with the same data can have two ids.
+     For the members of a class, the order doesn't count. *From reading.*
+  10. **An object whose data has changed isn't known any more** (#409, D6). `check_if_bound` says no, `ensure_bound`
+      raises, and under another name it becomes a second spell. *Run by melder_0 on 2026-12-24.* The question to the
+      owner stands there.
+
+### `BindingManifest`
+
+- **What it does:** Keeps how a spell was bound: its address, lifetime, disposal methods and settings. It has a hash
+  of its own. It never changes.
+- **Why it's like that:** Since the id only says what is bound, how it was bound needs a place of its own (the
+  owner, 2026-10-18). The cache of plans goes by both. Permissions and hooks aren't in it, because no plan reads
+  them.
+- **Who relies on it:** SpellCompiler, for its cache. The Crystallizer records it, and says so when a rebuilt spell
+  has another one. People read it as `spell.binding_manifest`.
+- **What looks odd:**
+  11. **Half of what it's for isn't built.** When a class is cleaned up and bound again another way, its hash is
+      different. Nobody is told to check again because of that (#241, parked).
+
+### `SpellIndex`
+
+- **What it does:** Is the lasting place of a spell. It holds the ids of all its versions, and says which one is
+  active. Its own id never changes.
+- **Why it's like that:**
+  - *Everything can hold on to the index, while the version behind it changes.* That is what makes a notch possible.
+    It knows nothing about addresses, and tells nobody. Spellbook does that.
+  - *Every version is bound like the first one* (the owner, 2026-10-25, D10). So a notch never moves the address,
+    and a renamed class is a new spell.
+  - *An index isn't a lineage.* It sorts versions, like an index in a database. A lineage is a root with its
+    children (the owner, 2026-10-18).
+- **Who relies on it:** Spellbook, ConduitWard, DevOps, MutationResearch and the Crystallizer hold it as a key.
+  People get it from a spell, and give it to `notch_spell`, `bind_inactive` and an index link.
+- **What looks odd:**
+  12. **Three public methods change the index, and nothing else:** `update`, `add_member` and `remove_member`.
+      Whoever calls one directly leaves the Spellbook with another truth. *Said by melder_0 on 2026-12-24 (#398).*
+      And four places write an address without asking whether it's the one of the index. Nobody has tried yet what
+      that can do (#211, GAP-6).
+
+### `Scan` and `ScanBindMetadata`
+
+- **What they do:** The decorator `scan_bind` leaves a mark on a class or a function, with everything that a bind
+  needs. `scan` then goes through one module, and binds what is marked there.
+- **Why they're like that:**
+  - *The mark registers nothing.* So importing a module changes nothing, and the program decides when it binds
+    (README).
+  - *One module, and nothing below it.* Otherwise, moving a file would change what is registered.
+  - *Only what the module itself defines.* A marked class that is imported from elsewhere is refused, and an
+    unmarked subclass of a marked one isn't bound.
+  - *All checks are those of a bind,* so both ways have the same rules.
+- **Who relies on them:** People who register whole modules, through `Spellbook.scan` and `Conduit.scan`.
+- **What looks odd:**
+  13. **A scan that fails halfway leaves what it has bound.** Its text says so. It's the same for any window with
+      several binds, and nobody has decided it ("After an error" in `hld.md`).

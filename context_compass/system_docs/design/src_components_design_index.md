@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T08:13:28Z |
-| line_count | 461 |
+| generated_at | 2026-12-25T08:16:52Z |
+| line_count | 487 |
 | line_ending | lf |
-| content_sha256 | `42ca9e27b7bb3a6c46da579e17beb56580dd34d9ead67c39a3a34c9d9f99effc` |
+| content_sha256 | `d870fdcdee1b7b4574aef981fec043ba5229f91c64948a8e900056a4c75f2b44` |
 | sections | 10 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,13 +27,13 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 13-374 | 2 | C3 Components Catalog |
+| 13-400 | 2 | C3 Components Catalog |
 | 15-58 | 3 | C3 Components Catalog > Component: SpellCompiler |
-| 59-95 | 3 | C3 Components Catalog > Component: Binding Pipeline |
-| 96-156 | 3 | C3 Components Catalog > Component: Conduit |
-| 157-253 | 3 | C3 Components Catalog > Component: ConduitWard |
-| 254-326 | 3 | C3 Components Catalog > Component: Creations |
-| 327-374 | 3 | C3 Components Catalog > Component: Nexus |
-| 375-461 | 2 | C2 Subcomponents Catalog |
-| 377-427 | 3 | C2 Subcomponents Catalog > Subcomponent: Ownership Transfer |
-| 428-461 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitCluster Auto-Sharing |
+| 59-121 | 3 | C3 Components Catalog > Component: Binding Pipeline |
+| 122-182 | 3 | C3 Components Catalog > Component: Conduit |
+| 183-279 | 3 | C3 Components Catalog > Component: ConduitWard |
+| 280-352 | 3 | C3 Components Catalog > Component: Creations |
+| 353-400 | 3 | C3 Components Catalog > Component: Nexus |
+| 401-487 | 2 | C2 Subcomponents Catalog |
+| 403-453 | 3 | C2 Subcomponents Catalog > Subcomponent: Ownership Transfer |
+| 454-487 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitCluster Auto-Sharing |

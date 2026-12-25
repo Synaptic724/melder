@@ -58,37 +58,63 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 
 ### Component: Binding Pipeline
 
-Only what #409, #410 and #411 rest on is worked out here. The rest of this entry comes with its next piece.
-
-- **Signed off:** Not yet. This is a draft.
+- **Signed off:** Not yet. This is a draft. Its canvas is `../canvases/binding_pipeline.md`, and the numbers below
+  that begin with "canvas" are from there.
 - **Job:** Makes a spell out of a class, a function or an object that exists already. It decides the spell's
-  identity and address, and holds which version of an index is active.
+  identity and address, keeps how it was bound, and holds which version of an index is active. It publishes nothing:
+  that is Spellbook's.
 - **Promises:**
   - A spell's id is the code of what is bound. For an object that exists already, it's the code of its class and its
-    data at the moment of the bind (D6, *published*).
+    data at the moment of the bind (D6, *published*). How something is bound isn't part of it (D6).
   - The same code and the same data give the same id, whoever asks, from however deep in the program, and in every
-    process. Different data gives a different id. *Not kept today:* #411.
+    process with the same version of Python. Different data gives a different id. *Not kept today:* #411, and for
+    objects of Python's library and of installed packages, whose data isn't read (canvas 7).
+  - A package that is installed counts with its version (D6). *Not kept today* for packages that share the first
+    part of their name (canvas 8).
   - The same object registers once (D6).
   - Working an id out takes time by the number of things that hang on the object, and not by the number of ways to
     reach them (*proposed*). *Not kept today:* #409.
+  - What can't become a spell is refused at the bind, and nothing of it is left: a module, a Protocol as a provider,
+    a class as a spellframe, an object or a function with another lifetime than `unique`, a lambda without a name, a
+    class of Melder's own (*published*).
+  - What is bound under a Protocol has the public members that the Protocol itself declares (*published*).
+  - An argument that `bind` doesn't know becomes metadata of the spell (*published*, the owner, 2026-07-19).
+  - Hooks run before a bind, with the new spell, and after it. An error in one of the first two stops the bind.
+    After an error in the last, the spell stays bound (*published*).
+  - A scan binds what a module itself has marked, each thing once, and nothing that it has only imported
+    (*published*).
 - **What people see:** A second bind of the same thing is refused, and the error names what is bound already. Names
-  of disposal methods that are given for an object that exists already are dropped, and nothing says so.
+  of disposal methods that are given for an object that exists already are dropped, and nothing says so (canvas 2).
 - **Always holds:**
-  - Every version of an index is bound the way its first one was (D10).
+  - Every version of an index is bound the way its first one was (D10). A renamed class, or another address, is a
+    new spell (D10).
+  - The id of an index never changes, whatever version is active (*recovered*).
+  - Only Spellbook changes what an index holds and which version is active, because the addresses have to change
+    with it (*proposed*). *Not kept today:* three public methods of the index change it alone (canvas 12).
   - Only a parked version can be moved to another index (*recovered*). No meld builds a parked version, so a move
     needs no pause (*proposed*, #410). On 2026-07-12, a pause was planned for moves and transfers, too, so that they
     work like a notch. It was never switched on.
-- **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses SpellCompiler, which reads
-  what a constructor asks for.
+- **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses Spellbook, SpellCompiler,
+  which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #409 and #411.
+- **State:** Built. Known differences: #409 and #411. Without a ticket yet: canvas 7, 8, 9 and 12. Not built yet: a
+  check after somebody has bound a class again in another way (#241, parked).
 - **Made with:** Plain.
 - **Details:** None.
-- **Why:** `decisions/INDEX.md`, D6, D7 and D10. The runs stand on #409 and #410.
-- **Still open,** for the owner (#409): the data of a living object changes after its bind. Today, Melder then
-  doesn't know the object any more. `check_if_bound` says no, `ensure_bound` raises, and under another name the same
-  object becomes a second spell. *Proposed:* whoever asks with an object is asked first whether this very object is
-  bound, and only then by its data. Its id stays the one from its bind.
+- **Why:** `decisions/INDEX.md`, D6, D7, D8 and D10. The runs stand on #409 and #410.
+- **Still open,** all for the owner. Until then, it stays as it is today:
+  - Canvas 10 (#409): the data of a living object changes after its bind. Today, Melder then doesn't know the object
+    any more. `check_if_bound` says no, `ensure_bound` raises, and under another name the same object becomes a
+    second spell. *Proposed:* whoever asks with an object is asked first whether this very object is bound, and only
+    then by its data. Its id stays the one from its bind.
+  - Canvas 7: two different library objects that look alike, such as two queues. Today, only one of them can be
+    bound. *Proposed:* together with the bind that says so when something is registered twice (#239): the second one
+    gets a word of its own, and the error of today names that way.
+  - Canvas 1: a misspelled argument of `bind` disappears as metadata. *Proposed:* metadata gets an argument of its
+    own, and an unknown name raises. It's a breaking change, so it goes with question 3 on #398, from when on people
+    can count on what is public.
+  - Canvas 3: does a Protocol's contract include what it inherits? *Proposed:* yes, because whoever asks for the
+    Protocol calls that, too.
 - **Parked by the owner** on 2026-09-19 (#214): whether disposal methods count that are named at the bind of an
   object that exists already. That had been accepted once, before the whole subject was put aside. Nothing of it is
   built.

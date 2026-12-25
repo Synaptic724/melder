@@ -38,6 +38,51 @@ For **"the same object registers once"** (D6), *open* for an object whose data h
    bind under another name, and one in another Book of the same world, is refused, and the error names the spell.
    *Today* the first says no, the second raises, and the other two make a second spell.
 
+What stands as *today* in 7, 8, 10 and 11 is from reading the code (#441). Nobody has run it yet.
+
+For **"different data gives a different id"** (D6), and **"a package counts with its version"**:
+
+7. Bind two different `queue.Queue` objects under two names. Both can be bound, and each name gives its own queue.
+   *Today*, the second bind is refused, because the object is said to be registered already. *Open,* until the owner
+   has answered.
+8. A class comes from an installed package that shares the first part of its name with others. An upgrade of its own
+   package changes the id, and an upgrade of one of the others doesn't. *Today*, it can be the other way around.
+9. Bind a class in two processes, and compare the ids. They're the same. Change a comment, and they stay the same.
+   Change a method, and the id is another one. As today.
+
+For **"an argument that `bind` doesn't know becomes metadata"** (*published*), *open*:
+
+10. `bind(spell=Pool, existence="unique", disposal_method_name=["close"])`. It's refused, and the error names the
+    argument. *Today*, it's bound, and `close` never runs.
+
+For **"what is bound under a Protocol has its members"** (*published*), *open* for what the Protocol inherits:
+
+11. `Store` is built on `Closable`, which declares `close`. A class without `close` is bound under `Store`. It's
+    refused, and the error names `close`. *Today*, it's bound.
+
+For **"what can't become a spell is refused, and nothing of it is left"** (*published*):
+
+12. A module, a Protocol, a class as the spellframe, an object with `many`, a lambda without a name, and a class of
+    Melder's own. Each is refused with an error of its own. After that, the same address and the same class can be
+    bound the right way. As today.
+
+For **the hooks** (*published*):
+
+13. A hook before the bind raises, and then one that gets the new spell. Both times, nothing is bound, and the same
+    bind works without the hook. A hook after the bind raises. The spell is bound. As today.
+
+For **"a scan binds what a module itself has marked"** (*published*):
+
+14. A module has a marked class under two names, an unmarked subclass of it, and an object of it. One spell is
+    bound. Then it also has a marked class that is imported from elsewhere. The scan is refused, and names it. As
+    today.
+
+For **"every version of an index is bound the way its first one was"** (D10):
+
+15. Stage a version with another binding name, then one with another spellframe, and then a renamed class. All three
+    are refused, and nothing has changed. Stage an edited class with the binding of the first. It works, and a notch
+    to it doesn't move the address. As today.
+
 ### Component: Conduit
 
 What stands as *today* in 2, 5 to 10, 13 and 15 to 17 is from reading the code (#436). Nobody has run it yet.
