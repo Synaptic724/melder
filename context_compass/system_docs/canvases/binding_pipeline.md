@@ -91,20 +91,27 @@ class `Spell` belongs to the story of the Spellbook (#440).
 - **Who relies on it:** `Bind`. Then everything that uses an id: the registry of ids, the records, the cache of
   plans, and `check_if_bound` and `ensure_bound`.
 - **What looks odd:**
-  5. **Shared data takes a time that doubles with each step** (#409). *Run by melder_0 on 2026-12-24.* All binds of
-     that Spellbook wait meanwhile.
-  6. **Data that is nested very deep doesn't count** (#411). *Run by melder_0 on 2026-12-24.*
-  7. **Two library objects that look alike are the same spell.** For an object of Python's own library, or of an
-     installed package, only its class counts and the text that it gives of itself, without its address. Many say
-     nothing about themselves. So two `queue.Queue` objects have one id, and the second one is refused as registered
-     already, also under another name. The same goes for two clients of one package with different settings. For
-     installed packages, the owner accepted the rule on 2026-10-18, and heard that it doesn't see settings inside
-     such objects. That a second one can't be bound at all isn't on record. *From reading, not run.*
-  8. **For some packages, the version of another one counts.** Several packages can share the first part of their
-     name, such as `google`. Then the version is taken from the one that comes first in the alphabet. So an upgrade
-     of the package that is really used doesn't change the id, and one of the other does. *From reading, not run.*
-  9. **The order in which an object got its attributes counts.** So two objects with the same data can have two ids.
-     For the members of a class, the order doesn't count. *From reading.*
+  5. **Binding an object whose parts are shared can take very long** (#409). When several parts point to the same
+     thing, that thing is read again for each way that leads to it. So the time doubles with each step, and all
+     other binds of that Spellbook wait. *Run by melder_0 on 2026-12-24.*
+  6. **Data that is nested very deep doesn't count** (#411). Then only the class and the text of the object are
+     left. So two objects that differ deep inside are taken for one. *Run by melder_0 on 2026-12-24.*
+  7. **Two different library objects can be taken for the same one.** An example: somebody binds two `queue.Queue`
+     objects, one as "jobs" and one as "mail". The second one is refused, because it's said to be registered
+     already. For the program's own classes, the id reads the code and the data. For an object of Python's library,
+     or of an installed package, it doesn't look inside. It takes the class, the version of the package, and the
+     text that the object gives of itself, without its address. A queue only says `<queue.Queue object>`, and so
+     does every other queue. For installed packages, the owner accepted the rule on 2026-10-18. The text was taken
+     in on that day so that two clients with different settings aren't one spell. When the text says nothing, that
+     doesn't help. A test calls it a known limit. What should happen with the second one isn't on record. *From
+     reading, not run.*
+  8. **For some packages, the version of another one counts.** An installed package is known by its version. But
+     several packages can share the first part of their name, such as `google`. Then the version is taken from the
+     one that comes first in the alphabet. So an upgrade of the package that is really used doesn't change the id,
+     and one of the other does. *From reading, not run.*
+  9. **The order in which an object got its attributes counts.** When one gets `x` and then `y`, and the other one
+     `y` and then `x`, they have two ids for the same data. For the members of a class, the order doesn't count.
+     *From reading.*
   10. **An object whose data has changed isn't known any more** (#409, D6). `check_if_bound` says no, `ensure_bound`
       raises, and under another name it becomes a second spell. *Run by melder_0 on 2026-12-24.* The question to the
       owner stands there.
