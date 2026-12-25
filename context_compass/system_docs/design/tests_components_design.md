@@ -288,6 +288,87 @@ For **"two root conduits of the same dynamic world can link"** (*published*):
 29. Link two conduits, and link them again. The second call changes nothing. Then link one to itself, to a child
     conduit, and to a conduit of another world. All three are refused, and nothing has changed. As today.
 
+### Component: Meld
+
+What stands as *today* in 1, 2, 5, 9, 10, 15 and 17 is from reading the code (#439). Nobody has run it yet. **Case 1
+comes first,** because there a borrower breaks a spell of its lender.
+
+For **"the result of a check doesn't depend on who melds first"** (*proposed*). A lender has `Report`, a `many` that
+takes a `Store`, and a second version of `Store` is staged. A borrower has pulled `Report`, and nothing else:
+
+1. Both meld `Report`. The lender notches `Store`. Then the borrower melds `Report`, and after it the lender. Both
+   reports have the new store. *Today*, the borrower's meld says that nothing provides a `Store`, and then the
+   lender's says so, too. When the lender melds first, both work.
+2. `Report` takes a `list[Plugin]` instead. The borrower has a plugin of its own, and the lender binds one more. The
+   borrower melds first. Both reports have exactly the plugins of the lender. *Today*, it's looked up at the
+   borrower.
+
+For **"a name, a class, an address and an index give the active version, and an id gives one version"**
+(*published*):
+
+3. Notch an index, and meld by name, by class, by address and by the id of the index. All four give the new version.
+   A meld by the old id is refused, and the error names the index. As today.
+4. Bind `Garden.Pool` only, and call `meld(Work.Pool)`. It's refused, and the error says that another class of that
+   name is bound. *Today*, a `Garden.Pool` comes out (run on 2026-12-24, #408).
+5. Two threads: one links a third conduit and severs it, again and again, and the other melds borrowed spells by
+   name for the first time. Every meld gives its object. *Today*, one can end with an internal error.
+
+For **"one of them builds it, and all of them get that one"** (*recovered*):
+
+6. 16 threads meld the same `unique` for the first time. The constructor has run once, and all of them have that
+   object. The same with a spell that they build inside another one. As today.
+
+For **"`override` gives the constructor other arguments"** (*published*):
+
+7. Meld a `unique` with an `override`, and then without one. It's the same object, with the arguments of the first
+   meld. With an `override` again, it's refused, and the object is unchanged. As today.
+8. A parameter has no provider, and the constructor needs something else as well. The meld is refused, names the
+   parameter, and has built nothing. With the value in `override`, it works. As today.
+9. Store arguments on a `unique` with `apply_mutation_override`, and meld it twice. *Today*, the second meld is
+   refused. *Open,* until the owner has answered.
+
+For **"a meld waits for the spell that it needs, and for no change elsewhere"** (D17), and **"no meld waits without
+an end"** (D1):
+
+10. One spell gets a new plan, and that is held up. A meld of another spell in the same Book goes through at once. A
+    meld of the first one waits, and goes on afterward. *Today*, when the new plan comes from a transfer, the meld
+    is refused as if the spell were broken.
+11. A thread is building the context of `Show`, and another one runs `validate_resolution()`. The meld gives a
+    `Show` or raises, and every later meld of `Show` works. *Today*, each later one waits for good (run on
+    2026-12-22, #392).
+12. A thread is in the middle of a bind, and another one melds that spell. It's refused at once, and works after the
+    bind. The thread that binds can meld it meanwhile. As today.
+13. A class whose constructor melds the class itself, while a check of it is owed. It raises at once, and says what
+    is wrong. *Today*, it waits for 30 seconds (noted on 2026-09-26, #295).
+
+For **"nothing gets added between a meld and an object whose plan is ready"** (D18):
+
+14. Time a warm meld by name, by class and by id, in both kinds of world and in a spell space, before and after a
+    change near this path, in turns on the same computer. None is slower. A loss goes to the owner as a number.
+
+For **the hooks** (*recovered*):
+
+15. A `unique` has an `activation` hook that raises the first time. Meld it twice. The first meld raises. *Today*,
+    the second one gives out the object, and the hook hasn't run again. *Open,* until the owner has answered.
+16. A `unique` with an `activation` hook is first built for another spell, and then melded itself. *Today*, the hook
+    has never run (run on 2026-09-21). *Open,* until the owner has answered.
+
+For **"looking builds nothing"** (*published*):
+
+17. `has_live_creation` says no before the first meld, and yes afterward, and no constructor has run for it.
+    `meld_existing_spell` raises before, and gives the same object afterward. A `many` is refused there. As today.
+    With `spell="Report"`, all three find the spell of that name. *Today*, they don't. *Open.*
+
+For **"`purge` ends what the caller's own scope may end"** (*published*):
+
+18. A child conduit purges a spell that belongs to the whole lineage. It's refused, and the error names who can. The
+    root purges it. `close` has run once, and the next meld builds a new one. As today.
+
+For **"a conduit refuses a spell that is made for a spell space"** (*published*):
+
+19. Meld it through a conduit, once while nothing is built on it, and once after something is. Both times, the error
+    says that it takes a spell space. *Today*, the second one is an internal error (run on 2026-12-24, #413).
+
 ### Component: Creations
 
 For **"when a scope ends, every object in its stores gets its disposal methods"** (D11). A world with a lender, a

@@ -30,7 +30,8 @@ that it was meant. The names of the parts are those of the context docs.
 - **ConduitWard** owns the contracts, the rules for links, and who is whose parent. Its policy is set by Conduit and
   Spellbook. Its entry is written out, after its canvas, and so is the one for Ownership Transfer, which is a part
   of it.
-- **Meld** owns the creation context of a spell, and its own lookup caches. No entry yet.
+- **Meld** owns the creation context of a spell, and its own lookup caches. Its entry is written out, after its
+  canvas.
 - **Creations** owns the live objects, their order, and the managed pools. Its entry is written out, after its
   canvas.
 - **DevOps Control Plane** owns the verdicts, the incidents and the change records. The marks that make a meld check

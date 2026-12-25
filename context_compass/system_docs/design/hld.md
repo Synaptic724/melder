@@ -408,6 +408,11 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     And deleting the cluster leaves what was lent along with its spells (canvas of Conduit, 13 to 15).
 27. Two different objects of Python's library or of an installed package that look alike count as the same spell. So
     the second one can't be bound, also under another name (canvas of the Binding Pipeline, 7).
+28. After a change at the lender, a borrowed spell can lose what it builds on, for the lender, too. It happens when
+    the borrower melds it first (canvas of Meld, 1).
+29. Beside other threads, a few calls can fail with an internal error: a bind or a meld while other spells are
+    cleaned up (#391), `cleanup_spell` while a linked root ends (#415), and, by reading, a meld by name while a link
+    comes or goes (canvas of Meld, 5).
 
 ## 6. Delivery and operation
 
@@ -451,7 +456,7 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 2. Every object of the runtime gets a canvas first: a short sheet about it as it is today, and why (#430). Its
    design document comes after that, and is agreed with the owner. Only then does the object change. That is the
    owner's rule of 2026-12-24. What stands in the design docs so far is a draft for these talks. The canvases of
-   Creations, ConduitWard, Conduit and the Binding Pipeline are there, and their entries are written out.
+   Creations, ConduitWard, Conduit, the Binding Pipeline and Meld are there, and their entries are written out.
 
 **Revision history:**
 
@@ -470,4 +475,4 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 - 2026-12-24, draft 8, melder_architect: Creations, after its canvas (#438). The architect reads the code now.
   Corrected: what the owner had decided on 2026-10-14 about the end of a lender (D48).
 - 2026-12-25, draft 9, melder_architect: ConduitWard and Ownership Transfer, after their canvas (#437), Conduit with
-  the clusters (#436), and the Binding Pipeline (#441). New in "What doesn't match yet": 22 to 27.
+  the clusters (#436), the Binding Pipeline (#441), and Meld (#439). New in "What doesn't match yet": 22 to 29.

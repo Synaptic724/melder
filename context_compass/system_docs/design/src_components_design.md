@@ -277,6 +277,79 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 | What the spell depends on | Comes along when the caller asks for it, from whoever owns it | Doesn't come along |
 | Taking it back | Each version alone, or together with the spell that needed it | Only the whole index |
 
+### Component: Meld
+
+- **Signed off:** Not yet. This is a draft. Its canvas is `../canvases/meld.md`, and the numbers below that begin
+  with "canvas" are from there.
+- **Job:** Is the only way from a spell to a live object. It finds the spell that somebody asks for, decides whether
+  it may run, runs a check that is owed, and builds the object or finds it. What a spell needs, and the code that
+  builds it, come from SpellCompiler. Where an object is kept is up to Creations.
+- **Promises:**
+  - Somebody asks by name, by class, by address, or by the id of an index, and gets the version that is active now.
+    An id is exactly one version, and only the active one gets built (*published*). What isn't registered isn't
+    found (D9).
+  - A class gets that class, or another version of it (D53). *Not built yet* (canvas 2, #408).
+  - The object has the lifetime of its spell: the same one again, or a new one (*published*). When several threads
+    ask for the first time at the same moment, one of them builds it, and all of them get that one (*recovered*).
+  - `override` gives the constructor other arguments, for this one object or for something inside it (*published*).
+    They stay with what they built. When the object is there already, the meld is refused, because it can't be built
+    again (*recovered*).
+  - A check that is owed runs before anything is built (*published*). Its result doesn't depend on who melds first
+    (*proposed*). *Not kept today* for a borrowed spell (canvas 1).
+  - What a constructor needs and nobody provides is said before anything is built (*published*).
+  - Looking builds nothing: `has_live_creation` and `describe_live_creation_status` only say what is there
+    (*published*). `meld_existing_spell` gives out what is there, or raises (the owner, 2026-04-12).
+  - `purge` ends what the caller's own scope may end, and nothing else. The binding stays, and the next meld builds
+    again (*published*, the owner, 2026-09-20).
+  - Hooks run around the meld that somebody asked for: some before, some after, and one for each new object. When
+    one of them fails, the meld fails (*recovered*).
+- **What people see:**
+
+| Case | What comes out |
+| --- | --- |
+| Nothing is registered under what was asked for | An error that names it. For a parked version, it also names its index and the way to go on |
+| It's registered as a definition only | Refused. The value comes through `override` |
+| Its check has failed | The report of the check. The first time, its first line names the incident (D25) |
+| A parameter has no provider | Refused, and the error names the parameter, before anything is built |
+| Another thread is binding it at this moment | Refused at once. Try again (D19) |
+| It gets a new plan at this moment | The meld waits for that, and goes on |
+| It's being handed over at this moment | Refused, and the error says so (*proposed*). *Today*, it looks like a broken spell (canvas 4) |
+| It's made for a spell space, and is melded through a conduit | Refused, and the error says so. *Not kept today* in every case (canvas 13, #413) |
+| A hook or a constructor fails | The meld raises, and names it |
+
+- **Always holds:**
+  - Nothing gets added between a meld and an object whose plan is ready (D18).
+  - A meld waits for the spell that it needs, and for no change elsewhere (D17). *Not kept today* as far as speed
+    goes: one owed check slows down the whole Book (canvas 6, #342).
+  - As long as a meld uses a plan, nobody takes it away (the owner, 2026-09-26). *Not kept today* by a check of the
+    whole Book, and by a transfer (canvas 16 and 18).
+  - No meld waits without an end (D1). *Not kept today* (canvas 16, #392).
+  - What Melder finds out about a spell comes from the Book that owns it, and is the same for everybody who shares
+    it (*proposed*). *Not kept today* (canvas 1).
+- **Used by, and uses:** Used by Conduit, which has the public calls, and by Spellbook, Binding Pipeline,
+  SpellCompiler and ConduitWard. Uses Aether, AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, Creations
+  and DevOps Control Plane. It writes marks on a spell ("Where the borders leak" in `hld.md`).
+- **How we'll know:** `tests_components_design.md`
+- **State:** Built. Known differences: #392, #408, #410, #413. Without a ticket yet: canvas 1, 4, 5 and 8. The first
+  of them matters most, because a borrower can break a spell of its lender without wanting to.
+- **Made with:** Plain.
+- **Details:** `constructor_parameters.md` has what counts as "that class".
+- **Why:** `decisions/INDEX.md`, D9, D17 to D19, D25, D33 to D35 and D53. The other decisions stand with their day
+  in the canvas.
+- **Still open,** all for the owner. Until then, it stays as it is today:
+  - Canvas 10: do the hooks of a spell also run when it's built for another one? *Proposed:* the `activation` hook
+    does, once for each new object, because its text says that it's there to set the object up. The other two stay
+    with the meld that somebody asked for. A spell without hooks must not get slower by it.
+  - Canvas 11: what becomes of an object whose `activation` hook fails? *Proposed:* an object is there once its
+    hooks are through. So nobody else gets it before that, and when a hook fails, it isn't kept. The price: others
+    who want that object wait for the hook, too.
+  - Canvas 7: one meaning for a text. *Proposed:* as in `meld`: a text is a name, and an id has its own `spell_id`.
+    It's a breaking change, so it goes with question 3 on #398, from when on people can count on what is public.
+  - Canvas 8: arguments that are stored on a spell. *Proposed:* together with MutationResearch, because they were
+    made for its versions. Until then, nothing leads people to that call.
+  - Canvas 3 (#297): connect the mark of change control, or take out the question? *Proposed:* take it out when the
+    marks are talked about (#385, #386 and #387), because D35 has a mark for this already.
+
 ### Component: Creations
 
 - **Signed off:** Not yet. This is a draft. Its canvas is `../canvases/creations.md`, and the numbers below that
