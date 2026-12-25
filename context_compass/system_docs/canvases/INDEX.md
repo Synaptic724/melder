@@ -13,7 +13,7 @@ until it's settled.
 
 | Part | Canvas | Story | Read by the owner | Still to work out | Signed off |
 | --- | --- | --- | --- | --- | --- |
-| Binding Pipeline | [binding_pipeline.md](binding_pipeline.md) | #441 | 2026-12-25 | 6 questions | Not yet |
+| Binding Pipeline | [binding_pipeline.md](binding_pipeline.md) | #441 | 2026-12-25 | 6 questions | 2026-12-25, at commit 414c04b7b |
 | Spellbook | [spellbook.md](spellbook.md) | #440 | Not yet | | Not yet |
 | Meld | [meld.md](meld.md) | #439 | Not yet | | Not yet |
 | Creations | [creations.md](creations.md) | #438 | Not yet | | Not yet |

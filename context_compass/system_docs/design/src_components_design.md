@@ -60,8 +60,9 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 
 ### Component: Binding Pipeline
 
-- **Signed off:** Not yet. This is a draft. Its canvas is `../canvases/binding_pipeline.md`, and the numbers below
-  that begin with "canvas" are from there.
+- **Signed off:** Not yet. This is a draft. Its canvas is `../canvases/binding_pipeline.md`, which the owner signed
+  off on 2026-12-25. The numbers below that begin with "canvas" are from there. A line with "the owner, 2026-12-25"
+  was agreed while reading it.
 - **Job:** Makes a spell out of a class, a function or an object that exists already. It decides the spell's
   identity and address, keeps how it was bound, and holds which version of an index is active. It publishes nothing:
   that is Spellbook's.
