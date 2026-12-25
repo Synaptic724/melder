@@ -301,8 +301,8 @@ world (melder_0's answer on #398):
 
 - *Nothing has changed* after a failed link or its end, a pull or its removal, a transfer, an upgrade, or a load.
   When a transfer can't take something back, it says what. By reading, there are two exceptions: a failed pull with
-  dependencies can end empty links, and after a failed transfer, a borrower has the spell with another permission
-  (canvas of ConduitWard, 5 and 20).
+  dependencies can end empty links, and after a failed transfer, the borrowers don't get the spell back (canvas of
+  ConduitWard, 5 and 20).
 - *The change stands, by decision,* after a bind or a notch whose check failed (D13, D14). When something goes wrong
   in a window of several binds, in a scan, or in the caller's own hook after a bind, it raises, and what was bound
   stays. The program stops there, and the user corrects it (the owner, 2026-12-25).
@@ -395,9 +395,9 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     never what's inside.
 21. Four promises about stored objects aren't kept in rare cases (canvas of Creations, 1 to 4, and #468 to #470). A
     `dict` doesn't move along when its spell gets another owner. A `unique` function that returns `None` is called
-    again. After a purge, an `override`, a notch or a new plugin, a dependency can be closed before the object that
-    was built on it (run on 2026-12-25, #457). And an object that is finished late can lie in a scope that somebody
-    else uses by then.
+    again. After a purge, an `override`, a notch, a new plugin or a transfer, a dependency can be closed before the
+    object that was built on it (run on 2026-12-25, #457 and #438). And an object that is finished late can lie in a
+    scope that somebody else uses by then.
 22. What a borrower gets isn't always what the texts say (canvas of ConduitWard, 1, 2 and 10). With `read`, it can
     build like with `create`. An index link can lend a version that was bound with `block`. And after a notch at the
     lender, the calls that look at contracts answer wrongly about a version that was pulled before.

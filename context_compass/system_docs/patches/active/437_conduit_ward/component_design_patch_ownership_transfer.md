@@ -12,12 +12,14 @@
 ## The entry, for a part that has none
 
 - **Job:** Hands a spell over to another root conduit of the same world, which owns it from then on. It doesn't
-  repair what the spell needs in its new place.
+  repair what the spell needs in its new place. One more case breaks it, and stays private until it's repaired
+  (2026-12-25).
 - **Promises:**
   - The spell moves with all its versions, and keeps its id (*published*). Nobody else can take that id in between
     (*recovered*, #361).
   - The stored objects move along, so a `unique` stays one object (*published*, D16). *Not kept today* when somebody
-    melds it at the new owner meanwhile: #410. An object of a lineage stays with its lineage (*published*).
+    melds it at the new owner meanwhile (#410), and for a `dict` (#468). An object of a lineage stays with its
+    lineage (*published*).
   - When the caller leaves the objects behind, Melder doesn't know them any more, and the new owner builds its own
     (*published*, D16).
   - What the spell depends on stays with the old owner, unless the caller takes it along (*published*, D16). So the
@@ -43,11 +45,11 @@
     borrow it (canvas 17). The mark that a transfer leaves on a conduit is left over from June 2026. On 2026-06-30,
     the owner had the mark put on the spell instead, for a notch and a cleanup. The transfer kept the old one, and
     nothing reads it (*proposed:* it goes, once this entry is agreed).
-- **Used by, and uses:** Used by ConduitWard. Uses Aether, AethericFrame, Spellbook, Binding Pipeline,
-  SpellCompiler, Creations, DevOps Control Plane and Crystallizer. It writes into both Spellbooks and onto the spell
-  ("Where the borders leak" in `hld.md`).
+- **Used by, and uses:** Used by ConduitWard, and by Conduit, which also builds one to know what a transfer will
+  hold. Uses Aether, AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, Creations, DevOps Control Plane and
+  Crystallizer. It writes into both Spellbooks and onto the spell ("Where the borders leak" in `hld.md`).
 - **How we'll know:** `component_design_patch_conduit_ward.md`, cases 4 to 6 and 23 to 28.
-- **State:** Built. Known differences: #210 and #410. Without a ticket yet: canvas 16 to 22.
+- **State:** Built. Known differences: #210, #410, #458 and #468. Without a ticket yet: canvas 16 to 20 and 22.
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D16, D18, D20 and D35. The runs stand on #410, and in the task

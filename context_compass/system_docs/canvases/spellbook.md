@@ -87,8 +87,10 @@ ticket:** 1, 3, 8, 13, 15 and 16. **Only for tests:** 17.
      the DevOps part are told. When one of them raises, the caller gets the error and no conduit. A second
      `conjure()` says that it has been done already, and `book.conduit` has the conduit. *From reading, not run.*
   5. **`inspect_spell` looks in the wrong world,** when the Book isn't in the one called "default" and the caller
-     doesn't name it. Then it says that its own spell isn't bound. The same default stands in a few calls of Conduit
-     (#294). It never raises, so `None` can also mean that it didn't work. Its text says so.
+     doesn't name it. Then it says that its own spell isn't bound. That happens only when each world has ids of its
+     own. With the default, one registry for the whole process, it finds the id (run by melder_design_eng on
+     2026-12-25, #440). The same default stands in a few calls of Conduit (#294). It never raises, so `None` can
+     also mean that it didn't work. Its text says so.
   6. **When nothing is found, some calls raise, and others give back `None`.** `find_spell_index`, `find_spell_key`
      and `get_spell_permissions` raise. `find_spell_by_spell_id`, `get_spell_by_index_id`, `registered_spell_id` and
      `inspect_spell` don't. And some of them also look among what is borrowed. *From reading.*

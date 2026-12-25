@@ -236,8 +236,10 @@ Turned down: holding a whole Book while it is checked. That had landed as 0.2.83
 
 2026-12-22, #392. For Meld.
 
-Whoever replaces a spell's plan goes through that spell's creation gate: close, drain, replace, open. A check waits
-there for one second at most, and then raises. Turned down: a flag beside the lock.
+Whoever replaces a spell's plan goes through that spell's creation gate: close, drain, replace, open. A check of the
+whole Book waits there for one second at most, and then raises. A meld's own rebuild and a notch keep their 30
+seconds. *Not built yet* for the check: #392 is parked, so it waits 30 seconds today, too. Turned down: a flag
+beside the lock.
 
 ### D19. A meld that meets a spell in the middle of another thread's bind is refused at once
 

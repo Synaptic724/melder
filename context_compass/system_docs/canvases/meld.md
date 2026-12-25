@@ -202,5 +202,7 @@ What the part has to do stands in its design patch, which is a draft: `component
 - **What looks odd:**
   17. **A class whose constructor melds the class itself can wait 30 seconds for itself** (#295). That takes a check
       that is owed at that moment. It was noted on 2026-09-26, and nobody has run it since.
-  18. **Not every new plan comes through this window.** A notch, a transfer, the end of a root, and a check of the
-      whole Book take the old one away without it. That is where #392 and #410 come from.
+  18. **Not every new plan comes through this window.** A transfer, the end of a root, and a check of the whole Book
+      take the old one away without it. That is where #392 and #410 come from. A notch pauses every meld of its
+      lineage instead, and so it holds up melds of spells that it doesn't touch (melder_design_eng, 2026-12-25,
+      #439). Corrected on that day: a notch stood in the first list.

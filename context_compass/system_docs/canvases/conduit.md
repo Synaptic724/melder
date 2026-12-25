@@ -140,7 +140,9 @@ in `436_conduit`.
       until the notch is taken back. *From reading, not run.*
   14. **Who leaves after a notch keeps a version.** At the end, the cluster looks for what it has lent by the
       version that is active now, so it doesn't find the older one. That stays lent. When the owner notches back,
-      the conduit that has left can meld it again. *From reading, not run.*
+      its contract for the spell comes back, although it can't meld the spell itself. What was lent along with it,
+      such as a dependency, it can still meld. *Run by melder_design_eng on 2026-12-25 (#436).* Corrected on that
+      day: it said that the conduit can meld the spell again.
   15. **Deleting a cluster leaves what it has lent.** `delete_cluster` closes the objects and forgets the members,
       and takes nothing back. A member that leaves by itself gives everything back. The spells themselves can't be
       melded without the cluster. What was lent along with them, because they need it, still can. *From reading, not

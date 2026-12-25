@@ -119,14 +119,14 @@ They stand on #398 in full, under "Next questions".
 
 ### Open questions: Creations
 
-1. Canvas 3: a dependency comes in after the first object that uses it, by a purge, an `override`, a notch, or a new
-   plugin. Then the first object is closed after it. Is the order kept there, too? *Proposed:* yes, by a list of
-   places for each store, which the end walks backward. Agents work exactly like that, and no error tells them.
-   melder_0 measured both ways on 2026-12-25 (#457), and both put all four cases right. A list of places costs a
-   warm meld of a `many` with a disposal method 14 to 18 ns, about 3%. A number on each object costs 66 to 74 ns,
-   about 13%, and about 690 ns more at the end of every short scope. An object without a disposal method pays for
-   neither. Not tried yet: several threads in one store, the purge of one object, and a transfer. The ticket is
-   #470.
+1. Canvas 3: a dependency comes in after the first object that uses it, by a purge, an `override`, a notch, a new
+   plugin, or a transfer. Then the first object is closed after it. Is the order kept there, too? *Proposed:* yes,
+   by a list of places for each store, which the end walks backward. Agents work exactly like that, and no error
+   tells them. melder_0 measured both ways on 2026-12-25 (#457), and both put the four cases right that were tried.
+   The transfer wasn't tried. A list of places costs a warm meld of a `many` with a disposal method 14 to 18 ns,
+   about 3%. A number on each object costs 66 to 74 ns, about 13%, and about 690 ns more at the end of every short
+   scope. An object without a disposal method pays for neither. Not tried yet: several threads in one store, the
+   purge of one object, and a transfer. The ticket is #470.
 2. Canvas 2 (#469): what happens when a `unique` function returns `None`? *Proposed:* the meld raises, names the
    function, and says that there is nothing to keep.
 3. Canvas 4: may an object that is finished late land in the next use of a scope? *Proposed:* no change here, and

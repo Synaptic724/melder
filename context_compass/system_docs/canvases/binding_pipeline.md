@@ -6,6 +6,10 @@
 **Signed off:** By the owner on 2026-12-25, at commit 414c04b7b (#441). What stands under "Still to work out" isn't
 a part of it.
 
+**Corrected after the sign-off** (melder_architect, 2026-12-25, from melder_design_eng's comparison on #441): odd
+thing 4, and what counts for an object of Python's library inside another one, under `SpellCodeDigest`. Both change
+what the owner agreed to, so they need the owner's yes again. The rest stands as signed.
+
 The five modules and six classes of story #441, as they are today, at source 0.2.8346. A canvas says what an object
 does, why it was built like that, who relies on it, and what looks odd. It changes nothing, and it promises nothing.
 What the part has to do stands in its design patch, which is a draft: `component_design_patch_binding_pipeline.md`,
@@ -75,8 +79,11 @@ in `441_binding_pipeline`. The class `Spell` belongs to the story of the Spellbo
      such as `name: str`, isn't looked at either. On a class, that can't be seen, because it may only come with
      `__init__`. The README says that only the Protocol's own members count. On 2026-12-25, the owner decided that
      those it inherits count, too. It isn't built yet (#461). *From reading.*
-  4. **One way in can't be reached.** Without a spell, `Bind.bind` gives back a decorator. The public `bind` refuses
-     a missing spell before that. *From reading.*
+  4. **`bind_inactive` skips the checks that `bind` makes on what is bound.** Without a spell, `Bind.bind` gives
+     back a decorator. The public `bind` refuses a missing spell before that, and `bind_inactive` doesn't: it fails
+     with an internal `AttributeError`, and leaves nothing behind. It also parks a number or a text as a version,
+     which `bind` refuses. *Run by melder_design_eng on 2026-12-25 (#441).* Corrected on that day: it said before
+     that this way in can't be reached.
 
 ### `SpellCodeDigest`
 
@@ -86,7 +93,9 @@ in `441_binding_pipeline`. The class `Spell` belongs to the story of the Spellbo
     base classes. The name of a local variable counts, too.
   - *An object that exists already:* the same as for its class, and the data of the object.
   - *Something from an installed package:* only its name and the version of the package. An object of such a class,
-    or of one from Python's library, also counts with the text that it gives of itself.
+    or of one from Python's library, also counts with the text that it gives of itself. That holds when it is bound
+    itself. Inside an object of the program, only its type counts, so two such parts with different data give the
+    same id (run by melder_design_eng on 2026-12-25, #441).
   - *Never in it:* comments, docstrings, line numbers and the order of the methods. The imports at the top of a file
     aren't in it either, and neither is a function that the code only calls.
 - **Why it's like that:**

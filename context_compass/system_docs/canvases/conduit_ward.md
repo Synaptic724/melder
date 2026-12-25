@@ -93,7 +93,8 @@ belong to. **Decided, so that nobody repairs it by accident:** none of the numbe
   4. **The end of a root can stop another conduit halfway.** It takes its links out of the lists of the conduits on
      the other side, and doesn't keep them from using those lists meanwhile. When one of them tells its borrowers
      about a notch at that moment, it can stop in the middle, as before 0.2.8231. That was repaired for a link and
-     for its end, and not for the end of a root. *From reading, not run.*
+     for its end, and not for the end of a root. *From reading.* melder_design_eng ran it on 2026-12-25 (#437): the
+     notch failed at its start with an internal error, and not in the middle.
   5. **A failed pull can end links that it has nothing to do with** (#414). A pull with its dependencies links to
      every conduit that owns one of them. When it fails, those new links have to go again. But every link of the
      borrower goes over which nothing is lent, also an older one, and also the one to the lender itself. The same
@@ -224,12 +225,15 @@ belong to. **Decided, so that nobody repairs it by accident:** none of the numbe
   19. **Two things that go wrong inside are passed over.** An object that can't be put into the new owner's store is
       gone from both. And with `include_dependencies=True`, a dependency that can't be moved stays behind, and the
       call returns as if all of it had worked. *From reading.*
-  20. **A failed transfer doesn't give back exactly what was there.** A borrower gets the spell back with the
-      spell's own permission, and not with the one that it had. It counts as having asked for it itself, and a
-      cluster or another spell that needed it isn't known any more. *From reading.*
-  21. **A failed transfer opens a second incident that isn't true.** It says "Ownership transfer completed but no
-      revalidator is registered". The transfer has failed, and nothing in Melder ever registers a revalidator. *From
-      reading.*
+  20. **A failed transfer doesn't give back what the borrowers had.** A borrower doesn't get the spell back at all.
+      The step that gives it back runs before the spell is back with its old owner, and fails. The incident is
+      closed at once, although its text says that the rollback is incomplete. *Run by melder_design_eng on
+      2026-12-25 (#437).* Corrected on that day: it said that a borrower gets the spell back with another
+      permission.
+  21. **A second incident after a transfer comes only without a revalidator.** It says "Ownership transfer completed
+      but no revalidator is registered". The compiler registers one for each conduit, so it doesn't come after a
+      failed transfer. *Run by melder_design_eng on 2026-12-25 (#437).* Corrected on that day: it said that this
+      incident comes, and that nothing registers a revalidator.
   22. **It leaves a mark that nobody reads,** on every conduit that it affects. For a notch and a cleanup, the owner
       had the mark put on the spell on 2026-06-30. The transfer kept the old one.
   23. **A part of it is only there for tests:** a second way of taking back a contract, for stand-ins that don't

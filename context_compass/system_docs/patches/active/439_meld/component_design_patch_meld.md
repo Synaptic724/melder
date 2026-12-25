@@ -13,11 +13,13 @@
 
 - **Job:** Is the only way from a spell to a live object. It finds the spell that somebody asks for, decides whether
   it may run, runs a check that is owed, and builds the object or finds it. What a spell needs, and the code that
-  builds it, come from SpellCompiler. Where an object is kept is up to Creations.
+  builds it, come from SpellCompiler. Meld picks the store for the lifetime of a spell, and Creations keeps the
+  objects in it.
 - **Promises:**
   - Somebody asks by name, by class, by address, or by the id of an index, and gets the version that is active now.
     An id is exactly one version, and only the active one gets built (*published*). What isn't registered isn't
-    found (D9).
+    found, and the meld raises (*recovered*). One more case breaks it, and stays private until it's repaired
+    (2026-12-25).
   - A class gets that class, or another version of it (D53). *Not built yet* (canvas 2, #408).
   - The object has the lifetime of its spell: the same one again, or a new one (*published*). When several threads
     ask for the first time at the same moment, one of them builds it, and all of them get that one (*recovered*).
@@ -28,11 +30,14 @@
     (*proposed*). *Not kept today* for a borrowed spell (canvas 1).
   - What a constructor needs and nobody provides is said before anything is built (*published*).
   - Looking builds nothing: `has_live_creation` and `describe_live_creation_status` only say what is there
-    (*published*). `meld_existing_spell` gives out what is there, or raises (the owner, 2026-04-12).
+    (*published*). `meld_existing_spell` gives out what is there, or raises (the owner, 2026-04-12). *Not kept
+    today* in a spell space, which has no door for these three, although its meld has them (run by melder_design_eng
+    on 2026-12-25, #439).
   - `purge` ends what the caller's own scope may end, and nothing else. The binding stays, and the next meld builds
     again (*published*, the owner, 2026-09-20).
-  - Hooks run around the meld that somebody asked for: some before, some after, and one for each new object. When
-    one of them fails, the meld fails (*recovered*).
+  - Hooks run around the meld that somebody asked for: some before, some after, and a spell's own hook for each new
+    object. The conduit's hook for a new object can't be registered (canvas 12). When one of them fails, the meld
+    fails (*recovered*).
 - **What people see:**
 
 | Case | What comes out |
@@ -45,26 +50,29 @@
 | It gets a new plan at this moment | The meld waits for that, and goes on |
 | It's being handed over at this moment | Refused, and the error says so (*proposed*). *Today*, it looks like a broken spell (canvas 4) |
 | It's made for a spell space, and is melded through a conduit | Refused, and the error says so. *Not kept today* in every case (canvas 13, #413) |
-| A hook or a constructor fails | The meld raises, and names it |
+| A hook or a constructor fails | The meld raises, and names it. *Not kept today* for a constructor without parameters: its own error comes out, without the name of the spell (run, #439) |
 
 - **Always holds:**
   - Nothing gets added between a meld and an object whose plan is ready (D18).
-  - A meld waits for the spell that it needs, and for no change elsewhere (D17). *Not kept today* as far as speed
-    goes: one owed check slows down the whole Book (canvas 6, #342).
+  - A meld waits for the spell that it needs, and for no change elsewhere (D17). *Not kept today:* one owed check
+    slows down the whole Book (canvas 6, #342). While a notch holds its window open, melds of spells that it doesn't
+    touch wait, too (run, #439). One more case breaks it, and stays private until it's repaired (2026-12-25).
   - As long as a meld uses a plan, nobody takes it away (the owner, 2026-09-26). *Not kept today* by a check of the
     whole Book, and by a transfer (canvas 16 and 18).
-  - No meld waits without an end (D1). *Not kept today* (canvas 16, #392).
+  - No meld waits without an end (D1: nothing is left stuck). *Not kept today* (canvas 16, #392).
   - What Melder finds out about a spell comes from the Book that owns it, and is the same for everybody who shares
     it (*proposed*). *Not kept today* (canvas 1).
 - **Used by, and uses:** Used by Conduit, which has the public calls, and by Spellbook, Binding Pipeline,
   SpellCompiler and ConduitWard. Uses Aether, AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, Creations
   and DevOps Control Plane. It writes marks on a spell ("Where the borders leak" in `hld.md`).
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #392, #408, #410, #413. Without a ticket yet: canvas 1, 4, 5 and 8. The first
-  of them matters most, because a borrower can break a spell of its lender without wanting to.
+- **State:** Built. Known differences: #392, #408, #410, #413. Without a ticket yet: canvas 1, 4, 5, 8 and 12, and
+  what melder_design_eng found on 2026-12-25 (#439): a constructor that notches waits 30 seconds for itself (near
+  #295), a spell space without the three doors that look, and a transfer whose errors at both owners don't name it.
+  The first of them matters most, because a borrower can break a spell of its lender without wanting to.
 - **Made with:** Plain.
 - **Details:** `constructor_parameters.md` has what counts as "that class".
-- **Why:** `decisions/INDEX.md`, D9, D17 to D19, D25, D33 to D35 and D53. The other decisions stand with their day
+- **Why:** `decisions/INDEX.md`, D1, D17 to D19, D25, D33 to D35 and D53. The other decisions stand with their day
   in the canvas.
 - **Still open:** 5 questions, at the end of `src_architecture_design.md`, under "Open questions: Meld".
 
@@ -81,7 +89,8 @@ takes a `Store`, and a second version of `Store` is staged. A borrower has pulle
    lender's says so, too. When the lender melds first, both work.
 2. `Report` takes a `list[Plugin]` instead. The borrower has a plugin of its own, and the lender binds one more. The
    borrower melds first. Both reports have exactly the plugins of the lender. *Today*, it's looked up at the
-   borrower.
+   borrower, and both melds raise that a dependency is missing. An incident opens, and the lender's `Report` stays
+   broken until somebody repairs it (run, #439).
 
 For **"a name, a class, an address and an index give the active version, and an id gives one version"**
 (*published*):

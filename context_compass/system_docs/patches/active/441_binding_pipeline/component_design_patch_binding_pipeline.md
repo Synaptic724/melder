@@ -19,26 +19,30 @@
 - **What the id is for** (the owner, 2026-12-25): it's a fingerprint of what somebody registers. By it, Melder knows
   that this code is this code, doesn't register the same thing twice, and notices when a cached plan doesn't fit any
   more. It has to go deep enough to tell two things apart. With too little in it, a change isn't noticed. With too
-  much, the cache is made anew all the time. In doubt, it's made anew.
+  much, the cache is made anew all the time. In doubt, it's made anew. *Not kept today* for a cached plan whose
+  constructor parameter means another class now (#464).
 - **Promises:**
   - A spell's id is the code of what is bound: the names of its module and of itself, and its compiled code, with
     the code of its base classes. For an object that exists already, it's the code of its class and its data at the
     moment of the bind (D6, *published*). How something is bound isn't part of it (D6). Neither are line numbers,
     the order of the methods, and the imports at the top of the file (*recovered*).
   - The same code and the same data give the same id, whoever asks, from however deep in the program, and in every
-    process with the same version of Python. Different data gives a different id. *Not kept today:* #411, and for
-    objects of Python's library and of installed packages, whose data isn't read (canvas 7).
+    process with the same version of Python. Different data gives a different id. *Not kept today:* #411, for
+    objects of Python's library and of installed packages, whose data isn't read (canvas 7), for such an object
+    inside one of the program's own, which counts by its type alone, and for a `dict` inside an object, whose order
+    counts (run by melder_design_eng on 2026-12-25, #441).
   - A package that is installed counts with its version (D6), and that is the version of exactly the package that
     the class comes from (the owner, 2026-12-25). *Not kept today* for packages that share the first part of their
     name (#463).
-  - The same object registers once (D6).
+    - The same object registers once (D6). One more case breaks it, and stays private until it's repaired
+      (2026-12-25).
   - Two different objects that exist already can both be bound, each under a name of its own, also when they look
     alike (the owner, 2026-12-25). *Not kept today:* #462.
   - Working an id out reads each thing that hangs on the object once, and remembers it until that bind is done. So
     the time goes by the number of things, and not by the number of ways to reach them (the owner, 2026-12-25). *Not
-    kept today:* #409. What can't change, such as code, may be remembered over several binds, until the conjure.
-    Then it's cleaned up, so that nothing stays behind (the owner, 2026-12-25). Data isn't remembered that long,
-    because it can change in between.
+    kept today:* #409. One more case breaks it, and stays private until it's repaired (2026-12-25). What can't
+    change, such as code, may be remembered over several binds, until the conjure. Then it's cleaned up, so that
+    nothing stays behind (the owner, 2026-12-25). Data isn't remembered that long, because it can change in between.
   - What can't become a spell is refused at the bind, and nothing of it is left: a module, a Protocol as a provider,
     a class as a spellframe, an object or a function with another lifetime than `unique`, a lambda without a name, a
     class of Melder's own (*published*).
@@ -63,8 +67,9 @@
     lifetime and the settings can be others. Without a spellframe, the name of the class is the address, so a
     renamed class is a new spell then.
   - The id of an index never changes, whatever version is active (*recovered*).
-  - An index always has an active version (D56). *Not kept today* by `remove_from_spell_index`, which leaves the
-    version that it moves out parked in an index of its own.
+  - An index always has an active version (D56). *Not kept today* by `remove_from_spell_index`. It moves the version
+    out into an index of its own, which names it as its active version, while the Book has no active spell for that
+    index.
   - Only Melder changes what an index holds and which version is active, because the addresses have to change with
     it (D55). People go through a conduit. *Not kept today:* three public methods of the index change it alone
     (#465).
@@ -74,9 +79,10 @@
 - **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses Spellbook, SpellCompiler,
   which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #409, #411, #462, #463 and #465. Without a ticket yet: canvas 9, and
-  `remove_from_spell_index` (D56). Not built yet: D54 (#460), the inherited members of a Protocol (#461), and a call
-  that changes how something is bound (#241, parked).
+- **State:** Built. Known differences: #409, #411, #462, #463, #464 and #465. Without a ticket yet: canvas 4
+  (`bind_inactive` skips the checks that `bind` makes), canvas 9, the mark that a refused meld leaves (case 16), the
+  data inside an object (canvas 7), and `remove_from_spell_index` (D56). Not built yet: D54 (#460), the inherited
+  members of a Protocol (#461), and a call that changes how something is bound (#241, parked).
 - **Made with:** Plain.
 - **Details:** What each call does to a version and to its index is a table in the canvas, under "The life of a
   version and of its index".
@@ -107,9 +113,11 @@ For **"the same object registers once"** (D6), *open* for an object whose data h
 
 6. Bind a pool, and change its data. `check_if_bound` says yes. `ensure_bound` gives its id, and binds nothing. A
    bind under another name, and one in another Book of the same world, is refused, and the error names the spell.
-   *Today* the first says no, the second raises, and the other two make a second spell.
+   *Today* the first says no, and the second raises. A bind under another name, also in another Book, makes a second
+   spell. A bind in another Book under the same name is refused, because the world has that address already, and the
+   error names the spell that holds it (run, #441).
 
-What stands as *today* in 7, 8, 10 and 11 is from reading the code (#441). Nobody has run it yet.
+What stands as *today* in 7, 8, 10 and 11 was run by melder_design_eng on 2026-12-25, and holds (#441).
 
 For **"different data gives a different id"** (D6), and **"a package counts with its version"**:
 
@@ -162,7 +170,9 @@ For **"what is built on a class is checked again when the class is bound another
 
 16. `Report` is `unique` and takes a `Session`, which is `unique`, too. Meld it, clean `Session` up, and bind it
     with `unique_per_spell_space`. The next meld of `Report` is refused, and the error names both and their
-    lifetimes. Bind `Session` as `unique` again, and `Report` can be melded. As today, by reading.
+    lifetimes. Bind `Session` as `unique` again, and `Report` can be melded. *Today*, its next meld still raises,
+    and speaks of a spell space, until `validate_resolution()` has run, because the refused meld left a mark on
+    `Report`. Without a refused meld in between, it melds at once (run, #441).
 
 For **"only Melder changes a SpellIndex"** (D55):
 
@@ -175,10 +185,11 @@ For **"an index always has an active version"** (D56):
 18. An index has one active and two parked versions. Clean up the active one. It's refused, and the error says to
     notch to another one first. Notch, and clean it up. It works, and the other two are still there. Clean up the
     parked one, and then the last one. The index is gone. As today. Move a parked version out with
-    `remove_from_spell_index`. *Today*, it's in an index of its own, which has no active version. What has to come
-    out is still open.
+    `remove_from_spell_index`. *Today*, it's in an index of its own, which names it as active, while the Book has no
+    active spell for that index (run, #441). What has to come out is still open.
 
 For **"when something goes wrong in the middle of a scan, it raises, and what was bound stays"** (D13):
 
 19. A module has marked A, B and C, and B can't be bound. The scan raises, and names B. A is bound, and C isn't. As
-    today, by reading.
+    today when B is a name that the module imports. When B is a marked function that is bound as `many`, or a marked
+    lambda, the error names nothing (run, #441).

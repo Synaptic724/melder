@@ -84,14 +84,15 @@ that nobody repairs them by accident:** 12, and the rest of 5 and 10.
      exists in creations". When it does take something, it's called at every meld, and nothing says so. No decision
      about it was found. *Run by melder_0 on 2026-12-25 (#457).* The ticket is #469.
   3. **The order goes by the place, and not by the object.** A place keeps its rank from its first object. So in
-     four cases, an object ends after what it was built on, although the README says that a dependency outlives it.
+     five cases, an object ends after what it was built on, although the README says that a dependency outlives it.
      Somebody purges the dependency and melds its user once more. Or the first meld gives the dependency with an
      `override`, and the second one builds it. Both were run on 2026-10-25 (S10 and S11, task
      `rebind_while_old_objects_are_alive_tests`). The other two were found on 2026-12-25 (#457): the dependency is
      notched to another version between two melds, or a second plugin is bound between two melds of a class that
-     takes a list of plugins. A repair was proposed on that day, and what it costs a warm meld still had to be
-     measured. That was done on 2026-12-25 (#457), and the figures stand with the first question about Creations, at
-     the end of `../design/src_architecture_design.md`. The ticket is #470.
+     takes a list of plugins. melder_design_eng found the fifth on the same day (#438): a transfer moves a
+     dependency into a store that holds its dependent already. A repair was proposed on that day, and what it costs
+     a warm meld still had to be measured. That was done on 2026-12-25 (#457), and the figures stand with the first
+     question about Creations, at the end of `../design/src_architecture_design.md`. The ticket is #470.
   4. **An object that is finished late can land with somebody else.** A child conduit goes back to its pool while
      another thread still builds an object in it. The object then lies in the store of whoever gets that conduit
      next. The owner was told on 2026-09-25. What speaks for leaving it: otherwise, the end of a scope has to wait
@@ -105,8 +106,8 @@ that nobody repairs them by accident:** 12, and the rest of 5 and 10.
      2026-12-25 (#438).* It has a ticket now, #458.
   6. **Ctrl+C while a scope ends leaves the rest open.** An interrupt inside a disposal method goes straight
      through. The store counts as ended by then, so a second `cleanup()` does nothing, and the objects that were
-     still to come are never closed. What speaks for leaving it: an interrupt has to stop the program. *From
-     reading.*
+     still to come are never closed. What speaks for leaving it: an interrupt has to stop the program. *Run by
+     melder_design_eng on 2026-12-25 (#438).*
   7. **How to end an object is written twice,** here and in `ManagedSpellQuantity`: each method once, in its order,
      also after a failure. The reason is in the code: the two modules would otherwise need each other. Both say the
      same today.

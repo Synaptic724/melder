@@ -14,55 +14,63 @@
 
 - **Job:** Is the scope in which objects are resolved, and the public door to a conjured world. It opens child
   conduits and spell spaces, and ends them. It checks whether a call is allowed here at all, and passes it on to the
-  part that does the work. The clusters have an entry of their own, "ConduitCluster Auto-Sharing", at the end of
-  this document.
+  part that does the work. The clusters have an entry of their own, "ConduitCluster Auto-Sharing", in
+  `component_design_patch_conduit_cluster_auto_sharing.md`. Their checks stand at the end of this file.
 - **Promises:**
   - One Spellbook has one root, and a root has one Spellbook (*published*). A child shares the one of its root.
   - A child resolves everything that its root can. Only a root changes the structure: it binds, links, notches and
     hands over. Cleaning up a spell also works through a child (*recovered*).
   - When a scope ends, its children end first, then its spell spaces, and then its own objects. All of it ends, also
-    when something fails, and the failures are raised together (*published*, the owner, 2026-09-27). `with` does the
-    same as `cleanup()` (*published*).
+    when something fails, and the failures are raised together (*published*, the owner, 2026-09-27). *Not kept
+    today* for a spell space that another thread has opened with `with`: it ends only when that thread leaves it,
+    and a meld in it meanwhile fails with an internal error (run by melder_design_eng on 2026-12-25, #436). `with`
+    does the same as `cleanup()` (*published*).
   - Ending a root is final. A child goes back to a pool, and is used again (*recovered*). Whoever gets it next gets
-    it empty, without the objects, the name and the hooks of the one before (*proposed*). *Not kept today* when
-    something still works in it (canvas 1, and 4 of the canvas of Creations).
+    it empty, without the objects, the name and the hooks of the one before (*recovered*). One more case breaks it,
+    and stays private until it's repaired (2026-12-25). *Not kept today* when something still works in it (canvas 1,
+    and 4 of the canvas of Creations).
   - A child can have a name. It's unique in its world, and gone when the scope ends (*published*).
   - An upgrade makes a root of a child. Its id and its objects stay, and its new Spellbook is empty (*published*).
   - A spell space is a scope for one request. What was resolved for it ends with it (*published*). A spell space
-    that has ended refuses every call (the owner, 2026-09-27).
+    that has ended refuses every call (the owner, 2026-09-27). One more case breaks it, and stays private until it's
+    repaired (2026-12-25).
 - **What people see:** After its end, a scope refuses every call, and says so. *Not kept today* by a child in its
-  pool (canvas 1). A call that needs a root, a dynamic world, or something that was switched off is refused with
-  that reason, before anything has started. *Not kept today* for a notch and an index move on a child: the error is
-  an internal one (canvas 7). A change that meets another one gets in after it, or is refused after a while, and the
-  error names who holds the place (D23).
+  pool (canvas 1), and on a root or a child that has ended, by `enter_spellspace()` and the calls about contracts,
+  which fail with an internal error (run, #436). A call that needs a root, a dynamic world, or something that was
+  switched off is refused with that reason, before anything has started. *Not kept today* for a notch and an index
+  move on a child: the error is an internal one (canvas 7). A change that meets another one gets in after it, or is
+  refused after a while, and the error names who holds the place (D23).
 - **Always holds:**
   - A child never outlives its parent (*recovered*).
   - What was switched off for a world is off for every call (*published*). *Not kept today:* the switch that refuses
-    every change after conjure lets a notch and an index move through (canvas 2).
+    every change after conjure lets a notch and an index move through (canvas 2), and the switch for changes of
+    contracts refuses nothing (run, #436).
   - A pause holds the whole lineage: the conduit, its children and their spell spaces (*proposed*). *Not kept
     today:* `disable_meld()` holds only the one conduit (canvas 3), and nothing holds a spell space (canvas 20). In
     an automatic world, there is no pause (D4), so `disable_meld()` raises there and says so (*proposed*). *Today*,
-    it does nothing.
+    it closes the gate that every conduit has, and that changes nothing there.
   - A change that was begun gets ended, whatever comes out of it (*proposed*). *Not kept today* for an interrupt
     (canvas 4).
-  - Opening a scope waits for no other work (*proposed*, from D17). *Not kept today* during a scan (canvas 6).
+  - Opening a scope waits for no other work (*proposed*). *Not kept today* during a scan (canvas 6).
   - Nothing gets added to a warm meld (D18).
-- **Used by, and uses:** Used by everybody who uses Melder, and by Aether, AethericFrame, Spellbook, ConduitWard,
-  Creations, Crystallizer and Nexus. Uses AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, ConduitWard,
-  Meld, Creations, DevOps Control Plane, Transaction Admission Plane, Crystallizer and Nexus. It writes into
-  ConduitWard and Meld ("Where the borders leak" in `hld.md`).
+- **Used by, and uses:** Used by everybody who uses Melder, and by AethericFrame, Spellbook, ConduitWard, Creations,
+  Crystallizer and Nexus. Uses AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, ConduitWard, Meld,
+  Creations, DevOps Control Plane, Transaction Admission Plane, Crystallizer and Nexus. It writes into ConduitWard
+  and Meld ("Where the borders leak" in `hld.md`). Aether only reads one of its fields.
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences, without a ticket yet: canvas 1 to 4, 6, 7, 9 and 20. What happens with a hook
-  that fails is question 1 on #398 (canvas 8).
+- **State:** Built. Known differences, without a ticket yet: canvas 1 to 4, 6, 7, 9 and 20. A hook of a conduit, a
+  link or a contract that fails is only written to the log (canvas 8). The rule that "After an error", in section 5
+  of `hld.md`, proposes would cover it. melder_design_eng found two more on 2026-12-25 (#436): a spell space that
+  another thread holds open, and a cleanup through a child that records no initiator.
 - **Made with:** Plain.
 - **Details:** None.
-- **Why:** `decisions/INDEX.md`, D4, D17, D18, D21, D23 and D27. The other decisions stand with their tickets in the
+- **Why:** `decisions/INDEX.md`, D4, D18, D21, D23 and D27. The other decisions stand with their tickets in the
   canvas.
 - **Still open:** 4 questions, at the end of `src_architecture_design.md`, under "Open questions: Conduit".
 
 ## Its checks
 
-What stands as *today* in 2, 5 to 10, 13 and 15 to 17 is from reading the code (#436). Nobody has run it yet.
+melder_design_eng ran every case on 2026-12-25 (#436). Each *today* holds, except the second half of 15.
 
 For **"when a scope ends, its children end first, then its spell spaces, and then its own objects"** (*published*):
 
@@ -83,7 +91,8 @@ For **"what was switched off for a world is off for every call"** (*published*):
 
 5. A dynamic world refuses every change after conjure, and a second version was staged before. After conjure, a
    bind, a link, a transfer, a notch and both index moves are refused, and each error names the switch. *Today*, the
-   notch and the two moves go through.
+   notch and the two moves go through, and the errors of the others say that it's disabled for the posture of the
+   world, without the name of the switch. Only `cleanup_spell` names it.
 
 For **"a pause holds the whole lineage"** (*proposed*):
 
@@ -129,8 +138,9 @@ cluster spell that takes a `Config`:
 14. A member leaves the cluster. It can't meld `Bus` any more, and what it had pulled by itself is still lent. As
     today.
 15. The owner notches `Bus` to another version. The next meld of each member gives the new version. *Today*, it's
-    refused. Then a member leaves, and the owner notches back. The one that has left can't meld `Bus`. *Today*, it
-    can.
+    refused. Then a member leaves, and the owner notches back. The one that has left can't meld `Bus`, as today, and
+    nothing is lent to it any more. *Today*, it can still meld `Config`, which was lent along with `Bus`, and its
+    contract for `Bus` comes back at the notch (run, #436).
 16. A second cluster spell is bound when the cluster is already there. Every member can meld it. *Today*, only its
     owner can, until somebody refreshes the shares.
 17. A fourth root joins, and is linked to one member only. The join raises at its end, and names the two that it

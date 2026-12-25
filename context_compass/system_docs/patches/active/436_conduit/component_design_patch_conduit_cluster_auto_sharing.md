@@ -26,13 +26,13 @@
   - Another leader keeps the object. Deleting the cluster closes it (*published*).
 - **What people see:** Without a leader, a meld is refused, and the error says so. When something can't be shared,
   also because two members aren't linked, the join raises at its end, and names who is missing what. The conduit is
-  a member all the same (*proposed*). *Not kept today:* nobody is told (canvas 17).
+  a member all the same (*recovered*). *Not kept today:* nobody is told (canvas 17).
 - **Always holds:**
   - A conduit is in one cluster at most (*recovered*).
   - A root that has ended is in no cluster (the owner, 2026-10-14).
   - The object of a cluster belongs to the cluster, and to none of its members (0.2.8237).
 - **Used by, and uses:** Used by AethericFrame, which owns the clusters, and by Conduit at the end of a root. Uses
-  Conduit for links and pulls, Creations, DevOps Control Plane, Transaction Admission Plane and Crystallizer.
+  Conduit for pulls, Creations, DevOps Control Plane, Transaction Admission Plane and Crystallizer.
 - **How we'll know:** `component_design_patch_conduit.md`, cases 13 to 17.
 - **State:** Built. Known differences, without a ticket yet: canvas 13 to 17.
 - **Made with:** Plain.

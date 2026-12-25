@@ -20,8 +20,10 @@
   - `bind` registers one thing at one address with one lifetime, and gives back its id (*published*). The same
     object registers once (D6). An address has one active spell in its world, and a second bind there is refused,
     and names it (the owner, 2026-06-20).
-  - `ensure_bound` binds what isn't registered yet, in one step, and says which of the two it was (*published*).
-    What is registered can also stand in another Book, or in another world.
+  - `ensure_bound` binds what isn't registered yet, in one step, and says which of the two it was (*published*). One
+    more case breaks it, and stays private until it's repaired (2026-12-25). What is registered can also stand in
+    another Book, or in another world, as long as ids count for the whole process, as they do by default. When each
+    world has ids of its own, `ensure_bound` binds it there again (run by melder_design_eng on 2026-12-25, #440).
   - `conjure` checks every spell once, and gives back the root (*published*). When a spell is broken, it raises the
     report, and there is no conduit (D5). The Book can conjure again once the cause is gone (*recovered*). *Not kept
     today* when it fails at its very end (canvas 4).
@@ -37,29 +39,40 @@
   - A Book ends with its root, and all its spells end with it: the active ones, and every parked version (the owner,
     2026-12-25). It can't end before it (*proposed*). *Not kept today* (canvas 1).
 - **What people see:** A call that isn't allowed here is refused with its reason, before anything has changed
-  (*recovered*). *Not kept today* by `configure_aether_frame` (canvas 3). A lookup that finds nothing gives back
-  nothing, and doesn't raise (*proposed*). *Not kept today* by three of them (canvas 6). When a Book takes over the
-  settings that its world shares, it says so, and leaves alone what somebody else holds (*proposed*). *Not kept
-  today* (canvas 2).
+  (*recovered*). *Not kept today* by `configure_aether_frame` (canvas 3), and by `bind_inactive` on the Book in an
+  automatic world. It runs the caller's hooks and claims an id before it refuses, and then gives the id back (run,
+  #440). A lookup that finds nothing gives back nothing, and doesn't raise (*proposed*). *Not kept today* by three
+  of them (canvas 6). When a Book takes over the settings that its world shares, it says so, and leaves alone what
+  somebody else holds (*proposed*). *Not kept today* (canvas 2).
 - **Always holds:**
   - The id, the address, the index and the mark for "active" never say different things about a spell (D1). *Not
     kept today* when somebody calls an index directly (canvas of the Binding Pipeline, 12).
-  - No meld meets a parked version (the owner, 2026-06-20).
+  - No meld builds or hands out a parked version (the owner, 2026-06-20). A purge, and the calls that look for live
+    objects by id, reach it on purpose.
   - An id belongs to one Book, from its bind until that Book gives it up (D7).
-  - The settings of a Book are final from its conjure on (*published*).
-  - Each window checks exactly what it has bound itself (*recovered*).
-  - A cache that can't be read or written stops nothing (the owner, 2026-10-24).
-- **Used by, and uses:** Used by Aether, AethericFrame, Conduit, ConduitWard, Meld, Binding Pipeline, SpellCompiler,
-  DevOps Control Plane, Crystallizer and Nexus. Uses Aether, AethericFrame, Binding Pipeline, SpellCompiler,
-  Conduit, ConduitWard, Meld, DevOps Control Plane and Transaction Admission Plane. It tells Nexus, Crystallizer and
+  - The settings of a Book are final from its conjure on (*published*). *Not kept today* for the Book's own bind
+    hooks, which can still be added then (run, #440).
+    - Each window checks exactly what it has bound itself (*recovered*). One more case breaks it, and stays private
+      until it's repaired (2026-12-25).
+  - A cache that can't be read or written stops nothing (the owner, 2026-10-24). *Not kept today* for a cache that
+    is whole outside and broken inside the part of one spell: conjure raises, after the Book counts as conjured
+    already (run, #440).
+- **Used by, and uses:** Used by AethericFrame, Conduit, ConduitWard, Meld, Binding Pipeline, SpellCompiler, DevOps
+  Control Plane, Crystallizer and Nexus. Uses Aether, AethericFrame, Binding Pipeline, SpellCompiler, Conduit,
+  ConduitWard, Meld, DevOps Control Plane and Transaction Admission Plane. It tells Nexus, Crystallizer and
   MutationResearch. It writes into Meld, Conduit, ConduitWard and its spells ("Where the borders leak" in `hld.md`).
+  Aether only keeps the settings that a world shares, and calls nothing on a Book.
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #294, #391 and #402. Without a ticket yet: canvas 1 to 4, 6, 7, 9 and 11.
-  What a bind tells the others, and what happens when one of them fails, is question 1 on #398.
+- **State:** Built. Known differences: #294, #391, whose cause lies in SpellCompiler, and #402. Without a ticket
+  yet: canvas 1 to 4, 6, 7, 9 and 11. #388 may be the one for canvas 1. melder_design_eng found four more on
+  2026-12-25 (#440): the broken part of a cache, `bind_inactive` on the Book, the Book's own bind hooks after
+  conjure, and conjure hooks that run while the Book is locked. Three tests pin the lookups that raise today (canvas
+  6), and change with them. What a bind tells the others, and what happens when one of them fails, is question 1 on
+  #398.
 - **Made with:** Plain.
 - **Details:** None.
-- **Why:** `decisions/INDEX.md`, D3 to D7, D13 to D15, D33 and D36. The other decisions stand with their day in the
-  canvas.
+- **Why:** `decisions/INDEX.md`, D1, D3 to D7, D13 to D15, D33, D36 and D56. The other decisions stand with their
+  day in the canvas.
 - **Still open:** 4 questions, at the end of `src_architecture_design.md`, under "Open questions: Spellbook".
 
 ## Its checks
@@ -91,7 +104,8 @@ For **"the first conjure settles which kind of world it is"** (D3):
 For **a late bind** (D13), and **windows** (*recovered*):
 
 7. Bind something late that has two providers for one parameter. The call raises, the spell stays, broken, and an
-   incident is open. Take one provider away, and meld it. It works, and the incident is closed. As today.
+   incident is open. Take one provider away, and meld it. It works, and the incident is closed. *Today*, the meld
+   still raises the old report, and the incident stays open until `validate_resolution()` has run (run, #440).
 8. One window binds A, B and C, and B raises. A stays, and C was never there. A has had no check until somebody
    melds it, or runs `validate_resolution()`. As today.
 9. Two threads bind late, each in a window of its own, one right after the other. Each call reports on its own
@@ -133,7 +147,8 @@ For **a permission that changes** (*open*):
 For **"a cache that can't be read or written stops nothing"** (the owner, 2026-10-24):
 
 17. Make the folder of the cache read-only, conjure, and meld. Both work, and the log has one line about it. Put a
-    broken file there, and conjure again. It works. As today.
+    broken file there, and conjure again. It works. As today for a file that is broken as a whole. A file that is
+    whole outside, and broken inside the part of one spell, stops conjure today (run, #440).
 
 For **"a plan from an earlier run is only used when everything that it was made from is still the same"**
 (*proposed*):
