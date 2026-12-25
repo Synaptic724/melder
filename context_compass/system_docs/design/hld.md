@@ -380,8 +380,9 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     (#409). D6 says that it registers once.
 17. When a spell arrives at a new owner by a transfer, a class that waits for it there isn't told. After a bind, it
     is (#210, set aside by the owner on 2026-11-08).
-18. A bind takes names of disposal methods for an object that exists already, and drops them without a word. The
-    configuration guide says that they are only looked for on a class. The README doesn't (#214).
+18. A bind takes names of disposal methods for an object that exists already, and for a function, and never uses
+    them. It doesn't say so. The configuration guide says that they are only looked for on a class. The README
+    doesn't (#214).
 19. Two link policies don't do what the reference says. With `block_all`, a conduit still links and borrows. With
     `whitelist_all`, a spell that was bound with `block` still can't be borrowed in the ordinary way (#422).
 20. The rules of a room don't hold everywhere (#428). What a rule hides still comes out in some places: the code of

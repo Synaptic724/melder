@@ -59,8 +59,11 @@ before, without a ticket:** 1, 12 and 13.
      spell. So `disposal_method_name=["close"]` goes through, and `close` never runs. That own names become metadata
      is the owner's decision of 2026-07-19, and the README says it. That a typing error disappears that way was
      noted on the same day (epic `object_contract_enrichment_program`). No answer about it was found.
-  2. **Names of disposal methods are dropped for an object that exists already.** Nothing says so (#214). *Run by
-     melder_0 on 2026-12-24 (#409).*
+  2. **Disposal methods that are named in a bind only count for a class.** For an object that somebody has built
+     already, and for what a function builds, `bind` takes the names, and nobody ever calls them. Nothing says so at
+     the bind. Only the configuration guide mentions it. That the names should count for an object that exists
+     already was accepted in September 2026, and put aside with the whole subject on 2026-09-19 (#214). *For an
+     object, run by melder_0 on 2026-12-24 (#409). For a function, from reading.*
   3. **A Protocol that is built on another one is only checked in part.** `bind` looks at the members that the
      Protocol itself declares, and not at those that it inherits. Data without a value isn't looked at either. So a
      class can be bound under a contract that it doesn't keep, and it fails at the first call. What speaks for

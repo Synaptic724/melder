@@ -83,8 +83,9 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
     After an error in the last, the spell stays bound (*published*).
   - A scan binds what a module itself has marked, each thing once, and nothing that it has only imported
     (*published*).
-- **What people see:** A second bind of the same thing is refused, and the error names what is bound already. Names
-  of disposal methods that are given for an object that exists already are dropped, and nothing says so (canvas 2).
+- **What people see:** A second bind of the same thing is refused, and the error names what is bound already.
+  Disposal methods that are named in a bind only count for a class. For an object that exists already, and for what
+  a function builds, they are never called, and nothing says so (canvas 2).
 - **Always holds:**
   - Every version of an index is bound the way its first one was (D10). A renamed class, or another address, is a
     new spell (D10).
