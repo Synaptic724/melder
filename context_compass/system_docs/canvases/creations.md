@@ -76,17 +76,22 @@ that nobody repairs them by accident:** 12, and the rest of 5 and 10.
      on `dict`. A transfer moves all other objects of a spell (D16). This one stays with the old owner, and the new
      one builds a second. After a contract change, it isn't let go either, so the next meld hands it out again. The
      check behind it comes from the time when a spell space kept its objects in the store of its conduit, in a
-     `dict`. That ended on 2026-05-30, and only the check stayed. *From reading, not run.*
+     `dict`. That ended on 2026-05-30, and only the check stayed. *Run by melder_0 on 2026-12-25 (#457).* It reaches
+     further than read: a bound class that is built on `dict` gets a second object at the new owner, too, and each
+     of the two is closed at the end of its own owner. The ticket is #468.
   2. **A `unique` function that returns `None` is called again.** For the store, nothing is there. The next meld
      calls the function once more. When it takes nothing from Melder, that meld then fails with "Key ... already
      exists in creations". When it does take something, it's called at every meld, and nothing says so. No decision
-     about it was found. *From reading, not run.*
-  3. **The order goes by the place, and not by the object.** A place keeps its rank from its first object. So in two
-     cases, an object ends after what it was built on, although the README says that a dependency outlives it.
+     about it was found. *Run by melder_0 on 2026-12-25 (#457).* The ticket is #469.
+  3. **The order goes by the place, and not by the object.** A place keeps its rank from its first object. So in
+     four cases, an object ends after what it was built on, although the README says that a dependency outlives it.
      Somebody purges the dependency and melds its user once more. Or the first meld gives the dependency with an
      `override`, and the second one builds it. Both were run on 2026-10-25 (S10 and S11, task
-     `rebind_while_old_objects_are_alive_tests`). A repair was proposed on that day, and what it costs a warm meld
-     still had to be measured. No answer is on record, and there is no ticket.
+     `rebind_while_old_objects_are_alive_tests`). The other two were found on 2026-12-25 (#457): the dependency is
+     notched to another version between two melds, or a second plugin is bound between two melds of a class that
+     takes a list of plugins. A repair was proposed on that day, and what it costs a warm meld still had to be
+     measured. That was done on 2026-12-25 (#457), and the figures stand with the first question about Creations, at
+     the end of `../design/src_architecture_design.md`. The ticket is #470.
   4. **An object that is finished late can land with somebody else.** A child conduit goes back to its pool while
      another thread still builds an object in it. The object then lies in the store of whoever gets that conduit
      next. The owner was told on 2026-09-25. What speaks for leaving it: otherwise, the end of a scope has to wait

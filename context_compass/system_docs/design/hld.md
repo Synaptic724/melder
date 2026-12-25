@@ -393,10 +393,11 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     the README says that a static room can change nothing. It creates and links nothing, but it can use live
     objects, and that is meant (D52, #428). The docs promise that a room learns what is withheld by its name, and
     never what's inside.
-21. Four promises about stored objects aren't kept in rare cases (canvas of Creations, 1 to 4). A `dict` doesn't
-    move along when its spell gets another owner. A `unique` function that returns `None` is called again. After a
-    purge or an `override`, a dependency can be closed before the object that was built on it. And an object that is
-    finished late can lie in a scope that somebody else uses by then.
+21. Four promises about stored objects aren't kept in rare cases (canvas of Creations, 1 to 4, and #468 to #470). A
+    `dict` doesn't move along when its spell gets another owner. A `unique` function that returns `None` is called
+    again. After a purge, an `override`, a notch or a new plugin, a dependency can be closed before the object that
+    was built on it (run on 2026-12-25, #457). And an object that is finished late can lie in a scope that somebody
+    else uses by then.
 22. What a borrower gets isn't always what the texts say (canvas of ConduitWard, 1, 2 and 10). With `read`, it can
     build like with `create`. An index link can lend a version that was bound with `block`. And after a notch at the
     lender, the calls that look at contracts answer wrongly about a version that was pulled before.

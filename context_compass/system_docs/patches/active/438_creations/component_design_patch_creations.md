@@ -20,7 +20,7 @@
     (*published*, D11). What its class takes, and from whom, makes no difference. The idle objects of a pool count,
     too. *Not kept today:* #403.
   - The newest object ends first, so nothing is closed before the objects that were built on it (*published*, the
-    owner's decision of 2026-08-01). *Not kept today* in two cases (canvas 3).
+    owner's decision of 2026-08-01). *Not kept today* in four cases (canvas 3, #470).
   - When a disposal method fails, the others still run, and all the failures are raised together once the scope has
     ended (*published*, the owner's decision of 2026-09-27).
   - Disposal methods that a bind names are called, whatever was bound (D54). *Not built yet* for what a function
@@ -53,7 +53,7 @@
   - When the scope itself ends, no object leaves the store before its disposal methods have run. *Not kept today:*
     #403.
   - A transfer and a contract change treat every object alike, whatever its type is (*proposed*). *Not kept today*
-    for a `dict` (canvas 1).
+    for a `dict` (canvas 1, #468).
   - Building one object, or closing it, holds up no other one (D17).
   - With `limited_quantity` and `queue`, no more objects are alive than the limit allows. An object that was built
     with an `override` doesn't count (the owner's decision of 2026-10-16), and when somebody lowers the limit, those
@@ -65,8 +65,8 @@
   into the pools. ConduitWard takes objects out, as its entry says. Uses Binding Pipeline, for the lifetime of a
   spell, its disposal methods and the settings of a pool, and Conduit, to know the root that somebody means.
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #403, #404, #458 (canvas 5) and #459 (canvas 10), and canvas 1 to 4, which
-  have no ticket yet. Not built yet: D54 (#460).
+- **State:** Built. Known differences: #403, #404, #468 (canvas 1), #469 (canvas 2), #470 (canvas 3), #458 (canvas
+  5) and #459 (canvas 10). Canvas 4 has no ticket yet. Not built yet: D54 (#460).
 - **Made with:** Plain.
 - **Details:** The settings of a pool stand in the guide "Managed spells", which is published.
 - **Why:** `decisions/INDEX.md`, D11, D16, D17, D18, D43, D48 and D54. The other decisions stand with their tickets
@@ -112,22 +112,27 @@ and both have `close`:
 12. Meld `Report`, purge `Database`, meld `Report` again, and end the scope. The new report is closed before the new
     database. *Today*, it's the other way around. *Open,* until the owner has answered.
 13. Meld `Report` with an `override` for its database, then without one, and end the scope. The second report is
-    closed before the database that was built for it. *Today*, it's the other way around. *Open,* as 12.
+    closed before the database that was built for it. *Today*, it's the other way around. *Open,* as 12. The same
+    goes for two more cases, run on 2026-12-25 (#457): `Database` is notched to another version between the two
+    melds of `Report`, or a `Desk` that takes `list[IPlugin]` is melded once more after a second plugin was bound.
+    *Today*, the database of the new version, or the second plugin, is closed first.
 
 For **"a transfer and a contract change treat every object alike"** (*proposed*):
 
 14. A `unique` function returns a `dict`, and another one a list. Meld both, and hand both spells to another root.
-    The new owner melds the same two objects. *Today*, it gets a second `dict`.
+    The new owner melds the same two objects. *Today*, it gets a second `dict`, and so it does for a class that is
+    built on `dict`. One of them is closed at the old owner's end, and the other at the new owner's (run on
+    2026-12-25, #457).
 15. The function that returns a `dict` takes something through a `SpellContract`. Pull another version of that. The
-    next meld calls the function again. *Today*, the old `dict` comes back.
+    next meld calls the function again. *Today*, the old `dict` comes back (run on 2026-12-25, #457).
 
 For **"a `unique` has one object in its store at most"**:
 
 16. Eight threads ask for the same `unique`, whose constructor takes a while. It ran once, and all eight have the
     same object. Meanwhile, a meld of another class in the same store goes through without waiting.
 17. A `unique` function returns `None`. The first meld raises, and names the function. *Today*, the first one gives
-    `None`, and the second one fails with an internal message, or calls the function again. *Open,* until the owner
-    has answered.
+    `None`, and the second one fails with an internal message, or calls the function again (run on 2026-12-25,
+    #457). *Open,* until the owner has answered.
 
 For **"only the scope that owns the objects may purge them"** (the owner, 2026-09-20):
 
