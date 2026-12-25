@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16302
-CONTENT_SHA256 = 'fc94663e819042bb52e1bc07d522d4d42a2338ac42a07d9b6d21deef9c1edbcc'
+LINE_COUNT = 16303
+CONTENT_SHA256 = '6c689a2c38098884e3af197dd571e48894cee68451980c0b9c31447315177a76'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -9866,7 +9866,8 @@ Behavior:
   seam back toward the outgoing version and restores what the check and the seam changed
   (`_revert_refused_notch`) before it raises; the research journal entry moved from `_apply_notch` to
   `_notch_spell`, written only once the notch stands. A notch either stands or leaves the index as it was, except when
-  that record raises (GitHub #402) (`src_architecture`, Operational Invariants). SUPERSEDED at 0.2.8334 (C15 of GitHub #209): a check that finds
+  that record raises (GitHub #402) (`src_architecture`, Operational Invariants). SUPERSEDED at 0.2.8334 (C15 of
+  GitHub #209): a check that finds
   the version broken keeps the switch - the version stays active and broken, the borrowers follow it, the
   promotion is journaled and `_notch_spell` returns the report (`_notch_broken_line` first), which
   `Conduit.notch_spell` raises after the commit; the reversal runs only when the window aborts, the borrower

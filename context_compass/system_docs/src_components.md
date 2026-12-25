@@ -9847,7 +9847,8 @@ Behavior:
   seam back toward the outgoing version and restores what the check and the seam changed
   (`_revert_refused_notch`) before it raises; the research journal entry moved from `_apply_notch` to
   `_notch_spell`, written only once the notch stands. A notch either stands or leaves the index as it was, except when
-  that record raises (GitHub #402) (`src_architecture`, Operational Invariants). SUPERSEDED at 0.2.8334 (C15 of GitHub #209): a check that finds
+  that record raises (GitHub #402) (`src_architecture`, Operational Invariants). SUPERSEDED at 0.2.8334 (C15 of
+  GitHub #209): a check that finds
   the version broken keeps the switch - the version stays active and broken, the borrowers follow it, the
   promotion is journaled and `_notch_spell` returns the report (`_notch_broken_line` first), which
   `Conduit.notch_spell` raises after the commit; the reversal runs only when the window aborts, the borrower

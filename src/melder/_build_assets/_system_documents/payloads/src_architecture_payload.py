@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7393
-CONTENT_SHA256 = '39c6d6c5ccff72653f0ce88337a578ad58e7ef06a9d8a2566712f125e91153ac'
+LINE_COUNT = 7394
+CONTENT_SHA256 = '9217c12a815f55d3aaa0ced3c6d311b0b4a15cb2fa4cf4aecbb8574e71deea9a'
 
 TEXT = """# Src Architecture (C4)
 
@@ -2534,7 +2534,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   slot. Managed pools stay keyed by spell_id. Two consequences: until the new binding builds, `has_live_creation`
   answers True for the old binding's object while `meld_existing_spell`, which reads the asking binding's slot, raises
   "not live"; and an existing object bound again under another binding while its first filing is alive is filed under
-  both keys (nothing is called on it at the end: it has no disposal methods, GitHub #456). Locks: no new lock and no lock-order edge -
+  both keys (nothing is called on it at the end: it has no disposal methods, GitHub #456). Locks: no new lock and no
+  lock-order edge -
   noting runs under the store lock, a leaf, and takes nothing under it; purge takes the asking definition's build lock
   (`Spell._lock` for `unique`, `slot_guard(store_key)` for the other slotted existences, none for `many`), then the
   store lock, and the shelf's other bindings' slots detach under the store lock alone, so a removed definition's build
