@@ -71,8 +71,10 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   more. It has to go deep enough to tell two things apart. With too little in it, a change isn't noticed. With too
   much, the cache is made anew all the time. In doubt, it's made anew.
 - **Promises:**
-  - A spell's id is the code of what is bound. For an object that exists already, it's the code of its class and its
-    data at the moment of the bind (D6, *published*). How something is bound isn't part of it (D6).
+  - A spell's id is the code of what is bound: the names of its module and of itself, and its compiled code, with
+    the code of its base classes. For an object that exists already, it's the code of its class and its data at the
+    moment of the bind (D6, *published*). How something is bound isn't part of it (D6). Neither are line numbers,
+    the order of the methods, and the imports at the top of the file (*recovered*).
   - The same code and the same data give the same id, whoever asks, from however deep in the program, and in every
     process with the same version of Python. Different data gives a different id. *Not kept today:* #411, and for
     objects of Python's library and of installed packages, whose data isn't read (canvas 7).
@@ -84,8 +86,9 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
     alike (the owner, 2026-12-25). *Not kept today:* #462.
   - Working an id out reads each thing that hangs on the object once, and remembers it until that bind is done. So
     the time goes by the number of things, and not by the number of ways to reach them (the owner, 2026-12-25). *Not
-    kept today:* #409. What can't change, such as code, may be remembered over several binds, until the conjure (the
-    owner, 2026-12-25). Data isn't, because it can change in between.
+    kept today:* #409. What can't change, such as code, may be remembered over several binds, until the conjure.
+    Then it's cleaned up, so that nothing stays behind (the owner, 2026-12-25). Data isn't remembered that long,
+    because it can change in between.
   - What can't become a spell is refused at the bind, and nothing of it is left: a module, a Protocol as a provider,
     a class as a spellframe, an object or a function with another lifetime than `unique`, a lambda without a name, a
     class of Melder's own (*published*).
@@ -125,7 +128,8 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   `remove_from_spell_index` (D56). Not built yet: D54 (#460), the inherited members of a Protocol (#461), and a call
   that changes how something is bound (#241, parked).
 - **Made with:** Plain.
-- **Details:** None.
+- **Details:** What each call does to a version and to its index is a table in the canvas, under "The life of a
+  version and of its index".
 - **Why:** `decisions/INDEX.md`, D6, D7, D8, D10 and D54 to D56. The runs stand on #409 and #410.
 - **Still open,** all for the owner. Until then, it stays as it is today:
   - Objects that exist already, as a whole: what do people and agents want to do with them? The owner wants that
