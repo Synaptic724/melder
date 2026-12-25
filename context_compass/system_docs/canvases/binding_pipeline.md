@@ -77,12 +77,19 @@ class `Spell` belongs to the story of the Spellbook (#440).
 
 ### `SpellCodeDigest`
 
-- **What it does:** Reads the code of a class or a function, and makes its id from it. For an object that exists
-  already, it reads the code of its class and its data. Comments, docstrings and line numbers don't count. The name
-  of a local variable does.
+- **What it does:** Works out the id of what is bound. That is one hash. What goes into it depends on what it is:
+  - *A class or a function:* the names of its module and of itself, and its compiled code. That is the body of every
+    method, with its parameters, defaults, annotations and decorators, the values in the class, and the code of its
+    base classes. The name of a local variable counts, too.
+  - *An object that exists already:* the same as for its class, and the data of the object.
+  - *Something from an installed package:* only its name and the version of the package. An object of such a class,
+    or of one from Python's library, also counts with the text that it gives of itself.
+  - *Never in it:* comments, docstrings, line numbers and the order of the methods. The imports at the top of a file
+    aren't in it either, and neither is a function that the code only calls.
 - **Why it's like that:**
-  - *The id says what is bound, and never how* (the owner, 2026-10-18, D6). Before, a changed method kept its id,
-    and one class under two names was two spells.
+  - *The id says what is bound, and never how* (the owner, 2026-10-18, D6). And only the code counts, without
+    docstrings and comments (the owner, on the same day). So a corrected typing error in a docstring makes no new
+    spell. Before, a changed method kept its id, and one class under two names was two spells.
   - *An installed package counts with its version,* and isn't read (the owner, 2026-10-18). Reading a large one took
     up to 3 milliseconds, and an upgrade would have changed the ids of the user's own classes.
   - *Two processes get the same id for the same thing.* So a recorded world can be compared with a running one. The
