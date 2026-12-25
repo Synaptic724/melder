@@ -109,9 +109,20 @@ Each with how somebody would see it broken.
   change are released. Broken when a service that fails keeps a bound spell out of its world. *Not kept today:*
   #402.
 
+- **Cleanup is a feature, and required everywhere** (the owner, 2026-12-25, D57). Every part ends what it holds when
+  its scope ends: once, in a fixed order, children before their parent and the logger last, and nothing is left to
+  the garbage collector. What a part only borrows, it lets go of, and doesn't end. Each part's design says what it
+  holds, who ends it, and in which order. A class that holds something gets its cleanup in the design when a change
+  adds or alters it (#467). Broken when a scope has ended, and something that it held is still alive or can still be
+  reached.
+
 ## Methods and structure
 
 - **Plain,** everywhere. No method was chosen for the whole system.
+- **The code follows the project's Python rules** (the owner, 2026-12-25, #467): cleanup, constructor and ownership,
+  docstrings and comments, type hints, what is never used, errors and logging, and tests. They stand in the rules of
+  the Python developer's role, and on a page of the project's rules that every role reads. A design leaves room for
+  them.
 - **One package,** in Python 3.14 or newer, inside the program that uses it (`hld.md`, section 6).
 - **What comes later:** the inside of Melder moves to Mojo, one part after the other (roadmap, a draft). Async comes
   as a kind of conduit of its own (D46). Neither is built yet, and nothing may stand in their way.

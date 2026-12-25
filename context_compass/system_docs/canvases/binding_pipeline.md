@@ -82,8 +82,8 @@ in `441_binding_pipeline`. The class `Spell` belongs to the story of the Spellbo
   4. **`bind_inactive` skips the checks that `bind` makes on what is bound.** Without a spell, `Bind.bind` gives
      back a decorator. The public `bind` refuses a missing spell before that, and `bind_inactive` doesn't: it fails
      with an internal `AttributeError`, and leaves nothing behind. It also parks a number or a text as a version,
-     which `bind` refuses. *Run by melder_design_eng on 2026-12-25 (#441).* Corrected on that day: it said before
-     that this way in can't be reached.
+     which `bind` refuses. *Run by melder_design_eng on 2026-12-25 (#441, #472).* Corrected on that day: it said
+     before that this way in can't be reached.
 
 ### `SpellCodeDigest`
 

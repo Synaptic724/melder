@@ -20,10 +20,10 @@
   - `bind` registers one thing at one address with one lifetime, and gives back its id (*published*). The same
     object registers once (D6). An address has one active spell in its world, and a second bind there is refused,
     and names it (the owner, 2026-06-20).
-  - `ensure_bound` binds what isn't registered yet, in one step, and says which of the two it was (*published*). One
-    more case breaks it, and stays private until it's repaired (2026-12-25). What is registered can also stand in
-    another Book, or in another world, as long as ids count for the whole process, as they do by default. When each
-    world has ids of its own, `ensure_bound` binds it there again (run by melder_design_eng on 2026-12-25, #440).
+  - `ensure_bound` binds what isn't registered yet, in one step, and says which of the two it was (*published*).
+    *Not kept today* when two objects get the same id (#411, #462). What is registered can also stand in another
+    Book, or in another world, as long as ids count for the whole process, as they do by default. When each world
+    has ids of its own, `ensure_bound` binds it there again (run by melder_design_eng on 2026-12-25, #440).
   - `conjure` checks every spell once, and gives back the root (*published*). When a spell is broken, it raises the
     report, and there is no conduit (D5). The Book can conjure again once the cause is gone (*recovered*). *Not kept
     today* when it fails at its very end (canvas 4).
@@ -52,20 +52,24 @@
   - An id belongs to one Book, from its bind until that Book gives it up (D7).
   - The settings of a Book are final from its conjure on (*published*). *Not kept today* for the Book's own bind
     hooks, which can still be added then (run, #440).
-    - Each window checks exactly what it has bound itself (*recovered*). One more case breaks it, and stays private
-      until it's repaired (2026-12-25).
+    - Each window checks exactly what it has bound itself (*recovered*). *Not kept today* after an interrupt inside
+      a window: it stays open, and the next bind on that thread joins it without a check (#483).
   - A cache that can't be read or written stops nothing (the owner, 2026-10-24). *Not kept today* for a cache that
     is whole outside and broken inside the part of one spell: conjure raises, after the Book counts as conjured
-    already (run, #440).
+    already (run, #440, #484).
 - **Used by, and uses:** Used by AethericFrame, Conduit, ConduitWard, Meld, Binding Pipeline, SpellCompiler, DevOps
   Control Plane, Crystallizer and Nexus. Uses Aether, AethericFrame, Binding Pipeline, SpellCompiler, Conduit,
   ConduitWard, Meld, DevOps Control Plane and Transaction Admission Plane. It tells Nexus, Crystallizer and
   MutationResearch. It writes into Meld, Conduit, ConduitWard and its spells ("Where the borders leak" in `hld.md`).
   Aether only keeps the settings that a world shares, and calls nothing on a Book.
+- **Cleanup** (required, D57): It holds its spells and their indexes, its windows, its plans, and its one root
+  conduit. When the Book ends, its root ends first, then its spells and their indexes, and its own fields last
+  (*proposed*). The settings that its world shares, it only lets go of. *Not kept today:* `cleanup()` takes the
+  spells from under a root that goes on (canvas 1).
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #294, #391, whose cause lies in SpellCompiler, and #402. Without a ticket
   yet: canvas 1 to 4, 6, 7, 9 and 11. #388 may be the one for canvas 1. melder_design_eng found four more on
-  2026-12-25 (#440): the broken part of a cache, `bind_inactive` on the Book, the Book's own bind hooks after
+  2026-12-25 (#440): the broken part of a cache (#484), `bind_inactive` on the Book, the Book's own bind hooks after
   conjure, and conjure hooks that run while the Book is locked. Three tests pin the lookups that raise today (canvas
   6), and change with them. What a bind tells the others, and what happens when one of them fails, is question 1 on
   #398.
@@ -148,7 +152,7 @@ For **"a cache that can't be read or written stops nothing"** (the owner, 2026-1
 
 17. Make the folder of the cache read-only, conjure, and meld. Both work, and the log has one line about it. Put a
     broken file there, and conjure again. It works. As today for a file that is broken as a whole. A file that is
-    whole outside, and broken inside the part of one spell, stops conjure today (run, #440).
+    whole outside, and broken inside the part of one spell, stops conjure today (run, #440, #484).
 
 For **"a plan from an earlier run is only used when everything that it was made from is still the same"**
 (*proposed*):

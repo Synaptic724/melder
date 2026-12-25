@@ -36,7 +36,7 @@
 - **Always holds:**
   - A link is there for both sides, or for neither (*recovered*).
   - Every borrower hears of a change at its lender, whoever links, unlinks or ends at that moment (*proposed*). *Not
-    kept today* when a root ends (canvas 4).
+    kept today* when a root ends (canvas 4, #479).
   - A version that is cleaned up leaves every contract first (D15). *Not kept today* while a linked root ends
     (#415).
   - A pull, a removal and a sever drop the stored objects whose class takes what has changed. The end of a lender
@@ -62,6 +62,9 @@
   It writes a borrowed spell into the borrower's Spellbook, and the link into the lender's. A transfer writes into
   both ("Where the borders leak" in `hld.md`). It may take an object out of Creations only for the lines above that
   say so.
+- **Cleanup** (required, D57): It holds the links, the contracts and the list of children of its conduit. At the
+  end, the children end first, and the links are let go of only after the borrower's objects have been disposed
+  (*proposed*). *Not kept today:* it lets go of its links first, and that is the cause of #403.
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #403, #404, #405, #414 (canvas 5), #415, #422 and #426. melder_design_eng
   found more on 2026-12-25 (#437): a lookup of borrowed spells that doesn't take the ward's lock, and a pull with
@@ -174,8 +177,8 @@ For **"every borrower hears of a change at its lender"** (*proposed*):
 
 15. One lender, and four borrowers by index link. The lender notches back and forth, while borrowers end and new
     ones link. After each notch, every borrower that is still there has the new version, and no notch fails with an
-    internal error. *Today*, a notch can fail with an internal error at its start when a borrower ends (run, #437).
-    That it can stop in the middle is from reading only.
+    internal error. *Today*, a notch can fail with an internal error at its start when a borrower ends (#479). That
+    it can stop in the middle is from reading only.
 
 For **"after a failed pull, nothing has changed"** (*recovered*, not kept today):
 
@@ -227,7 +230,7 @@ For **"after a failed transfer, everything is as it was"** (D16) and **"the call
 26. A transfer fails after the borrowers have lost the spell. Each one has it back with the permission that it had,
     and the share of a cluster still counts as one. One incident is open. *Today*, the borrowers don't get it back
     at all, because the step that gives it back runs before the spell is back with its old owner. The incident is
-    closed at once, although its text says that the rollback is incomplete (run, #437).
+    closed at once, although its text says that the rollback is incomplete (#475).
 27. `include_dependencies=True`, and one of the dependencies can't be moved. The spell has moved, and the call names
     the dependency that stayed. *Today*, the call names nothing. When the dependency's own transfer fails inside the
     move, that one opens an incident of its own. Only a failure in its first check leaves no trace (run, #437).

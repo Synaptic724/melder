@@ -44,6 +44,8 @@
 - **Always holds:** One place decides what a room may see, and every call goes through it (*proposed*).
 - **Used by, and uses:** Used by agents and tools. Spellbook tells it what has changed. Uses Aether, Conduit,
   Spellbook, DevOps Control Plane, MutationResearch and Crystallizer.
+- **Cleanup** (required, D57): A room holds its rules and what it has handed out. It ends when it's closed or its
+  world ends, and nothing that it handed out works after that (*proposed*).
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #419, #420, #421, #423, #424, #425 and #427. #428 collects them, with four
   more that have no ticket of their own. In a codegen room, the rules about conduits and spells don't hold for room

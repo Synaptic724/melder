@@ -94,7 +94,7 @@ belong to. **Decided, so that nobody repairs it by accident:** none of the numbe
      the other side, and doesn't keep them from using those lists meanwhile. When one of them tells its borrowers
      about a notch at that moment, it can stop in the middle, as before 0.2.8231. That was repaired for a link and
      for its end, and not for the end of a root. *From reading.* melder_design_eng ran it on 2026-12-25 (#437): the
-     notch failed at its start with an internal error, and not in the middle.
+     notch failed at its start with an internal error, and not in the middle. The ticket is #479.
   5. **A failed pull can end links that it has nothing to do with** (#414). A pull with its dependencies links to
      every conduit that owns one of them. When it fails, those new links have to go again. But every link of the
      borrower goes over which nothing is lent, also an older one, and also the one to the lender itself. The same
@@ -228,7 +228,7 @@ belong to. **Decided, so that nobody repairs it by accident:** none of the numbe
   20. **A failed transfer doesn't give back what the borrowers had.** A borrower doesn't get the spell back at all.
       The step that gives it back runs before the spell is back with its old owner, and fails. The incident is
       closed at once, although its text says that the rollback is incomplete. *Run by melder_design_eng on
-      2026-12-25 (#437).* Corrected on that day: it said that a borrower gets the spell back with another
+      2026-12-25 (#437, #475).* Corrected on that day: it said that a borrower gets the spell back with another
       permission.
   21. **A second incident after a transfer comes only without a revalidator.** It says "Ownership transfer completed
       but no revalidator is registered". The compiler registers one for each conduit, so it doesn't come after a

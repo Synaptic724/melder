@@ -23,17 +23,17 @@
   - When a scope ends, its children end first, then its spell spaces, and then its own objects. All of it ends, also
     when something fails, and the failures are raised together (*published*, the owner, 2026-09-27). *Not kept
     today* for a spell space that another thread has opened with `with`: it ends only when that thread leaves it,
-    and a meld in it meanwhile fails with an internal error (run by melder_design_eng on 2026-12-25, #436). `with`
+    and a meld in it meanwhile fails with an internal error (run by melder_design_eng on 2026-12-25, #474). `with`
     does the same as `cleanup()` (*published*).
   - Ending a root is final. A child goes back to a pool, and is used again (*recovered*). Whoever gets it next gets
-    it empty, without the objects, the name and the hooks of the one before (*recovered*). One more case breaks it,
-    and stays private until it's repaired (2026-12-25). *Not kept today* when something still works in it (canvas 1,
-    and 4 of the canvas of Creations).
+    it empty, without the objects, the name and the hooks of the one before (*recovered*). *Not kept today:* a
+    pooled child can get itself as its own child (#480). *Not kept today* when something still works in it (canvas
+    1, and 4 of the canvas of Creations).
   - A child can have a name. It's unique in its world, and gone when the scope ends (*published*).
   - An upgrade makes a root of a child. Its id and its objects stay, and its new Spellbook is empty (*published*).
   - A spell space is a scope for one request. What was resolved for it ends with it (*published*). A spell space
-    that has ended refuses every call (the owner, 2026-09-27). One more case breaks it, and stays private until it's
-    repaired (2026-12-25).
+    that has ended refuses every call (the owner, 2026-09-27). *Not kept today:* a notch that lands while a spell
+    space runs its first check doesn't wait for it (#481).
 - **What people see:** After its end, a scope refuses every call, and says so. *Not kept today* by a child in its
   pool (canvas 1), and on a root or a child that has ended, by `enter_spellspace()` and the calls about contracts,
   which fail with an internal error (run, #436). A call that needs a root, a dynamic world, or something that was
@@ -44,7 +44,7 @@
   - A child never outlives its parent (*recovered*).
   - What was switched off for a world is off for every call (*published*). *Not kept today:* the switch that refuses
     every change after conjure lets a notch and an index move through (canvas 2), and the switch for changes of
-    contracts refuses nothing (run, #436).
+    contracts refuses nothing (#482).
   - A pause holds the whole lineage: the conduit, its children and their spell spaces (*proposed*). *Not kept
     today:* `disable_meld()` holds only the one conduit (canvas 3), and nothing holds a spell space (canvas 20). In
     an automatic world, there is no pause (D4), so `disable_meld()` raises there and says so (*proposed*). *Today*,
@@ -57,11 +57,14 @@
   Crystallizer and Nexus. Uses AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, ConduitWard, Meld,
   Creations, DevOps Control Plane, Transaction Admission Plane, Crystallizer and Nexus. It writes into ConduitWard
   and Meld ("Where the borders leak" in `hld.md`). Aether only reads one of its fields.
+- **Cleanup** (required, D57): It holds its children, its spell spaces, its store, its ward and its gate. The order
+  stands under "Promises": its children, its spell spaces, its own objects, and its fields last. What it borrows
+  from its root or its world, it only lets go of.
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences, without a ticket yet: canvas 1 to 4, 6, 7, 9 and 20. A hook of a conduit, a
   link or a contract that fails is only written to the log (canvas 8). The rule that "After an error", in section 5
   of `hld.md`, proposes would cover it. melder_design_eng found two more on 2026-12-25 (#436): a spell space that
-  another thread holds open, and a cleanup through a child that records no initiator.
+  another thread holds open (#474), and a cleanup through a child that records no initiator.
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D4, D18, D21, D23 and D27. The other decisions stand with their tickets in the

@@ -36,6 +36,8 @@
 - **Used by, and uses:** Used by Spellbook, at conjure and at a late bind, by Meld for a check that is owed, and by
   DevOps Control Plane. Uses Binding Pipeline, for what was read at the bind, and DevOps Control Plane, where it
   records its result.
+- **Cleanup** (required, D57): It holds what each step found out about a spell, and its plans. They end when the
+  spell is cleaned up, or gets a new plan (*proposed*). The cache of plans on disk is no object, and stays.
 - **How we'll know:** "Its checks", below, once it's written. Until then, the cases stand in
   `constructor_parameters.md`.
 - **State:** Built. Known differences:

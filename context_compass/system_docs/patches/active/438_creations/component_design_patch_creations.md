@@ -44,7 +44,7 @@
   - A pooled object is lent, and it's the holder who gives it back (D43). Its reset methods run at each return, and
     its disposal methods only when the pool lets go of it (*published*). `elastic` never refuses, `limited_quantity`
     does at its limit, and `queue` waits, but never longer than the time that was set (*published*). What a wrong
-    return does isn't said yet. One more case breaks it, and stays private until it's repaired (2026-12-25).
+    return does isn't said yet. *Not kept today:* the same object given back twice is lent to two holders (#476).
 - **What people see:** Nothing, when all goes well. Otherwise one ExceptionGroup with every failure, once the scope
   has ended. A purge says how many objects it has ended. When an object is finished after its store has ended for
   good, it's closed, and its meld raises. *Not kept today* for an object without disposal methods: the meld fails
@@ -71,6 +71,8 @@
   one for each cluster, and they end them. Aether makes and ends the one way back into the pools. ConduitWard takes
   objects out, as its entry says. Uses Binding Pipeline, for the lifetime of a spell, its disposal methods and the
   settings of a pool, and Conduit, to know the root that somebody means.
+- **Cleanup** (required, D57): Ending what it holds is its job ("Promises", above). A store and a pool end after
+  their objects, and a store that has ended takes nothing new in.
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #403, #404, #468 (canvas 1), #469 (canvas 2), #470 (canvas 3), #458 (canvas
   5) and #459 (canvas 10). Canvas 4 has no ticket yet. Not built yet: D54 (#460).

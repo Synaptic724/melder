@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 10, of 2026-12-25.
+**Signed off:** Not yet. This is a draft. It's draft 11, of 2026-12-25.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -45,6 +45,8 @@ the wiring.
 - Changing, checking or repairing one spell never holds up the others (D17).
 - An object belongs to the scope that built it, and ends with it (D11).
 - An old version stays until somebody removes it, and going back to it is one call (*published*).
+- Cleanup is a feature, and every part has it: whatever a part holds ends with its scope, once and in a fixed order,
+  and nothing is left to the garbage collector (D57).
 
 **What it never does.**
 
@@ -70,7 +72,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 10. Not signed off |
+| Status | Draft 11. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -492,3 +494,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   yet": 22 to 31.
 - 2026-12-25, draft 10, melder_architect: the owner decided that disposal methods that a bind names are called,
   whatever was bound (D54, #460).
+- 2026-12-25, draft 11, melder_architect: the owner decided that cleanup is a feature, and that every design shows
+  it as required (D57, #467). The code follows the project's Python rules.

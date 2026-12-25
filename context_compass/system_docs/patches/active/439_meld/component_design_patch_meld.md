@@ -18,8 +18,8 @@
 - **Promises:**
   - Somebody asks by name, by class, by address, or by the id of an index, and gets the version that is active now.
     An id is exactly one version, and only the active one gets built (*published*). What isn't registered isn't
-    found, and the meld raises (*recovered*). One more case breaks it, and stays private until it's repaired
-    (2026-12-25).
+    found, and the meld raises (*recovered*). *Not kept today* when several threads meld by object at once: some
+    fail with an internal error (#477).
   - A class gets that class, or another version of it (D53). *Not built yet* (canvas 2, #408).
   - The object has the lifetime of its spell: the same one again, or a new one (*published*). When several threads
     ask for the first time at the same moment, one of them builds it, and all of them get that one (*recovered*).
@@ -56,7 +56,8 @@
   - Nothing gets added between a meld and an object whose plan is ready (D18).
   - A meld waits for the spell that it needs, and for no change elsewhere (D17). *Not kept today:* one owed check
     slows down the whole Book (canvas 6, #342). While a notch holds its window open, melds of spells that it doesn't
-    touch wait, too (run, #439). One more case breaks it, and stays private until it's repaired (2026-12-25).
+    touch wait, too (run, #439). A notch that lands while a spell space runs its first check doesn't wait, and the
+    meld in the space fails (#481).
   - As long as a meld uses a plan, nobody takes it away (the owner, 2026-09-26). *Not kept today* by a check of the
     whole Book, and by a transfer (canvas 16 and 18).
   - No meld waits without an end (D1: nothing is left stuck). *Not kept today* (canvas 16, #392).
@@ -65,11 +66,15 @@
 - **Used by, and uses:** Used by Conduit, which has the public calls, and by Spellbook, Binding Pipeline,
   SpellCompiler and ConduitWard. Uses Aether, AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, Creations
   and DevOps Control Plane. It writes marks on a spell ("Where the borders leak" in `hld.md`).
+- **Cleanup** (required, D57): It holds the creation context of each spell, and its lookup caches. They end with
+  their spell or their conduit, and a cache holds no object after its scope has ended (*proposed*). *Not kept
+  today:* the cleanup of a creation context swallows its errors (#439), and the lookup cache can grow past its limit
+  (#477).
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #392, #408, #410, #413. Without a ticket yet: canvas 1, 4, 5, 8 and 12, and
-  what melder_design_eng found on 2026-12-25 (#439): a constructor that notches waits 30 seconds for itself (near
-  #295), a spell space without the three doors that look, and a transfer whose errors at both owners don't name it.
-  The first of them matters most, because a borrower can break a spell of its lender without wanting to.
+  what melder_design_eng found on 2026-12-25 (#439): a constructor that notches waits 30 seconds for itself (#473,
+  near #295), a spell space without the three doors that look, and a transfer whose errors at both owners don't name
+  it. The first of them matters most, because a borrower can break a spell of its lender without wanting to.
 - **Made with:** Plain.
 - **Details:** `constructor_parameters.md` has what counts as "that class".
 - **Why:** `decisions/INDEX.md`, D1, D17 to D19, D25, D33 to D35 and D53. The other decisions stand with their day

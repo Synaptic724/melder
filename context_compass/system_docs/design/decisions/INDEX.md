@@ -156,6 +156,17 @@ room. Turned down: taking over the import of ordinary modules.
 
 Cleaning up a spell never disposes what it built. An object doesn't own the `many` objects that it was given.
 
+### D57. Cleanup is a feature, and every part has it
+
+2026-12-25, #467. For all parts.
+
+Whatever a part holds ends when its scope ends: once, in a fixed order, children before their parent, and nothing is
+left to the garbage collector. What a part only borrows, it lets go of, and doesn't end. Every design shows it as
+required: each part's design says what the part holds, who ends it, and in which order, and so does each canvas. A
+class that holds something gets its cleanup in the design when a change adds or alters it. The code follows the
+project's Python rules for it. Turned down: going through every class of today's code first. Which parts keep it
+today isn't checked yet.
+
 ### D54. Disposal methods that a bind names are called, whatever was bound
 
 2026-12-25, #460. For Binding Pipeline, Creations.

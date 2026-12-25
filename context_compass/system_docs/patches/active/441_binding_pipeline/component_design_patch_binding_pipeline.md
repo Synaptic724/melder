@@ -34,15 +34,16 @@
   - A package that is installed counts with its version (D6), and that is the version of exactly the package that
     the class comes from (the owner, 2026-12-25). *Not kept today* for packages that share the first part of their
     name (#463).
-    - The same object registers once (D6). One more case breaks it, and stays private until it's repaired
-      (2026-12-25).
+    - The same object registers once (D6). *Not kept today* when two objects get the same id: `ensure_bound` then
+      gives back the first one's id, and binds nothing (#411, #462).
   - Two different objects that exist already can both be bound, each under a name of its own, also when they look
     alike (the owner, 2026-12-25). *Not kept today:* #462.
   - Working an id out reads each thing that hangs on the object once, and remembers it until that bind is done. So
     the time goes by the number of things, and not by the number of ways to reach them (the owner, 2026-12-25). *Not
-    kept today:* #409. One more case breaks it, and stays private until it's repaired (2026-12-25). What can't
-    change, such as code, may be remembered over several binds, until the conjure. Then it's cleaned up, so that
-    nothing stays behind (the owner, 2026-12-25). Data isn't remembered that long, because it can change in between.
+    kept today:* #409. While the id is worked out, the Book's bind lock is held, so the other binds of that Book
+    wait (#409). What can't change, such as code, may be remembered over several binds, until the conjure. Then it's
+    cleaned up, so that nothing stays behind (the owner, 2026-12-25). Data isn't remembered that long, because it
+    can change in between.
   - What can't become a spell is refused at the bind, and nothing of it is left: a module, a Protocol as a provider,
     a class as a spellframe, an object or a function with another lifetime than `unique`, a lambda without a name, a
     class of Melder's own (*published*).
@@ -78,11 +79,15 @@
     work like a notch. It was never switched on.
 - **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses Spellbook, SpellCompiler,
   which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
+- **Cleanup** (required, D57): It holds the index of each spell, and the memory of the id work. An index ends with
+  its last version, and a version with its cleanup or with its Book. What the id work remembers for one bind ends
+  with that bind, and what may be kept longer ends at the conjure (#409). A refused bind leaves nothing behind
+  (*proposed*). *Not kept today:* a refused bind leaves an index behind that nobody ends (#441).
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #409, #411, #462, #463, #464 and #465. Without a ticket yet: canvas 4
-  (`bind_inactive` skips the checks that `bind` makes), canvas 9, the mark that a refused meld leaves (case 16), the
-  data inside an object (canvas 7), and `remove_from_spell_index` (D56). Not built yet: D54 (#460), the inherited
-  members of a Protocol (#461), and a call that changes how something is bound (#241, parked).
+- **State:** Built. Known differences: #409, #411, #462, #463, #464, #465, #471 (case 16) and #472 (canvas 4).
+  Without a ticket yet: canvas 9, the data inside an object (canvas 7), and `remove_from_spell_index` (D56). Not
+  built yet: D54 (#460), the inherited members of a Protocol (#461), and a call that changes how something is bound
+  (#241, parked).
 - **Made with:** Plain.
 - **Details:** What each call does to a version and to its index is a table in the canvas, under "The life of a
   version and of its index".
@@ -172,7 +177,7 @@ For **"what is built on a class is checked again when the class is bound another
     with `unique_per_spell_space`. The next meld of `Report` is refused, and the error names both and their
     lifetimes. Bind `Session` as `unique` again, and `Report` can be melded. *Today*, its next meld still raises,
     and speaks of a spell space, until `validate_resolution()` has run, because the refused meld left a mark on
-    `Report`. Without a refused meld in between, it melds at once (run, #441).
+    `Report`. Without a refused meld in between, it melds at once (run, #441, #471).
 
 For **"only Melder changes a SpellIndex"** (D55):
 
