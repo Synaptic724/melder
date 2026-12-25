@@ -420,6 +420,8 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
 31. A Book can lose its settings and hooks without a word, when its world shares one configuration (canvas of
     Spellbook, 2). And two arguments of `configure_aether_frame` raise whatever somebody passes, in a Book that was
     made without a configuration (3).
+32. A build plan from an earlier run can be used although a parameter of a constructor means another class now. Then
+    the wrong object arrives, and nothing says so (#464).
 
 ## 6. Delivery and operation
 

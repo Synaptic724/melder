@@ -28,7 +28,7 @@ nothing. What the part has to do stands in its design entry, "Spellbook", in `..
 | `Spellbook` | Holds the spells of one program part, and conjures its one root conduit | 1 to 10 |
 | `BindWindow` | Remembers what one window has bound | nothing |
 | `Spell` | Everything about one version of what was bound: what it is, how it was bound, whose it is, and its plan | 11 and 12 |
-| `SpellbookCreationSystem` | Does the work of a conjure, and runs the checks | 13 and 14 |
+| `SpellbookCreationSystem` | Does the work of a conjure, and runs the checks | 13, 14 and 18 |
 | `SpellBinder` | Binds step by step: `binder.bind(X).as_unique().finalize()` | nothing |
 | `SpellbookConfiguration` | The settings of a Book, and the hooks for its conduits | 15 and 16 |
 | `Existence` | The seven lifetimes | nothing |
@@ -38,8 +38,8 @@ nothing. What the part has to do stands in its design entry, "Spellbook", in `..
 | `SpellType` | Class, function, lambda, or an object that exists already, and how it's addressed | nothing |
 | `ResolutionStyleMatrix` | A table that says which of them can have which lifetime | 17 |
 
-**New finds:** 2, 4, 6, 7, 9 to 12 and 14. **With a ticket:** 5 (#294). **Known before, without a ticket:** 1, 3, 8,
-13, 15 and 16. **Only for tests:** 17.
+**New finds:** 2, 4, 6, 7, 9 to 12 and 14. **With a ticket:** 5 (#294) and 18 (#464). **Known before, without a
+ticket:** 1, 3, 8, 13, 15 and 16. **Only for tests:** 17.
 
 ## The objects
 
@@ -154,6 +154,11 @@ nothing. What the part has to do stands in its design entry, "Spellbook", in `..
       stand in the log, as with all hooks of a conduit (canvas of Conduit, 8).
   14. **Ten of its functions only tests call, or nobody.** Most of them are the single steps that were put together
       into one later. *From a search in the source.*
+  18. **A plan from an earlier run can hand out the wrong class.** Say that a constructor asks for `Storage`, and
+      that this is only another name for `SqlStorage`. Then somebody lets the name mean `FileStorage`, and both
+      classes stay bound. All ids are the same, so the plan from before is used. The constructor gets a
+      `SqlStorage`, and nothing says so. The part of the cache that knows who gets what looks at that, and the one
+      with the finished plans doesn't (#464). *From reading, not run.*
 
 ### `SpellBinder`
 

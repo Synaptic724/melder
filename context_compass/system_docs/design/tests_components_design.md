@@ -158,6 +158,13 @@ For **"a cache that can't be read or written stops nothing"** (the owner, 2026-1
 17. Make the folder of the cache read-only, conjure, and meld. Both work, and the log has one line about it. Put a
     broken file there, and conjure again. It works. As today.
 
+For **"a plan from an earlier run is only used when everything that it was made from is still the same"**
+(*proposed*):
+
+18. `Report` asks for `Storage`, which is another name for `SqlStorage`. `FileStorage` is bound as well. Conjure,
+    and end the program. Let `Storage` mean `FileStorage`, and conjure again. `Report` gets a `FileStorage`.
+    *Today*, by reading, it gets a `SqlStorage` (#464).
+
 ### Component: Conduit
 
 What stands as *today* in 2, 5 to 10, 13 and 15 to 17 is from reading the code (#436). Nobody has run it yet.

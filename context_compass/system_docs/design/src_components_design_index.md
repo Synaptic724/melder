@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T10:37:08Z |
-| line_count | 631 |
+| generated_at | 2026-12-25T10:39:17Z |
+| line_count | 634 |
 | line_ending | lf |
-| content_sha256 | `a8a11a950b246af881dad19f351d02bb55ad4adb50d171d2f00db036f98bad9b` |
+| content_sha256 | `d332c1597a33f206be8191756da7b53470524a0517d3b3722838024167d950a0` |
 | sections | 12 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,15 +27,15 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 13-544 | 2 | C3 Components Catalog |
-| 15-58 | 3 | C3 Components Catalog > Component: SpellCompiler |
-| 59-124 | 3 | C3 Components Catalog > Component: Binding Pipeline |
-| 125-186 | 3 | C3 Components Catalog > Component: Spellbook |
-| 187-247 | 3 | C3 Components Catalog > Component: Conduit |
-| 248-344 | 3 | C3 Components Catalog > Component: ConduitWard |
-| 345-417 | 3 | C3 Components Catalog > Component: Meld |
-| 418-496 | 3 | C3 Components Catalog > Component: Creations |
-| 497-544 | 3 | C3 Components Catalog > Component: Nexus |
-| 545-631 | 2 | C2 Subcomponents Catalog |
-| 547-597 | 3 | C2 Subcomponents Catalog > Subcomponent: Ownership Transfer |
-| 598-631 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitCluster Auto-Sharing |
+| 13-547 | 2 | C3 Components Catalog |
+| 15-61 | 3 | C3 Components Catalog > Component: SpellCompiler |
+| 62-127 | 3 | C3 Components Catalog > Component: Binding Pipeline |
+| 128-189 | 3 | C3 Components Catalog > Component: Spellbook |
+| 190-250 | 3 | C3 Components Catalog > Component: Conduit |
+| 251-347 | 3 | C3 Components Catalog > Component: ConduitWard |
+| 348-420 | 3 | C3 Components Catalog > Component: Meld |
+| 421-499 | 3 | C3 Components Catalog > Component: Creations |
+| 500-547 | 3 | C3 Components Catalog > Component: Nexus |
+| 548-634 | 2 | C2 Subcomponents Catalog |
+| 550-600 | 3 | C2 Subcomponents Catalog > Subcomponent: Ownership Transfer |
+| 601-634 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitCluster Auto-Sharing |
