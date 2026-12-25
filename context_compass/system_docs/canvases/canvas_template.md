@@ -10,7 +10,8 @@
 
 The <number> modules and <number> classes of story #<number>, as they are today, at source <version>. A canvas says
 what an object does, why it was built like that, who relies on it, and what looks odd. It changes nothing. What the
-part has to do stands in its design entry, which is a draft until it's signed off: `../design/draft/<part>.md`.
+part has to do stands in its design patch until it's signed off and built: `component_design_patch_<part>.md`, in
+`<folder>`.
 
 - **Read by** <agent> on <day>, at commit <commit>: <what was read to its end, and what wasn't>. Where a line comes
   from a run, it says so. <Who held it against the code, and when.>
@@ -51,6 +52,6 @@ ticket. Whether it works like that today, or isn't built yet.>
 
 **Still to work out,** by the team:
 
-- <Each question that the owner has left open, with its ticket. The sign-off doesn't cover these. None of them moves
-  into the design entry before it's settled. Until then, it stands at the end of the design document, under "Open
-  questions".>
+- <Each question that the owner has left open, with its ticket. The sign-off doesn't cover these. None of them goes
+  into the design patch before it's settled. Until then, it stands at the end of `src_architecture_design.md`, under
+  "Open questions".>

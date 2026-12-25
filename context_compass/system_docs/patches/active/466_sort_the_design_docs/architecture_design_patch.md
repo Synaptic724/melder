@@ -1,21 +1,21 @@
 <!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
      value. -->
 
-# Draft: the architecture of Melder
+# Design patch: the whole
 
-This isn't in the design yet, because the owner hasn't signed it off. After the yes, it moves into
-`../src_architecture_design.md`.
+- **Signed off:** Not yet. This is a draft.
+- **Worked in:** Nothing yet.
+- **Comes from:** `hld.md`, draft 10, and `decisions/INDEX.md`.
+- **Builds on:** Nothing.
 
-**Signed off:** Not yet. This is a draft.
-
-It comes from the HLD (`../hld.md`) and the owner's decisions (`../decisions/INDEX.md`). A line with a D-number is a
+It comes from the HLD (`hld.md`) and the owner's decisions (`decisions/INDEX.md`). A line with a D-number is a
 decision. *Proposed* is the architect's. Everything else was worked back from what exists, and nobody has said yet
 that it was meant. The names of the parts are those of the context docs.
 
 ## Main parts
 
-"Owns" is the data that only this part writes. An entry is a draft in this folder until the owner has signed it off,
-and then it stands in `../src_components_design.md`.
+"Owns" is the data that only this part writes. An entry is a draft in a design patch until the owner has signed it
+off, and then it stands in `src_components_design.md`.
 
 - **Aether** owns the worlds, the root configuration, and the registry of spell ids that counts for the whole
   process, as it does by default. It leaves everything inside a world to that world. No entry yet.
@@ -80,7 +80,7 @@ yet. *Proposed:* what isn't listed here needs a change of this list first.
 
 **Known differences:**
 
-- Ten places write another part's data ("Where the borders leak" in `../hld.md`, section 3).
+- Ten places write another part's data ("Where the borders leak" in `hld.md`, section 3).
 - Every part except the Aetheric Mediator is in one circle: its uses lead back to it. So this list is a record, and
   no order yet. *Open:* which of these uses should go. That belongs to the talk about the core and the services
   (question 5 on #398), and to the roadmap's steps to Mojo.
@@ -112,6 +112,6 @@ Each with how somebody would see it broken.
 ## Methods and structure
 
 - **Plain,** everywhere. No method was chosen for the whole system.
-- **One package,** in Python 3.14 or newer, inside the program that uses it (`../hld.md`, section 6).
+- **One package,** in Python 3.14 or newer, inside the program that uses it (`hld.md`, section 6).
 - **What comes later:** the inside of Melder moves to Mojo, one part after the other (roadmap, a draft). Async comes
   as a kind of conduit of its own (D46). Neither is built yet, and nothing may stand in their way.

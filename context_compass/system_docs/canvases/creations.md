@@ -7,7 +7,8 @@
 
 The six modules and seven classes of story #438, as they are today, at source 0.2.8346. A canvas says what an object
 does, why it was built like that, who relies on it, and what looks odd. It changes nothing, and it promises nothing.
-What the part has to do stands in its design entry, which is a draft: `../design/draft/creations.md`.
+What the part has to do stands in its design patch, which is a draft: `component_design_patch_creations.md`, in
+`438_creations`.
 
 - **Read by** melder_architect on 2026-12-24, at commit b9c3d7386: every module to its end, every place that calls
   them, the names of their tests, and the closed tickets for the reasons. The architect ran nothing. Where a line

@@ -1,17 +1,18 @@
 <!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
      value. -->
 
-# Draft: Nexus
-
-This part isn't in the design yet, because the owner hasn't signed it off. After the yes, the entry moves into
-`../src_components_design.md`, and the cases into `../tests_components_design.md`.
-
-## Entry
-
-Only the access rules are worked out here, for #419, #421, #423 and #425. The rest of this entry comes with the talk
-about rooms, question 6 on #398.
+# Design patch: Nexus
 
 - **Signed off:** Not yet. This is a draft.
+- **Worked in:** Nothing yet.
+- **Comes from:** Only the access rules are worked out here, for #419, #421, #423 and #425. The rest of this entry
+  comes with the talk about rooms, question 6 on #398. The README, the docs, the owner's decisions, and what was run
+  on the tickets. It has no canvas yet.
+- **Builds on:** Nothing.
+- **What is built:** Most of it is there already. A line that the code doesn't keep today says so, with its ticket.
+
+## The entry, for a part that has none
+
 - **Job:** Gives agents and tools a room on a live world. A room is a container of policies and features. Through
   them, the user decides how tools work with it, and Melder makes that easy (D51). It's no protection against code
   that means harm (*published*).
@@ -43,17 +44,17 @@ about rooms, question 6 on #398.
 - **Always holds:** One place decides what a room may see, and every call goes through it (*proposed*).
 - **Used by, and uses:** Used by agents and tools. Spellbook tells it what has changed. Uses Aether, Conduit,
   Spellbook, DevOps Control Plane, MutationResearch and Crystallizer.
-- **How we'll know:** "Cases", below
+- **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #419, #420, #421, #423, #424 and #425. #428 collects them, with four more
   that have no ticket of their own. In a codegen room, the rules about conduits and spells don't hold for room code
   yet (D31, #338).
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** What is published stands in the lesson "What you cannot see" (Advanced 15) and in the API reference.
-  `../decisions/INDEX.md`, D27, D31, D44, D45 and D50 to D52. The runs stand on #417, #419, #423 and #425.
-- **Still open:** One question, at the end of `../src_components_design.md`, under "Open questions: Nexus".
+  `decisions/INDEX.md`, D27, D31, D44, D45 and D50 to D52. The runs stand on #417, #419, #423 and #425.
+- **Still open:** One question, at the end of `src_architecture_design.md`, under "Open questions: Nexus".
 
-## Cases
+## Its checks
 
 For **"a room learns what is withheld, and never what's inside"** (*published* for one world, *proposed* for every
 call). `Store` and `Vault` stand in one file. The room may see `Store` with its class, and `Vault` is hidden:

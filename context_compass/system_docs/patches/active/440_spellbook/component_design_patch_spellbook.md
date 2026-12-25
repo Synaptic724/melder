@@ -1,15 +1,17 @@
 <!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
      value. -->
 
-# Draft: Spellbook
+# Design patch: Spellbook
 
-This part isn't in the design yet, because the owner hasn't signed it off. After the yes, the entry moves into
-`../src_components_design.md`, and the cases into `../tests_components_design.md`.
+- **Signed off:** Not yet. This is a draft.
+- **Worked in:** Nothing yet.
+- **Comes from:** Its canvas is `canvases/spellbook.md`, and the numbers below that begin with "canvas" are from
+  there.
+- **Builds on:** Nothing.
+- **What is built:** Most of it is there already. A line that the code doesn't keep today says so, with its ticket.
 
-## Entry
+## The entry, for a part that has none
 
-- **Signed off:** Not yet. This is a draft. Its canvas is `../../canvases/spellbook.md`, and the numbers below that
-  begin with "canvas" are from there.
 - **Job:** Holds the spells of one part of a program: the active ones, the parked ones, and those that it borrows.
   It opens and closes the windows in which something is bound, and conjures its one root conduit. When a conduit
   asks for it, it carries out a notch, a move between indexes and a cleanup. What a spell is, the Binding Pipeline
@@ -50,18 +52,17 @@ This part isn't in the design yet, because the owner hasn't signed it off. After
 - **Used by, and uses:** Used by Aether, AethericFrame, Conduit, ConduitWard, Meld, Binding Pipeline, SpellCompiler,
   DevOps Control Plane, Crystallizer and Nexus. Uses Aether, AethericFrame, Binding Pipeline, SpellCompiler,
   Conduit, ConduitWard, Meld, DevOps Control Plane and Transaction Admission Plane. It tells Nexus, Crystallizer and
-  MutationResearch. It writes into Meld, Conduit, ConduitWard and its spells ("Where the borders leak" in
-  `../hld.md`).
-- **How we'll know:** "Cases", below
+  MutationResearch. It writes into Meld, Conduit, ConduitWard and its spells ("Where the borders leak" in `hld.md`).
+- **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #294, #391 and #402. Without a ticket yet: canvas 1 to 4, 6, 7, 9 and 11.
   What a bind tells the others, and what happens when one of them fails, is question 1 on #398.
 - **Made with:** Plain.
 - **Details:** None.
-- **Why:** `../decisions/INDEX.md`, D3 to D7, D13 to D15, D33 and D36. The other decisions stand with their day in
-  the canvas.
-- **Still open:** 4 questions, at the end of `../src_components_design.md`, under "Open questions: Spellbook".
+- **Why:** `decisions/INDEX.md`, D3 to D7, D13 to D15, D33 and D36. The other decisions stand with their day in the
+  canvas.
+- **Still open:** 4 questions, at the end of `src_architecture_design.md`, under "Open questions: Spellbook".
 
-## Cases
+## Its checks
 
 What stands as *today* in 5, 11, 12 and 14 to 16 is from reading the code (#440). Nobody has run it yet.
 

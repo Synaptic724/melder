@@ -1,15 +1,17 @@
 <!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
      value. -->
 
-# Draft: ConduitWard
+# Design patch: ConduitWard
 
-This part isn't in the design yet, because the owner hasn't signed it off. After the yes, the entry moves into
-`../src_components_design.md`, and the cases into `../tests_components_design.md`.
+- **Signed off:** Not yet. This is a draft.
+- **Worked in:** Nothing yet.
+- **Comes from:** Its canvas is `canvases/conduit_ward.md`, and the numbers below that begin with "canvas" are from
+  there.
+- **Builds on:** Nothing.
+- **What is built:** Most of it is there already. A line that the code doesn't keep today says so, with its ticket.
 
-## Entry
+## The entry, for a part that has none
 
-- **Signed off:** Not yet. This is a draft. Its canvas is `../../canvases/conduit_ward.md`, and the numbers below
-  that begin with "canvas" are from there.
 - **Job:** Says which conduit borrows which spell from which other one, and carries the links and the contracts. It
   also knows the parent and the children of its conduit. It builds no object, and it closes none itself. How a spell
   gets another owner stands in an entry of its own, "Ownership Transfer", at the end of this document.
@@ -54,16 +56,15 @@ This part isn't in the design yet, because the owner hasn't signed it off. After
     that ends only the children: their failures stand in the log (canvas 11).
 - **Used by, and uses:** Used by Conduit, for every public call about links, contracts and children, and by
   Spellbook, Aether, Crystallizer and Nexus. Uses Spellbook, DevOps Control Plane, AethericFrame and Crystallizer.
-  It writes the borrowed spells into the Spellbooks of both sides ("Where the borders leak" in `../hld.md`). It may
+  It writes the borrowed spells into the Spellbooks of both sides ("Where the borders leak" in `hld.md`). It may
   take an object out of Creations only for the lines above that say so.
-- **How we'll know:** "Cases", below
+- **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #403, #404, #405, #422 and #426. Without a ticket yet: canvas 1, 2, 4, 5, 8,
   10 and 11.
 - **Made with:** Plain.
 - **Details:** None.
-- **Why:** `../decisions/INDEX.md`, D11, D15, D33 and D48. The runs stand on #399, in melder_0's comment of
-  2026-12-24.
-- **Still open:** 3 questions, at the end of `../src_components_design.md`, under "Open questions: ConduitWard".
+- **Why:** `decisions/INDEX.md`, D11, D15, D33 and D48. The runs stand on #399, in melder_0's comment of 2026-12-24.
+- **Still open:** 3 questions, at the end of `src_architecture_design.md`, under "Open questions: ConduitWard".
 
 **The five link policies** (*published*, in the API reference and the lesson "Ward policies"):
 
@@ -98,7 +99,7 @@ This part isn't in the design yet, because the owner hasn't signed it off. After
 | What the spell depends on | Comes along when the caller asks for it, from whoever owns it | Doesn't come along |
 | Taking it back | Each version alone, or together with the spell that needed it | Only the whole index |
 
-## Cases
+## Its checks
 
 For **"a pull, a removal and a sever drop the objects that they concern, and don't dispose them"** (D48). A world
 with a lender, a borrower, and a class of the borrower that takes something through a `SpellContract` and has

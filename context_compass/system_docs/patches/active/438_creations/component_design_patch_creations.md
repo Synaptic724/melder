@@ -1,15 +1,17 @@
 <!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
      value. -->
 
-# Draft: Creations
+# Design patch: Creations
 
-This part isn't in the design yet, because the owner hasn't signed it off. After the yes, the entry moves into
-`../src_components_design.md`, and the cases into `../tests_components_design.md`.
+- **Signed off:** Not yet. This is a draft.
+- **Worked in:** Nothing yet.
+- **Comes from:** Its canvas is `canvases/creations.md`, and the numbers below that begin with "canvas" are from
+  there.
+- **Builds on:** Nothing.
+- **What is built:** Most of it is there already. A line that the code doesn't keep today says so, with its ticket.
 
-## Entry
+## The entry, for a part that has none
 
-- **Signed off:** Not yet. This is a draft. Its canvas is `../../canvases/creations.md`, and the numbers below that
-  begin with "canvas" are from there.
 - **Job:** Keeps the live objects of a scope, and ends them with it. A scope is a conduit, a spell space or a
   cluster. The pools of the managed spells stand beside the objects of a root. It doesn't decide whether an object
   gets built, or in which scope it belongs.
@@ -62,16 +64,16 @@ This part isn't in the design yet, because the owner hasn't signed it off. After
   spell spaces, AethericFrame has one for each cluster, and they end them. Aether makes and ends the one way back
   into the pools. ConduitWard takes objects out, as its entry says. Uses Binding Pipeline, for the lifetime of a
   spell, its disposal methods and the settings of a pool, and Conduit, to know the root that somebody means.
-- **How we'll know:** "Cases", below
+- **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #403, #404, #458 (canvas 5) and #459 (canvas 10), and canvas 1 to 4, which
   have no ticket yet. Not built yet: D54 (#460).
 - **Made with:** Plain.
 - **Details:** The settings of a pool stand in the guide "Managed spells", which is published.
-- **Why:** `../decisions/INDEX.md`, D11, D16, D17, D18, D43, D48 and D54. The other decisions stand with their
-  tickets in the canvas.
-- **Still open:** 5 questions, at the end of `../src_components_design.md`, under "Open questions: Creations".
+- **Why:** `decisions/INDEX.md`, D11, D16, D17, D18, D43, D48 and D54. The other decisions stand with their tickets
+  in the canvas.
+- **Still open:** 5 questions, at the end of `src_architecture_design.md`, under "Open questions: Creations".
 
-## Cases
+## Its checks
 
 For **"when a scope ends, every object in its stores gets its disposal methods"** (D11). A world with a lender, a
 borrower, and a class of the borrower that takes something through a `SpellContract` and has `close` as its disposal

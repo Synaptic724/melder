@@ -7,7 +7,8 @@
 
 The nine modules and nine classes of story #439, as they are today, at source 0.2.8346. A canvas says what an object
 does, why it was built like that, who relies on it, and what looks odd. It changes nothing, and it promises nothing.
-What the part has to do stands in its design entry, which is a draft: `../design/draft/meld.md`.
+What the part has to do stands in its design patch, which is a draft: `component_design_patch_meld.md`, in
+`439_meld`.
 
 - **Read by** melder_architect on 2026-12-25, at commit 861c88588: every module to its end, the public calls that
   lead into them, the names of their tests, and the closed tickets for the reasons. The architect ran nothing. Where

@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T11:17:34Z |
-| line_count | 160 |
+| generated_at | 2026-12-25T12:13:28Z |
+| line_count | 14 |
 | line_ending | lf |
-| content_sha256 | `09cb9b7e4a725e55cfede21c89709c24aaf17167991f3ca11e131dc385291807` |
-| sections | 13 |
+| content_sha256 | `6c3b8a58e8d2bf30faee509344d8b40a0dc2c824358db164baf21fd592f5bb45` |
+| sections | 1 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -27,16 +27,4 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 17-33 | 2 | Where each part stands |
-| 34-37 | 2 | C3 Components Catalog |
-| 38-160 | 2 | Open questions |
-| 44-51 | 3 | Open questions > Open questions: SpellCompiler |
-| 52-77 | 3 | Open questions > Open questions: Binding Pipeline |
-| 78-91 | 3 | Open questions > Open questions: Spellbook |
-| 92-103 | 3 | Open questions > Open questions: Conduit |
-| 104-112 | 3 | Open questions > Open questions: ConduitWard |
-| 113-127 | 3 | Open questions > Open questions: Meld |
-| 128-143 | 3 | Open questions > Open questions: Creations |
-| 144-148 | 3 | Open questions > Open questions: Nexus |
-| 149-156 | 3 | Open questions > Open questions: Ownership Transfer |
-| 157-160 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |
+| 12-14 | 2 | C3 Components Catalog |

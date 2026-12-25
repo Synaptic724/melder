@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T11:17:45Z |
-| line_count | 12 |
+| generated_at | 2026-12-25T12:13:29Z |
+| line_count | 152 |
 | line_ending | lf |
-| content_sha256 | `f17d2b8ad9241f47cee53cd6e28ecb973b2b0df50a8a84e3151c4a71f4d046ca` |
-| sections | 1 |
+| content_sha256 | `e5595a5d68795bda77fd505bba84768028897279c28a3985baed20a5ce5f2994` |
+| sections | 13 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -27,4 +27,16 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 10-12 | 2 | Main parts |
+| 9-12 | 2 | Main parts |
+| 13-152 | 2 | Open questions |
+| 20-35 | 3 | Open questions > Open questions: the whole |
+| 36-43 | 3 | Open questions > Open questions: SpellCompiler |
+| 44-69 | 3 | Open questions > Open questions: Binding Pipeline |
+| 70-83 | 3 | Open questions > Open questions: Spellbook |
+| 84-95 | 3 | Open questions > Open questions: Conduit |
+| 96-104 | 3 | Open questions > Open questions: ConduitWard |
+| 105-119 | 3 | Open questions > Open questions: Meld |
+| 120-135 | 3 | Open questions > Open questions: Creations |
+| 136-140 | 3 | Open questions > Open questions: Nexus |
+| 141-148 | 3 | Open questions > Open questions: Ownership Transfer |
+| 149-152 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |

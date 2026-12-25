@@ -1,15 +1,16 @@
 <!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
      value. -->
 
-# Draft: Meld
+# Design patch: Meld
 
-This part isn't in the design yet, because the owner hasn't signed it off. After the yes, the entry moves into
-`../src_components_design.md`, and the cases into `../tests_components_design.md`.
+- **Signed off:** Not yet. This is a draft.
+- **Worked in:** Nothing yet.
+- **Comes from:** Its canvas is `canvases/meld.md`, and the numbers below that begin with "canvas" are from there.
+- **Builds on:** Nothing.
+- **What is built:** Most of it is there already. A line that the code doesn't keep today says so, with its ticket.
 
-## Entry
+## The entry, for a part that has none
 
-- **Signed off:** Not yet. This is a draft. Its canvas is `../../canvases/meld.md`, and the numbers below that begin
-  with "canvas" are from there.
 - **Job:** Is the only way from a spell to a live object. It finds the spell that somebody asks for, decides whether
   it may run, runs a check that is owed, and builds the object or finds it. What a spell needs, and the code that
   builds it, come from SpellCompiler. Where an object is kept is up to Creations.
@@ -57,17 +58,17 @@ This part isn't in the design yet, because the owner hasn't signed it off. After
     it (*proposed*). *Not kept today* (canvas 1).
 - **Used by, and uses:** Used by Conduit, which has the public calls, and by Spellbook, Binding Pipeline,
   SpellCompiler and ConduitWard. Uses Aether, AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, Creations
-  and DevOps Control Plane. It writes marks on a spell ("Where the borders leak" in `../hld.md`).
-- **How we'll know:** "Cases", below
+  and DevOps Control Plane. It writes marks on a spell ("Where the borders leak" in `hld.md`).
+- **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #392, #408, #410, #413. Without a ticket yet: canvas 1, 4, 5 and 8. The first
   of them matters most, because a borrower can break a spell of its lender without wanting to.
 - **Made with:** Plain.
-- **Details:** `../constructor_parameters.md` has what counts as "that class".
-- **Why:** `../decisions/INDEX.md`, D9, D17 to D19, D25, D33 to D35 and D53. The other decisions stand with their
-  day in the canvas.
-- **Still open:** 5 questions, at the end of `../src_components_design.md`, under "Open questions: Meld".
+- **Details:** `constructor_parameters.md` has what counts as "that class".
+- **Why:** `decisions/INDEX.md`, D9, D17 to D19, D25, D33 to D35 and D53. The other decisions stand with their day
+  in the canvas.
+- **Still open:** 5 questions, at the end of `src_architecture_design.md`, under "Open questions: Meld".
 
-## Cases
+## Its checks
 
 What stands as *today* in 1, 2, 5, 9, 10, 15 and 17 is from reading the code (#439). Nobody has run it yet. **Case 1
 comes first,** because there a borrower breaks a spell of its lender.

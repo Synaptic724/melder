@@ -1,15 +1,16 @@
 <!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
      value. -->
 
-# Draft: ConduitCluster Auto-Sharing
+# Design patch: ConduitCluster Auto-Sharing
 
-This part isn't in the design yet, because the owner hasn't signed it off. After the yes, the entry moves into
-`../src_components_design.md`, and the cases into `../tests_components_design.md`.
+- **Signed off:** Not yet. This is a draft.
+- **Worked in:** Nothing yet.
+- **Comes from:** It's a part of AethericFrame, and stands on the canvas of Conduit, `canvases/conduit.md`.
+- **Builds on:** Nothing.
+- **What is built:** Most of it is there already. A line that the code doesn't keep today says so, with its ticket.
 
-## Entry
+## The entry, for a part that has none
 
-- **Signed off:** Not yet. This is a draft. It's a part of AethericFrame, and stands on the canvas of Conduit,
-  `../../canvases/conduit.md`.
 - **Job:** Lets a group of roots share the spells that are bound for a cluster, and keeps one object of each for the
   whole group.
 - **Promises:**
@@ -32,10 +33,10 @@ This part isn't in the design yet, because the owner hasn't signed it off. After
   - The object of a cluster belongs to the cluster, and to none of its members (0.2.8237).
 - **Used by, and uses:** Used by AethericFrame, which owns the clusters, and by Conduit at the end of a root. Uses
   Conduit for links and pulls, Creations, DevOps Control Plane, Transaction Admission Plane and Crystallizer.
-- **How we'll know:** `conduit.md`, cases 13 to 17.
+- **How we'll know:** `component_design_patch_conduit.md`, cases 13 to 17.
 - **State:** Built. Known differences, without a ticket yet: canvas 13 to 17.
 - **Made with:** Plain.
 - **Details:** None.
-- **Why:** `../decisions/INDEX.md`, D33. The other decisions stand with their tickets in the canvas.
-- **Still open:** One question, at the end of `../src_components_design.md`, under "Open questions: ConduitCluster
+- **Why:** `decisions/INDEX.md`, D33. The other decisions stand with their tickets in the canvas.
+- **Still open:** One question, at the end of `src_architecture_design.md`, under "Open questions: ConduitCluster
   Auto-Sharing".

@@ -1,16 +1,18 @@
 <!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
      value. -->
 
-# Draft: Binding Pipeline
+# Design patch: Binding Pipeline
 
-This part isn't in the design yet, because the owner hasn't signed it off. After the yes, the entry moves into
-`../src_components_design.md`, and the cases into `../tests_components_design.md`.
+- **Signed off:** Not yet. This is a draft.
+- **Worked in:** Nothing yet.
+- **Comes from:** Its canvas is `canvases/binding_pipeline.md`, which the owner signed off on 2026-12-25. The
+  numbers below that begin with "canvas" are from there. A line with "the owner, 2026-12-25" was agreed while
+  reading it.
+- **Builds on:** Nothing.
+- **What is built:** Most of it is there already. A line that the code doesn't keep today says so, with its ticket.
 
-## Entry
+## The entry, for a part that has none
 
-- **Signed off:** Not yet. This is a draft. Its canvas is `../../canvases/binding_pipeline.md`, which the owner
-  signed off on 2026-12-25. The numbers below that begin with "canvas" are from there. A line with "the owner,
-  2026-12-25" was agreed while reading it.
 - **Job:** Makes a spell out of a class, a function or an object that exists already. It decides the spell's
   identity and address, keeps how it was bound, and holds which version of an index is active. It publishes nothing:
   that is Spellbook's.
@@ -71,20 +73,19 @@ This part isn't in the design yet, because the owner hasn't signed it off. After
     work like a notch. It was never switched on.
 - **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses Spellbook, SpellCompiler,
   which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
-- **How we'll know:** "Cases", below
+- **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #409, #411, #462, #463 and #465. Without a ticket yet: canvas 9, and
   `remove_from_spell_index` (D56). Not built yet: D54 (#460), the inherited members of a Protocol (#461), and a call
   that changes how something is bound (#241, parked).
 - **Made with:** Plain.
 - **Details:** What each call does to a version and to its index is a table in the canvas, under "The life of a
   version and of its index".
-- **Why:** `../decisions/INDEX.md`, D6, D7, D8, D10 and D54 to D56. The runs stand on #409 and #410.
-- **Still open:** 6 questions, at the end of `../src_components_design.md`, under "Open questions: Binding
-  Pipeline".
+- **Why:** `decisions/INDEX.md`, D6, D7, D8, D10 and D54 to D56. The runs stand on #409 and #410.
+- **Still open:** 6 questions, at the end of `src_architecture_design.md`, under "Open questions: Binding Pipeline".
 - **Parked by the owner** on 2026-09-19 (#214): a switch, so that the names in a Book's configuration count for an
   object that exists already, too.
 
-## Cases
+## Its checks
 
 For **"the same data gives the same id, and different data gives a different one"** (D6):
 

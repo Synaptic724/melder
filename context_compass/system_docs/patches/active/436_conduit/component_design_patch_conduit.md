@@ -1,15 +1,17 @@
 <!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
      value. -->
 
-# Draft: Conduit
+# Design patch: Conduit
 
-This part isn't in the design yet, because the owner hasn't signed it off. After the yes, the entry moves into
-`../src_components_design.md`, and the cases into `../tests_components_design.md`.
+- **Signed off:** Not yet. This is a draft.
+- **Worked in:** Nothing yet.
+- **Comes from:** Its canvas is `canvases/conduit.md`, and the numbers below that begin with "canvas" are from
+  there.
+- **Builds on:** Nothing.
+- **What is built:** Most of it is there already. A line that the code doesn't keep today says so, with its ticket.
 
-## Entry
+## The entry, for a part that has none
 
-- **Signed off:** Not yet. This is a draft. Its canvas is `../../canvases/conduit.md`, and the numbers below that
-  begin with "canvas" are from there.
 - **Job:** Is the scope in which objects are resolved, and the public door to a conjured world. It opens child
   conduits and spell spaces, and ends them. It checks whether a call is allowed here at all, and passes it on to the
   part that does the work. The clusters have an entry of their own, "ConduitCluster Auto-Sharing", at the end of
@@ -48,17 +50,17 @@ This part isn't in the design yet, because the owner hasn't signed it off. After
 - **Used by, and uses:** Used by everybody who uses Melder, and by Aether, AethericFrame, Spellbook, ConduitWard,
   Creations, Crystallizer and Nexus. Uses AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, ConduitWard,
   Meld, Creations, DevOps Control Plane, Transaction Admission Plane, Crystallizer and Nexus. It writes into
-  ConduitWard and Meld ("Where the borders leak" in `../hld.md`).
-- **How we'll know:** "Cases", below
+  ConduitWard and Meld ("Where the borders leak" in `hld.md`).
+- **How we'll know:** "Its checks", below
 - **State:** Built. Known differences, without a ticket yet: canvas 1 to 4, 6, 7, 9 and 20. What happens with a hook
   that fails is question 1 on #398 (canvas 8).
 - **Made with:** Plain.
 - **Details:** None.
-- **Why:** `../decisions/INDEX.md`, D4, D17, D18, D21, D23 and D27. The other decisions stand with their tickets in
-  the canvas.
-- **Still open:** 4 questions, at the end of `../src_components_design.md`, under "Open questions: Conduit".
+- **Why:** `decisions/INDEX.md`, D4, D17, D18, D21, D23 and D27. The other decisions stand with their tickets in the
+  canvas.
+- **Still open:** 4 questions, at the end of `src_architecture_design.md`, under "Open questions: Conduit".
 
-## Cases
+## Its checks
 
 What stands as *today* in 2, 5 to 10, 13 and 15 to 17 is from reading the code (#436). Nobody has run it yet.
 

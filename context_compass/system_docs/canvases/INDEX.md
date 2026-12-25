@@ -7,9 +7,8 @@ One sheet for each part of the runtime, as it is today. Whoever designs or chang
 to its end. Nobody reads them at the start, and nobody reads all of them. The form is `canvas_template.md`. All
 parts stand on the epic #430.
 
-What the owner decides while reading moves on into the draft of the design entry, in `../design/draft/`. What still
-has to be worked out doesn't. It stands at the end of `../design/src_components_design.md` until it's settled. The
-draft moves into that document once the owner has signed it off, too.
+What the owner decides while reading goes into the design patch of the part, in `../patches/active/`. What still
+has to be worked out doesn't. It stands at the end of `../design/src_architecture_design.md` until it's settled.
 
 | Part | Canvas | Story | Read by the owner | Still to work out | Signed off |
 | --- | --- | --- | --- | --- | --- |

@@ -8,8 +8,8 @@ a part of it.
 
 The five modules and six classes of story #441, as they are today, at source 0.2.8346. A canvas says what an object
 does, why it was built like that, who relies on it, and what looks odd. It changes nothing, and it promises nothing.
-What the part has to do stands in its design entry, which is a draft: `../design/draft/binding_pipeline.md`. The
-class `Spell` belongs to the story of the Spellbook (#440).
+What the part has to do stands in its design patch, which is a draft: `component_design_patch_binding_pipeline.md`,
+in `441_binding_pipeline`. The class `Spell` belongs to the story of the Spellbook (#440).
 
 - **Read by** melder_architect on 2026-12-25, at commit b9c3d7386: every module to its end, the places in Spellbook
   that call them, the names of their tests, and the closed tickets for the reasons. The architect ran nothing. Where
@@ -258,7 +258,7 @@ While reading this canvas on 2026-12-25. None of it is built yet, unless it says
   today.
 
 **Still to work out,** by the team, with a proposal for most of it at the end of
-`../design/src_components_design.md`:
+`../design/src_architecture_design.md`:
 
 - **Objects that exist already: what do people and agents want to do with them?** That comes first. An example:
   somebody has ten objects, and wants to keep them and meld them. There should be a way for that. Whether the

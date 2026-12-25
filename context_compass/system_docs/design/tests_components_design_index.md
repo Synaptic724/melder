@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T11:17:06Z |
-| line_count | 14 |
+| generated_at | 2026-12-25T12:13:29Z |
+| line_count | 11 |
 | line_ending | lf |
-| content_sha256 | `02f46cb061392d24cd7e4b08d6208ac0c4fb1c259e5ba34b458cc6cca14a0c67` |
+| content_sha256 | `6b7617a9b8a03dc9e84150f201e71df453f809b1d30e70c7d79a3c981becb9e8` |
 | sections | 1 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,4 +27,4 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 12-14 | 2 | C3 Components Catalog |
+| 9-11 | 2 | C3 Components Catalog |

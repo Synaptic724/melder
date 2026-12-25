@@ -1,14 +1,16 @@
 <!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
      value. -->
 
-# Draft: Ownership Transfer
+# Design patch: Ownership Transfer
 
-This part isn't in the design yet, because the owner hasn't signed it off. After the yes, the entry moves into
-`../src_components_design.md`, and the cases into `../tests_components_design.md`.
+- **Signed off:** Not yet. This is a draft.
+- **Worked in:** Nothing yet.
+- **Comes from:** It's a part of ConduitWard, and stands on the same canvas.
+- **Builds on:** Nothing.
+- **What is built:** Most of it is there already. A line that the code doesn't keep today says so, with its ticket.
 
-## Entry
+## The entry, for a part that has none
 
-- **Signed off:** Not yet. This is a draft. It's a part of ConduitWard, and stands on the same canvas.
 - **Job:** Hands a spell over to another root conduit of the same world, which owns it from then on. It doesn't
   repair what the spell needs in its new place.
 - **Promises:**
@@ -43,12 +45,12 @@ This part isn't in the design yet, because the owner hasn't signed it off. After
     nothing reads it (*proposed:* it goes, once this entry is agreed).
 - **Used by, and uses:** Used by ConduitWard. Uses Aether, AethericFrame, Spellbook, Binding Pipeline,
   SpellCompiler, Creations, DevOps Control Plane and Crystallizer. It writes into both Spellbooks and onto the spell
-  ("Where the borders leak" in `../hld.md`).
-- **How we'll know:** `conduit_ward.md`, cases 4 to 6 and 23 to 28.
+  ("Where the borders leak" in `hld.md`).
+- **How we'll know:** `component_design_patch_conduit_ward.md`, cases 4 to 6 and 23 to 28.
 - **State:** Built. Known differences: #210 and #410. Without a ticket yet: canvas 16 to 22.
 - **Made with:** Plain.
 - **Details:** None.
-- **Why:** `../decisions/INDEX.md`, D16, D18, D20 and D35. The runs stand on #410, and in the task
+- **Why:** `decisions/INDEX.md`, D16, D18, D20 and D35. The runs stand on #410, and in the task
   `recheck_contract_consumers_when_provider_changes`.
-- **Still open:** One question, at the end of `../src_components_design.md`, under "Open questions: Ownership
+- **Still open:** One question, at the end of `src_architecture_design.md`, under "Open questions: Ownership
   Transfer".
