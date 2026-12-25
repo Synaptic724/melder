@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T11:17:07Z |
-| line_count | 114 |
+| generated_at | 2026-12-25T11:17:45Z |
+| line_count | 12 |
 | line_ending | lf |
-| content_sha256 | `2cb09b878934ec6d122bac5abe81785f8149eb084ce9cb39a24442b623bed842` |
-| sections | 4 |
+| content_sha256 | `f17d2b8ad9241f47cee53cd6e28ecb973b2b0df50a8a84e3151c4a71f4d046ca` |
+| sections | 1 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -27,7 +27,4 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 12-47 | 2 | Main parts |
-| 48-84 | 2 | Who may use what |
-| 85-108 | 2 | What holds everywhere |
-| 109-114 | 2 | Methods and structure |
+| 10-12 | 2 | Main parts |
