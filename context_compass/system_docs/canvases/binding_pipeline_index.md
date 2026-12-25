@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `binding_pipeline.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T10:55:28Z |
-| line_count | 247 |
+| generated_at | 2026-12-25T10:57:35Z |
+| line_count | 272 |
 | line_ending | lf |
-| content_sha256 | `1449c6abe3dacaa047cf4051ccbd7ae1151e08c4c6dfb4b1ac0e996f5e457d61` |
-| sections | 8 |
+| content_sha256 | `e612bd71e9c2aa8b0b86229b8347b26cd2fab360b087f3cf67b855a52f2a95ef` |
+| sections | 9 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -34,4 +34,5 @@ which you did.
 | 134-156 | 3 | The objects > `BindingManifest` |
 | 157-181 | 3 | The objects > `SpellIndex` |
 | 182-200 | 3 | The objects > `Scan` and `ScanBindMetadata` |
-| 201-247 | 2 | What the owner added |
+| 201-222 | 2 | The life of a version and of its index |
+| 223-272 | 2 | What the owner added |

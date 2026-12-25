@@ -198,6 +198,28 @@ class `Spell` belongs to the story of the Spellbook (#440).
       is left by itself, and then runs `validate_resolution()`. A second scan is refused at the first class that is
       bound already. The text of `scan` says all of this. *From reading.*
 
+## The life of a version and of its index
+
+As it is today, from reading.
+
+| Call | What happens to the version | What happens to the index |
+| --- | --- | --- |
+| `bind` | It's new, and active | A new one is made for it |
+| `bind_inactive` | It's new, and parked | The one that is named gets one more version |
+| `notch_spell` | The one that is named gets active, and the active one gets parked | It stays the same one |
+| `cleanup_spell` | It's gone. The active one of several is refused | It ends with its last version |
+| `add_to_spell_index` | A parked one moves over, and stays parked | The other one gets it. The old one ends when that was its last version |
+| `remove_from_spell_index` | A parked one moves out, and stays parked. The only one is refused | A new one is made for it, without an active version |
+| A transfer | The active one gets the new owner, and the parked ones go along | It goes along, with the same id |
+| The end of the root | All of them are gone | All of them are gone |
+
+- After the conjure, all of this only works in a dynamic world, except the end of the root.
+- What a version has built stays in its scope, whatever happens to the version (D11).
+- The two calls that move a version were made so that a spell can go from one index to another (the owner,
+  2026-06-19). Since 2026-10-25, an index only takes versions with its own spellframe and binding name (D10). So no
+  version can go to the index of another spell. What is left is taking one out, and putting it back. And since an
+  index always has an active version (D56), taking one out can't stay as it is.
+
 ## What the owner added
 
 While reading this canvas on 2026-12-25. None of it is built yet, unless it says so.
@@ -242,6 +264,9 @@ While reading this canvas on 2026-12-25. None of it is built yet, unless it says
     know the price of both ways first.
   - May the name be a part of the id for them (7, #462)?
   - What does a meld give after a purge of such an object (2, #460)?
-- Do staging and notching work without the index (12, #465)?
+- Does somebody have to hand over the index to stage or notch a version, or does Melder find it by the name (12,
+  #465)? The index is there in any case.
 - Do comments and docstrings count?
-- What does `remove_from_spell_index` do, when no index may be without an active spell?
+- **The life cycle of a version and of its index, as a whole.** The table above is where it begins. What are
+  `add_to_spell_index` and `remove_from_spell_index` for, now that a version can't go to another spell's index, and
+  no index may be without an active spell?

@@ -139,14 +139,17 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   - Canvas 7 (#462): what tells two objects apart that look alike, such as two queues? *Proposed:* for an object
     that exists already, the name under which it's bound joins its id. A class and a function keep their code as
     their id. It makes an exception from D6, by which the way something is bound isn't part of the id.
-  - #465: should staging and notching work without the index? *Proposed:* yes. The version that somebody names knows
-    its index, and the spellframe and the binding name lead to it, too (D10). The index stays as an argument that
-    can be left out.
+  - #465: does somebody have to hand over the index to stage or notch a version? The index is there in any case.
+    *Proposed:* no. The version that somebody names knows its index, and the spellframe and the binding name lead to
+    it, too (D10). It stays as an argument that can be left out.
   - Comments and docstrings: on 2026-12-25, the owner said that they should be in the id, too. On 2026-10-18, it was
     decided that they aren't. *Proposed:* they stay out, because a corrected typing error would make a new spell,
     and comments aren't there any more once Python has loaded the code.
-  - D56: what does `remove_from_spell_index` do with a version, when no index may be without an active one?
-    *Proposed:* it gets a binding name of its own, and is the active version there.
+  - D10 and D56 together: what are `add_to_spell_index` and `remove_from_spell_index` for? The owner wants the life
+    cycle of a version and its index understood first (2026-12-25). The canvas has it as a table. A version can't go
+    to the index of another spell any more, and it can't be alone in one without being active. *Proposed:* both
+    calls go. Whoever wants a version somewhere else cleans it up, and binds it there, as a spell of its own or with
+    `bind_inactive`.
 - **Parked by the owner** on 2026-09-19 (#214): a switch, so that the names in a Book's configuration count for an
   object that exists already, too.
 
