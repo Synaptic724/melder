@@ -232,11 +232,16 @@ While reading this canvas on 2026-12-25. None of it is built yet, unless it says
   program should stop there, and the user corrects it. What was bound before stays (13, D13). It works like that
   today.
 
-**Still to work out,** by the team, with a proposal for each in the design entry:
+**Still to work out,** by the team, with a proposal for most of it in the design entry:
 
-- Does Melder recognize what is bound by the thing itself, also when it has changed (10, #409)?
-- May the name be a part of the id, for an object that exists already (7, #462)?
+- **Objects that exist already: what do people and agents want to do with them?** That comes first. An example:
+  somebody has ten objects, and wants to keep them and meld them. There should be a way for that. Whether the
+  binding of such an object should be more flexible than that of a class isn't clear yet. What was thought about it
+  before stands on the parked epic #214. These are parts of it:
+  - Does Melder recognize what is bound by the thing itself, also when it has changed (10, #409)? The owner wants to
+    know the price of both ways first.
+  - May the name be a part of the id for them (7, #462)?
+  - What does a meld give after a purge of such an object (2, #460)?
 - Do staging and notching work without the index (12, #465)?
 - Do comments and docstrings count?
 - What does `remove_from_spell_index` do, when no index may be without an active spell?
-- What does a meld give after a purge of an object that somebody had built before the bind (2, #460)?

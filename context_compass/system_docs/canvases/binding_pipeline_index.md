@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `binding_pipeline.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T10:52:22Z |
-| line_count | 242 |
+| generated_at | 2026-12-25T10:55:28Z |
+| line_count | 247 |
 | line_ending | lf |
-| content_sha256 | `a08d84106b9d74c630c33365087709099101b7d125cf5200af67ea59b65e5b6e` |
+| content_sha256 | `1449c6abe3dacaa047cf4051ccbd7ae1151e08c4c6dfb4b1ac0e996f5e457d61` |
 | sections | 8 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -34,4 +34,4 @@ which you did.
 | 134-156 | 3 | The objects > `BindingManifest` |
 | 157-181 | 3 | The objects > `SpellIndex` |
 | 182-200 | 3 | The objects > `Scan` and `ScanBindMetadata` |
-| 201-242 | 2 | What the owner added |
+| 201-247 | 2 | What the owner added |

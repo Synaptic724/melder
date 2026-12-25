@@ -128,6 +128,10 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D6, D7, D8, D10 and D54 to D56. The runs stand on #409 and #410.
 - **Still open,** all for the owner. Until then, it stays as it is today:
+  - Objects that exist already, as a whole: what do people and agents want to do with them? The owner wants that
+    worked out first (2026-12-25). Somebody who has ten of them, and wants to meld them, should have a way to do
+    that. Today, that works under ten names, as long as their data differs. The next two points are parts of it, and
+    so is the purge under Creations. What was thought about it before stands on #214.
   - Canvas 10 (#409): the data of a living object changes after its bind, or a value in a class that is bound.
     Today, Melder then doesn't know it any more. `check_if_bound` says no, `ensure_bound` raises, and under another
     name the same object becomes a second spell. *Proposed:* whoever asks with an object is asked first whether this
