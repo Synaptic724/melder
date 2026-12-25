@@ -31,8 +31,8 @@ class `Spell` belongs to the story of the Spellbook (#440).
 | `Scan` | Binds what a module has marked | 13 |
 | `ScanBindMetadata` | The mark itself: what the decorator `scan_bind` was given | nothing |
 
-**New finds:** 4, 7, 8 and 9. **With a ticket:** 2 (#460), 3 (#461), 5 and 10 (#409), 6 (#411), and 11 (#241).
-**Stays like that:** 1. **Known before, without a ticket:** 12 and 13.
+**New finds:** 4 and 9. **With a ticket:** 2 (#460), 3 (#461), 5 and 10 (#409), 6 (#411), 7 (#462), 8 (#463), and 11
+(#241). **Stays like that:** 1. **Known before, without a ticket:** 12 and 13.
 
 ## The objects
 
@@ -95,8 +95,8 @@ class `Spell` belongs to the story of the Spellbook (#440).
   8 is about installed packages.
   5. **Binding an object whose parts are shared can take very long** (#409). When several parts point to the same
      thing, that thing is read again for each way that leads to it. So the time doubles with each step: a chain of
-     18 small objects took 2.9 seconds. All other binds of that Spellbook wait meanwhile. *Run by melder_0 on
-     2026-12-24.*
+     18 small objects took 2.9 seconds. All other binds of that Spellbook wait meanwhile. On 2026-12-25, the owner
+     agreed that each thing is read once, and remembered until that bind is done. *Run by melder_0 on 2026-12-24.*
   6. **Data that is nested very deep doesn't count** (#411). Then only the class and the text of the object are
      left. So two objects that differ deep inside are taken for one. *Run by melder_0 on 2026-12-24.*
   7. **Two different library objects can be taken for the same one.** An example: somebody binds two `queue.Queue`
@@ -106,12 +106,13 @@ class `Spell` belongs to the story of the Spellbook (#440).
      text that the object gives of itself, without its address. A queue only says `<queue.Queue object>`, and so
      does every other queue. For installed packages, the owner accepted the rule on 2026-10-18. The text was taken
      in on that day so that two clients with different settings aren't one spell. When the text says nothing, that
-     doesn't help. A test calls it a known limit. What should happen with the second one isn't on record. *From
-     reading, not run.*
+     doesn't help. A test calls it a known limit. On 2026-12-25, the owner decided that both can be bound. It isn't
+     built yet (#462). *From reading, not run.*
   8. **For some packages, the version of another one counts.** An installed package is known by its version. But
      several packages can share the first part of their name, such as `google`. Then the version is taken from the
      one that comes first in the alphabet. So an upgrade of the package that is really used doesn't change the id,
-     and one of the other does. *From reading, not run.*
+     and one of the other does. The owner wants exactly the used one to count (2026-12-25). It isn't built yet
+     (#463). *From reading, not run.*
   9. **The order in which an object got its attributes counts.** When one gets `x` and then `y`, and the other one
      `y` and then `x`, they have two ids for the same data. For the members of a class, the order doesn't count.
      *From reading.*

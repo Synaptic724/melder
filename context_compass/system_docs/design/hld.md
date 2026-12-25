@@ -408,7 +408,8 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
 26. In a cluster, a notch takes the spell away from the other members. Whoever leaves after that keeps a version.
     And deleting the cluster leaves what was lent along with its spells (canvas of Conduit, 13 to 15).
 27. Two different objects of Python's library or of an installed package that look alike count as the same spell. So
-    the second one can't be bound, also under another name (canvas of the Binding Pipeline, 7).
+    the second one can't be bound, also under another name (#462). And for packages that share the first part of
+    their name, the version of another one can count (#463).
 28. After a change at the lender, a borrowed spell can lose what it builds on, for the lender, too. It happens when
     the borrower melds it first (canvas of Meld, 1).
 29. Beside other threads, a few calls can fail with an internal error: a bind or a meld while other spells are

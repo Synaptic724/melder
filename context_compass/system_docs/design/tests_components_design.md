@@ -25,7 +25,7 @@ For **"the same data gives the same id, and different data gives a different one
 3. Two objects that know each other, `a` and `b`. The id of `a` is the same, however often it's asked for, and
    whether or not `b` was read before.
 
-For **"time by the number of things"** (*proposed*):
+For **"each thing is read once"** (the owner, 2026-12-25):
 
 4. The chain from #409, in which each node knows the next one twice, with 18 and with 36 nodes. The second takes
    about twice as long. *Today* each further node doubles the time.
@@ -43,10 +43,11 @@ What stands as *today* in 7, 8, 10 and 11 is from reading the code (#441). Nobod
 For **"different data gives a different id"** (D6), and **"a package counts with its version"**:
 
 7. Bind two different `queue.Queue` objects under two names. Both can be bound, and each name gives its own queue.
-   *Today*, the second bind is refused, because the object is said to be registered already. *Open,* until the owner
-   has answered.
+   The same queue under a second name is refused. *Today*, the second queue is refused, because the object is said
+   to be registered already (#462).
 8. A class comes from an installed package that shares the first part of its name with others. An upgrade of its own
-   package changes the id, and an upgrade of one of the others doesn't. *Today*, it can be the other way around.
+   package changes the id, and an upgrade of one of the others doesn't. *Today*, it can be the other way around
+   (#463).
 9. Bind a class in two processes, and compare the ids. They're the same. Change a comment, and they stay the same.
    Change a method, and the id is another one. As today.
 
