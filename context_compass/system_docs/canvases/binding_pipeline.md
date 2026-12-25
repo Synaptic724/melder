@@ -95,6 +95,8 @@ class `Spell` belongs to the story of the Spellbook (#440).
   - *Two processes get the same id for the same thing.* So a recorded world can be compared with a running one. The
     version of Python counts, too, because the compiled code differs.
   - *It runs none of the user's code,* except the text that an object gives of itself.
+  - *It only remembers what can't change:* the code that it has read, and the package that a module belongs to. Each
+    Book has a memory of its own for that. Classes and objects can change, so they're read anew each time.
 - **Who relies on it:** `Bind`. Then everything that uses an id: the registry of ids, the records, the cache of
   plans, and `check_if_bound` and `ensure_bound`.
 - **What looks odd:** For most classes and functions of the program, nothing. Their id is their code, as it's meant

@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T10:41:17Z |
-| line_count | 637 |
+| generated_at | 2026-12-25T10:43:04Z |
+| line_count | 638 |
 | line_ending | lf |
-| content_sha256 | `1b988bf310cb100dd02462013bc65972846b263a0d4446adf848e15daa9688a2` |
+| content_sha256 | `5bdc32f88fe8ec2a0b18984fb8125cce4495ed7a1a1c9e0fe9d6cc3b680903d7` |
 | sections | 12 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,15 +27,15 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 13-550 | 2 | C3 Components Catalog |
+| 13-551 | 2 | C3 Components Catalog |
 | 15-61 | 3 | C3 Components Catalog > Component: SpellCompiler |
-| 62-130 | 3 | C3 Components Catalog > Component: Binding Pipeline |
-| 131-192 | 3 | C3 Components Catalog > Component: Spellbook |
-| 193-253 | 3 | C3 Components Catalog > Component: Conduit |
-| 254-350 | 3 | C3 Components Catalog > Component: ConduitWard |
-| 351-423 | 3 | C3 Components Catalog > Component: Meld |
-| 424-502 | 3 | C3 Components Catalog > Component: Creations |
-| 503-550 | 3 | C3 Components Catalog > Component: Nexus |
-| 551-637 | 2 | C2 Subcomponents Catalog |
-| 553-603 | 3 | C2 Subcomponents Catalog > Subcomponent: Ownership Transfer |
-| 604-637 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitCluster Auto-Sharing |
+| 62-131 | 3 | C3 Components Catalog > Component: Binding Pipeline |
+| 132-193 | 3 | C3 Components Catalog > Component: Spellbook |
+| 194-254 | 3 | C3 Components Catalog > Component: Conduit |
+| 255-351 | 3 | C3 Components Catalog > Component: ConduitWard |
+| 352-424 | 3 | C3 Components Catalog > Component: Meld |
+| 425-503 | 3 | C3 Components Catalog > Component: Creations |
+| 504-551 | 3 | C3 Components Catalog > Component: Nexus |
+| 552-638 | 2 | C2 Subcomponents Catalog |
+| 554-604 | 3 | C2 Subcomponents Catalog > Subcomponent: Ownership Transfer |
+| 605-638 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitCluster Auto-Sharing |

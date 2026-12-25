@@ -80,7 +80,8 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
     alike (the owner, 2026-12-25). *Not kept today:* #462.
   - Working an id out reads each thing that hangs on the object once, and remembers it until that bind is done. So
     the time goes by the number of things, and not by the number of ways to reach them (the owner, 2026-12-25). *Not
-    kept today:* #409.
+    kept today:* #409. What can't change, such as code, may be remembered over several binds, until the conjure (the
+    owner, 2026-12-25). Data isn't, because it can change in between.
   - What can't become a spell is refused at the bind, and nothing of it is left: a module, a Protocol as a provider,
     a class as a spellframe, an object or a function with another lifetime than `unique`, a lambda without a name, a
     class of Melder's own (*published*).
