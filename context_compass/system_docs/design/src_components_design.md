@@ -77,7 +77,9 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   - What can't become a spell is refused at the bind, and nothing of it is left: a module, a Protocol as a provider,
     a class as a spellframe, an object or a function with another lifetime than `unique`, a lambda without a name, a
     class of Melder's own (*published*).
-  - What is bound under a Protocol has the public members that the Protocol itself declares (*published*).
+  - What is bound under a Protocol has all public members that the Protocol asks for, also those that it inherits
+    from other Protocols (the owner, 2026-12-25). *Not built yet* for the inherited ones (#461). Today, only its own
+    count (*published*).
   - An argument that `bind` doesn't know becomes metadata of the spell (*published*, the owner, 2026-07-19). So it
     can't tell a typing error in a name from metadata, and that stays so (canvas 1).
   - Hooks run before a bind, with the new spell, and after it. An error in one of the first two stops the bind.
@@ -100,7 +102,8 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
 - **How we'll know:** `tests_components_design.md`
 - **State:** Built. Known differences: #409 and #411. Without a ticket yet: canvas 7, 8, 9 and 12. Not built yet:
-  D54 (#460), and a check after somebody has bound a class again in another way (#241, parked).
+  D54 (#460), the inherited members of a Protocol (#461), and a check after somebody has bound a class again in
+  another way (#241, parked).
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D6, D7, D8, D10 and D54. The runs stand on #409 and #410.
@@ -112,8 +115,6 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   - Canvas 7: two different library objects that Melder can't tell apart, such as two queues. Today, only one of
     them can be bound. *Proposed:* together with the bind that says so when something is registered twice (#239):
     the second one gets a word of its own, and the error of today names that way.
-  - Canvas 3: does a Protocol's contract include what it inherits? *Proposed:* yes, because whoever asks for the
-    Protocol calls that, too. #461 finds out what would break.
 - **Parked by the owner** on 2026-09-19 (#214): a switch, so that the names in a Book's configuration count for an
   object that exists already, too.
 

@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `binding_pipeline.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T10:30:14Z |
+| generated_at | 2026-12-25T10:31:25Z |
 | line_count | 165 |
 | line_ending | lf |
-| content_sha256 | `bb660f0c09c2ff24e5bcc641059381fffcd080172b6c025f292ce21a5e0e3e23` |
+| content_sha256 | `8961c3001de5df97b2ded981728753089021e23f6fee0a03602fc484fe4a1e11` |
 | sections | 7 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`

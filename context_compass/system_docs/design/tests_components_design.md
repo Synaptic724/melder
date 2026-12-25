@@ -55,10 +55,11 @@ For **"an argument that `bind` doesn't know becomes metadata"** (*published*):
 10. `bind(spell=Pool, existence="unique", disposal_method_name=["close"])`. It's bound, `disposal_method_name` is
     metadata of the spell, and `close` never runs. As today, because `bind` can't tell a typing error from metadata.
 
-For **"what is bound under a Protocol has its members"** (*published*), *open* for what the Protocol inherits:
+For **"what is bound under a Protocol has all public members that it asks for"** (the owner, 2026-12-25):
 
 11. `Store` is built on `Closable`, which declares `close`. A class without `close` is bound under `Store`. It's
-    refused, and the error names `close`. *Today*, it's bound (#461).
+    refused, and the error names `close`. *Today*, it's bound (#461). The same goes for an object of that class, and
+    for a version that is staged. A class that has `close` can be bound, as today.
 
 For **"what can't become a spell is refused, and nothing of it is left"** (*published*):
 

@@ -70,8 +70,8 @@ class `Spell` belongs to the story of the Spellbook (#440).
      which asks for `read`. A class without `read` can be bound under `Stream`, because `bind` only looks at what
      `Stream` itself declares. It then fails at the first call of `read`, and not at the bind. Data without a value,
      such as `name: str`, isn't looked at either. On a class, that can't be seen, because it may only come with
-     `__init__`. What speaks for leaving it: the README says that only the Protocol's own members count. *From
-     reading.* #461 looks into it.
+     `__init__`. The README says that only the Protocol's own members count. On 2026-12-25, the owner decided that
+     those it inherits count, too. It isn't built yet (#461). *From reading.*
   4. **One way in can't be reached.** Without a spell, `Bind.bind` gives back a decorator. The public `bind` refuses
      a missing spell before that. *From reading.*
 
