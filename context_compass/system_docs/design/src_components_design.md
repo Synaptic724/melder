@@ -4,7 +4,8 @@
 # src_components_design.md: one entry for each part
 
 Each entry says in its first line whether the owner has signed it off. A yes to the HLD signs off no entry. The
-names are those of the context docs, so Ownership Transfer, which is a part of ConduitWard, stands at the end.
+names are those of the context docs, so Ownership Transfer, a part of ConduitWard, and ConduitCluster Auto-Sharing,
+a part of AethericFrame, stand at the end.
 
 A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *Proposed* is the architect's.
 *Recovered* means that the code does it today, and nobody has said yet that it was meant.
@@ -91,6 +92,67 @@ Only what #409, #410 and #411 rest on is worked out here. The rest of this entry
 - **Parked by the owner** on 2026-09-19 (#214): whether disposal methods count that are named at the bind of an
   object that exists already. That had been accepted once, before the whole subject was put aside. Nothing of it is
   built.
+
+### Component: Conduit
+
+- **Signed off:** Not yet. This is a draft. Its canvas is `../canvases/conduit.md`, and the numbers below that begin
+  with "canvas" are from there.
+- **Job:** Is the scope in which objects are resolved, and the public door to a conjured world. It opens child
+  conduits and spell spaces, and ends them. It checks whether a call is allowed here at all, and passes it on to the
+  part that does the work. The clusters have an entry of their own, "ConduitCluster Auto-Sharing", at the end of
+  this document.
+- **Promises:**
+  - One Spellbook has one root, and a root has one Spellbook (*published*). A child shares the one of its root.
+  - A child resolves everything that its root can. Only a root changes the structure: it binds, links, notches and
+    hands over. Cleaning up a spell also works through a child (*recovered*).
+  - When a scope ends, its children end first, then its spell spaces, and then its own objects. All of it ends, also
+    when something fails, and the failures are raised together (*published*, the owner, 2026-09-27). `with` does the
+    same as `cleanup()` (*published*).
+  - Ending a root is final. A child goes back to a pool, and is used again (*recovered*). Whoever gets it next gets
+    it empty, without the objects, the name and the hooks of the one before (*proposed*). *Not kept today* when
+    something still works in it (canvas 1, and 4 of the canvas of Creations).
+  - A child can have a name. It's unique in its world, and gone when the scope ends (*published*).
+  - An upgrade makes a root of a child. Its id and its objects stay, and its new Spellbook is empty (*published*).
+  - A spell space is a scope for one request. What was resolved for it ends with it (*published*). A spell space
+    that has ended refuses every call (the owner, 2026-09-27).
+- **What people see:** After its end, a scope refuses every call, and says so. *Not kept today* by a child in its
+  pool (canvas 1). A call that needs a root, a dynamic world, or something that was switched off is refused with
+  that reason, before anything has started. *Not kept today* for a notch and an index move on a child: the error is
+  an internal one (canvas 7). A change that meets another one gets in after it, or is refused after a while, and the
+  error names who holds the place (D23).
+- **Always holds:**
+  - A child never outlives its parent (*recovered*).
+  - What was switched off for a world is off for every call (*published*). *Not kept today:* the switch that refuses
+    every change after conjure lets a notch and an index move through (canvas 2).
+  - A pause holds the whole lineage: the conduit, its children and their spell spaces (*proposed*). *Not kept
+    today:* `disable_meld()` holds only the one conduit (canvas 3), and nothing holds a spell space (canvas 20). In
+    an automatic world, there is no pause (D4), so `disable_meld()` raises there and says so (*proposed*). *Today*,
+    it does nothing.
+  - A change that was begun gets ended, whatever comes out of it (*proposed*). *Not kept today* for an interrupt
+    (canvas 4).
+  - Opening a scope waits for no other work (*proposed*, from D17). *Not kept today* during a scan (canvas 6).
+  - Nothing gets added to a warm meld (D18).
+- **Used by, and uses:** Used by everybody who uses Melder, and by Aether, AethericFrame, Spellbook, ConduitWard,
+  Creations, Crystallizer and Nexus. Uses AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, ConduitWard,
+  Meld, Creations, DevOps Control Plane, Transaction Admission Plane, Crystallizer and Nexus. It writes into
+  ConduitWard and Meld ("Where the borders leak" in `hld.md`).
+- **How we'll know:** `tests_components_design.md`
+- **State:** Built. Known differences, without a ticket yet: canvas 1 to 4, 6, 7, 9 and 20. What happens with a hook
+  that fails is question 1 on #398 (canvas 8).
+- **Made with:** Plain.
+- **Details:** None.
+- **Why:** `decisions/INDEX.md`, D4, D17, D18, D21, D23 and D27. The other decisions stand with their tickets in the
+  canvas.
+- **Still open,** all for the owner. Until then, it stays as it is today:
+  - Canvas 1: somebody uses a child conduit through an old reference. *Proposed:* as long as it lies in its pool, it
+    refuses, like a spell space. That can be done without adding anything to a warm meld, and what it costs the
+    return has to be measured first. Once somebody else has the conduit, nobody can tell an old reference from a new
+    one, so the guide says that a scope isn't used after its end.
+  - Canvas 5: which calls open their own window? *Proposed:* all of them. Whoever wants several changes in one opens
+    the window, as today.
+  - Canvas 10: the faster shape of `meld`. *Proposed:* together with the question from when on people can count on
+    what is public (question 3 on #398), because it changes a public call.
+  - #381: one class for both kinds of world, or two.
 
 ### Component: ConduitWard
 
@@ -362,3 +424,38 @@ about rooms, question 6 on #398.
     `force_unshare=False`, each one borrows from the new owner afterward, in the same way and with the same
     permission, and a cluster that both owners are in shares it from the new one. Whoever can't follow, because a
     policy forbids it, loses it. In both cases, the call names who has lost it.
+
+### Subcomponent: ConduitCluster Auto-Sharing
+
+- **Signed off:** Not yet. This is a draft. It's a part of AethericFrame, and stands on the canvas of Conduit,
+  `../canvases/conduit.md`.
+- **Job:** Lets a group of roots share the spells that are bound for a cluster, and keeps one object of each for the
+  whole group.
+- **Promises:**
+  - Every member can meld every cluster spell of the others, and all of them get the same object. For that, the
+    members have to be linked, and a leader has to be elected (*published*).
+  - The members follow the owner of a spell from version to version (*proposed*, D33). *Not kept today:* after a
+    notch, they have nothing (canvas 13).
+  - A cluster spell that is bound later is shared as well (*proposed*). *Not kept today* until somebody refreshes
+    the shares (canvas 16).
+  - Whoever leaves gives back everything that the cluster has lent it, and what the two have shared by themselves
+    stays (*recovered*). *Not kept today* after a notch (canvas 14). The same goes for everybody when the cluster is
+    deleted (*proposed*). *Not kept today* (canvas 15).
+  - Another leader keeps the object. Deleting the cluster closes it (*published*).
+- **What people see:** Without a leader, a meld is refused, and the error says so. When something can't be shared,
+  also because two members aren't linked, the join raises at its end, and names who is missing what. The conduit is
+  a member all the same (*proposed*). *Not kept today:* nobody is told (canvas 17).
+- **Always holds:**
+  - A conduit is in one cluster at most (*recovered*).
+  - A root that has ended is in no cluster (the owner, 2026-10-14).
+  - The object of a cluster belongs to the cluster, and to none of its members (0.2.8237).
+- **Used by, and uses:** Used by AethericFrame, which owns the clusters, and by Conduit at the end of a root. Uses
+  Conduit for links and pulls, Creations, DevOps Control Plane, Transaction Admission Plane and Crystallizer.
+- **How we'll know:** `tests_components_design.md`, under Conduit, cases 13 to 17.
+- **State:** Built. Known differences, without a ticket yet: canvas 13 to 17.
+- **Made with:** Plain.
+- **Details:** None.
+- **Why:** `decisions/INDEX.md`, D33. The other decisions stand with their tickets in the canvas.
+- **Still open,** for the owner. Until then, it stays as it is today:
+  - Canvas 13: does a cluster follow a notch? *Proposed:* yes, by sharing the whole index instead of one version.
+    Then canvas 14 is settled, too.

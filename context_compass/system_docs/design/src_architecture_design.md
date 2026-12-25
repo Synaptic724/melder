@@ -17,14 +17,16 @@ that it was meant. The names of the parts are those of the context docs.
   process, as it does by default. It leaves everything inside a world to that world. No entry yet.
 - **AethericFrame** owns the roots of one world, the addresses that are taken, the mode, the names of the conduits
   and the clusters. When ids only have to be unique in one world, it has a registry of its own for them (D7). It
-  leaves order among changes to the Transaction Admission Plane. No entry yet.
+  leaves order among changes to the Transaction Admission Plane. Only its clusters have an entry, "ConduitCluster
+  Auto-Sharing".
 - **Spellbook** owns the spells of one Book, active, parked and borrowed, and its open bind windows. No entry yet.
   The first one is needed for #402.
 - **Binding Pipeline** owns the identity of a spell, how it's bound, and the index, which says which version is
   active. Spellbook changes that at a notch. Its entry has what #409, #410 and #411 need.
 - **SpellCompiler** owns what each step of its work found out about a spell, and the result of the check. It has a
   draft of its entry.
-- **Conduit** owns its child scopes, their pools, its spell spaces and its hooks. No entry yet.
+- **Conduit** owns its child scopes, their pools, its spell spaces and its hooks. Its entry is written out, after
+  its canvas.
 - **ConduitWard** owns the contracts, the rules for links, and who is whose parent. Its policy is set by Conduit and
   Spellbook. Its entry is written out, after its canvas, and so is the one for Ownership Transfer, which is a part
   of it.

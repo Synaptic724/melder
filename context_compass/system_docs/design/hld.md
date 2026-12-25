@@ -400,6 +400,12 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
 23. The README and the API reference say that a transfer can lead borrowers and clusters over to the new owner. It
     never does. Whoever borrows by an index link stays with the old owner, who doesn't own the spell any more, and
     what the call gives back doesn't say so (canvas of ConduitWard, 16 and 18).
+24. `disable_all_transactions_after_conjure` says that it refuses every new change once a world is live. A notch and
+    the two index moves go through all the same (canvas of Conduit, 2).
+25. A pause doesn't hold everything. `disable_meld()` doesn't stop the children and the spell spaces of a conduit,
+    and a notch doesn't wait for a check that runs in a spell space (canvas of Conduit, 3 and 20).
+26. In a cluster, a notch takes the spell away from the other members. Whoever leaves after that keeps a version.
+    And deleting the cluster leaves what was lent along with its spells (canvas of Conduit, 13 to 15).
 
 ## 6. Delivery and operation
 
@@ -443,7 +449,7 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 2. Every object of the runtime gets a canvas first: a short sheet about it as it is today, and why (#430). Its
    design document comes after that, and is agreed with the owner. Only then does the object change. That is the
    owner's rule of 2026-12-24. What stands in the design docs so far is a draft for these talks. The canvases of
-   Creations and ConduitWard are there, and their entries are written out.
+   Creations, ConduitWard and Conduit are there, and their entries are written out.
 
 **Revision history:**
 
@@ -461,5 +467,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   annotations, D53.
 - 2026-12-24, draft 8, melder_architect: Creations, after its canvas (#438). The architect reads the code now.
   Corrected: what the owner had decided on 2026-10-14 about the end of a lender (D48).
-- 2026-12-25, draft 9, melder_architect: ConduitWard and Ownership Transfer, after their canvas (#437). New in "What
-  doesn't match yet": 22 and 23.
+- 2026-12-25, draft 9, melder_architect: ConduitWard and Ownership Transfer, after their canvas (#437), and Conduit
+  with the clusters (#436). New in "What doesn't match yet": 22 to 26.
