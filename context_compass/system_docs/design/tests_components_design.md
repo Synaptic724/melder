@@ -85,6 +85,12 @@ For **"every version of an index is bound the way its first one was"** (D10):
     are refused, and nothing has changed. Stage an edited class with the binding of the first. It works, and a notch
     to it doesn't move the address. As today.
 
+For **"what is built on a class is checked again when the class is bound another way"** (*recovered*):
+
+16. `Report` is `unique` and takes a `Session`, which is `unique`, too. Meld it, clean `Session` up, and bind it
+    with `unique_per_spell_space`. The next meld of `Report` is refused, and the error names both and their
+    lifetimes. Bind `Session` as `unique` again, and `Report` can be melded. As today, by reading.
+
 ### Component: Spellbook
 
 What stands as *today* in 5, 11, 12 and 14 to 16 is from reading the code (#440). Nobody has run it yet.

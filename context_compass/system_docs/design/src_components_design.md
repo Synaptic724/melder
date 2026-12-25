@@ -89,6 +89,9 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
     count (*published*).
   - An argument that `bind` doesn't know becomes metadata of the spell (*published*, the owner, 2026-07-19). So it
     can't tell a typing error in a name from metadata, and that stays so (canvas 1).
+  - A class that is cleaned up and bound again another way keeps its id, and gets another binding hash. Everything
+    that is built on it is checked again before it's built the next time. So a `unique` that takes something with a
+    shorter life now is refused (*recovered*).
   - Hooks run before a bind, with the new spell, and after it. An error in one of the first two stops the bind.
     After an error in the last, the spell stays bound (*published*).
   - A scan binds what a module itself has marked, each thing once, and nothing that it has only imported
@@ -109,8 +112,8 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
 - **How we'll know:** `tests_components_design.md`
 - **State:** Built. Known differences: #409, #411, #462 and #463. Without a ticket yet: canvas 9 and 12. Not built
-  yet: D54 (#460), the inherited members of a Protocol (#461), and a check after somebody has bound a class again in
-  another way (#241, parked).
+  yet: D54 (#460), the inherited members of a Protocol (#461), and a call that changes how something is bound (#241,
+  parked).
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D6, D7, D8, D10 and D54. The runs stand on #409 and #410.

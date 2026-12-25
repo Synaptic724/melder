@@ -132,15 +132,23 @@ class `Spell` belongs to the story of the Spellbook (#440).
 ### `BindingManifest`
 
 - **What it does:** Keeps how a spell was bound: its address, lifetime, disposal methods and settings. It has a hash
-  of its own. It never changes.
-- **Why it's like that:** Since the id only says what is bound, how it was bound needs a place of its own (the
-  owner, 2026-10-18). The cache of plans goes by both. Permissions and hooks aren't in it, because no plan reads
-  them.
-- **Who relies on it:** SpellCompiler, for its cache. The Crystallizer records it, and says so when a rebuilt spell
-  has another one. People read it as `spell.binding_manifest`.
+  of its own, the binding hash. When the same class is bound another way, its id stays the same, and this hash is
+  another one. The manifest of one spell never changes.
+- **Why it's like that:**
+  - *The id only says what is bound.* So how it was bound needs a place of its own (the owner, 2026-10-18).
+  - *Another binding means another plan.* An example: `Session` was `unique`, and is now bound with
+    `unique_per_spell_space`. Then everything that is built on it has to be checked again, because a `unique` can't
+    hold something that lives shorter than itself. So the cache of plans goes by the id and by this hash. Objects
+    are stored under both, too, so that nobody gets one of the old binding.
+  - *Permissions and hooks aren't in it,* because no plan reads them.
+- **Who relies on it:** SpellCompiler, for its cache. Creations, for its stores. The Crystallizer records it, and
+  says so when a rebuilt spell has another one. People read it as `spell.binding_manifest`.
 - **What looks odd:**
-  11. **Half of what it's for isn't built.** When a class is cleaned up and bound again another way, its hash is
-      different. Nobody is told to check again because of that (#241, parked).
+  11. **There is no call that changes how something is bound.** Somebody has to clean the spell up, and bind the
+      class again. That works. The cleanup marks everything that is built on it, and the next meld checks that
+      again. In the example, a `unique` `Report` that takes the `Session` is refused then, and the error names both
+      lifetimes. But an active version that has others parked beside it can't be cleaned up, so it can't be bound
+      another way either. A call for that was planned, and the owner parked it on 2026-10-19 (#241). *From reading.*
 
 ### `SpellIndex`
 
