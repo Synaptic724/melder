@@ -199,6 +199,10 @@ back keeps its place until the root ends.
 It registers and commits, and the check follows in the same call. Turned down: undoing the bind, which was built for
 #330 and taken back before a release had it.
 
+The same goes for several binds together, in a window or in a scan (2026-12-20 and 2026-12-25, #441). When one of
+them fails, it raises, and what was bound before it stays. The program stops there, and whoever wrote it corrects
+the wiring (D32).
+
 ### D14. A notch to a version that fails its check stands
 
 2026-12-13 and 2026-12-14, #209. For Conduit, Spellbook, Meld.

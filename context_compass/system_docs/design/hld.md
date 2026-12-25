@@ -303,10 +303,11 @@ world (melder_0's answer on #398):
   When a transfer can't take something back, it says what. By reading, there are two exceptions: a failed pull with
   dependencies can end empty links, and after a failed transfer, a borrower has the spell with another permission
   (canvas of ConduitWard, 5 and 20).
-- *The change stands, by decision,* after a bind or a notch whose check failed (D13, D14).
-- *A part of it stays, and nobody has decided that.* A spell stays bound when the caller's own hook fails after the
-  bind. In a window of several binds, the ones before the failure stay. The same goes for a pull of several spells
-  or of a whole index, an index move, joining a cluster, and `cleanup_spell`.
+- *The change stands, by decision,* after a bind or a notch whose check failed (D13, D14). When something goes wrong
+  in a window of several binds, in a scan, or in the caller's own hook after a bind, it raises, and what was bound
+  stays. The program stops there, and the user corrects it (the owner, 2026-12-25).
+- *A part of it stays, and nobody has decided that,* after a pull of several spells or of a whole index, an index
+  move, joining a cluster, and `cleanup_spell`.
 
 Most of these raise. Two faults are silent: joining a cluster says nothing when a share is missing, and a hook that
 fails after a link or a pull is dropped.

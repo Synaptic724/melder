@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T10:51:17Z |
-| line_count | 598 |
+| generated_at | 2026-12-25T10:52:10Z |
+| line_count | 603 |
 | line_ending | lf |
-| content_sha256 | `c855ec5ec06d90700b509cffb7cbded82ef320eac4e54fe28eae29bfe19f55de` |
+| content_sha256 | `6fcd29e07f22ff7b977237724c6f5a188a1df982da4a4ac9d5e6c39baa5515eb` |
 | sections | 9 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,12 +27,12 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 11-598 | 2 | C3 Components Catalog |
+| 11-603 | 2 | C3 Components Catalog |
 | 13-16 | 3 | C3 Components Catalog > Component: SpellCompiler |
-| 17-109 | 3 | C3 Components Catalog > Component: Binding Pipeline |
-| 110-189 | 3 | C3 Components Catalog > Component: Spellbook |
-| 190-265 | 3 | C3 Components Catalog > Component: Conduit |
-| 266-394 | 3 | C3 Components Catalog > Component: ConduitWard |
-| 395-475 | 3 | C3 Components Catalog > Component: Meld |
-| 476-557 | 3 | C3 Components Catalog > Component: Creations |
-| 558-598 | 3 | C3 Components Catalog > Component: Nexus |
+| 17-114 | 3 | C3 Components Catalog > Component: Binding Pipeline |
+| 115-194 | 3 | C3 Components Catalog > Component: Spellbook |
+| 195-270 | 3 | C3 Components Catalog > Component: Conduit |
+| 271-399 | 3 | C3 Components Catalog > Component: ConduitWard |
+| 400-480 | 3 | C3 Components Catalog > Component: Meld |
+| 481-562 | 3 | C3 Components Catalog > Component: Creations |
+| 563-603 | 3 | C3 Components Catalog > Component: Nexus |

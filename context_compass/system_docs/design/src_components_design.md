@@ -100,7 +100,8 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   - Hooks run before a bind, with the new spell, and after it. An error in one of the first two stops the bind.
     After an error in the last, the spell stays bound (*published*).
   - A scan binds what a module itself has marked, each thing once, and nothing that it has only imported
-    (*published*).
+    (*published*). When something goes wrong in the middle, it raises, and what was bound stays. The user corrects
+    it (D13).
 - **What people see:** A second bind of the same thing is refused, and the error names what is bound already.
   Disposal methods that a bind names are called, whatever was bound (D54). *Not built yet* for an object that exists
   already and for a function (#460). Today, nobody calls them there, and nothing says so (canvas 2).

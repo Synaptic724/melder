@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `binding_pipeline.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T10:51:16Z |
-| line_count | 236 |
+| generated_at | 2026-12-25T10:52:22Z |
+| line_count | 242 |
 | line_ending | lf |
-| content_sha256 | `16d1b1ed7441be0f21416e441e47a5dd57cd56120d48429ca7f1a7a98f09ef08` |
+| content_sha256 | `a08d84106b9d74c630c33365087709099101b7d125cf5200af67ea59b65e5b6e` |
 | sections | 8 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -28,10 +28,10 @@ which you did.
 | lines | lvl | name |
 | --- | --- | --- |
 | 23-36 | 2 | In one look |
-| 37-197 | 2 | The objects |
+| 37-200 | 2 | The objects |
 | 39-77 | 3 | The objects > `Bind` |
 | 78-133 | 3 | The objects > `SpellCodeDigest` |
 | 134-156 | 3 | The objects > `BindingManifest` |
 | 157-181 | 3 | The objects > `SpellIndex` |
-| 182-197 | 3 | The objects > `Scan` and `ScanBindMetadata` |
-| 198-236 | 2 | What the owner added |
+| 182-200 | 3 | The objects > `Scan` and `ScanBindMetadata` |
+| 201-242 | 2 | What the owner added |

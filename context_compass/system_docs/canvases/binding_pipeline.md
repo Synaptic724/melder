@@ -32,7 +32,7 @@ class `Spell` belongs to the story of the Spellbook (#440).
 | `ScanBindMetadata` | The mark itself: what the decorator `scan_bind` was given | nothing |
 
 **New finds:** 4 and 9. **With a ticket:** 2 (#460), 3 (#461), 5 and 10 (#409), 6 (#411), 7 (#462), 8 (#463), 11
-(#241), and 12 (#465). **Stays like that:** 1. **Known before, without a ticket:** 13.
+(#241), and 12 (#465). **Stays like that:** 1. **Decided:** 13.
 
 ## The objects
 
@@ -193,7 +193,10 @@ class `Spell` belongs to the story of the Spellbook (#440).
 - **Who relies on them:** People who register whole modules, through `Spellbook.scan` and `Conduit.scan`.
 - **What looks odd:**
   13. **A scan that fails halfway leaves what it has bound.** Its text says so. It's the same for any window with
-      several binds, and nobody has decided it ("After an error" in `hld.md`).
+      several binds. On 2026-12-25, the owner decided that it's meant that way: it raises, the program stops, and
+      the user corrects it (D13). Whoever goes on in the same program, such as an agent, binds what failed and what
+      is left by itself, and then runs `validate_resolution()`. A second scan is refused at the first class that is
+      bound already. The text of `scan` says all of this. *From reading.*
 
 ## What the owner added
 
@@ -225,6 +228,9 @@ While reading this canvas on 2026-12-25. None of it is built yet, unless it says
 - **An index always has an active spell,** and is never empty (D56). One call breaks that today:
   `remove_from_spell_index`.
 - **Nobody but Melder changes an index.** It's a private matter, because a notch does all the work (12, D55, #465).
+- **When something goes wrong during a bind,** also in a scan or in a window of several binds, it raises. The
+  program should stop there, and the user corrects it. What was bound before stays (13, D13). It works like that
+  today.
 
 **Still to work out,** by the team, with a proposal for each in the design entry:
 

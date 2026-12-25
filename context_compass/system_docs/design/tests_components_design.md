@@ -107,6 +107,11 @@ For **"an index always has an active version"** (D56):
     `remove_from_spell_index`. *Today*, it's in an index of its own, which has no active version. What has to come
     out is still open.
 
+For **"when something goes wrong in the middle of a scan, it raises, and what was bound stays"** (D13):
+
+19. A module has marked A, B and C, and B can't be bound. The scan raises, and names B. A is bound, and C isn't. As
+    today, by reading.
+
 ### Component: Spellbook
 
 What stands as *today* in 5, 11, 12 and 14 to 16 is from reading the code (#440). Nobody has run it yet.
