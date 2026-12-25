@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `meld.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T08:33:20Z |
-| line_count | 203 |
+| generated_at | 2026-12-25T10:59:15Z |
+| line_count | 205 |
 | line_ending | lf |
-| content_sha256 | `0930d7b85f0969f66af91ea62b83b19f94a2a9a587a448a1b0ce3131524caafb` |
+| content_sha256 | `4c4af52c973cd18cc6be692b149c3c951224a7e9e0af9c2e7b271b37ae91eaa7` |
 | sections | 8 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,11 +27,11 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 25-41 | 2 | In one look |
-| 42-203 | 2 | The objects |
-| 44-114 | 3 | The objects > `Meld` |
-| 115-134 | 3 | The objects > `ConduitMeld` and `SpellSpaceMeld` |
-| 135-152 | 3 | The objects > `SpellMap` and `SpellContract` |
-| 153-170 | 3 | The objects > `CreationContext` and `CreationContextBuilder` |
-| 171-185 | 3 | The objects > `CreationContextFactory` |
-| 186-203 | 3 | The objects > `CreationContextRebuild` |
+| 27-43 | 2 | In one look |
+| 44-205 | 2 | The objects |
+| 46-116 | 3 | The objects > `Meld` |
+| 117-136 | 3 | The objects > `ConduitMeld` and `SpellSpaceMeld` |
+| 137-154 | 3 | The objects > `SpellMap` and `SpellContract` |
+| 155-172 | 3 | The objects > `CreationContext` and `CreationContextBuilder` |
+| 173-187 | 3 | The objects > `CreationContextFactory` |
+| 188-205 | 3 | The objects > `CreationContextRebuild` |

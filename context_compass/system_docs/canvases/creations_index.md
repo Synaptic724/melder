@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `creations.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T08:40:52Z |
-| line_count | 202 |
+| generated_at | 2026-12-25T10:59:16Z |
+| line_count | 204 |
 | line_ending | lf |
-| content_sha256 | `c461fe31ced0d982821cca9df16b2098821867546891c0fd29ed0109ebd2bfc7` |
+| content_sha256 | `e05558efff63c9f848fec3d8415eaabdb8ed681a9def3b827001ae4996092b91` |
 | sections | 9 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,12 +27,12 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 20-34 | 2 | In one look |
-| 35-202 | 2 | The objects |
-| 37-108 | 3 | The objects > `Creations` |
-| 109-120 | 3 | The objects > `ConduitCreations` |
-| 121-137 | 3 | The objects > `ClusterCreations` |
-| 138-147 | 3 | The objects > `ManyDisposalBucket` |
-| 148-180 | 3 | The objects > `ManagedSpellQuantity` |
-| 181-191 | 3 | The objects > `ReleaseManagedSpell` |
-| 192-202 | 3 | The objects > `ManagedSpellLease` |
+| 22-36 | 2 | In one look |
+| 37-204 | 2 | The objects |
+| 39-110 | 3 | The objects > `Creations` |
+| 111-122 | 3 | The objects > `ConduitCreations` |
+| 123-139 | 3 | The objects > `ClusterCreations` |
+| 140-149 | 3 | The objects > `ManyDisposalBucket` |
+| 150-182 | 3 | The objects > `ManagedSpellQuantity` |
+| 183-193 | 3 | The objects > `ReleaseManagedSpell` |
+| 194-204 | 3 | The objects > `ManagedSpellLease` |

@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `conduit_ward.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T08:02:32Z |
-| line_count | 246 |
+| generated_at | 2026-12-25T10:59:17Z |
+| line_count | 248 |
 | line_ending | lf |
-| content_sha256 | `cda12cced0d54f37cc256adc00f68da8644a2731921e3208eafe59756248dc40` |
+| content_sha256 | `e3831ac58519aa2eeb4d8c0d00951a93b22d403954468c4fb47b481acdd0445a` |
 | sections | 7 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,10 +27,10 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 23-40 | 2 | In one look |
-| 41-236 | 2 | The objects |
-| 43-145 | 3 | The objects > `ConduitWard` |
-| 146-158 | 3 | The objects > `Contract` |
-| 159-175 | 3 | The objects > `Detail` and `IndexDetail` |
-| 176-236 | 3 | The objects > `TransferOfOwnership` |
-| 237-246 | 2 | The four word lists |
+| 25-42 | 2 | In one look |
+| 43-238 | 2 | The objects |
+| 45-147 | 3 | The objects > `ConduitWard` |
+| 148-160 | 3 | The objects > `Contract` |
+| 161-177 | 3 | The objects > `Detail` and `IndexDetail` |
+| 178-238 | 3 | The objects > `TransferOfOwnership` |
+| 239-248 | 2 | The four word lists |

@@ -3,6 +3,8 @@
 
 # Canvas: Binding Pipeline
 
+**Signed off:** Not yet. This is a draft.
+
 The five modules and six classes of story #441, as they are today, at source 0.2.8346. A canvas says what an object
 does, why it was built like that, who relies on it, and what looks odd. It changes nothing, and it promises nothing.
 What the part has to do stands in its design entry, "Binding Pipeline", in `../design/src_components_design.md`. The

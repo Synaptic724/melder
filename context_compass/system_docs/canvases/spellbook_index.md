@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `spellbook.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T10:39:17Z |
-| line_count | 209 |
+| generated_at | 2026-12-25T10:59:15Z |
+| line_count | 211 |
 | line_ending | lf |
-| content_sha256 | `fcf9a04d231b4d0ef18edc366a27d3ecd7664c1ceefe42e2a61d6fe6caabe565` |
+| content_sha256 | `cf8651848082df1e567b47d7502a3ef124d08c55330a912be85d252f55ec0c33` |
 | sections | 10 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,13 +27,13 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 24-43 | 2 | In one look |
-| 44-209 | 2 | The objects |
-| 46-104 | 3 | The objects > `Spellbook` |
-| 105-114 | 3 | The objects > `BindWindow` |
-| 115-136 | 3 | The objects > `Spell` |
-| 137-162 | 3 | The objects > `SpellbookCreationSystem` |
-| 163-170 | 3 | The objects > `SpellBinder` |
-| 171-187 | 3 | The objects > `SpellbookConfiguration` |
-| 188-199 | 3 | The objects > `Existence`, `ManagedSpellMode`, `SystemState`, `SpellframeKind` and `SpellType` |
-| 200-209 | 3 | The objects > `ResolutionStyleMatrix` |
+| 26-45 | 2 | In one look |
+| 46-211 | 2 | The objects |
+| 48-106 | 3 | The objects > `Spellbook` |
+| 107-116 | 3 | The objects > `BindWindow` |
+| 117-138 | 3 | The objects > `Spell` |
+| 139-164 | 3 | The objects > `SpellbookCreationSystem` |
+| 165-172 | 3 | The objects > `SpellBinder` |
+| 173-189 | 3 | The objects > `SpellbookConfiguration` |
+| 190-201 | 3 | The objects > `Existence`, `ManagedSpellMode`, `SystemState`, `SpellframeKind` and `SpellType` |
+| 202-211 | 3 | The objects > `ResolutionStyleMatrix` |

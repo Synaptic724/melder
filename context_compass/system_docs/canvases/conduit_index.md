@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `conduit.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T08:13:03Z |
-| line_count | 206 |
+| generated_at | 2026-12-25T10:59:17Z |
+| line_count | 208 |
 | line_ending | lf |
-| content_sha256 | `5e42aec7e19224c8f059aaacd673c9bcea883d006fc6fba70c5c0291dfe2ea09` |
+| content_sha256 | `ef045cba97f41e56647f56df6b0fb63c26181dcfdd8c28b648198594d8874ccc` |
 | sections | 8 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,11 +27,11 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 22-36 | 2 | In one look |
-| 37-196 | 2 | The objects |
-| 39-113 | 3 | The objects > `Conduit` |
-| 114-155 | 3 | The objects > `ConduitCluster` |
-| 156-165 | 3 | The objects > `ConduitPool` |
-| 166-185 | 3 | The objects > `SpellSpace` and `SpellSpacePool` |
-| 186-196 | 3 | The objects > `SpellSpaceThreadState` and `_SpellSpaceLocal` |
-| 197-206 | 2 | The states of a conduit |
+| 24-38 | 2 | In one look |
+| 39-198 | 2 | The objects |
+| 41-115 | 3 | The objects > `Conduit` |
+| 116-157 | 3 | The objects > `ConduitCluster` |
+| 158-167 | 3 | The objects > `ConduitPool` |
+| 168-187 | 3 | The objects > `SpellSpace` and `SpellSpacePool` |
+| 188-198 | 3 | The objects > `SpellSpaceThreadState` and `_SpellSpaceLocal` |
+| 199-208 | 2 | The states of a conduit |
