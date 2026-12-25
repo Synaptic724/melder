@@ -121,6 +121,26 @@ That means the same spellframe and the same binding name. So a notch never moves
 completely different one, and then everybody who depends on the spell gets that one. The lifetime and the settings
 don't have to be the same.
 
+### D55. Only Melder changes a SpellIndex
+
+2026-12-25, #465. For Binding Pipeline, Spellbook, Conduit.
+
+People change which versions there are, and which one is active, through a conduit: `bind_inactive`, `notch_spell`,
+`add_to_spell_index`, `remove_from_spell_index` and `cleanup_spell`. A notch does all the work that belongs to it,
+in the index, in the Book, in the addresses of the world and at the borrowers. What the index itself has for
+changing it isn't public. *Not built yet:* today, anybody can call it.
+
+### D56. An index always has an active version
+
+2026-12-25, #441. For Binding Pipeline, Spellbook, Conduit.
+
+There is no empty index, and none that only has parked versions. So the active version of several can only be
+cleaned up after a notch to another one, as decided on 2026-10-18 (story
+`direct_cleanup_of_active_member_orphans_parked_versions`). A version that is alone goes together with its index,
+and a parked one can always go. It replaces the ruling of 2026-10-17, by which a version that is moved out with
+`remove_from_spell_index` stays parked in an index of its own. *Not kept today* by that call. What it does instead
+is still open.
+
 ### D42. Melder leaves the user's own modules alone
 
 2026-08-02, epic `agent_authored_synthetic_modules`. For Crystallizer, Nexus.

@@ -93,6 +93,20 @@ For **"what is built on a class is checked again when the class is bound another
     with `unique_per_spell_space`. The next meld of `Report` is refused, and the error names both and their
     lifetimes. Bind `Session` as `unique` again, and `Report` can be melded. As today, by reading.
 
+For **"only Melder changes a SpellIndex"** (D55):
+
+17. Take the index of a spell, and try to make another version active there, to add one, and to take one out. None
+    of it is possible from outside. The index can still be read. *Today*, all three work, and the Spellbook then
+    says something else than the index (#465).
+
+For **"an index always has an active version"** (D56):
+
+18. An index has one active and two parked versions. Clean up the active one. It's refused, and the error says to
+    notch to another one first. Notch, and clean it up. It works, and the other two are still there. Clean up the
+    parked one, and then the last one. The index is gone. As today. Move a parked version out with
+    `remove_from_spell_index`. *Today*, it's in an index of its own, which has no active version. What has to come
+    out is still open.
+
 ### Component: Spellbook
 
 What stands as *today* in 5, 11, 12 and 14 to 16 is from reading the code (#440). Nobody has run it yet.

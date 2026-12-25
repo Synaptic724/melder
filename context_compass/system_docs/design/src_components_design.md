@@ -66,6 +66,10 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 - **Job:** Makes a spell out of a class, a function or an object that exists already. It decides the spell's
   identity and address, keeps how it was bound, and holds which version of an index is active. It publishes nothing:
   that is Spellbook's.
+- **What the id is for** (the owner, 2026-12-25): it's a fingerprint of what somebody registers. By it, Melder knows
+  that this code is this code, doesn't register the same thing twice, and notices when a cached plan doesn't fit any
+  more. It has to go deep enough to tell two things apart. With too little in it, a change isn't noticed. With too
+  much, the cache is made anew all the time. In doubt, it's made anew.
 - **Promises:**
   - A spell's id is the code of what is bound. For an object that exists already, it's the code of its class and its
     data at the moment of the bind (D6, *published*). How something is bound isn't part of it (D6).
@@ -92,7 +96,7 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
     can't tell a typing error in a name from metadata, and that stays so (canvas 1).
   - A class that is cleaned up and bound again another way keeps its id, and gets another binding hash. Everything
     that is built on it is checked again before it's built the next time. So a `unique` that takes something with a
-    shorter life now is refused (*recovered*).
+    shorter life now is refused (the owner, 2026-12-25).
   - Hooks run before a bind, with the new spell, and after it. An error in one of the first two stops the bind.
     After an error in the last, the spell stays bound (*published*).
   - A scan binds what a module itself has marked, each thing once, and nothing that it has only imported
@@ -105,20 +109,23 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
     lifetime and the settings can be others. Without a spellframe, the name of the class is the address, so a
     renamed class is a new spell then.
   - The id of an index never changes, whatever version is active (*recovered*).
-  - Only Spellbook changes what an index holds and which version is active, because the addresses have to change
-    with it (*proposed*). *Not kept today:* three public methods of the index change it alone (canvas 12).
+  - An index always has an active version (D56). *Not kept today* by `remove_from_spell_index`, which leaves the
+    version that it moves out parked in an index of its own.
+  - Only Melder changes what an index holds and which version is active, because the addresses have to change with
+    it (D55). People go through a conduit. *Not kept today:* three public methods of the index change it alone
+    (#465).
   - Only a parked version can be moved to another index (*recovered*). No meld builds a parked version, so a move
     needs no pause (*proposed*, #410). On 2026-07-12, a pause was planned for moves and transfers, too, so that they
     work like a notch. It was never switched on.
 - **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses Spellbook, SpellCompiler,
   which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #409, #411, #462 and #463. Without a ticket yet: canvas 9 and 12. Not built
-  yet: D54 (#460), the inherited members of a Protocol (#461), and a call that changes how something is bound (#241,
-  parked).
+- **State:** Built. Known differences: #409, #411, #462, #463 and #465. Without a ticket yet: canvas 9, and
+  `remove_from_spell_index` (D56). Not built yet: D54 (#460), the inherited members of a Protocol (#461), and a call
+  that changes how something is bound (#241, parked).
 - **Made with:** Plain.
 - **Details:** None.
-- **Why:** `decisions/INDEX.md`, D6, D7, D8, D10 and D54. The runs stand on #409 and #410.
+- **Why:** `decisions/INDEX.md`, D6, D7, D8, D10 and D54 to D56. The runs stand on #409 and #410.
 - **Still open,** all for the owner. Until then, it stays as it is today:
   - Canvas 10 (#409): the data of a living object changes after its bind, or a value in a class that is bound.
     Today, Melder then doesn't know it any more. `check_if_bound` says no, `ensure_bound` raises, and under another
@@ -127,6 +134,14 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   - Canvas 7 (#462): what tells two objects apart that look alike, such as two queues? *Proposed:* for an object
     that exists already, the name under which it's bound joins its id. A class and a function keep their code as
     their id. It makes an exception from D6, by which the way something is bound isn't part of the id.
+  - #465: should staging and notching work without the index? *Proposed:* yes. The version that somebody names knows
+    its index, and the spellframe and the binding name lead to it, too (D10). The index stays as an argument that
+    can be left out.
+  - Comments and docstrings: on 2026-12-25, the owner said that they should be in the id, too. On 2026-10-18, it was
+    decided that they aren't. *Proposed:* they stay out, because a corrected typing error would make a new spell,
+    and comments aren't there any more once Python has loaded the code.
+  - D56: what does `remove_from_spell_index` do with a version, when no index may be without an active one?
+    *Proposed:* it gets a binding name of its own, and is the active version there.
 - **Parked by the owner** on 2026-09-19 (#214): a switch, so that the names in a Book's configuration count for an
   object that exists already, too.
 
@@ -153,8 +168,9 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   - Several binds can go into one window, and get their check at its end. When something raises in the middle, what
     was bound stays, and gets no check (the owner, 2026-12-20).
   - `cleanup_spell` retires one version, and leaves the others (the owner, 2026-12-25). It does that only in a
-    dynamic world, and only where something can be bound (D15). An active version whose index has others is refused,
-    and the error says how to go on (*published*).
+    dynamic world, and only where something can be bound (D15). The active version of several is refused, because an
+    index always has one (D56). The error says to notch to another one first (*published*). A version that is alone
+    goes together with its index, and a parked one can always go.
   - A Book ends with its root, and all its spells end with it: the active ones, and every parked version (the owner,
     2026-12-25). It can't end before it (*proposed*). *Not kept today* (canvas 1).
 - **What people see:** A call that isn't allowed here is refused with its reason, before anything has changed

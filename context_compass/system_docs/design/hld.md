@@ -359,7 +359,8 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
 7. Three calls go past the line that D4 draws, and the first two do so in a dynamic world as well.
    `Spellbook.cleanup()` takes the bindings from under a root that goes on, and its next meld fails with an internal
    error. Three public methods of `SpellIndex` change the index and nothing else, so two records contradict each
-   other. `disable_meld()` does nothing in an automatic world, and doesn't say so (melder_0's answer on #398).
+   other (#465). `disable_meld()` does nothing in an automatic world, and doesn't say so (melder_0's answer on
+   #398).
 8. The Crystallizer doesn't follow a new link policy, so a checkpoint made afterward doesn't have it.
 9. A bind and a notch tell the others while they are still in the middle. When one of them fails, the rest is
    skipped. A wrong parent that somebody has staged in MutationResearch then stops every bind of something new in

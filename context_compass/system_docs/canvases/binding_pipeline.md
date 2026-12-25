@@ -31,8 +31,8 @@ class `Spell` belongs to the story of the Spellbook (#440).
 | `Scan` | Binds what a module has marked | 13 |
 | `ScanBindMetadata` | The mark itself: what the decorator `scan_bind` was given | nothing |
 
-**New finds:** 4 and 9. **With a ticket:** 2 (#460), 3 (#461), 5 and 10 (#409), 6 (#411), 7 (#462), 8 (#463), and 11
-(#241). **Stays like that:** 1. **Known before, without a ticket:** 12 and 13.
+**New finds:** 4 and 9. **With a ticket:** 2 (#460), 3 (#461), 5 and 10 (#409), 6 (#411), 7 (#462), 8 (#463), 11
+(#241), and 12 (#465). **Stays like that:** 1. **Known before, without a ticket:** 13.
 
 ## The objects
 
@@ -173,9 +173,11 @@ class `Spell` belongs to the story of the Spellbook (#440).
   People get it from a spell, and give it to `notch_spell`, `bind_inactive` and an index link.
 - **What looks odd:**
   12. **Three public methods change the index, and nothing else:** `update`, `add_member` and `remove_member`.
-      Whoever calls one directly leaves the Spellbook with another truth. *Said by melder_0 on 2026-12-24 (#398).*
-      And four places write an address without asking whether it's the one of the index. Nobody has tried yet what
-      that can do (#211, GAP-6).
+      `update` makes a version the active one, `add_member` adds one, and `remove_member` takes one out. Whoever
+      calls one directly leaves the Spellbook with another truth. *Said by melder_0 on 2026-12-24 (#398).* On
+      2026-12-25, the owner decided that only Melder changes an index (D55). It isn't built yet (#465). And four
+      places write an address without asking whether it's the one of the index. Nobody has tried yet what that can
+      do (#211, GAP-6).
 
 ### `Scan` and `ScanBindMetadata`
 
@@ -192,3 +194,43 @@ class `Spell` belongs to the story of the Spellbook (#440).
 - **What looks odd:**
   13. **A scan that fails halfway leaves what it has bound.** Its text says so. It's the same for any window with
       several binds, and nobody has decided it ("After an error" in `hld.md`).
+
+## What the owner added
+
+While reading this canvas on 2026-12-25. None of it is built yet, unless it says so.
+
+- **Disposal methods** that a bind names are called at the end, whatever was bound: a class, an object that exists
+  already, or what a function returns (1 and 2, D54, #460).
+- **A typing error in an argument** can't be known, because every unknown name is metadata. It stays like that (1).
+- **A Protocol** counts with everything that it inherits from other Protocols (3, #461).
+- **The id is a fingerprint** of what somebody registers. It says that this code is this code, and so the same thing
+  isn't registered twice. How deep it goes is a balance. When it's too sensitive, the cache is made anew all the
+  time. When it isn't sensitive enough, nobody knows that something has changed. In doubt, the cache is made anew,
+  and that is fine (#464).
+- **Comments and docstrings** should be in the id, too. On 2026-10-18, it was decided the other way. So this is
+  open.
+- **Each thing is read once** for an id, and remembered until the bind is done. What can't change, such as code, may
+  be remembered from the first bind to the conjure. Then it's cleaned up, so that no data stays behind (5, #409).
+- **Two different objects** can both be bound, also when they look alike (7, #462).
+- **Of the installed packages,** exactly the one counts that is really used (8, #463).
+- **Binding a class another way** takes a cleanup, a new bind and a new check. That is right, because another
+  lifetime changes the whole plan: something that lives long can't hold something that lives shorter, such as a
+  `unique` that takes something of a spell space (11). It works like that today.
+- **A version can be a completely different class,** under the same name. Its binding should be about the same, and
+  doesn't have to match exactly, because everything is compiled anew anyway. After the notch, everybody depends on
+  the new one, and the other versions are still there. It works like that today.
+- **Cleaning up a spell** takes one version, and never the others. The active one of several goes only after a notch
+  to another one. One that is alone, or parked, can go. The end of the root conduit takes all of them. It works like
+  that today.
+- **An index always has an active spell,** and is never empty (D56). One call breaks that today:
+  `remove_from_spell_index`.
+- **Nobody but Melder changes an index.** It's a private matter, because a notch does all the work (12, D55, #465).
+
+**Still to work out,** by the team, with a proposal for each in the design entry:
+
+- Does Melder recognize what is bound by the thing itself, also when it has changed (10, #409)?
+- May the name be a part of the id, for an object that exists already (7, #462)?
+- Do staging and notching work without the index (12, #465)?
+- Do comments and docstrings count?
+- What does `remove_from_spell_index` do, when no index may be without an active spell?
+- What does a meld give after a purge of an object that somebody had built before the bind (2, #460)?
