@@ -8,8 +8,8 @@ does, why it was built like that, who relies on it, and what looks odd. It chang
 What the part has to do stands in its design entry, "Creations", in `../design/src_components_design.md`.
 
 - **Read by** melder_architect on 2026-12-24, at commit b9c3d7386: every module to its end, every place that calls
-  them, the names of their tests, and the closed tickets for the reasons. Nothing was run. Where a line comes from a
-  run, it says so.
+  them, the names of their tests, and the closed tickets for the reasons. The architect ran nothing. Where a line
+  comes from a run, it says so. melder_design_eng held it against the code on 2026-12-25.
 - **A reason** is a decision of the owner with its day, or the fault that something prevents. A D-number stands in
   `../design/decisions/INDEX.md`. An epic, a story or a task without a number is a file in
   `context_compass/tickets/`.
@@ -29,8 +29,8 @@ What the part has to do stands in its design entry, "Creations", in `../design/s
 | `ReleaseManagedSpell` | The way back into the pool, from anywhere | nothing |
 | `ManagedSpellLease` | One lent object, together with its way back | 13, only a text |
 
-**New finds:** 1, 2, 6 and 9. **Waiting for the owner:** 2 and 3. **Decided, and here so that nobody repairs them by
-accident:** 5, 10 and 12.
+**New finds:** 1, 2, 6, 9, and a part of 5 and 10. **Waiting for the owner:** 2, 3, 4 and 5. **Decided, and here so
+that nobody repairs them by accident:** 12, and the rest of 5 and 10.
 
 ## The objects
 
@@ -61,6 +61,7 @@ accident:** 5, 10 and 12.
 - **Who relies on it:**
   - Meld, and the code that SpellCompiler generates. They look up its private records directly, because nothing is
     faster.
+  - Spell. When it gets an owner, it remembers the owner's store, and has the pool of a managed spell made there.
   - Conduit, SpellSpace and ConduitCluster. Each owns one, and ends it. A child conduit and a spell space go back to
     a pool, and only empty theirs.
   - ConduitWard. It takes objects out when a contract changes (D48), and carries them to the new owner at a transfer
@@ -89,8 +90,11 @@ accident:** 5, 10 and 12.
      for every constructor that is running, and that is how the lock from before 2026-09-25 worked. The text of the
      class asks the caller to stop the melds first. The guides for users don't.
   5. **A transfer throws away what the new owner already has.** When its store holds an object of the same spell,
-     the one that arrives takes its place, and the old one isn't closed. Decided on 2026-10-14: a transfer closes
-     nothing (D16).
+     the one that arrives takes its place, and the old one isn't closed. Decided on 2026-10-14 for a
+     `unique_per_conduit` (D16). But the same happens to `many` objects that the new owner has built itself, while
+     it still borrowed the spell. They leave its store, and nobody closes them, not even when it ends. A `many`
+     needs no place of its own, so nothing would have to go. Nobody has decided that. *Run by melder_design_eng on
+     2026-12-25 (#438).*
   6. **Ctrl+C while a scope ends leaves the rest open.** An interrupt inside a disposal method goes straight
      through. The store counts as ended by then, so a second `cleanup()` does nothing, and the objects that were
      still to come are never closed. What speaks for leaving it: an interrupt has to stop the program. *From
@@ -162,9 +166,11 @@ accident:** 5, 10 and 12.
   `docs/intermediate/managed-spells.md`.
 - **What looks odd:**
   10. **An object that was built with an `override` goes into the pool when it's given back.** So the next holder
-      gets an object with somebody else's values. It isn't counted either, and a pool can then hold more than its
-      limit. Decided on 2026-10-16: whoever uses an `override` there does it on purpose. The guide for users doesn't
-      say it.
+      gets an object with somebody else's values. It isn't counted either, so a pool can hold more than its limit.
+      Decided on 2026-10-16: whoever uses an `override` there does it on purpose. What isn't on record is that the
+      limit stays wrong afterwards. When such an object comes back, the pool ends another one that was counted. From
+      then on, two objects can be out at a limit of 1. *Run by melder_design_eng on 2026-12-25 (#438).* The guide
+      for users says neither.
   11. **`owner_conduit_id` names the root that made the pool.** After a transfer, that isn't the owner any more.
       `describe` shows it next to `holding_conduit_id`, which is right. What speaks for leaving it: its text says
       so.

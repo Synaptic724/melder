@@ -209,14 +209,15 @@ its next piece.
   - Building one object, or closing it, holds up no other one (D17).
   - With `limited_quantity` and `queue`, no more objects are alive than the limit allows. An object that was built
     with an `override` doesn't count (the owner's decision of 2026-10-16), and when somebody lowers the limit, those
-    that are alive stay.
+    that are alive stay. Once such an object has come back, the limit counts again (*proposed*). *Not kept today*
+    (canvas 10).
 - **Used by, and uses:** Meld and what SpellCompiler generates find objects here, and put new ones in. They read the
   store directly, because that is the fastest way (D18). Conduit has a store for itself and one for each of its
   spell spaces, AethericFrame has one for each cluster, and they end them. Aether makes and ends the one way back
   into the pools. ConduitWard takes objects out, as its entry says. Uses Binding Pipeline, for the lifetime of a
   spell, its disposal methods and the settings of a pool, and Conduit, to know the root that somebody means.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #403 and #404, and canvas 1 to 4, which have no ticket yet.
+- **State:** Built. Known differences: #403 and #404, and canvas 1 to 5 and 10, which have no ticket yet.
 - **Made with:** Plain.
 - **Details:** The settings of a pool stand in the guide "Managed spells", which is published.
 - **Why:** `decisions/INDEX.md`, D11, D16, D17, D18, D43 and D48. The other decisions stand with their tickets in
@@ -230,6 +231,9 @@ its next piece.
   - Canvas 4: may an object that is finished late land in the next use of a scope? *Proposed:* no change here, and
     the guide says that a scope is only ended when nothing works in it any more. What a child conduit does when
     somebody still uses it after its return is a question for Conduit (#436).
+  - Canvas 5: what becomes of the `many` objects that a new owner has built itself, when the spell arrives by a
+    transfer? *Proposed:* they stay, and end with their scope (D11). Only an object that needs the same place is
+    replaced, as decided on 2026-10-14.
 
 ### Component: Nexus
 

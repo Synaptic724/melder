@@ -153,6 +153,14 @@ For **the pools** (*published*):
 21. `queue` with 1: one holder never gives back. The other one waits for the time that was set, and not longer, and
     then it's refused.
 22. End the root while one object is lent. The idle ones are closed. The lent one isn't, and giving it back raises.
+23. `limited_quantity` with 1: lease, lease once more with an `override`, and give both back. After that, a second
+    lease at the same time is refused. *Today*, two are out.
+
+For **"an object ends with the scope that built it"** at a transfer (D11):
+
+24. A conduit borrows a `many` with `close`, and builds two objects. Then the spell is handed to it, together with
+    an object of the old owner. End the new owner. All three are closed. *Today*, only the one that arrived is.
+    *Open,* until the owner has answered.
 
 ### Component: Nexus
 
