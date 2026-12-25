@@ -74,7 +74,7 @@ pip along. The license is Apache 2.0.
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
-| Design docs | `src_architecture_design.md` and `src_components_design.md`, begun |
+| Design docs | `src_architecture_design.md` and `src_components_design.md`, begun. The entries wait in `draft/` until they are signed off |
 | Earlier design | `architecture_and_design/`, last checked against 0.1.2 on 2026-08-29. It stays the public one |
 
 **Decision requested:** none yet. The questions come first, one at a time.

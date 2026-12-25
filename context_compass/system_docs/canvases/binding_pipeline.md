@@ -3,12 +3,12 @@
 
 # Canvas: Binding Pipeline
 
-**Signed off:** By the owner on 2026-12-25, at commit 414c04b7b (#441). What stands under "Still to work out" isn't a
-part of it.
+**Signed off:** By the owner on 2026-12-25, at commit 414c04b7b (#441). What stands under "Still to work out" isn't
+a part of it.
 
 The five modules and six classes of story #441, as they are today, at source 0.2.8346. A canvas says what an object
 does, why it was built like that, who relies on it, and what looks odd. It changes nothing, and it promises nothing.
-What the part has to do stands in its design entry, "Binding Pipeline", in `../design/src_components_design.md`. The
+What the part has to do stands in its design entry, which is a draft: `../design/draft/binding_pipeline.md`. The
 class `Spell` belongs to the story of the Spellbook (#440).
 
 - **Read by** melder_architect on 2026-12-25, at commit b9c3d7386: every module to its end, the places in Spellbook

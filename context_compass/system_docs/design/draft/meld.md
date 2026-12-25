@@ -1,0 +1,149 @@
+<!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
+     value. -->
+
+# Draft: Meld
+
+This part isn't in the design yet, because the owner hasn't signed it off. After the yes, the entry moves into
+`../src_components_design.md`, and the cases into `../tests_components_design.md`.
+
+## Entry
+
+- **Signed off:** Not yet. This is a draft. Its canvas is `../../canvases/meld.md`, and the numbers below that begin
+  with "canvas" are from there.
+- **Job:** Is the only way from a spell to a live object. It finds the spell that somebody asks for, decides whether
+  it may run, runs a check that is owed, and builds the object or finds it. What a spell needs, and the code that
+  builds it, come from SpellCompiler. Where an object is kept is up to Creations.
+- **Promises:**
+  - Somebody asks by name, by class, by address, or by the id of an index, and gets the version that is active now.
+    An id is exactly one version, and only the active one gets built (*published*). What isn't registered isn't
+    found (D9).
+  - A class gets that class, or another version of it (D53). *Not built yet* (canvas 2, #408).
+  - The object has the lifetime of its spell: the same one again, or a new one (*published*). When several threads
+    ask for the first time at the same moment, one of them builds it, and all of them get that one (*recovered*).
+  - `override` gives the constructor other arguments, for this one object or for something inside it (*published*).
+    They stay with what they built. When the object is there already, the meld is refused, because it can't be built
+    again (*recovered*).
+  - A check that is owed runs before anything is built (*published*). Its result doesn't depend on who melds first
+    (*proposed*). *Not kept today* for a borrowed spell (canvas 1).
+  - What a constructor needs and nobody provides is said before anything is built (*published*).
+  - Looking builds nothing: `has_live_creation` and `describe_live_creation_status` only say what is there
+    (*published*). `meld_existing_spell` gives out what is there, or raises (the owner, 2026-04-12).
+  - `purge` ends what the caller's own scope may end, and nothing else. The binding stays, and the next meld builds
+    again (*published*, the owner, 2026-09-20).
+  - Hooks run around the meld that somebody asked for: some before, some after, and one for each new object. When
+    one of them fails, the meld fails (*recovered*).
+- **What people see:**
+
+| Case | What comes out |
+| --- | --- |
+| Nothing is registered under what was asked for | An error that names it. For a parked version, it also names its index and the way to go on |
+| It's registered as a definition only | Refused. The value comes through `override` |
+| Its check has failed | The report of the check. The first time, its first line names the incident (D25) |
+| A parameter has no provider | Refused, and the error names the parameter, before anything is built |
+| Another thread is binding it at this moment | Refused at once. Try again (D19) |
+| It gets a new plan at this moment | The meld waits for that, and goes on |
+| It's being handed over at this moment | Refused, and the error says so (*proposed*). *Today*, it looks like a broken spell (canvas 4) |
+| It's made for a spell space, and is melded through a conduit | Refused, and the error says so. *Not kept today* in every case (canvas 13, #413) |
+| A hook or a constructor fails | The meld raises, and names it |
+
+- **Always holds:**
+  - Nothing gets added between a meld and an object whose plan is ready (D18).
+  - A meld waits for the spell that it needs, and for no change elsewhere (D17). *Not kept today* as far as speed
+    goes: one owed check slows down the whole Book (canvas 6, #342).
+  - As long as a meld uses a plan, nobody takes it away (the owner, 2026-09-26). *Not kept today* by a check of the
+    whole Book, and by a transfer (canvas 16 and 18).
+  - No meld waits without an end (D1). *Not kept today* (canvas 16, #392).
+  - What Melder finds out about a spell comes from the Book that owns it, and is the same for everybody who shares
+    it (*proposed*). *Not kept today* (canvas 1).
+- **Used by, and uses:** Used by Conduit, which has the public calls, and by Spellbook, Binding Pipeline,
+  SpellCompiler and ConduitWard. Uses Aether, AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, Creations
+  and DevOps Control Plane. It writes marks on a spell ("Where the borders leak" in `../hld.md`).
+- **How we'll know:** "Cases", below
+- **State:** Built. Known differences: #392, #408, #410, #413. Without a ticket yet: canvas 1, 4, 5 and 8. The first
+  of them matters most, because a borrower can break a spell of its lender without wanting to.
+- **Made with:** Plain.
+- **Details:** `../constructor_parameters.md` has what counts as "that class".
+- **Why:** `../decisions/INDEX.md`, D9, D17 to D19, D25, D33 to D35 and D53. The other decisions stand with their
+  day in the canvas.
+- **Still open:** 5 questions, at the end of `../src_components_design.md`, under "Open questions: Meld".
+
+## Cases
+
+What stands as *today* in 1, 2, 5, 9, 10, 15 and 17 is from reading the code (#439). Nobody has run it yet. **Case 1
+comes first,** because there a borrower breaks a spell of its lender.
+
+For **"the result of a check doesn't depend on who melds first"** (*proposed*). A lender has `Report`, a `many` that
+takes a `Store`, and a second version of `Store` is staged. A borrower has pulled `Report`, and nothing else:
+
+1. Both meld `Report`. The lender notches `Store`. Then the borrower melds `Report`, and after it the lender. Both
+   reports have the new store. *Today*, the borrower's meld says that nothing provides a `Store`, and then the
+   lender's says so, too. When the lender melds first, both work.
+2. `Report` takes a `list[Plugin]` instead. The borrower has a plugin of its own, and the lender binds one more. The
+   borrower melds first. Both reports have exactly the plugins of the lender. *Today*, it's looked up at the
+   borrower.
+
+For **"a name, a class, an address and an index give the active version, and an id gives one version"**
+(*published*):
+
+3. Notch an index, and meld by name, by class, by address and by the id of the index. All four give the new version.
+   A meld by the old id is refused, and the error names the index. As today.
+4. Bind `Garden.Pool` only, and call `meld(Work.Pool)`. It's refused, and the error says that another class of that
+   name is bound. *Today*, a `Garden.Pool` comes out (run on 2026-12-24, #408).
+5. Two threads: one links a third conduit and severs it, again and again, and the other melds borrowed spells by
+   name for the first time. Every meld gives its object. *Today*, one can end with an internal error.
+
+For **"one of them builds it, and all of them get that one"** (*recovered*):
+
+6. 16 threads meld the same `unique` for the first time. The constructor has run once, and all of them have that
+   object. The same with a spell that they build inside another one. As today.
+
+For **"`override` gives the constructor other arguments"** (*published*):
+
+7. Meld a `unique` with an `override`, and then without one. It's the same object, with the arguments of the first
+   meld. With an `override` again, it's refused, and the object is unchanged. As today.
+8. A parameter has no provider, and the constructor needs something else as well. The meld is refused, names the
+   parameter, and has built nothing. With the value in `override`, it works. As today.
+9. Store arguments on a `unique` with `apply_mutation_override`, and meld it twice. *Today*, the second meld is
+   refused. *Open,* until the owner has answered.
+
+For **"a meld waits for the spell that it needs, and for no change elsewhere"** (D17), and **"no meld waits without
+an end"** (D1):
+
+10. One spell gets a new plan, and that is held up. A meld of another spell in the same Book goes through at once. A
+    meld of the first one waits, and goes on afterward. *Today*, when the new plan comes from a transfer, the meld
+    is refused as if the spell were broken.
+11. A thread is building the context of `Show`, and another one runs `validate_resolution()`. The meld gives a
+    `Show` or raises, and every later meld of `Show` works. *Today*, each later one waits for good (run on
+    2026-12-22, #392).
+12. A thread is in the middle of a bind, and another one melds that spell. It's refused at once, and works after the
+    bind. The thread that binds can meld it meanwhile. As today.
+13. A class whose constructor melds the class itself, while a check of it is owed. It raises at once, and says what
+    is wrong. *Today*, it waits for 30 seconds (noted on 2026-09-26, #295).
+
+For **"nothing gets added between a meld and an object whose plan is ready"** (D18):
+
+14. Time a warm meld by name, by class and by id, in both kinds of world and in a spell space, before and after a
+    change near this path, in turns on the same computer. None is slower. A loss goes to the owner as a number.
+
+For **the hooks** (*recovered*):
+
+15. A `unique` has an `activation` hook that raises the first time. Meld it twice. The first meld raises. *Today*,
+    the second one gives out the object, and the hook hasn't run again. *Open,* until the owner has answered.
+16. A `unique` with an `activation` hook is first built for another spell, and then melded itself. *Today*, the hook
+    has never run (run on 2026-09-21). *Open,* until the owner has answered.
+
+For **"looking builds nothing"** (*published*):
+
+17. `has_live_creation` says no before the first meld, and yes afterward, and no constructor has run for it.
+    `meld_existing_spell` raises before, and gives the same object afterward. A `many` is refused there. As today.
+    With `spell="Report"`, all three find the spell of that name. *Today*, they don't. *Open.*
+
+For **"`purge` ends what the caller's own scope may end"** (*published*):
+
+18. A child conduit purges a spell that belongs to the whole lineage. It's refused, and the error names who can. The
+    root purges it. `close` has run once, and the next meld builds a new one. As today.
+
+For **"a conduit refuses a spell that is made for a spell space"** (*published*):
+
+19. Meld it through a conduit, once while nothing is built on it, and once after something is. Both times, the error
+    says that it takes a spell space. *Today*, the second one is an internal error (run on 2026-12-24, #413).

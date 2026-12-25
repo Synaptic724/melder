@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T11:12:13Z |
-| line_count | 711 |
+| generated_at | 2026-12-25T11:17:34Z |
+| line_count | 160 |
 | line_ending | lf |
-| content_sha256 | `d0d939cd6465489f1ac85932f4dd0d40510a6d1d2f85e58373bd9140f0d86886` |
-| sections | 23 |
+| content_sha256 | `09cb9b7e4a725e55cfede21c89709c24aaf17167991f3ca11e131dc385291807` |
+| sections | 13 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -27,26 +27,16 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 17-507 | 2 | C3 Components Catalog |
-| 19-60 | 3 | C3 Components Catalog > Component: SpellCompiler |
-| 61-137 | 3 | C3 Components Catalog > Component: Binding Pipeline |
-| 138-191 | 3 | C3 Components Catalog > Component: Spellbook |
-| 192-243 | 3 | C3 Components Catalog > Component: Conduit |
-| 244-334 | 3 | C3 Components Catalog > Component: ConduitWard |
-| 335-395 | 3 | C3 Components Catalog > Component: Meld |
-| 396-460 | 3 | C3 Components Catalog > Component: Creations |
-| 461-507 | 3 | C3 Components Catalog > Component: Nexus |
-| 508-588 | 2 | C2 Subcomponents Catalog |
-| 510-555 | 3 | C2 Subcomponents Catalog > Subcomponent: Ownership Transfer |
-| 556-588 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitCluster Auto-Sharing |
-| 589-711 | 2 | Open questions |
-| 595-602 | 3 | Open questions > Open questions: SpellCompiler |
-| 603-628 | 3 | Open questions > Open questions: Binding Pipeline |
-| 629-642 | 3 | Open questions > Open questions: Spellbook |
-| 643-654 | 3 | Open questions > Open questions: Conduit |
-| 655-663 | 3 | Open questions > Open questions: ConduitWard |
-| 664-678 | 3 | Open questions > Open questions: Meld |
-| 679-694 | 3 | Open questions > Open questions: Creations |
-| 695-699 | 3 | Open questions > Open questions: Nexus |
-| 700-707 | 3 | Open questions > Open questions: Ownership Transfer |
-| 708-711 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |
+| 17-33 | 2 | Where each part stands |
+| 34-37 | 2 | C3 Components Catalog |
+| 38-160 | 2 | Open questions |
+| 44-51 | 3 | Open questions > Open questions: SpellCompiler |
+| 52-77 | 3 | Open questions > Open questions: Binding Pipeline |
+| 78-91 | 3 | Open questions > Open questions: Spellbook |
+| 92-103 | 3 | Open questions > Open questions: Conduit |
+| 104-112 | 3 | Open questions > Open questions: ConduitWard |
+| 113-127 | 3 | Open questions > Open questions: Meld |
+| 128-143 | 3 | Open questions > Open questions: Creations |
+| 144-148 | 3 | Open questions > Open questions: Nexus |
+| 149-156 | 3 | Open questions > Open questions: Ownership Transfer |
+| 157-160 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |

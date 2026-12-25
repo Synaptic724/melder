@@ -7,7 +7,7 @@
 
 The eight modules and nine classes of story #437, as they are today, at source 0.2.8346. A canvas says what an
 object does, why it was built like that, who relies on it, and what looks odd. It changes nothing, and it promises
-nothing. What the part has to do stands in its design entry, "ConduitWard", in `../design/src_components_design.md`.
+nothing. What the part has to do stands in its design entry, which is a draft: `../design/draft/conduit_ward.md`.
 
 - **Read by** melder_architect on 2026-12-25, at commit b9c3d7386: every module to its end, the places that call
   them, the names of their tests, and the closed tickets for the reasons. The architect ran nothing. Where a line

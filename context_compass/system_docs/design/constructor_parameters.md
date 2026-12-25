@@ -5,9 +5,9 @@
 
 **Signed off:** Not yet. This is a draft. It goes with the entry "SpellCompiler".
 
-This is the detail behind the entry "SpellCompiler" in `src_components_design.md`. It says what Melder does today,
-at source 0.2.8346. melder_0 ran every line of it (#398, answer A), unless it says otherwise. What is *published*
-stands in the README or the docs. For the rest, the owner hasn't said yet that it was meant.
+This is the detail behind the entry "SpellCompiler", which is a draft in `draft/spell_compiler.md`. It says what
+Melder does today, at source 0.2.8346. melder_0 ran every line of it (#398, answer A), unless it says otherwise.
+What is *published* stands in the README or the docs. For the rest, the owner hasn't said yet that it was meant.
 
 **When it's read:** once, at the bind.
 

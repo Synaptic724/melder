@@ -10,7 +10,7 @@
 
 The <number> modules and <number> classes of story #<number>, as they are today, at source <version>. A canvas says
 what an object does, why it was built like that, who relies on it, and what looks odd. It changes nothing. What the
-part has to do stands in its design entry, "<name>", in `../design/src_components_design.md`.
+part has to do stands in its design entry, which is a draft until it's signed off: `../design/draft/<part>.md`.
 
 - **Read by** <agent> on <day>, at commit <commit>: <what was read to its end, and what wasn't>. Where a line comes
   from a run, it says so. <Who held it against the code, and when.>

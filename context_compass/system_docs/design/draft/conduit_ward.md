@@ -1,0 +1,228 @@
+<!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
+     value. -->
+
+# Draft: ConduitWard
+
+This part isn't in the design yet, because the owner hasn't signed it off. After the yes, the entry moves into
+`../src_components_design.md`, and the cases into `../tests_components_design.md`.
+
+## Entry
+
+- **Signed off:** Not yet. This is a draft. Its canvas is `../../canvases/conduit_ward.md`, and the numbers below
+  that begin with "canvas" are from there.
+- **Job:** Says which conduit borrows which spell from which other one, and carries the links and the contracts. It
+  also knows the parent and the children of its conduit. It builds no object, and it closes none itself. How a spell
+  gets another owner stands in an entry of its own, "Ownership Transfer", at the end of this document.
+- **Promises:**
+  - Sharing is a pull: the borrower asks, and names the owner (*published*).
+  - Two root conduits of the same dynamic world can link (*published*). Linking the same two once more changes
+    nothing (*recovered*).
+  - There are two ways to borrow, one version or a whole index. The second table below says how they differ (D33).
+  - A policy says what a conduit takes part in. The first table below has all five.
+  - With `create`, a borrower can build with the spell. With `read`, it can only use an object that is there already
+    (*published*). *Not kept today:* `read` does the same as `create` (canvas 1).
+  - After a failed link, pull, removal or sever, nothing has changed (*recovered*). *Not kept today* for a pull with
+    dependencies, and for an index link (canvas 5 and 8).
+  - Whoever asks about a version gets the answer for that version, also when it's parked (*proposed*). *Not kept
+    today* (canvas 10).
+- **What people see:** After a pull, a removal or a sever, the next meld of a class that takes what has changed
+  builds a new object. It is refused when nothing provides it any more, and also while the version that was pulled
+  is parked at its lender. A child conduit that has stored such an object goes on handing it out, also when what it
+  was built on has been closed (D48). A link or a pull that a policy forbids is refused, and the error names the
+  conduit and its policy.
+- **Always holds:**
+  - A link is there for both sides, or for neither (*recovered*).
+  - Every borrower hears of a change at its lender, whoever links, unlinks or ends at that moment (*proposed*). *Not
+    kept today* when a root ends (canvas 4).
+  - A version that is cleaned up leaves every contract first (D15).
+  - A pull, a removal and a sever drop the stored objects whose class takes what has changed. The end of a lender
+    counts like a sever. They are taken out of the borrower's store, and aren't disposed. Whoever works in the world
+    cleans them up (D48). Only the store of the borrower itself is touched. Its child conduits keep theirs (D48),
+    and so do its spell spaces and its cluster (*recovered*). An index link does the same when it begins and when it
+    ends (*proposed*). *Not kept today* (canvas 8).
+  - They drop no other object than those (*proposed*). *Not kept today:* a sever, and the end of a lender, also drop
+    an object whose class takes something through another link (#405). Taking back a parked version does the same
+    (canvas 10).
+  - A borrower never gets more than the spell's own permission, except under `whitelist_all` (*published*). `block`
+    is nothing that somebody can ask for, so a pull that asks for it is refused (*proposed*). *Not kept today:*
+    #422. An index link lends no version whose own permission is too small (*proposed*). While such a version is
+    active, the borrower has nothing in its place, and the error says why. *Not kept today* (canvas 2).
+  - When a conduit ends, letting go of its links takes nothing out of its store before it has been disposed (D11).
+    *Not kept today:* #403.
+  - A child conduit stands in its parent's list for as long as it's in use (*recovered*, #354). When a parent ends,
+    all its children end, and all their failures are raised together (*published*). *Not kept today* by the call
+    that ends only the children: their failures stand in the log (canvas 11).
+- **Used by, and uses:** Used by Conduit, for every public call about links, contracts and children, and by
+  Spellbook, Aether, Crystallizer and Nexus. Uses Spellbook, DevOps Control Plane, AethericFrame and Crystallizer.
+  It writes the borrowed spells into the Spellbooks of both sides ("Where the borders leak" in `../hld.md`). It may
+  take an object out of Creations only for the lines above that say so.
+- **How we'll know:** "Cases", below
+- **State:** Built. Known differences: #403, #404, #405, #422 and #426. Without a ticket yet: canvas 1, 2, 4, 5, 8,
+  10 and 11.
+- **Made with:** Plain.
+- **Details:** None.
+- **Why:** `../decisions/INDEX.md`, D11, D15, D33 and D48. The runs stand on #399, in melder_0's comment of
+  2026-12-24.
+- **Still open:** 3 questions, at the end of `../src_components_design.md`, under "Open questions: ConduitWard".
+
+**The five link policies** (*published*, in the API reference and the lesson "Ward policies"):
+
+| Policy | Starts a link | Is linked to | Borrows | Lends |
+| --- | --- | --- | --- | --- |
+| `default` | yes | yes | yes | by the spell's own permission |
+| `whitelist_all` | yes | yes | yes | every spell, a blocked one as `create` |
+| `block_all` | no | no | no | nothing |
+| `inbound_only` | no | yes | yes | by the spell's own permission |
+| `outbound_only` | yes | no | yes | by the spell's own permission |
+
+- *Not kept today:* `block_all` only refuses to lend, and `whitelist_all` still refuses a blocked spell in the
+  ordinary way (#422).
+- `inbound_only` and `outbound_only` say who may start a link, and nothing about what flows afterward (*recovered*).
+  With that reading, the reference, the lesson and the code agree. Read as limits on borrowing and lending, the
+  reference contradicts itself: `outbound_only` would lend, and refuse everybody who asks. The texts have to say it
+  plainly (#426).
+- *Proposed*, where the texts are silent: a link with a `block_all` conduit is refused from both sides, because a
+  link is one contract between the two. It joins no cluster. And a blocked spell counts as `create` under
+  `whitelist_all`, because that is the widest mode.
+- While there are contracts, `block_all` can't be set, because it would contradict what is lent (*published*).
+  `whitelist_all` can't be set either (*recovered*). *Proposed:* it can, because it only opens more.
+
+**The two ways to borrow** (D33; the rest is *recovered*):
+
+| | A pull | An index link |
+| --- | --- | --- |
+| What is lent | One version | All versions of the index, also those that come later |
+| The lender notches away | The borrower keeps its version. While it's parked, the borrower can't meld it | The borrower has the new version in the same step |
+| The lender notches back | The borrower can meld it again | As with every notch |
+| The permission | One for each version | One for the whole index |
+| What the spell depends on | Comes along when the caller asks for it, from whoever owns it | Doesn't come along |
+| Taking it back | Each version alone, or together with the spell that needed it | Only the whole index |
+
+## Cases
+
+For **"a pull, a removal and a sever drop the objects that they concern, and don't dispose them"** (D48). A world
+with a lender, a borrower, and a class of the borrower that takes something through a `SpellContract` and has
+`close` as its disposal method:
+
+1. Meld the class, then sever. `close` hasn't run, neither then nor after both conduits have ended. The next meld is
+   refused.
+2. Meld the class, then pull another version of what it takes. `close` hasn't run on the old object. The next meld
+   gives a new one. When the borrower ends, `close` runs on the new one, once.
+
+For **"they drop no other object"** (*proposed*, not kept today):
+
+3. The borrower has two lenders, and one class for each. Sever one link. The next meld of the other class gives the
+   same object as before.
+
+For **"a transfer takes the stored objects along"** (D16):
+
+4. Two roots, and a `unique` that is built already. Hand the spell back and forth, while several threads meld it at
+   both roots. There is one object in the end, and it's closed once. No meld fails with an internal error, and a
+   refused one says that the spell is being transferred. *Today* a second object can appear, and nobody closes it.
+   Melds of the spell can also freeze for good.
+5. As in 4, and the constructor of the `unique` creates a child conduit. Both the transfer and the meld come to an
+   end. *Today* they can wait for each other forever.
+6. A class at the new owner waits for the spell, and the spell arrives by a transfer. The next meld of the class
+   works, as it does after a bind. *Today* it goes on raising `UnresolvedInputError`, until `validate_resolution()`
+   has run.
+
+For **"`block_all` takes part in no contract"** and **"`whitelist_all` lends every spell"** (*published*, not kept
+today: #422). Two roots, A and B:
+
+7. A has `block_all`. `A.link(B)` and `B.link(A)` are both refused, and each error names A and its policy. A can't
+   join a cluster. With `default`, all three work. *Today*, only lending is refused.
+8. A has `whitelist_all`, and `Vault` is bound there with `block`. B links, and pulls `Vault` with `create`. The
+   meld at B gives A's `Vault`. With `default` at A, the pull is refused. *Today* it's refused both times.
+9. B pulls a spell from A, and asks for `block`. It's refused, whatever policy A has. *Today*, B gets a blocked
+   spell that way under `whitelist_all`, and can meld it.
+10. A has `inbound_only`. `A.link(B)` is refused, and `B.link(A)` works. After that, both can borrow from each
+    other. With `outbound_only`, it's the other way around. As today (#426).
+11. A child conduit of the borrower has melded the class. Sever, link again, and pull again. The child conduit hands
+    out the same object as before, and the borrower itself builds a new one. As today (D48).
+12. The lender ends, and the borrower goes on. The borrower's object isn't closed, neither then nor at the
+    borrower's end. As today (D48).
+
+What stands as *today* in 13 to 19, 22, 25 to 27 is from reading the code (#437). Nobody has run it yet.
+
+For **"with `read`, a borrower can only use what is there"** (*published*, not kept today):
+
+13. The borrower pulls a `unique` and a `many` with `read`. Until the lender has built the `unique`, its meld at the
+    borrower is refused, and the error names the permission. Then the borrower gets the lender's object. The `many`
+    is refused every time. With `create`, all of it works. *Today*, all of it works with `read`, too. *Open,* until
+    the owner has answered.
+
+For **"an index link lends no version whose own permission is too small"** (*proposed*):
+
+14. An index has an active version that was bound with `create`, and a parked one with `block`. The borrower links
+    the index with `create`, and the lender notches to the second one. The borrower's next meld is refused, and the
+    error says why. The lender's own meld works. After a notch back, the borrower can meld again. *Today*, it gets
+    the blocked version.
+
+For **"every borrower hears of a change at its lender"** (*proposed*):
+
+15. One lender, and four borrowers by index link. The lender notches back and forth, while borrowers end and new
+    ones link. After each notch, every borrower that is still there has the new version, and no notch fails with an
+    internal error. *Today*, a notch can stop in the middle when a borrower ends.
+
+For **"after a failed pull, nothing has changed"** (*recovered*, not kept today):
+
+16. The borrower has a link to A and one to B, and nothing is lent yet. It pulls a spell from B with its
+    dependencies, and one of those is blocked. The call is refused. Both links are still there, nothing is lent, and
+    there is no new link. *Today*, both links are gone.
+17. One version of an index was pulled with `read`. The borrower links the whole index with `create`. The call is
+    refused. The version that was pulled is still lent, and nothing else of the index is. *Today*, a part of the
+    index stays lent.
+
+For **"an index link does the same as a pull"** (*proposed*):
+
+18. The borrower links the index of a first lender, and melds a `unique` that is built on it. It ends that index
+    link, and links the index of a second lender. The next meld gives a new object, built on the second lender's.
+    *Today*, it's the old one.
+19. One version is pulled by itself. Then its index is linked, and the index link ends again. The version that was
+    pulled is still lent. *Today*, it's gone.
+
+For **"whoever asks about a version gets the answer for that version"** (*proposed*). The borrower has pulled a
+version, and the lender has notched to another one:
+
+20. The check of the contract says that it's valid. The list of all borrowed spells comes without an error. Asking
+    for the pulled version gives that version. *Today*, the first says no, the second raises, and the third gives
+    the active version or nothing (run on 2026-10-18).
+21. The borrower takes the pulled version back. A class that borrows something else still gives the same object.
+    *Today*, it's a new one (run on 2026-10-18).
+
+For **"when a parent ends, all its children end, and all failures are raised together"** (*published*):
+
+22. Two children, each with an object whose `close` raises. End only the children. Both have ended, and one error
+    has both failures. *Today*, the call says nothing, and only the log has them. When the parent itself ends, both
+    are raised, as today.
+
+For **what the borrowers get after a transfer** (*open*, until the owner has answered). Three borrowers: one has
+pulled the active version, one a parked version, and one has linked the index:
+
+23. Hand the spell over. None of the three borrows it any more, the next meld of each is refused, and the call names
+    all three. *Today*, the second and the third stay with the old owner.
+24. The same with `force_unshare=False`. All three borrow from the new owner now, in the same way and with the same
+    permission, and hear of its next notch. *Today*, all three stay with the old owner.
+25. The spell is shared in a cluster that both owners are in. With `force_unshare=False`, the members have it from
+    the new owner afterward. *Today*, they stay with the old owner. Without that option, they've lost it, and the
+    cluster still lists it under the old owner.
+
+For **"after a failed transfer, everything is as it was"** (D16) and **"the call says what it has done"**
+(*proposed*):
+
+26. A transfer fails after the borrowers have lost the spell. Each one has it back with the permission that it had,
+    and the share of a cluster still counts as one. One incident is open. *Today*, the permission is the spell's
+    own, the share counts as a pull, and a second incident says that the transfer was completed.
+27. `include_dependencies=True`, and one of the dependencies can't be moved. The spell has moved, and the call names
+    the dependency that stayed. *Today*, nothing says so.
+
+For **"a transfer marks every spell that it affects"** (*proposed*):
+
+28. The moved spell is built on another one. The new owner lends it to a borrower, and then the other one is
+    notched. The next meld at the borrower checks again. *Today*, it doesn't, until the moved spell is notched or
+    bound again (from the record of 2026-10-16).
+
+For **"two root conduits of the same dynamic world can link"** (*published*):
+
+29. Link two conduits, and link them again. The second call changes nothing. Then link one to itself, to a child
+    conduit, and to a conduit of another world. All three are refused, and nothing has changed. As today.

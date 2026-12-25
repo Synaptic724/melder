@@ -1,0 +1,54 @@
+<!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
+     value. -->
+
+# Draft: Ownership Transfer
+
+This part isn't in the design yet, because the owner hasn't signed it off. After the yes, the entry moves into
+`../src_components_design.md`, and the cases into `../tests_components_design.md`.
+
+## Entry
+
+- **Signed off:** Not yet. This is a draft. It's a part of ConduitWard, and stands on the same canvas.
+- **Job:** Hands a spell over to another root conduit of the same world, which owns it from then on. It doesn't
+  repair what the spell needs in its new place.
+- **Promises:**
+  - The spell moves with all its versions, and keeps its id (*published*). Nobody else can take that id in between
+    (*recovered*, #361).
+  - The stored objects move along, so a `unique` stays one object (*published*, D16). *Not kept today* when somebody
+    melds it at the new owner meanwhile: #410. An object of a lineage stays with its lineage (*published*).
+  - When the caller leaves the objects behind, Melder doesn't know them any more, and the new owner builds its own
+    (*published*, D16).
+  - What the spell depends on stays with the old owner, unless the caller takes it along (*published*, D16). So the
+    new owner can start out broken, and it repairs that itself.
+  - After a failed transfer, everything is as it was. What couldn't be taken back stands in the error and in an
+    incident (D16). *Not kept today* for what the borrowers had (canvas 20).
+  - The call says what it has done: who has lost the spell, and what couldn't be moved (*proposed*). *Not kept
+    today:* it gives back its plan (canvas 18 and 19).
+- **What people see:** While it runs, a meld of the spell is refused, and the error says that it's being transferred
+  (*proposed*). *Not kept today:* the error says that the check of the spell has failed, and names no reason.
+  Afterward, the old owner can't meld it any more (*published*). A transfer disposes nothing (*published*). One into
+  another world is refused before anything has moved, and the error says what to do instead (the owner, 2026-11-07).
+- **Always holds:**
+  - A transfer goes under the spell's own lock, and the objects can be found at both owners until the spell belongs
+    to the new one. Whoever builds a `unique` looks up its owner once more when it has that lock (*proposed*, #410).
+    The second half is in the meld path (D18), so it's the owner's.
+  - A transfer takes the spell's lock before those of the conduits. Otherwise it and a constructor that creates a
+    child conduit can wait for each other forever (*proposed*, #410).
+  - A transfer marks every spell that it affects, at both owners, and the next meld of each reads the mark
+    (*proposed*, D20, D35). *Not kept today:* nobody is marked at the new owner. A class that waits there for the
+    spell goes on waiting, until somebody checks the whole Book (#210, set aside by the owner on 2026-11-08). The
+    address of the spell gets lost in the records, too, so what changes below it later doesn't mark the classes that
+    borrow it (canvas 17). The mark that a transfer leaves on a conduit is left over from June 2026. On 2026-06-30,
+    the owner had the mark put on the spell instead, for a notch and a cleanup. The transfer kept the old one, and
+    nothing reads it (*proposed:* it goes, once this entry is agreed).
+- **Used by, and uses:** Used by ConduitWard. Uses Aether, AethericFrame, Spellbook, Binding Pipeline,
+  SpellCompiler, Creations, DevOps Control Plane and Crystallizer. It writes into both Spellbooks and onto the spell
+  ("Where the borders leak" in `../hld.md`).
+- **How we'll know:** `conduit_ward.md`, cases 4 to 6 and 23 to 28.
+- **State:** Built. Known differences: #210 and #410. Without a ticket yet: canvas 16 to 22.
+- **Made with:** Plain.
+- **Details:** None.
+- **Why:** `../decisions/INDEX.md`, D16, D18, D20 and D35. The runs stand on #410, and in the task
+  `recheck_contract_consumers_when_provider_changes`.
+- **Still open:** One question, at the end of `../src_components_design.md`, under "Open questions: Ownership
+  Transfer".

@@ -1,0 +1,154 @@
+<!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
+     value. -->
+
+# Draft: Creations
+
+This part isn't in the design yet, because the owner hasn't signed it off. After the yes, the entry moves into
+`../src_components_design.md`, and the cases into `../tests_components_design.md`.
+
+## Entry
+
+- **Signed off:** Not yet. This is a draft. Its canvas is `../../canvases/creations.md`, and the numbers below that
+  begin with "canvas" are from there.
+- **Job:** Keeps the live objects of a scope, and ends them with it. A scope is a conduit, a spell space or a
+  cluster. The pools of the managed spells stand beside the objects of a root. It doesn't decide whether an object
+  gets built, or in which scope it belongs.
+- **Promises:**
+  - When a scope ends, every object in its store gets its disposal methods, each once and in their order
+    (*published*, D11). What its class takes, and from whom, makes no difference. The idle objects of a pool count,
+    too. *Not kept today:* #403.
+  - The newest object ends first, so nothing is closed before the objects that were built on it (*published*, the
+    owner's decision of 2026-08-01). *Not kept today* in two cases (canvas 3).
+  - When a disposal method fails, the others still run, and all the failures are raised together once the scope has
+    ended (*published*, the owner's decision of 2026-09-27).
+  - Disposal methods that a bind names are called, whatever was bound (D54). *Not built yet* for what a function
+    returns and for an object that exists already (#460): today, they're only looked for on a class (*published*).
+    Without names in the bind, the program ends those two itself. The names in a Book's configuration only count for
+    a class (*published*).
+  - An object stays with the scope that built it. Cleaning up its spell, binding the class again, and a notch end no
+    object. A `many` object that was made for another one ends with its own scope, and not with that other one
+    (D11).
+  - A class that is bound again another way gets new objects. The old ones end with the disposal methods that they
+    were bound with (the owner's decision of 2026-10-25).
+  - A purge ends the objects of one spell at once, and the spell stays bound (*published*). Only the scope that owns
+    them may do it: a conduit or a spell space for its own objects, the owner of the spell for a `unique`, the root
+    of a lineage for the lineage, and the leader for a cluster (the owner's decision of 2026-09-20).
+  - A scope that is used again starts empty (*proposed*). *Not kept today* when something is still being built in it
+    at its end (canvas 4).
+  - A pooled object is lent, and it's the holder who gives it back (D43). Its reset methods run at each return, and
+    its disposal methods only when the pool lets go of it (*published*). `elastic` never refuses, `limited_quantity`
+    does at its limit, and `queue` waits, but never longer than the time that was set (*published*).
+- **What people see:** Nothing, when all goes well. Otherwise one ExceptionGroup with every failure, once the scope
+  has ended. A purge says how many objects it has ended. When an object is finished after its store has ended for
+  good, it's closed, and its meld raises. A pool that has nothing to lend raises `ManagedSpellExhaustedError`, and
+  says what to do. A spell of a cluster can't be melded while the cluster has no leader, and the error says so. A
+  `many` object without disposal methods isn't kept anywhere, so neither a purge nor a look at what is alive finds
+  it (*published*).
+- **Always holds:**
+  - A `unique` of any kind has one object in its store at most, however many threads ask at the same moment.
+  - Four things take an object out of a store: the end of its scope, a purge, a transfer (D16), and a contract
+    change while the conduit goes on (D48). Nothing else does.
+  - When the scope itself ends, no object leaves the store before its disposal methods have run. *Not kept today:*
+    #403.
+  - A transfer and a contract change treat every object alike, whatever its type is (*proposed*). *Not kept today*
+    for a `dict` (canvas 1).
+  - Building one object, or closing it, holds up no other one (D17).
+  - With `limited_quantity` and `queue`, no more objects are alive than the limit allows. An object that was built
+    with an `override` doesn't count (the owner's decision of 2026-10-16), and when somebody lowers the limit, those
+    that are alive stay. Once such an object has come back, the limit counts again (*proposed*). *Not kept today*
+    (canvas 10).
+- **Used by, and uses:** Meld and what SpellCompiler generates find objects here, and put new ones in. They read the
+  store directly, because that is the fastest way (D18). Conduit has a store for itself and one for each of its
+  spell spaces, AethericFrame has one for each cluster, and they end them. Aether makes and ends the one way back
+  into the pools. ConduitWard takes objects out, as its entry says. Uses Binding Pipeline, for the lifetime of a
+  spell, its disposal methods and the settings of a pool, and Conduit, to know the root that somebody means.
+- **How we'll know:** "Cases", below
+- **State:** Built. Known differences: #403, #404, #458 (canvas 5) and #459 (canvas 10), and canvas 1 to 4, which
+  have no ticket yet. Not built yet: D54 (#460).
+- **Made with:** Plain.
+- **Details:** The settings of a pool stand in the guide "Managed spells", which is published.
+- **Why:** `../decisions/INDEX.md`, D11, D16, D17, D18, D43, D48 and D54. The other decisions stand with their
+  tickets in the canvas.
+- **Still open:** 5 questions, at the end of `../src_components_design.md`, under "Open questions: Creations".
+
+## Cases
+
+For **"when a scope ends, every object in its stores gets its disposal methods"** (D11). A world with a lender, a
+borrower, and a class of the borrower that takes something through a `SpellContract` and has `close` as its disposal
+method. Nobody severs anything:
+
+1. Meld the class, end the borrower, and then the lender. `close` has run once. The same for `unique`, `many` and
+   `unique_per_conduit`. *Today* it never runs, and no error says so.
+2. Two lenders, one class for each, and a third class that is built on the first one. End the borrower. All three
+   are closed, once each, and the one that was built last comes first.
+3. In case 1, `close` uses what the class has borrowed. It works, because the lender still lives.
+4. In case 2, one `close` raises. The other two still run, and the failure is in the ExceptionGroup.
+5. In case 1, purge the class before the end. `close` has run once, and not again at the end.
+6. The class is bound as a managed spell, after the pull. Lease an object, give it back, and end the borrower.
+   `close` has run once.
+7. The object was made in a child conduit. As today: it's closed when the child ends.
+8. The world has no links. Everything is as it is today.
+9. The borrower has two lenders, and one class for each. The first lender ends, and then the borrower. The object
+   that was built on the first lender isn't closed. That is meant (D48). The class that borrows from the second
+   lender still gives the same object in between, and that one is closed at the borrower's end (*proposed*, #405).
+   *Today*, that object is dropped, too.
+
+What stands as *today* in 14, 15 and 17 is from reading the code (#438). Nobody has run it yet.
+
+For **"disposal methods that a bind names are called, whatever was bound"** (D54):
+
+10. Bind an object that exists already, name `close` at its bind, and end the root. `close` has run once, whether
+    somebody has melded the object or not. The same goes for one that was staged as another version, and for what a
+    function has returned to a meld. *Today*, it never runs (#460). Then bind them without a name. `close` hasn't
+    run, because the program ends such an object itself. As today.
+
+For **"the newest object ends first"** (*published*). `Report` is a `many` that is built on `Database`, a `unique`,
+and both have `close`:
+
+11. Meld `Report` twice, and end the scope. The second report is closed first, then the first one, and the database
+    last. As today.
+12. Meld `Report`, purge `Database`, meld `Report` again, and end the scope. The new report is closed before the new
+    database. *Today*, it's the other way around. *Open,* until the owner has answered.
+13. Meld `Report` with an `override` for its database, then without one, and end the scope. The second report is
+    closed before the database that was built for it. *Today*, it's the other way around. *Open,* as 12.
+
+For **"a transfer and a contract change treat every object alike"** (*proposed*):
+
+14. A `unique` function returns a `dict`, and another one a list. Meld both, and hand both spells to another root.
+    The new owner melds the same two objects. *Today*, it gets a second `dict`.
+15. The function that returns a `dict` takes something through a `SpellContract`. Pull another version of that. The
+    next meld calls the function again. *Today*, the old `dict` comes back.
+
+For **"a `unique` has one object in its store at most"**:
+
+16. Eight threads ask for the same `unique`, whose constructor takes a while. It ran once, and all eight have the
+    same object. Meanwhile, a meld of another class in the same store goes through without waiting.
+17. A `unique` function returns `None`. The first meld raises, and names the function. *Today*, the first one gives
+    `None`, and the second one fails with an internal message, or calls the function again. *Open,* until the owner
+    has answered.
+
+For **"only the scope that owns the objects may purge them"** (the owner, 2026-09-20):
+
+18. A child conduit purges a `unique`, a lineage object, and the object of a cluster. Each is refused, and the error
+    names who may do it. The objects are still there, and open.
+
+For **"a class that is bound again another way gets new objects"** (the owner, 2026-10-25):
+
+19. A `many` is bound with `close`, melded, cleaned up, bound again with `shutdown`, and melded. At the end, the
+    first object has seen `close` only, and the second one `shutdown` only. As today.
+
+For **the pools** (*published*):
+
+20. `limited_quantity` with 2: eight threads lease and give back for a while. Never more than two are alive, and a
+    refused one hears it before anything was built.
+21. `queue` with 1: one holder never gives back. The other one waits for the time that was set, and not longer, and
+    then it's refused.
+22. End the root while one object is lent. The idle ones are closed. The lent one isn't, and giving it back raises.
+23. `limited_quantity` with 1: lease, lease once more with an `override`, and give both back. After that, a second
+    lease at the same time is refused. *Today*, two are out.
+
+For **"an object ends with the scope that built it"** at a transfer (D11):
+
+24. A conduit borrows a `many` with `close`, and builds two objects. Then the spell is handed to it, together with
+    an object of the old owner. End the new owner. All three are closed. *Today*, only the one that arrived is.
+    *Open,* until the owner has answered.
