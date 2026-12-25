@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_components.md'
 LINE_COUNT = 16302
-CONTENT_SHA256 = 'e757f0840efb25265ec5e3072410c1663dea7b03413f797014f665d4dcf74993'
+CONTENT_SHA256 = 'fc94663e819042bb52e1bc07d522d4d42a2338ac42a07d9b6d21deef9c1edbcc'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -5066,10 +5066,10 @@ Existing objects by store key (2026-10-25, 0.2.8274; creations_store_slots_by_bi
 existing-object spell - files the object under `spell.store_key`, the key emitted plans read an existing-object
 dependency by, so it is filed once and purge, the probes and teardown treat it as any other slot (it filed under the
 spell_id). An existing object bound again under another binding after `cleanup_spell` while its first filing is
-alive is therefore filed under both keys and disposed with each binding's list when the store ends; the second
-filing used to fail with the ValueError `add_creation` raises for a filed key, which both callers log, and the first
-list alone ran. Bound again the same way, its second filing is refused and logged as before, and the slot keeps the
-object.
+alive is therefore filed under both keys; the second filing used to fail with the ValueError `add_creation` raises for
+a filed key, which both callers log. Bound again the same way, its second filing is refused and logged as before, and
+the slot keeps the object. Nothing is called on such an object when the store ends: it has no disposal list, because
+`Bind._bind_logic` matches disposal names on a class only (GitHub #456).
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit._register_to_creations`,
 `src/melder/aether/spellbook/spellbook.py:Spellbook.bind` and
 `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem.define_conduit_into_spells`.
@@ -6180,8 +6180,8 @@ Failure Modes:
   `Creations.count_spell_creations` and
   `tests/component/melder/aether/conduit/test_conduit_component_store_slots_by_binding.py`.
 - An existing object bound again under another binding while its first filing is alive is filed under both store
-  keys and disposed with each binding's list when the store ends (0.2.8274; see Component: Conduit Runtime (Normal
-  and Lesser), "Existing objects by store key").
+  keys (0.2.8274; see Component: Conduit Runtime (Normal and Lesser), "Existing objects by store key"). Nothing is
+  called on it when the store ends: an object bound as it is has no disposal methods (GitHub #456).
   EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit._register_to_creations`.
 
 Observability:

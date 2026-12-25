@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7393
-CONTENT_SHA256 = 'a497eae747c337eb375328fb162e35cfa8d8e48e1b7a8275d9f6bf0ecd2c8a55'
+CONTENT_SHA256 = '39c6d6c5ccff72653f0ce88337a578ad58e7ef06a9d8a2566712f125e91153ac'
 
 TEXT = """# Src Architecture (C4)
 
@@ -2534,7 +2534,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   slot. Managed pools stay keyed by spell_id. Two consequences: until the new binding builds, `has_live_creation`
   answers True for the old binding's object while `meld_existing_spell`, which reads the asking binding's slot, raises
   "not live"; and an existing object bound again under another binding while its first filing is alive is filed under
-  both keys and disposed with each binding's list when the store ends. Locks: no new lock and no lock-order edge -
+  both keys (nothing is called on it at the end: it has no disposal methods, GitHub #456). Locks: no new lock and no lock-order edge -
   noting runs under the store lock, a leaf, and takes nothing under it; purge takes the asking definition's build lock
   (`Spell._lock` for `unique`, `slot_guard(store_key)` for the other slotted existences, none for `many`), then the
   store lock, and the shelf's other bindings' slots detach under the store lock alone, so a removed definition's build
@@ -4778,8 +4778,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   ends or a purge of the spell retires them, and are disposed with their own methods. A class bound again the same way
   meets its slot. Until the new binding builds, `has_live_creation` answers True for the old object while
   `meld_existing_spell` raises ValueError "Spell '<spell_id>' is not live.". An existing object bound again under
-  another binding while its first filing is alive is filed under both keys and disposed with each binding's list when
-  the store ends.
+  another binding while its first filing is alive is filed under both keys. Nothing is called on it when the store
+  ends, because disposal names are matched on a class only (GitHub #456).
   EVIDENCE: `src/melder/aether/conduit/creations/creations.py:Creations._note_slot`,
   `src/melder/aether/conduit/meld/conduit_meld.py:ConduitMeld.meld_existing_spell` and
   `src/melder/aether/spellbook/spellbook.py:Spellbook.bind`.
