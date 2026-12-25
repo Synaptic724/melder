@@ -256,7 +256,8 @@ While reading this canvas on 2026-12-25. None of it is built yet, unless it says
   program should stop there, and the user corrects it. What was bound before stays (13, D13). It works like that
   today.
 
-**Still to work out,** by the team, with a proposal for most of it in the design entry:
+**Still to work out,** by the team, with a proposal for most of it at the end of
+`../design/src_components_design.md`:
 
 - **Objects that exist already: what do people and agents want to do with them?** That comes first. An example:
   somebody has ten objects, and wants to keep them and meld them. There should be a way for that. Whether the

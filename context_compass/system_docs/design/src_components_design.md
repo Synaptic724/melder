@@ -7,6 +7,8 @@ Each entry says in its first line whether the owner has signed it off. A yes to 
 names are those of the context docs, so Ownership Transfer, a part of ConduitWard, and ConduitCluster Auto-Sharing,
 a part of AethericFrame, stand at the end.
 
+All questions that are still open stand at the end of this document, sorted by part.
+
 A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *Proposed* is the architect's.
 *Recovered* means that the code does it today, and nobody has said yet that it was meant.
 
@@ -52,12 +54,7 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 - **Details:** `constructor_parameters.md`
 - **Why:** `decisions/INDEX.md`, D5, D8, D9, D13, D17, D18, D36, D47 and D53. The facts stand on #398, in melder_0's
   answer A.
-- **Still open,** all for the owner, and as today until then:
-  - A class with both `__new__` and `__init__`: only `__new__` counts. Was that meant?
-  - A shape that Melder doesn't read, such as `Sequence[Handler]` or two types in a union: nobody is told, and the
-    meld fails with Python's own error. Should conjure say it?
-  - With #390 repaired, a subclass can no longer redirect what its base asks for by giving that name to something
-    else. That works today when the annotations are text. It has to stand in the release note.
+- **Still open:** 3 questions, at the end of this document, under "Open questions: SpellCompiler".
 
 ### Component: Binding Pipeline
 
@@ -131,29 +128,7 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 - **Details:** What each call does to a version and to its index is a table in the canvas, under "The life of a
   version and of its index".
 - **Why:** `decisions/INDEX.md`, D6, D7, D8, D10 and D54 to D56. The runs stand on #409 and #410.
-- **Still open,** all for the owner. Until then, it stays as it is today:
-  - Objects that exist already, as a whole: what do people and agents want to do with them? The owner wants that
-    worked out first (2026-12-25). Somebody who has ten of them, and wants to meld them, should have a way to do
-    that. Today, that works under ten names, as long as their data differs. The next two points are parts of it, and
-    so is the purge under Creations. What was thought about it before stands on #214.
-  - Canvas 10 (#409): the data of a living object changes after its bind, or a value in a class that is bound.
-    Today, Melder then doesn't know it any more. `check_if_bound` says no, `ensure_bound` raises, and under another
-    name the same object becomes a second spell. *Proposed:* whoever asks with an object is asked first whether this
-    very object is bound, and only then by its data. Its id stays the one from its bind.
-  - Canvas 7 (#462): what tells two objects apart that look alike, such as two queues? *Proposed:* for an object
-    that exists already, the name under which it's bound joins its id. A class and a function keep their code as
-    their id. It makes an exception from D6, by which the way something is bound isn't part of the id.
-  - #465: does somebody have to hand over the index to stage or notch a version? The index is there in any case.
-    *Proposed:* no. The version that somebody names knows its index, and the spellframe and the binding name lead to
-    it, too (D10). It stays as an argument that can be left out.
-  - Comments and docstrings: on 2026-12-25, the owner said that they should be in the id, too. On 2026-10-18, it was
-    decided that they aren't. *Proposed:* they stay out, because a corrected typing error would make a new spell,
-    and comments aren't there any more once Python has loaded the code.
-  - D10 and D56 together: what are `add_to_spell_index` and `remove_from_spell_index` for? The owner wants the life
-    cycle of a version and its index understood first (2026-12-25). The canvas has it as a table. A version can't go
-    to the index of another spell any more, and it can't be alone in one without being active. *Proposed:* both
-    calls go. Whoever wants a version somewhere else cleans it up, and binds it there, as a spell of its own or with
-    `bind_inactive`.
+- **Still open:** 6 questions, at the end of this document, under "Open questions: Binding Pipeline".
 - **Parked by the owner** on 2026-09-19 (#214): a switch, so that the names in a Book's configuration count for an
   object that exists already, too.
 
@@ -209,18 +184,7 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D3 to D7, D13 to D15, D33 and D36. The other decisions stand with their day in the
   canvas.
-- **Still open,** all for the owner. Until then, it stays as it is today:
-  - Canvas 1: somebody ends a Book whose root still lives. *Proposed:* it's refused, and the error names the end of
-    the root, which ends both. A Book that hasn't conjured can be ended as today.
-  - Canvas 11: how does a spell that is in use get another permission? *Proposed:* like every other setting of a
-    binding: somebody cleans it up, and binds it again. After the bind, its fields can only be read. That must not
-    touch what a warm meld reads (D18).
-  - Canvas 3 and 15: the setting `disposal`. *Proposed:* it goes, and so do the two arguments of
-    `configure_aether_frame`. The names of the methods say everything, and no reason for the switch was found. It's
-    a breaking change, so it goes with question 3 on #398, from when on people can count on what is public. The same
-    goes for canvas 6.
-  - Canvas 8: `with book:`. *Proposed:* it goes as well, because everybody expects something else from it. `with
-    book.conjure() as root:` does that.
+- **Still open:** 4 questions, at the end of this document, under "Open questions: Spellbook".
 
 ### Component: Conduit
 
@@ -272,16 +236,7 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D4, D17, D18, D21, D23 and D27. The other decisions stand with their tickets in the
   canvas.
-- **Still open,** all for the owner. Until then, it stays as it is today:
-  - Canvas 1: somebody uses a child conduit through an old reference. *Proposed:* as long as it lies in its pool, it
-    refuses, like a spell space. That can be done without adding anything to a warm meld, and what it costs the
-    return has to be measured first. Once somebody else has the conduit, nobody can tell an old reference from a new
-    one, so the guide says that a scope isn't used after its end.
-  - Canvas 5: which calls open their own window? *Proposed:* all of them. Whoever wants several changes in one opens
-    the window, as today.
-  - Canvas 10: the faster shape of `meld`. *Proposed:* together with the question from when on people can count on
-    what is public (question 3 on #398), because it changes a public call.
-  - #381: one class for both kinds of world, or two.
+- **Still open:** 4 questions, at the end of this document, under "Open questions: Conduit".
 
 ### Component: ConduitWard
 
@@ -339,13 +294,7 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D11, D15, D33 and D48. The runs stand on #399, in melder_0's comment of 2026-12-24.
-- **Still open,** all for the owner. Until then, it stays as it is today:
-  - Canvas 1: what does `read` stop? *Proposed:* the borrower gets an object that is there, and is refused before a
-    new one would be built. A warm meld may not get slower for it (D18), so it's settled where a spell is checked.
-  - Canvas 6: does a link end with the last spell that is lent over it? *Proposed:* no. A link was made on purpose.
-    It ends when somebody ends it, or one of the two conduits.
-  - Canvas 7: somebody takes back a spell by hand that a cluster or another spell still needs. *Proposed:* it goes,
-    as today, and the call says who else had asked for it.
+- **Still open:** 3 questions, at the end of this document, under "Open questions: ConduitWard".
 
 **The five link policies** (*published*, in the API reference and the lesson "Ward policies"):
 
@@ -439,19 +388,7 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 - **Details:** `constructor_parameters.md` has what counts as "that class".
 - **Why:** `decisions/INDEX.md`, D9, D17 to D19, D25, D33 to D35 and D53. The other decisions stand with their day
   in the canvas.
-- **Still open,** all for the owner. Until then, it stays as it is today:
-  - Canvas 10: do the hooks of a spell also run when it's built for another one? *Proposed:* the `activation` hook
-    does, once for each new object, because its text says that it's there to set the object up. The other two stay
-    with the meld that somebody asked for. A spell without hooks must not get slower by it.
-  - Canvas 11: what becomes of an object whose `activation` hook fails? *Proposed:* an object is there once its
-    hooks are through. So nobody else gets it before that, and when a hook fails, it isn't kept. The price: others
-    who want that object wait for the hook, too.
-  - Canvas 7: one meaning for a text. *Proposed:* as in `meld`: a text is a name, and an id has its own `spell_id`.
-    It's a breaking change, so it goes with question 3 on #398, from when on people can count on what is public.
-  - Canvas 8: arguments that are stored on a spell. *Proposed:* together with MutationResearch, because they were
-    made for its versions. Until then, nothing leads people to that call.
-  - Canvas 3 (#297): connect the mark of change control, or take out the question? *Proposed:* take it out when the
-    marks are talked about (#385, #386 and #387), because D35 has a mark for this already.
+- **Still open:** 5 questions, at the end of this document, under "Open questions: Meld".
 
 ### Component: Creations
 
@@ -516,21 +453,7 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 - **Details:** The settings of a pool stand in the guide "Managed spells", which is published.
 - **Why:** `decisions/INDEX.md`, D11, D16, D17, D18, D43, D48 and D54. The other decisions stand with their tickets
   in the canvas.
-- **Still open,** all for the owner. Until then, it stays as it is today:
-  - Canvas 3: a dependency is purged, and then its user is melded once more. Is the order kept there, too?
-    *Proposed:* yes. Agents work exactly like that, and no error tells them. It takes a number on each object, and
-    what that costs a warm meld has to be measured first.
-  - Canvas 2: what happens when a `unique` function returns `None`? *Proposed:* the meld raises, names the function,
-    and says that there is nothing to keep.
-  - Canvas 4: may an object that is finished late land in the next use of a scope? *Proposed:* no change here, and
-    the guide says that a scope is only ended when nothing works in it any more. What a child conduit does when
-    somebody still uses it after its return is a question for Conduit (#436).
-  - Canvas 5: what becomes of the `many` objects that a new owner has built itself, when the spell arrives by a
-    transfer? *Proposed:* they stay, and end with their scope (D11). Only an object that needs the same place is
-    replaced, as decided on 2026-10-14.
-  - D54 (#460): an object that exists already is purged, and its disposal methods run. Nobody can build it again, so
-    what does the next meld give? *Proposed:* it raises, and says to bind a new one. Today, it gives the same
-    object.
+- **Still open:** 5 questions, at the end of this document, under "Open questions: Creations".
 
 ### Component: Nexus
 
@@ -577,8 +500,7 @@ about rooms, question 6 on #398.
 - **Details:** None.
 - **Why:** What is published stands in the lesson "What you cannot see" (Advanced 15) and in the API reference.
   `decisions/INDEX.md`, D27, D31, D44, D45 and D50 to D52. The runs stand on #417, #419, #423 and #425.
-- **Still open:** how the policies of a codegen room hold for the code that runs in it (#338). The owner designs
-  that with the architect (D31).
+- **Still open:** One question, at the end of this document, under "Open questions: Nexus".
 
 ## C2 Subcomponents Catalog
 
@@ -626,12 +548,7 @@ about rooms, question 6 on #398.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D16, D18, D20 and D35. The runs stand on #410, and in the task
   `recheck_contract_consumers_when_provider_changes`.
-- **Still open,** for the owner. Until then, it stays as it is today:
-  - Canvas 16: what do the borrowers get after a transfer? It was asked on 2026-10-16. *Proposed:* by default, every
-    borrower loses the spell, whichever way it borrows, because a transfer is no working setup (D16). With
-    `force_unshare=False`, each one borrows from the new owner afterward, in the same way and with the same
-    permission, and a cluster that both owners are in shares it from the new one. Whoever can't follow, because a
-    policy forbids it, loses it. In both cases, the call names who has lost it.
+- **Still open:** One question, at the end of this document, under "Open questions: Ownership Transfer".
 
 ### Subcomponent: ConduitCluster Auto-Sharing
 
@@ -664,6 +581,128 @@ about rooms, question 6 on #398.
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D33. The other decisions stand with their tickets in the canvas.
-- **Still open,** for the owner. Until then, it stays as it is today:
-  - Canvas 13: does a cluster follow a notch? *Proposed:* yes, by sharing the whole index instead of one version.
-    Then canvas 14 is settled, too.
+- **Still open:** One question, at the end of this document, under "Open questions: ConduitCluster Auto-Sharing".
+
+## Open questions
+
+What the owner and the team still have to work out, sorted by part (the owner, 2026-12-25). Until a question is
+answered, everything stays as it is today. Its answer then moves up into the entry of the part, and the question
+goes. A number after "canvas" is from the canvas of that part.
+
+### Open questions: SpellCompiler
+
+1. A class with both `__new__` and `__init__`: only `__new__` counts. Was that meant?
+2. A shape that Melder doesn't read, such as `Sequence[Handler]` or two types in a union: nobody is told, and the
+   meld fails with Python's own error. Should conjure say it?
+3. With #390 repaired, a subclass can no longer redirect what its base asks for by giving that name to something
+   else. That works today when the annotations are text. It has to stand in the release note.
+
+### Open questions: Binding Pipeline
+
+1. **What do people and agents want to do with objects that exist already?** The owner wants that worked out first
+   (2026-12-25). Somebody who has ten of them, and wants to meld them, should have a way to do that. Today, that
+   works under ten names, as long as their data differs. The next two points are parts of it, and so is the purge
+   under Creations. What was thought about it before stands on #214.
+2. **Does Melder still know a thing once it has changed?** (canvas 10, #409) The data of a living object changes
+   after its bind, or a value in a class that is bound. Today, Melder then doesn't know it any more.
+   `check_if_bound` says no, `ensure_bound` raises, and under another name the same object becomes a second spell.
+   *Proposed:* whoever asks with an object is asked first whether this very object is bound, and only then by its
+   data. Its id stays the one from its bind.
+3. **What tells two objects apart that look alike, such as two queues?** (canvas 7, #462) *Proposed:* for an object
+   that exists already, the name under which it's bound joins its id. A class and a function keep their code as
+   their id. It makes an exception from D6, by which the way something is bound isn't part of the id.
+4. **Does somebody have to hand over the index to stage or notch a version?** (#465) The index is there in any case.
+   *Proposed:* no. The version that somebody names knows its index, and the spellframe and the binding name lead to
+   it, too (D10). It stays as an argument that can be left out.
+5. **Do comments and docstrings count for the id?** On 2026-12-25, the owner said that they should be in it, too. On
+   2026-10-18, it was decided that they aren't. *Proposed:* they stay out, because a corrected typing error would
+   make a new spell, and comments aren't there any more once Python has loaded the code.
+6. **What are `add_to_spell_index` and `remove_from_spell_index` for?** (D10, D56) The owner wants the life cycle of
+   a version and its index understood first (2026-12-25). The canvas has it as a table. A version can't go to the
+   index of another spell any more, and it can't be alone in one without being active. *Proposed:* both calls go.
+   Whoever wants a version somewhere else cleans it up, and binds it there, as a spell of its own or with
+   `bind_inactive`.
+
+### Open questions: Spellbook
+
+1. **May somebody end a Book while its root still lives?** (canvas 1) *Proposed:* no. It's refused, and the error
+   names the end of the root, which ends both. A Book that hasn't conjured can be ended as today.
+2. **How does a spell that is in use get another permission?** (canvas 11) *Proposed:* like every other setting of a
+   binding: somebody cleans it up, and binds it again. After the bind, its fields can only be read. That must not
+   touch what a warm meld reads (D18).
+3. **Does the setting `disposal` go?** (canvas 3 and 15) It does nothing today. *Proposed:* yes, and so do the two
+   arguments of `configure_aether_frame`. The names of the methods say everything, and no reason for the switch was
+   found. It's a breaking change, so it goes with question 3 on #398, from when on people can count on what is
+   public. The same goes for canvas 6.
+4. **Does `with book:` go?** (canvas 8) Today, it only holds a lock. *Proposed:* yes, because everybody expects
+   something else from it. `with book.conjure() as root:` does that.
+
+### Open questions: Conduit
+
+1. Canvas 1: somebody uses a child conduit through an old reference. *Proposed:* as long as it lies in its pool, it
+   refuses, like a spell space. That can be done without adding anything to a warm meld, and what it costs the
+   return has to be measured first. Once somebody else has the conduit, nobody can tell an old reference from a new
+   one, so the guide says that a scope isn't used after its end.
+2. Canvas 5: which calls open their own window? *Proposed:* all of them. Whoever wants several changes in one opens
+   the window, as today.
+3. Canvas 10: the faster shape of `meld`. *Proposed:* together with the question from when on people can count on
+   what is public (question 3 on #398), because it changes a public call.
+4. #381: one class for both kinds of world, or two.
+
+### Open questions: ConduitWard
+
+1. Canvas 1: what does `read` stop? *Proposed:* the borrower gets an object that is there, and is refused before a
+   new one would be built. A warm meld may not get slower for it (D18), so it's settled where a spell is checked.
+2. Canvas 6: does a link end with the last spell that is lent over it? *Proposed:* no. A link was made on purpose.
+   It ends when somebody ends it, or one of the two conduits.
+3. Canvas 7: somebody takes back a spell by hand that a cluster or another spell still needs. *Proposed:* it goes,
+   as today, and the call says who else had asked for it.
+
+### Open questions: Meld
+
+1. Canvas 10: do the hooks of a spell also run when it's built for another one? *Proposed:* the `activation` hook
+   does, once for each new object, because its text says that it's there to set the object up. The other two stay
+   with the meld that somebody asked for. A spell without hooks must not get slower by it.
+2. Canvas 11: what becomes of an object whose `activation` hook fails? *Proposed:* an object is there once its hooks
+   are through. So nobody else gets it before that, and when a hook fails, it isn't kept. The price: others who want
+   that object wait for the hook, too.
+3. Canvas 7: one meaning for a text. *Proposed:* as in `meld`: a text is a name, and an id has its own `spell_id`.
+   It's a breaking change, so it goes with question 3 on #398, from when on people can count on what is public.
+4. Canvas 8: arguments that are stored on a spell. *Proposed:* together with MutationResearch, because they were
+   made for its versions. Until then, nothing leads people to that call.
+5. Canvas 3 (#297): connect the mark of change control, or take out the question? *Proposed:* take it out when the
+   marks are talked about (#385, #386 and #387), because D35 has a mark for this already.
+
+### Open questions: Creations
+
+1. Canvas 3: a dependency is purged, and then its user is melded once more. Is the order kept there, too?
+   *Proposed:* yes. Agents work exactly like that, and no error tells them. It takes a number on each object, and
+   what that costs a warm meld has to be measured first.
+2. Canvas 2: what happens when a `unique` function returns `None`? *Proposed:* the meld raises, names the function,
+   and says that there is nothing to keep.
+3. Canvas 4: may an object that is finished late land in the next use of a scope? *Proposed:* no change here, and
+   the guide says that a scope is only ended when nothing works in it any more. What a child conduit does when
+   somebody still uses it after its return is a question for Conduit (#436).
+4. Canvas 5: what becomes of the `many` objects that a new owner has built itself, when the spell arrives by a
+   transfer? *Proposed:* they stay, and end with their scope (D11). Only an object that needs the same place is
+   replaced, as decided on 2026-10-14.
+5. D54 (#460): an object that exists already is purged, and its disposal methods run. Nobody can build it again, so
+   what does the next meld give? *Proposed:* it raises, and says to bind a new one. Today, it gives the same object.
+
+### Open questions: Nexus
+
+1. How the policies of a codegen room hold for the code that runs in it (#338). The owner designs that with the
+   architect (D31).
+
+### Open questions: Ownership Transfer
+
+1. Canvas 16: what do the borrowers get after a transfer? It was asked on 2026-10-16. *Proposed:* by default, every
+   borrower loses the spell, whichever way it borrows, because a transfer is no working setup (D16). With
+   `force_unshare=False`, each one borrows from the new owner afterward, in the same way and with the same
+   permission, and a cluster that both owners are in shares it from the new one. Whoever can't follow, because a
+   policy forbids it, loses it. In both cases, the call names who has lost it.
+
+### Open questions: ConduitCluster Auto-Sharing
+
+1. Canvas 13: does a cluster follow a notch? *Proposed:* yes, by sharing the whole index instead of one version.
+   Then canvas 14 is settled, too.
