@@ -466,7 +466,7 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 1. The owner answers the open questions, one at a time, and says which of the recovered lines were meant.
 2. Every object of the runtime gets a canvas first: a short sheet about it as it is today, and why (#430). Its
    design document comes after that, and is agreed with the owner. Only then does the object change. That is the
-   owner's rule of 2026-12-24. What stands in the design docs so far is a draft for these talks. The canvases of
+   owner's rule of 2026-12-24. What stands in the design patches so far is a draft for these talks. The canvases of
    Creations, ConduitWard, Conduit, the Binding Pipeline, Meld and Spellbook are there, and their entries are
    written out.
 

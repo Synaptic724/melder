@@ -94,10 +94,11 @@ belong to. **Decided, so that nobody repairs it by accident:** none of the numbe
      the other side, and doesn't keep them from using those lists meanwhile. When one of them tells its borrowers
      about a notch at that moment, it can stop in the middle, as before 0.2.8231. That was repaired for a link and
      for its end, and not for the end of a root. *From reading, not run.*
-  5. **A failed pull can end links that it has nothing to do with.** A pull with its dependencies links to every
-     conduit that owns one of them. When it fails, those new links have to go again. But every link of the borrower
-     goes over which nothing is lent, also an older one, and also the one to the lender itself. The same happens
-     when somebody takes back a root and names no conduit. *From reading, not run.*
+  5. **A failed pull can end links that it has nothing to do with** (#414). A pull with its dependencies links to
+     every conduit that owns one of them. When it fails, those new links have to go again. But every link of the
+     borrower goes over which nothing is lent, also an older one, and also the one to the lender itself. The same
+     happens when somebody takes back a root and names no conduit. *Run by melder_0 on 2026-12-24, on a copy, with a
+     failure made for the trial.*
   6. **Sometimes a link ends with its last spell, and sometimes it doesn't.** When the borrower takes back the last
      spell, the link ends. When an index is unlinked, or a version is cleaned up, it stays, and an empty link counts
      as a live one. No decision was found. It matters for a transfer: it takes the spell back from the borrowers, so

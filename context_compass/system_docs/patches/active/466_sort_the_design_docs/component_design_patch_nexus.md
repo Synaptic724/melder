@@ -35,7 +35,7 @@
     hidden, because a hidden spell can stand in the same file.
   - A room reads one set of rules for each world: the one that its Rift has chosen, or "default" (D45). A change
     takes hold at once in every room that reads that set. When it names none, it changes "default". *Not kept
-    today:* #423.
+    today:* #423 and #427.
   - A rule above closes everything below it (D50). So a hidden world hides its conduits and its spells, and a denied
     member stands in no list, and no command reaches it. *Not kept today:* #425.
 - **What people see:** A read leaves out what is hidden, and doesn't say so. Whoever wants to know asks what is
@@ -45,9 +45,9 @@
 - **Used by, and uses:** Used by agents and tools. Spellbook tells it what has changed. Uses Aether, Conduit,
   Spellbook, DevOps Control Plane, MutationResearch and Crystallizer.
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #419, #420, #421, #423, #424 and #425. #428 collects them, with four more
-  that have no ticket of their own. In a codegen room, the rules about conduits and spells don't hold for room code
-  yet (D31, #338).
+- **State:** Built. Known differences: #419, #420, #421, #423, #424, #425 and #427. #428 collects them, with four
+  more that have no ticket of their own. In a codegen room, the rules about conduits and spells don't hold for room
+  code yet (D31, #338).
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** What is published stands in the lesson "What you cannot see" (Advanced 15) and in the API reference.
@@ -73,7 +73,7 @@ For **"a room reads one set of rules"** (D45) and **"a rule above closes everyth
 6. Open a room, and then hide `Store` without naming a set. It's gone from that room at once, and from the next one.
    *Today*, the change is accepted, and `Store` still shows (#423).
 7. One world has two sets, and a Rift for each. Each room follows its own set. A Rift that names none follows
-   "default". *Today*, no Rift can choose.
+   "default". *Today*, no Rift can choose (#427).
 8. Hide the world. None of its conduits and spells shows, in any call. A rule that opens one of its spells is
    refused, and the error names both rules. *Today*, everything shows (#425).
 9. Deny one method of `Store`. It stands in no list of members, neither for the class nor for its binding. The code

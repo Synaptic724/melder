@@ -59,8 +59,8 @@
   It writes the borrowed spells into the Spellbooks of both sides ("Where the borders leak" in `hld.md`). It may
   take an object out of Creations only for the lines above that say so.
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #403, #404, #405, #422 and #426. Without a ticket yet: canvas 1, 2, 4, 5, 8,
-  10 and 11.
+- **State:** Built. Known differences: #403, #404, #405, #414 (canvas 5), #415, #422 and #426. Without a ticket yet:
+  canvas 1, 2, 4, 8, 10 and 11.
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D11, D15, D33 and D48. The runs stand on #399, in melder_0's comment of 2026-12-24.
