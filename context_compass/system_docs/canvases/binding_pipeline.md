@@ -149,8 +149,10 @@ class `Spell` belongs to the story of the Spellbook (#440).
   11. **There is no call that changes how something is bound.** Somebody has to clean the spell up, and bind the
       class again. That works. The cleanup marks everything that is built on it, and the next meld checks that
       again. In the example, a `unique` `Report` that takes the `Session` is refused then, and the error names both
-      lifetimes. But an active version that has others parked beside it can't be cleaned up, so it can't be bound
-      another way either. A call for that was planned, and the owner parked it on 2026-10-19 (#241). *From reading.*
+      lifetimes. While other versions are parked beside it, the active one can't be cleaned up directly. Then
+      somebody notches to another version first, cleans the old one up, stages it with the new lifetime, and notches
+      back. A call that does that in one step was planned, and the owner parked it on 2026-10-19 (#241). *From
+      reading.*
 
 ### `SpellIndex`
 
@@ -159,8 +161,12 @@ class `Spell` belongs to the story of the Spellbook (#440).
 - **Why it's like that:**
   - *Everything can hold on to the index, while the version behind it changes.* That is what makes a notch possible.
     It knows nothing about addresses, and tells nobody. Spellbook does that.
-  - *Every version is bound like the first one* (the owner, 2026-10-25, D10). So a notch never moves the address,
-    and a renamed class is a new spell.
+  - *Every version has the address of the first one,* so the same spellframe and the same binding name (the owner,
+    2026-10-25, D10). The class can be a completely different one, and the lifetime and the settings aren't
+    compared. After a notch, everybody who depends on the spell gets the other class. Without a spellframe, the name
+    of the class is the address, so a renamed class is a new spell then.
+  - *Cleaning up one version leaves the others.* When the root ends, all of them go, active or parked (the owner,
+    2026-12-25).
   - *An index isn't a lineage.* It sorts versions, like an index in a database. A lineage is a root with its
     children (the owner, 2026-10-18).
 - **Who relies on it:** Spellbook, ConduitWard, DevOps, MutationResearch and the Crystallizer hold it as a key.

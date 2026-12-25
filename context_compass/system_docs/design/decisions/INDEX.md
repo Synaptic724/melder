@@ -115,9 +115,11 @@ bound. Another version from the same index still counts, so a notch goes on work
 
 ### D10. Every version of an index is bound the way its first one was
 
-2026-10-25, story `notch_moves_signature_by_incoming_key_only`. For Binding Pipeline.
+2026-10-25, story `notch_moves_signature_by_incoming_key_only`, and 2026-12-25, #441. For Binding Pipeline.
 
-So a notch never moves the address.
+That means the same spellframe and the same binding name. So a notch never moves the address. The class can be a
+completely different one, and then everybody who depends on the spell gets that one. The lifetime and the settings
+don't have to be the same.
 
 ### D42. Melder leaves the user's own modules alone
 

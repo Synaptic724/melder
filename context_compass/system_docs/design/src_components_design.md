@@ -101,8 +101,9 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   Disposal methods that a bind names are called, whatever was bound (D54). *Not built yet* for an object that exists
   already and for a function (#460). Today, nobody calls them there, and nothing says so (canvas 2).
 - **Always holds:**
-  - Every version of an index is bound the way its first one was (D10). A renamed class, or another address, is a
-    new spell (D10).
+  - Every version of an index has the spellframe and the binding name of its first one (D10). The class, the
+    lifetime and the settings can be others. Without a spellframe, the name of the class is the address, so a
+    renamed class is a new spell then.
   - The id of an index never changes, whatever version is active (*recovered*).
   - Only Spellbook changes what an index holds and which version is active, because the addresses have to change
     with it (*proposed*). *Not kept today:* three public methods of the index change it alone (canvas 12).
@@ -151,9 +152,11 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
     first, and checked in the same call. When it fails, it stays, broken, and the call raises (D13).
   - Several binds can go into one window, and get their check at its end. When something raises in the middle, what
     was bound stays, and gets no check (the owner, 2026-12-20).
-  - `cleanup_spell` retires one version, only in a dynamic world, and only where something can be bound (D15). An
-    active version whose index has others is refused, and the error says how to go on (*published*).
-  - A Book ends with its root (*recovered*). It can't end before it (*proposed*). *Not kept today* (canvas 1).
+  - `cleanup_spell` retires one version, and leaves the others (the owner, 2026-12-25). It does that only in a
+    dynamic world, and only where something can be bound (D15). An active version whose index has others is refused,
+    and the error says how to go on (*published*).
+  - A Book ends with its root, and all its spells end with it: the active ones, and every parked version (the owner,
+    2026-12-25). It can't end before it (*proposed*). *Not kept today* (canvas 1).
 - **What people see:** A call that isn't allowed here is refused with its reason, before anything has changed
   (*recovered*). *Not kept today* by `configure_aether_frame` (canvas 3). A lookup that finds nothing gives back
   nothing, and doesn't raise (*proposed*). *Not kept today* by three of them (canvas 6). When a Book takes over the

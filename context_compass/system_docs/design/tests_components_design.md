@@ -79,11 +79,13 @@ For **"a scan binds what a module itself has marked"** (*published*):
     bound. Then it also has a marked class that is imported from elsewhere. The scan is refused, and names it. As
     today.
 
-For **"every version of an index is bound the way its first one was"** (D10):
+For **"every version of an index has the spellframe and the binding name of its first one"** (D10):
 
 15. Stage a version with another binding name, then one with another spellframe, and then a renamed class. All three
     are refused, and nothing has changed. Stage an edited class with the binding of the first. It works, and a notch
-    to it doesn't move the address. As today.
+    to it doesn't move the address. Stage another class under the same spellframe and binding name, with another
+    lifetime, and notch to it. Everybody who depends on the spell gets the other class. Clean up one parked version,
+    and the others are still there. End the root, and all of them are gone. As today.
 
 For **"what is built on a class is checked again when the class is bound another way"** (*recovered*):
 
