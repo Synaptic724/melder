@@ -72,10 +72,9 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   - A package that is installed counts with its version (D6), and that is the version of exactly the package that
     the class comes from (the owner, 2026-12-25). *Not kept today* for packages that share the first part of their
     name (#463).
-    - The same object registers once (D6).
+  - The same object registers once (D6).
   - Two different objects that exist already can both be bound, each under a name of its own, also when they look
     alike (the owner, 2026-12-25). *Not kept today:* #462.
-
   - Working an id out reads each thing that hangs on the object once, and remembers it until that bind is done. So
     the time goes by the number of things, and not by the number of ways to reach them (the owner, 2026-12-25). *Not
     kept today:* #409.
