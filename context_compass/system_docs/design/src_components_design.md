@@ -112,10 +112,10 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D6, D7, D8, D10 and D54. The runs stand on #409 and #410.
 - **Still open,** all for the owner. Until then, it stays as it is today:
-  - Canvas 10 (#409): the data of a living object changes after its bind. Today, Melder then doesn't know the object
-    any more. `check_if_bound` says no, `ensure_bound` raises, and under another name the same object becomes a
-    second spell. *Proposed:* whoever asks with an object is asked first whether this very object is bound, and only
-    then by its data. Its id stays the one from its bind.
+  - Canvas 10 (#409): the data of a living object changes after its bind, or a value in a class that is bound.
+    Today, Melder then doesn't know it any more. `check_if_bound` says no, `ensure_bound` raises, and under another
+    name the same object becomes a second spell. *Proposed:* whoever asks with an object is asked first whether this
+    very object is bound, and only then by its data. Its id stays the one from its bind.
   - Canvas 7 (#462): what tells two objects apart that look alike, such as two queues? *Proposed:* for an object
     that exists already, the name under which it's bound joins its id. A class and a function keep their code as
     their id. It makes an exception from D6, by which the way something is bound isn't part of the id.

@@ -97,9 +97,9 @@ class `Spell` belongs to the story of the Spellbook (#440).
   - *It runs none of the user's code,* except the text that an object gives of itself.
 - **Who relies on it:** `Bind`. Then everything that uses an id: the registry of ids, the records, the cache of
   plans, and `check_if_bound` and `ensure_bound`.
-- **What looks odd:** For a class or a function of the program, nothing. Its id is its code, as it's meant to be.
-  All but 8 are about an object that exists already. It has no code of its own, so its data has to stand in for it.
-  8 is about installed packages.
+- **What looks odd:** For most classes and functions of the program, nothing. Their id is their code, as it's meant
+  to be. 5 to 7, 9 and 10 are about an object that exists already. It has no code of its own, so its data has to
+  stand in for it. 10 is also about a class that changes while the program runs, and 8 is about installed packages.
   5. **Binding an object whose parts are shared can take very long** (#409). When several parts point to the same
      thing, that thing is read again for each way that leads to it. So the time doubles with each step: a chain of
      18 small objects took 2.9 seconds. All other binds of that Spellbook wait meanwhile. On 2026-12-25, the owner
@@ -125,8 +125,9 @@ class `Spell` belongs to the story of the Spellbook (#440).
      *From reading.*
   10. **An object whose data has changed isn't known any more** (#409, D6). An example: a pool is bound, and then
       somebody takes a connection from it. From then on, `check_if_bound` says no, `ensure_bound` raises, and under
-      another name the same pool becomes a second spell. *Run by melder_0 on 2026-12-24.* The question to the owner
-      stands there.
+      another name the same pool becomes a second spell. The same goes for a class with a value that changes, such
+      as a dict in which plugins register. A test shows that its id changes with it, and by reading, the calls then
+      answer like for the pool. *Run by melder_0 on 2026-12-24.* The question to the owner stands there.
 
 ### `BindingManifest`
 
