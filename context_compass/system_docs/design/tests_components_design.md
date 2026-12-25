@@ -83,6 +83,79 @@ For **"every version of an index is bound the way its first one was"** (D10):
     are refused, and nothing has changed. Stage an edited class with the binding of the first. It works, and a notch
     to it doesn't move the address. As today.
 
+### Component: Spellbook
+
+What stands as *today* in 5, 11, 12 and 14 to 16 is from reading the code (#440). Nobody has run it yet.
+
+For **"the same object registers once"** (D6, D7), and **"an address has one active spell in its world"**:
+
+1. Two Books bind the same class at the same moment, on two threads. One of them has it, and the other one is
+   refused. The one that has it cleans it up, and then the other one can bind it. As today.
+2. Two Books of one world bind two classes at one address. The second one is refused, and the error names who has
+   the address. In two worlds, both can. As today.
+3. 16 threads call `ensure_bound` with the same class. One hears that it has bound it, the others that it was there,
+   and all of them get the same id. As today.
+
+For **"when a spell is broken, it raises the report, and there is no conduit"** (D5):
+
+4. In a world that is set to dynamic, conjure a Book in which one spell has two providers for one parameter. It
+   raises, and names both. Clean one of them up, and conjure again. It works. As today.
+5. Make Nexus raise when it hears of the new conduit. *Today*, the call raises, a second one says that the Book has
+   conjured already, and `book.conduit` has the conduit. What has to come out: the conduit is given back, or nothing
+   of it is left (*proposed*).
+
+For **"the first conjure settles which kind of world it is"** (D3):
+
+6. The first Book conjures dynamic, and the second one says nothing. Both are dynamic. In another world, the first
+   one conjures automatic, and the second one asks for dynamic. Both are automatic, and nothing raises. As today.
+
+For **a late bind** (D13), and **windows** (*recovered*):
+
+7. Bind something late that has two providers for one parameter. The call raises, the spell stays, broken, and an
+   incident is open. Take one provider away, and meld it. It works, and the incident is closed. As today.
+8. One window binds A, B and C, and B raises. A stays, and C was never there. A has had no check until somebody
+   melds it, or runs `validate_resolution()`. As today.
+9. Two threads bind late, each in a window of its own, one right after the other. Each call reports on its own
+   spell, and afterward no spell is marked as being bound. As today.
+
+For **"retires one version"** (D15):
+
+10. Clean up the only version of an index, a parked one, and an active one that has others parked beside it. The
+    first two are gone, and the third is refused, and the error says how to go on. In an automatic world, all three
+    are refused. As today.
+
+For **"a Book ends with its root"** (*proposed*), *open*:
+
+11. End a Book whose root still lives. It's refused, and the root goes on melding. *Today*, the Book ends, and the
+    next meld of the root fails with an internal error (run on 2026-12-24, #398).
+
+For **the settings**:
+
+12. Two Books are made in a world that shares one configuration, and the second one has a hook of its own. Both
+    conjure. The second one says that it has taken over the shared settings, and that its own don't count. Its own
+    configuration can still be read. *Today*, it says nothing, and its own is emptied.
+13. Conjure with the Crystallizer active, after a bind that came before the settings were final. It's refused, says
+    why, and the world isn't settled yet. As today.
+14. `configure_aether_frame(system_state="dynamic", disposal=None, disposal_method_names=["close"])` on a Book that
+    was made without a configuration. *Today*, it raises, and the world is dynamic already. *Open,* until the owner
+    has answered.
+
+For **"a lookup that finds nothing gives back nothing"** (*proposed*):
+
+15. Ask for something that isn't there, with each of the seven lookups. All of them give back `None`. *Today*, three
+    of them raise. And go through `book.spells` while another thread binds. The loop ends without an error, and has
+    what was there at its beginning. *Today*, it can raise.
+
+For **a permission that changes** (*open*):
+
+16. Lend a spell, and set `spell.permissions` to `block`. *Today*, that works. The borrower keeps the spell, and the
+    record says the old permission.
+
+For **"a cache that can't be read or written stops nothing"** (the owner, 2026-10-24):
+
+17. Make the folder of the cache read-only, conjure, and meld. Both work, and the log has one line about it. Put a
+    broken file there, and conjure again. It works. As today.
+
 ### Component: Conduit
 
 What stands as *today* in 2, 5 to 10, 13 and 15 to 17 is from reading the code (#436). Nobody has run it yet.

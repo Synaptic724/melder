@@ -94,7 +94,7 @@ that nobody repairs them by accident:** 12, and the rest of 5 and 10.
      `unique_per_conduit` (D16). But the same happens to `many` objects that the new owner has built itself, while
      it still borrowed the spell. They leave its store, and nobody closes them, not even when it ends. A `many`
      needs no place of its own, so nothing would have to go. Nobody has decided that. *Run by melder_design_eng on
-     2026-12-25 (#438).*
+     2026-12-25 (#438).* It has a ticket now, #458.
   6. **Ctrl+C while a scope ends leaves the rest open.** An interrupt inside a disposal method goes straight
      through. The store counts as ended by then, so a second `cleanup()` does nothing, and the objects that were
      still to come are never closed. What speaks for leaving it: an interrupt has to stop the program. *From
@@ -169,8 +169,8 @@ that nobody repairs them by accident:** 12, and the rest of 5 and 10.
       gets an object with somebody else's values. It isn't counted either, so a pool can hold more than its limit.
       Decided on 2026-10-16: whoever uses an `override` there does it on purpose. What isn't on record is that the
       limit stays wrong afterwards. When such an object comes back, the pool ends another one that was counted. From
-      then on, two objects can be out at a limit of 1. *Run by melder_design_eng on 2026-12-25 (#438).* The guide
-      for users says neither.
+      then on, two objects can be out at a limit of 1. *Run by melder_design_eng on 2026-12-25 (#438).* That has a
+      ticket now, #459. The guide for users says neither.
   11. **`owner_conduit_id` names the root that made the pool.** After a transfer, that isn't the owner any more.
       `describe` shows it next to `holding_conduit_id`, which is right. What speaks for leaving it: its text says
       so.

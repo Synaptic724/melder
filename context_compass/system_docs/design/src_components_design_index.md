@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T08:33:08Z |
-| line_count | 560 |
+| generated_at | 2026-12-25T08:40:52Z |
+| line_count | 623 |
 | line_ending | lf |
-| content_sha256 | `548656a211079c4bf052ed35a594f6ca461cff69e46a80571e0b1bb48c0d47bb` |
-| sections | 11 |
+| content_sha256 | `91ecf634564e9be30142b678986f658bb3a5cafbbd6f681b2bf2d834c32dd3e3` |
+| sections | 12 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -27,14 +27,15 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 13-473 | 2 | C3 Components Catalog |
+| 13-536 | 2 | C3 Components Catalog |
 | 15-58 | 3 | C3 Components Catalog > Component: SpellCompiler |
 | 59-121 | 3 | C3 Components Catalog > Component: Binding Pipeline |
-| 122-182 | 3 | C3 Components Catalog > Component: Conduit |
-| 183-279 | 3 | C3 Components Catalog > Component: ConduitWard |
-| 280-352 | 3 | C3 Components Catalog > Component: Meld |
-| 353-425 | 3 | C3 Components Catalog > Component: Creations |
-| 426-473 | 3 | C3 Components Catalog > Component: Nexus |
-| 474-560 | 2 | C2 Subcomponents Catalog |
-| 476-526 | 3 | C2 Subcomponents Catalog > Subcomponent: Ownership Transfer |
-| 527-560 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitCluster Auto-Sharing |
+| 122-183 | 3 | C3 Components Catalog > Component: Spellbook |
+| 184-244 | 3 | C3 Components Catalog > Component: Conduit |
+| 245-341 | 3 | C3 Components Catalog > Component: ConduitWard |
+| 342-414 | 3 | C3 Components Catalog > Component: Meld |
+| 415-488 | 3 | C3 Components Catalog > Component: Creations |
+| 489-536 | 3 | C3 Components Catalog > Component: Nexus |
+| 537-623 | 2 | C2 Subcomponents Catalog |
+| 539-589 | 3 | C2 Subcomponents Catalog > Subcomponent: Ownership Transfer |
+| 590-623 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitCluster Auto-Sharing |

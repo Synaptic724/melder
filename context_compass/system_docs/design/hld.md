@@ -413,6 +413,11 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
 29. Beside other threads, a few calls can fail with an internal error: a bind or a meld while other spells are
     cleaned up (#391), `cleanup_spell` while a linked root ends (#415), and, by reading, a meld by name while a link
     comes or goes (canvas of Meld, 5).
+30. When a conjure fails at its very end, it leaves a conduit behind that nobody was given (canvas of Spellbook, 4).
+    D5 says that there is none.
+31. A Book can lose its settings and hooks without a word, when its world shares one configuration (canvas of
+    Spellbook, 2). And two arguments of `configure_aether_frame` raise whatever somebody passes, in a Book that was
+    made without a configuration (3).
 
 ## 6. Delivery and operation
 
@@ -456,7 +461,8 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 2. Every object of the runtime gets a canvas first: a short sheet about it as it is today, and why (#430). Its
    design document comes after that, and is agreed with the owner. Only then does the object change. That is the
    owner's rule of 2026-12-24. What stands in the design docs so far is a draft for these talks. The canvases of
-   Creations, ConduitWard, Conduit, the Binding Pipeline and Meld are there, and their entries are written out.
+   Creations, ConduitWard, Conduit, the Binding Pipeline, Meld and Spellbook are there, and their entries are
+   written out.
 
 **Revision history:**
 
@@ -475,4 +481,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 - 2026-12-24, draft 8, melder_architect: Creations, after its canvas (#438). The architect reads the code now.
   Corrected: what the owner had decided on 2026-10-14 about the end of a lender (D48).
 - 2026-12-25, draft 9, melder_architect: ConduitWard and Ownership Transfer, after their canvas (#437), Conduit with
-  the clusters (#436), the Binding Pipeline (#441), and Meld (#439). New in "What doesn't match yet": 22 to 29.
+  the clusters (#436), the Binding Pipeline (#441), Meld (#439), and Spellbook (#440). New in "What doesn't match
+  yet": 22 to 31.

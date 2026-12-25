@@ -119,6 +119,68 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   object that exists already. That had been accepted once, before the whole subject was put aside. Nothing of it is
   built.
 
+### Component: Spellbook
+
+- **Signed off:** Not yet. This is a draft. Its canvas is `../canvases/spellbook.md`, and the numbers below that
+  begin with "canvas" are from there.
+- **Job:** Holds the spells of one part of a program: the active ones, the parked ones, and those that it borrows.
+  It opens and closes the windows in which something is bound, and conjures its one root conduit. When a conduit
+  asks for it, it carries out a notch, a move between indexes and a cleanup. What a spell is, the Binding Pipeline
+  decides, and whether it's right, SpellCompiler finds out.
+- **Promises:**
+  - `bind` registers one thing at one address with one lifetime, and gives back its id (*published*). The same
+    object registers once (D6). An address has one active spell in its world, and a second bind there is refused,
+    and names it (the owner, 2026-06-20).
+  - `ensure_bound` binds what isn't registered yet, in one step, and says which of the two it was (*published*).
+    What is registered can also stand in another Book, or in another world.
+  - `conjure` checks every spell once, and gives back the root (*published*). When a spell is broken, it raises the
+    report, and there is no conduit (D5). The Book can conjure again once the cause is gone (*recovered*). *Not kept
+    today* when it fails at its very end (canvas 4).
+  - The first conjure settles which kind of world it is, and every later one inherits that (D3).
+  - In an automatic world, nothing can be bound after the conjure (D4). In a dynamic one, a late bind is registered
+    first, and checked in the same call. When it fails, it stays, broken, and the call raises (D13).
+  - Several binds can go into one window, and get their check at its end. When something raises in the middle, what
+    was bound stays, and gets no check (the owner, 2026-12-20).
+  - `cleanup_spell` retires one version, only in a dynamic world, and only where something can be bound (D15). An
+    active version whose index has others is refused, and the error says how to go on (*published*).
+  - A Book ends with its root (*recovered*). It can't end before it (*proposed*). *Not kept today* (canvas 1).
+- **What people see:** A call that isn't allowed here is refused with its reason, before anything has changed
+  (*recovered*). *Not kept today* by `configure_aether_frame` (canvas 3). A lookup that finds nothing gives back
+  nothing, and doesn't raise (*proposed*). *Not kept today* by three of them (canvas 6). When a Book takes over the
+  settings that its world shares, it says so, and leaves alone what somebody else holds (*proposed*). *Not kept
+  today* (canvas 2).
+- **Always holds:**
+  - The id, the address, the index and the mark for "active" never say different things about a spell (D1). *Not
+    kept today* when somebody calls an index directly (canvas of the Binding Pipeline, 12).
+  - No meld meets a parked version (the owner, 2026-06-20).
+  - An id belongs to one Book, from its bind until that Book gives it up (D7).
+  - The settings of a Book are final from its conjure on (*published*).
+  - Each window checks exactly what it has bound itself (*recovered*).
+  - A cache that can't be read or written stops nothing (the owner, 2026-10-24).
+- **Used by, and uses:** Used by Aether, AethericFrame, Conduit, ConduitWard, Meld, Binding Pipeline, SpellCompiler,
+  DevOps Control Plane, Crystallizer and Nexus. Uses Aether, AethericFrame, Binding Pipeline, SpellCompiler,
+  Conduit, ConduitWard, Meld, DevOps Control Plane and Transaction Admission Plane. It tells Nexus, Crystallizer and
+  MutationResearch. It writes into Meld, Conduit, ConduitWard and its spells ("Where the borders leak" in `hld.md`).
+- **How we'll know:** `tests_components_design.md`
+- **State:** Built. Known differences: #294, #391 and #402. Without a ticket yet: canvas 1 to 4, 6, 7, 9 and 11.
+  What a bind tells the others, and what happens when one of them fails, is question 1 on #398.
+- **Made with:** Plain.
+- **Details:** None.
+- **Why:** `decisions/INDEX.md`, D3 to D7, D13 to D15, D33 and D36. The other decisions stand with their day in the
+  canvas.
+- **Still open,** all for the owner. Until then, it stays as it is today:
+  - Canvas 1: somebody ends a Book whose root still lives. *Proposed:* it's refused, and the error names the end of
+    the root, which ends both. A Book that hasn't conjured can be ended as today.
+  - Canvas 11: how does a spell that is in use get another permission? *Proposed:* like every other setting of a
+    binding: somebody cleans it up, and binds it again. After the bind, its fields can only be read. That must not
+    touch what a warm meld reads (D18).
+  - Canvas 3 and 15: the setting `disposal`. *Proposed:* it goes, and so do the two arguments of
+    `configure_aether_frame`. The names of the methods say everything, and no reason for the switch was found. It's
+    a breaking change, so it goes with question 3 on #398, from when on people can count on what is public. The same
+    goes for canvas 6.
+  - Canvas 8: `with book:`. *Proposed:* it goes as well, because everybody expects something else from it. `with
+    book.conjure() as root:` does that.
+
 ### Component: Conduit
 
 - **Signed off:** Not yet. This is a draft. Its canvas is `../canvases/conduit.md`, and the numbers below that begin
@@ -405,7 +467,8 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   into the pools. ConduitWard takes objects out, as its entry says. Uses Binding Pipeline, for the lifetime of a
   spell, its disposal methods and the settings of a pool, and Conduit, to know the root that somebody means.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #403 and #404, and canvas 1 to 5 and 10, which have no ticket yet.
+- **State:** Built. Known differences: #403, #404, #458 (canvas 5) and #459 (canvas 10), and canvas 1 to 4, which
+  have no ticket yet.
 - **Made with:** Plain.
 - **Details:** The settings of a pool stand in the guide "Managed spells", which is published.
 - **Why:** `decisions/INDEX.md`, D11, D16, D17, D18, D43 and D48. The other decisions stand with their tickets in
