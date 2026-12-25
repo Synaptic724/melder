@@ -90,10 +90,13 @@ class `Spell` belongs to the story of the Spellbook (#440).
   - *It runs none of the user's code,* except the text that an object gives of itself.
 - **Who relies on it:** `Bind`. Then everything that uses an id: the registry of ids, the records, the cache of
   plans, and `check_if_bound` and `ensure_bound`.
-- **What looks odd:**
+- **What looks odd:** For a class or a function of the program, nothing. Its id is its code, as it's meant to be.
+  All but 8 are about an object that exists already. It has no code of its own, so its data has to stand in for it.
+  8 is about installed packages.
   5. **Binding an object whose parts are shared can take very long** (#409). When several parts point to the same
-     thing, that thing is read again for each way that leads to it. So the time doubles with each step, and all
-     other binds of that Spellbook wait. *Run by melder_0 on 2026-12-24.*
+     thing, that thing is read again for each way that leads to it. So the time doubles with each step: a chain of
+     18 small objects took 2.9 seconds. All other binds of that Spellbook wait meanwhile. *Run by melder_0 on
+     2026-12-24.*
   6. **Data that is nested very deep doesn't count** (#411). Then only the class and the text of the object are
      left. So two objects that differ deep inside are taken for one. *Run by melder_0 on 2026-12-24.*
   7. **Two different library objects can be taken for the same one.** An example: somebody binds two `queue.Queue`
@@ -112,9 +115,10 @@ class `Spell` belongs to the story of the Spellbook (#440).
   9. **The order in which an object got its attributes counts.** When one gets `x` and then `y`, and the other one
      `y` and then `x`, they have two ids for the same data. For the members of a class, the order doesn't count.
      *From reading.*
-  10. **An object whose data has changed isn't known any more** (#409, D6). `check_if_bound` says no, `ensure_bound`
-      raises, and under another name it becomes a second spell. *Run by melder_0 on 2026-12-24.* The question to the
-      owner stands there.
+  10. **An object whose data has changed isn't known any more** (#409, D6). An example: a pool is bound, and then
+      somebody takes a connection from it. From then on, `check_if_bound` says no, `ensure_bound` raises, and under
+      another name the same pool becomes a second spell. *Run by melder_0 on 2026-12-24.* The question to the owner
+      stands there.
 
 ### `BindingManifest`
 
