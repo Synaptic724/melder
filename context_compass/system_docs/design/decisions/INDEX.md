@@ -134,6 +134,16 @@ room. Turned down: taking over the import of ordinary modules.
 
 Cleaning up a spell never disposes what it built. An object doesn't own the `many` objects that it was given.
 
+### D54. Disposal methods that a bind names are called, whatever was bound
+
+2026-12-25, #460. For Binding Pipeline, Creations.
+
+It makes no difference whether that is a class, an object that exists already, or what a function returns. For an
+object that exists already, it takes up what was accepted in September 2026 and parked on 2026-09-19 (#214). The
+names in a Book's configuration aren't part of it. Turned down: taking the names, and never using them. The price: a
+program that names them today, and also ends the object itself, ends it twice. *Not built yet:* today, only a class
+gets it.
+
 ### D12. A spell owns its own parts, and a Spellbook owns its spells
 
 2026-12-22, #384. For Spellbook, Binding Pipeline, SpellCompiler.

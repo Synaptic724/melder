@@ -50,15 +50,15 @@ For **"different data gives a different id"** (D6), and **"a package counts with
 9. Bind a class in two processes, and compare the ids. They're the same. Change a comment, and they stay the same.
    Change a method, and the id is another one. As today.
 
-For **"an argument that `bind` doesn't know becomes metadata"** (*published*), *open*:
+For **"an argument that `bind` doesn't know becomes metadata"** (*published*):
 
-10. `bind(spell=Pool, existence="unique", disposal_method_name=["close"])`. It's refused, and the error names the
-    argument. *Today*, it's bound, and `close` never runs.
+10. `bind(spell=Pool, existence="unique", disposal_method_name=["close"])`. It's bound, `disposal_method_name` is
+    metadata of the spell, and `close` never runs. As today, because `bind` can't tell a typing error from metadata.
 
 For **"what is bound under a Protocol has its members"** (*published*), *open* for what the Protocol inherits:
 
 11. `Store` is built on `Closable`, which declares `close`. A class without `close` is bound under `Store`. It's
-    refused, and the error names `close`. *Today*, it's bound.
+    refused, and the error names `close`. *Today*, it's bound (#461).
 
 For **"what can't become a spell is refused, and nothing of it is left"** (*published*):
 
@@ -466,10 +466,12 @@ method. Nobody severs anything:
 
 What stands as *today* in 14, 15 and 17 is from reading the code (#438). Nobody has run it yet.
 
-For **"disposal methods are only looked for on a class"** (*published*):
+For **"disposal methods that a bind names are called, whatever was bound"** (D54):
 
-10. Bind an object that exists already, name `close` at its bind, and end the root. `close` hasn't run, because the
-    program ends such an object itself. That stays so, unless #214 changes it.
+10. Bind an object that exists already, name `close` at its bind, and end the root. `close` has run once, whether
+    somebody has melded the object or not. The same goes for one that was staged as another version, and for what a
+    function has returned to a meld. *Today*, it never runs (#460). Then bind them without a name. `close` hasn't
+    run, because the program ends such an object itself. As today.
 
 For **"the newest object ends first"** (*published*). `Report` is a `many` that is built on `Database`, a `unique`,
 and both have `close`:

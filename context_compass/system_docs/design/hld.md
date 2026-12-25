@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 9, of 2026-12-25.
+**Signed off:** Not yet. This is a draft. It's draft 10, of 2026-12-25.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -70,7 +70,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 9. Not signed off |
+| Status | Draft 10. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -382,7 +382,7 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     is (#210, set aside by the owner on 2026-11-08).
 18. A bind takes names of disposal methods for an object that exists already, and for a function, and never uses
     them. It doesn't say so. The configuration guide says that they are only looked for on a class. The README
-    doesn't (#214).
+    doesn't. By D54, they have to be called (#460).
 19. Two link policies don't do what the reference says. With `block_all`, a conduit still links and borrows. With
     `whitelist_all`, a spell that was bound with `block` still can't be borrowed in the ordinary way (#422).
 20. The rules of a room don't hold everywhere (#428). What a rule hides still comes out in some places: the code of
@@ -484,3 +484,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 - 2026-12-25, draft 9, melder_architect: ConduitWard and Ownership Transfer, after their canvas (#437), Conduit with
   the clusters (#436), the Binding Pipeline (#441), Meld (#439), and Spellbook (#440). New in "What doesn't match
   yet": 22 to 31.
+- 2026-12-25, draft 10, melder_architect: the owner decided that disposal methods that a bind names are called,
+  whatever was bound (D54, #460).

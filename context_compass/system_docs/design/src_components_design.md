@@ -78,14 +78,15 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
     a class as a spellframe, an object or a function with another lifetime than `unique`, a lambda without a name, a
     class of Melder's own (*published*).
   - What is bound under a Protocol has the public members that the Protocol itself declares (*published*).
-  - An argument that `bind` doesn't know becomes metadata of the spell (*published*, the owner, 2026-07-19).
+  - An argument that `bind` doesn't know becomes metadata of the spell (*published*, the owner, 2026-07-19). So it
+    can't tell a typing error in a name from metadata, and that stays so (canvas 1).
   - Hooks run before a bind, with the new spell, and after it. An error in one of the first two stops the bind.
     After an error in the last, the spell stays bound (*published*).
   - A scan binds what a module itself has marked, each thing once, and nothing that it has only imported
     (*published*).
 - **What people see:** A second bind of the same thing is refused, and the error names what is bound already.
-  Disposal methods that are named in a bind only count for a class. For an object that exists already, and for what
-  a function builds, they are never called, and nothing says so (canvas 2).
+  Disposal methods that a bind names are called, whatever was bound (D54). *Not built yet* for an object that exists
+  already and for a function (#460). Today, nobody calls them there, and nothing says so (canvas 2).
 - **Always holds:**
   - Every version of an index is bound the way its first one was (D10). A renamed class, or another address, is a
     new spell (D10).
@@ -98,11 +99,11 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
 - **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses Spellbook, SpellCompiler,
   which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #409 and #411. Without a ticket yet: canvas 7, 8, 9 and 12. Not built yet: a
-  check after somebody has bound a class again in another way (#241, parked).
+- **State:** Built. Known differences: #409 and #411. Without a ticket yet: canvas 7, 8, 9 and 12. Not built yet:
+  D54 (#460), and a check after somebody has bound a class again in another way (#241, parked).
 - **Made with:** Plain.
 - **Details:** None.
-- **Why:** `decisions/INDEX.md`, D6, D7, D8 and D10. The runs stand on #409 and #410.
+- **Why:** `decisions/INDEX.md`, D6, D7, D8, D10 and D54. The runs stand on #409 and #410.
 - **Still open,** all for the owner. Until then, it stays as it is today:
   - Canvas 10 (#409): the data of a living object changes after its bind. Today, Melder then doesn't know the object
     any more. `check_if_bound` says no, `ensure_bound` raises, and under another name the same object becomes a
@@ -111,14 +112,10 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   - Canvas 7: two different library objects that look alike, such as two queues. Today, only one of them can be
     bound. *Proposed:* together with the bind that says so when something is registered twice (#239): the second one
     gets a word of its own, and the error of today names that way.
-  - Canvas 1: a misspelled argument of `bind` disappears as metadata. *Proposed:* metadata gets an argument of its
-    own, and an unknown name raises. It's a breaking change, so it goes with question 3 on #398, from when on people
-    can count on what is public.
   - Canvas 3: does a Protocol's contract include what it inherits? *Proposed:* yes, because whoever asks for the
-    Protocol calls that, too.
-- **Parked by the owner** on 2026-09-19 (#214): whether disposal methods count that are named at the bind of an
-  object that exists already. That had been accepted once, before the whole subject was put aside. Nothing of it is
-  built.
+    Protocol calls that, too. #461 finds out what would break.
+- **Parked by the owner** on 2026-09-19 (#214): a switch, so that the names in a Book's configuration count for an
+  object that exists already, too.
 
 ### Component: Spellbook
 
@@ -428,8 +425,10 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
     owner's decision of 2026-08-01). *Not kept today* in two cases (canvas 3).
   - When a disposal method fails, the others still run, and all the failures are raised together once the scope has
     ended (*published*, the owner's decision of 2026-09-27).
-  - Disposal methods are only looked for on a class. What a function returns has none, and neither has an object
-    that exists already (*published*). The program ends those itself.
+  - Disposal methods that a bind names are called, whatever was bound (D54). *Not built yet* for what a function
+    returns and for an object that exists already (#460): today, they're only looked for on a class (*published*).
+    Without names in the bind, the program ends those two itself. The names in a Book's configuration only count for
+    a class (*published*).
   - An object stays with the scope that built it. Cleaning up its spell, binding the class again, and a notch end no
     object. A `many` object that was made for another one ends with its own scope, and not with that other one
     (D11).
@@ -469,11 +468,11 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   spell, its disposal methods and the settings of a pool, and Conduit, to know the root that somebody means.
 - **How we'll know:** `tests_components_design.md`
 - **State:** Built. Known differences: #403, #404, #458 (canvas 5) and #459 (canvas 10), and canvas 1 to 4, which
-  have no ticket yet.
+  have no ticket yet. Not built yet: D54 (#460).
 - **Made with:** Plain.
 - **Details:** The settings of a pool stand in the guide "Managed spells", which is published.
-- **Why:** `decisions/INDEX.md`, D11, D16, D17, D18, D43 and D48. The other decisions stand with their tickets in
-  the canvas.
+- **Why:** `decisions/INDEX.md`, D11, D16, D17, D18, D43, D48 and D54. The other decisions stand with their tickets
+  in the canvas.
 - **Still open,** all for the owner. Until then, it stays as it is today:
   - Canvas 3: a dependency is purged, and then its user is melded once more. Is the order kept there, too?
     *Proposed:* yes. Agents work exactly like that, and no error tells them. It takes a number on each object, and
@@ -486,6 +485,9 @@ A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *
   - Canvas 5: what becomes of the `many` objects that a new owner has built itself, when the spell arrives by a
     transfer? *Proposed:* they stay, and end with their scope (D11). Only an object that needs the same place is
     replaced, as decided on 2026-10-14.
+  - D54 (#460): an object that exists already is purged, and its disposal methods run. Nobody can build it again, so
+    what does the next meld give? *Proposed:* it raises, and says to bind a new one. Today, it gives the same
+    object.
 
 ### Component: Nexus
 

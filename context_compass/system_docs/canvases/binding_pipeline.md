@@ -31,8 +31,8 @@ class `Spell` belongs to the story of the Spellbook (#440).
 | `Scan` | Binds what a module has marked | 13 |
 | `ScanBindMetadata` | The mark itself: what the decorator `scan_bind` was given | nothing |
 
-**New finds:** 3, 4, 7, 8 and 9. **With a ticket:** 2 (#214), 5 and 10 (#409), 6 (#411), and 11 (#241). **Known
-before, without a ticket:** 1, 12 and 13.
+**New finds:** 4, 7, 8 and 9. **With a ticket:** 2 (#460), 3 (#461), 5 and 10 (#409), 6 (#411), and 11 (#241).
+**Stays like that:** 1. **Known before, without a ticket:** 12 and 13.
 
 ## The objects
 
@@ -55,19 +55,23 @@ before, without a ticket:** 1, 12 and 13.
 - **Who relies on it:** Spellbook, for every bind, and through it everybody who registers something. What it
   refuses, and why, is what people read first when they make a mistake.
 - **What looks odd:**
-  1. **A misspelled argument isn't refused.** `bind` takes every name that it doesn't know as metadata for the
+  1. **A misspelled argument becomes metadata.** `bind` takes every name that it doesn't know as metadata for the
      spell. So `disposal_method_name=["close"]` goes through, and `close` never runs. That own names become metadata
      is the owner's decision of 2026-07-19, and the README says it. That a typing error disappears that way was
-     noted on the same day (epic `object_contract_enrichment_program`). No answer about it was found.
+     noted on the same day (epic `object_contract_enrichment_program`). It stays like that, because `bind` can't
+     tell the two apart (2026-12-25).
   2. **Disposal methods that are named in a bind only count for a class.** For an object that somebody has built
      already, and for what a function builds, `bind` takes the names, and nobody ever calls them. Nothing says so at
      the bind. Only the configuration guide mentions it. That the names should count for an object that exists
-     already was accepted in September 2026, and put aside with the whole subject on 2026-09-19 (#214). *For an
+     already was accepted in September 2026, and put aside with the whole subject on 2026-09-19 (#214). On
+     2026-12-25, the owner decided that they count, whatever was bound (D54). It isn't built yet (#460). *For an
      object, run by melder_0 on 2026-12-24 (#409). For a function, from reading.*
-  3. **A Protocol that is built on another one is only checked in part.** `bind` looks at the members that the
-     Protocol itself declares, and not at those that it inherits. Data without a value isn't looked at either. So a
-     class can be bound under a contract that it doesn't keep, and it fails at the first call. What speaks for
-     leaving it: the README says that only the Protocol's own members count. *From reading.*
+  3. **A Protocol that is built on another one is only checked in part.** Say that `Stream` is built on `Readable`,
+     which asks for `read`. A class without `read` can be bound under `Stream`, because `bind` only looks at what
+     `Stream` itself declares. It then fails at the first call of `read`, and not at the bind. Data without a value,
+     such as `name: str`, isn't looked at either. On a class, that can't be seen, because it may only come with
+     `__init__`. What speaks for leaving it: the README says that only the Protocol's own members count. *From
+     reading.* #461 looks into it.
   4. **One way in can't be reached.** Without a spell, `Bind.bind` gives back a decorator. The public `bind` refuses
      a missing spell before that. *From reading.*
 
