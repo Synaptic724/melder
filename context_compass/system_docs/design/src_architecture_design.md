@@ -28,7 +28,8 @@ that it was meant. The names of the parts are those of the context docs.
 - **ConduitWard** owns the contracts, the rules for links, and who is whose parent. Its policy is set by Conduit and
   Spellbook. Its entry has what #403, #405, #410, #422 and #426 need.
 - **Meld** owns the creation context of a spell, and its own lookup caches. No entry yet.
-- **Creations** owns the live objects, their order, and the managed pools. Its entry has what #403 needs.
+- **Creations** owns the live objects, their order, and the managed pools. Its entry is written out, after its
+  canvas.
 - **DevOps Control Plane** owns the verdicts, the incidents and the change records. The marks that make a meld check
   stand on the spell, on what was compiled for it, and on the Book. No entry yet.
 - **Transaction Admission Plane** owns the open changes of a world and their claims. No entry yet.

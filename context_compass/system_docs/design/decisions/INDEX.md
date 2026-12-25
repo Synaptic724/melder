@@ -145,9 +145,11 @@ What a run builds for the whole Book belongs to that run, and ends with it.
 2026-10-14, epic `slotted_lifetime_ownership_fixes`. For ConduitWard, Creations.
 
 When a pull, a removal or the end of a link makes a stored object useless, Melder lets go of it and leaves it as it
-is. Whoever works in the world cleans it up. The owner was shown the case, a consumer that is dropped undisposed,
-and said that it is meant. It says nothing about the end of a conduit: there, D11 counts. It says nothing either
-about objects that the change doesn't concern.
+is. Whoever works in the world cleans it up. The record names three cases, and each of them is meant. The lender
+ends while the borrower goes on: the borrower's object that was built on it leaves the store undisposed. A link
+ends: what a child conduit has stored stays there, and is handed out again after a new link. That holds even when
+the first lender has ended, and what the object was built on is closed. The decision says nothing about the
+borrower's own end: there, D11 counts. It says nothing either about objects that the change doesn't concern.
 
 ### D43. Whoever gets a managed object gives it back
 
@@ -183,8 +185,10 @@ first, and then it is disposed.
 
 2026-10-14, epic `slotted_lifetime_ownership_fixes`, and 2026-12-13, #209. For ConduitWard, Creations.
 
-By default the objects move along, and nothing is disposed. When a transfer fails halfway, it takes back what it
-can, and the error and an incident say what it couldn't.
+By default the objects move along, and nothing is disposed. When the new owner's store holds an object of the spell
+already, the one that arrives takes its place. When the caller leaves the objects behind, Melder doesn't know them
+any more. In both cases, they aren't disposed either (2026-10-14). When a transfer fails halfway, it takes back what
+it can, and the error and an incident say what it couldn't.
 
 ### D17. Fixing one spell never stops the others
 

@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 7, of 2026-12-24.
+**Signed off:** Not yet. This is a draft. It's draft 8, of 2026-12-24.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -70,7 +70,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 7. Not signed off |
+| Status | Draft 8. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -364,8 +364,8 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
    the process. And when the research record of a notch fails, lender and borrower can't meld any more (#402).
 10. `unrestricted_module_mutations`, a setting of MutationResearch, is required, and nothing reads it.
 11. When a conduit ends, an object whose class takes something through a `SpellContract` isn't disposed, and no
-    error says so. The same goes for a borrower whose lender ends first (#403). D11 and the README promise that it
-    is. A sever also drops objects that borrow through another link.
+    error says so. D11 and the README promise that it is (#403). A sever, and the end of a lender, also drop objects
+    that borrow through another link (#405).
 12. A managed spell that takes something through a `SpellContract` loses its pool after a pull or the end of a link,
     and can't be melded any more (#404).
 13. A class annotation is matched by the class's name alone. So an object of another class can arrive, and nothing
@@ -388,6 +388,11 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     the README says that a static room can change nothing. It creates and links nothing, but it can use live
     objects, and that is meant (D52, #428). The docs promise that a room learns what is withheld by its name, and
     never what's inside.
+
+21. Four promises about stored objects aren't kept in rare cases (canvas of Creations, 1 to 4). A `dict` doesn't
+    move along when its spell gets another owner. A `unique` function that returns `None` is called again. After a
+    purge or an `override`, a dependency can be closed before the object that was built on it. And an object that is
+    finished late can lie in a scope that somebody else uses by then.
 
 ## 6. Delivery and operation
 
@@ -430,7 +435,8 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 1. The owner answers the open questions, one at a time, and says which of the recovered lines were meant.
 2. Every object of the runtime gets a canvas first: a short sheet about it as it is today, and why (#430). Its
    design document comes after that, and is agreed with the owner. Only then does the object change. That is the
-   owner's rule of 2026-12-24. What stands in the design docs so far is a draft for these talks.
+   owner's rule of 2026-12-24. What stands in the design docs so far is a draft for these talks. The canvas of
+   Creations is there, and its entry is written out.
 
 **Revision history:**
 
@@ -446,3 +452,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 - 2026-12-24, draft 7, melder_architect: corrected after the first comparison with the code (#398): ten places that
   write another part's data, and one circle of uses. New are the decisions about rooms, D50 to D52, and about class
   annotations, D53.
+- 2026-12-24, draft 8, melder_architect: Creations, after its canvas (#438). The architect reads the code now.
+  Corrected: what the owner had decided on 2026-10-14 about the end of a lender (D48).

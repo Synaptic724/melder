@@ -93,7 +93,8 @@ Only what #409, #410 and #411 rest on is worked out here. The rest of this entry
 
 ### Component: ConduitWard
 
-Only what #403, #405, #410 and #422 rest on is worked out here. The rest of this entry comes with its next piece.
+Only what #405, #410 and #422 rest on is worked out here, and the end of a link. The rest of this entry comes with
+its next piece.
 
 - **Signed off:** Not yet. This is a draft.
 - **Job:** Says which conduit may borrow which spell, and carries the links and the contracts. It ends no object.
@@ -105,16 +106,19 @@ Only what #403, #405, #410 and #422 rest on is worked out here. The rest of this
   - A transfer takes the stored objects along, so a `unique` stays one object (*published*, D16). *Not kept today*
     when somebody melds it at the new owner meanwhile: #410.
 - **What people see:** After a pull, a removal or a sever, the next meld of a class that takes what has changed
-  builds a new object. It is refused when nothing provides it any more. A link or a pull that a policy forbids is
-  refused, and the error names the conduit and its policy.
+  builds a new object. It is refused when nothing provides it any more. A child conduit that has stored such an
+  object goes on handing it out, also when what it was built on has been closed (D48). A link or a pull that a
+  policy forbids is refused, and the error names the conduit and its policy.
 - **Always holds:**
-  - A pull, a removal and a sever drop the stored objects whose class takes what has changed. They are taken out of
-    the borrower's store, and aren't disposed. Whoever works in the world cleans them up (D48).
+  - A pull, a removal and a sever drop the stored objects whose class takes what has changed. The end of a lender
+    counts like a sever. They are taken out of the borrower's store, and aren't disposed. Whoever works in the world
+    cleans them up (D48). Only the store of the borrower itself is touched. Its child conduits keep theirs (D48),
+    and so do its spell spaces and its cluster (*recovered*).
   - A borrower never gets more than the spell's own permission, except under `whitelist_all` (*published*). `block`
     is nothing that somebody can ask for, so a pull that asks for it is refused (*proposed*). *Not kept today:*
     #422.
-  - A pull, a removal and a sever drop no other object than those (*proposed*). *Not kept today:* a sever also drops
-    an object whose class takes something through another link (#405).
+  - A pull, a removal and a sever drop no other object than those (*proposed*). *Not kept today:* a sever, and the
+    end of a lender, also drop an object whose class takes something through another link (#405).
   - When a conduit ends, letting go of its links takes nothing out of its store before it has been disposed (D11).
     *Not kept today:* #403.
   - A transfer goes under the spell's own lock, and the objects can be found at both owners until the spell belongs
@@ -135,10 +139,8 @@ Only what #403, #405, #410 and #422 rest on is worked out here. The rest of this
 - **Made with:** Plain.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D11, D33 and D48. The runs stand on #399, in melder_0's comment of 2026-12-24.
-- **Still open,** asked of the owner on #403: the lender ends before the borrower. Today, that takes the borrower's
-  objects out of its store, also those that take something from another lender, and nobody ever disposes them (run
-  by melder_0, #403). Is that a contract change (D48)? Or do they stay with the borrower, and end with it (D11)?
-  *Proposed:* the second. No meld gets such an object any more, and it's kept for its end.
+- **Still open:** Nothing for what stands here. Whether an object is disposed when the lender ends before the
+  borrower was asked on #403, and the owner had answered it on 2026-10-14 already: it isn't (D48).
 
 **The five link policies** (*published*, in the API reference and the lesson "Ward policies"):
 
@@ -162,33 +164,72 @@ Only what #403, #405, #410 and #422 rest on is worked out here. The rest of this
 
 ### Component: Creations
 
-Only what #403 rests on is worked out here. The rest of this entry comes with its next piece.
-
-- **Signed off:** Not yet. This is a draft.
-- **Job:** Keeps the live objects of a scope, one store for each lifetime, and ends them. It doesn't decide whether
-  an object gets built.
+- **Signed off:** Not yet. This is a draft. Its canvas is `../canvases/creations.md`, and the numbers below that
+  begin with "canvas" are from there.
+- **Job:** Keeps the live objects of a scope, and ends them with it. A scope is a conduit, a spell space or a
+  cluster. The pools of the managed spells stand beside the objects of a root. It doesn't decide whether an object
+  gets built, or in which scope it belongs.
 - **Promises:**
-  - When a scope ends, every object in its stores gets its disposal methods, once, in their declared order, and the
-    newest object comes first (*published*, D11). What its class takes, and from whom, makes no difference. That
-    goes for an idle object in a managed pool, too. *Not kept today:* #403.
-  - When a disposal method fails, the others still run, and all the failures are raised together (*published*).
+  - When a scope ends, every object in its store gets its disposal methods, each once and in their order
+    (*published*, D11). What its class takes, and from whom, makes no difference. The idle objects of a pool count,
+    too. *Not kept today:* #403.
+  - The newest object ends first, so nothing is closed before the objects that were built on it (*published*, the
+    owner's decision of 2026-08-01). *Not kept today* in two cases (canvas 3).
+  - When a disposal method fails, the others still run, and all the failures are raised together once the scope has
+    ended (*published*, the owner's decision of 2026-09-27).
   - Disposal methods are only looked for on a class. What a function returns has none, and neither has an object
     that exists already (*published*). The program ends those itself.
-  - Cleaning up a spell, or a notch, disposes no object (D11).
+  - An object stays with the scope that built it. Cleaning up its spell, binding the class again, and a notch end no
+    object. A `many` object that was made for another one ends with its own scope, and not with that other one
+    (D11).
+  - A class that is bound again another way gets new objects. The old ones end with the disposal methods that they
+    were bound with (the owner's decision of 2026-10-25).
+  - A purge ends the objects of one spell at once, and the spell stays bound (*published*). Only the scope that owns
+    them may do it: a conduit or a spell space for its own objects, the owner of the spell for a `unique`, the root
+    of a lineage for the lineage, and the leader for a cluster (the owner's decision of 2026-09-20).
+  - A scope that is used again starts empty (*proposed*). *Not kept today* when something is still being built in it
+    at its end (canvas 4).
+  - A pooled object is lent, and it's the holder who gives it back (D43). Its reset methods run at each return, and
+    its disposal methods only when the pool lets go of it (*published*). `elastic` never refuses, `limited_quantity`
+    does at its limit, and `queue` waits, but never longer than the time that was set (*published*).
 - **What people see:** Nothing, when all goes well. Otherwise one ExceptionGroup with every failure, once the scope
-  has ended.
+  has ended. A purge says how many objects it has ended. When an object is finished after its store has ended for
+  good, it's closed, and its meld raises. A pool that has nothing to lend raises `ManagedSpellExhaustedError`, and
+  says what to do. A spell of a cluster can't be melded while the cluster has no leader, and the error says so. A
+  `many` object without disposal methods isn't kept anywhere, so neither a purge nor a look at what is alive finds
+  it (*published*).
 - **Always holds:**
+  - A `unique` of any kind has one object in its store at most, however many threads ask at the same moment.
   - Four things take an object out of a store: the end of its scope, a purge, a transfer (D16), and a contract
     change while the conduit goes on (D48). Nothing else does.
-  - When the scope itself ends, no object leaves the store before its disposal methods have run.
-- **Used by, and uses:** Meld puts objects in. Conduit ends the stores of its scope. ConduitWard takes objects out,
-  as its entry says. Uses Binding Pipeline, for the lifetime of a spell and its disposal methods.
+  - When the scope itself ends, no object leaves the store before its disposal methods have run. *Not kept today:*
+    #403.
+  - A transfer and a contract change treat every object alike, whatever its type is (*proposed*). *Not kept today*
+    for a `dict` (canvas 1).
+  - Building one object, or closing it, holds up no other one (D17).
+  - With `limited_quantity` and `queue`, no more objects are alive than the limit allows. An object that was built
+    with an `override` doesn't count (the owner's decision of 2026-10-16), and when somebody lowers the limit, those
+    that are alive stay.
+- **Used by, and uses:** Meld and what SpellCompiler generates find objects here, and put new ones in. They read the
+  store directly, because that is the fastest way (D18). Conduit has a store for itself and one for each of its
+  spell spaces, AethericFrame has one for each cluster, and they end them. Aether makes and ends the one way back
+  into the pools. ConduitWard takes objects out, as its entry says. Uses Binding Pipeline, for the lifetime of a
+  spell, its disposal methods and the settings of a pool, and Conduit, to know the root that somebody means.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #403 and #404.
+- **State:** Built. Known differences: #403 and #404, and canvas 1 to 4, which have no ticket yet.
 - **Made with:** Plain.
-- **Details:** None.
-- **Why:** `decisions/INDEX.md`, D11, D16, D43 and D48. README, "Teardown Is Part of Registration".
-- **Still open:** Nobody has looked yet at the objects in a cluster's store. The plan of #403 does.
+- **Details:** The settings of a pool stand in the guide "Managed spells", which is published.
+- **Why:** `decisions/INDEX.md`, D11, D16, D17, D18, D43 and D48. The other decisions stand with their tickets in
+  the canvas.
+- **Still open,** all for the owner. Until then, it stays as it is today:
+  - Canvas 3: a dependency is purged, and then its user is melded once more. Is the order kept there, too?
+    *Proposed:* yes. Agents work exactly like that, and no error tells them. It takes a number on each object, and
+    what that costs a warm meld has to be measured first.
+  - Canvas 2: what happens when a `unique` function returns `None`? *Proposed:* the meld raises, names the function,
+    and says that there is nothing to keep.
+  - Canvas 4: may an object that is finished late land in the next use of a scope? *Proposed:* no change here, and
+    the guide says that a scope is only ended when nothing works in it any more. What a child conduit does when
+    somebody still uses it after its return is a question for Conduit (#436).
 
 ### Component: Nexus
 
