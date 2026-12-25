@@ -3,7 +3,8 @@
 
 # src_components_design.md: one entry for each part
 
-Each entry says in its first line whether the owner has signed it off. A yes to the HLD signs off no entry.
+Each entry says in its first line whether the owner has signed it off. A yes to the HLD signs off no entry. The
+names are those of the context docs, so Ownership Transfer, which is a part of ConduitWard, stands at the end.
 
 A line with a D-number is one of the owner's decisions (`decisions/INDEX.md`). *Proposed* is the architect's.
 *Recovered* means that the code does it today, and nobody has said yet that it was meant.
@@ -93,54 +94,67 @@ Only what #409, #410 and #411 rest on is worked out here. The rest of this entry
 
 ### Component: ConduitWard
 
-Only what #405, #410 and #422 rest on is worked out here, and the end of a link. The rest of this entry comes with
-its next piece.
-
-- **Signed off:** Not yet. This is a draft.
-- **Job:** Says which conduit may borrow which spell, and carries the links and the contracts. It ends no object.
+- **Signed off:** Not yet. This is a draft. Its canvas is `../canvases/conduit_ward.md`, and the numbers below that
+  begin with "canvas" are from there.
+- **Job:** Says which conduit borrows which spell from which other one, and carries the links and the contracts. It
+  also knows the parent and the children of its conduit. It builds no object, and it closes none itself. How a spell
+  gets another owner stands in an entry of its own, "Ownership Transfer", at the end of this document.
 - **Promises:**
   - Sharing is a pull: the borrower asks, and names the owner (*published*).
-  - A borrower follows the lender's index (D33).
-  - After a failed link, pull, removal or sever, nothing has changed (*recovered*).
-  - A policy says what a conduit takes part in. The table below has all five.
-  - A transfer takes the stored objects along, so a `unique` stays one object (*published*, D16). *Not kept today*
-    when somebody melds it at the new owner meanwhile: #410.
+  - Two root conduits of the same dynamic world can link (*published*). Linking the same two once more changes
+    nothing (*recovered*).
+  - There are two ways to borrow, one version or a whole index. The second table below says how they differ (D33).
+  - A policy says what a conduit takes part in. The first table below has all five.
+  - With `create`, a borrower can build with the spell. With `read`, it can only use an object that is there already
+    (*published*). *Not kept today:* `read` does the same as `create` (canvas 1).
+  - After a failed link, pull, removal or sever, nothing has changed (*recovered*). *Not kept today* for a pull with
+    dependencies, and for an index link (canvas 5 and 8).
+  - Whoever asks about a version gets the answer for that version, also when it's parked (*proposed*). *Not kept
+    today* (canvas 10).
 - **What people see:** After a pull, a removal or a sever, the next meld of a class that takes what has changed
-  builds a new object. It is refused when nothing provides it any more. A child conduit that has stored such an
-  object goes on handing it out, also when what it was built on has been closed (D48). A link or a pull that a
-  policy forbids is refused, and the error names the conduit and its policy.
+  builds a new object. It is refused when nothing provides it any more, and also while the version that was pulled
+  is parked at its lender. A child conduit that has stored such an object goes on handing it out, also when what it
+  was built on has been closed (D48). A link or a pull that a policy forbids is refused, and the error names the
+  conduit and its policy.
 - **Always holds:**
+  - A link is there for both sides, or for neither (*recovered*).
+  - Every borrower hears of a change at its lender, whoever links, unlinks or ends at that moment (*proposed*). *Not
+    kept today* when a root ends (canvas 4).
+  - A version that is cleaned up leaves every contract first (D15).
   - A pull, a removal and a sever drop the stored objects whose class takes what has changed. The end of a lender
     counts like a sever. They are taken out of the borrower's store, and aren't disposed. Whoever works in the world
     cleans them up (D48). Only the store of the borrower itself is touched. Its child conduits keep theirs (D48),
-    and so do its spell spaces and its cluster (*recovered*).
+    and so do its spell spaces and its cluster (*recovered*). An index link does the same when it begins and when it
+    ends (*proposed*). *Not kept today* (canvas 8).
+  - They drop no other object than those (*proposed*). *Not kept today:* a sever, and the end of a lender, also drop
+    an object whose class takes something through another link (#405). Taking back a parked version does the same
+    (canvas 10).
   - A borrower never gets more than the spell's own permission, except under `whitelist_all` (*published*). `block`
     is nothing that somebody can ask for, so a pull that asks for it is refused (*proposed*). *Not kept today:*
-    #422.
-  - A pull, a removal and a sever drop no other object than those (*proposed*). *Not kept today:* a sever, and the
-    end of a lender, also drop an object whose class takes something through another link (#405).
+    #422. An index link lends no version whose own permission is too small (*proposed*). While such a version is
+    active, the borrower has nothing in its place, and the error says why. *Not kept today* (canvas 2).
   - When a conduit ends, letting go of its links takes nothing out of its store before it has been disposed (D11).
     *Not kept today:* #403.
-  - A transfer goes under the spell's own lock, and the objects can be found at both owners until the spell belongs
-    to the new one. Whoever builds a `unique` looks up its owner once more when it has that lock (*proposed*, #410).
-    The second half is in the meld path (D18), so it's the owner's.
-  - A transfer takes the spell's lock before those of the conduits. Otherwise it and a constructor that creates a
-    child conduit can wait for each other forever (*proposed*, #410).
-  - A transfer marks every spell that it affects, at both owners, and the next meld of each reads the mark
-    (*proposed*, D20, D35). *Not kept today:* nobody is marked at the new owner. A class that waits there for the
-    spell goes on waiting, until somebody checks the whole Book (#210, set aside by the owner on 2026-11-08). The
-    mark that a transfer leaves on a conduit is left over from June 2026. On 2026-06-30, the owner had the mark put
-    on the spell instead, for a notch and a cleanup. The transfer kept the old one, and nothing reads it
-    (*proposed:* it goes, once this entry is agreed).
-- **Used by, and uses:** Used by Conduit. Uses Spellbook, DevOps Control Plane and AethericFrame. It may take an
-  object out of Creations only for the first line above.
+  - A child conduit stands in its parent's list for as long as it's in use (*recovered*, #354). When a parent ends,
+    all its children end, and all their failures are raised together (*published*). *Not kept today* by the call
+    that ends only the children: their failures stand in the log (canvas 11).
+- **Used by, and uses:** Used by Conduit, for every public call about links, contracts and children, and by
+  Spellbook, Aether, Crystallizer and Nexus. Uses Spellbook, DevOps Control Plane, AethericFrame and Crystallizer.
+  It writes the borrowed spells into the Spellbooks of both sides ("Where the borders leak" in `hld.md`). It may
+  take an object out of Creations only for the lines above that say so.
 - **How we'll know:** `tests_components_design.md`
-- **State:** Built. Known differences: #403, #404, #405, #410, #422 and #426.
+- **State:** Built. Known differences: #403, #404, #405, #422 and #426. Without a ticket yet: canvas 1, 2, 4, 5, 8,
+  10 and 11.
 - **Made with:** Plain.
 - **Details:** None.
-- **Why:** `decisions/INDEX.md`, D11, D33 and D48. The runs stand on #399, in melder_0's comment of 2026-12-24.
-- **Still open:** Nothing for what stands here. Whether an object is disposed when the lender ends before the
-  borrower was asked on #403, and the owner had answered it on 2026-10-14 already: it isn't (D48).
+- **Why:** `decisions/INDEX.md`, D11, D15, D33 and D48. The runs stand on #399, in melder_0's comment of 2026-12-24.
+- **Still open,** all for the owner. Until then, it stays as it is today:
+  - Canvas 1: what does `read` stop? *Proposed:* the borrower gets an object that is there, and is refused before a
+    new one would be built. A warm meld may not get slower for it (D18), so it's settled where a spell is checked.
+  - Canvas 6: does a link end with the last spell that is lent over it? *Proposed:* no. A link was made on purpose.
+    It ends when somebody ends it, or one of the two conduits.
+  - Canvas 7: somebody takes back a spell by hand that a cluster or another spell still needs. *Proposed:* it goes,
+    as today, and the call says who else had asked for it.
 
 **The five link policies** (*published*, in the API reference and the lesson "Ward policies"):
 
@@ -161,6 +175,19 @@ its next piece.
 - *Proposed*, where the texts are silent: a link with a `block_all` conduit is refused from both sides, because a
   link is one contract between the two. It joins no cluster. And a blocked spell counts as `create` under
   `whitelist_all`, because that is the widest mode.
+- While there are contracts, `block_all` can't be set, because it would contradict what is lent (*published*).
+  `whitelist_all` can't be set either (*recovered*). *Proposed:* it can, because it only opens more.
+
+**The two ways to borrow** (D33; the rest is *recovered*):
+
+| | A pull | An index link |
+| --- | --- | --- |
+| What is lent | One version | All versions of the index, also those that come later |
+| The lender notches away | The borrower keeps its version. While it's parked, the borrower can't meld it | The borrower has the new version in the same step |
+| The lender notches back | The borrower can meld it again | As with every notch |
+| The permission | One for each version | One for the whole index |
+| What the spell depends on | Comes along when the caller asks for it, from whoever owns it | Doesn't come along |
+| Taking it back | Each version alone, or together with the spell that needed it | Only the whole index |
 
 ### Component: Creations
 
@@ -282,3 +309,56 @@ about rooms, question 6 on #398.
   `decisions/INDEX.md`, D27, D31, D44, D45 and D50 to D52. The runs stand on #417, #419, #423 and #425.
 - **Still open:** how the policies of a codegen room hold for the code that runs in it (#338). The owner designs
   that with the architect (D31).
+
+## C2 Subcomponents Catalog
+
+### Subcomponent: Ownership Transfer
+
+- **Signed off:** Not yet. This is a draft. It's a part of ConduitWard, and stands on the same canvas.
+- **Job:** Hands a spell over to another root conduit of the same world, which owns it from then on. It doesn't
+  repair what the spell needs in its new place.
+- **Promises:**
+  - The spell moves with all its versions, and keeps its id (*published*). Nobody else can take that id in between
+    (*recovered*, #361).
+  - The stored objects move along, so a `unique` stays one object (*published*, D16). *Not kept today* when somebody
+    melds it at the new owner meanwhile: #410. An object of a lineage stays with its lineage (*published*).
+  - When the caller leaves the objects behind, Melder doesn't know them any more, and the new owner builds its own
+    (*published*, D16).
+  - What the spell depends on stays with the old owner, unless the caller takes it along (*published*, D16). So the
+    new owner can start out broken, and it repairs that itself.
+  - After a failed transfer, everything is as it was. What couldn't be taken back stands in the error and in an
+    incident (D16). *Not kept today* for what the borrowers had (canvas 20).
+  - The call says what it has done: who has lost the spell, and what couldn't be moved (*proposed*). *Not kept
+    today:* it gives back its plan (canvas 18 and 19).
+- **What people see:** While it runs, a meld of the spell is refused, and the error says that it's being transferred
+  (*proposed*). *Not kept today:* the error says that the check of the spell has failed, and names no reason.
+  Afterward, the old owner can't meld it any more (*published*). A transfer disposes nothing (*published*). One into
+  another world is refused before anything has moved, and the error says what to do instead (the owner, 2026-11-07).
+- **Always holds:**
+  - A transfer goes under the spell's own lock, and the objects can be found at both owners until the spell belongs
+    to the new one. Whoever builds a `unique` looks up its owner once more when it has that lock (*proposed*, #410).
+    The second half is in the meld path (D18), so it's the owner's.
+  - A transfer takes the spell's lock before those of the conduits. Otherwise it and a constructor that creates a
+    child conduit can wait for each other forever (*proposed*, #410).
+  - A transfer marks every spell that it affects, at both owners, and the next meld of each reads the mark
+    (*proposed*, D20, D35). *Not kept today:* nobody is marked at the new owner. A class that waits there for the
+    spell goes on waiting, until somebody checks the whole Book (#210, set aside by the owner on 2026-11-08). The
+    address of the spell gets lost in the records, too, so what changes below it later doesn't mark the classes that
+    borrow it (canvas 17). The mark that a transfer leaves on a conduit is left over from June 2026. On 2026-06-30,
+    the owner had the mark put on the spell instead, for a notch and a cleanup. The transfer kept the old one, and
+    nothing reads it (*proposed:* it goes, once this entry is agreed).
+- **Used by, and uses:** Used by ConduitWard. Uses Aether, AethericFrame, Spellbook, Binding Pipeline,
+  SpellCompiler, Creations, DevOps Control Plane and Crystallizer. It writes into both Spellbooks and onto the spell
+  ("Where the borders leak" in `hld.md`).
+- **How we'll know:** `tests_components_design.md`, under ConduitWard, cases 4 to 6 and 23 to 28.
+- **State:** Built. Known differences: #210 and #410. Without a ticket yet: canvas 16 to 22.
+- **Made with:** Plain.
+- **Details:** None.
+- **Why:** `decisions/INDEX.md`, D16, D18, D20 and D35. The runs stand on #410, and in the task
+  `recheck_contract_consumers_when_provider_changes`.
+- **Still open,** for the owner. Until then, it stays as it is today:
+  - Canvas 16: what do the borrowers get after a transfer? It was asked on 2026-10-16. *Proposed:* by default, every
+    borrower loses the spell, whichever way it borrows, because a transfer is no working setup (D16). With
+    `force_unshare=False`, each one borrows from the new owner afterward, in the same way and with the same
+    permission, and a cluster that both owners are in shares it from the new one. Whoever can't follow, because a
+    policy forbids it, loses it. In both cases, the call names who has lost it.

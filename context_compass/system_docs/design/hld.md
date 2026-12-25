@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 8, of 2026-12-24.
+**Signed off:** Not yet. This is a draft. It's draft 9, of 2026-12-25.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -70,7 +70,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 8. Not signed off |
+| Status | Draft 9. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -300,7 +300,9 @@ half-built world that agents repair. That work was closed unfinished on 2026-10-
 world (melder_0's answer on #398):
 
 - *Nothing has changed* after a failed link or its end, a pull or its removal, a transfer, an upgrade, or a load.
-  When a transfer can't take something back, it says what.
+  When a transfer can't take something back, it says what. By reading, there are two exceptions: a failed pull with
+  dependencies can end empty links, and after a failed transfer, a borrower has the spell with another permission
+  (canvas of ConduitWard, 5 and 20).
 - *The change stands, by decision,* after a bind or a notch whose check failed (D13, D14).
 - *A part of it stays, and nobody has decided that.* A spell stays bound when the caller's own hook fails after the
   bind. In a window of several binds, the ones before the failure stay. The same goes for a pull of several spells
@@ -388,11 +390,16 @@ record. That there is one active profile was decided on 2026-07-05 (D40). Since 
     the README says that a static room can change nothing. It creates and links nothing, but it can use live
     objects, and that is meant (D52, #428). The docs promise that a room learns what is withheld by its name, and
     never what's inside.
-
 21. Four promises about stored objects aren't kept in rare cases (canvas of Creations, 1 to 4). A `dict` doesn't
     move along when its spell gets another owner. A `unique` function that returns `None` is called again. After a
     purge or an `override`, a dependency can be closed before the object that was built on it. And an object that is
     finished late can lie in a scope that somebody else uses by then.
+22. What a borrower gets isn't always what the texts say (canvas of ConduitWard, 1, 2 and 10). With `read`, it can
+    build like with `create`. An index link can lend a version that was bound with `block`. And after a notch at the
+    lender, the calls that look at contracts answer wrongly about a version that was pulled before.
+23. The README and the API reference say that a transfer can lead borrowers and clusters over to the new owner. It
+    never does. Whoever borrows by an index link stays with the old owner, who doesn't own the spell any more, and
+    what the call gives back doesn't say so (canvas of ConduitWard, 16 and 18).
 
 ## 6. Delivery and operation
 
@@ -435,8 +442,8 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 1. The owner answers the open questions, one at a time, and says which of the recovered lines were meant.
 2. Every object of the runtime gets a canvas first: a short sheet about it as it is today, and why (#430). Its
    design document comes after that, and is agreed with the owner. Only then does the object change. That is the
-   owner's rule of 2026-12-24. What stands in the design docs so far is a draft for these talks. The canvas of
-   Creations is there, and its entry is written out.
+   owner's rule of 2026-12-24. What stands in the design docs so far is a draft for these talks. The canvases of
+   Creations and ConduitWard are there, and their entries are written out.
 
 **Revision history:**
 
@@ -454,3 +461,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   annotations, D53.
 - 2026-12-24, draft 8, melder_architect: Creations, after its canvas (#438). The architect reads the code now.
   Corrected: what the owner had decided on 2026-10-14 about the end of a lender (D48).
+- 2026-12-25, draft 9, melder_architect: ConduitWard and Ownership Transfer, after their canvas (#437). New in "What
+  doesn't match yet": 22 and 23.
