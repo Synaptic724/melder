@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 11, of 2026-12-25.
+**Signed off:** Not yet. This is a draft. It's draft 12, of 2026-12-26.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -72,7 +72,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 11. Not signed off |
+| Status | Draft 12. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -142,8 +142,9 @@ In the order in which one wins over the next. The order is *proposed*.
    #386 and #387, and joining a cluster ("After an error", section 5).
 5. **The simple way stays simple.** A first program needs three calls, and never meets the layers above
    (*published*).
-6. **A big part can be replaced behind its border.** The roadmap moves the inside of Melder to Mojo, one part after
-   the other, while its interface stays. *Not kept today* in ten places ("Where the borders leak", section 3).
+6. **A big part can be replaced behind its border.** The inside of Melder is to move to another language, one part
+   after the other, while its interface stays. Which language isn't decided: the roadmap says Mojo, and it may be
+   Rust (the owner, 2026-12-26). *Not kept today* in ten places ("Where the borders leak", section 3).
 7. **Little to install.** Melder needs Python 3.14 or newer, and nothing else (D49). *Not kept today:* it still
    requires pip.
 
@@ -244,8 +245,9 @@ data. The first search had found four of them.
 9. Aether writes the configuration of a world.
 10. Nexus writes into a Spellbook.
 
-And every part except the Aetheric Mediator is in one circle of uses. This matters for the roadmap. Its first Mojo
-step, in 1.2, takes the compiler and the resolution out, and places 3, 4, 5 and 8 lie on that border.
+And every part except the Aetheric Mediator is in one circle of uses. This matters for the roadmap. Its first
+step to another language, in 1.2, takes the compiler and the resolution out, and places 3, 4, 5 and 8 lie on that
+border.
 
 ## 4. Alternatives and decisions
 
@@ -443,16 +445,18 @@ Melder is a library, so nobody runs it but the people who install it.
   contracts by 0.4, protect them from 0.5 on, and announce a removal at least one minor series ahead.
 - **Releases.** The owner decides each one. They are small, and every file is signed (*published*).
 - **Who helps** when something breaks that somebody built on Melder: *open*.
+- **How it's delivered.** As one package with one release, and the three services are in it (D58).
 - **Where it goes.** The roadmap is a draft: a stable interface by 0.5, the full runtime and a second license by
-  1.0, then Mojo inside. Compiler and resolution move in 1.2, the backend in 1.4, Nexus in 1.6 and Crystallizer in
-  1.8, and 2.0 completes it. MutationResearch has no place in that list yet. Async comes later, too, as a kind of
-  conduit of its own (D46).
+  1.0, then another language inside. Compiler and resolution move in 1.2, the backend in 1.4, Nexus in 1.6 and
+  Crystallizer in 1.8, and 2.0 completes it. The roadmap names Mojo. The owner hasn't decided between Mojo and
+  Rust (2026-12-26), so the design counts on one thing only: a part can be replaced behind its border.
+  MutationResearch has no place in that list yet. Async comes later, too, as a kind of conduit of its own (D46).
 
 **What could go wrong.**
 
-- **The first Mojo step crosses borders that leak.** The sign: a change in SpellCompiler or Meld needs one in
-  another part, too. The answer: each design entry names the border of its part, and the leaks are closed before
-  1.2.
+- **The first step to another language crosses borders that leak.** The sign: a change in SpellCompiler or Meld
+  needs one in another part, too. The answer: each design entry names the border of its part, and the leaks are
+  closed before 1.2.
 - **A rule that suits an agent surprises a developer.** The sign: people take a dynamic world for its links, and get
   repair rules that they didn't ask for. The answer: it's meant that way (D32), so the docs say it before somebody
   chooses.
@@ -496,3 +500,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   whatever was bound (D54, #460).
 - 2026-12-25, draft 11, melder_architect: the owner decided that cleanup is a feature, and that every design shows
   it as required (D57, #467). The code follows the project's Python rules.
+- 2026-12-26, draft 12, melder_architect: the owner decided that Melder stays one package with one release (D58).
+  The language that the inside moves to is open: Mojo or Rust.

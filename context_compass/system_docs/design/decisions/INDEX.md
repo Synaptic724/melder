@@ -48,6 +48,14 @@ never uses pip, and on Windows that requirement stops the README's own install c
 The price: installing Melder no longer brings anybody's pip up to date. *Not built yet:* the requirement is still
 there. Taking it out needs the owner's approval of that change.
 
+### D58. Melder is one package with one release
+
+2026-12-26, #398. For the package as a whole.
+
+The core and the three services, Crystallizer, MutationResearch and Nexus, are installed together and released
+together. Turned down: a service that is installed or released on its own. That would need a contract between the
+service and the core that holds across versions, and a test of every pair of versions.
+
 ## Worlds
 
 ### D3. The first conjure settles the mode of a world

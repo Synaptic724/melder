@@ -83,7 +83,7 @@ yet. *Proposed:* what isn't listed here needs a change of this list first.
 - Ten places write another part's data ("Where the borders leak" in `hld.md`, section 3).
 - Every part except the Aetheric Mediator is in one circle: its uses lead back to it. So this list is a record, and
   no order yet. *Open:* which of these uses should go. That belongs to the talk about the core and the services
-  (question 5 on #398), and to the roadmap's steps to Mojo.
+  (question 5 on #398), and to the roadmap's steps to another language.
 
 ## What holds everywhere
 
@@ -123,6 +123,8 @@ Each with how somebody would see it broken.
   docstrings and comments, type hints, what is never used, errors and logging, and tests. They stand in the rules of
   the Python developer's role, and on a page of the project's rules that every role reads. A design leaves room for
   them.
-- **One package,** in Python 3.14 or newer, inside the program that uses it (`hld.md`, section 6).
-- **What comes later:** the inside of Melder moves to Mojo, one part after the other (roadmap, a draft). Async comes
-  as a kind of conduit of its own (D46). Neither is built yet, and nothing may stand in their way.
+- **One package** with one release, and the three services in it (D58). It runs in Python 3.14 or newer, inside the
+  program that uses it (`hld.md`, section 6).
+- **What comes later:** the inside of Melder moves to another language, one part after the other. The roadmap, a
+  draft, names Mojo, and the owner hasn't decided between Mojo and Rust (2026-12-26). Async comes as a kind of
+  conduit of its own (D46). Neither is built yet, and nothing may stand in their way.
