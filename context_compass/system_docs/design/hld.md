@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 12, of 2026-12-26.
+**Signed off:** Not yet. This is a draft. It's draft 13, of 2026-12-26.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -67,12 +67,12 @@ pip along. The license is Apache 2.0.
    #344, #345). What a room is for is decided (D51).
 3. How the core and the three services on top work together, and what one agent may change for all the others in a
    process (#315, #317, #319, #321).
-4. How long something written for today's version keeps working. The roadmap proposes a promise from 0.5 on.
+4. What the promise about public names will say. It gets made once the interface is stable, after 0.4 (D60).
 
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 12. Not signed off |
+| Status | Draft 13. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -272,6 +272,30 @@ are the ones that shape the whole. What would open one of them again is *propose
 - **One check for everything, or one for each spell?** Both, kept apart (D36). How far the small one reaches from a
   change is open (#392).
 
+### Architecture and methods
+
+The owner chose these three for the whole system on 2026-12-26 (D59, #398). The entry of each part repeats them on
+its line "Made with", and an exception stands at its part.
+
+| Question | Chosen, with its category | What it gives and costs here | Goes together with | What would change it |
+| --- | --- | --- | --- | --- |
+| What may others count on? | `contracts/a_package_for_others` | People install Melder, call it and hook their own code into it, and MelderOps builds on it. It gives one list of what is public, and a promise of how long that holds. The price: once the promise is made, every public name holds for years, and nothing is renamed in place. That begins when the interface is stable, after 0.4 (D60) | `principles/information_hiding` | Everybody who uses Melder is in this repository |
+| What does a part hide? | `principles/information_hiding` | The inside of each part is to move to another language (driver 6). Each part says what it hides and what it promises, and the others use only that. The price: an interface for each part, to write down and to keep. The ten places in "Where the borders leak" become known differences, each with a ticket | `deployment/modular_monolith` | No part is to be replaced any more |
+| What ships on its own? | `deployment/modular_monolith` | Nothing: one package with one release (D58). Each fact belongs to one part, and only that part changes it. A check in the build notices a new use that goes past a part's public way in. The price: the check is one more thing to keep, and adding it is a code change that the owner approves | The two above | A service ships on its own after all |
+
+- **What of `modular_monolith` counts here.** One release, parts cut by their work, one part for each fact, and the
+  public way in for everybody else. Its rules about transactions and database roles don't apply, because Melder has
+  no database. *Open:* its rule against circles of uses. Today every part but one is in one circle, and which uses
+  should go belongs to the talk about the core and the services (#321).
+- **Two cases were walked through each set.** The ordinary one: disposal methods that a bind names are called (D54,
+  #460). The names arrive in the Binding Pipeline, and Creations ends the objects. The one that went wrong: a check
+  of a whole Book that held every spell, and was taken back (D17, #392). There, SpellCompiler writes a plan that
+  belongs to Meld. With these three, each case has one part that decides, and the other part asks it.
+- **Turned down:** a core with plug-ins (`extension/microkernel`), because no service ships on its own (D58). And
+  staying plain, because then nobody notices a new write into another part's data.
+- *Proposed,* for single parts and not chosen yet: `contracts/component_based` for the parts that move first, and
+  the skills on threads where several threads meet in one part.
+
 ## 5. Runtime behavior and information
 
 **The ordinary way.** An application binds its classes, and conjures once. Melder checks the whole graph and hands
@@ -440,9 +464,10 @@ Melder is a library, so nobody runs it but the people who install it.
   README's own `pip install melder` stops when the pip there is older (melder_0's answer on #398).
 - **What is public.** The API reference in `docs/reference/`. *Open:* whether the reference, the exports, the
   underscores and the types agree on it.
-- **How long it holds.** Today nothing is promised. A break is announced in the release note under "Breaking
-  change", with the way to upgrade, and a renamed call got no alias so far. The roadmap *proposes*: review the
-  contracts by 0.4, protect them from 0.5 on, and announce a removal at least one minor series ahead.
+- **How long it holds.** Nothing is promised until the interface is stable, which comes after 0.4. That is when
+  the promise about what is public gets made (D60). Until then, a break is announced in the release note under
+  "Breaking change", with the way to upgrade, and a renamed call got no alias so far. The roadmap *proposes* for
+  afterward: protect the contracts from 0.5 on, and announce a removal at least one minor series ahead.
 - **Releases.** The owner decides each one. They are small, and every file is signed (*published*).
 - **Who helps** when something breaks that somebody built on Melder: *open*.
 - **How it's delivered.** As one package with one release, and the three services are in it (D58).
@@ -502,3 +527,6 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   it as required (D57, #467). The code follows the project's Python rules.
 - 2026-12-26, draft 12, melder_architect: the owner decided that Melder stays one package with one release (D58).
   The language that the inside moves to is open: Mojo or Rust.
+- 2026-12-26, draft 13, melder_architect: the owner chose the architecture and the methods of the whole system
+  (D59): a package for others, information hiding, and a modular monolith. The promise about public names comes
+  once the interface is stable, after 0.4 (D60).

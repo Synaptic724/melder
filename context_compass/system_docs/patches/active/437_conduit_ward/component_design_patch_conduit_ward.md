@@ -70,7 +70,8 @@
   found more on 2026-12-25 (#437): a lookup of borrowed spells that doesn't take the ward's lock, and a pull with
   dependencies that follows only what a class takes by its type. That the ward ends its links first and its children
   afterward is the cause of #403. Without a ticket yet: canvas 1, 2, 4, 8, 10 and 11.
-- **Made with:** Plain.
+- **Made with:** `contracts/a_package_for_others`, `principles/information_hiding` and
+  `deployment/modular_monolith`, as the whole system (D59). Nothing else is fixed for this part.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D11, D15, D33 and D48. The runs stand on #399, in melder_0's comment of 2026-12-24.
 - **Still open:** 3 questions, at the end of `src_architecture_design.md`, under "Open questions: ConduitWard".

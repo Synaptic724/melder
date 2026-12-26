@@ -53,7 +53,8 @@
 - **How we'll know:** `component_design_patch_conduit_ward.md`, cases 4 to 6 and 23 to 28.
 - **State:** Built. Known differences: #210, #410, #458, #468, #475 and #478. Without a ticket yet: canvas 16 to 20
   and 22.
-- **Made with:** Plain.
+- **Made with:** `contracts/a_package_for_others`, `principles/information_hiding` and
+  `deployment/modular_monolith`, as the whole system (D59). Nothing else is fixed for this part.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D16, D18, D20 and D35. The runs stand on #410, and in the task
   `recheck_contract_consumers_when_provider_changes`.

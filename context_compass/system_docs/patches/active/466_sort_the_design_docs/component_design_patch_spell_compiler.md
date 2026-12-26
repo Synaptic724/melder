@@ -47,7 +47,8 @@
     nothing raises.
   - #392: the check of a whole Book replaces every plan, also beside melds, and can freeze a spell.
   - It writes the finished plan into the creation context, which belongs to Meld.
-- **Made with:** Plain. No pattern is fixed.
+- **Made with:** `contracts/a_package_for_others`, `principles/information_hiding` and
+  `deployment/modular_monolith`, as the whole system (D59). Nothing else is fixed for this part.
 - **Details:** `constructor_parameters.md`
 - **Why:** `decisions/INDEX.md`, D5, D8, D9, D13, D17, D18, D36, D47 and D53. The facts stand on #398, in melder_0's
   answer A.

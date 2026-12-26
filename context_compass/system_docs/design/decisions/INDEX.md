@@ -56,6 +56,25 @@ The core and the three services, Crystallizer, MutationResearch and Nexus, are i
 together. Turned down: a service that is installed or released on its own. That would need a contract between the
 service and the core that holds across versions, and a test of every pair of versions.
 
+### D59. A package for others, with parts that hide their inside, in one release
+
+2026-12-26, #398. For all parts.
+
+These three hold for the whole system. Melder is designed as a package that others install, call and extend
+(`contracts/a_package_for_others`). Each part hides how it works, and promises what the others may use
+(`principles/information_hiding`). And all parts ship together, while each fact belongs to one part, which alone
+changes it (`deployment/modular_monolith`). The reasons, and what would change each, stand in `hld.md`, section 4.
+Turned down: a core with plug-ins, because no service ships on its own (D58). And staying plain, because then
+nobody notices a new write into another part's data. *Not kept today:* ten places write another part's data, and
+nothing in the build checks it (`hld.md`, "Where the borders leak").
+
+### D60. The promise about public names comes once the interface is stable, after 0.4
+
+2026-12-26, #398. For the package as a whole.
+
+Until then, nothing public is promised to stay, and a break is announced in the release note. What the promise
+will say, such as how long an old form stays, is settled then. The roadmap proposes one minor series of notice.
+
 ## Worlds
 
 ### D3. The first conjure settles the mode of a world

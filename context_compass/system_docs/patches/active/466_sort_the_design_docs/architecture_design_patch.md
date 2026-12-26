@@ -118,7 +118,9 @@ Each with how somebody would see it broken.
 
 ## Methods and structure
 
-- **Plain,** everywhere. No method was chosen for the whole system.
+- **For the whole system** (the owner, 2026-12-26, D59): `contracts/a_package_for_others`,
+  `principles/information_hiding` and `deployment/modular_monolith`. The reasons, and what would change each,
+  stand in `hld.md`, section 4, "Architecture and methods". Everything else is plain.
 - **The code follows the project's Python rules** (the owner, 2026-12-25, #467): cleanup, constructor and ownership,
   docstrings and comments, type hints, what is never used, errors and logging, and tests. They stand in the rules of
   the Python developer's role, and on a page of the project's rules that every role reads. A design leaves room for

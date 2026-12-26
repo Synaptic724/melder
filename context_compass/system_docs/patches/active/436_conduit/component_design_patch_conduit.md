@@ -65,7 +65,8 @@
   link or a contract that fails is only written to the log (canvas 8). The rule that "After an error", in section 5
   of `hld.md`, proposes would cover it. melder_design_eng found two more on 2026-12-25 (#436): a spell space that
   another thread holds open (#474), and a cleanup through a child that records no initiator.
-- **Made with:** Plain.
+- **Made with:** `contracts/a_package_for_others`, `principles/information_hiding` and
+  `deployment/modular_monolith`, as the whole system (D59). Nothing else is fixed for this part.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D4, D18, D21, D23 and D27. The other decisions stand with their tickets in the
   canvas.

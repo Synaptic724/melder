@@ -73,7 +73,8 @@
   conjure, and conjure hooks that run while the Book is locked. Three tests pin the lookups that raise today (canvas
   6), and change with them. What a bind tells the others, and what happens when one of them fails, is question 1 on
   #398.
-- **Made with:** Plain.
+- **Made with:** `contracts/a_package_for_others`, `principles/information_hiding` and
+  `deployment/modular_monolith`, as the whole system (D59). Nothing else is fixed for this part.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D1, D3 to D7, D13 to D15, D33, D36 and D56. The other decisions stand with their
   day in the canvas.

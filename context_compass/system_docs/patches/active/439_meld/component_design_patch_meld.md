@@ -75,7 +75,8 @@
   what melder_design_eng found on 2026-12-25 (#439): a constructor that notches waits 30 seconds for itself (#473,
   near #295), a spell space without the three doors that look, and a transfer whose errors at both owners don't name
   it. The first of them matters most, because a borrower can break a spell of its lender without wanting to.
-- **Made with:** Plain.
+- **Made with:** `contracts/a_package_for_others`, `principles/information_hiding` and
+  `deployment/modular_monolith`, as the whole system (D59). Nothing else is fixed for this part.
 - **Details:** `constructor_parameters.md` has what counts as "that class".
 - **Why:** `decisions/INDEX.md`, D1, D17 to D19, D25, D33 to D35 and D53. The other decisions stand with their day
   in the canvas.
