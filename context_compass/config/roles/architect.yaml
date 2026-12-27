@@ -11,11 +11,11 @@
 # The architecture, the structures and the principles of the whole system. The most important first.
 # The architect fills it in once the owner has said yes.
 # Such as: [deployment/modular_monolith, code/vertical_slices]. Or [plain].
-design: [principles/information_hiding, deployment/modular_monolith]
+design: [principles/information_hiding, deployment/modular_monolith, concurrency/structured_concurrency]
 
 # How the system gets designed and built. The same way.
 # Such as: [domain/domain_driven]
-methodologies: [contracts/a_package_for_others]
+methodologies: [contracts/a_package_for_others, domain/responsibility_driven]
 
 # Files that the architect itself wants at every start, up to about 60,000 characters together. It needs no yes.
 # A name from the map, or a path below context_compass/, such as system_docs/design/sdd_billing.md

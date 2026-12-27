@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 13, of 2026-12-26.
+**Signed off:** Not yet. This is a draft. It's draft 14, of 2026-12-27.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -72,7 +72,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 13. Not signed off |
+| Status | Draft 14. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -131,6 +131,8 @@ In the order in which one wins over the next. The order is *proposed*.
 1. **The structure is right, and never stuck.** Whatever public calls run, on however many threads, Melder's records
    never contradict each other, and no call waits without an end. One case breaks it (D1). *Not kept today:* a check
    of a whole Book beside a meld can freeze every later meld of that spell (#392).
+   That holds for the whole runtime, and not only for what Melder starts itself: it is safe to use from many
+   threads, and is built for free threading (D62). #391, #410 and #415 break that today as well.
 2. **A warm meld stays as fast as it is.** Nothing gets added between `meld()` and an object whose plan is ready. A
    change near that path is timed against the version before it, and a loss goes to the owner as a number, as on
    2026-11-28 (6 to 11 ns, accepted, #346). The README also says that Melder keeps up with `dependency-injector` and
@@ -274,14 +276,16 @@ are the ones that shape the whole. What would open one of them again is *propose
 
 ### Architecture and methods
 
-The owner chose these three for the whole system on 2026-12-26 (D59, #398). The entry of each part repeats them on
-its line "Made with", and an exception stands at its part.
+The owner chose the first three for the whole system on 2026-12-26 (D59, #398), and the last two on 2026-12-27
+(D61). The entry of each part repeats them on its line "Made with", and an exception stands at its part.
 
 | Question | Chosen, with its category | What it gives and costs here | Goes together with | What would change it |
 | --- | --- | --- | --- | --- |
 | What may others count on? | `contracts/a_package_for_others` | People install Melder, call it and hook their own code into it, and MelderOps builds on it. It gives one list of what is public, and a promise of how long that holds. The price: once the promise is made, every public name holds for years, and nothing is renamed in place. That begins when the interface is stable, after 0.4 (D60) | `principles/information_hiding` | Everybody who uses Melder is in this repository |
 | What does a part hide? | `principles/information_hiding` | The inside of each part is to move to another language (driver 6). Each part says what it hides and what it promises, and the others use only that. The price: an interface for each part, to write down and to keep. The ten places in "Where the borders leak" become known differences, each with a ticket | `deployment/modular_monolith` | No part is to be replaced any more |
 | What ships on its own? | `deployment/modular_monolith` | Nothing: one package with one release (D58). Each fact belongs to one part, and only that part changes it. A check in the build notices a new use that goes past a part's public way in. The price: the check is one more thing to keep, and adding it is a code change that the owner approves | The two above | A service ships on its own after all |
+| Who decides what? | `domain/responsibility_driven` | Each decision gets one owner that has the facts, and only that owner changes its own state. That is the rule that the ten places in "Where the borders leak" break. The price: the design says who coordinates and who decides, for everything that starts work, and that is more to read | `principles/information_hiding` | Most parts turn out to be plain records with few rules |
+| What runs side by side, and who waits for it? | `concurrency/structured_concurrency` | Work that Melder starts has a parent that waits for it: the phases of a conjure, and a load that runs in parallel. By the same rule, Melder waits for the calls inside a scope or a plan before it ends or replaces it, as the gates do (D18). The price: the exceptions have to be written down (below) | `deployment/modular_monolith` | Melder starts no work of its own, and nothing waits for a call to end |
 
 - **What of `modular_monolith` counts here.** One release, parts cut by their work, one part for each fact, and the
   public way in for everybody else. Its rules about transactions and database roles don't apply, because Melder has
@@ -291,10 +295,16 @@ its line "Made with", and an exception stands at its part.
   #460). The names arrive in the Binding Pipeline, and Creations ends the objects. The one that went wrong: a check
   of a whole Book that held every spell, and was taken back (D17, #392). There, SpellCompiler writes a plan that
   belongs to Meld. With these three, each case has one part that decides, and the other part asks it.
+- **Structured concurrency isn't thread safety.** It says who waits for work to end. What many threads may do with
+  the same data is D62, and each part's design says it. Two places don't wait to the end. The end of a root gives
+  the melds inside it one second, and goes on (D21). And when a phase times out, the error goes out while a unit
+  can still be running, because a thread can't be stopped (by reading, not run).
 - **Turned down:** a core with plug-ins (`extension/microkernel`), because no service ships on its own (D58). And
   staying plain, because then nobody notices a new write into another part's data.
-- *Proposed,* for single parts and not chosen yet: `contracts/component_based` for the parts that move first, and
-  the skills on threads where several threads meet in one part.
+- *Proposed,* and not chosen yet: the free-threading page of the concurrency methods, for the whole system. For
+  single parts: `describing/state_machines` for what goes through states, such as a spell,
+  `contracts/component_based` for the parts that move first, and `risk/formal_specification` where a rule hangs
+  on the order of events.
 
 ## 5. Runtime behavior and information
 
@@ -530,3 +540,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 - 2026-12-26, draft 13, melder_architect: the owner chose the architecture and the methods of the whole system
   (D59): a package for others, information hiding, and a modular monolith. The promise about public names comes
   once the interface is stable, after 0.4 (D60).
+- 2026-12-27, draft 14, melder_architect: the owner added responsibility-driven design and structured concurrency
+  (D61), and said that the whole runtime has to be safe from many threads (D62).

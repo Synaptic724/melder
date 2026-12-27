@@ -37,8 +37,9 @@
   end, and what it has lent goes back (*proposed*). *Not kept today* (canvas 15).
 - **How we'll know:** `component_design_patch_conduit.md`, cases 13 to 17.
 - **State:** Built. Known differences, without a ticket yet: canvas 13 to 17.
-- **Made with:** `contracts/a_package_for_others`, `principles/information_hiding` and
-  `deployment/modular_monolith`, as the whole system (D59). Nothing else is fixed for this part.
+- **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
+  `deployment/modular_monolith` and `concurrency/structured_concurrency`, as the whole system (D59, D61).
+  Nothing else is fixed for this part.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D33. The other decisions stand with their tickets in the canvas.
 - **Still open:** One question, at the end of `src_architecture_design.md`, under "Open questions: ConduitCluster

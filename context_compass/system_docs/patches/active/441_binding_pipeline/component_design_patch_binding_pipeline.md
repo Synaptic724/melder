@@ -88,8 +88,9 @@
   Without a ticket yet: canvas 9, the data inside an object (canvas 7), and `remove_from_spell_index` (D56). Not
   built yet: D54 (#460), the inherited members of a Protocol (#461), and a call that changes how something is bound
   (#241, parked).
-- **Made with:** `contracts/a_package_for_others`, `principles/information_hiding` and
-  `deployment/modular_monolith`, as the whole system (D59). Nothing else is fixed for this part.
+- **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
+  `deployment/modular_monolith` and `concurrency/structured_concurrency`, as the whole system (D59, D61).
+  Nothing else is fixed for this part.
 - **Details:** What each call does to a version and to its index is a table in the canvas, under "The life of a
   version and of its index".
 - **Why:** `decisions/INDEX.md`, D6, D7, D8, D10 and D54 to D56. The runs stand on #409 and #410.

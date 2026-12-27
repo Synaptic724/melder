@@ -75,6 +75,22 @@ nothing in the build checks it (`hld.md`, "Where the borders leak").
 Until then, nothing public is promised to stay, and a break is announced in the release note. What the promise
 will say, such as how long an old form stays, is settled then. The roadmap proposes one minor series of notice.
 
+### D61. Responsibility-driven design and structured concurrency, for the whole system
+
+2026-12-27, #398. For all parts.
+
+They are added to the three of D59. Each decision has one owner that has the facts (`domain/responsibility_driven`).
+And work that runs side by side has a parent that waits for it (`concurrency/structured_concurrency`). The reasons,
+what would change each, and the two places that don't wait to the end stand in `hld.md`, section 4.
+
+### D62. The whole runtime is safe to use from many threads
+
+2026-12-27, #398. For all parts.
+
+Melder is built for free threading. It is a runtime that many threads call, and that changes while they do, so this
+holds for every part, and not only for the threads that Melder starts itself. *Not kept today* in full: #391, #392,
+#410 and #415.
+
 ## Worlds
 
 ### D3. The first conjure settles the mode of a world

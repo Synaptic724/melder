@@ -76,8 +76,9 @@
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #403, #404, #468 (canvas 1), #469 (canvas 2), #470 (canvas 3), #458 (canvas
   5) and #459 (canvas 10). Canvas 4 has no ticket yet. Not built yet: D54 (#460).
-- **Made with:** `contracts/a_package_for_others`, `principles/information_hiding` and
-  `deployment/modular_monolith`, as the whole system (D59). Nothing else is fixed for this part.
+- **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
+  `deployment/modular_monolith` and `concurrency/structured_concurrency`, as the whole system (D59, D61).
+  Nothing else is fixed for this part.
 - **Details:** The settings of a pool stand in the guide "Managed spell pools: lease, release, reset", which is
   published.
 - **Why:** `decisions/INDEX.md`, D11, D16, D43, D48 and D54. The other decisions stand with their tickets in the

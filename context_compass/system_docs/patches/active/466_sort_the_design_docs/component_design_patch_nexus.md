@@ -50,8 +50,9 @@
 - **State:** Built. Known differences: #419, #420, #421, #423, #424, #425 and #427. #428 collects them, with four
   more that have no ticket of their own. In a codegen room, the rules about conduits and spells don't hold for room
   code yet (D31, #338).
-- **Made with:** `contracts/a_package_for_others`, `principles/information_hiding` and
-  `deployment/modular_monolith`, as the whole system (D59). Nothing else is fixed for this part.
+- **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
+  `deployment/modular_monolith` and `concurrency/structured_concurrency`, as the whole system (D59, D61).
+  Nothing else is fixed for this part.
 - **Details:** None.
 - **Why:** What is published stands in the lesson "What you cannot see" (Advanced 15) and in the API reference.
   `decisions/INDEX.md`, D27, D31, D44, D45 and D50 to D52. The runs stand on #417, #419, #423 and #425.

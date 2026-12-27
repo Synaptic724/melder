@@ -109,6 +109,8 @@ Each with how somebody would see it broken.
   change are released. Broken when a service that fails keeps a bound spell out of its world. *Not kept today:*
   #402.
 
+- **Safe from many threads, everywhere** (the owner, 2026-12-27, D62). The whole runtime is built for free
+  threading. Each part's design says what callers on several threads may count on.
 - **Cleanup is a feature, and required everywhere** (the owner, 2026-12-25, D57). Every part ends what it holds when
   its scope ends: once, in a fixed order, children before their parent and the logger last, and nothing is left to
   the garbage collector. What a part only borrows, it lets go of, and doesn't end. Each part's design says what it
@@ -118,9 +120,10 @@ Each with how somebody would see it broken.
 
 ## Methods and structure
 
-- **For the whole system** (the owner, 2026-12-26, D59): `contracts/a_package_for_others`,
-  `principles/information_hiding` and `deployment/modular_monolith`. The reasons, and what would change each,
-  stand in `hld.md`, section 4, "Architecture and methods". Everything else is plain.
+- **For the whole system** (the owner, 2026-12-26 and 2026-12-27, D59 and D61): `contracts/a_package_for_others`,
+  `domain/responsibility_driven`, `principles/information_hiding`, `deployment/modular_monolith` and
+  `concurrency/structured_concurrency`. The reasons, and what would change each, stand in `hld.md`, section 4,
+  "Architecture and methods". Everything else is plain.
 - **The code follows the project's Python rules** (the owner, 2026-12-25, #467): cleanup, constructor and ownership,
   docstrings and comments, type hints, what is never used, errors and logging, and tests. They stand in the rules of
   the Python developer's role, and on a page of the project's rules that every role reads. A design leaves room for
