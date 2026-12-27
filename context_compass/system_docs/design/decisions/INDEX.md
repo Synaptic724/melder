@@ -222,9 +222,9 @@ today isn't checked yet.
 
 2026-12-27, #467. For all parts.
 
-It's a design philosophy of the project, and it goes with D57. Whatever holds a reference releases it when its
-scope ends, also when it only borrows the thing, which it then doesn't end. Cleaning up is a responsibility, with one owner
-for each thing that has to be ended. Every design writes both, clearly: that cleanup is required, and who is
+It's a design philosophy of the project, and it goes with D57. Whatever holds a reference releases it when its scope
+ends, also when it only borrows the thing, which it then doesn't end. Cleaning up is a responsibility, with one
+owner for each thing that has to be ended. Every design writes both, clearly: that cleanup is required, and who is
 responsible for it.
 
 ### D54. Disposal methods that a bind names are called, whatever was bound
