@@ -224,8 +224,8 @@ today isn't checked yet.
 
 It's a design philosophy of the project, and it goes with D57. Whatever holds a reference releases it when its scope
 ends, also when it only borrows the thing, which it then doesn't end. Cleaning up is a responsibility, with one
-owner for each thing that has to be ended. Every design writes both, clearly: that cleanup is required, and who is
-responsible for it.
+owner for each thing that has to be ended. Every design writes it clearly: that cleanup is required, who owns what,
+and when it is released.
 
 ### D54. Disposal methods that a bind names are called, whatever was bound
 

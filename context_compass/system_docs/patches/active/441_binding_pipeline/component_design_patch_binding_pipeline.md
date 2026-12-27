@@ -79,17 +79,29 @@
     work like a notch. It was never switched on.
 - **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses Spellbook, SpellCompiler,
   which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
-- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
-  **Responsible:** the Book for its indexes and versions, and each bind for what it remembered. It holds the index
-  of each spell, and the memory of the id work. An index ends with its last version, and a version with its cleanup
-  or with its Book. What the id work remembers for one bind ends with that bind, and what may be kept longer ends at
-  the conjure (#409). A refused bind leaves nothing behind (*proposed*). *Not kept today:* a refused bind leaves an
-  index behind that nobody ends (#441).
+- **Threads** (D62, D63): any thread may bind, scan or ask for an id, at any moment. The binds of one Book are made
+  one at a time. Hooks run outside that step, because a hook may bind something itself (the owner, 2026-09-21 and
+  2026-09-22). Two threads that bind the same thing at once get one spell and one refusal (*proposed*). *Not kept
+  today* in full beside a cleanup on another thread (#391).
+- **Cleanup** (required in everything, D57 and D64): each thing has one owner, and releases every reference that it
+  holds when that owner ends it.
+
+  | What | Who owns it | Threads | When it's released, and what it lets go of |
+  | --- | --- | --- | --- |
+  | The binder of a Book, which makes a spell out of what is bound | The Spellbook | One for all. One bind of a Book runs at a time | First thing when the Book ends. It lets go of the Book, its examiner, its id service and its hooks |
+  | The id service, and what it remembers | The binder | One caller at a time, under the binder's lock. The call that only asks for an id makes its own | With the binder. *Not kept today:* what it remembers stays until the Book ends, and not until the conjure (#409) |
+  | A spell | The Spellbook (D12) | One for all. Its lock guards later settings and its cleanup | When it's cleaned up (D15), or when its Book ends. It lets go of the class or object, which it never disposes, and of its hooks, its settings and what was built for it |
+  | The index of a spell | The Spellbook | One for all. It has its own lock. Which version is active is read without it | When its last version goes, or when its Book ends. It lets go of its list of versions. Its id and its address, which are plain text, stay |
+  | A scan | The call that runs it | One thread. Each call makes its own | When the call returns. *Not kept today* (by reading): nothing calls its cleanup |
+
+  What a refused bind had made, it releases itself, before the error reaches the caller (*proposed*). *Not kept
+  today:* it leaves an index behind that nobody ends (#441). What the id work remembers for one bind ends with that
+  bind (*proposed*, #409). A borrower of a spell only lets go of it: that is ConduitWard's.
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #409, #411, #462, #463, #464, #465, #471 (case 16) and #472 (canvas 4).
-  Without a ticket yet: canvas 9, the data inside an object (canvas 7), and `remove_from_spell_index` (D56). Not
-  built yet: D54 (#460), the inherited members of a Protocol (#461), and a call that changes how something is bound
-  (#241, parked).
+  Without a ticket yet: canvas 9, the data inside an object (canvas 7), `remove_from_spell_index` (D56), and the
+  cleanup of a scan (under "Cleanup"). Beside other threads: #391. Not built yet: D54 (#460), the inherited members
+  of a Protocol (#461), and a call that changes how something is bound (#241, parked).
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
@@ -203,3 +215,16 @@ For **"when something goes wrong in the middle of a scan, it raises, and what wa
 19. A module has marked A, B and C, and B can't be bound. The scan raises, and names B. A is bound, and C isn't. As
     today when B is a name that the module imports. When B is a marked function that is bound as `many`, or a marked
     lambda, the error names nothing (run, #441).
+
+For **"two threads that bind the same thing get one spell"** (D62), *proposed*:
+
+20. Eight threads bind eight different classes of one Book at the same moment, 100 times. All eight are bound each
+    time. Not run.
+21. Eight threads bind the same class at the same moment. One gets the spell, seven are refused, and the Book has
+    one spell. Not run.
+
+For **"everything releases its references"** (D64), *proposed*:
+
+22. Bind an object, keep only a weak reference to it, and clean the spell up. The weak reference is dead: nothing in
+    Melder holds the object any more. The same at the end of the Book, without the cleanup. Not run.
+23. Bind a class that is refused, and keep only a weak reference to it. It's dead after the error. Not run.

@@ -46,8 +46,8 @@ the wiring.
 - An object belongs to the scope that built it, and ends with it (D11).
 - An old version stays until somebody removes it, and going back to it is one call (*published*).
 - Cleanup is required in everything, as a design philosophy: whatever holds a reference releases it when its scope
-  ends, once and in a fixed order. One owner is responsible for each thing that has to be ended, and nothing is left
-  to the garbage collector (D57, D64).
+  ends, once and in a fixed order. One owner is responsible for each thing that has to be ended, every design says
+  who owns what and when it's released, and nothing is left to the garbage collector (D57, D64).
 
 **What it never does.**
 

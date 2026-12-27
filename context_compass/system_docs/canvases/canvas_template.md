@@ -38,8 +38,8 @@ part has to do stands in its design patch until it's signed off and built: `comp
   - *<the point>* (<who decided it, and the day>). <The fault that it prevents.>
 - **Who relies on it:** <parts and people>
 - **How it ends:** <cleanup is required in everything, to release references. What it holds, what it owns and what
-  it only borrows, who is responsible for ending it, and in which order. Every canvas shows it (D57, D64). When it
-  holds nothing, say so>
+  it only borrows, who is responsible for ending it, when and in which order. Every canvas shows it (D57, D64). When
+  it holds nothing, say so>
 - **What looks odd:**
   1. **<The point in one sentence.>** <A small example. What follows from it. What speaks for leaving it.> *<From
      reading, or who ran it on which day.>*
