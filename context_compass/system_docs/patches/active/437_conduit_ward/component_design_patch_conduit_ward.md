@@ -62,11 +62,11 @@
   It writes a borrowed spell into the borrower's Spellbook, and the link into the lender's. A transfer writes into
   both ("Where the borders leak" in `hld.md`). It may take an object out of Creations only for the lines above that
   say so.
-- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
-  **Responsible:** its conduit, which ends it as it ends itself. It holds the links, the contracts and the list of
-  children of its conduit. At the end, the children end first, and the links are let go of only after the borrower's
-  objects have been disposed (*proposed*). *Not kept today:* it lets go of its links first, and that is the cause of
-  #403.
+- **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
+  holds, and to end what it owns. **Used:** its conduit calls it, as the conduit itself ends. A second cleanup does
+  nothing. It holds the links, the contracts and the list of children of its conduit. At the end, the children end
+  first, and the links are let go of only after the borrower's objects have been disposed (*proposed*). *Not kept
+  today:* it lets go of its links first, and that is the cause of #403.
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #403, #404, #405, #414 (canvas 5), #415, #422 and #426. melder_design_eng
   found more on 2026-12-25 (#437): a lookup of borrowed spells that doesn't take the ward's lock, and a pull with

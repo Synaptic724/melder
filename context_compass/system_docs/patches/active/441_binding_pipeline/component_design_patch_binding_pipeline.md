@@ -83,10 +83,11 @@
   one at a time. Hooks run outside that step, because a hook may bind something itself (the owner, 2026-09-21 and
   2026-09-22). Two threads that bind the same thing at once get one spell and one refusal (*proposed*). *Not kept
   today* in full beside a cleanup on another thread (#391).
-- **Cleanup** (required in everything, D57 and D64): each thing has one owner, and releases every reference that it
-  holds when that owner ends it.
+- **Cleanup, one of its responsibilities** (required in everything, D57 and D64): each thing releases every
+  reference that it holds, and ends what it owns. **Used:** its one owner calls it, at the moment in the table. A
+  second cleanup does nothing, and nothing uses the thing afterward.
 
-  | What | Who owns it | Threads | When it's released, and what it lets go of |
+  | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
   | --- | --- | --- | --- |
   | The binder of a Book, which makes a spell out of what is bound | The Spellbook | One for all. One bind of a Book runs at a time | First thing when the Book ends. It lets go of the Book, its examiner, its id service and its hooks |
   | The id service, and what it remembers | The binder | One caller at a time, under the binder's lock. The call that only asks for an id makes its own | With the binder. *Not kept today:* what it remembers stays until the Book ends, and not until the conjure (#409) |

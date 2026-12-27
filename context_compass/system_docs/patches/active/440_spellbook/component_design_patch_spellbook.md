@@ -62,11 +62,12 @@
   ConduitWard, Meld, DevOps Control Plane and Transaction Admission Plane. It tells Nexus, Crystallizer and
   MutationResearch. It writes into Meld, Conduit, ConduitWard and its spells ("Where the borders leak" in `hld.md`).
   Aether only keeps the settings that a world shares, and calls nothing on a Book.
-- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
-  **Responsible:** the end of its root, with which the Book ends. It holds its spells and their indexes, its
-  windows, its plans, and its one root conduit. When the Book ends, its root ends first, then its spells and their
-  indexes, and its own fields last (*proposed*). The settings that its world shares, it only lets go of. *Not kept
-  today:* `cleanup()` takes the spells from under a root that goes on (canvas 1).
+- **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
+  holds, and to end what it owns. **Used:** the end of its root ends the Book, and not before (*proposed*). A second
+  cleanup does nothing. It holds its spells and their indexes, its windows, its plans, and its one root conduit.
+  When the Book ends, its root ends first, then its spells and their indexes, and its own fields last (*proposed*).
+  The settings that its world shares, it only lets go of. *Not kept today:* `cleanup()` takes the spells from under
+  a root that goes on (canvas 1).
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #294, #391, whose cause lies in SpellCompiler, and #402. Without a ticket
   yet: canvas 1 to 4, 6, 7, 9 and 11. #388 may be the one for canvas 1. melder_design_eng found four more on

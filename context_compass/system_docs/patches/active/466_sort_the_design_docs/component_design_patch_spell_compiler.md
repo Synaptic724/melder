@@ -36,10 +36,11 @@
 - **Used by, and uses:** Used by Spellbook, at conjure and at a late bind, by Meld for a check that is owed, and by
   DevOps Control Plane. Uses Binding Pipeline, for what was read at the bind, and DevOps Control Plane, where it
   records its result.
-- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
-  **Responsible:** the spell for its plan and findings (D12), and a run for what it builds for the whole Book. It
-  holds what each step found out about a spell, and its plans. They end when the spell is cleaned up, or gets a new
-  plan (*proposed*). The cache of plans on disk is no object, and stays.
+- **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
+  holds, and to end what it owns. **Used:** the spell calls it for its plan and findings when the spell is cleaned
+  up or gets a new plan (D12), and a run for what it builds for the whole Book when the run ends. A second cleanup
+  does nothing. It holds what each step found out about a spell, and its plans. They end when the spell is cleaned
+  up, or gets a new plan (*proposed*). The cache of plans on disk is no object, and stays.
 - **How we'll know:** "Its checks", below, once it's written. Until then, the cases stand in
   `constructor_parameters.md`.
 - **State:** Built. Known differences:

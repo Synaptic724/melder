@@ -33,10 +33,10 @@
   - The object of a cluster belongs to the cluster, and to none of its members (0.2.8237).
 - **Used by, and uses:** Used by AethericFrame, which owns the clusters, and by Conduit at the end of a root. Uses
   Conduit for pulls, Creations, DevOps Control Plane, Transaction Admission Plane and Crystallizer.
-- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
-  **Responsible:** whoever deletes the cluster, and its world when that ends. A cluster holds its store and its list
-  of members. When it's deleted, its objects end, and what it has lent goes back (*proposed*). *Not kept today*
-  (canvas 15).
+- **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
+  holds, and to end what it owns. **Used:** whoever deletes the cluster calls it then, and its world calls it when
+  the world ends. A second cleanup does nothing. A cluster holds its store and its list of members. When it's
+  deleted, its objects end, and what it has lent goes back (*proposed*). *Not kept today* (canvas 15).
 - **How we'll know:** `component_design_patch_conduit.md`, cases 13 to 17.
 - **State:** Built. Known differences, without a ticket yet: canvas 13 to 17.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,

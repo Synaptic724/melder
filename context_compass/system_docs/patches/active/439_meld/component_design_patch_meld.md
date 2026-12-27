@@ -66,11 +66,12 @@
 - **Used by, and uses:** Used by Conduit, which has the public calls, and by Spellbook, Binding Pipeline,
   SpellCompiler and ConduitWard. Uses Aether, AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, Creations
   and DevOps Control Plane. It writes marks on a spell ("Where the borders leak" in `hld.md`).
-- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
-  **Responsible:** the spell for its creation context, and the conduit for its caches. It holds the creation context
-  of each spell, and its lookup caches. They end with their spell or their conduit, and a cache holds no object
-  after its scope has ended (*proposed*). *Not kept today:* the cleanup of a creation context swallows its errors
-  (#439), and the lookup cache can grow past its limit (#477).
+- **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
+  holds, and to end what it owns. **Used:** the spell calls it for its creation context when the spell is cleaned
+  up, and the conduit for its caches when it ends. A second cleanup does nothing. It holds the creation context of
+  each spell, and its lookup caches. They end with their spell or their conduit, and a cache holds no object after
+  its scope has ended (*proposed*). *Not kept today:* the cleanup of a creation context swallows its errors (#439),
+  and the lookup cache can grow past its limit (#477).
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #392, #408, #410, #413. Without a ticket yet: canvas 1, 4, 5, 8 and 12, and
   what melder_design_eng found on 2026-12-25 (#439): a constructor that notches waits 30 seconds for itself (#473,

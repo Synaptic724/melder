@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 15, of 2026-12-27.
+**Signed off:** Not yet. This is a draft. It's draft 16, of 2026-12-27.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 15. Not signed off |
+| Status | Draft 16. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -370,6 +370,23 @@ work: the active research campaign, the parents that are staged for the next ver
 record. That there is one active profile was decided on 2026-07-05 (D40). Since 2026-12-19, Melder is identity-first
 (D22). *Open:* should these three belong to the agent that sets them?
 
+**Cleanup, and how it's used** (D57, D64). Cleaning up is a responsibility, in the sense of D61: a thing has it, as
+it has what it knows and what it decides.
+
+- *Whose job.* Everything that holds a reference releases it, and ends what it owns. Its one owner is responsible
+  for calling it. A borrower never ends what it borrowed. It only lets go of its own reference.
+- *When.* When the owner's scope ends, or when the thing is removed.
+- *In which order.* What it owns ends first, then it releases its own references, and the logger goes last.
+- *Again, and afterward.* A second call does nothing. Nothing uses the thing afterward, and a call that needs it
+  raises.
+- *From two threads.* Two threads that end the same conduit, Book or spell space are safe: one of them does it
+  (*proposed*; by reading, the code does this, not run).
+- *For whoever uses Melder.* A conduit and a spell space are ended with `cleanup()`, or by leaving their `with`
+  block. A Book ends with its root, and not before (*proposed*). *Not kept today:* `cleanup()` on a Book whose root
+  lives ends the Book and leaves the root. A Book's `with` block only holds the Book's lock, and ends nothing.
+  `cleanup_spell` takes a registration away, and disposes nothing that was built (D11). The user's own objects are
+  ended by the disposal methods that the user names (D54).
+
 **Where each fact lives.**
 
 - What is registered, and under which address: Spellbook and Binding Pipeline, for as long as the Book lives.
@@ -548,3 +565,4 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 - 2026-12-27, draft 15, melder_architect: the owner added the free-threading page of the concurrency methods (D63),
   and decided that cleanup is required in everything, to release references, with one owner responsible for each
   thing that has to be ended (D64).
+- 2026-12-27, draft 16, melder_architect: cleanup is written as a responsibility, with how it's used (D64).

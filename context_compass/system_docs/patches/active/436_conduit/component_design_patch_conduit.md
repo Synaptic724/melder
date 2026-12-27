@@ -57,9 +57,10 @@
   Crystallizer and Nexus. Uses AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, ConduitWard, Meld,
   Creations, DevOps Control Plane, Transaction Admission Plane, Crystallizer and Nexus. It writes into ConduitWard
   and Meld ("Where the borders leak" in `hld.md`). Aether only reads one of its fields.
-- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
-  **Responsible:** the scope above it, or the program that opened it. A root is ended by the program, or with its
-  Book. It holds its children, its spell spaces, its store, its ward and its gate. The order stands under
+- **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
+  holds, and to end what it owns. **Used:** the scope above it, or the program that opened it, calls it when the
+  scope ends, by `cleanup()` or by leaving its `with` block. A root is ended by the program. A second cleanup does
+  nothing. It holds its children, its spell spaces, its store, its ward and its gate. The order stands under
   "Promises": its children, its spell spaces, its own objects, and its fields last. What it borrows from its root or
   its world, it only lets go of.
 - **How we'll know:** "Its checks", below

@@ -119,6 +119,11 @@ Each with how somebody would see it broken.
   holds, and in which order. A class that holds something gets its cleanup in the design when a change adds or
   alters it (#467). Broken when a scope has ended, and something that it held is still alive or can still be
   reached.
+- **How cleanup is used** (D57, D64). It's a responsibility of whatever holds a reference: to release it, and to end
+  what it owns. Its one owner calls it, when the owner's scope ends or the thing is removed. A borrower never ends
+  what it borrowed. What a thing owns ends first, then it releases its own references, and the logger goes last. A
+  second cleanup does nothing. Nothing uses the thing afterward, and a call that needs it raises. Two threads that
+  end the same conduit, Book or spell space are safe (*proposed*).
 
 ## Methods and structure
 
