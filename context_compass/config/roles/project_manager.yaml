@@ -10,7 +10,7 @@
 # How the work is run, and how changes get released. The most important first.
 # The project manager fills it in once the owner has said yes.
 # Such as: [agile/kanban, practices/trunk_based]. Or [plain], for one ordered list.
-way_of_working: []
+way_of_working: [agile/kanban]
 
 # Files that the project manager itself wants at every start, up to about 60,000 characters together. It needs no yes.
 # A name such as managing/project_management, or a path below context_compass/
