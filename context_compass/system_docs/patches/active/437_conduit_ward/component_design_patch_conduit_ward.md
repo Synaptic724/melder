@@ -62,16 +62,19 @@
   It writes a borrowed spell into the borrower's Spellbook, and the link into the lender's. A transfer writes into
   both ("Where the borders leak" in `hld.md`). It may take an object out of Creations only for the lines above that
   say so.
-- **Cleanup** (required, D57): It holds the links, the contracts and the list of children of its conduit. At the
-  end, the children end first, and the links are let go of only after the borrower's objects have been disposed
-  (*proposed*). *Not kept today:* it lets go of its links first, and that is the cause of #403.
+- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
+  **Responsible:** its conduit, which ends it as it ends itself. It holds the links, the contracts and the list of
+  children of its conduit. At the end, the children end first, and the links are let go of only after the borrower's
+  objects have been disposed (*proposed*). *Not kept today:* it lets go of its links first, and that is the cause of
+  #403.
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #403, #404, #405, #414 (canvas 5), #415, #422 and #426. melder_design_eng
   found more on 2026-12-25 (#437): a lookup of borrowed spells that doesn't take the ward's lock, and a pull with
   dependencies that follows only what a class takes by its type. That the ward ends its links first and its children
   afterward is the cause of #403. Without a ticket yet: canvas 1, 2, 4, 8, 10 and 11.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
-  `deployment/modular_monolith` and `concurrency/structured_concurrency`, as the whole system (D59, D61).
+  `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
+  as the whole system (D59, D61, D63).
   Nothing else is fixed for this part.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D11, D15, D33 and D48. The runs stand on #399, in melder_0's comment of 2026-12-24.

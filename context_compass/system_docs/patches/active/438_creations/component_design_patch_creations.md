@@ -71,13 +71,15 @@
   one for each cluster, and they end them. Aether makes and ends the one way back into the pools. ConduitWard takes
   objects out, as its entry says. Uses Binding Pipeline, for the lifetime of a spell, its disposal methods and the
   settings of a pool, and Conduit, to know the root that somebody means.
-- **Cleanup** (required, D57): Ending what it holds is its job ("Promises", above). A store and a pool end after
-  their objects, and a store that has ended takes nothing new in.
+- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
+  **Responsible:** the scope that owns the store (D11). Ending what it holds is its job ("Promises", above). A store
+  and a pool end after their objects, and a store that has ended takes nothing new in.
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #403, #404, #468 (canvas 1), #469 (canvas 2), #470 (canvas 3), #458 (canvas
   5) and #459 (canvas 10). Canvas 4 has no ticket yet. Not built yet: D54 (#460).
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
-  `deployment/modular_monolith` and `concurrency/structured_concurrency`, as the whole system (D59, D61).
+  `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
+  as the whole system (D59, D61, D63).
   Nothing else is fixed for this part.
 - **Details:** The settings of a pool stand in the guide "Managed spell pools: lease, release, reset", which is
   published.

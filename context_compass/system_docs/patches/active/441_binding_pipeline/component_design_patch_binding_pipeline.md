@@ -79,17 +79,20 @@
     work like a notch. It was never switched on.
 - **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses Spellbook, SpellCompiler,
   which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
-- **Cleanup** (required, D57): It holds the index of each spell, and the memory of the id work. An index ends with
-  its last version, and a version with its cleanup or with its Book. What the id work remembers for one bind ends
-  with that bind, and what may be kept longer ends at the conjure (#409). A refused bind leaves nothing behind
-  (*proposed*). *Not kept today:* a refused bind leaves an index behind that nobody ends (#441).
+- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
+  **Responsible:** the Book for its indexes and versions, and each bind for what it remembered. It holds the index
+  of each spell, and the memory of the id work. An index ends with its last version, and a version with its cleanup
+  or with its Book. What the id work remembers for one bind ends with that bind, and what may be kept longer ends at
+  the conjure (#409). A refused bind leaves nothing behind (*proposed*). *Not kept today:* a refused bind leaves an
+  index behind that nobody ends (#441).
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #409, #411, #462, #463, #464, #465, #471 (case 16) and #472 (canvas 4).
   Without a ticket yet: canvas 9, the data inside an object (canvas 7), and `remove_from_spell_index` (D56). Not
   built yet: D54 (#460), the inherited members of a Protocol (#461), and a call that changes how something is bound
   (#241, parked).
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
-  `deployment/modular_monolith` and `concurrency/structured_concurrency`, as the whole system (D59, D61).
+  `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
+  as the whole system (D59, D61, D63).
   Nothing else is fixed for this part.
 - **Details:** What each call does to a version and to its index is a table in the canvas, under "The life of a
   version and of its index".

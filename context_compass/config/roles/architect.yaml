@@ -11,7 +11,11 @@
 # The architecture, the structures and the principles of the whole system. The most important first.
 # The architect fills it in once the owner has said yes.
 # Such as: [deployment/modular_monolith, code/vertical_slices]. Or [plain].
-design: [principles/information_hiding, deployment/modular_monolith, concurrency/structured_concurrency]
+design:
+  - principles/information_hiding
+  - deployment/modular_monolith
+  - concurrency/structured_concurrency
+  - concurrency/python_without_the_gil
 
 # How the system gets designed and built. The same way.
 # Such as: [domain/domain_driven]

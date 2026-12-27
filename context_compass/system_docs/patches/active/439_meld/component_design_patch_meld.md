@@ -66,17 +66,19 @@
 - **Used by, and uses:** Used by Conduit, which has the public calls, and by Spellbook, Binding Pipeline,
   SpellCompiler and ConduitWard. Uses Aether, AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, Creations
   and DevOps Control Plane. It writes marks on a spell ("Where the borders leak" in `hld.md`).
-- **Cleanup** (required, D57): It holds the creation context of each spell, and its lookup caches. They end with
-  their spell or their conduit, and a cache holds no object after its scope has ended (*proposed*). *Not kept
-  today:* the cleanup of a creation context swallows its errors (#439), and the lookup cache can grow past its limit
-  (#477).
+- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
+  **Responsible:** the spell for its creation context, and the conduit for its caches. It holds the creation context
+  of each spell, and its lookup caches. They end with their spell or their conduit, and a cache holds no object
+  after its scope has ended (*proposed*). *Not kept today:* the cleanup of a creation context swallows its errors
+  (#439), and the lookup cache can grow past its limit (#477).
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #392, #408, #410, #413. Without a ticket yet: canvas 1, 4, 5, 8 and 12, and
   what melder_design_eng found on 2026-12-25 (#439): a constructor that notches waits 30 seconds for itself (#473,
   near #295), a spell space without the three doors that look, and a transfer whose errors at both owners don't name
   it. The first of them matters most, because a borrower can break a spell of its lender without wanting to.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
-  `deployment/modular_monolith` and `concurrency/structured_concurrency`, as the whole system (D59, D61).
+  `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
+  as the whole system (D59, D61, D63).
   Nothing else is fixed for this part.
 - **Details:** `constructor_parameters.md` has what counts as "that class".
 - **Why:** `decisions/INDEX.md`, D1, D17 to D19, D25, D33 to D35 and D53. The other decisions stand with their day

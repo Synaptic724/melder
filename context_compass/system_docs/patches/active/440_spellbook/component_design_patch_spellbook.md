@@ -62,10 +62,11 @@
   ConduitWard, Meld, DevOps Control Plane and Transaction Admission Plane. It tells Nexus, Crystallizer and
   MutationResearch. It writes into Meld, Conduit, ConduitWard and its spells ("Where the borders leak" in `hld.md`).
   Aether only keeps the settings that a world shares, and calls nothing on a Book.
-- **Cleanup** (required, D57): It holds its spells and their indexes, its windows, its plans, and its one root
-  conduit. When the Book ends, its root ends first, then its spells and their indexes, and its own fields last
-  (*proposed*). The settings that its world shares, it only lets go of. *Not kept today:* `cleanup()` takes the
-  spells from under a root that goes on (canvas 1).
+- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
+  **Responsible:** the end of its root, with which the Book ends. It holds its spells and their indexes, its
+  windows, its plans, and its one root conduit. When the Book ends, its root ends first, then its spells and their
+  indexes, and its own fields last (*proposed*). The settings that its world shares, it only lets go of. *Not kept
+  today:* `cleanup()` takes the spells from under a root that goes on (canvas 1).
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #294, #391, whose cause lies in SpellCompiler, and #402. Without a ticket
   yet: canvas 1 to 4, 6, 7, 9 and 11. #388 may be the one for canvas 1. melder_design_eng found four more on
@@ -74,7 +75,8 @@
   6), and change with them. What a bind tells the others, and what happens when one of them fails, is question 1 on
   #398.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
-  `deployment/modular_monolith` and `concurrency/structured_concurrency`, as the whole system (D59, D61).
+  `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
+  as the whole system (D59, D61, D63).
   Nothing else is fixed for this part.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D1, D3 to D7, D13 to D15, D33, D36 and D56. The other decisions stand with their

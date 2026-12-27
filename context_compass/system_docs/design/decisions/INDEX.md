@@ -91,6 +91,14 @@ Melder is built for free threading. It is a runtime that many threads call, and 
 holds for every part, and not only for the threads that Melder starts itself. *Not kept today* in full: #391, #392,
 #410 and #415.
 
+### D63. The free-threading page counts for the whole system
+
+2026-12-27, #398. For all parts.
+
+It is added to the five of D59 and D61, because of D62: the page for free-threaded Python among the `concurrency`
+methods. Each value that changes has one part that owns it. And each part's design says whether it is for one thread
+only, one object on each thread, or one object for all of them. *Not written yet:* the part drafts don't say it.
+
 ## Worlds
 
 ### D3. The first conjure settles the mode of a world
@@ -209,6 +217,15 @@ required: each part's design says what the part holds, who ends it, and in which
 class that holds something gets its cleanup in the design when a change adds or alters it. The code follows the
 project's Python rules for it. Turned down: going through every class of today's code first. Which parts keep it
 today isn't checked yet.
+
+### D64. Cleanup is required in everything, to release references
+
+2026-12-27, #467. For all parts.
+
+It's a design philosophy of the project, and it goes with D57. Whatever holds a reference releases it when its
+scope ends, also when it only borrows the thing, which it then doesn't end. Cleaning up is a responsibility, with one owner
+for each thing that has to be ended. Every design writes both, clearly: that cleanup is required, and who is
+responsible for it.
 
 ### D54. Disposal methods that a bind names are called, whatever was bound
 

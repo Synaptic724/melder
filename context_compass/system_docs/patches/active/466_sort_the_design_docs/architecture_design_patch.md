@@ -111,19 +111,22 @@ Each with how somebody would see it broken.
 
 - **Safe from many threads, everywhere** (the owner, 2026-12-27, D62). The whole runtime is built for free
   threading. Each part's design says what callers on several threads may count on.
-- **Cleanup is a feature, and required everywhere** (the owner, 2026-12-25, D57). Every part ends what it holds when
-  its scope ends: once, in a fixed order, children before their parent and the logger last, and nothing is left to
-  the garbage collector. What a part only borrows, it lets go of, and doesn't end. Each part's design says what it
-  holds, who ends it, and in which order. A class that holds something gets its cleanup in the design when a change
-  adds or alters it (#467). Broken when a scope has ended, and something that it held is still alive or can still be
+- **Cleanup is required in everything, and releases references** (the owner, 2026-12-25 and 2026-12-27, D57 and
+  D64). It's a design philosophy of Melder. Every part ends what it holds when its scope ends: once, in a fixed
+  order, children before their parent and the logger last. It releases every reference that it holds, and nothing is
+  left to the garbage collector. What a part only borrows, it lets go of, and doesn't end. Cleaning up is a
+  responsibility, and each one has one owner: each part's design says who is responsible for ending it, what it
+  holds, and in which order. A class that holds something gets its cleanup in the design when a change adds or
+  alters it (#467). Broken when a scope has ended, and something that it held is still alive or can still be
   reached.
 
 ## Methods and structure
 
-- **For the whole system** (the owner, 2026-12-26 and 2026-12-27, D59 and D61): `contracts/a_package_for_others`,
-  `domain/responsibility_driven`, `principles/information_hiding`, `deployment/modular_monolith` and
-  `concurrency/structured_concurrency`. The reasons, and what would change each, stand in `hld.md`, section 4,
-  "Architecture and methods". Everything else is plain.
+- **For the whole system** (the owner, 2026-12-26 and 2026-12-27, D59, D61 and D63):
+  `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
+  `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`.
+  The reasons, and what would change each, stand in `hld.md`, section 4, "Architecture and methods". Everything
+  else is plain.
 - **The code follows the project's Python rules** (the owner, 2026-12-25, #467): cleanup, constructor and ownership,
   docstrings and comments, type hints, what is never used, errors and logging, and tests. They stand in the rules of
   the Python developer's role, and on a page of the project's rules that every role reads. A design leaves room for

@@ -36,8 +36,10 @@
 - **Used by, and uses:** Used by Spellbook, at conjure and at a late bind, by Meld for a check that is owed, and by
   DevOps Control Plane. Uses Binding Pipeline, for what was read at the bind, and DevOps Control Plane, where it
   records its result.
-- **Cleanup** (required, D57): It holds what each step found out about a spell, and its plans. They end when the
-  spell is cleaned up, or gets a new plan (*proposed*). The cache of plans on disk is no object, and stays.
+- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
+  **Responsible:** the spell for its plan and findings (D12), and a run for what it builds for the whole Book. It
+  holds what each step found out about a spell, and its plans. They end when the spell is cleaned up, or gets a new
+  plan (*proposed*). The cache of plans on disk is no object, and stays.
 - **How we'll know:** "Its checks", below, once it's written. Until then, the cases stand in
   `constructor_parameters.md`.
 - **State:** Built. Known differences:
@@ -48,9 +50,10 @@
   - #392: the check of a whole Book replaces every plan, also beside melds, and can freeze a spell.
   - It writes the finished plan into the creation context, which belongs to Meld.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
-  `deployment/modular_monolith` and `concurrency/structured_concurrency`, as the whole system (D59, D61).
-  Exception to the last: when a phase times out, the error goes out while a unit can still be running (by
-  reading, not run).
+  `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
+  as the whole system (D59, D61, D63).
+  Exception to structured concurrency: when a phase times out, the error goes out while a unit can still be running
+  (by reading, not run).
 - **Details:** `constructor_parameters.md`
 - **Why:** `decisions/INDEX.md`, D5, D8, D9, D13, D17, D18, D36, D47 and D53. The facts stand on #398, in melder_0's
   answer A.

@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 14, of 2026-12-27.
+**Signed off:** Not yet. This is a draft. It's draft 15, of 2026-12-27.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -45,8 +45,9 @@ the wiring.
 - Changing, checking or repairing one spell never holds up the others (D17).
 - An object belongs to the scope that built it, and ends with it (D11).
 - An old version stays until somebody removes it, and going back to it is one call (*published*).
-- Cleanup is a feature, and every part has it: whatever a part holds ends with its scope, once and in a fixed order,
-  and nothing is left to the garbage collector (D57).
+- Cleanup is required in everything, as a design philosophy: whatever holds a reference releases it when its scope
+  ends, once and in a fixed order. One owner is responsible for each thing that has to be ended, and nothing is left
+  to the garbage collector (D57, D64).
 
 **What it never does.**
 
@@ -72,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 14. Not signed off |
+| Status | Draft 15. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -277,7 +278,8 @@ are the ones that shape the whole. What would open one of them again is *propose
 ### Architecture and methods
 
 The owner chose the first three for the whole system on 2026-12-26 (D59, #398), and the last two on 2026-12-27
-(D61). The entry of each part repeats them on its line "Made with", and an exception stands at its part.
+(D61), and the free-threading page on the same day (D63). The entry of each part repeats them on its line "Made
+with", and an exception stands at its part.
 
 | Question | Chosen, with its category | What it gives and costs here | Goes together with | What would change it |
 | --- | --- | --- | --- | --- |
@@ -286,6 +288,7 @@ The owner chose the first three for the whole system on 2026-12-26 (D59, #398), 
 | What ships on its own? | `deployment/modular_monolith` | Nothing: one package with one release (D58). Each fact belongs to one part, and only that part changes it. A check in the build notices a new use that goes past a part's public way in. The price: the check is one more thing to keep, and adding it is a code change that the owner approves | The two above | A service ships on its own after all |
 | Who decides what? | `domain/responsibility_driven` | Each decision gets one owner that has the facts, and only that owner changes its own state. That is the rule that the ten places in "Where the borders leak" break. The price: the design says who coordinates and who decides, for everything that starts work, and that is more to read | `principles/information_hiding` | Most parts turn out to be plain records with few rules |
 | What runs side by side, and who waits for it? | `concurrency/structured_concurrency` | Work that Melder starts has a parent that waits for it: the phases of a conjure, and a load that runs in parallel. By the same rule, Melder waits for the calls inside a scope or a plan before it ends or replaces it, as the gates do (D18). The price: the exceptions have to be written down (below) | `deployment/modular_monolith` | Melder starts no work of its own, and nothing waits for a call to end |
+| Who may use what, from how many threads? | the free-threading page of `concurrency` | Melder is built for free threading (D62). Each value that changes has one part that owns it, and each part says whether it is for one thread only, one object on each thread, or one object for all of them. The price: every part's design has to say this, and the drafts don't yet | `concurrency/structured_concurrency` | Melder is no longer built for free threading |
 
 - **What of `modular_monolith` counts here.** One release, parts cut by their work, one part for each fact, and the
   public way in for everybody else. Its rules about transactions and database roles don't apply, because Melder has
@@ -301,8 +304,8 @@ The owner chose the first three for the whole system on 2026-12-26 (D59, #398), 
   can still be running, because a thread can't be stopped (by reading, not run).
 - **Turned down:** a core with plug-ins (`extension/microkernel`), because no service ships on its own (D58). And
   staying plain, because then nobody notices a new write into another part's data.
-- *Proposed,* and not chosen yet: the free-threading page of the concurrency methods, for the whole system. For
-  single parts: `describing/state_machines` for what goes through states, such as a spell,
+- *Proposed,* for single parts and not chosen yet: `describing/state_machines` for what goes through states, such
+  as a spell,
   `contracts/component_based` for the parts that move first, and `risk/formal_specification` where a rule hangs
   on the order of events.
 
@@ -542,3 +545,6 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   once the interface is stable, after 0.4 (D60).
 - 2026-12-27, draft 14, melder_architect: the owner added responsibility-driven design and structured concurrency
   (D61), and said that the whole runtime has to be safe from many threads (D62).
+- 2026-12-27, draft 15, melder_architect: the owner added the free-threading page of the concurrency methods (D63),
+  and decided that cleanup is required in everything, to release references, with one owner responsible for each
+  thing that has to be ended (D64).

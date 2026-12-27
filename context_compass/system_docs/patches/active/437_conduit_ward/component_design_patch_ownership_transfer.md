@@ -48,13 +48,15 @@
 - **Used by, and uses:** Used by ConduitWard, and by Conduit, which also builds one to know what a transfer will
   hold. Uses Aether, AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, Creations, DevOps Control Plane and
   Crystallizer. It writes into both Spellbooks and onto the spell ("Where the borders leak" in `hld.md`).
-- **Cleanup** (required, D57): A transfer holds nothing after its call. Its steps for taking it back end with it,
-  also when it fails (*proposed*).
+- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
+  **Responsible:** the call that made the transfer. A transfer holds nothing after its call. Its steps for taking it
+  back end with it, also when it fails (*proposed*).
 - **How we'll know:** `component_design_patch_conduit_ward.md`, cases 4 to 6 and 23 to 28.
 - **State:** Built. Known differences: #210, #410, #458, #468, #475 and #478. Without a ticket yet: canvas 16 to 20
   and 22.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
-  `deployment/modular_monolith` and `concurrency/structured_concurrency`, as the whole system (D59, D61).
+  `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
+  as the whole system (D59, D61, D63).
   Nothing else is fixed for this part.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D16, D18, D20 and D35. The runs stand on #410, and in the task

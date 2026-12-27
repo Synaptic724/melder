@@ -57,17 +57,20 @@
   Crystallizer and Nexus. Uses AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, ConduitWard, Meld,
   Creations, DevOps Control Plane, Transaction Admission Plane, Crystallizer and Nexus. It writes into ConduitWard
   and Meld ("Where the borders leak" in `hld.md`). Aether only reads one of its fields.
-- **Cleanup** (required, D57): It holds its children, its spell spaces, its store, its ward and its gate. The order
-  stands under "Promises": its children, its spell spaces, its own objects, and its fields last. What it borrows
-  from its root or its world, it only lets go of.
+- **Cleanup** (required in everything, D57 and D64): it releases every reference that it holds when it ends.
+  **Responsible:** the scope above it, or the program that opened it. A root is ended by the program, or with its
+  Book. It holds its children, its spell spaces, its store, its ward and its gate. The order stands under
+  "Promises": its children, its spell spaces, its own objects, and its fields last. What it borrows from its root or
+  its world, it only lets go of.
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences, without a ticket yet: canvas 1 to 4, 6, 7, 9 and 20. A hook of a conduit, a
   link or a contract that fails is only written to the log (canvas 8). The rule that "After an error", in section 5
   of `hld.md`, proposes would cover it. melder_design_eng found two more on 2026-12-25 (#436): a spell space that
   another thread holds open (#474), and a cleanup through a child that records no initiator.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
-  `deployment/modular_monolith` and `concurrency/structured_concurrency`, as the whole system (D59, D61).
-  Exception to the last: the end of a root gives the melds inside it one second, and goes on (D21).
+  `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
+  as the whole system (D59, D61, D63).
+  Exception to structured concurrency: the end of a root gives the melds inside it one second, and goes on (D21).
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D4, D18, D21, D23 and D27. The other decisions stand with their tickets in the
   canvas.
