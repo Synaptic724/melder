@@ -72,6 +72,7 @@ They stand on #398 in full, under "Next questions".
 
 1. **May somebody end a Book while its root still lives?** (canvas 1) *Proposed:* no. It's refused, and the error
    names the end of the root, which ends both. A Book that hasn't conjured can be ended as today.
+   Kept for later by the owner (2026-12-28).
 2. **How does a spell that is in use get another permission?** (canvas 11) *Proposed:* like every other setting of a
    binding: somebody cleans it up, and binds it again. After the bind, its fields can only be read. That must not
    touch what a warm meld reads (D18).
@@ -81,6 +82,8 @@ They stand on #398 in full, under "Next questions".
    public. The same goes for canvas 6.
 4. **Does `with book:` go?** (canvas 8) Today, it only holds a lock. *Proposed:* yes, because everybody expects
    something else from it. `with book.conjure() as root:` does that.
+5. **Does a dynamic conjure that fails at its very end keep its conduit?** (canvas 4) *Proposed:* yes, with
+   Nexus and the DevOps part both told. Kept for later by the owner (2026-12-28).
 
 ### Open questions: Conduit
 

@@ -30,8 +30,8 @@
     on 2026-12-25, #440).
   - `conjure` checks every spell once, and gives back the root (*published*). When a spell is broken, it raises
     the report, and there is no conduit (D5). The Book can conjure again once the cause is gone (*recovered*). A
-    conjure that fails anywhere, also at its very end, raises (the owner, 2026-12-28). *Open:* whether the
-    conduit stays in a dynamic world when only the very end fails (canvas 4). It does today.
+    conjure that fails anywhere, also at its very end, raises (the owner, 2026-12-28). When only the very end
+    fails, the conduit stays today. Whether it should is kept for later, below (canvas 4).
   - The first conjure settles which kind of world it is, and every later one inherits that (D3).
   - In an automatic world, nothing can be bound after the conjure (D4). In a dynamic one, a late bind is registered
     first, and checked in the same call. When it fails, it stays, broken, and the call raises (D13).
@@ -42,8 +42,8 @@
     index always has one (D56). The error says to notch to another one first (*published*). A version that is alone
     goes together with its index, and a parked one can always go. It waits for a check that still holds the spell,
     for up to 10 seconds, and then goes ahead and logs it (*recovered*, #391).
-  - A Book ends with its root, and all its spells end with it: the active ones, and every parked version (the owner,
-    2026-12-25). It can't end before it (*proposed*). *Not kept today* (canvas 1).
+  - A Book ends with its root, and all its spells end with it: the active ones, and every parked version (the
+    owner, 2026-12-25). Whether it can end before it is kept for later, below (canvas 1).
 - **What people see:** A call that isn't allowed here is refused with its reason, before anything has changed
   (*recovered*). *Not kept today* by `configure_aether_frame` (canvas 3), and by `bind_inactive` on the Book in an
   automatic world. It runs the caller's hooks and claims an id before it refuses, and then gives the id back (run,
@@ -101,6 +101,16 @@
 - **Why:** `decisions/INDEX.md`, D1, D3 to D7, D13 to D15, D33, D36 and D56. The other decisions stand with their
   day under "How it works".
 - **Still open:** 4 questions, at the end of `src_architecture_design.md`, under "Open questions: Spellbook".
+
+## Kept for later
+
+Good questions that aren't urgent. Each is to be thought through, and gets a ticket then (the owner, 2026-12-28).
+
+1. **Ending a Book while its root lives.** Today `book.cleanup()` takes the spells from under the conduit, and
+   its next meld fails with an internal error (canvas 1). Should the Book refuse, so that only the end of the
+   root ends it?
+2. **A conjure that fails at its very end.** Every check has passed by then, and telling Nexus or the DevOps part
+   failed. The conduit stays behind (canvas 4). Should a dynamic world keep it for an agent, with both told?
 
 ## How it works
 
