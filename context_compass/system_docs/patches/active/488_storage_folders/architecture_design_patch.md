@@ -46,8 +46,10 @@ Every part that saves or loads asks that one place for its folder, for both. No 
 - One environment variable, `MELDER_HOME`, holds one absolute path and moves both.
 - **The cache** (D66): a folder for each version of Melder, and in it one for each installed copy, named by a short
   hash of the folder that the package is installed in.
-- **What people saved:** in the data folder, with a folder for each profile. *Open:* one folder for all versions
-  of Melder (*proposed*), or one for each version, which would hide every save at each release.
+- **What people saved:** in the data folder, one folder for all versions of Melder, with a folder for each profile.
+  So an upgrade, a new environment or a moved project still finds it.
+- A program can also set the folder on the Aether's configuration, before its first world. What's written while
+  `melder` is imported follows `MELDER_HOME` only.
 
 **What can be made again**
 - A version that finds no folder of its own makes it, and deletes the folders of older versions (D66). It never
@@ -69,6 +71,7 @@ Every part that saves or loads asks that one place for its folder, for both. No 
 **When a folder can't be written**
 - The caches are skipped, and Melder runs on (*recovered*).
 - Saving a checkpoint or a formation raises, and names the folder and `MELDER_HOME`.
+- An automatic checkpoint that can't be written doesn't fail the change that set it off. The failure is logged.
 
 **Also**
 - Melder needs no other package, so it works these folders out itself (D49, D66).
@@ -104,6 +107,8 @@ None has been run.
 5. Save, move the project to another environment, and load.
 6. Delete the cache folder while a program runs. It goes on.
 7. Save build plans for 101 pairs of world and root conduit. There are 100 files.
+8. Turn automatic flushing on, make the data folder read-only, and remove a spell. It goes through, and the
+   failure is logged.
 
 ## Why
 

@@ -156,17 +156,3 @@ They stand on #398 in full, under "Next questions".
 
 1. Canvas 13: does a cluster follow a notch? *Proposed:* yes, by sharing the whole index instead of one version.
    Then canvas 14 is settled, too.
-
-### Open questions: where Melder stores things
-
-All of #488. They go to the owner one at a time.
-
-1. **Are saves kept in one folder, or in one for each version?** *Proposed:* one. Nothing is migrated (D69), so with
-   a folder for each version, every release would hide all saves, also those of the same format.
-2. **Can a program also set the folder on the Aether's configuration?** *Proposed:* yes, for checkpoints and build
-   plans. The loader that runs at import can't see it, and follows `MELDER_HOME` only.
-3. **What is the limit of the saved build plans?** (#509) *Proposed:* 100 files, and the one saved longest ago goes
-   first.
-4. **Does Melder get a call that deletes the saved build plans?** *Proposed:* not yet. The folder may be deleted.
-5. **What should an automatic checkpoint do when it can't be written?** Today the error comes out of the change that
-   set it off. *Proposed:* the change goes through, and the failure is logged and reported, not raised.

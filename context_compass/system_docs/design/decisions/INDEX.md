@@ -133,8 +133,8 @@ yet.* Turned down: one place for all versions, and code that converts old saves.
 2026-12-28, #488. For Crystallizer.
 
 A new version of Melder moves and converts no checkpoint and no formation. A save with a format version that it
-can't read is lost to it. A migrator is built if people ask for one. *Not built yet.* Still open: whether saves
-are kept in one folder or in a folder for each version.
+can't read is lost to it. A migrator is built if people ask for one. Saves lie in one place for all versions, so
+one in the same format still loads after an upgrade. *Not built yet.*
 
 ## Worlds
 
