@@ -1,0 +1,96 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/utilities/synchronization/running_checks.py",
+ "source_sha256": "c13f17af077daf371fb7293493d7e253c4bb5626b98e396c843b37030f6de97c",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.utilities.synchronization.running_checks": {
+   "id": "melder.utilities.synchronization.running_checks",
+   "label": "running_checks",
+   "kind": "module",
+   "file": "src/melder/utilities/synchronization/running_checks.py",
+   "lineno": 1,
+   "role": "Holds the RunningChecks count that a spell's cleanup waits on.",
+   "responsibilities": [
+    "defines RunningChecks, one per AethericFrame"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": ""
+  },
+  "melder.utilities.synchronization.running_checks.RunningChecks": {
+   "id": "melder.utilities.synchronization.running_checks.RunningChecks",
+   "label": "RunningChecks",
+   "kind": "class",
+   "file": "src/melder/utilities/synchronization/running_checks.py",
+   "lineno": 9,
+   "bases": [
+    "Cleanable"
+   ],
+   "markers": [],
+   "public_methods": [
+    "cleanup",
+    "deadline",
+    "registered",
+    "wait_for_earlier"
+   ],
+   "shape": {
+    "method_count": 5,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "e76962078f9baeaccacb3a10a5e1d0728e190e62e125b8a64f0aa4075e1be4b5",
+   "role": "Count of the checks running in one frame; a spell's cleanup waits there before it takes the spell apart.",
+   "responsibilities": [
+    "registered(whole_book=...) holds one check in the count for its whole run, also when it raises",
+    "wait_for_earlier(until=..., whole_book_only=...) waits for checks that were running when it was called, not for later ones and not for the calling thread's own, and answers False when the time runs out",
+    "deadline() gives a moment WAIT_SECONDS (10 s) ahead, shared by the waits of one cleanup",
+    "cleanup wakes every waiter; a check that ends afterwards ends quietly, and a later registration or wait raises"
+   ],
+   "owns_state": [
+    "_ended",
+    "_running",
+    "_next_number"
+   ],
+   "phases": [
+    "init",
+    "runtime",
+    "cleanup"
+   ],
+   "semantics_authored_against": "e76962078f9baeaccacb3a10a5e1d0728e190e62e125b8a64f0aa4075e1be4b5"
+  }
+ },
+ "edges_out": [
+  {
+   "from": "melder.utilities.synchronization.running_checks.RunningChecks",
+   "to_label": "Cleanable",
+   "relation": "specializes",
+   "to": "melder.utilities.general_base.cleanable.Cleanable"
+  }
+ ],
+ "edge_candidates": [
+  {
+   "from": "melder.utilities.synchronization.running_checks.RunningChecks",
+   "to_label": "Condition",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "threading": "threading",
+  "time": "time",
+  "contextmanager": "contextlib.contextmanager",
+  "ClassVar": "typing.ClassVar",
+  "Dict": "typing.Dict",
+  "Iterator": "typing.Iterator",
+  "Tuple": "typing.Tuple",
+  "Cleanable": "melder.utilities.general_base.cleanable.Cleanable"
+ },
+ "collapse_candidate": {
+  "module": "melder.utilities.synchronization.running_checks",
+  "class": "melder.utilities.synchronization.running_checks.RunningChecks",
+  "label": "RunningChecks"
+ }
+}
