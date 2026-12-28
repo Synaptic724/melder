@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16303
-CONTENT_SHA256 = '6c689a2c38098884e3af197dd571e48894cee68451980c0b9c31447315177a76'
+LINE_COUNT = 16416
+CONTENT_SHA256 = '51651b49e8205afaf9fcf48afaa1a556f5e30f48623d434eae73394c6b161e3d'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -56,6 +56,8 @@ Heading discipline this document obeys, and why:
   at consistent depth - the `Component: ` prefix is load-bearing, it is how a
   reader greps the index for units rather than front matter
 - names unique and stable - index rows are selected BY NAME
+- every component entry says its cleanup in `Lifecycle/Cleanup`, which is required (D57, D64): what it owns, what it only
+  borrows, who calls it, in which order, and what a later call does; a subcomponent that holds something has `Cleanup`
 - a large component keeps its entry short: its dated notes and long fields stand in H3 sections named
   `<component>: <subject>` after the entry, and the field there names its section
 - `## C3 Components Catalog` and `## C2 Subcomponents Catalog` are CONTAINERS.
@@ -470,9 +472,9 @@ Owned State:
 - Spell-id caches (`_spell_ids`, `_contracted_spell_ids`).
 - `_spell_id_registry`: the uniqueness scope's `SpellIdRegistry`, borrowed from the frame (0.2.8327); `_spell_ids`
   mirrors this Book's entries in it.
-- `_spell_validator`, `_spell_system_states`.
-- `_configuration`, `_configuration_locked`.
-- `_conduit`, `_conjured`, `_bind`.
+- `_spell_system_states` (borrowed).
+- `_configuration`, `_configuration_locked` (a configuration the frame shares is the frame's).
+- `_conjured`, `_bind`; `_conduit` is a borrowed back-reference, because the root owns the Book.
 - `_bind_windows` (0.2.8335): request id of a window's root bind session -> its `BindWindow` (the spells it staged
   and the spell ids it late-bound, in bind order), read and written under the Book lock. Until 0.2.8334 three
   Book-level collections held the window's state - `_pending_binding_frame_keys`, `_pending_structural_spells` and
@@ -481,10 +483,23 @@ Owned State:
   0.2.8328 (#362).
 
 Lifecycle/Cleanup:
+- Cleanup is required (D57, D64). What the code does, compared on GitHub #485 (source 0.2.8346):
+  - Owns and ends: its spells and their indexes (parked versions too), its bind-window records, its `Bind`, its
+    phase scheduler, its caching system, a configuration of its own, and its logger.
+  - Only borrows (lets go of): `_conduit` (the root owns the Book, not the other way round), the frame, the spell-id
+    registry, the spell system states, Nexus and a configuration the frame shares.
+  - Who calls it: the root's teardown, a failed promotion, the RestoreEngine or the program. Nothing ends a Book
+    that never conjured when its frame ends.
+  - Order: spells and indexes before its own fields; child cleanups and `del`s are interleaved; the logger last.
+  - A second call returns; a first call that failed is not resumed. Afterward the Book's calls refuse.
+  - Not kept today: it never ends its root, so a direct `cleanup()` leaves a live root whose next meld raises
+    AttributeError (run). It also ends a logger the caller passed in. A failure of the `Bind`, a window record or
+    its identity stops the rest; one of a spell, index, scheduler or configuration is logged and swallowed.
 - `SpellbookConfiguration` is validated/frozen before conjure.
 - Cleanup is idempotent, unregisters local lineages from SpellSystemStates, cleans its spells - the parked
   versions and the indexes only they hold included since 0.2.8260 - releases the creation gate of every index it
-  ends since 0.2.8331 (C10 of GitHub #209), and clears configuration, validators, and logger. EVIDENCE:
+  ends since 0.2.8331 (C10 of GitHub #209), and clears its own configuration (a frame-shared one is only let go of)
+  and its logger, the caller's own too. EVIDENCE:
   src/melder/aether/spellbook/spellbook.py:_cleanup_spells
 - A window's record is created at its root start (`begin_transaction`), popped once at its outermost end
   (`_finish_bind_window`) and cleaned by `_end_bind_window` after its marks are cleared and its reason closed; the
@@ -1988,7 +2003,19 @@ Owned State:
 - Bind: one `SpellCodeDigest` (`_spell_code_digest`, 0.2.8257), cleaned and deleted in `Bind.cleanup` under its lock.
 
 Lifecycle/Cleanup:
-- SpellIndex and Spell are Cleanable and null references on cleanup; a SpellIndex keeps its id and its binding
+- Cleanup is required (D57, D64). What the code does, compared on GitHub #485 (source 0.2.8346):
+  - Owns and ends: `Bind` its examiner and its code digest; a `Spell` its profile, compiler artifact, creation
+    context, factory and switch; a `SpellIndex` its member list.
+  - Only borrows: `Bind` the Book and the lifecycle hooks; a `Spell` the Book, the spell system states, the owner's
+    store, the class or object (never disposed), its index and its gate.
+  - Who calls it: the Spellbook. `Bind` first thing when the Book ends; a spell by `cleanup_spell` or at the Book's
+    end (a direct `Spell.cleanup()` goes through the Book); an index with its last version or at the Book's end.
+  - Order: in the spell-cleanup route the index ends before its last version. A second call returns. Not every
+    method refuses afterward; some raise AttributeError.
+  - Not kept today: what the id work remembers lives until the Book ends (#409); a bind refused before its `Spell`
+    exists leaves an index and a profile behind (#441); nothing calls `Scan.cleanup()`; failures in a spell's child
+    cleanups are swallowed.
+- SpellIndex and Spell are Cleanable and delete their fields on cleanup; a SpellIndex keeps its id and its binding
   (0.2.8273), immutable values a racing reader must never find deleted.
 
 Concurrency/Threading:
@@ -3660,6 +3687,15 @@ Owned State:
 - `CapabilityRiftSpace`: the base room-owned state above, plus one owned `_devops_system` (0.2.8338).
 
 Lifecycle/Cleanup:
+- Cleanup is required (D57, D64). What the code does, compared on GitHub #485 (source 0.2.8346):
+  - Owns and ends: a room's configuration, space (viewer, workstation, command, event and memory systems), gate,
+    projections, link contracts and logger.
+  - Only borrows: Nexus. Live objects a room hands out keep working after it ends, except in the frame modes
+    `single` and `one_per_workspace`, where closing the room ends its own world.
+  - Who calls it: `Nexus.remove_rift` and `Nexus.cleanup`, after draining the gate. A second call returns.
+  - Not kept today: a room doesn't end when a linked world ends (#312); a direct `rift.cleanup()` leaves the Rift
+    registered, so `remove_rift` refuses it and rule changes on a shared frame fail (run); `CodegenSystem` ends only
+    its monitor; a failing child stops the teardown, which can't be resumed.
 - `Nexus` is singleton, boot-hosted by `Aether`, and may remain inert until
   configured/enabled.
 - `Rift` cleanup clears the owned space, config snapshot, `RiftGate`,
@@ -3761,9 +3797,9 @@ Concurrency/Threading:
   first-time callers so they raise. A release after cleanup is a no-op: the cleanup cleared every ticket, and the
   doors hold the gate in a local because the teardown deletes the fields that led to it. Untagged on purpose, as
   Nexus calls them with the gate disabled or closed: `Rift.list_assigned_frame_names`,
-  `get_selected_contract_names`, `refresh_runtime_projections`, `mark_registered` / `mark_active` /
-  `mark_inactive`, `on_nexus_frame_disposed`, the properties, and the internal `_get_frame_link_contract` and
-  `_create_frame_link`. Re-entry is one thread-local read and write, with no lock.
+  `get_selected_contract_names`, `refresh_runtime_projections`, `mark_registered` / `mark_active` (`mark_inactive`
+  and `on_nexus_frame_disposed` have no caller, #312), the properties, and the internal `_get_frame_link_contract`
+  and `_create_frame_link`. Re-entry is one thread-local read and write, with no lock.
   EVIDENCE:
   - `src/melder/nexus/rift/rift_gate/rift_gate.py:46-65` (`_RiftGateHolder`), `:68-145` (the class docstring),
     `:316-468` (`admit_ticket`, `register_ticket`, `unregister_ticket`), `:506-628` (the drains)
@@ -5397,8 +5433,23 @@ Owned State:
 - Conduit metadata (`_id`, `_name`, `_automatic`, `_aetheric_frame`).
 
 Lifecycle/Cleanup:
+- Cleanup is required (D57, D64). What the code does, compared on GitHub #485 (source 0.2.8346):
+  - Owns and ends: its child conduits (through its ward), its spell spaces and their pool, its Meld, ward, store,
+    cluster facade and logger; a root also its Book.
+  - Only borrows: the frame, the configuration, Nexus, the gate controller and its root.
+  - Who calls it: the program (`cleanup()` or leaving `with`), the frame at its end, and the parent's ward for a
+    child.
+  - Order of a permanent end: cluster exit, gates, facade, Meld, ward (the children end here), spell spaces, store,
+    then the Book.
+  - A second call returns. After the end, `enter_spellspace()` and the contract calls fail with AttributeError
+    (#436).
+  - Not kept today: the ward ends before the store, so a consumer that takes a `SpellContract` is not disposed
+    (#403); only failures of the facade, ward, spaces and store are raised, others are logged or abort the rest; a
+    spell space another thread holds open outlives the conduit (#474); a pooled child can get itself as its own
+    child (#480).
 - Root cleanup (and a lesser's permanent cleanup) fires hooks, tears down Meld, ConduitWard, SpellSpaces
-  and Creations, then the logger, and raises the collected disposal failures last (0.2.8203). A root first
+  and Creations, and raises the collected disposal failures last (0.2.8203); the ward ends the logger before the
+  store is ended. A root first
   closes every creation gate it owns and gives the melds inside up to one second (0.2.8331). A lesser's
   soft cleanup is its pool return: descendants, SpellSpaces, own store, retirement or detach, hooks, pool,
   then its disposal failures. `with conduit:` runs that cleanup at block exit.
@@ -5686,15 +5737,26 @@ Outputs:
 
 Owned State:
 - `_contracts`, `_initiated_index`, `_received_index`.
-- `_lesser_conduits`, `_parent_conduit`, `_root_conduit`.
+- `_lesser_conduits`, `_devops_identity` (owned, ended at cleanup).
+- `_parent_conduit`, `_root_conduit`, `_conduit`, `_conduit_cloud`, `_logger` (borrowed).
 - `_policy` and `_dynamic` flags.
 
 Lifecycle/Cleanup:
+- Cleanup is required (D57, D64). What the code does, compared on GitHub #485 (source 0.2.8346):
+  - Owns and ends: its contracts (each sits in both wards; the one that severs ends it), its child conduits and its
+    `_devops_identity`.
+  - Only borrows: its conduit, the cloud, the parent, the root and the conduit's logger.
+  - Who calls it: only the Conduit, from its lesser and its normal teardown.
+  - Order: sever the links, end the children, leave the parent's registry, empty the maps, end the identity, delete
+    the fields, logger last. A second call returns.
+  - Not kept today: the links end before the conduit's store does (#403; swapping the two steps inside the ward
+    changes nothing, ending the store first does); it ends the logger it only borrows, so later teardown errors of
+    the conduit are lost; a sever that fails leaves the peer a contract that is not ended.
 - Cleanup is ORDERED AND BEST-EFFORT, and the order is the point. Under the
   ward lock, with the standard double-checked `_cleaned` guard: sever peer
   contract links FIRST (which updates the Spellbook's maps, so the peer stops
-  seeing this ward before this ward stops existing), then sever lesser-conduit
-  links, then clear `_lesser_conduits`, `_contracts`, `_initiated_index` and
+  seeing this ward before this ward stops existing), then end the child conduits (`permanent_cleanup()`), then leave
+  the parent's registry, then clear `_lesser_conduits`, `_contracts`, `_initiated_index` and
   `_received_index`, then transition `_conduit_type` to `ConduitState.CLEANED`,
   and only then set `_cleaned = True`.
 - Severing is best-effort by design: a peer that has already gone away must not
@@ -5865,8 +5927,8 @@ Key Files (C1):
 - Policies gate link behavior (default, whitelist_all, block_all, inbound_only, outbound_only).
 - Permissions on each Spell (read/create/block) govern access by borrowers.
 - ConduitCluster can auto-share root spell lineages among members. Sharing uses
-  a cluster-scoped `root_spell_id` (`cluster:{name}:{owner_id}:{spell_id}`) so
-  cluster teardown removes only cluster-created contracts, and defaults
+  a cluster-scoped `root_spell_id` (`cluster:{name}:{owner_id}:{spell_id}`) so a member's leave removes only
+  cluster-created contracts (the cluster's teardown removes none), and defaults
   permissions to `spell.permissions` (fallback "create") with optional dependency
   linking.
 - Conduit link/sever operations fire `on_conduit_post_link` and
@@ -6107,14 +6169,27 @@ Owned State:
   documented tombstone (0.2.8203).
 
 Lifecycle/Cleanup:
-- Cleanup detaches both registries first, disposes through
+- Cleanup is required (D57, D64). What the code does, compared on GitHub #485 (source 0.2.8346):
+  - Owns and ends: the live objects and their disposal records, the managed pools, and its build locks and slot
+    records.
+  - Who calls it: the store's owner. A conduit its store, a spell space its own, a cluster its team store; a store
+    its pools.
+  - Order: the pools first, newest first, then the objects, newest first; failures are raised together. An object a
+    pool has lent out stays with its holder, but the children recorded with it are ended.
+  - A second call returns. A later add is refused (and the object disposed); a late `register_slot` fails with
+    AttributeError.
+  - Not kept today: "newest" means by when a store key was first built, so after a purge, an override, a notch or a
+    transfer a dependency can end first (#470); Ctrl+C in a disposal method leaves the rest open; a pooled object
+    released twice is closed twice (#476); a transfer drops the new owner's own `many` objects (#458); disposal
+    names for an existing object are not run (#460).
+- Cleanup detaches both registries and the pools first, disposes through
   `_disposable_creations`, then drops the live field surface.
 - DISPOSAL ORDER IS REVERSE CREATION ORDER (2026-08-01): both the across-keys walk and the within-`many`-bucket walk
   run newest-first. Resolution registers a dependency BEFORE the dependent that holds it, so forward teardown would
   dispose the dependency while a dependent's own disposal method could still reach for it - the same defect class as
   python-dependency-injector issue #432. No ordering structure is needed: `_disposable_creations` is a plain dict,
-  dict iteration is insertion-ordered by language guarantee, and insertion happens at creation time, so the registry
-  already IS the creation-order record.
+  dict iteration is insertion-ordered by language guarantee, and a key is inserted when its first entry is built and
+  keeps that place, so this is the order of the keys and not of the objects (#470).
   EVIDENCE: src/melder/aether/conduit/creations/creations.py:461-556.
 - That covers ordering WITHIN one scope. Ordering BETWEEN scopes (lesser conduit
   before root, narrower existence before broader) remains owned by the conduit
@@ -6124,8 +6199,8 @@ Lifecycle/Cleanup:
   finishes when a disposal method fails, then raises the store's group (0.2.8203).
 - Cleanup and reusable clears do not wait for in-flight builds (they hold build
   locks, not the store lock). Cleanup deletes `_slot_guards`, `_slot_shapes` and `_shelves` but keeps `_lock`, so a
-  late publish can observe `_cleaned` and be refused instead of failing on a
-  missing attribute.
+  late publish with disposal methods can observe `_cleaned` and be refused; `register_slot` does not look, and fails
+  on a missing attribute.
 
 Concurrency/Threading:
 - Two lock roles (2026-09-25). The leaf store `RLock` keeps the two maps paired and
@@ -6809,14 +6884,26 @@ Owned State:
   - spellspace and owner-conduit ids
 
 Lifecycle/Cleanup:
-- Cleanup clears spellbook references and CreationContext caches.
+- Cleanup is required (D57, D64). What the code does, compared on GitHub #485 (source 0.2.8346):
+  - Owns and ends: its three lookup caches and its compiler system. A creation context belongs to its spell and ends
+    with it.
+  - Only borrows: the Book and its maps, the creation stores and the hook maps.
+  - Who calls it: a root's teardown, a lesser's permanent cleanup and a spell space's destroy. A pool return doesn't
+    call it.
+  - Order: it deletes its fields and ends the compiler system afterward. A second call returns; a later meld raises
+    AttributeError.
+  - Not kept today: a lesser going back to its pool keeps its cache, and with it any object passed as `spell=`
+    (run); a creation context's cleanup swallows errors (#439); the cache can grow past its limit (#477);
+    `SpellContract` and `SpellMap` cleanup empty the caller's own `override`.
+- Cleanup clears the spellbook references, the lookup caches and the compiler system; creation contexts end with
+  their spell.
 
 Concurrency/Threading:
 - The Meld instance `RLock` does NOT serialise resolution. It guards cleanup, lazy SpellCompilerSystem creation and
   hook-map changes only; two melds on one conduit run concurrently.
   EVIDENCE: src/melder/aether/conduit/meld/meld.py:299 (the RLock, in `__init__`) and its `with self._lock` sites:
-  400 (`cleanup`), 2364 (`_get_spell_compiler_system`), 2393 (`hooks_modified`), 2448 (`_reset_pooled_meld_hooks`),
-  2509 (`register_meld_hooks`) and 2562 (`set_meld_hooks`); remeasured 2026-12-15 at 0.2.8335.
+  400 (`cleanup`), 2366 (`_get_spell_compiler_system`), 2395 (`hooks_modified`), 2450 (`_reset_pooled_meld_hooks`),
+  2511 (`register_meld_hooks`) and 2564 (`set_meld_hooks`); remeasured 2026-12-15 at 0.2.8335.
 - Build-once exclusion is per slot: generated doors and plan steps hold the target
   store's `slot_guard(store_key)` (or `Spell._lock` for unique; by spell_id until 0.2.8274) across recheck ->
   construct -> publish, and take the store lock only as a leaf. All locks involved
@@ -7498,8 +7585,8 @@ Disposal metadata propagation (2026-09-05):
 
 Codegen IR export seams (2026-09-25):
 - `SpellCompilerArtifact._codegen_ir` is a plain dict `{"phase2_5", "phase8_11", "signatures"}`
-  allocated by `SharedCompilerExecutions.ensure_codegen_ir`. Every other artifact slot holds a
-  Cleanable phase object; the IR dict is the one value-shaped export surface.
+  allocated by `SharedCompilerExecutions.ensure_codegen_ir`. Most other slots hold Cleanable phase objects; a few
+  hold plain values (a shape profile, cache keys, flags).
 - `capture_phase2_5_codegen_ir` exports value-only rows for phases 2-5 (symbolic dependency tuples, local ordered
   node ids, dependency ids, phase-4 flags and issue codes, phase-5 root ids, ordered node ids, DAG edge rows
   `(parent, child, param_name, socket_kind)`, index spell ids) and signs them with SHA256. It is DORMANT: no phase
@@ -7760,7 +7847,16 @@ Owned State:
   (`ResolutionRunArtifacts`, owned by the run's `SpellCompilerSystem`, 0.2.8346).
 
 Lifecycle/Cleanup:
-- Cleanup clears phase artifacts and detaches from Spell.
+- Cleanup is required (D57, D64). What the code does, compared on GitHub #485 (source 0.2.8346):
+  - Owns and ends: each spell's compiler artifact (requirements, graph, frame, verdicts, analyses, model, plan,
+    creation); a run its whole-Book artifacts; a `SpellCompilerSystem` its compiler, validator and run artifacts.
+  - Only borrows: the spell and the Book that a call is given.
+  - Who calls it: the artifact only by `Spell.cleanup`; a system by whoever made it (the Book's creation flow, the
+    phases, the Meld).
+  - A second call returns. A cleaned `SpellCompilerSystem` or `SpellCompiler` raises AttributeError, not a refusal.
+  - Not kept today: the artifact swallows its children's failures; nothing ends a `SitePlanOverrideRuntime` or the
+    discovery systems; the two process-wide executor caches (up to 4,096 entries each) are never cleared.
+- Cleanup ends the phase artifacts (the artifact holds no Spell, only its id).
 - A spell's cleanup ends that spell's own parts only: its blueprint and, after a target-local pass, its own map and
   index. A whole-Book run's map and index end with the run (0.2.8346).
 
@@ -10505,6 +10601,15 @@ Concurrency/Threading:
 - The rollback takes no conduit lock (0.2.8332): `_rollback_inactive_members` takes both Books' locks once per
   member, in the forward move's order; `_versions_left_in_target` takes the target Book's lock alone; the note, the
   ERROR line and the incident are made with no Book or conduit lock held. No lock-order edge is added.
+Cleanup:
+- Cleanup is required (D57, D64). What the code does, compared on GitHub #485 (source 0.2.8346):
+  - Holds what it built: a preflight summary, the steps to take the transfer back, and a lock. Only borrows both
+    conduits, the spell, both Books, the managers and the source's logger.
+  - Who calls it: only the Conduit, for the helper that sizes the transaction. The helper of the real transfer and
+    of its sub-transfers is never cleaned.
+  - The undo steps end with `execute()`, after success and after failure. The plan a call returns is the helper's
+    own summary dict.
+  - Not kept today: a failed transfer keeps its pending-change record in the change control manager.
 Key Files (C1):
 - `src/melder/aether/conduit/conduit.py`
 - `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
@@ -10522,12 +10627,12 @@ Contract/Interface:
 - `share_to_borrower` calls `Conduit.add_spell_to_contract` with permissions from
   `spell.permissions` (defaults to "create" if missing) and dependency linking
   controlled by `auto_link_dependencies`.
-- `share_to_borrower` uses a cluster-scoped `root_spell_id`
-  (`cluster:{name}:{owner_id}:{spell_id}`) so cluster teardown removes only
-  cluster-created contracts.
+- `share_to_borrower` uses a cluster-scoped `root_spell_id` (`cluster:{name}:{owner_id}:{spell_id}`) so a member's
+  leave removes only cluster-created contracts (the cluster's teardown removes none).
 - `release_member` is every leave's ordered exit (0.2.8236): unelect first when the conduit leads, then
-  `handle_leave` unshares both directions while the share record exists, then `remove_member`; `drop_member` makes
-  the same changes without transactions for a root torn down with its frame or whose exit failed. Root teardown calls
+  `handle_leave` unshares both directions while the share record exists, then `remove_member`; `drop_member` unbinds
+  a leader, removes the member and unbinds its facade, without unsharing, for a root torn down with its frame or
+  whose exit failed. Root teardown calls
   it through `Conduit._leave_cluster_for_teardown`.
 - The team store (0.2.8237): `_team_store`, a `Creations` the cluster owns (owner and scope id the cluster id), holds
   the `unique_per_conduit_cluster` instances. `bind_elected_leader` binds each member root's `ClusterCreations`
@@ -10538,6 +10643,14 @@ Data Structures:
 - `members` set, `shared_spells` map and the owned `_team_store` (0.2.8237).
 Concurrency/Threading:
 - Cluster lock.
+Cleanup:
+- Cleanup is required (D57, D64). What the code does, compared on GitHub #485 (source 0.2.8346):
+  - Owns and ends: its team store, its DevOps identity and its member set. Only borrows the registry and the
+    members' facades.
+  - Who calls it: `ConduitCloud.delete_cluster` (which unelects the leader first) and the cloud at the frame's end.
+  - Order: its fields go before its store. A second call returns; later calls refuse.
+  - Not kept today: deleting a cluster leaves what it has lent with the members (run; no ticket); calling
+    `cleanup()` on the cluster itself leaves members bound to the ended store.
 Key Files (C1):
 - `src/melder/aether/conduit/conduit_cluster.py`
 
@@ -11550,9 +11663,9 @@ Contract/Interface:
   `_entered_door`: `get_frame_link_contract`, `create_frame_link`, `get_frame_viewer`, `get_nexus_frame`,
   `create_nexus_frame`, `list_accessible_nexus_frame_names`, `list_accessible_non_nexus_frame_names`. Untagged,
   because Nexus calls them with the gate disabled or closed: `list_assigned_frame_names`,
-  `get_selected_contract_names`, `refresh_runtime_projections`, `mark_registered` / `mark_active` /
-  `mark_inactive`, `on_nexus_frame_disposed`, the properties, and the internal `_get_frame_link_contract` and
-  `_create_frame_link` that untagged paths use.
+  `get_selected_contract_names`, `refresh_runtime_projections`, `mark_registered` / `mark_active` (`mark_inactive`
+  and `on_nexus_frame_disposed` have no caller, #312), the properties, and the internal `_get_frame_link_contract`
+  and `_create_frame_link` that untagged paths use.
 Data Structures:
 - one owned `_space`, `_is_registered`, `_is_active`, `_metadata`, one
   `FrameLinkContract` per engaged frame and one `RiftGate`. The room owns its event system, and borrows the gate
