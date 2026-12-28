@@ -31,7 +31,8 @@
   - `conjure` checks every spell once, and gives back the root (*published*). When a spell is broken, it raises
     the report, and there is no conduit (D5). The Book can conjure again once the cause is gone (*recovered*). A
     conjure that fails anywhere, also at its very end, raises (the owner, 2026-12-28). When only the very end
-    fails, the conduit stays today. Whether it should is kept for later, below (canvas 4).
+    fails, it raises and the conduit stays, and Nexus and the DevOps part are both told of it (the owner,
+    2026-12-28). *Not kept today* when telling Nexus raises: the DevOps part isn't told then (read, not run).
   - The first conjure settles which kind of world it is, and every later one inherits that (D3).
   - In an automatic world, nothing can be bound after the conjure (D4). In a dynamic one, a late bind is registered
     first, and checked in the same call. When it fails, it stays, broken, and the call raises (D13).
@@ -109,8 +110,6 @@ Good questions that aren't urgent. Each is to be thought through, and gets a tic
 1. **Ending a Book while its root lives.** Today `book.cleanup()` takes the spells from under the conduit, and
    its next meld fails with an internal error (canvas 1). Should the Book refuse, so that only the end of the
    root ends it?
-2. **A conjure that fails at its very end.** Every check has passed by then, and telling Nexus or the DevOps part
-   failed. The conduit stays behind (canvas 4). Should a dynamic world keep it for an agent, with both told?
 
 ## How it works
 
@@ -310,8 +309,8 @@ For **"when a spell is broken, it raises the report, and there is no conduit"** 
 4. In a world that is set to dynamic, conjure a Book in which one spell has two providers for one parameter. It
    raises, and names both. Clean one of them up, and conjure again. It works. As today.
 5. Make Nexus raise when it hears of the new conduit. *Today*, the call raises, a second one says that the Book has
-   conjured already, and `book.conduit` has the conduit. What has to come out: it raises. Whether the conduit stays is
-   open.
+   conjured already, and `book.conduit` has the conduit. What has to come out: it raises, the conduit stays, and both Nexus
+   and the DevOps part know it (the owner, 2026-12-28).
 
 For **"the first conjure settles which kind of world it is"** (D3):
 

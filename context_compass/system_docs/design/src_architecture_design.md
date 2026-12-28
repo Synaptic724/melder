@@ -82,8 +82,6 @@ They stand on #398 in full, under "Next questions".
    public. The same goes for canvas 6.
 4. **Does `with book:` go?** (canvas 8) Today, it only holds a lock. *Proposed:* yes, because everybody expects
    something else from it. `with book.conjure() as root:` does that.
-5. **Does a dynamic conjure that fails at its very end keep its conduit?** (canvas 4) *Proposed:* yes, with
-   Nexus and the DevOps part both told. Kept for later by the owner (2026-12-28).
 
 ### Open questions: Conduit
 
