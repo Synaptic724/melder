@@ -36,11 +36,20 @@
 - **Used by, and uses:** Used by Spellbook, at conjure and at a late bind, by Meld for a check that is owed, and by
   DevOps Control Plane. Uses Binding Pipeline, for what was read at the bind, and DevOps Control Plane, where it
   records its result.
+- **Threads** (D62, D63): a run's steps may be handed to the Book's worker threads. What a run finds out about a
+  spell is kept with the spell, under its lock.
 - **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
   holds, and to end what it owns. **Used:** the spell calls it for its plan and findings when the spell is cleaned
   up or gets a new plan (D12), and a run for what it builds for the whole Book when the run ends. A second cleanup
   does nothing. It holds what each step found out about a spell, and its plans. They end when the spell is cleaned
   up, or gets a new plan (*proposed*). The cache of plans on disk is no object, and stays.
+
+  | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
+  | --- | --- | --- | --- |
+  | The compiler of one run, its checks, and what it builds for the whole Book | The run | One for each run | When the run ends. A meld's door keeps one, and ends it with itself |
+  | What was found out about a spell, and its plans | The spell (D12) | One for all, with its own lock | When the spell is cleaned up, or gets a new plan |
+  | The two caches of compiled plans | Nobody | One for the process, each behind a lock | *Not kept today* (by reading): nothing ends them. Each keeps up to 4,096 entries for as long as the process runs |
+  | The plans on disk | Files, and no objects | - | They stay |
 - **How we'll know:** "Its checks", below, once it's written. Until then, the cases stand in
   `constructor_parameters.md`.
 - **State:** Built. Known differences:
@@ -50,6 +59,7 @@
     nothing raises.
   - #392: the check of a whole Book replaces every plan, also beside melds, and can freeze a spell.
   - It writes the finished plan into the creation context, which belongs to Meld.
+  - By reading, two caches of compiled plans have no owner (the table under "Cleanup").
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
@@ -63,3 +73,8 @@
 ## Its checks
 
 The seven cases for #390 and the ten for #408 (D53) stand in `constructor_parameters.md`.
+
+For **"everything releases its references"** (D64), *proposed*:
+
+1. End each thing in the table under "Cleanup" the way its row says, and keep only a weak reference to one thing
+   that it held. The weak reference is dead: nothing in Melder holds it. Not run.

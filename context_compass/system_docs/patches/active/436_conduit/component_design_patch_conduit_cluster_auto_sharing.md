@@ -33,11 +33,19 @@
   - The object of a cluster belongs to the cluster, and to none of its members (0.2.8237).
 - **Used by, and uses:** Used by AethericFrame, which owns the clusters, and by Conduit at the end of a root. Uses
   Conduit for pulls, Creations, DevOps Control Plane, Transaction Admission Plane and Crystallizer.
+- **Threads** (D62, D63): any thread may join, leave and meld through a member. Which member leads changes only
+  while no meld runs.
 - **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
   holds, and to end what it owns. **Used:** whoever deletes the cluster calls it then, and its world calls it when
   the world ends. A second cleanup does nothing. A cluster holds its store and its list of members. When it's
   deleted, its objects end, and what it has lent goes back (*proposed*). *Not kept today* (canvas 15).
-- **How we'll know:** `component_design_patch_conduit.md`, cases 13 to 17.
+
+  | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
+  | --- | --- | --- | --- |
+  | The cluster: its members, and what its root lends them | Its world | One for all. One lock guards the two lists | When it's deleted, or its world ends. It clears both lists, and lets go of its world's register |
+  | The team's store | The cluster | One for all. It's a store like any other (see Creations) | With the cluster. Its objects get their disposal methods |
+  | Each member's way to that store | The member conduit | No lock. It changes only while no meld runs | With the member |
+- **How we'll know:** `component_design_patch_conduit.md`, cases 13 to 17. And by the case under "Its checks".
 - **State:** Built. Known differences, without a ticket yet: canvas 13 to 17.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
@@ -47,3 +55,10 @@
 - **Why:** `decisions/INDEX.md`, D33. The other decisions stand with their tickets in the canvas.
 - **Still open:** One question, at the end of `src_architecture_design.md`, under "Open questions: ConduitCluster
   Auto-Sharing".
+
+## Its checks
+
+For **"everything releases its references"** (D64), *proposed*:
+
+1. End each thing in the table under "Cleanup" the way its row says, and keep only a weak reference to one thing
+   that it held. The weak reference is dead: nothing in Melder holds it. Not run.

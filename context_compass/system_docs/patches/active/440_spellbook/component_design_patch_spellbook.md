@@ -62,12 +62,24 @@
   ConduitWard, Meld, DevOps Control Plane and Transaction Admission Plane. It tells Nexus, Crystallizer and
   MutationResearch. It writes into Meld, Conduit, ConduitWard and its spells ("Where the borders leak" in `hld.md`).
   Aether only keeps the settings that a world shares, and calls nothing on a Book.
+- **Threads** (D62, D63): any thread may use a Book, and it changes its own lists under its lock. A bind window
+  belongs to the thread that opened it.
 - **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
   holds, and to end what it owns. **Used:** the end of its root ends the Book, and not before (*proposed*). A second
   cleanup does nothing. It holds its spells and their indexes, its windows, its plans, and its one root conduit.
   When the Book ends, its root ends first, then its spells and their indexes, and its own fields last (*proposed*).
   The settings that its world shares, it only lets go of. *Not kept today:* `cleanup()` takes the spells from under
   a root that goes on (canvas 1).
+
+  | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
+  | --- | --- | --- | --- |
+  | The Book | Its root conduit, which ends it when the root ends | One for all, with its own lock | When its root ends: everything below, and its logger last |
+  | Its spells and their indexes, the parked versions too | The Book | See Binding Pipeline | Each spell, then its index, after the binder and the workers have ended |
+  | What it has borrowed from other Books | The lender | One for all, under the Book's lock | The Book only clears its record |
+  | Its open bind windows | The Book | One thread each: the one that opened it | When the window's session ends, or with the Book |
+  | The worker threads that check and build | The Book | One pool for the Book | Before the spells. Each worker is told to stop, and waited for, up to 5 seconds. By reading, one that is still busy then goes on |
+  | Its settings | The Book, unless its world shares one set | One for all | Ended with the Book. Shared ones are only let go of |
+  | Its cache of plans | The Book | One for all | Ended with the Book |
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #294, #391, whose cause lies in SpellCompiler, and #402. Without a ticket
   yet: canvas 1 to 4, 6, 7, 9 and 11. #388 may be the one for canvas 1. melder_design_eng found four more on
@@ -165,3 +177,8 @@ For **"a plan from an earlier run is only used when everything that it was made 
 18. `Report` asks for `Storage`, which is another name for `SqlStorage`. `FileStorage` is bound as well. Conjure,
     and end the program. Let `Storage` mean `FileStorage`, and conjure again. `Report` gets a `FileStorage`.
     *Today*, by reading, it gets a `SqlStorage` (#464).
+
+For **"everything releases its references"** (D64), *proposed*:
+
+19. End each thing in the table under "Cleanup" the way its row says, and keep only a weak reference to one thing
+    that it held. The weak reference is dead: nothing in Melder holds it. Not run.

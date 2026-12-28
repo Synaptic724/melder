@@ -48,13 +48,22 @@
 - **Used by, and uses:** Used by ConduitWard, and by Conduit, which also builds one to know what a transfer will
   hold. Uses Aether, AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, Creations, DevOps Control Plane and
   Crystallizer. It writes into both Spellbooks and onto the spell ("Where the borders leak" in `hld.md`).
+- **Threads** (D62, D63): one transfer is one call on one thread. Changes that touch the same things are let in one
+  at a time (D23). *Not kept today* for melds that run beside it (#410).
 - **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
   holds, and to end what it owns. **Used:** the call that made the transfer does it before it returns, also when it
   fails. A transfer holds nothing after its call. Its steps for taking it back end with it, also when it fails
   (*proposed*).
-- **How we'll know:** `component_design_patch_conduit_ward.md`, cases 4 to 6 and 23 to 28.
+
+  | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
+  | --- | --- | --- | --- |
+  | The transfer itself, with its checks and the steps to take it back | The call that made it | One thread | When the call returns. *Not kept today* (by reading): nothing calls its cleanup on a real transfer, or on the ones it makes for dependencies. Only the look ahead that finds what a transfer touches does |
+  | The spell that moves | The new owner's Book, from the moment it moves | See Binding Pipeline | The old owner lets go of it |
+  | The objects that move with it (D16) | The new owner's store | See Creations | When that scope ends |
+- **How we'll know:** `component_design_patch_conduit_ward.md`, cases 4 to 6 and 23 to 28. And by the case under
+  "Its checks".
 - **State:** Built. Known differences: #210, #410, #458, #468, #475 and #478. Without a ticket yet: canvas 16 to 20
-  and 22.
+  and 22. By reading, a real transfer isn't cleaned up (the table under "Cleanup").
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
@@ -64,3 +73,10 @@
   `recheck_contract_consumers_when_provider_changes`.
 - **Still open:** One question, at the end of `src_architecture_design.md`, under "Open questions: Ownership
   Transfer".
+
+## Its checks
+
+For **"everything releases its references"** (D64), *proposed*:
+
+1. End each thing in the table under "Cleanup" the way its row says, and keep only a weak reference to one thing
+   that it held. The weak reference is dead: nothing in Melder holds it. Not run.

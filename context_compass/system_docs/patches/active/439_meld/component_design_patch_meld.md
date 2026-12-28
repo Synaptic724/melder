@@ -66,12 +66,21 @@
 - **Used by, and uses:** Used by Conduit, which has the public calls, and by Spellbook, Binding Pipeline,
   SpellCompiler and ConduitWard. Uses Aether, AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, Creations
   and DevOps Control Plane. It writes marks on a spell ("Where the borders leak" in `hld.md`).
+- **Threads** (D62, D63): any thread may meld through a conduit at the same time. A warm meld takes no lock. A spell
+  that is built for the first time is prepared by one thread, and the others wait for it.
 - **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
   holds, and to end what it owns. **Used:** the spell calls it for its creation context when the spell is cleaned
   up, and the conduit for its caches when it ends. A second cleanup does nothing. It holds the creation context of
   each spell, and its lookup caches. They end with their spell or their conduit, and a cache holds no object after
   its scope has ended (*proposed*). *Not kept today:* the cleanup of a creation context swallows its errors (#439),
   and the lookup cache can grow past its limit (#477).
+
+  | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
+  | --- | --- | --- | --- |
+  | A conduit's door for melding | Its conduit | One for all. The warm path reads without a lock, and checks a counter first | With the conduit. It lets go of the Book's maps, its caches and its hooks, and ends no spell of the Book |
+  | A spell space's door | The spell space | One thread | With the space |
+  | A spell's creation context: how it's built, ready to run | The spell | One for all. Its first build is done by one thread | When the spell is cleaned up, or its plan is made anew |
+  | What a door builds to check at a meld | The door | Shared by the door's melds | With the door |
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #392, #408, #410, #413. Without a ticket yet: canvas 1, 4, 5, 8 and 12, and
   what melder_design_eng found on 2026-12-25 (#439): a constructor that notches waits 30 seconds for itself (#473,
@@ -167,3 +176,8 @@ For **"a conduit refuses a spell that is made for a spell space"** (*published*)
 
 19. Meld it through a conduit, once while nothing is built on it, and once after something is. Both times, the error
     says that it takes a spell space. *Today*, the second one is an internal error (run on 2026-12-24, #413).
+
+For **"everything releases its references"** (D64), *proposed*:
+
+20. End each thing in the table under "Cleanup" the way its row says, and keep only a weak reference to one thing
+    that it held. The weak reference is dead: nothing in Melder holds it. Not run.

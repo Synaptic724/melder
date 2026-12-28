@@ -62,11 +62,20 @@
   It writes a borrowed spell into the borrower's Spellbook, and the link into the lender's. A transfer writes into
   both ("Where the borders leak" in `hld.md`). It may take an object out of Creations only for the lines above that
   say so.
+- **Threads** (D62, D63): any thread may link, lend, take back and end a link, while others meld. A ward takes its
+  own lock first, and a link's lock after it.
 - **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
   holds, and to end what it owns. **Used:** its conduit calls it, as the conduit itself ends. A second cleanup does
   nothing. It holds the links, the contracts and the list of children of its conduit. At the end, the children end
   first, and the links are let go of only after the borrower's objects have been disposed (*proposed*). *Not kept
   today:* it lets go of its links first, and that is the cause of #403.
+
+  | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
+  | --- | --- | --- | --- |
+  | The ward: what its conduit has lent and borrowed, and the list of its child conduits | Its conduit | One for all, with its own lock | As the conduit ends |
+  | A link between two conduits | The conduit that opened it (*proposed*). Either side may end it | One for all, with its own lock | When it's ended, or when either conduit ends |
+  | A share in a link: which spell, with which permission | The link | One for all, with its own lock | When it's taken back, or with the link |
+  | A borrowed spell | The lender's Book | See Binding Pipeline | The borrower only lets go of it |
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #403, #404, #405, #414 (canvas 5), #415, #422 and #426. melder_design_eng
   found more on 2026-12-25 (#437): a lookup of borrowed spells that doesn't take the ward's lock, and a pull with
@@ -250,3 +259,8 @@ For **"two root conduits of the same dynamic world can link"** (*published*):
 
 29. Link two conduits, and link them again. The second call changes nothing. Then link one to itself, to a child
     conduit, and to a conduit of another world. All three are refused, and nothing has changed. As today.
+
+For **"everything releases its references"** (D64), *proposed*:
+
+30. End each thing in the table under "Cleanup" the way its row says, and keep only a weak reference to one thing
+    that it held. The weak reference is dead: nothing in Melder holds it. Not run.

@@ -57,12 +57,25 @@
   Crystallizer and Nexus. Uses AethericFrame, Spellbook, Binding Pipeline, SpellCompiler, ConduitWard, Meld,
   Creations, DevOps Control Plane, Transaction Admission Plane, Crystallizer and Nexus. It writes into ConduitWard
   and Meld ("Where the borders leak" in `hld.md`). Aether only reads one of its fields.
+- **Threads** (D62, D63): any thread may meld through a conduit, open child conduits under it and end it. A spell
+  space belongs to the thread that entered it.
 - **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
   holds, and to end what it owns. **Used:** the scope above it, or the program that opened it, calls it when the
   scope ends, by `cleanup()` or by leaving its `with` block. A root is ended by the program. A second cleanup does
   nothing. It holds its children, its spell spaces, its store, its ward and its gate. The order stands under
   "Promises": its children, its spell spaces, its own objects, and its fields last. What it borrows from its root or
   its world, it only lets go of.
+
+  | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
+  | --- | --- | --- | --- |
+  | A conduit | The conduit above it, or the program that opened it. The program, for a root | One for all. It has its own lock, and a gate that admits melds | When its scope ends. A child goes back to its root's pool. A root is torn down, and ends its Book |
+  | Its child conduits | Their parent | One for all, each | With their parent, before its spell spaces and objects |
+  | The pool of idle child conduits | The root | One for all | When the root ends |
+  | Its spell spaces | Their conduit | One thread each: the one that entered it | When its block ends, or with its conduit. It goes back to the pool |
+  | The pool of idle spell spaces, and the list of live ones | The conduit | One for all | With the conduit |
+  | Which spaces each thread is in | The conduit | One on each thread | A space leaves it when its block ends. All of it goes with the conduit |
+  | Its gate | The conduit | One for all | First, when the conduit ends |
+  | Its store, its door for melding and its ward | The conduit | See Creations, Meld and ConduitWard | In the conduit's teardown |
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences, without a ticket yet: canvas 1 to 4, 6, 7, 9 and 20. A hook of a conduit, a
   link or a contract that fails is only written to the log (canvas 8). The rule that "After an error", in section 5
@@ -154,3 +167,8 @@ cluster spell that takes a `Config`:
     owner can, until somebody refreshes the shares.
 17. A fourth root joins, and is linked to one member only. The join raises at its end, and names the two that it
     can't share with. *Today*, it says nothing.
+
+For **"everything releases its references"** (D64), *proposed*:
+
+18. End each thing in the table under "Cleanup" the way its row says, and keep only a weak reference to one thing
+    that it held. The weak reference is dead: nothing in Melder holds it. Not run.

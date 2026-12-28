@@ -44,10 +44,21 @@
 - **Always holds:** One place decides what a room may see, and every call goes through it (*proposed*).
 - **Used by, and uses:** Used by agents and tools. Spellbook tells it what has changed. Uses Aether, Conduit,
   Spellbook, DevOps Control Plane, MutationResearch and Crystallizer.
+- **Threads** (D62, D63): any thread may use Nexus and a room. Agents in one room share its workstation, so one can
+  change what another has selected (the owner, 2026-11-08).
 - **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
   holds, and to end what it owns. **Used:** whoever opened the room calls it when the room is closed, and its world
   ends what is left open. A second cleanup does nothing. A room holds its rules and what it has handed out. It ends
   when it's closed or its world ends, and nothing that it handed out works after that (*proposed*).
+
+  | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
+  | --- | --- | --- | --- |
+  | Nexus | The root of the process | One for the process, with one lock | When that root ends. The rooms' gates drain first, and the logger goes last |
+  | A room and its gate | Nexus | One for all its agents. The gate admits them | When the room is closed, or with Nexus |
+  | A room's workstation: what agents have put there by name | The room | One for all its agents | With the room. It clears what it holds, and what it only points to weakly never kept anything alive |
+  | A room's commands, memory, events, viewer and code runner | The room | One for all its agents | With the room |
+  | The access rules, and the descriptions of worlds | Nexus | One for all, each with its own lock | With Nexus |
+  | The record of the worlds that Nexus made | Nexus | One for all, with its own lock | With Nexus, which only lets go of them |
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #419, #420, #421, #423, #424, #425 and #427. #428 collects them, with four
   more that have no ticket of their own. In a codegen room, the rules about conduits and spells don't hold for room
@@ -102,3 +113,8 @@ reaches only the worlds that it's linked to"** (*published*). The answers of *to
     there is nothing whose methods it could call. *Today*, no policy does that.
 16. In a static room, call a method of an object that exists already. It works (D52). No command of that room
     creates an object or a link. As today.
+
+For **"everything releases its references"** (D64), *proposed*:
+
+17. End each thing in the table under "Cleanup" the way its row says, and keep only a weak reference to one thing
+    that it held. The weak reference is dead: nothing in Melder holds it. Not run.

@@ -71,13 +71,22 @@
   one for each cluster, and they end them. Aether makes and ends the one way back into the pools. ConduitWard takes
   objects out, as its entry says. Uses Binding Pipeline, for the lifetime of a spell, its disposal methods and the
   settings of a pool, and Conduit, to know the root that somebody means.
+- **Threads** (D62, D63): any thread may meld from one store at the same time.
 - **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
   holds, and to end what it owns. **Used:** the scope that owns the store calls it when the scope ends (D11), and
   the newest object ends first. A second cleanup does nothing. Ending what it holds is its job ("Promises", above).
   A store and a pool end after their objects, and a store that has ended takes nothing new in.
+
+  | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
+  | --- | --- | --- | --- |
+  | A store: the objects of one scope | The conduit, spell space or cluster that it belongs to | One for all, with its own lock | When its scope ends: the pools first, then the objects, newest first |
+  | The objects in it | The store (D11) | They're the user's own | Each gets its disposal methods once, and the store lets go of it |
+  | A pool of managed objects | The store of its root | One for all. Taking one that's ready, and giving one back, need no lock | With the store: its objects end, and the pool lets go of its spell. *Not kept today* (by reading): its other references stay until the pool itself is dropped |
+  | A lease on a managed object | Whoever took it | One thread | When it's given back, it lets go of the object and the pool |
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #403, #404, #468 (canvas 1), #469 (canvas 2), #470 (canvas 3), #458 (canvas
-  5) and #459 (canvas 10). Canvas 4 has no ticket yet. Not built yet: D54 (#460).
+  5) and #459 (canvas 10). Canvas 4 has no ticket yet. Not built yet: D54 (#460). By reading, a managed pool keeps
+  references after its cleanup (the table under "Cleanup").
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
@@ -175,3 +184,8 @@ For **"an object ends with the scope that built it"** at a transfer (D11):
 24. A conduit borrows a `many` with `close`, and builds two objects. Then the spell is handed to it, together with
     an object of the old owner. End the new owner. All three are closed. *Today*, only the one that arrived is.
     *Open,* until the owner has answered.
+
+For **"everything releases its references"** (D64), *proposed*:
+
+25. End each thing in the table under "Cleanup" the way its row says, and keep only a weak reference to one thing
+    that it held. The weak reference is dead: nothing in Melder holds it. Not run.

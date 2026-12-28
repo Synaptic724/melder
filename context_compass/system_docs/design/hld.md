@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 16, of 2026-12-27.
+**Signed off:** Not yet. This is a draft. It's draft 17, of 2026-12-28.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 16. Not signed off |
+| Status | Draft 17. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -483,6 +483,9 @@ it has what it knows and what it decides.
     made without a configuration (3).
 32. A build plan from an earlier run can be used although a parameter of a constructor means another class now. Then
     the wrong object arrives, and nothing says so (#464).
+33. Four things don't keep the cleanup rule (D64), by reading and not run. Nothing calls the cleanup of a scan, or
+    of the helper of a real transfer. A managed pool keeps references after its cleanup. And two caches of compiled
+    plans have no owner: they keep up to 4,096 entries each for as long as the process runs. None has a ticket yet.
 
 ## 6. Delivery and operation
 
@@ -566,3 +569,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   and decided that cleanup is required in everything, to release references, with one owner responsible for each
   thing that has to be ended (D64).
 - 2026-12-27, draft 16, melder_architect: cleanup is written as a responsibility, with how it's used (D64).
+- 2026-12-28, draft 17, melder_architect: every part draft has a table of who owns what, how many threads may use
+  it, and when it's released. New in "What doesn't match yet": 33.
