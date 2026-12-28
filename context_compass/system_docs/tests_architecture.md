@@ -341,6 +341,9 @@ The most important recent integration addition is the dedicated
 - GUARDRAIL - SCOPE: `testpaths` pins collection to `tests/` and the lessons' harness, and
   `norecursedirs` keeps benchmark, planning, experience and build trees out of
   collection even though they contain Python.
+- GUARDRAIL - STORAGE (0.2.8354, GitHub #488): `tests/conftest.py` and the lessons' `conftest.py` set `MELDER_HOME`
+  to a folder of the run before melder is imported, and remove it when the process ends, so no test writes into the
+  user's folders and the programs a test starts inherit it.
 - GUARDRAIL - SINGLETON RESET: runtime-heavy tests reset singleton state rather
   than inheriting it. `Aether` is a process singleton, so without this a test
   file would silently depend on whichever file ran before it.
@@ -827,12 +830,12 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
 - TREE ARTIFACTS: cache tests write inside the repository - twelve `CachingSystem`
   unit tests use cwd-relative `tests/unit/melder/utilities/_caching_system_tmp_*`
   directories (under `tests/tests/...` when pytest runs from `tests/`), and
-  component cache tests write under the package directory (`src/melder/tests/...`).
+  component cache tests write into Melder's cache folder of the run (0.2.8354).
   `.gitignore` covers `*.meldercache`, the legacy `*.melc` and the `tests/tests/...` form, so the caches
   never reach a commit (six `bundle.json` files under the `_load_*` directories did;
   see `## Unknowns`), but they survive between runs; newer tests use `tmp_path`. The 0.2.8266 refused-save
-  component tests and the Windows-only held-bundle meld test turn caching on for frames of their own under the
-  default conjure-cache root (`src/melder/__melder_cache__/__conjure_cache__/<frame>/` from a source checkout),
+  component tests and the Windows-only held-bundle meld test turn caching on for frames of their own under
+  Melder's cache folder of the run (below `MELDER_HOME`, 0.2.8354),
   empty those folders first and remove them at teardown, best-effort (a scanner may still hold a bundle on
   Windows). The
   two synthetic-module benches write case packages under
@@ -1408,7 +1411,8 @@ graph TD
 - `tests/integration/melder/conduit/test_conduit_integration_windows_held_cache_bundle.py`
 - `tests/unit/architecture_and_design/test_lifetime_pages_name_every_existence_member.py`
 - `tests/unit/architecture_and_design/test_source_follows_the_code_rules.py`
-- `src/melder/aether/aetheric_frame/aetheric_frame_configuration.py` (`resolve_conjure_cache_root_path`)
+- `src/melder/utilities/storage/storage_folders.py` (`StorageFolders`; the two root resolvers of the frame's
+  configuration are gone since 0.2.8354)
 - the next 19 files read whole (2026-11-08), and an AST scan of the suite's fixtures for an Aether reset after
   `yield` with no `Aether()` after it
 - `tests/_one_active_spell_per_address_support.py`

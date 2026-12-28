@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/asset_management/asset_management_system.py",
- "source_sha256": "a0f4656170c9b9848d16ac455149b4962c319d1ececb3e29bdd1d57001424119",
+ "source_sha256": "16bbe316b48ffc48835881078781dcc42f9e94b7ce4f97d1cdd1670f008f8400",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.asset_management.asset_management_system": {
@@ -28,7 +28,7 @@
    "label": "AssetManagementSystem",
    "kind": "class",
    "file": "src/melder/crystallizer/asset_management/asset_management_system.py",
-   "lineno": 37,
+   "lineno": 38,
    "bases": [
     "Cleanable"
    ],
@@ -61,13 +61,14 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "0cd490167dd0ca8dfd4edaa518a3e39ff19832ca79b537f8917b74f449261694",
+   "span_sha256": "7af68f73613c95bd7ff3af18ef2b91d219cfbefa9dec7b1031ff05ed238eb510",
    "role": "Bytes-at-rest custody (S3): cache files, formation files, and the ExternalPersistenceManager DB seam over a borrowed record.",
    "responsibilities": [
     "flush_checkpoint = seal-then-ship (cache write, FIFO retention at the record's live cap, lenient upload leg; one feedstock pull)",
-    "reload lanes (cache/remote) feed the record's insert sink insert-if-absent",
+    "reload lanes (cache/remote) feed the record's insert sink insert-if-absent; a cached file that another program has just deleted is left out",
     "formation file store/load/list",
-    "EPM configure/describe/reload_from_external"
+    "EPM configure/describe/reload_from_external",
+    "hands the Aether's StorageFolders on to its CrystallizerCache (0.2.8354)"
    ],
    "owns_state": [
     "CrystallizerCache",
@@ -76,7 +77,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "0cd490167dd0ca8dfd4edaa518a3e39ff19832ca79b537f8917b74f449261694"
+   "semantics_authored_against": "7af68f73613c95bd7ff3af18ef2b91d219cfbefa9dec7b1031ff05ed238eb510"
   }
  },
  "edges_out": [
@@ -143,6 +144,7 @@
   "CrystallizerCache": "melder.crystallizer.asset_management.crystallizer_cache.CrystallizerCache",
   "ExternalPersistenceManager": "melder.crystallizer.asset_management.external_persistence_manager.ExternalPersistenceManager",
   "MeshInterfaceContract": "melder.crystallizer.asset_management.mesh_interface_contract.MeshInterfaceContract",
+  "StorageFolders": "melder.utilities.storage.storage_folders.StorageFolders",
   "ExternalPersistenceManagerConfiguration": "melder.crystallizer.asset_management.external_persistence_manager_configuration.ExternalPersistenceManagerConfiguration",
   "PersistenceSystem": "melder.crystallizer.persistence.persistence_system.PersistenceSystem",
   "RecordVersion": "melder.crystallizer.persistence.record_version.RecordVersion",

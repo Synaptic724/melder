@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py",
- "source_sha256": "2096cdeb3e2f25142636db08cfc7dac502ddbc70b6bd9c4aa2fceb3b4028c62c",
+ "source_sha256": "291422a0a82b41e298731af45f8db07571d72db2307d8c8077a41968fdc49e83",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.bootstrap_loader": {
@@ -42,15 +42,16 @@
     "with_pull_remote"
    ],
    "shape": {
-    "method_count": 10,
+    "method_count": 9,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "0d340f337e26f7be695207f235b2749a8e59de675d742e17e12a7a9fd9c6e32f",
+   "span_sha256": "8000b0b5634f64166227f08bea90f1a0bd1f394d99432a47284e2907256d9ab8",
    "role": "Single-use fluent pod-boot lane composing ONLY Crystallizer facades.",
    "responsibilities": [
-    "activate -> attach manager -> cache reload (fresh-ever pods legally boot empty) -> remote pull with local re-store -> chain-verify gate (broken refuses) -> newest-checkpoint load_checkpoint",
-    "returns one bootstrap report (reload summaries, chain verdict, restore report)"
+    "activate -> attach manager -> cache reload (fresh-ever pods legally boot empty) -> remote pull with local re-store -> chain-verify gate (broken refuses) -> load_checkpoint of the checkpoint that the chain report names, the one made last (0.2.8354, GitHub #511)",
+    "returns one bootstrap report (reload summaries, chain verdict, restore report)",
+    "creates its profile when the process doesn't know it and makes it the active one, so what the program records goes there too (0.2.8354)"
    ],
    "owns_state": [
     "held configurations until consumed"
@@ -58,7 +59,7 @@
    "phases": [
     "init"
    ],
-   "semantics_authored_against": "0d340f337e26f7be695207f235b2749a8e59de675d742e17e12a7a9fd9c6e32f"
+   "semantics_authored_against": "8000b0b5634f64166227f08bea90f1a0bd1f394d99432a47284e2907256d9ab8"
   }
  },
  "edges_out": [
@@ -103,9 +104,7 @@
  ],
  "published_aliases": [],
  "imports": {
-  "ClassVar": "typing.ClassVar",
   "Dict": "typing.Dict",
-  "List": "typing.List",
   "Optional": "typing.Optional",
   "CrystallizerConfiguration": "melder.crystallizer.configuration.crystallizer_configuration.CrystallizerConfiguration",
   "Crystallizer": "melder.crystallizer.crystallizer.Crystallizer",

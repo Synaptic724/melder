@@ -1716,6 +1716,21 @@ Key Files (C1):
 - `tests/unit/melder/aether/conduit/meld/test_meld_doors_managed_spell_quantity.py` (meld doors, 2026-10-15)
 - `tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_owner_stamps.py` (2026-10-15)
 
+### Subcomponent: Storage Folders And Lines Of Saves (0.2.8354)
+Parent Component: Unit, Component and Integration Test Suites
+Purpose:
+- cover where Melder stores things, the limit on saved build plans, and which checkpoints a load takes (GitHub #488,
+  #506, #509, #510, #511). `tests/conftest.py` gives every run its own `MELDER_HOME`.
+Protects:
+- `tests/unit/melder/utilities/storage/test_storage_folders.py` (11): the two folders, `MELDER_HOME`, older versions.
+- `tests/unit/melder/utilities/test_asset_cache.py` (5): the loader at import never stops an import.
+- `tests/unit/melder/utilities/test_caching_system_limit.py` (7): one folder for all worlds, at most 100 plans.
+- `tests/unit/melder/crystallizer/persistence/test_checkpoint_lines.py` (7): a load follows one line of saves.
+- `tests/component/melder/aether/test_aether_component_melder_home.py` (10): `with_melder_home` and its refusals.
+- `tests/component/melder/crystallizer/test_crystallizer_component_saves_that_fail.py` (4): refused saves.
+- `tests/integration/melder/crystallizer/test_restart_integration.py` (6): save, end and start again.
+- `tests/integration/melder/storage/test_storage_integration.py` (6): real processes, each with its own home.
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

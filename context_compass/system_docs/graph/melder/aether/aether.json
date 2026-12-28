@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aether.py",
- "source_sha256": "55e071c6eb8ee9978f35293169a22114dc116c75a7b1b39db826f719f53561f7",
+ "source_sha256": "0f6d758a0f5b8f069cfca0c6d8bfa831e7fc343216bb519df3e7f5b5c2bd20a6",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aether": {
@@ -29,7 +29,7 @@
    "label": "Aether",
    "kind": "class",
    "file": "src/melder/aether/aether.py",
-   "lineno": 50,
+   "lineno": 51,
    "bases": [
     "Cleanable"
    ],
@@ -70,14 +70,15 @@
     "nexus",
     "process_wide_unique_spell_ids",
     "release_load_authority",
+    "storage_folders",
     "withdraw_load_worker"
    ],
    "shape": {
-    "method_count": 70,
+    "method_count": 72,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2af1484b1bdf6f3e85ada76fd4a434452ec266574dcc6f734136780e19874158",
+   "span_sha256": "9a0da7d8d7733509b047a2894a82c2b9aaecce47cc26fcd0f506b718537ad385",
    "role": "Global Melder substrate root.",
    "responsibilities": [
     "owns frames and frame registries",
@@ -95,7 +96,8 @@
     "creates a frame directly only on a thread of a running load that holds no mediator session (with no load running the gate admits nobody), else inside a FRAME_CREATE transaction on the root AethericMediator; _ensure_frame returns an existing frame, _create_frame raises ValueError for one",
     "holds load authority over frame transactions: acquire_load_authority takes the LoadGate and waits until no frame's change-control mediator reports an active session (RuntimeError after drain_timeout); release_load_authority returns it, enroll/withdraw_load_worker forward to the gate",
     "activate() validates the configuration and applies its logger settings to AetherUtilitySystem",
-    "detaches a frame that cleaned itself (_detach_cleaned_frame) and tells Nexus through check_for_aetheric_frame"
+    "detaches a frame that cleaned itself (_detach_cleaned_frame) and tells Nexus through check_for_aetheric_frame",
+    "owns the one StorageFolders, built before everything else and lent to the Crystallizer and every Spellbook (storage_folders); configure and activate take over the configuration's melder_home and refuse another home while a frame exists; creating a frame raises ValueError when MELDER_HOME holds a relative path (0.2.8354, GitHub #488)"
    ],
    "owns_state": [
     "_aetheric_frames",
@@ -116,7 +118,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "2af1484b1bdf6f3e85ada76fd4a434452ec266574dcc6f734136780e19874158"
+   "semantics_authored_against": "9a0da7d8d7733509b047a2894a82c2b9aaecce47cc26fcd0f506b718537ad385"
   }
  },
  "edges_out": [
@@ -173,6 +175,12 @@
   {
    "from": "melder.aether.aether.Aether",
    "to_label": "AethericFrame",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.aether.Aether",
+   "to_label": "StorageFolders",
    "relation": "creates",
    "confidence": "candidate"
   },
@@ -256,6 +264,7 @@
   "InitHelpers": "melder.utilities.helpers.init_helpers.InitHelpers",
   "new_ulid": "melder.utilities.helpers.ulid_factory.new_ulid",
   "IChannelLogger": "melder.utilities.interfaces.ichannellogger.IChannelLogger",
+  "StorageFolders": "melder.utilities.storage.storage_folders.StorageFolders",
   "LoadGate": "melder.utilities.synchronization.load_gate.LoadGate",
   "ConduitCloud": "melder.aether.aetheric_frame.conduit_cloud.ConduitCloud",
   "ChangeControlManager": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager",

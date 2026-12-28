@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/aetheric_frame_configuration.py",
- "source_sha256": "102400faa9b6af5f06dccef9f5cdef4d1edb25211a8bd6903a75657f7bdbb63b",
+ "source_sha256": "03893271e4ee08d6dba170041c214385d74f3ecbd2ca7e89d6b311caa704d3af",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.aetheric_frame_configuration": {
@@ -45,8 +45,6 @@
     "matches_posture",
     "max_transaction_wait_time_in_seconds",
     "origin_spellbook_id",
-    "resolve_conjure_cache_root_path",
-    "resolve_system_cache_root_path",
     "rift_enabled",
     "shared_framewide_spellbook_configuration",
     "system_cache_root_path",
@@ -70,11 +68,11 @@
     "with_system_state"
    ],
    "shape": {
-    "method_count": 45,
+    "method_count": 43,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c88846dedf3acd5a0b981a49c7bbdbae9024a4063e07a4e041c61a6086714c43",
+   "span_sha256": "daf0a0075324e531efdbef43d1a3959754bf4beb301f9599ca2cecd8e045d39a",
    "role": "Frame-level runtime posture of one AethericFrame: system state, ai-native, rift, caching, disable flags and transaction wait time; settled by freeze.",
    "responsibilities": [
     "stores system_state, ai_native_enabled, rift_enabled, shared_framewide_spellbook_configuration, system caching flag and root path, seven disable_* flags and max_transaction_wait_time_in_seconds",
@@ -85,7 +83,7 @@
     "freeze with a frame name, in a dynamic world with an activated Crystallizer, emits an AethericFrameCrystal of the posture; finalize freezes without one",
     "from_recorded_posture builds a frozen posture from a recorded frame payload and returns the keys it had to default",
     "matches_posture compares the fourteen settings of two postures (not id, origin or frozen)",
-    "resolves the cache root under the melder package root and rejects an absolute path; resolve_conjure_cache_root_path appends __conjure_cache__"
+    "keeps system_cache_root_path relative (an absolute path is rejected): it names a folder inside Melder's cache folder, __melder_cache__ by default; the Spellbook joins the two (0.2.8354, GitHub #488)"
    ],
    "owns_state": [
     "_id",
@@ -113,7 +111,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c88846dedf3acd5a0b981a49c7bbdbae9024a4063e07a4e041c61a6086714c43"
+   "semantics_authored_against": "daf0a0075324e531efdbef43d1a3959754bf4beb301f9599ca2cecd8e045d39a"
   }
  },
  "edges_out": [

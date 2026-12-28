@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/persistence/persistence_crystal.py",
- "source_sha256": "476c533dcdf516d70ddf6a3dfccf79be2d0f09990ad88e3f864d862b8d09e3da",
+ "source_sha256": "825bd877b9b237c6a90faf1a68e03c485f07792c595b774997f494389db285c0",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.persistence.persistence_crystal": {
@@ -39,22 +39,24 @@
     "description",
     "from_cached_item",
     "id",
+    "line_id",
     "profile_name",
     "replay_data",
     "sequence_range",
     "to_cached_item"
    ],
    "shape": {
-    "method_count": 11,
+    "method_count": 12,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "271c63be43c2eaa0858e346aa3438eaa5ad8567f2d22a3c095d95d7da587889c",
+   "span_sha256": "d6143e23f3e369438cca40875b113ca90e12754bca1fc93316fa4e6322064ddf",
    "role": "One sealed checkpoint: journal window + captured payloads; the durable unit.",
    "responsibilities": [
     "replay_data() feeds the restore engine",
     "to_cached_item()/from_cached_item() is the JSON codec for cache/DB transport",
-    "deeply detaches nested captured values at sealed checkpoint input and export boundaries"
+    "deeply detaches nested captured values at sealed checkpoint input and export boundaries",
+    "carries its line of saves (line_id, None for a checkpoint of 0.2.8353 or older) and its number in that line, from 1 (0.2.8354, GitHub #510)"
    ],
    "owns_state": [
     "_journal_segment",
@@ -64,7 +66,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "271c63be43c2eaa0858e346aa3438eaa5ad8567f2d22a3c095d95d7da587889c"
+   "semantics_authored_against": "d6143e23f3e369438cca40875b113ca90e12754bca1fc93316fa4e6322064ddf"
   }
  },
  "edges_out": [

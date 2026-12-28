@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/asset_management/crystallizer_cache.py",
- "source_sha256": "2eac482341b7f4fb0a4dc6d5749bbb8ba0fb952bdd0fd6ba54130bd3d59aa7d0",
+ "source_sha256": "f27227e261fa30bf48bcb2bae9f135bf09e484e6f57d65d671dac6d01b5b73e6",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.asset_management.crystallizer_cache": {
@@ -26,7 +26,7 @@
    "label": "CrystallizerCache",
    "kind": "class",
    "file": "src/melder/crystallizer/asset_management/crystallizer_cache.py",
-   "lineno": 10,
+   "lineno": 14,
    "bases": [
     "Cleanable"
    ],
@@ -46,16 +46,17 @@
     "store_formation"
    ],
    "shape": {
-    "method_count": 12,
+    "method_count": 13,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "355c61621a693f70a93d1825ba42eebc5978a771437eb1a539f096e11ab4ffe9",
-   "role": "Disk clerk for checkpoints: profile-scoped JSON files under __crystallizer_cache__.",
+   "span_sha256": "44da16772380d2fa27c30f2be959af2395ad3881f2b37ad27a15075a0a02933c",
+   "role": "Disk clerk for checkpoints and formations: JSON files in a folder for each profile, in the data folder that StorageFolders names.",
    "responsibilities": [
-    "atomic tmp+replace writes at {profile}/{checkpoint_id}.json (legacy flat reads tolerated)",
+    "writes whole files at {data folder}/{profile}/{checkpoint_id}.json: a tmp file of the writer's own, then a rename that is tried again on Windows (legacy flat reads tolerated); a refused write raises StorageFolderError, which names the folder and MELDER_HOME",
     "FIFO file retention at the checkpoint limit (enforce_cache_retention); the oldest is the earliest file name, a ULID, and no file is opened (0.2.8353)",
-    "per-profile listings feed reload_profile_from_cache"
+    "per-profile listings feed reload_profile_from_cache",
+    "borrows the Aether's StorageFolders (makes one without); programs that share a profile share its folder and its limit, and a file that another one deleted or holds open is no error (0.2.8354, GitHub #488)"
    ],
    "owns_state": [
     "cache root layout"
@@ -63,7 +64,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "355c61621a693f70a93d1825ba42eebc5978a771437eb1a539f096e11ab4ffe9"
+   "semantics_authored_against": "44da16772380d2fa27c30f2be959af2395ad3881f2b37ad27a15075a0a02933c"
   }
  },
  "edges_out": [
@@ -83,6 +84,12 @@
   },
   {
    "from": "melder.crystallizer.asset_management.crystallizer_cache.CrystallizerCache",
+   "to_label": "StorageFolders",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.crystallizer.asset_management.crystallizer_cache.CrystallizerCache",
    "to_label": "ValueError",
    "relation": "creates",
    "confidence": "candidate"
@@ -95,7 +102,7 @@
   },
   {
    "from": "melder.crystallizer.asset_management.crystallizer_cache.CrystallizerCache",
-   "to_label": "Path",
+   "to_label": "StorageFolderError",
    "relation": "creates",
    "confidence": "candidate"
   }
@@ -104,12 +111,17 @@
  "imports": {
   "json": "json",
   "os": "os",
+  "sys": "sys",
   "threading": "threading",
   "Path": "pathlib.Path",
+  "ClassVar": "typing.ClassVar",
   "Dict": "typing.Dict",
   "List": "typing.List",
-  "ClassVar": "typing.ClassVar",
-  "Cleanable": "melder.utilities.general_base.cleanable.Cleanable"
+  "Optional": "typing.Optional",
+  "StorageFolderError": "melder.utilities.custom_exceptions.storage_folder_error.StorageFolderError",
+  "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
+  "rename_when_free": "melder.utilities.storage.rename_when_free.rename_when_free",
+  "StorageFolders": "melder.utilities.storage.storage_folders.StorageFolders"
  },
  "collapse_candidate": {
   "module": "melder.crystallizer.asset_management.crystallizer_cache",

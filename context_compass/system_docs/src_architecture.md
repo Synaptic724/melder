@@ -709,6 +709,10 @@ Melder runtime flow is layered:
 8) Package-root hardcopy document and helper exports expose agent-facing
    `StaticSystemDocument` objects plus root configuration/protocol tooling
    without entering the runtime graph itself.
+9) At the bottom, `StorageFolders` says where everything that Melder writes lies: a cache folder and a data folder of
+   the user, never inside the installed package (0.2.8354, GitHub #488). It uses nothing else of Melder; the Aether owns
+   one, and the Crystallizer, every Spellbook and the loader at import ask one (Persistence & Restore, "Where stored
+   files lie").
 
 Spell registration uses Bind to reflect objects into SpellIndex + Spell.
 SpellCompiler and PhaseScheduler run phases before Conduit creation.
@@ -775,8 +779,9 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
 - `INTERNAL_MANIFEST` is a `frozenset` of `(module, qualname)` pairs imported from the hand-written loader
   `melder._build_assets._bind_guard.bind_guard`, which re-exports it alongside `MANIFEST_VERSION`, `BUILT_FOR_VERSION`
   and `MANIFEST_ENTRY_COUNT` (645 entries at 0.2.8346). The TRUTH is the COMMITTED manifest
-  `_bind_guard/manifest/bind_guard_manifest.py`; the loader hydrates it through a `.meldercache` under
-  `__melder_cache__/__bind_guard__/` that is an ACCELERATOR and never the source. The manifest module is imported
+  `_bind_guard/manifest/bind_guard_manifest.py`; the loader hydrates it through a `.meldercache` in the
+  `__bind_guard__/` folder of Melder's cache folder (`StorageFolders`, 0.2.8354) that is an ACCELERATOR and never the
+  source. The manifest module is imported
   lazily on cache miss only, so a warm process never parses it. `_builder.py` is build-time only and is regenerated
   explicitly with `python src/melder/_build_assets/_build_asset_runner.py`.
 - Guarding and exporting are ORTHOGONAL: the guard restricts REGISTRATION, never USE.
@@ -5373,7 +5378,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
 ## Promoted Patch Decisions (re-absorbed 2026-08-02)
 
 The four sections below are owner-ruled architecture decisions promoted from completed patch lanes between
-2026-07-07 and 2026-07-12. RecordVersion is "5.1.0" (0.2.8322), and its readers refuse every major below 5
+2026-07-07 and 2026-07-12. RecordVersion is "5.2.0" (0.2.8354), and its readers refuse every major below 5
 (0.2.8273).
 
 ### Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07)
@@ -5418,13 +5423,40 @@ frames own the dynamic gate that conjure's check_system_state reads.
 
 #### Durability layering
 Ledger (in-process, FIFO at max_persistence_crystals) -> local cache
-(profile folders under __crystallizer_cache__, FIFO file cap at the same limit, the oldest being the earliest file
+(a folder for each profile in the data folder, FIFO file cap at the same limit, the oldest being the earliest file
 name, a ULID (0.2.8353, GitHub #508)) -> user DB via ExternalPersistenceManager callables (unbounded,
 explicitly the user's opt-in and operational responsibility). Boot lane:
 CrystallizerBootstrap composes activation, manager attach, cache reload,
 remote pull with local re-store, chain-verification gating, and
-a restore of the profile's checkpoint that came into memory last
-(not always the newest one, GitHub #511) into one fluent, single-use chain.
+a restore of the profile's newest checkpoint, the one made last (0.2.8354, GitHub #511), into one fluent, single-use
+chain.
+
+#### Where stored files lie (0.2.8354, GitHub #488, #506, #509)
+Melder writes nothing inside its installed package. `StorageFolders` names two folders of the user: a cache folder
+(anything in it may be deleted at any time) and a data folder (checkpoints and formations, one for all versions and
+environments, a folder for each profile). Usual places: Linux `$XDG_CACHE_HOME` or `~/.cache`, and `$XDG_DATA_HOME`
+or `~/.local/share`; macOS `~/Library/Caches/melder` and `~/Library/Application Support/melder`; Windows
+`%LOCALAPPDATA%\melder\Cache` and `\Data`. `MELDER_HOME` (an absolute path) moves both, and a program can set the
+same with `AetherConfiguration.with_melder_home(path)` before its first world; while a world exists, another home is
+refused. A relative `MELDER_HOME` lets the import go on without its cache, and the first world raises. The cache folder
+has a folder for each version and in it one for each installed copy; a version's first start deletes the folders of
+older versions, never of newer ones. The build plans of all worlds lie in one folder there, at most 100, the one saved
+longest ago going first. Files are written whole under another name and then renamed. A refused save of a checkpoint or
+formation raises `StorageFolderError`; a refused automatic checkpoint is logged and fails no change; a build plan that
+can't be saved fails no conjure and no meld. Checkpoints that 0.2.8353 or older saved under the package aren't found.
+
+#### Lines of saves (0.2.8354, GitHub #510)
+A checkpoint carries the line of saves that it belongs to (`line_id`) and its number in that line, from 1. A line
+begins where the journal begins empty: in every process, with a new profile and after `clear_profile`. A load takes the
+checkpoints of one line up to the one asked for, so runs and programs that share a profile no longer mix; after a load
+the program records its world again, in a line of its own. `verify_checkpoint_chain` reports on the line of the
+profile's newest checkpoint (by the time it carries, then its number) and names it. Programs that share a profile still
+share its folder and limit, and a start that can't build another program's newest world refuses and says to name a
+profile. Known fault: above the checkpoint limit a save deletes the first checkpoint of its run, and the restart is
+then refused (GitHub #512).
+EVIDENCE: `src/melder/utilities/storage/storage_folders.py:StorageFolders`,
+`src/melder/crystallizer/persistence/persistence_system.py:PersistenceSystem.verify_checkpoint_chain` and
+`src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py:CrystallizerBootstrap.bootstrap`.
 
 
 ### Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10)
@@ -5530,7 +5562,7 @@ honesty, R-A covenant) hold.
   record - the thread-safety law - shipped after); melder-driven remote
   retention is opt-in via the delete lane. Callables-first stands: the
   record stores presence flags, never code.
-- RECORD VERSIONING: RecordVersion ("5.1.0") stamps every durable artifact
+- RECORD VERSIONING: RecordVersion ("5.2.0") stamps every durable artifact
   (cached items, formation records, tap envelopes); readers gate on the
   MAJOR (newer refuses with the upgrade instruction; a major below 5,
   pre-versioning 0.0.0 included, refuses with the remedy to record the

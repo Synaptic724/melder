@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/_build_assets/_agent_documentation/agent_documentation.py",
- "source_sha256": "3c7f0f4319cf0c64444353f1e47ad9e3763f344713db264dcc72bfd55addb78b",
+ "source_sha256": "f3bfa2e301ef5f4a50ca64ab015b5d1b47fc759aebd42a999821bddb8e33a0ce",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder._build_assets._agent_documentation.agent_documentation": {
@@ -35,7 +35,7 @@
     "has_bases": false,
     "trivial": true
    },
-   "span_sha256": "32ea265e5f5aa64509b190571de07a20b938d646e4948762307372d23c0dc2ec",
+   "span_sha256": "81011376692330f5546ee3897314d95bad8818eed53de0617037f8bdb5fcb450",
    "include": true,
    "role": "Static identity namespace for the agent-documentation asset.",
    "responsibilities": [
@@ -44,7 +44,7 @@
    "phases": [
     "init"
    ],
-   "semantics_authored_against": "32ea265e5f5aa64509b190571de07a20b938d646e4948762307372d23c0dc2ec"
+   "semantics_authored_against": "81011376692330f5546ee3897314d95bad8818eed53de0617037f8bdb5fcb450"
   }
  },
  "edges_out": [],

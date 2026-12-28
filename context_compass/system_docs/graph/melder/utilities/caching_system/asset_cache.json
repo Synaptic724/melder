@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/caching_system/asset_cache.py",
- "source_sha256": "4859dc3d861eb917ccb5e009dff380700a1d50ec9c6f93c71f62731026dbf04d",
+ "source_sha256": "e171ec844f779e200d5aa5e34aece4ae2bf0a6a3d1ecc21a88927c790fb4cf64",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.caching_system.asset_cache": {
@@ -13,7 +13,8 @@
    "include": true,
    "role": "Shared hydration lane taking a committed build manifest into a hot per-interpreter cache.",
    "responsibilities": [
-    "treat the committed manifest as truth and the cache as an accelerator"
+    "treat the committed manifest as truth and the cache as an accelerator",
+    "make a StorageFolders of its own, because it runs at import; with a wrong MELDER_HOME go on without a cache; close each bundle it reads (0.2.8354, GitHub #488, #506)"
    ],
    "phases": [
     "init",
@@ -26,7 +27,7 @@
    "label": "AssetCachePolicy",
    "kind": "class",
    "file": "src/melder/utilities/caching_system/asset_cache.py",
-   "lineno": 85,
+   "lineno": 89,
    "bases": [],
    "markers": [],
    "public_methods": [],
@@ -35,16 +36,16 @@
     "has_bases": false,
     "trivial": true
    },
-   "span_sha256": "9145399e3a27a949072310a9b517b0ef56bd103b778040b8ec46c74c5364dc90",
+   "span_sha256": "477985fbb5a4c842c9fae8ea7038e1036ed28064964ea9422cbf745fc662b2a7",
    "include": true,
    "role": "Fixed values for the asset cache, held as class constants per the module-scope rule.",
    "responsibilities": [
-    "carry cache location and naming policy"
+    "carry cache naming policy; where the cache lies is StorageFolders' answer (0.2.8354)"
    ],
    "phases": [
     "init"
    ],
-   "semantics_authored_against": "9145399e3a27a949072310a9b517b0ef56bd103b778040b8ec46c74c5364dc90"
+   "semantics_authored_against": "477985fbb5a4c842c9fae8ea7038e1036ed28064964ea9422cbf745fc662b2a7"
   }
  },
  "edges_out": [],
@@ -53,7 +54,9 @@
  "imports": {
   "marshal": "marshal",
   "os": "os",
-  "sys": "sys"
+  "sys": "sys",
+  "Callable": "collections.abc.Callable",
+  "StorageFolders": "melder.utilities.storage.storage_folders.StorageFolders"
  },
  "collapse_candidate": null
 }

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/asset_management/mesh_interface_contract.py",
- "source_sha256": "89bbcc84376771f1d34f60266d6ade2eda9045f7b570779ec0f5e81f574fb8fa",
+ "source_sha256": "886d964f194bbc85dea8c2d425e6db39e1f6b4a4e33de4fd9c02fdaa82bb21b2",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.asset_management.mesh_interface_contract": {
@@ -37,7 +37,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "e22179c5c1e3f0b8ebb8466c9275f26d6ed80de49a7bf38453dde0bad1a757cd",
+   "span_sha256": "8547564d2cf50918d2e511b387e79e7026dab639dbeab37e04cb493f674ce07f",
    "include": true,
    "role": "Static authority describing the mesh value/callable boundary.",
    "responsibilities": [
@@ -46,7 +46,7 @@
    "phases": [
     "init"
    ],
-   "semantics_authored_against": "e22179c5c1e3f0b8ebb8466c9275f26d6ed80de49a7bf38453dde0bad1a757cd"
+   "semantics_authored_against": "8547564d2cf50918d2e511b387e79e7026dab639dbeab37e04cb493f674ce07f"
   }
  },
  "edges_out": [],

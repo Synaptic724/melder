@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/persistence/persistence_system.py",
- "source_sha256": "08d5e18ec20834eb10c0198b59a4e8eb6f6c80862e67a03d5d96619458b58c48",
+ "source_sha256": "8d91792ecf1875d164b63330938e7ef29c5bd76f348ed653c93614b7fcf7a22d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.persistence.persistence_system": {
@@ -79,14 +79,14 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2a2154dd7f3743b8127694c7eb5a0e74f469805a43a722d141f38a1ddc2458a9",
+   "span_sha256": "913526674a2a107e35ce00a0578907137ddb3f176b2878246b91445733f63a63",
    "role": "Owns the in-memory persistence record: the named profiles (one active) and the checkpoint ledger.",
    "responsibilities": [
     "routes twin emissions to the ACTIVE profile",
-    "seals checkpoints (per-profile numbers minted highest+1)",
-    "verifies chain fold-safety (verify_checkpoint_chain)",
+    "seals checkpoints, each with the profile's line_id and the next number of that line",
+    "verifies the fold-safety of the profile's newest line of saves and names its last checkpoint (verify_checkpoint_chain; newest by created_at, then number)",
     "create_checkpoint caps the ledger, all profiles together, at max_persistence_crystals by evicting the earliest inserted; insert_cached_items does not evict",
-    "detach_profile_chain hands the loader a detached replay chain, copied under the lock",
+    "detach_profile_chain hands the loader a detached replay chain of one line of saves, copied under the lock",
     "inserts cached items insert-if-absent (cache and external-manager import sinks)",
     "routes conduit-only removal to the active profile without loader dependencies",
     "passes custody keys and frame-aware custody lookups through to the active profile"
@@ -101,7 +101,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "2a2154dd7f3743b8127694c7eb5a0e74f469805a43a722d141f38a1ddc2458a9"
+   "semantics_authored_against": "913526674a2a107e35ce00a0578907137ddb3f176b2878246b91445733f63a63"
   }
  },
  "edges_out": [

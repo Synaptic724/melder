@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/caching_system/caching_system.py",
- "source_sha256": "7967e1dd94d36fab7eb81b30fbe2c9c3b1d0f19718cd5d2fdf63c81c6ca91046",
+ "source_sha256": "989eec57ef4650c6dceada6baebe42338918f2460aa2d980ebd354123d2c88ea",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.caching_system.caching_system": {
@@ -53,11 +53,11 @@
     "world_stamp"
    ],
    "shape": {
-    "method_count": 28,
+    "method_count": 30,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "1c8d469e9baaada8f4b51c68fc5f5f8bff7992adfd107c1cbaa975b4660fcd78",
+   "span_sha256": "bbf29ed184520b533c09d6937486805995c7553e66b840fbe9b94b31841d8ae6",
    "role": "Conduit-scoped cache persistence utility.",
    "responsibilities": [
     "owns one rooted-conduit cache file and its in-memory spell-payload dictionary",
@@ -73,11 +73,12 @@
     "cache generation 21 retires bundles written before the managed lease codegen (0.2.8245), the explicit retirement the owner asked for whenever codegen changes (0.2.8248)",
     "cache generation 22 retires bundles written while a managed spell's settings were part of its spell_id (managed_settings_leave_spell_id, 0.2.8254): every managed spell_id moved once, so the ids those bundles were keyed by are gone",
     "cache generation 23 retires bundles keyed by the spell_id before it became the code digest; the structural key (payload format 2) and the world stamp carry each spell's binding hash beside its spell_id, so a binding changed under one spell_id misses both tiers (binding_manifest_keys, 0.2.8258)",
-    "saves best-effort (emit -> bool, 0.2.8266): the folder, this writer's temp file (<conduit>.meldercache.<pid>.<thread id>.tmp) and the rename in one try under the instance lock; on Windows (RETRY_REFUSED_RENAME) a PermissionError of the rename is retried up to REPLACE_ATTEMPTS attempts, REPLACE_RETRY_DELAY_SECONDS times the attempt apart; any OSError refuses the save - its temp file removed (one that cannot be removed is logged), the bundle on disk and every staged payload kept, False returned and the refusal logged at WARNING the first time for the instance, DEBUG after (_refused_save_logged)",
+    "saves best-effort (emit -> bool, 0.2.8266): the folder, this writer's temp file (<bundle>.<pid>.<thread id>.tmp) and the rename in one try under the instance lock; on Windows (RETRY_REFUSED_RENAME) a PermissionError of the rename is retried up to REPLACE_ATTEMPTS attempts, REPLACE_RETRY_DELAY_SECONDS times the attempt apart; any OSError refuses the save - its temp file removed (one that cannot be removed is logged), the bundle on disk and every staged payload kept, False returned and the refusal logged at WARNING the first time for the instance, DEBUG after (_refused_save_logged)",
     "cache generation 24 retires bundles written by worlds that could hold a SpellIndex whose versions were bound at different addresses: every version of an index is bound the way its first version was, so a notch never moves an index's address (spell_index_keeps_its_binding, 2026-10-25; the owner's call)",
     "cache generation 25 retires bundles written before the creation stores filed objects by store key: the emitted plans, doors, solo templates and specializer read and publish a slot by Spell.store_key and publish a no-disposal slot through Creations.register_slot (creation_store_slots_by_binding, 2026-10-25; the owner's rule that a codegen change bumps the cache)",
     "cache generation 26 retires bundles whose structural rows were resolved while a class lookup reached a spell bound under a spellframe or a binding name: a class annotation, list[Class] and SpellMap(spell=Class) now reach only a spell bound bare, so a replayed phase 3 row could hold a match the rule refuses (class_lookup_bare_spells, 2026-11-07, 0.2.8278; the owner's point 11)",
-    "cache generation 27 retires bundles captured before HIDDEN_PROVIDER: their structural rows could replay a valid verdict for a consumer Phase 4 now refuses, and their socket rows lack the hidden-candidate fields of payload format 3 (class_lookup_hidden_providers, 2026-11-07, 0.2.8281)"
+    "cache generation 27 retires bundles captured before HIDDEN_PROVIDER: their structural rows could replay a valid verdict for a consumer Phase 4 now refuses, and their socket rows lack the hidden-candidate fields of payload format 3 (class_lookup_hidden_providers, 2026-11-07, 0.2.8281)",
+    "keeps the plans of all frame and conduit pairs in one folder as <frame>__<conduit>.meldercache, at most MAX_SAVED_PLANS (100): a save that adds a file to a full folder deletes the one saved longest ago; a loaded bundle must name its frame too (0.2.8354, GitHub #488, #509)"
    ],
    "owns_state": [
     "_id",
@@ -95,7 +96,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "1c8d469e9baaada8f4b51c68fc5f5f8bff7992adfd107c1cbaa975b4660fcd78"
+   "semantics_authored_against": "bbf29ed184520b533c09d6937486805995c7553e66b840fbe9b94b31841d8ae6"
   }
  },
  "edges_out": [
@@ -133,7 +134,6 @@
   "os": "os",
   "sys": "sys",
   "threading": "threading",
-  "time": "time",
   "Path": "pathlib.Path",
   "MappingProxyType": "types.MappingProxyType",
   "Any": "typing.Any",
@@ -146,7 +146,8 @@
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
   "IDBuilder": "melder.utilities.helpers.id_builder.IDBuilder",
   "InitHelpers": "melder.utilities.helpers.init_helpers.InitHelpers",
-  "SafeLogger": "melder.utilities.logger.safe_logger.SafeLogger"
+  "SafeLogger": "melder.utilities.logger.safe_logger.SafeLogger",
+  "rename_when_free": "melder.utilities.storage.rename_when_free.rename_when_free"
  },
  "collapse_candidate": {
   "module": "melder.utilities.caching_system.caching_system",

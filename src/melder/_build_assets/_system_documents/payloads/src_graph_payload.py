@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29417
-CONTENT_SHA256 = '7ae0793eba8bd8513ad7ad4aa64536e0956db41e547753988af5ea56d6b72188'
+LINE_COUNT = 29508
+CONTENT_SHA256 = 'bed50d2a6104ad10edaeb0f1e2d29e9da7575485ccc8eae44fe02245d0eeb8d0'
 
 TEXT = """# src_graph
 
@@ -223,31 +223,11 @@ descriptors and reassemble.
 
 <!-- END FILE: src/melder/__license__.py -->
 
-<!-- BEGIN FILE: src/melder/__melder_cache__/__melder_cache__.py -->
-
-## src/melder/__melder_cache__/__melder_cache__.py
-
-- source_sha256: `805e6faacff6b558d223cb1773145cecce81a000d6f401baade5583d35e3fae5`
-- nodes: 1
-
-### Nodes
-
-#### `__melder_cache__` (module)
-
-- id: `melder.__melder_cache__.__melder_cache__`
-- defined at: `src/melder/__melder_cache__/__melder_cache__.py:1`
-- role: Marker module of the package's `__melder_cache__` directory; holds a docstring and no code.
-- responsibilities:
-  - no module in src/melder imports it; the cache code and the frame configuration name the directory by its string `__melder_cache__`
-- phases: `runtime`
-
-<!-- END FILE: src/melder/__melder_cache__/__melder_cache__.py -->
-
 <!-- BEGIN FILE: src/melder/__version__.py -->
 
 ## src/melder/__version__.py
 
-- source_sha256: `1b9456458413cbab5e2e7aef9d20c7eef01c746fd39ea567acacbb784050aef3`
+- source_sha256: `fcd14d0be5e04b8af596122363a10e6cd3143c55e1d6245d75575be5afa26114`
 - nodes: 1
 
 ### Nodes
@@ -268,7 +248,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/_builder.py
 
-- source_sha256: `1e610b6944779ebc963db6ea6b0f39a1cd8d6a717d6b54f63eb4e9191f89b6a1`
+- source_sha256: `a6afe49aefeafe39cf8f20fc14c7743bad30cf7d946300154b4b9ac51ea40e5a`
 - nodes: 3
 
 ### Nodes
@@ -307,7 +287,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/agent_documentation.py
 
-- source_sha256: `3c7f0f4319cf0c64444353f1e47ad9e3763f344713db264dcc72bfd55addb78b`
+- source_sha256: `f3bfa2e301ef5f4a50ca64ab015b5d1b47fc759aebd42a999821bddb8e33a0ce`
 - nodes: 2
 
 ### Nodes
@@ -336,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `a2c7a594494b4e6c73f88d5e05a9e65673cea58b5d6f0169080a7f036f03849c`
+- source_sha256: `52e82acbf69cbca914cde9716f98141ed59f283e743beb730b0731c8c5863224`
 - nodes: 1
 
 ### Nodes
@@ -356,7 +336,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/_builder.py
 
-- source_sha256: `387d9da9ebf8811cd771d16f4171ca571ae53dbc7f105855ee3ec40303a171e2`
+- source_sha256: `f6f7593e478b35a8d6e1bfb5a17e5ef4b42308dacdbb75dd5db03b64eff64cb0`
 - nodes: 2
 
 ### Nodes
@@ -386,7 +366,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/bind_guard.py
 
-- source_sha256: `6169e1abff4aaab9aeb51e145880b9e976895f3552d9ca37992ff5399f356e2d`
+- source_sha256: `f093452e78304eb1453d05e7e7244e5ec7abda74ecc4dc285fff6256a04246f8`
 - nodes: 2
 
 ### Nodes
@@ -415,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `1699f4a8c096624bde13b3cd034f562b4d554d6c04d92bac50541e0f6944c5bb`
+- source_sha256: `7f3022b822ba5349b537874595f15362736b3034264280b1090ce08abd647e41`
 - nodes: 1
 
 ### Nodes
@@ -435,7 +415,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_build_asset_runner.py
 
-- source_sha256: `f515b46b98c57393ab90c5247f2ca188168f778a658461829a2e969fa1341632`
+- source_sha256: `68464a3f338c3ee0665079f98a3fbe11c78342fd20e96cd79ab6c2ba78205542`
 - nodes: 2
 
 ### Nodes
@@ -493,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `f120c1ab7505d7f5c6f4e415c1e80702ec1dc698e09551e2dea43fe864e4e49a`
+- source_sha256: `317adb807039b082986016b03964d9f22691a944cfbdd86bc4deaad16f33587d`
 - nodes: 1
 
 ### Nodes
@@ -510,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `a25be28259dffffab3c6b45ee4bd8b74a253d0ad1bd184c2627f934229ff641c`
+- source_sha256: `e66e4b28f5807a2d7d33506f73374dd9932254f04272a2a2d818d3aa28386adf`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `baa2401b6d8f971b3e563da3196f1da2fec7349b0488aa532de711b65e247bbb`
+- source_sha256: `496fb44016ad1fcaba658212e8043f0e1e6692cb55aa72434db1dd212239992a`
 - nodes: 1
 
 ### Nodes
@@ -547,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `6cbcd1a6e45c8ba7694bb61c99a673949439e677aebad1a5a435b218d53a8785`
+- source_sha256: `59195db24e845f2efc8f38bb84d356266d2caca95088a5d69c343b231eb8013c`
 - nodes: 1
 
 ### Nodes
@@ -564,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `1aa343e458046728156430845d6352ae29f15e2b5c2d046ab4a72f7bf253c05c`
+- source_sha256: `f9d8ac0df0ed114a7a2fbf7e4b80fcb1808f89f9a0dfc79899aefdd9a2e9bcee`
 - nodes: 1
 
 ### Nodes
@@ -581,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `8f75a2a3f46e8f18169b5ebecda3107aed0ef1090b2d61a0e09958c88a13288e`
+- source_sha256: `e79b7a0f97af73269915ac726e6c263712b5c4c201f2fb97f2dc3d377d97cfd4`
 - nodes: 1
 
 ### Nodes
@@ -637,7 +617,7 @@ descriptors and reassemble.
 
 ## src/melder/aether/aether.py
 
-- source_sha256: `55e071c6eb8ee9978f35293169a22114dc116c75a7b1b39db826f719f53561f7`
+- source_sha256: `0f6d758a0f5b8f069cfca0c6d8bfa831e7fc343216bb519df3e7f5b5c2bd20a6`
 - nodes: 2
 
 ### Nodes
@@ -656,7 +636,7 @@ descriptors and reassemble.
 #### `Aether` (class)
 
 - id: `melder.aether.aether.Aether`
-- defined at: `src/melder/aether/aether.py:50`
+- defined at: `src/melder/aether/aether.py:51`
 - extends: `Cleanable`
 - role: Global Melder substrate root.
 - responsibilities:
@@ -676,9 +656,10 @@ descriptors and reassemble.
   - holds load authority over frame transactions: acquire_load_authority takes the LoadGate and waits until no frame's change-control mediator reports an active session (RuntimeError after drain_timeout); release_load_authority returns it, enroll/withdraw_load_worker forward to the gate
   - activate() validates the configuration and applies its logger settings to AetherUtilitySystem
   - detaches a frame that cleaned itself (_detach_cleaned_frame) and tells Nexus through check_for_aetheric_frame
+  - owns the one StorageFolders, built before everything else and lent to the Crystallizer and every Spellbook (storage_folders); configure and activate take over the configuration's melder_home and refuse another home while a frame exists; creating a frame raises ValueError when MELDER_HOME holds a relative path (0.2.8354, GitHub #488)
 - owns_state: `_aetheric_frames`, `_default_frame`, `_spell_id_registry`, `_configuration`, `_crystallizer`, `_aether_utility_system`, `_load_gate`, `_aetheric_mediator`, `_mutation_research`, `_nexus`, `_release_managed_spell`, `_logger`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `acquire_load_authority`, `activate`, `activated`, `aetheric_mediator`, `attach_logger`, `cleanup`, `cleanup_aetheric_frames`, `configuration`, `configure`, `configured`, `count_root_conduits`, `create_configuration` (+24 more)
+- public methods: `acquire_load_authority`, `activate`, `activated`, `aetheric_mediator`, `attach_logger`, `cleanup`, `cleanup_aetheric_frames`, `configuration`, `configure`, `configured`, `count_root_conduits`, `create_configuration` (+25 more)
 
 ### Edges out
 
@@ -711,7 +692,7 @@ descriptors and reassemble.
 - `melder.aether.aether.Aether` -> `melder.aether.aetheric_frame.spell_id_registry.SpellIdRegistry`: Aether builds the process-wide spell-id registry in __init__ and cleans it at teardown, after the frames and ReleaseManagedSpell.
 - `melder.aether.aether.Aether` -> `melder.aether.aetheric_mediator.mediator.Mediator`: Aether builds the root mediator in __init__, runs FRAME_CREATE transactions on it and cleans it before its frames.
 
-### Edge candidates (16, unconfirmed)
+### Edge candidates (17, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
@@ -723,6 +704,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.aether.Aether` creates `RuntimeError`
 - `melder.aether.aether.Aether` creates `TypeError`
 - `melder.aether.aether.Aether` creates `AethericFrame`
+- `melder.aether.aether.Aether` creates `StorageFolders`
 - `melder.aether.aether.Aether` creates `Crystallizer`
 - `melder.aether.aether.Aether` creates `SpellIdRegistry`
 - `melder.aether.aether.Aether` creates `AetherUtilitySystem`
@@ -738,7 +720,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aether_configuration.py
 
-- source_sha256: `6b3807af63c1272b356186c4f6997d4fdcde25f84ca6e80f0a01b7fe00aeca42`
+- source_sha256: `b1c9f260c1c3ec7d0ee6092b81757c7fdb45b0c44d76aa4468dbac1330596896`
 - nodes: 2
 
 ### Nodes
@@ -756,18 +738,18 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `AetherConfiguration` (class)
 
 - id: `melder.aether.aether_configuration.AetherConfiguration`
-- defined at: `src/melder/aether/aether_configuration.py:12`
+- defined at: `src/melder/aether/aether_configuration.py:13`
 - extends: `Cleanable`
 - role: Mutable-to-frozen root configuration surface for process-wide Aether policy.
 - responsibilities:
-  - stores the root policy: channel-logger activation flag, channel-logger resolver, default logger and process_wide_unique_spell_ids (default True); every setter raises RuntimeError once frozen
+  - stores the root policy: channel-logger activation flag, channel-logger resolver, default logger process_wide_unique_spell_ids (default True) and melder_home (an absolute path or None, with_melder_home; never in a record, because it belongs to one computer); every setter raises RuntimeError once frozen
   - freeze()/finalize() validate and seal the values; activate() freezes, marks the configuration activated and writes the Aether root twin when the Crystallizer is active
   - keeps root policy separate from frame-level AethericFrameConfiguration concerns
   - exposes a lock-guarded copy of its properties (get_configuration_dictionary)
   - the root twin records the activation flag, the spell-id regime and whether a resolver and a default logger are present; from_recorded_payload rebuilds a frozen, not activated configuration and reports the missing fields and the code participations (resolver, default logger) the caller has to re-supply
 - owns_state: `_id`, `_frozen`, `_activated`, `_properties`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `activate`, `activated`, `channel_logger_activation_enabled`, `channel_logger_resolver`, `cleanup`, `default_logger`, `emit_configured_twin_when_recording`, `finalize`, `freeze`, `from_recorded_payload`, `frozen`, `get_configuration_dictionary` (+12 more)
+- public methods: `activate`, `activated`, `channel_logger_activation_enabled`, `channel_logger_resolver`, `cleanup`, `default_logger`, `emit_configured_twin_when_recording`, `finalize`, `freeze`, `from_recorded_payload`, `frozen`, `get_configuration_dictionary` (+15 more)
 
 ### Edges out
 
@@ -780,13 +762,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.aether_configuration.AetherConfiguration` -> `melder.utilities.general_base.cleanable.Cleanable`: AetherConfiguration inherits the explicit cleanup lifecycle from Cleanable.
 - `melder.aether.aether_configuration.AetherConfiguration` -> `melder.utilities.helpers.id_builder.IDBuilder`: AetherConfiguration uses IDBuilder for its stable configuration identifier.
 
-### Edge candidates (6, unconfirmed)
+### Edge candidates (7, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.aether.aether_configuration.AetherConfiguration` creates `RLock`
 - `melder.aether.aether_configuration.AetherConfiguration` creates `TypeError`
 - `melder.aether.aether_configuration.AetherConfiguration` creates `RuntimeError`
+- `melder.aether.aether_configuration.AetherConfiguration` creates `Path`
 - `melder.aether.aether_configuration.AetherConfiguration` creates `ValueError`
 - `melder.aether.aether_configuration.AetherConfiguration` creates `Crystallizer`
 - `melder.aether.aether_configuration.AetherConfiguration` creates `AetherCrystal`
@@ -797,7 +780,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aether_configuration_builder.py
 
-- source_sha256: `2b2e1c4745ccd21b83abf26c41f927878c62a1df9b0b5c4aff7c097398e13649`
+- source_sha256: `18cdcccb366344d338e7811cb8990e5cbf738a484beab90bcb7f9aad3d6e70f6`
 - nodes: 2
 
 ### Nodes
@@ -814,16 +797,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `AetherConfigurationBuilder` (class)
 
 - id: `melder.aether.aether_configuration_builder.AetherConfigurationBuilder`
-- defined at: `src/melder/aether/aether_configuration_builder.py:11`
+- defined at: `src/melder/aether/aether_configuration_builder.py:12`
 - extends: `Cleanable`
 - role: One-shot builder for Aether root configuration assembly.
 - responsibilities:
   - owns a mutable AetherConfiguration during fluent assembly
-  - applies with_defaults and the logger-policy steps; it has no step for process_wide_unique_spell_ids, so a built configuration keeps True
+  - applies with_defaults, the logger-policy steps and with_melder_home; it has no step for process_wide_unique_spell_ids, so a built configuration keeps True
   - build() freezes the configuration without activating it, hands it to the caller and cleans the builder; cleanup() before build() cleans the configuration it still owns
 - owns_state: `_id`, `_configuration`, `_finalized`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `build`, `cleanup`, `with_channel_logger_activation_enabled`, `with_channel_logger_resolver`, `with_default_logger`, `with_defaults`
+- public methods: `build`, `cleanup`, `with_channel_logger_activation_enabled`, `with_channel_logger_resolver`, `with_default_logger`, `with_defaults`, `with_melder_home`
 
 ### Edges out
 
@@ -992,7 +975,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/aetheric_frame_configuration.py
 
-- source_sha256: `102400faa9b6af5f06dccef9f5cdef4d1edb25211a8bd6903a75657f7bdbb63b`
+- source_sha256: `03893271e4ee08d6dba170041c214385d74f3ecbd2ca7e89d6b311caa704d3af`
 - nodes: 2
 
 ### Nodes
@@ -1018,10 +1001,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - freeze with a frame name, in a dynamic world with an activated Crystallizer, emits an AethericFrameCrystal of the posture; finalize freezes without one
   - from_recorded_posture builds a frozen posture from a recorded frame payload and returns the keys it had to default
   - matches_posture compares the fourteen settings of two postures (not id, origin or frozen)
-  - resolves the cache root under the melder package root and rejects an absolute path; resolve_conjure_cache_root_path appends __conjure_cache__
+  - keeps system_cache_root_path relative (an absolute path is rejected): it names a folder inside Melder's cache folder, __melder_cache__ by default; the Spellbook joins the two (0.2.8354, GitHub #488)
 - owns_state: `_id`, `_lock`, `_frozen`, `_origin_spellbook_id`, `_system_state`, `_ai_native_enabled`, `_rift_enabled`, `_shared_framewide_spellbook_configuration`, `_system_caching_enabled`, `_system_cache_root_path`, `_disable_all_transactions_after_conjure`, `_disable_mutations`, `_disable_linking`, `_disable_bind`, `_disable_conduit_cluster`, `_disable_transfer_of_ownership`, `_disable_contract_mutation`, `_max_transaction_wait_time_in_seconds`
 - phases: `init`, `validation`, `runtime`, `cleanup`
-- public methods: `ai_native_enabled`, `automatic_defaults`, `cleanup`, `describe_posture`, `disable_all_transactions_after_conjure`, `disable_bind`, `disable_conduit_cluster`, `disable_contract_mutation`, `disable_linking`, `disable_mutations`, `disable_transfer_of_ownership`, `dynamic_defaults` (+31 more)
+- public methods: `ai_native_enabled`, `automatic_defaults`, `cleanup`, `describe_posture`, `disable_all_transactions_after_conjure`, `disable_bind`, `disable_conduit_cluster`, `disable_contract_mutation`, `disable_linking`, `disable_mutations`, `disable_transfer_of_ownership`, `dynamic_defaults` (+29 more)
 
 ### Edges out
 
@@ -16428,7 +16411,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `15bbc835a1535c6c0e12f0125dd0a6bc079b6f1db01307aba2798576e4cff0ce`
+- source_sha256: `7599f4d31c7bcc8154d71f3886dc20c8f4ed694627ce63eaffc0a9f94f56aae9`
 - nodes: 2
 
 ### Nodes
@@ -16500,6 +16483,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - records incidents for its late binds and notches in a dynamic frame (0.2.8335): spell_broken for each broken late-bound spell, with the window's request id and the dependents_of pairs, and validation_required for each clean resolvable one (_record_late_bind_incidents); spell_broken for a notched version that failed its check, with the NOTCH request id and the dependents the seam's marking returned, else validation_required (_record_notch_incident); each pinned to the lineage's owner Book or this Book, dependents kept only with an open reason in their own Book, then the post-open check; a recording failure is a note on the producer's error or an ERROR log line (_report_incident_failure); a validation_required summary names what runs the owed check - the version's next direct meld or devops_validate_pending in a Nexus capability or codegen room (_notch_pending_summary, _late_bind_passed_summary; GitHub #380, 0.2.8339)
   - waits for running checks before a retired version leaves and is taken apart (_wait_for_running_checks: a whole-Book check first, then every earlier check, one ten-second deadline, no Book lock held), and registers its own check walks (0.2.8351)
   - takes the live Aether when it is built, keeps it (borrowed) and never reaches into a later one; its cleanup takes the frame's RiskManager from the frame it holds, so a teardown by the frame or the Aether runs it to the end (0.2.8352)
+  - keeps its build plans in the Aether's StorageFolders cache folder, in the folder that the frame's system_cache_root_path names (0.2.8354, GitHub #488)
 - owns_state: `_bind`, `_spells`, `_spells_by_id`, `_lookup_spells`, `_contracted_spells`, `_configuration`, `_conduit`, `_spell_indexes_by_id`, `_spell_id_registry`, `_bind_windows`
 - phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells` (+20 more)
@@ -16729,7 +16713,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/asset_management/asset_management_system.py
 
-- source_sha256: `a0f4656170c9b9848d16ac455149b4962c319d1ececb3e29bdd1d57001424119`
+- source_sha256: `16bbe316b48ffc48835881078781dcc42f9e94b7ce4f97d1cdd1670f008f8400`
 - nodes: 2
 
 ### Nodes
@@ -16747,14 +16731,15 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `AssetManagementSystem` (class)
 
 - id: `melder.crystallizer.asset_management.asset_management_system.AssetManagementSystem`
-- defined at: `src/melder/crystallizer/asset_management/asset_management_system.py:37`
+- defined at: `src/melder/crystallizer/asset_management/asset_management_system.py:38`
 - extends: `Cleanable`
 - role: Bytes-at-rest custody (S3): cache files, formation files, and the ExternalPersistenceManager DB seam over a borrowed record.
 - responsibilities:
   - flush_checkpoint = seal-then-ship (cache write, FIFO retention at the record's live cap, lenient upload leg; one feedstock pull)
-  - reload lanes (cache/remote) feed the record's insert sink insert-if-absent
+  - reload lanes (cache/remote) feed the record's insert sink insert-if-absent; a cached file that another program has just deleted is left out
   - formation file store/load/list
   - EPM configure/describe/reload_from_external
+  - hands the Aether's StorageFolders on to its CrystallizerCache (0.2.8354)
 - owns_state: `CrystallizerCache`, `optional ExternalPersistenceManager`
 - phases: `runtime`
 - public methods: `apply_external_retention`, `cleanup`, `configure_external_persistence_manager`, `delete_cached_checkpoint`, `delete_formation`, `describe_external_interface`, `describe_external_persistence_manager`, `emission_tap_enabled`, `fetch_index_graft`, `flush_checkpoint`, `list_cached_checkpoint_ids`, `list_formations` (+9 more)
@@ -16792,7 +16777,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/asset_management/crystallizer_cache.py
 
-- source_sha256: `2eac482341b7f4fb0a4dc6d5749bbb8ba0fb952bdd0fd6ba54130bd3d59aa7d0`
+- source_sha256: `f27227e261fa30bf48bcb2bae9f135bf09e484e6f57d65d671dac6d01b5b73e6`
 - nodes: 2
 
 ### Nodes
@@ -16810,13 +16795,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CrystallizerCache` (class)
 
 - id: `melder.crystallizer.asset_management.crystallizer_cache.CrystallizerCache`
-- defined at: `src/melder/crystallizer/asset_management/crystallizer_cache.py:10`
+- defined at: `src/melder/crystallizer/asset_management/crystallizer_cache.py:14`
 - extends: `Cleanable`
-- role: Disk clerk for checkpoints: profile-scoped JSON files under __crystallizer_cache__.
+- role: Disk clerk for checkpoints and formations: JSON files in a folder for each profile, in the data folder that StorageFolders names.
 - responsibilities:
-  - atomic tmp+replace writes at {profile}/{checkpoint_id}.json (legacy flat reads tolerated)
+  - writes whole files at {data folder}/{profile}/{checkpoint_id}.json: a tmp file of the writer's own, then a rename that is tried again on Windows (legacy flat reads tolerated); a refused write raises StorageFolderError, which names the folder and MELDER_HOME
   - FIFO file retention at the checkpoint limit (enforce_cache_retention); the oldest is the earliest file name, a ULID, and no file is opened (0.2.8353)
   - per-profile listings feed reload_profile_from_cache
+  - borrows the Aether's StorageFolders (makes one without); programs that share a profile share its folder and its limit, and a file that another one deleted or holds open is no error (0.2.8354, GitHub #488)
 - owns_state: `cache root layout`
 - phases: `runtime`
 - public methods: `cleanup`, `delete_cached_item`, `delete_formation`, `enforce_cache_retention`, `list_cached_item_ids`, `list_cached_item_ids_for_profile`, `list_formation_names`, `load_cached_item`, `load_formation`, `resolve_cache_root_path`, `store_cached_item`, `store_formation`
@@ -16827,14 +16813,15 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | --- | --- | --- | --- | --- | --- |
 | `melder.crystallizer.asset_management.crystallizer_cache.CrystallizerCache` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
 
-### Edge candidates (4, unconfirmed)
+### Edge candidates (5, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.crystallizer.asset_management.crystallizer_cache.CrystallizerCache` creates `RLock`
+- `melder.crystallizer.asset_management.crystallizer_cache.CrystallizerCache` creates `StorageFolders`
 - `melder.crystallizer.asset_management.crystallizer_cache.CrystallizerCache` creates `ValueError`
 - `melder.crystallizer.asset_management.crystallizer_cache.CrystallizerCache` creates `KeyError`
-- `melder.crystallizer.asset_management.crystallizer_cache.CrystallizerCache` creates `Path`
+- `melder.crystallizer.asset_management.crystallizer_cache.CrystallizerCache` creates `StorageFolderError`
 
 <!-- END FILE: src/melder/crystallizer/asset_management/crystallizer_cache.py -->
 
@@ -16943,7 +16930,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/asset_management/mesh_interface_contract.py
 
-- source_sha256: `89bbcc84376771f1d34f60266d6ade2eda9045f7b570779ec0f5e81f574fb8fa`
+- source_sha256: `886d964f194bbc85dea8c2d425e6db39e1f6b4a4e33de4fd9c02fdaa82bb21b2`
 - nodes: 2
 
 ### Nodes
@@ -18267,7 +18254,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py
 
-- source_sha256: `2096cdeb3e2f25142636db08cfc7dac502ddbc70b6bd9c4aa2fceb3b4028c62c`
+- source_sha256: `291422a0a82b41e298731af45f8db07571d72db2307d8c8077a41968fdc49e83`
 - nodes: 2
 
 ### Nodes
@@ -18288,8 +18275,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Single-use fluent pod-boot lane composing ONLY Crystallizer facades.
 - responsibilities:
-  - activate -> attach manager -> cache reload (fresh-ever pods legally boot empty) -> remote pull with local re-store -> chain-verify gate (broken refuses) -> newest-checkpoint load_checkpoint
+  - activate -> attach manager -> cache reload (fresh-ever pods legally boot empty) -> remote pull with local re-store -> chain-verify gate (broken refuses) -> load_checkpoint of the checkpoint that the chain report names, the one made last (0.2.8354, GitHub #511)
   - returns one bootstrap report (reload summaries, chain verdict, restore report)
+  - creates its profile when the process doesn't know it and makes it the active one, so what the program records goes there too (0.2.8354)
 - owns_state: `held configurations until consumed`
 - phases: `init`
 - public methods: `bootstrap`, `cleanup`, `with_crystallizer_configuration`, `with_external_persistence_manager`, `with_formation_reload`, `with_preflight_gate`, `with_profile`, `with_pull_remote`
@@ -18551,7 +18539,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `001d4ebf025d3128cc8bfaa918ec4d760adf80895738bba215c2c46fd383544b`
+- source_sha256: `8541f5cdacebc7a0451991830544299a1cb2f281a6e07ab3ba2d62dd109c4a46`
 - nodes: 3
 
 ### Nodes
@@ -18676,7 +18664,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystallizer.py
 
-- source_sha256: `80a1892bc6832cb93162bf730799b25b5a5f58fef6748c6e616f5ac5ded4a6be`
+- source_sha256: `f46f13bbcb232d8ebb2522fd2cb8dc9907b74775e903642b9462367f340a5984`
 - nodes: 2
 
 ### Nodes
@@ -18694,7 +18682,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `Crystallizer` (class)
 
 - id: `melder.crystallizer.crystallizer.Crystallizer`
-- defined at: `src/melder/crystallizer/crystallizer.py:44`
+- defined at: `src/melder/crystallizer/crystallizer.py:47`
 - extends: `Cleanable`
 - role: Hosted singleton crystallizer root.
 - responsibilities:
@@ -18705,6 +18693,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - keys spell crystals per frame under per-frame spell ids; emit_spell_removed, emit_spell_activity and get_spell_crystal address one custody key through frame_name
   - every emit verb is a no-op while inactive; an emit may seal an automatic checkpoint (checkpoint interval, flushed when auto_flush_checkpoints)
   - record, checkpoint, formation, graft and load verbs require activation; the record and its cache go through the persistence, asset-management and crystal-loader systems it builds
+  - logs an automatic checkpoint that can't be written (StorageFolderError) at WARNING and keeps it in memory; its logger is silent until activate() (0.2.8354, GitHub #488)
 - owns_state: `_id`, `_configuration`, `_configured`, `_activated`, `_persistence_system`, `_asset_management_system`, `_crystal_loader_system`, `_checkpoint_interval_seconds`, `_last_automatic_checkpoint_monotonic`, `_auto_flush_checkpoints`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `activate`, `activated`, `active_profile_name`, `analyze_checkpoint`, `analyze_formation`, `analyze_impact`, `apply_external_retention`, `capture_index_graft`, `checkpoint_replay_data`, `cleanup`, `clear_profile`, `configuration` (+54 more)
@@ -19278,7 +19267,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/persistence_crystal.py
 
-- source_sha256: `476c533dcdf516d70ddf6a3dfccf79be2d0f09990ad88e3f864d862b8d09e3da`
+- source_sha256: `825bd877b9b237c6a90faf1a68e03c485f07792c595b774997f494389db285c0`
 - nodes: 2
 
 ### Nodes
@@ -19303,9 +19292,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - replay_data() feeds the restore engine
   - to_cached_item()/from_cached_item() is the JSON codec for cache/DB transport
   - deeply detaches nested captured values at sealed checkpoint input and export boundaries
+  - carries its line of saves (line_id, None for a checkpoint of 0.2.8353 or older) and its number in that line, from 1 (0.2.8354, GitHub #510)
 - owns_state: `_journal_segment`, `_captured_payloads`, `_sequence_range`
 - phases: `runtime`
-- public methods: `checkpoint_number`, `cleanup`, `created_at`, `describe`, `description`, `from_cached_item`, `id`, `profile_name`, `replay_data`, `sequence_range`, `to_cached_item`
+- public methods: `checkpoint_number`, `cleanup`, `created_at`, `describe`, `description`, `from_cached_item`, `id`, `line_id`, `profile_name`, `replay_data`, `sequence_range`, `to_cached_item`
 
 ### Edges out
 
@@ -19328,7 +19318,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/persistence_profile.py
 
-- source_sha256: `62808582c5d3be6846eb33b1e3110def123b7953bcf23b0230c7878db853cf17`
+- source_sha256: `0850e3985c9f32c5ebe1add1d269fc4086bf129ec4a1bb1d49033492ffded123`
 - nodes: 2
 
 ### Nodes
@@ -19346,7 +19336,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `PersistenceProfile` (class)
 
 - id: `melder.crystallizer.persistence.persistence_profile.PersistenceProfile`
-- defined at: `src/melder/crystallizer/persistence/persistence_profile.py:29`
+- defined at: `src/melder/crystallizer/persistence/persistence_profile.py:30`
 - extends: `Cleanable`
 - role: One recorded world: replace-on-emit twin stores plus the insertion-ordered emission journal.
 - responsibilities:
@@ -19357,9 +19347,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - selects formation subtrees with required named/root ancestry and embedded unnamed support
   - keys spell custody by custody key (the spell id, or "<spell_id>@<frame>" under per-frame spell ids); activity and removal address one frame's copy, and a lookup without frame_name answers the lowest frame key
   - the emission journal is not trimmed by a checkpoint; only clear() empties it
+  - names its line of saves and counts its checkpoints (line_id, checkpoint_count); a new line begins with a new profile object and with clear() (0.2.8354, GitHub #510)
 - owns_state: `_lock`, `_profile_name`, `_emission_sequence`, `_emission_log`, `_last_checkpoint_sequence`, `_aether_crystal`, `_crystallizer_crystal`, `_nexus_crystal`, `_mutation_research_crystal`, `_nexus_state`, `_mutation_research_state`, `_frame_crystals_by_name`, `_spellbook_crystals_by_id`, `_conduit_crystals_by_id`, `_spell_index_crystals_by_index_id`, `_contract_crystals_by_contract_id`, `_cluster_crystals_by_cluster_id`, `_spell_crystals_by_spell_id`, `_inactive_spell_crystals_by_spell_id`
 - phases: `runtime`
-- public methods: `capture_formation_slice`, `capture_index_graft`, `capture_segment_since`, `cleanup`, `clear`, `describe`, `describe_mutation_research_record`, `describe_spell_crystals`, `get_spell_crystal`, `last_checkpoint_sequence`, `mark_checkpoint`, `profile_name` (+12 more)
+- public methods: `capture_formation_slice`, `capture_index_graft`, `capture_segment_since`, `checkpoint_count`, `cleanup`, `clear`, `describe`, `describe_mutation_research_record`, `describe_spell_crystals`, `get_spell_crystal`, `last_checkpoint_sequence`, `line_id` (+14 more)
 
 ### Edges out
 
@@ -19385,7 +19376,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/persistence_system.py
 
-- source_sha256: `08d5e18ec20834eb10c0198b59a4e8eb6f6c80862e67a03d5d96619458b58c48`
+- source_sha256: `8d91792ecf1875d164b63330938e7ef29c5bd76f348ed653c93614b7fcf7a22d`
 - nodes: 2
 
 ### Nodes
@@ -19408,10 +19399,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Owns the in-memory persistence record: the named profiles (one active) and the checkpoint ledger.
 - responsibilities:
   - routes twin emissions to the ACTIVE profile
-  - seals checkpoints (per-profile numbers minted highest+1)
-  - verifies chain fold-safety (verify_checkpoint_chain)
+  - seals checkpoints, each with the profile's line_id and the next number of that line
+  - verifies the fold-safety of the profile's newest line of saves and names its last checkpoint (verify_checkpoint_chain; newest by created_at, then number)
   - create_checkpoint caps the ledger, all profiles together, at max_persistence_crystals by evicting the earliest inserted; insert_cached_items does not evict
-  - detach_profile_chain hands the loader a detached replay chain, copied under the lock
+  - detach_profile_chain hands the loader a detached replay chain of one line of saves, copied under the lock
   - inserts cached items insert-if-absent (cache and external-manager import sinks)
   - routes conduit-only removal to the active profile without loader dependencies
   - passes custody keys and frame-aware custody lookups through to the active profile
@@ -19448,7 +19439,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/record_version.py
 
-- source_sha256: `4d0a79f7ac3e0af914fcd4aef77de2cf33c901c9a5342076da1c4446e2409055`
+- source_sha256: `a39bba117e34ef8d94f68ad5d29660cf54d32d5165c00a9268226b8923e76b53`
 - nodes: 2
 
 ### Nodes
@@ -19468,7 +19459,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.crystallizer.persistence.record_version.RecordVersion`
 - defined at: `src/melder/crystallizer/persistence/record_version.py:18`
-- role: Static record-schema version authority (stamp 5.1.0; readers gate on MAJOR, from OLDEST_READABLE_MAJOR 5 to the current; absent stamps read 0.0.0).
+- role: Static record-schema version authority (stamp 5.2.0; readers gate on MAJOR, from OLDEST_READABLE_MAJOR 5 to the current; absent stamps read 0.0.0).
 - responsibilities:
   - stamps cached items, formation records, and emission-tap envelopes
   - refuses newer-major payloads, and payloads below OLDEST_READABLE_MAJOR, at the read gates
@@ -19481,6 +19472,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - uses major 5.0.0 with OLDEST_READABLE_MAJOR 5 (2026-10-25): a record written before every version of a SpellIndex shared its first version's binding cannot promise it, so check_readable refuses every major below 5, pre-versioning stamps included, naming the record, the reason and the remedy (record the world again) - the owner's call to invalidate all the records
   - uses patch 5.0.1 (0.2.8302, #327) to note that a module inside a Python environment records as a site package or unknown, never user source; no key or shape changed and 5.0.0 records read alike
   - uses minor 5.1.0 (0.2.8322, #351) for an elastic managed spell's five retention settings on its spell crystal, each written only when the binding set it; 5.0 readers ignore them and a 5.0 record replays them unset
+  - uses minor 5.2.0 (0.2.8354, GitHub #510) for a checkpoint's line_id; a checkpoint without one loads as before and 5.1 readers ignore it
 - phases: `runtime`
 - public methods: `check_readable`, `of`, `parse`, `stamp`
 
@@ -27219,7 +27211,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/caching_system/asset_cache.py
 
-- source_sha256: `4859dc3d861eb917ccb5e009dff380700a1d50ec9c6f93c71f62731026dbf04d`
+- source_sha256: `e171ec844f779e200d5aa5e34aece4ae2bf0a6a3d1ecc21a88927c790fb4cf64`
 - nodes: 2
 
 ### Nodes
@@ -27231,15 +27223,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Shared hydration lane taking a committed build manifest into a hot per-interpreter cache.
 - responsibilities:
   - treat the committed manifest as truth and the cache as an accelerator
+  - make a StorageFolders of its own, because it runs at import; with a wrong MELDER_HOME go on without a cache; close each bundle it reads (0.2.8354, GitHub #488, #506)
 - phases: `init`, `runtime`
 
 #### `AssetCachePolicy` (class)
 
 - id: `melder.utilities.caching_system.asset_cache.AssetCachePolicy`
-- defined at: `src/melder/utilities/caching_system/asset_cache.py:85`
+- defined at: `src/melder/utilities/caching_system/asset_cache.py:89`
 - role: Fixed values for the asset cache, held as class constants per the module-scope rule.
 - responsibilities:
-  - carry cache location and naming policy
+  - carry cache naming policy; where the cache lies is StorageFolders' answer (0.2.8354)
 - phases: `init`
 
 <!-- END FILE: src/melder/utilities/caching_system/asset_cache.py -->
@@ -27248,7 +27241,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/caching_system/caching_system.py
 
-- source_sha256: `7967e1dd94d36fab7eb81b30fbe2c9c3b1d0f19718cd5d2fdf63c81c6ca91046`
+- source_sha256: `989eec57ef4650c6dceada6baebe42338918f2460aa2d980ebd354123d2c88ea`
 - nodes: 2
 
 ### Nodes
@@ -27282,11 +27275,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - cache generation 21 retires bundles written before the managed lease codegen (0.2.8245), the explicit retirement the owner asked for whenever codegen changes (0.2.8248)
   - cache generation 22 retires bundles written while a managed spell's settings were part of its spell_id (managed_settings_leave_spell_id, 0.2.8254): every managed spell_id moved once, so the ids those bundles were keyed by are gone
   - cache generation 23 retires bundles keyed by the spell_id before it became the code digest; the structural key (payload format 2) and the world stamp carry each spell's binding hash beside its spell_id, so a binding changed under one spell_id misses both tiers (binding_manifest_keys, 0.2.8258)
-  - saves best-effort (emit -> bool, 0.2.8266): the folder, this writer's temp file (<conduit>.meldercache.<pid>.<thread id>.tmp) and the rename in one try under the instance lock; on Windows (RETRY_REFUSED_RENAME) a PermissionError of the rename is retried up to REPLACE_ATTEMPTS attempts, REPLACE_RETRY_DELAY_SECONDS times the attempt apart; any OSError refuses the save - its temp file removed (one that cannot be removed is logged), the bundle on disk and every staged payload kept, False returned and the refusal logged at WARNING the first time for the instance, DEBUG after (_refused_save_logged)
+  - saves best-effort (emit -> bool, 0.2.8266): the folder, this writer's temp file (<bundle>.<pid>.<thread id>.tmp) and the rename in one try under the instance lock; on Windows (RETRY_REFUSED_RENAME) a PermissionError of the rename is retried up to REPLACE_ATTEMPTS attempts, REPLACE_RETRY_DELAY_SECONDS times the attempt apart; any OSError refuses the save - its temp file removed (one that cannot be removed is logged), the bundle on disk and every staged payload kept, False returned and the refusal logged at WARNING the first time for the instance, DEBUG after (_refused_save_logged)
   - cache generation 24 retires bundles written by worlds that could hold a SpellIndex whose versions were bound at different addresses: every version of an index is bound the way its first version was, so a notch never moves an index's address (spell_index_keeps_its_binding, 2026-10-25; the owner's call)
   - cache generation 25 retires bundles written before the creation stores filed objects by store key: the emitted plans, doors, solo templates and specializer read and publish a slot by Spell.store_key and publish a no-disposal slot through Creations.register_slot (creation_store_slots_by_binding, 2026-10-25; the owner's rule that a codegen change bumps the cache)
   - cache generation 26 retires bundles whose structural rows were resolved while a class lookup reached a spell bound under a spellframe or a binding name: a class annotation, list[Class] and SpellMap(spell=Class) now reach only a spell bound bare, so a replayed phase 3 row could hold a match the rule refuses (class_lookup_bare_spells, 2026-11-07, 0.2.8278; the owner's point 11)
   - cache generation 27 retires bundles captured before HIDDEN_PROVIDER: their structural rows could replay a valid verdict for a consumer Phase 4 now refuses, and their socket rows lack the hidden-candidate fields of payload format 3 (class_lookup_hidden_providers, 2026-11-07, 0.2.8281)
+  - keeps the plans of all frame and conduit pairs in one folder as <frame>__<conduit>.meldercache, at most MAX_SAVED_PLANS (100): a save that adds a file to a full folder deletes the one saved longest ago; a loaded bundle must name its frame too (0.2.8354, GitHub #488, #509)
 - owns_state: `_id`, `_lock`, `_frame_name`, `_conduit_name`, `_cache_root_path`, `_bundle_path`, `_cache_data`, `_refused_save_logged`, `_logger`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `bundle_path`, `cached_spell_ids`, `cached_structural_spell_ids`, `cleanup`, `conduit_name`, `emit`, `get_spell_payload`, `get_structural_payload`, `has_spell_payload`, `has_structural_payload`, `remove_spell_payload`, `remove_structural_payload` (+7 more)
@@ -27758,6 +27752,42 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.utilities.custom_exceptions.spellbook_validation_error.SpellbookValidationError` creates `TypeError`
 
 <!-- END FILE: src/melder/utilities/custom_exceptions/spellbook_validation_error.py -->
+
+<!-- BEGIN FILE: src/melder/utilities/custom_exceptions/storage_folder_error.py -->
+
+## src/melder/utilities/custom_exceptions/storage_folder_error.py
+
+- source_sha256: `336ec5df6510760b5d66b90c92ecfb45a1eb1770a91d61bf7f595d45373d5aac`
+- nodes: 2
+
+### Nodes
+
+#### `storage_folder_error` (module)
+
+- id: `melder.utilities.custom_exceptions.storage_folder_error`
+- defined at: `src/melder/utilities/custom_exceptions/storage_folder_error.py:1`
+- role: Raised when Melder can't write a file into its storage folders.
+- responsibilities:
+  - let a caller tell a refused save from any other error
+- phases: `runtime`
+
+#### `StorageFolderError` (class)
+
+- id: `melder.utilities.custom_exceptions.storage_folder_error.StorageFolderError`
+- defined at: `src/melder/utilities/custom_exceptions/storage_folder_error.py:1`
+- extends: `OSError`
+- role: An OSError for a save that the system refused; its message names the folder and MELDER_HOME.
+- responsibilities:
+  - signals a refused write of a checkpoint or formation; an automatic checkpoint catches only this one
+- phases: `runtime`
+
+### Edges out
+
+| from | relation | to | cardinality | phase | origin |
+| --- | --- | --- | --- | --- | --- |
+| `melder.utilities.custom_exceptions.storage_folder_error.StorageFolderError` | specializes | `builtins.OSError` | - | - | derived |
+
+<!-- END FILE: src/melder/utilities/custom_exceptions/storage_folder_error.py -->
 
 <!-- BEGIN FILE: src/melder/utilities/custom_exceptions/unresolved_input_error.py -->
 
@@ -28718,6 +28748,67 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.utilities.logger.safe_logger.SafeLogger` creates `ValueError`
 
 <!-- END FILE: src/melder/utilities/logger/safe_logger.py -->
+
+<!-- BEGIN FILE: src/melder/utilities/storage/rename_when_free.py -->
+
+## src/melder/utilities/storage/rename_when_free.py
+
+- source_sha256: `ed941dfc4b246b5f6655581e6e3e92b1468bc5c5c01a0d6cc72c07b2e28c6338`
+- nodes: 1
+
+### Nodes
+
+#### `rename_when_free` (module)
+
+- id: `melder.utilities.storage.rename_when_free`
+- defined at: `src/melder/utilities/storage/rename_when_free.py:1`
+- role: Renames a finished file over its name, and tries again while Windows refuses the rename.
+- responsibilities:
+  - give the saved build plans, checkpoints and formations one way to publish a whole file
+- phases: `runtime`
+
+<!-- END FILE: src/melder/utilities/storage/rename_when_free.py -->
+
+<!-- BEGIN FILE: src/melder/utilities/storage/storage_folders.py -->
+
+## src/melder/utilities/storage/storage_folders.py
+
+- source_sha256: `f9581bddb6ca1dedc9470da0dcf2be023b72b6897af9b16d718eb1df0477ba75`
+- nodes: 2
+
+### Nodes
+
+#### `storage_folders` (module)
+
+- id: `melder.utilities.storage.storage_folders`
+- defined at: `src/melder/utilities/storage/storage_folders.py:1`
+- role: Says where Melder stores things: the cache folder of this version and installed copy, and the data folder.
+- responsibilities:
+  - use nothing else of Melder but its version, so code that runs at import can use it
+  - keep what Melder stores outside the installed package
+- phases: `init`, `runtime`
+
+#### `StorageFolders` (class)
+
+- id: `melder.utilities.storage.storage_folders.StorageFolders`
+- defined at: `src/melder/utilities/storage/storage_folders.py:11`
+- role: Says where Melder stores things: the cache folder of this version and installed copy, and the data folder.
+- responsibilities:
+  - answers cache_folder and data_folder: the usual folders of the operating system, or both under MELDER_HOME or a home set by the program
+  - a relative MELDER_HOME makes every answer raise ValueError (check)
+  - open_cache_folder creates the cache folder and, at a version's first start, deletes the folders of older versions, never a newer or a foreign one
+  - holds only paths; the Aether owns one and lends it, the import loader and a lone CrystallizerCache make their own
+- phases: `init`, `runtime`
+- public methods: `cache_folder`, `check`, `data_folder`, `home`, `open_cache_folder`, `use_home`
+
+### Edge candidates (2, unconfirmed)
+
+Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
+
+- `melder.utilities.storage.storage_folders.StorageFolders` creates `Path`
+- `melder.utilities.storage.storage_folders.StorageFolders` creates `ValueError`
+
+<!-- END FILE: src/melder/utilities/storage/storage_folders.py -->
 
 <!-- BEGIN FILE: src/melder/utilities/synchronization/cancellation_event_signal.py -->
 
