@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7417
-CONTENT_SHA256 = 'a29f6b8a4245e2d70198321ef417d789e21046555764a72116649fc69e3f5f6a'
+CONTENT_SHA256 = 'f6a583904ac16b1739d29d1bafec66724f23c4e748a4a8e571afa0e527a75fbc'
 
 TEXT = """# Src Architecture (C4)
 
@@ -5437,8 +5437,8 @@ frames own the dynamic gate that conjure's check_system_state reads.
 
 #### Durability layering
 Ledger (in-process, FIFO at max_persistence_crystals) -> local cache
-(profile folders under __crystallizer_cache__, FIFO file cap at the same
-limit) -> user DB via ExternalPersistenceManager callables (unbounded,
+(profile folders under __crystallizer_cache__, FIFO file cap at the same limit, the oldest being the earliest file
+name, a ULID (0.2.8353, GitHub #508)) -> user DB via ExternalPersistenceManager callables (unbounded,
 explicitly the user's opt-in and operational responsibility). Boot lane:
 CrystallizerBootstrap composes activation, manager attach, cache reload,
 remote pull with local re-store, chain-verification gating, and

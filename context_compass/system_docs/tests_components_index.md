@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_components.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-28T17:47:12Z |
-| line_count | 7185 |
+| generated_at | 2026-12-28T19:15:55Z |
+| line_count | 7186 |
 | line_ending | lf |
-| content_sha256 | `b831edf25b2afae3063af242c8b9af24c04133d11838f8e5450343bc6e22627c` |
+| content_sha256 | `9edbbab892a23a87a0810078ef428ff5977fee4ba1253b720bc1265bd73a354d` |
 | sections | 81 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -83,28 +83,28 @@ which you did.
 | 3663-3677 | 3 | C2 Subcomponents Catalog > Subcomponent: Live Sim Integration Cluster |
 | 3678-3686 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Spellbook Fixtures |
 | 3687-3698 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Crystallizer Harnesses |
-| 3699-4062 | 2 | Method-Level Call Flows (C1) |
+| 3699-4063 | 2 | Method-Level Call Flows (C1) |
 | 3701-3706 | 3 | Method-Level Call Flows (C1) > Flow: Pytest Bootstrap |
-| 3707-3722 | 3 | Method-Level Call Flows (C1) > Flow: Singleton Reset And Re-Boot |
-| 3723-3730 | 3 | Method-Level Call Flows (C1) > Flow: Viewer Matrix Fixture Build |
-| 3731-3737 | 3 | Method-Level Call Flows (C1) > Flow: Static Rift JSON Bench |
-| 3738-3744 | 3 | Method-Level Call Flows (C1) > Flow: Capability Rift JSON Bench |
-| 3745-3758 | 3 | Method-Level Call Flows (C1) > Flow: CI Runtime Qualification |
-| 3759-3783 | 3 | Method-Level Call Flows (C1) > Flow: Candidate Provenance Check End To End |
-| 3784-3810 | 3 | Method-Level Call Flows (C1) > Flow: Release Provenance Check End To End |
-| 3811-3826 | 3 | Method-Level Call Flows (C1) > Flow: Concurrent-Writer Stand-In |
-| 3827-3838 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Cleanup Guard Stand-In |
-| 3839-3865 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Lifecycle Race Stand-Ins |
-| 3866-3895 | 3 | Method-Level Call Flows (C1) > Flow: Rift Attach And Refresh Race Stand-Ins |
-| 3896-3949 | 3 | Method-Level Call Flows (C1) > Flow: Rift Agents And Teardown Handshakes |
-| 3950-3985 | 3 | Method-Level Call Flows (C1) > Flow: Rift Gate Drain Handshakes |
-| 3986-4010 | 3 | Method-Level Call Flows (C1) > Flow: Cleanup Recheck Handshake |
-| 4011-4031 | 3 | Method-Level Call Flows (C1) > Flow: Managed Pool Stress Under Eight Threads |
-| 4032-4040 | 3 | Method-Level Call Flows (C1) > Flow: Cached Terminal State Round Trip |
-| 4041-4062 | 3 | Method-Level Call Flows (C1) > Flow: One Active Spell Per Address World |
-| 4063-6660 | 2 | C1 Code Map (Core) |
-| 6661-6711 | 2 | Diagrams |
-| 6662-6688 | 3 | Diagrams > ASCII Component Diagram (C3/C2) |
-| 6689-6711 | 3 | Diagrams > Mermaid Component Diagram (C3/C2) |
-| 6712-7176 | 2 | Information Sources |
-| 7177-7185 | 2 | Open Questions |
+| 3707-3723 | 3 | Method-Level Call Flows (C1) > Flow: Singleton Reset And Re-Boot |
+| 3724-3731 | 3 | Method-Level Call Flows (C1) > Flow: Viewer Matrix Fixture Build |
+| 3732-3738 | 3 | Method-Level Call Flows (C1) > Flow: Static Rift JSON Bench |
+| 3739-3745 | 3 | Method-Level Call Flows (C1) > Flow: Capability Rift JSON Bench |
+| 3746-3759 | 3 | Method-Level Call Flows (C1) > Flow: CI Runtime Qualification |
+| 3760-3784 | 3 | Method-Level Call Flows (C1) > Flow: Candidate Provenance Check End To End |
+| 3785-3811 | 3 | Method-Level Call Flows (C1) > Flow: Release Provenance Check End To End |
+| 3812-3827 | 3 | Method-Level Call Flows (C1) > Flow: Concurrent-Writer Stand-In |
+| 3828-3839 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Cleanup Guard Stand-In |
+| 3840-3866 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Lifecycle Race Stand-Ins |
+| 3867-3896 | 3 | Method-Level Call Flows (C1) > Flow: Rift Attach And Refresh Race Stand-Ins |
+| 3897-3950 | 3 | Method-Level Call Flows (C1) > Flow: Rift Agents And Teardown Handshakes |
+| 3951-3986 | 3 | Method-Level Call Flows (C1) > Flow: Rift Gate Drain Handshakes |
+| 3987-4011 | 3 | Method-Level Call Flows (C1) > Flow: Cleanup Recheck Handshake |
+| 4012-4032 | 3 | Method-Level Call Flows (C1) > Flow: Managed Pool Stress Under Eight Threads |
+| 4033-4041 | 3 | Method-Level Call Flows (C1) > Flow: Cached Terminal State Round Trip |
+| 4042-4063 | 3 | Method-Level Call Flows (C1) > Flow: One Active Spell Per Address World |
+| 4064-6661 | 2 | C1 Code Map (Core) |
+| 6662-6712 | 2 | Diagrams |
+| 6663-6689 | 3 | Diagrams > ASCII Component Diagram (C3/C2) |
+| 6690-6712 | 3 | Diagrams > Mermaid Component Diagram (C3/C2) |
+| 6713-7177 | 2 | Information Sources |
+| 7178-7186 | 2 | Open Questions |

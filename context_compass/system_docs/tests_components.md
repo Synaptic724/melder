@@ -3710,12 +3710,13 @@ Key Files (C1):
    A reset cleans and forgets the instance; it boots nothing.
 2. the fixture boots `Aether()`, which builds the Nexus and the other hosted
    roots. One class-level reference is left in src, `CommandSystem._aether`, which each new room renews; a Spellbook
-   takes the live Aether itself and the static viewer asks on each call (0.2.8352, GitHub #496). The
-   `Spellbook._aether = ...` and `Conduit._aether = ...` lines many test files carry set attributes nothing reads.
+   takes the live Aether itself and the static viewer asks on each call (0.2.8352, GitHub #496). Nothing in `src/`
+   reads the `Spellbook._aether = ...` and `Conduit._aether = ...` lines many test files carry; some test files read
+   the `Spellbook` one back from the class, so it goes only together with those reads.
 3. test builds runtime fixtures.
 4. teardown repeats steps 1-2; `tests/unit/melder/aether/conduit/conftest.py:65-85`
-   is the model. A teardown that stops after step 1 leaves no world, and the next
-   file's `Spellbook()` raises "Nexus must be initialized with an Aether instance".
+   is the model. A teardown that stops after step 1 leaves no world: a later `Spellbook()` builds the Aether itself
+   (0.2.8352), but asking for `Nexus()` first raises "There is no live Nexus. ..." (0.2.8353, GitHub #504).
    `tests/unit/melder/test_system_document_view.py:51-84` did that until
    2026-09-26 (its teardown now ends by booting); the registration-guard file now
    boots its own world (`tests/unit/melder/test_melder_registration_guard.py:22-45`).

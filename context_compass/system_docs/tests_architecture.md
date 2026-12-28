@@ -343,8 +343,8 @@ The most important recent integration addition is the dedicated
   A reset BOOTS NOTHING: `_reset_singleton_for_tests()` cleans the instance and
   clears the bookkeeping, and constructs no new world. Only `CommandSystem` holds a class-level `_aether` reference,
   which each new room renews; a `Spellbook` takes the live `Aether()` when it is built (0.2.8352, GitHub #496), and
-  asks for the Nexus that an Aether boot builds. A fixture that resets must therefore boot `Aether()` again, after
-  as well as before (see `### Flow: Singleton Reset And Re-Boot`).
+  asks for the Nexus that an Aether boot builds. A fixture only has to boot `Aether()` when its tests ask for
+  `Nexus()` or another hosted root first (see `### Flow: Singleton Reset And Re-Boot`).
 
 ## Boot and Configuration Sequence
 1. `pytest` reads `[tool.pytest.ini_options]` from `pyproject.toml`;
@@ -395,10 +395,11 @@ The most important recent integration addition is the dedicated
 ### Flow: Singleton Reset And Re-Boot
 1. an autouse fixture resets `AetherUtilitySystem`, `Nexus` and `Aether`.
 2. it boots a fresh `Aether()`, which builds the Nexus, utility system and the
-   other hosted roots. Setting `Spellbook._aether` is no longer needed and has no effect (0.2.8352, GitHub #496).
+   other hosted roots. Setting `Spellbook._aether` is no longer needed; nothing in `src/` reads it (0.2.8352, GitHub
+   #496), but some test files read it back from the class, so such a line goes only together with those reads.
 3. the test runs; teardown repeats steps 1-2 so the next file finds a live world.
-4. skipping step 2 leaves no Aether behind: the next `Spellbook()` raises "Nexus
-   must be initialized with an Aether instance" inside a test that did nothing
+4. skipping step 2 leaves no Aether behind: a test that asks for `Nexus()` or another hosted root first then gets
+   "There is no live Nexus. ..." (0.2.8353), inside a test that did nothing
    wrong. The system-document view fixtures did this until 2026-09-26, which made
    `test_bind_rejects_internal_class` depend on test order.
 
@@ -813,8 +814,9 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   build. The failure surfaces in an unrelated test file, which is what makes it
   expensive - the reset fixtures exist to stop it.
 - SINGLETON VOID: the reverse, a teardown that resets without booting a new Aether.
-  The next test's `Spellbook()` raises "Nexus must be initialized with an Aether
-  instance". It passes alone and fails after the offending file, so check the
+  A `Spellbook()` of the next test builds the Aether itself since 0.2.8352, but asking for `Nexus()` or another
+  hosted root raises "There is no live Nexus. ..." until an `Aether()` is built (0.2.8353, GitHub #504). It passes
+  alone and fails after the offending file, so check the
   previous file's fixture teardown before the failing test.
 - RUNTIME POSTURE (CI): a GIL-enabled process fails the CI driver's gate before or
   after pytest, with the instruction to use a free-threaded build and `PYTHON_GIL=0`.

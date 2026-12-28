@@ -228,7 +228,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `9befd25ffc23c69037ea1a8651be366a3cb89ff058df16c176be9d4a77b95ff6`
+- source_sha256: `1b9456458413cbab5e2e7aef9d20c7eef01c746fd39ea567acacbb784050aef3`
 - nodes: 1
 
 ### Nodes
@@ -317,7 +317,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `9f365e0304a80f75b3883b499e382127b474ced6a058edc705c1183de68a8e88`
+- source_sha256: `a2c7a594494b4e6c73f88d5e05a9e65673cea58b5d6f0169080a7f036f03849c`
 - nodes: 1
 
 ### Nodes
@@ -396,7 +396,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `34675a79c7f502e88c0e0c40512567666164e3ffc38c6e8306f8351727f0f00d`
+- source_sha256: `1699f4a8c096624bde13b3cd034f562b4d554d6c04d92bac50541e0f6944c5bb`
 - nodes: 1
 
 ### Nodes
@@ -474,7 +474,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `f1abe0947eeb9308a12ad789508626788990dcef5d473ecd401e72aba1d70f2c`
+- source_sha256: `f120c1ab7505d7f5c6f4e415c1e80702ec1dc698e09551e2dea43fe864e4e49a`
 - nodes: 1
 
 ### Nodes
@@ -491,7 +491,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `b1c376d052de8636d1f8674aac60753be485b22dd5e6a46ba2fda55ed28ad5b6`
+- source_sha256: `a25be28259dffffab3c6b45ee4bd8b74a253d0ad1bd184c2627f934229ff641c`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `286277b8d785a9ba93f83ef808b626393097fae9477c37fd4d81f4ae0a7d8b90`
+- source_sha256: `baa2401b6d8f971b3e563da3196f1da2fec7349b0488aa532de711b65e247bbb`
 - nodes: 1
 
 ### Nodes
@@ -528,7 +528,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `0225240ac28b965518a6def03a4d862a0c82e25637b4592bf1e36f2257f977cb`
+- source_sha256: `6cbcd1a6e45c8ba7694bb61c99a673949439e677aebad1a5a435b218d53a8785`
 - nodes: 1
 
 ### Nodes
@@ -545,7 +545,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `9b64c852f8153b5729c54b2d349d17f4c4c4fb21479ee8512f4a63c12d0edf65`
+- source_sha256: `1aa343e458046728156430845d6352ae29f15e2b5c2d046ab4a72f7bf253c05c`
 - nodes: 1
 
 ### Nodes
@@ -562,7 +562,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `9a14aa853d021eec55be950aa6144c5010b2c0c825b6d3f6980496d695c2a697`
+- source_sha256: `8f75a2a3f46e8f18169b5ebecda3107aed0ef1090b2d61a0e09958c88a13288e`
 - nodes: 1
 
 ### Nodes
@@ -16773,7 +16773,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/asset_management/crystallizer_cache.py
 
-- source_sha256: `17e56f147a38cb8b51159a4d02316e14a55efb736370f5ec839227d3f7cb69d9`
+- source_sha256: `2eac482341b7f4fb0a4dc6d5749bbb8ba0fb952bdd0fd6ba54130bd3d59aa7d0`
 - nodes: 2
 
 ### Nodes
@@ -16785,7 +16785,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Local filesystem custody for checkpoint cached items and formations.
 - responsibilities:
   - write atomically per checkpoint ULID
-  - FIFO-cap cached files at the record's live limit
+  - FIFO-cap cached files at the record's live limit; the oldest is the earliest file name, a ULID, and no file is opened (0.2.8353)
 - phases: `runtime`
 
 #### `CrystallizerCache` (class)
@@ -16796,7 +16796,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Disk clerk for checkpoints: profile-scoped JSON files under __crystallizer_cache__.
 - responsibilities:
   - atomic tmp+replace writes at {profile}/{checkpoint_id}.json (legacy flat reads tolerated)
-  - FIFO file retention at the checkpoint limit (enforce_cache_retention)
+  - FIFO file retention at the checkpoint limit (enforce_cache_retention); the oldest is the earliest file name, a ULID, and no file is opened (0.2.8353)
   - per-profile listings feed reload_profile_from_cache
 - owns_state: `cache root layout`
 - phases: `runtime`
@@ -23656,7 +23656,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/nexus.py
 
-- source_sha256: `9ec146d51b26b0a6aa0d99fb7acdf7489dcda2c32e62958c6670d1484c08af50`
+- source_sha256: `75bc1a626e3381d4a4d179d8df78f6663afa6e12bd76e4dc5f210fc09285d647`
 - nodes: 2
 
 ### Nodes

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/nexus.py",
- "source_sha256": "9ec146d51b26b0a6aa0d99fb7acdf7489dcda2c32e62958c6670d1484c08af50",
+ "source_sha256": "75bc1a626e3381d4a4d179d8df78f6663afa6e12bd76e4dc5f210fc09285d647",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.nexus": {
@@ -97,7 +97,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "837b29ac0f272c0c624797e5bc095162ef3a25ff8d3548481ebd9d8121b2038f",
+   "span_sha256": "96e4fab9725b434ff5a9408b337926e5364a2ad1837c88af7985cdea0debdcf6",
    "role": "Public AR root.",
    "responsibilities": [
     "creates and registers live Rift instances",
@@ -126,7 +126,7 @@
     "refresh",
     "cleanup"
    ],
-   "semantics_authored_against": "837b29ac0f272c0c624797e5bc095162ef3a25ff8d3548481ebd9d8121b2038f"
+   "semantics_authored_against": "96e4fab9725b434ff5a9408b337926e5364a2ad1837c88af7985cdea0debdcf6"
   }
  },
  "edges_out": [

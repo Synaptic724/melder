@@ -15557,9 +15557,10 @@ facades only.
 - CrystallizerCache: profile-scoped layout
   `__crystallizer_cache__/{profile}/{checkpoint_id}.json` (atomic
   tmp+replace; legacy flat paths tolerated on read);
-  `enforce_cache_retention` FIFO-caps cached files at the checkpoint limit
-  on every flush (no DB emitter -> bounded disk; deeper durability is the
-  user's DB opt-in).
+  `enforce_cache_retention` FIFO-caps cached files at the checkpoint limit on every flush (no DB emitter -> bounded
+  disk; deeper durability is the user's DB opt-in). The oldest is the earliest file name (a ULID), and no file is
+  opened (0.2.8353, GitHub #508); the ledger's limit in memory still goes by the order in which checkpoints were
+  made.
 - `reload_checkpoint_from_cache` (one id) and `reload_profile_from_cache`
   (whole profile, insert-if-absent, idempotent) - a profile's cache folder
   IS its portable form.

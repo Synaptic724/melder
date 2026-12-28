@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-28T17:47:11Z |
-| line_count | 16459 |
+| generated_at | 2026-12-28T19:15:54Z |
+| line_count | 16460 |
 | line_ending | lf |
-| content_sha256 | `63c8a5b9b733633c4ef1e783bc2d2bc4a17c1dcdae44741d96e2b3d2a79d3587` |
+| content_sha256 | `c68953c689819b1020efa4013519375b74b29ae7724bf5cfc51309e1004e579d` |
 | sections | 193 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -204,19 +204,19 @@ which you did.
 | 12954-12963 | 3 | Method-Level Call Flows (C1) > Flow: SpellExaminer.create_profile -> General/Detailed Profile |
 | 12964-15510 | 2 | C1 Code Map (Core) |
 | 14372-15510 | 3 | C1 Code Map (Core) > Full Package Inventory (exhaustive, retained) |
-| 15511-15917 | 2 | Promoted Patch Detail (re-absorbed 2026-08-02) |
-| 15517-15617 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Crystallizer Persistence & Restore (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
-| 15618-15710 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Subsystem Decomposition (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
-| 15711-15859 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > V3 Horizon Iteration (promoted 2026-07-12 from six patch dirs: aether_lazy_frames_and_load_gate_2026_07_11, crystallizer_v3_horizon_2026_07_11, crystallizer_s2_user_source_retention_2026_07_11, crystallizer_s3_impact_engine_2026_07_11, crystallizer_external_mesh_2026_07_12, mr_restore_build_stage_2026_07_11) |
-| 15860-15917 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11 from patch dirs public_cloud_seams_2026_07_12, source_drift_preflight_2026_07_12, spell_index_graft_2026_07_12; owner-directed finish) |
-| 15918-16098 | 2 | Diagrams |
-| 15919-15937 | 3 | Diagrams > Direct Resolution Admission |
-| 15938-15960 | 3 | Diagrams > Required-Input Compiler Flow |
-| 15961-15992 | 3 | Diagrams > Unresolved Input Flow |
-| 15993-16013 | 3 | Diagrams > Override Key-Set Plan Flow |
-| 16014-16032 | 3 | Diagrams > Mermaid: Conduit Upgrade |
-| 16033-16048 | 3 | Diagrams > Mermaid: Conjure Pipeline |
-| 16049-16066 | 3 | Diagrams > Mermaid: Meld Runtime |
-| 16067-16081 | 3 | Diagrams > Mermaid: Managed Pools |
-| 16082-16098 | 3 | Diagrams > Mermaid: Ownership Transfer |
-| 16099-16459 | 2 | Information Sources |
+| 15511-15918 | 2 | Promoted Patch Detail (re-absorbed 2026-08-02) |
+| 15517-15618 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Crystallizer Persistence & Restore (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
+| 15619-15711 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Subsystem Decomposition (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
+| 15712-15860 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > V3 Horizon Iteration (promoted 2026-07-12 from six patch dirs: aether_lazy_frames_and_load_gate_2026_07_11, crystallizer_v3_horizon_2026_07_11, crystallizer_s2_user_source_retention_2026_07_11, crystallizer_s3_impact_engine_2026_07_11, crystallizer_external_mesh_2026_07_12, mr_restore_build_stage_2026_07_11) |
+| 15861-15918 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11 from patch dirs public_cloud_seams_2026_07_12, source_drift_preflight_2026_07_12, spell_index_graft_2026_07_12; owner-directed finish) |
+| 15919-16099 | 2 | Diagrams |
+| 15920-15938 | 3 | Diagrams > Direct Resolution Admission |
+| 15939-15961 | 3 | Diagrams > Required-Input Compiler Flow |
+| 15962-15993 | 3 | Diagrams > Unresolved Input Flow |
+| 15994-16014 | 3 | Diagrams > Override Key-Set Plan Flow |
+| 16015-16033 | 3 | Diagrams > Mermaid: Conduit Upgrade |
+| 16034-16049 | 3 | Diagrams > Mermaid: Conjure Pipeline |
+| 16050-16067 | 3 | Diagrams > Mermaid: Meld Runtime |
+| 16068-16082 | 3 | Diagrams > Mermaid: Managed Pools |
+| 16083-16099 | 3 | Diagrams > Mermaid: Ownership Transfer |
+| 16100-16460 | 2 | Information Sources |

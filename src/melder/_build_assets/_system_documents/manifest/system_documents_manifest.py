@@ -20,7 +20,7 @@ Regenerate with:
 
 MANIFEST_VERSION = "2.0.0"
 BUILT_FOR_VERSION = "0.2.8353"
-SOURCE_SHA256 = "f94ab658c9771fe16d22cc31d9bc7ad12f215c4441844aff2fb2338856f8f731"
+SOURCE_SHA256 = "63bd35ec7d4553e0efd95061684460ebe1462921be245f16166263812daec522"
 DOCUMENT_COUNT = 4
 
 READ_ORDER = (
@@ -41,7 +41,7 @@ DOCUMENTS = {
         'document_file': 'src_architecture.md',
         'payload_module': 'src_architecture_payload',
         'line_count': 7417,
-        'content_sha256': 'a29f6b8a4245e2d70198321ef417d789e21046555764a72116649fc69e3f5f6a',
+        'content_sha256': 'f6a583904ac16b1739d29d1bafec66724f23c4e748a4a8e571afa0e527a75fbc',
     },
     '__components__': {
         'name': '__components__',
@@ -52,8 +52,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_components.md',
         'payload_module': 'src_components_payload',
-        'line_count': 16459,
-        'content_sha256': '63c8a5b9b733633c4ef1e783bc2d2bc4a17c1dcdae44741d96e2b3d2a79d3587',
+        'line_count': 16460,
+        'content_sha256': 'c68953c689819b1020efa4013519375b74b29ae7724bf5cfc51309e1004e579d',
     },
     '__graph_network__': {
         'name': '__graph_network__',
@@ -65,7 +65,7 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 29417,
-        'content_sha256': '7490a6846d9cf18b5fe1f92ce09a4b20933b6eedd54039536217c1ebe880d288',
+        'content_sha256': '7ae0793eba8bd8513ad7ad4aa64536e0956db41e547753988af5ea56d6b72188',
     },
     '__graph_details__': {
         'name': '__graph_details__',
@@ -77,6 +77,6 @@ DOCUMENTS = {
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
         'line_count': 29417,
-        'content_sha256': '7490a6846d9cf18b5fe1f92ce09a4b20933b6eedd54039536217c1ebe880d288',
+        'content_sha256': '7ae0793eba8bd8513ad7ad4aa64536e0956db41e547753988af5ea56d6b72188',
     },
 }

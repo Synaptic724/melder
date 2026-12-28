@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py",
- "source_sha256": "9a14aa853d021eec55be950aa6144c5010b2c0c825b6d3f6980496d695c2a697",
+ "source_sha256": "8f75a2a3f46e8f18169b5ebecda3107aed0ef1090b2d61a0e09958c88a13288e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder._build_assets._system_documents.payloads.src_graph_payload": {

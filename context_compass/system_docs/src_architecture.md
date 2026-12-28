@@ -5418,8 +5418,8 @@ frames own the dynamic gate that conjure's check_system_state reads.
 
 #### Durability layering
 Ledger (in-process, FIFO at max_persistence_crystals) -> local cache
-(profile folders under __crystallizer_cache__, FIFO file cap at the same
-limit) -> user DB via ExternalPersistenceManager callables (unbounded,
+(profile folders under __crystallizer_cache__, FIFO file cap at the same limit, the oldest being the earliest file
+name, a ULID (0.2.8353, GitHub #508)) -> user DB via ExternalPersistenceManager callables (unbounded,
 explicitly the user's opt-in and operational responsibility). Boot lane:
 CrystallizerBootstrap composes activation, manager attach, cache reload,
 remote pull with local re-store, chain-verification gating, and
