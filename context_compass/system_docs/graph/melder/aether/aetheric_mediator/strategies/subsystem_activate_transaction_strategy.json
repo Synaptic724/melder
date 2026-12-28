@@ -12,13 +12,13 @@
    "lineno": 1,
    "include": true,
    "role": "The activation family: claims 'world' INTENT plus 'subsystem:<name>' EXCLUSIVE and at commit records that subsystem ACTIVE.",
-   "phases": [
-    "init",
-    "runtime"
-   ],
    "responsibilities": [
     "replaces the recorded conditions only when the metadata carries at least one declared key",
     "nothing in src begins SUBSYSTEM_ACTIVATE"
+   ],
+   "phases": [
+    "init",
+    "runtime"
    ],
    "semantics_authored_against": ""
   },

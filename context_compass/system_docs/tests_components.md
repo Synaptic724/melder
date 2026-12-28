@@ -3260,6 +3260,10 @@ Protects:
   stages custody in the inactive location and a notch moves it both ways; Nexus and MutationResearch flip the
   recorded state through enabled, disabled and CLEANED with their twins kept; a MutationResearch composition
   survives in the record and rebuilds in a reborn root; a frame's cleanup evicts the frame and its subtree
+- A saved frame needs a free name (0.2.8347, GitHub #416; commit bdb9a05f1):
+  `test_crystallizer_restore_integration.py` shows that it loads where no frame has its name, is refused over a live
+  automatic or dynamic frame and over a live Book that is not conjured yet, leaves the live frame working, goes by
+  the target's name when retargeted, and that a saved conduit still loads into a live frame.
 - a load holds its Aetheric Mediator claim for its span (0.2.8340, C17 of GitHub #209; patch
   plane_load_claims_2026_12_17; `test_load_plane_claims_integration.py`, 9 tests in fresh Aether, Nexus and
   Crystallizer singletons with a per-test cache root; written first - #209 note 7873057813). Each load but one runs
@@ -4151,9 +4155,9 @@ Key Files (C1):
   verified_at: 2026-11-08T14:40:42Z
 - path: `tests/integration/melder/crystallizer/test_crystallizer_restore_integration.py`
   start_line: 1
-  end_line: 3153
-  loc: 3153
-  verified_at: 2026-11-01T23:26:56Z
+  end_line: 3346
+  loc: 3346
+  verified_at: 2026-12-28T13:03:24Z
 - path: `tests/integration/melder/crystallizer/test_restore_spellframe_kind_integration.py`
   start_line: 1
   end_line: 283

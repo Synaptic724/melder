@@ -5484,7 +5484,8 @@ honesty, R-A covenant) hold.
   0.2.8341 a birth on the load's own thread nests under its plane session
   instead. The gate
   still parks root transactions inside frames, which the plane does not see.
-- LOAD SCOPES MATURE: formations COMPOSE into live worlds - detached-
+- LOAD SCOPES MATURE: saved conduits COMPOSE into live worlds, and a saved frame loads only where no frame of
+  its name exists (0.2.8347, GitHub #416; commit bdb9a05f1; the owner's decision of 2026-12-28): detached-
   window retargeting (copy-on-write; single-frame law), host preflight
   in LoadAdmission (registry reads only; collisions are blockers that
   refuse pre-engine or downgrade to "skipped_existing"), engine skip

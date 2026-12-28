@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16416
-CONTENT_SHA256 = '51651b49e8205afaf9fcf48afaa1a556f5e30f48623d434eae73394c6b161e3d'
+LINE_COUNT = 16423
+CONTENT_SHA256 = 'ab3238d718bceb367b7e75de043a78fe9b233cd972e46fe6236307b22c6952ee'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -3344,6 +3344,8 @@ Failure Modes:
   load raises the plane's refusal first - "nested CHECKPOINT_LOAD by crystallizer:<id> (crystallizer:load) inside
   request <id> was refused: refused [scope_contended]: world held ix by crystallizer:<id> (crystallizer:load)
   (requested x)" - with the outer claim unchanged (probed on a bare plane on 2026-12-19; no test pins it).
+- A saved frame whose name a live frame has is refused with a RuntimeError from `restore_formation` before anything
+  is built, with or without skip_existing; the live frame is untouched (0.2.8347, GitHub #416).
 - A recorded frame posture the load cannot apply - the live frame of that name is frozen under another posture -
   keeps the live posture and adds the shortfall `{"kind": "frame", "key": <frame name>, "reason":
   "live_frame_posture_kept_recorded_posture_skipped"}`; the load completes (0.2.8340).
@@ -12034,7 +12036,8 @@ src/melder/utilities/synchronization/load_gate.py:485-518.
    taken. A nested load on the holding thread joins the open session - since 0.2.8341 claiming its plan into it, so
    one needing an upgrade is refused here at once.
 3. Inside the claim: `Aether.acquire_load_authority(label)` (the LoadGate, then the drain; a nested load is
-   refused here), then in a `try` `_enroll_restore_cohort()`, the plan, `execute_plan` on the restore scheduler (its
+   refused here), then in a `try` `_enroll_restore_cohort()`, the plan, `execute_plan` (a saved frame whose name a
+   live frame has is refused first, 0.2.8347) on the restore scheduler (its
    frame births run on the loading thread, nested under the session since 0.2.8341, or on the enrolled workers,
    covered by the gate; neither waits on the load), the plan's cleanup and `_last_load`; `release_load_authority()`
    in the `finally`.
@@ -15731,15 +15734,19 @@ payloads are byte-compatible supersets (the "admission" key is additive).
   construction, and under lazy frames every restore rebinds posture onto a default-postured frame. The disable_*
   gates are live reads.
 
-#### S1 load-scope maturity (formations compose into LIVE worlds)
+#### S1 load-scope maturity (saved conduits compose into LIVE worlds)
 - LoadPlan: additive target_frame_name/skip_existing slots.
 - LoadAdmission: borrows aether (None = bare-record); plan_formation_load(..., target_frame_name, skip_existing)
   rewrites frame identity COPY-ON-WRITE in the detached window only (frame twin re-key + journal frame rows +
   book/cluster frame_name edges; multi-frame windows refuse - formations are single-frame slices); _preflight_host
   reads the frame REGISTRY (never _ensure_frame - a probe must not birth the frame it checks): frame_missing=info,
-  posture_conflict=warning (never raised: it reads `system_state`, the frame record names it `system_state_name`;
-  run, GitHub #412), conduit/cluster name collisions=blockers via the PUBLIC cloud probes has_conduit_name /
-  has_cluster_name; execute_plan refuses host blockers PRE-ENGINE or downgrades them to "skipped_existing" under the
+  conduit/cluster name collisions=blockers via the PUBLIC cloud probes has_conduit_name / has_cluster_name.
+  A SAVED FRAME NEEDS A FREE NAME (0.2.8347, GitHub #416; commit bdb9a05f1; the owner's decision of 2026-12-28):
+  `execute_plan` first calls `_refuse_existing_frame`, which for a frame-scope plan raises RuntimeError, before
+  anything is built, when `Aether.find_frame` answers for the saved name (the target's name when retargeted) -
+  whatever the live frame's mode, before its first conjure too, and with skip_existing as well. A conduit scope and
+  `load_checkpoint` do not go through it. The frame-posture warning that the host preflight once meant to raise is
+  gone. execute_plan refuses host blockers PRE-ENGINE or downgrades them to "skipped_existing" under the
   skip flag; the admission view carries the additive "host" key.
 - Engine skip lanes (skip_existing): taken conduit name -> conjure
   name=None + shortfall "conduit_name_taken_built_unnamed" (safe: names

@@ -12,12 +12,12 @@
    "lineno": 1,
    "include": true,
    "role": "The single-frame load family - the primary case for frame-scoped parallelism.",
+   "responsibilities": [
+    "claims 'world' INTENT plus 'frame:<target_frame_name>' EXCLUSIVE, or 'world' EXCLUSIVE when no target frame name is given; CrystalLoaderSystem.restore_formation_record begins it"
+   ],
    "phases": [
     "init",
     "runtime"
-   ],
-   "responsibilities": [
-    "claims 'world' INTENT plus 'frame:<target_frame_name>' EXCLUSIVE, or 'world' EXCLUSIVE when no target frame name is given; CrystalLoaderSystem.restore_formation_record begins it"
    ],
    "semantics_authored_against": ""
   },

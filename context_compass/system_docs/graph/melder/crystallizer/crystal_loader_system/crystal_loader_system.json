@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py",
- "source_sha256": "9dee942a1d9cd6cf526ad4fdeaedce8db7e6e06398d5b160e0771c26e1f5ca3e",
+ "source_sha256": "06a51eec1b31fe4f5db856981acea7bbd096f5e8c60e9c3f0845a625f9126a1c",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.crystal_loader_system": {
@@ -45,7 +45,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "b48a38f9728b22be3f8097e9418db0d31584b380874218128f4ea951f8cdcff0",
+   "span_sha256": "0eea29694c6329ad47764ee3cfd30e956b0eabfeebf2e5cd362bae9be49ea446",
    "role": "Runs record loads (checkpoint and formation) over a borrowed record and keeps the last load's report.",
    "responsibilities": [
     "load_checkpoint / restore_formation_record: take a plane claim (CHECKPOINT_LOAD; FORMATION_LOAD with the target frame name), then the Aether load authority, around LoadAdmission's plan and execute; without an aether it takes neither",
@@ -66,7 +66,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "b48a38f9728b22be3f8097e9418db0d31584b380874218128f4ea951f8cdcff0"
+   "semantics_authored_against": "0eea29694c6329ad47764ee3cfd30e956b0eabfeebf2e5cd362bae9be49ea446"
   }
  },
  "edges_out": [

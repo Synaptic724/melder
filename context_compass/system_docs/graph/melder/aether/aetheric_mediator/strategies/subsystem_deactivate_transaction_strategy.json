@@ -12,12 +12,12 @@
    "lineno": 1,
    "include": true,
    "role": "The deactivation family: claims as the configure family does and at commit records the subsystem INACTIVE, keeping its recorded conditions.",
+   "responsibilities": [
+    "nothing in src begins SUBSYSTEM_DEACTIVATE"
+   ],
    "phases": [
     "init",
     "runtime"
-   ],
-   "responsibilities": [
-    "nothing in src begins SUBSYSTEM_DEACTIVATE"
    ],
    "semantics_authored_against": ""
   },

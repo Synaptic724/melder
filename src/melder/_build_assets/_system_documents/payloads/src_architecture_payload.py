@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7394
-CONTENT_SHA256 = '9217c12a815f55d3aaa0ced3c6d311b0b4a15cb2fa4cf4aecbb8574e71deea9a'
+LINE_COUNT = 7395
+CONTENT_SHA256 = 'b04ec2ab4d192e46dae3263eacd8f557c028128c19984d07f7cca16ab4749d90'
 
 TEXT = """# Src Architecture (C4)
 
@@ -5503,7 +5503,8 @@ honesty, R-A covenant) hold.
   0.2.8341 a birth on the load's own thread nests under its plane session
   instead. The gate
   still parks root transactions inside frames, which the plane does not see.
-- LOAD SCOPES MATURE: formations COMPOSE into live worlds - detached-
+- LOAD SCOPES MATURE: saved conduits COMPOSE into live worlds, and a saved frame loads only where no frame of
+  its name exists (0.2.8347, GitHub #416; commit bdb9a05f1; the owner's decision of 2026-12-28): detached-
   window retargeting (copy-on-write; single-frame law), host preflight
   in LoadAdmission (registry reads only; collisions are blockers that
   refuse pre-engine or downgrade to "skipped_existing"), engine skip

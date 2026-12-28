@@ -12,12 +12,12 @@
    "lineno": 1,
    "include": true,
    "role": "The graft family: claims 'world' INTENT plus 'frame:<host_frame_name>' INTENT, or 'world' EXCLUSIVE without a host frame name.",
+   "responsibilities": [
+    "nothing in src begins INDEX_GRAFT: Crystallizer.graft_index runs with no plane claim and takes no load authority"
+   ],
    "phases": [
     "init",
     "runtime"
-   ],
-   "responsibilities": [
-    "nothing in src begins INDEX_GRAFT: Crystallizer.graft_index runs with no plane claim and takes no load authority"
    ],
    "semantics_authored_against": ""
   },

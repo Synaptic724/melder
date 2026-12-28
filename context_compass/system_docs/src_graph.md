@@ -228,7 +228,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `4f99e97a8324694506388c94f40372cb4e7b70f7aa41ece2f1eb99e4157e8cab`
+- source_sha256: `80c1a58e4098e192dd77782c1e80cc31ff4cd70cdcf03ccacc92f6b4c0262f4d`
 - nodes: 1
 
 ### Nodes
@@ -317,7 +317,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `972de03909f56e3d84cece129dde84a8844e3173dbabb0de718d15f148c7ce60`
+- source_sha256: `c351d143637a030b5b8ec968d0cda2759a43b253aaf996d2a26fe0a3832cfdbb`
 - nodes: 1
 
 ### Nodes
@@ -396,7 +396,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `8fd889bbda41f47124985091e8fbc2fd38984b840fd9a6bb16c13b5e65656cf9`
+- source_sha256: `4c9997ba8ae696e9155ea87cc14432584e451349ffc5d9933c94e9765b6af1f7`
 - nodes: 1
 
 ### Nodes
@@ -474,7 +474,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `7a662ca1918d414072a8cf4b7843cf6f27a8879dd80cbe645751285dcdd359df`
+- source_sha256: `a1d33dd5446792ca3f2385aad24abbcf01441a8db098e25a2d5025fddca8b8d7`
 - nodes: 1
 
 ### Nodes
@@ -491,7 +491,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `24beb7e9aac84c6a3ca6a8b8ed84c6695b3e4a89c6fd5588c5b5d705f9928ef4`
+- source_sha256: `c124163df775a03924b683ecbe24195773f6a0c659d3a53742f25bdb393941f8`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `c7c22acfe2bfffb3233d66d79db003cdce9f02e0eaf22c83a857477714416a5c`
+- source_sha256: `3288edd03269042c28e221a0003ce81a97e3c8ec2fd10899adf1afc6493bd7f8`
 - nodes: 1
 
 ### Nodes
@@ -528,7 +528,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `d93ff0ea149479def11a54374e62e0c0820fc9e5275ea74496d73511abdf3d0f`
+- source_sha256: `534f5c3505c66359968c60c6a7a0d48cf4ec07bb530a2dadacd4f71472924330`
 - nodes: 1
 
 ### Nodes
@@ -545,7 +545,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `2c6222d88f041fbb4238ae3517e8c280fa74cf722337e196cf245660bce2b192`
+- source_sha256: `3789bbf9858fcc02ab5b9ea5d0026383a8d225196a712b088ebbc9a4d0fe0237`
 - nodes: 1
 
 ### Nodes
@@ -562,7 +562,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `a8252944875456cdc1db8d60aa9f5b534526e4288c4a6e5b47d62a408dda6e00`
+- source_sha256: `9af8b5e44ee4278844aa6440251e1dec4f78191bc5f8ea072239d6bb71a6b500`
 - nodes: 1
 
 ### Nodes
@@ -18292,7 +18292,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py
 
-- source_sha256: `9dee942a1d9cd6cf526ad4fdeaedce8db7e6e06398d5b160e0771c26e1f5ca3e`
+- source_sha256: `06a51eec1b31fe4f5db856981acea7bbd096f5e8c60e9c3f0845a625f9126a1c`
 - nodes: 2
 
 ### Nodes
@@ -18419,7 +18419,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/load_admission.py
 
-- source_sha256: `e775143bc7cf379b0899c81c0cf88f39d030336e5b086149b3f0e19cb3ffee98`
+- source_sha256: `64704068e0a1b2a16ce15b4552d5729f98193ed9f8e1b939bc91d53f8214347c`
 - nodes: 2
 
 ### Nodes
@@ -18447,7 +18447,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - execute_plan runs the engine with refuse_on_blockers=True always
   - adjudicates conduit/frame scopes: frame_posture and mutation_research_composition warnings become expected_for_scope in the additive admission view
   - retargets a formation to target_frame_name: renames the one frame twin (more than one refuses), rewrites frame_name on book, cluster and spell custody payloads and re-keys frame-scoped custody keys
-  - before the engine, checks a conduit or frame scope against the live host: a taken conduit or cluster name refuses the load unless skip_existing (the rows become skipped_existing); a different live frame posture is meant to be a warning that never comes: the check reads system_state and the frame record names it system_state_name
+  - refuses a saved frame whose name a live frame has, before anything is built and with or without skip_existing (_refuse_existing_frame, the first step of execute_plan)
+  - before the engine, checks a conduit or frame scope against the live host: a taken conduit or cluster name refuses the load unless skip_existing (the rows become skipped_existing)
 - phases: `runtime`
 - public methods: `cleanup`, `execute_plan`, `plan_checkpoint_load`, `plan_formation_load`
 
@@ -18648,7 +18649,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystallizer.py
 
-- source_sha256: `486cab98d44260aa7ab385a71f77193f5b3961593065879c79adfde7febfa490`
+- source_sha256: `16feaad74eccffb47f9aeaa71eb1f416f045aacad9e4ebea27ff6094aa1c57cf`
 - nodes: 2
 
 ### Nodes
