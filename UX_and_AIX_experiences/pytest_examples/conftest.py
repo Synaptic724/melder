@@ -36,11 +36,44 @@ Reset the hosted roots BEFORE `Aether`, then construct a fresh `Aether`
 and rebind the class seams. `Aether` boots the hosted singletons, so
 resetting it first and the children second would leave the fresh root
 holding children that are about to be discarded.
+
+WHERE THE CHECKPOINTS GO
+------------------------
+Resetting `Crystallizer` empties the record in memory, not the checkpoint
+files on disk. Those used to land in the package's own cache folder, which
+every run on a machine shares. So a lesson could pass or fail by what
+earlier runs had left there: on 2026-12-28 four expert lessons failed on a
+machine whose folder was full, and passed with an empty one (GitHub #505).
+Each test has a checkpoint folder of its own now.
 """
+from pathlib import Path
+
 import pytest
 
 from melder import Aether, Conduit, Crystallizer, MutationResearch, Nexus
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.asset_management.crystallizer_cache import CrystallizerCache
+
+
+@pytest.fixture(autouse=True)
+def checkpoint_folder_per_example(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Purpose:
+        Every example and probe saves its checkpoints in a folder of its
+        own, and never in the cache folder of the package.
+
+    Contract:
+        - Replaces `CrystallizerCache.resolve_cache_root_path` for one
+          test; monkeypatch puts the real one back afterwards.
+        - A test finds only what it saved itself, so its result does not
+          depend on earlier runs, and it leaves no checkpoint behind.
+
+    Args:
+        tmp_path: The folder that pytest makes for this test.
+        monkeypatch: Undoes the replacement when the test ends.
+    """
+    root = tmp_path / "__melder_cache__" / "__crystallizer_cache__"
+    monkeypatch.setattr(CrystallizerCache, "resolve_cache_root_path", staticmethod(lambda: root))
 
 
 @pytest.fixture(autouse=True)

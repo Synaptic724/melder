@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4014913,
-        "lines": 86846,
+        "bytes": 4020100,
+        "lines": 86945,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "0838441d203a2dcafbbf1e48d4045edd5cf6a4b783fd556b826fea88f22978d7"
+        "sha256": "fe6f3f83b86e06dd4bf29b6778238910571a16291e9c051c395303e69f29688f"
       },
-      "content_bytes": 3765960,
-      "content_lines": 83272,
+      "content_bytes": 3771147,
+      "content_lines": 83371,
       "file_count": 446,
       "files": {
         ".gitattributes": {
@@ -78,9 +78,9 @@
           "source_encoding": "utf-8"
         },
         ".github/ci_cd/scripts.md": {
-          "content_bytes": 12854,
-          "content_lines": 159,
-          "content_sha256": "8bbcc4e35da6eb7b1cf467addf14ab0fe1edb32341105667cb0eefea990e7eba",
+          "content_bytes": 12923,
+          "content_lines": 160,
+          "content_sha256": "fd379a9bf316d227124ca3d40ee1ecc0eb4959f290004b92214241fef5444c7c",
           "source_encoding": "utf-8"
         },
         ".github/ci_cd/validating.md": {
@@ -90,9 +90,9 @@
           "source_encoding": "utf-8"
         },
         ".github/ci_cd/workflows.md": {
-          "content_bytes": 13527,
+          "content_bytes": 13543,
           "content_lines": 160,
-          "content_sha256": "ae709284b8dec663bfbfd6c2b9298a6d90dbe1b81f10cf850c74a32b5bb5e75b",
+          "content_sha256": "ccdef35b62aed3693ed9440af1e049287a2e28b47988aea63b25122c4b3098be",
           "source_encoding": "utf-8"
         },
         ".github/provenance/known_good_provenance.json": {
@@ -252,9 +252,9 @@
           "source_encoding": "utf-8"
         },
         ".github/scripts/run_runtime_tests.py": {
-          "content_bytes": 2384,
-          "content_lines": 54,
-          "content_sha256": "1312362d1a86700865b4ebea57f7b766a530dd23d47dfe5674e24189d536658c",
+          "content_bytes": 2661,
+          "content_lines": 58,
+          "content_sha256": "3f6c0ec1aa6f7940b383c2a5eb4ec55562290cec04fc875337bd2201debc191a",
           "source_encoding": "utf-8"
         },
         ".github/scripts/smoke_wheel.py": {
@@ -624,9 +624,9 @@
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/01_beginner/39_agent_inventory_pattern.py": {
-          "content_bytes": 1413,
-          "content_lines": 39,
-          "content_sha256": "db7edf517f91eb60c684f4e138bc2fbd9627c768d85b1f321cd4b89b82aaba79",
+          "content_bytes": 1714,
+          "content_lines": 43,
+          "content_sha256": "5905af606068305b3014792a83fb3c8dbe51a46f5c99d64bba5ce017fbb0df6d",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/01_beginner/40_beginner_capstone.py": {
@@ -948,9 +948,9 @@
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/02_intermediate/_concept_map.txt": {
-          "content_bytes": 14033,
-          "content_lines": 234,
-          "content_sha256": "a9a7df9be785ca669027a67d9c04ce4b0dc5560f93a0eefaf276af6820f867d7",
+          "content_bytes": 14117,
+          "content_lines": 235,
+          "content_sha256": "ef495068b7edc5167b211f2dbd52687ef14bf6c1ac1d422ccb307a53304aa85f",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/02_intermediate/_dynamic_world.py": {
@@ -990,9 +990,9 @@
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/03_advanced/06_frame_posture_object.py": {
-          "content_bytes": 6541,
+          "content_bytes": 6543,
           "content_lines": 135,
-          "content_sha256": "ecb02146bed30ed55f49c316549b14e4aaae9f1569fe618ca6b245fb56cf72c5",
+          "content_sha256": "ae1d5aeefee463f9aab2e76bfd8e45c766ada35de9b008cfb165353346594bb2",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/03_advanced/07_aether_config_two_doors.py": {
@@ -1050,9 +1050,9 @@
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/03_advanced/16_ward_policies.py": {
-          "content_bytes": 8567,
-          "content_lines": 186,
-          "content_sha256": "61a655db6649814f38044bb154379f990de54b47540202a7df4f662df285877f",
+          "content_bytes": 8730,
+          "content_lines": 189,
+          "content_sha256": "0a9ead7539dc2fe9adfa7644924c73968c654e272d283ee7d38d47f63e683d8e",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/03_advanced/17_taking_a_checkpoint.py": {
@@ -1074,9 +1074,9 @@
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/03_advanced/_concept_map.txt": {
-          "content_bytes": 18877,
-          "content_lines": 321,
-          "content_sha256": "1e369826e6ccf0dc048ffbdbb26e9a315cba5708cd5cc79575dc5fb23e793036",
+          "content_bytes": 18803,
+          "content_lines": 319,
+          "content_sha256": "b501ba6fe4931bb5cb5770965d768c7aca3cfafc8ae9fd6f3f8b2833c9f0286f",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/04_expert/01_pod_boot_the_order_is_the_product.py": {
@@ -1146,15 +1146,15 @@
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/04_expert/12_the_codegen_loop_end_to_end.py": {
-          "content_bytes": 10817,
-          "content_lines": 227,
-          "content_sha256": "85a29e363129905fd025f6e0992e7b24af941116888959bd3ecd9150ada6d744",
+          "content_bytes": 11130,
+          "content_lines": 232,
+          "content_sha256": "701bf6a1307f98917652354626c38633964bbbbd26b942ad45c8a22d2d2d0887",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/04_expert/13_one_workshop_many_worlds.py": {
-          "content_bytes": 9458,
-          "content_lines": 204,
-          "content_sha256": "b1bee3bf2e5e212f8aeafeed4ec7649958ac23862b57c453c6578dd237eeedf6",
+          "content_bytes": 9996,
+          "content_lines": 214,
+          "content_sha256": "9aa3060a864755eac458ec70e0847f48823512935860fe44403894a13ef825c8",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/04_expert/14_compositions_a_subsystem_as_one_unit.py": {
@@ -1296,9 +1296,9 @@
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/04_expert/37_review_agent_bindings.py": {
-          "content_bytes": 8028,
-          "content_lines": 180,
-          "content_sha256": "6a73b7f3f37ea4e5cb4f1ba30fbdd539868ffd21f34f943232e330288131cb88",
+          "content_bytes": 8106,
+          "content_lines": 181,
+          "content_sha256": "591f7701659c83d854fbce5af072dbf91674090d1182723327d112cb17bfcfba",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/04_expert/38_named_scopes_in_nexus_and_restore.py": {
@@ -1308,21 +1308,21 @@
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/04_expert/_concept_map.txt": {
-          "content_bytes": 80590,
-          "content_lines": 1311,
-          "content_sha256": "49c3301f0342088915cb2ef341462e243201df2dfc3cf15a405303ed6d2ccfda",
+          "content_bytes": 80680,
+          "content_lines": 1312,
+          "content_sha256": "4dc478427ef04a41048f3cacaeae0e22a61fd428328709f54de7581b85b0dc49",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/AGENTS.md": {
-          "content_bytes": 8457,
-          "content_lines": 137,
-          "content_sha256": "2219ab126dce3bab2e5fae347f6e68ddbe362c107a879778993ce3b7b5f8deec",
+          "content_bytes": 8691,
+          "content_lines": 142,
+          "content_sha256": "8bb86fc1adf9154a3f1cf4bff11ea906b098203bbb1fcb56be89aa640bbe5061",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/pytest_examples/conftest.py": {
-          "content_bytes": 3098,
-          "content_lines": 74,
-          "content_sha256": "0d2efac0050faf6b06d6b6dfbcc9d357ef997261089968502994941c3dd40b9d",
+          "content_bytes": 4560,
+          "content_lines": 107,
+          "content_sha256": "a221c4da55f919052b8e9eaa190af226d522ac7beec3de54a0fd3731cd1fc02d",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/pytest_examples/example_shared_framewide_spellbook_configuration.py": {
@@ -1338,9 +1338,9 @@
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/pytest_examples/test_advanced_probes.py": {
-          "content_bytes": 69378,
-          "content_lines": 1537,
-          "content_sha256": "ea7b333c57fb8261a494dc0a3d1fd19e0002ffcc697f1b5e2be798d9fac43e15",
+          "content_bytes": 69762,
+          "content_lines": 1542,
+          "content_sha256": "1a50f1d4047f46bf9b104ba5acc66f6055d7f60fed699576a06d180c6e21fac3",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/pytest_examples/test_beginner_examples.py": {
@@ -1368,9 +1368,9 @@
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/pytest_examples/test_expert_probes.py": {
-          "content_bytes": 52783,
-          "content_lines": 1184,
-          "content_sha256": "7e3cbd87045e613bf5a047703a97cae4e239d13ad84bbbd69a63ccfae6661906",
+          "content_bytes": 52893,
+          "content_lines": 1187,
+          "content_sha256": "a25a7b4d39b4e158b554addba9204e8334f5c8703c5d5924cccbd51521005aaf",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/pytest_examples/test_intermediate_examples.py": {
@@ -1380,9 +1380,9 @@
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/pytest_examples/test_intermediate_probes.py": {
-          "content_bytes": 40301,
-          "content_lines": 938,
-          "content_sha256": "47f56bb5adea645f9c7b4a1c5410a5d70eb911eb9f441821922157c58fa5a296",
+          "content_bytes": 41185,
+          "content_lines": 961,
+          "content_sha256": "57ab5cb73b93c06ecd6dbdf35b732c0e603fb662fd85958aa2b94bc106a8dd3b",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/pytest_examples/test_managed_spell_probes.py": {
@@ -2616,9 +2616,9 @@
           "source_encoding": "utf-8"
         },
         "pyproject.toml": {
-          "content_bytes": 7813,
-          "content_lines": 248,
-          "content_sha256": "dde43b263b3d565e641eb47b2fa31d02d358a5646b4af3b80ed0de5275bc4b08",
+          "content_bytes": 8069,
+          "content_lines": 250,
+          "content_sha256": "9148261fcef89249080fec2a5a85f03bee76b68013b29df194b88009b3c08071",
           "source_encoding": "utf-8"
         },
         "release_docs/0.2.8227.md": {
@@ -2692,9 +2692,9 @@
         "bytes": 75327,
         "lines": 468,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "9687e37dd05c857a2891a0130d8782226088bdbfe9e5ca5ffcae4b66198297ca"
+        "sha256": "49528ba4a99c1bb133fb87a23336b99ed99c0c61e0e4e31e6ad0e368b12a11fa"
       },
-      "source_fingerprint": "7dfe4b32ea00b6d1bf60b8b727a8d448bbebf58214494cea32f20046f8796f64"
+      "source_fingerprint": "e1cba7a1906a9c2574c14aeffd5c148334786a4aaa82da6b2fc2d094ead1b4cc"
     },
     "src": {
       "bundle": {
@@ -6306,13 +6306,13 @@
     },
     "tests": {
       "bundle": {
-        "bytes": 15930870,
-        "lines": 423429,
+        "bytes": 15931672,
+        "lines": 423445,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "e469881823b9b486766728e8b20b63f9a25f7b98e66a3ff1b4c7293c879dd9a4"
+        "sha256": "9c6213e163123f9276f6377644e37ae4349f8a5b3b084f346a9d56a76b0b6664"
       },
-      "content_bytes": 15147118,
-      "content_lines": 413159,
+      "content_bytes": 15147920,
+      "content_lines": 413175,
       "file_count": 1283,
       "files": {
         "tests/_annotation_audit_support.py": {
@@ -10456,9 +10456,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/github_workflows/test_ci_policy.py": {
-          "content_bytes": 31288,
-          "content_lines": 604,
-          "content_sha256": "7427058060c580e6bdd50fd8138801cfa45c7bf11148c9947cd4e60480b9fe90",
+          "content_bytes": 32090,
+          "content_lines": 620,
+          "content_sha256": "9ebcd8d2eee36a4022e05dede15782ebd6dfe49a17994a9ced3f25b32d879e1a",
           "source_encoding": "utf-8"
         },
         "tests/unit/github_workflows/test_distributions.py": {
@@ -14018,9 +14018,9 @@
         "bytes": 253153,
         "lines": 1305,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "5a1c24297e40ecef39615bcb5e4910566807fe97b277be92eb211d4dab793bbe"
+        "sha256": "e501e109c0543f7d60b6a919459d5056569892ddb6315c61a5991fa9102714c7"
       },
-      "source_fingerprint": "2a053f842b52bd6ff49c4f6fc9a7a23c4b4746c912b4abda1577eed3f8d40f71"
+      "source_fingerprint": "93869dbbf4e6e1a216e5c1f8f4919db4f298bc57dab85994f29a0e6b82faa43b"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

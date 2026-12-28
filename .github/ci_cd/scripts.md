@@ -52,8 +52,9 @@ A declared dependency the manifest leaves unpinned is refused.
 ### `run_runtime_tests.py`
 
 The test driver. It refuses to run unless the process is Python 3.14 or newer, free-threaded, with the GIL off,
-checks that again after pytest, and runs `tests/unit`, `tests/component` and `tests/integration` in one pytest
-process (`tests/experimentation/` is never part of CI). Its exit code is pytest's.
+checks that again after pytest, and runs `tests/unit`, `tests/component`, `tests/integration` and the lessons
+(`UX_and_AIX_experiences/pytest_examples`, GitHub #505) in one pytest process (`tests/experimentation/` is never
+part of CI). Its exit code is pytest's.
 
 ### `ci_qualification.py`
 

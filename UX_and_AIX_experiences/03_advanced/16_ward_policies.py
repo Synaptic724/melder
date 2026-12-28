@@ -60,9 +60,11 @@ FINDINGS (init surface, 2026-08-02):
     public hint would think the exported md.Policies enum was unusable
     here. It is now annotated Union[str, Policies], which also makes
     read-then-write a legal round-trip instead of a type error.
- 3. Policies uses auto(), so `.value` is an INT, not the mode name. The
-    string form is `.name`. Anyone reaching for `.value` to build the
-    string argument gets 3 instead of "block_all".
+ 3. RESOLVED in release 0.2.8300 - `.value` WAS A NUMBER. Policies was
+    built on auto(), so anyone reaching for `.value` to build the string
+    argument got 3 instead of "block_all". It is a StrEnum now: `.value`,
+    `.name` and the literal are the same text. The old numbers are still
+    read, so `md.Policies(3)` is `block_all`.
 """
 import melder as md
 
@@ -85,14 +87,15 @@ def main() -> None:
     print("the five modes:", list(MODES))
     assert {policy.name for policy in md.Policies} == set(MODES)
 
-    # AND HERE IS WHY THE STRING IS THE RIGHT HABIT, not just the shorter
-    # one. Policies is built on auto(), so `.value` is an INT - reach for
-    # it to build the argument and you pass 3 instead of "block_all". The
-    # name is the string form. Use the literal and the trap disappears.
-    assert isinstance(md.Policies.block_all.value, int)
+    # AND THERE IS NO WRONG SPELLING TO PICK. Policies is a StrEnum, so
+    # `.value`, `.name` and the literal are the same text. Until release
+    # 0.2.8300 `.value` was a number, and passing it on was a trap; those
+    # numbers are still read as the modes they stood for.
+    assert md.Policies.block_all.value == "block_all"
     assert md.Policies.block_all.name == "block_all"
+    assert md.Policies(3) is md.Policies.block_all
     print("Policies.block_all.value is", md.Policies.block_all.value,
-          "- an int, not the mode name. pass \"block_all\" instead.")
+          "- the mode name, the same text you pass in.")
 
     # ------------------------------------------------------------------
     # REFUSAL 1 - DYNAMIC MODE ONLY

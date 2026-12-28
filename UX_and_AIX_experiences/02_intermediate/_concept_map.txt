@@ -58,8 +58,9 @@ THE UNDO + THE PROMOTION + SCOPES THAT END (closing wave)
   27 sever_link (contracts die with the link; borrower loses the right
      to resolve; the owner's CREATIONS RETAIN everything built -
      severing revokes rights, never memory; double-sever refuses)
-  28 upgrade_to_normal (lesser grows up in place: named, registered,
-     creations preserved through the promotion)
+  28 upgrade_to_normal (lesser grows up in place: named, registered, with
+     a NEW EMPTY Book; what it built stays its own to dispose of, and the
+     former definitions are no longer visible to it)
   29 scoped_cleanup_lesser_conduits (throwaway job scopes: child
      cleanup fires the disposal vocabulary scope-locally, root
      untouched; the lifecycle law - YOU own memory, cleanup returns it;

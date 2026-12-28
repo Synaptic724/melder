@@ -102,8 +102,8 @@ never uploads anything.
 - `test` (Runtime / <os> / Python <release> no-GIL) is one job per release and runner (`ubuntu-24.04` x64,
   `windows-latest` x64, `macos-latest` arm64). It sets up that free-threaded release, installs exactly its
   manifest's pins plus Melder with `uv pip install --no-deps`, and runs `run_runtime_tests.py` with
-  `PYTHON_GIL=0`: the unit, component and integration tiers in one pytest process, with JUnit and coverage XML
-  kept 14 days.
+  `PYTHON_GIL=0`: the unit, component and integration tiers and the lessons in one pytest process, with JUnit and
+  coverage XML kept 14 days.
 - `coverage` (Coverage / Codecov) never blocks and is skipped for pull requests from forks. It requires a
   coverage report from every cell of this run (`python_runtime_matrix.py coverage`) and uploads them to Codecov,
   retrying once with the uploader from PyPI when the first attempt fails. Without the `CODECOV_TOKEN` secret it

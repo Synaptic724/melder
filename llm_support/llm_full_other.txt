@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 7dfe4b32ea00b6d1bf60b8b727a8d448bbebf58214494cea32f20046f8796f64
+SOURCE FINGERPRINT: e1cba7a1906a9c2574c14aeffd5c148334786a4aaa82da6b2fc2d094ead1b4cc
 FILE COUNT: 446
 
 ================================================================================
@@ -1730,7 +1730,7 @@ END FILE: .github/ci_cd/python_versions.md
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/ci_cd/scripts.md
-CONTENT SHA256: 8bbcc4e35da6eb7b1cf467addf14ab0fe1edb32341105667cb0eefea990e7eba
+CONTENT SHA256: fd379a9bf316d227124ca3d40ee1ecc0eb4959f290004b92214241fef5444c7c
 SOURCE ENCODING: utf-8
 ================================================================================
 # Scripts and other `.github` files
@@ -1787,8 +1787,9 @@ A declared dependency the manifest leaves unpinned is refused.
 ### `run_runtime_tests.py`
 
 The test driver. It refuses to run unless the process is Python 3.14 or newer, free-threaded, with the GIL off,
-checks that again after pytest, and runs `tests/unit`, `tests/component` and `tests/integration` in one pytest
-process (`tests/experimentation/` is never part of CI). Its exit code is pytest's.
+checks that again after pytest, and runs `tests/unit`, `tests/component`, `tests/integration` and the lessons
+(`UX_and_AIX_experiences/pytest_examples`, GitHub #505) in one pytest process (`tests/experimentation/` is never
+part of CI). Its exit code is pytest's.
 
 ### `ci_qualification.py`
 
@@ -1979,7 +1980,7 @@ END FILE: .github/ci_cd/validating.md
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/ci_cd/workflows.md
-CONTENT SHA256: ae709284b8dec663bfbfd6c2b9298a6d90dbe1b81f10cf850c74a32b5bb5e75b
+CONTENT SHA256: ccdef35b62aed3693ed9440af1e049287a2e28b47988aea63b25122c4b3098be
 SOURCE ENCODING: utf-8
 ================================================================================
 # Workflows
@@ -2086,8 +2087,8 @@ never uploads anything.
 - `test` (Runtime / <os> / Python <release> no-GIL) is one job per release and runner (`ubuntu-24.04` x64,
   `windows-latest` x64, `macos-latest` arm64). It sets up that free-threaded release, installs exactly its
   manifest's pins plus Melder with `uv pip install --no-deps`, and runs `run_runtime_tests.py` with
-  `PYTHON_GIL=0`: the unit, component and integration tiers in one pytest process, with JUnit and coverage XML
-  kept 14 days.
+  `PYTHON_GIL=0`: the unit, component and integration tiers and the lessons in one pytest process, with JUnit and
+  coverage XML kept 14 days.
 - `coverage` (Coverage / Codecov) never blocks and is skipped for pull requests from forks. It requires a
   coverage report from every cell of this run (`python_runtime_matrix.py coverage`) and uploads them to Codecov,
   retrying once with the uploader from PyPI when the first attempt fails. Without the `CODECOV_TOKEN` secret it
@@ -5204,10 +5205,10 @@ END FILE: .github/scripts/python_runtime_matrix.py
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/scripts/run_runtime_tests.py
-CONTENT SHA256: 1312362d1a86700865b4ebea57f7b766a530dd23d47dfe5674e24189d536658c
+CONTENT SHA256: 3f6c0ec1aa6f7940b383c2a5eb4ec55562290cec04fc875337bd2201debc191a
 SOURCE ENCODING: utf-8
 ================================================================================
-"""Execute the supported pytest tiers in a verified free-threaded Python process."""
+"""Execute the supported pytest tiers and the lessons in a verified free-threaded Python process."""
 
 import argparse
 import pathlib
@@ -5226,7 +5227,10 @@ def require_free_threading(version: Sequence[int], supported: object, gil_enable
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    """Run the three supported tiers with JUnit and optional Melder coverage XML.
+    """Run the three supported tiers and the lessons with JUnit and optional Melder coverage XML.
+
+    The lessons are the runnable examples under UX_and_AIX_experiences; their harness turns each one into a test,
+    so a change that breaks what a lesson teaches fails this run (GitHub #505).
 
     Verify the actual process before and after pytest, rather than checking a
     separate interpreter invocation. The workflow explicitly fixes PYTHON_GIL=0.
@@ -5246,6 +5250,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args.report.parent.mkdir(parents=True, exist_ok=True)
     test_arguments = [
         "-q", "tests/unit", "tests/component", "tests/integration",
+        "UX_and_AIX_experiences/pytest_examples",
         f"--junitxml={args.report}",
     ]
     if args.coverage_report is not None:
@@ -12426,7 +12431,7 @@ END FILE: UX_and_AIX_experiences/01_beginner/38_meld_a_frame_as_dict.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/01_beginner/39_agent_inventory_pattern.py
-CONTENT SHA256: db7edf517f91eb60c684f4e138bc2fbd9627c768d85b1f321cd4b89b82aaba79
+CONTENT SHA256: 5905af606068305b3014792a83fb3c8dbe51a46f5c99d64bba5ce017fbb0df6d
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -12461,7 +12466,11 @@ def main() -> None:
     for group, names in groups.items():
         print(f"{group:10s} ({len(names):2d}):", ", ".join(sorted(names)[:6]),
               "..." if len(names) > 6 else "")
-    assert len(groups["errors"]) == 9
+    # The count is not pinned: Melder gains error classes, and an inventory
+    # that walks md.__all__ picks each new one up by itself. What has to hold
+    # is that the errors an agent meets first are found as errors.
+    assert {"HookExecutionError", "MeldExecutionError",
+            "SpellIdCollisionError"} <= set(groups["errors"])
     assert "scan_bind" in groups["functions"]
     print("agent inventory complete:", sum(map(len, groups.values())), "names classified")
 
@@ -16474,7 +16483,7 @@ END FILE: UX_and_AIX_experiences/02_intermediate/48_managed_spell_settings_and_t
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/02_intermediate/_concept_map.txt
-CONTENT SHA256: a9a7df9be785ca669027a67d9c04ce4b0dc5560f93a0eefaf276af6820f867d7
+CONTENT SHA256: ef495068b7edc5167b211f2dbd52687ef14bf6c1ac1d422ccb307a53304aa85f
 SOURCE ENCODING: utf-8
 ================================================================================
 CONCEPT MAP - 02_intermediate (README tier: YELLOW Intermediate)
@@ -16537,8 +16546,9 @@ THE UNDO + THE PROMOTION + SCOPES THAT END (closing wave)
   27 sever_link (contracts die with the link; borrower loses the right
      to resolve; the owner's CREATIONS RETAIN everything built -
      severing revokes rights, never memory; double-sever refuses)
-  28 upgrade_to_normal (lesser grows up in place: named, registered,
-     creations preserved through the promotion)
+  28 upgrade_to_normal (lesser grows up in place: named, registered, with
+     a NEW EMPTY Book; what it built stays its own to dispose of, and the
+     former definitions are no longer visible to it)
   29 scoped_cleanup_lesser_conduits (throwaway job scopes: child
      cleanup fires the disposal vocabulary scope-locally, root
      untouched; the lifecycle law - YOU own memory, cleanup returns it;
@@ -17200,7 +17210,7 @@ END FILE: UX_and_AIX_experiences/03_advanced/05_frame_posture_cheatsheet.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/03_advanced/06_frame_posture_object.py
-CONTENT SHA256: ecb02146bed30ed55f49c316549b14e4aaae9f1569fe618ca6b245fb56cf72c5
+CONTENT SHA256: ae1d5aeefee463f9aab2e76bfd8e45c766ada35de9b008cfb165353346594bb2
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -17269,9 +17279,9 @@ def main() -> None:
         rift_enabled=False,
     )
     # The property hands back a SystemState member, not the string you
-    # passed - normalization happens at the door. `.name` is the string
-    # form; `.value` is an int, because SystemState is built on auto()
-    # (see lesson 16 for why that trips people).
+    # passed - normalization happens at the door. SystemState is a StrEnum,
+    # so `.name` and `.value` are both the string form (lesson 16 says what
+    # they were before release 0.2.8300).
     print("constructed:", posture.system_state)
     assert isinstance(posture.system_state, md.SystemState)
     assert posture.system_state.name == "automatic"
@@ -18678,7 +18688,7 @@ END FILE: UX_and_AIX_experiences/03_advanced/15_what_you_cannot_see.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/03_advanced/16_ward_policies.py
-CONTENT SHA256: 61a655db6649814f38044bb154379f990de54b47540202a7df4f662df285877f
+CONTENT SHA256: 0a9ead7539dc2fe9adfa7644924c73968c654e272d283ee7d38d47f63e683d8e
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -18743,9 +18753,11 @@ FINDINGS (init surface, 2026-08-02):
     public hint would think the exported md.Policies enum was unusable
     here. It is now annotated Union[str, Policies], which also makes
     read-then-write a legal round-trip instead of a type error.
- 3. Policies uses auto(), so `.value` is an INT, not the mode name. The
-    string form is `.name`. Anyone reaching for `.value` to build the
-    string argument gets 3 instead of "block_all".
+ 3. RESOLVED in release 0.2.8300 - `.value` WAS A NUMBER. Policies was
+    built on auto(), so anyone reaching for `.value` to build the string
+    argument got 3 instead of "block_all". It is a StrEnum now: `.value`,
+    `.name` and the literal are the same text. The old numbers are still
+    read, so `md.Policies(3)` is `block_all`.
 """
 import melder as md
 
@@ -18768,14 +18780,15 @@ def main() -> None:
     print("the five modes:", list(MODES))
     assert {policy.name for policy in md.Policies} == set(MODES)
 
-    # AND HERE IS WHY THE STRING IS THE RIGHT HABIT, not just the shorter
-    # one. Policies is built on auto(), so `.value` is an INT - reach for
-    # it to build the argument and you pass 3 instead of "block_all". The
-    # name is the string form. Use the literal and the trap disappears.
-    assert isinstance(md.Policies.block_all.value, int)
+    # AND THERE IS NO WRONG SPELLING TO PICK. Policies is a StrEnum, so
+    # `.value`, `.name` and the literal are the same text. Until release
+    # 0.2.8300 `.value` was a number, and passing it on was a trap; those
+    # numbers are still read as the modes they stood for.
+    assert md.Policies.block_all.value == "block_all"
     assert md.Policies.block_all.name == "block_all"
+    assert md.Policies(3) is md.Policies.block_all
     print("Policies.block_all.value is", md.Policies.block_all.value,
-          "- an int, not the mode name. pass \"block_all\" instead.")
+          "- the mode name, the same text you pass in.")
 
     # ------------------------------------------------------------------
     # REFUSAL 1 - DYNAMIC MODE ONLY
@@ -19354,7 +19367,7 @@ END FILE: UX_and_AIX_experiences/03_advanced/19_wildcard_and_broadcast_overrides
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/03_advanced/_concept_map.txt
-CONTENT SHA256: 1e369826e6ccf0dc048ffbdbb26e9a315cba5708cd5cc79575dc5fb23e793036
+CONTENT SHA256: b501ba6fe4931bb5cb5770965d768c7aca3cfafc8ae9fd6f3f8b2833c9f0286f
 SOURCE ENCODING: utf-8
 ================================================================================
 CONCEPT MAP - 03_advanced (README tier: ORANGE Advanced)
@@ -19372,20 +19385,17 @@ HOUSE RULE - STRINGS, NOT ENUMS
   through EnumHelpers.convert_enum_and_check. Measured convention across
   the corpus: 113 string uses vs 8 enum uses. Enum references survive ONLY
   where the enum itself is the subject (the RiftSpaceType doc-drift check
-  at lesson 10, the auto()/.value footgun at lesson 16).
+  at lesson 10, the `.value` check at lesson 16).
 
-  AND HERE IS THE REASON IT IS A RULE AND NOT A STYLE (measured
-  2026-08-02, after `.value` assertions went red on the owner's run):
-  MELDER'S ENUMS ARE NOT CONSISTENT ABOUT `.value`.
-      SystemState     auto()  -> .value is an INT (automatic == 1)
-      Policies        auto()  -> .value is an INT (block_all == 3)
-      Existence       auto()  -> .value is an INT
-      RiftSpaceType   str     -> .value == "static"
-      NexusFrameMode  str     -> .value == "single"
-  So `SomeEnum.member.value` gives you the mode name for two of them and
-  a number for the other three. `.name` is the string form EVERYWHERE.
-  Reading a property back? Use `.name`. Passing one in? Use a literal.
-  Never reach for `.value` unless you have checked which kind it is.
+  ONE SPELLING EVERYWHERE (corrected 2026-12-28, GitHub #505).
+  MELDER'S ENUMS AGREE ABOUT `.value`: SystemState, Policies, Existence,
+  RiftSpaceType and NexusFrameMode are all StrEnums, so `.value`, `.name`
+  and the literal are the same text - "automatic", "block_all", "unique",
+  "static", "single". What you pass in is what you read back.
+  HISTORY, and why this began as a rule and not a style: until release
+  0.2.8300 the first three were built on auto(), and their `.value` was a
+  number (automatic == 1, block_all == 3). `.value` assertions went red
+  over it on the owner's run of 2026-08-02.
 
 RETIRED LESSONS (numbers RECLAIMED by the 2026-08-02 renumber - these
 titles no longer correspond to any slot, they are kept as history)
@@ -19401,8 +19411,9 @@ AUTHORED (01-18, sequential, no gaps - renumbered 2026-08-02)
   01 deep_spell_override_paths ("transport>credentials" path form;
      flat form is intermediate 08)
   02 frames_as_worlds (categories arc ACT 3: aetheric_frame= births an
-     isolated world; same class + same name in two frames, zero
-     collision; unique = one singleton PER FRAME)
+     isolated world; a class per world at one address, zero collision;
+     the SAME class in two frames is refused at bind, because its
+     spell_id is its code; unique = one singleton PER FRAME)
   03 frame_posture_public_door (configure_aether_frame sets the world's
      system_state BEFORE conjure; plain conjures inherit; the posture
      freezes at first conjure - reconfigure refuses)
@@ -21797,7 +21808,7 @@ END FILE: UX_and_AIX_experiences/04_expert/11_pointing_a_rift_at_your_own_frame.
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/12_the_codegen_loop_end_to_end.py
-CONTENT SHA256: 85a29e363129905fd025f6e0992e7b24af941116888959bd3ecd9150ada6d744
+CONTENT SHA256: 701bf6a1307f98917652354626c38633964bbbbd26b942ad45c8a22d2d2d0887
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -21813,10 +21824,11 @@ GOAL: THE CODEGEN LOOP, ACTUALLY RUN. Expert 07 introduced the room and
         materialize_codegen(...)                   make it durable
 
       A REFUSAL IS A RETURN VALUE, NOT AN EXCEPTION. `validate_codegen`
-      hands back a `CodegenValidationResult`. Rejected code does not
-      raise - and on the execute path a rejected validation returns a
-      VALIDATION-FAILED `CodegenExecutionResult` without ever reaching
-      compile or exec. An agent reads a verdict; it does not catch one.
+      hands back a dict: `accepted`, `reason`, and `validation_issues`
+      when the code was refused. Rejected code does not raise - and on
+      the execute path a rejected validation returns `accepted: False`
+      without ever reaching compile or exec. An agent reads a verdict; it
+      does not catch one.
       (Exceptions are reserved for malformed REQUESTS: empty code or an
       empty frame name raise `ValueError`. Bad input raises, bad code
       reports.)
@@ -21862,19 +21874,23 @@ GOAL: THE CODEGEN LOOP, ACTUALLY RUN. Expert 07 introduced the room and
           calls another internally. You get the call you made, not the
           call tree underneath it.
 
-      frame_name IS REQUIRED ON BOTH. Generated code has to land in a
-      named world and there is no sane default for that - a codegen call
-      that guessed its target frame would be the worst possible bug.
+      frame_name MAY BE LEFT OUT HERE, AND NOTHING IS GUESSED. Generated
+      code always lands in one named world. This room has exactly one
+      attached frame, so without `frame_name` the code lands there, and
+      the payload names it (GitHub #339). A room with several frames
+      (expert 13), or with none, refuses the same call with ValueError -
+      a codegen call that guessed its target frame would be the worst
+      possible bug.
 SURFACE EXERCISED: CodegenCommandSystem.validate_codegen /
-                   execute_codegen / research_preview, the
-                   CodegenValidationResult / CodegenExecutionResult
-                   verdicts, and RiftSpace.memory_system callbacks.
+                   execute_codegen / research_preview, their verdict
+                   payloads, the default target frame, and
+                   RiftSpace.memory_system callbacks.
                    materialize_codegen is DESCRIBED here, not called - the
                    third rung is a separate decision and expert 26 takes
                    it; running is not keeping.
-VERIFY: RUN GREEN 2026-08-03 on the owner's 3.14t harness. The SURFACE
-        line above was corrected 2026-08-05; executable code unchanged
-        since that run, so the green still stands.
+VERIFY: RUN GREEN 2026-12-28 in the lesson harness at 0.2.8353, with step
+        7 rewritten for the optional frame_name (GitHub #505). First green
+        2026-08-03 on the owner's 3.14t harness.
 """
 import melder as md
 
@@ -22010,15 +22026,15 @@ def main() -> None:
     print("materialize_codegen(code, module_name=..., frame_name=...)")
     print("  the module_name is the tell - durability needs an address")
 
-    # 7. frame_name IS REQUIRED. Not defaulted, not inferred.
-    import inspect
-    for verb in ("validate_codegen", "execute_codegen"):
-        parameters = inspect.signature(getattr(commands, verb)).parameters
-        assert parameters["frame_name"].default is inspect.Parameter.empty, (
-            f"{verb} must not default its target frame"
-        )
-    print("both verbs require frame_name - generated code lands somewhere")
-    print("  named, or it does not land")
+    # 7. ONE ATTACHED WORLD, SO frame_name MAY BE LEFT OUT. That is no
+    #    guess: there is only one place the code can land, and the payload
+    #    says which. Expert 13 has two worlds, and there the call refuses.
+    for verb in (commands.validate_codegen, commands.execute_codegen):
+        implied = verb(SAFE)
+        assert implied["accepted"] is True
+        assert implied["frame_name"] == frame_name
+    print("frame_name left out - the code lands in the room's only world:")
+    print("  ", implied["frame_name"])
 
     print()
     print("ask, then act, then read back what you did")
@@ -22032,7 +22048,7 @@ END FILE: UX_and_AIX_experiences/04_expert/12_the_codegen_loop_end_to_end.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/13_one_workshop_many_worlds.py
-CONTENT SHA256: b1bee3bf2e5e212f8aeafeed4ec7649958ac23862b57c453c6578dd237eeedf6
+CONTENT SHA256: 9aa3060a864755eac458ec70e0847f48823512935860fe44403894a13ef825c8
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -22045,11 +22061,12 @@ GOAL: ONE CODEGEN ROOM, SEVERAL WORLDS. Expert 11 attached a rift to a
 
       THIS IS WHERE `frame_name` STOPS BEING A NUISANCE
 
-      In 12 it looked like ceremony - one room, one frame, why type it.
-      Here the room can reach three worlds that hold DIFFERENT bindings,
-      and `execute_codegen(code, frame_name=...)` is the only thing
-      deciding which one the code lands in. A default would not be a
-      convenience, it would be a coin flip with side effects.
+      In 12 you could leave it out - one room, one frame, nothing to
+      choose. Here the room can reach several worlds that hold DIFFERENT
+      bindings, and `execute_codegen(code, frame_name=...)` is the only
+      thing deciding which one the code lands in. A default would not be
+      a convenience, it would be a coin flip with side effects. So this
+      room has none: without `frame_name` the call raises ValueError.
 
       ATTACHMENT IS PER FRAME AND EACH ONE IS ITS OWN DECISION
         rift.create_frame_link("billing")
@@ -22095,9 +22112,10 @@ SURFACE EXERCISED: several postured frames, the Nexus target-frame policy
                    links, validate_codegen / execute_codegen once PER
                    FRAME through the one room, and the accessible-frames
                    enumeration
-VERIFY: went RED 2026-08-03 and was fixed the same day; awaiting
-        re-run. See the header note for what the failure taught. The
-        SURFACE line was corrected 2026-08-05; executable code unchanged.
+VERIFY: RUN GREEN 2026-12-28 in the lesson harness at 0.2.8353, with the
+        refusal without frame_name added (GitHub #505). It went RED
+        2026-08-03 and was fixed the same day; see the header note for
+        what the failure taught. The SURFACE line was corrected 2026-08-05.
 """
 import melder as md
 
@@ -22215,7 +22233,15 @@ def main() -> None:
     print()
     print("executed into 'billing' ->", type(outcome).__name__)
     print("  the same call with frame_name='catalog' lands somewhere else")
-    print("  entirely - which is why there is no default")
+    print("  entirely - which is why this room has no default")
+
+    # LEAVE IT OUT AND THE ROOM REFUSES. With one attached world (expert 12)
+    # the code could only land there. With two, melder does not pick for you.
+    try:
+        commands.execute_codegen("result = 1\n")
+        raise AssertionError("two attached worlds must not have a default")
+    except ValueError as error:
+        print("without frame_name ->", error)
 
     # THE WALL HOLDS. Each frame still owns its own bindings; one observer
     # seeing both worlds did not merge them. Note we meld through the
@@ -27701,7 +27727,7 @@ END FILE: UX_and_AIX_experiences/04_expert/36_an_agent_builds_a_working_system.p
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/37_review_agent_bindings.py
-CONTENT SHA256: 6a73b7f3f37ea4e5cb4f1ba30fbdd539868ffd21f34f943232e330288131cb88
+CONTENT SHA256: 591f7701659c83d854fbce5af072dbf91674090d1182723327d112cb17bfcfba
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -27713,6 +27739,7 @@ GOAL: Gate agent-supplied existing objects with ordered pre-bind checks,
 SURFACE EXERCISED: md.Spellbook / find_spell_by_spell_id / describe_spells_in_spellbook,
                   md.Conduit.add_bind_hooks / clear_bind_hooks / bind / meld,
                   md.Spell.metadata / tags, md.HookExecutionError
+VERIFY: RUN GREEN 2026-12-28 in the lesson harness at 0.2.8353 (GitHub #505).
 """
 import melder as md
 
@@ -28018,7 +28045,7 @@ END FILE: UX_and_AIX_experiences/04_expert/38_named_scopes_in_nexus_and_restore.
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/_concept_map.txt
-CONTENT SHA256: 49c3301f0342088915cb2ef341462e243201df2dfc3cf15a405303ed6d2ccfda
+CONTENT SHA256: 4dc478427ef04a41048f3cacaeae0e22a61fd428328709f54de7581b85b0dc49
 SOURCE ENCODING: utf-8
 ================================================================================
 CONCEPT MAP - 04_expert (README tier: BLUE Expert)
@@ -28121,7 +28148,7 @@ VERIFICATION STATUS (two harness runs, both 2026-08-03)
   did NOT read is the same.
 
 HOUSE RULE - STRINGS, NOT ENUMS (inherited from advanced; see that map
-  for the `.value` footgun that makes it a rule rather than a style)
+  for how `.value` came to be the same text as the literal)
 
 AUTHORED (01-15, sequential, no gaps)
 
@@ -28224,9 +28251,10 @@ ARC B COMPLETE (lessons 07-09)
      AUTHORITY BOUNDARY: checked once, there, and never again)
 
   12 the_codegen_loop_end_to_end (A REFUSAL IS A RETURN VALUE, NOT AN
-     EXCEPTION - validate_codegen hands back a CodegenValidationResult,
-     and execute on rejected code returns a VALIDATION-FAILED
-     CodegenExecutionResult without reaching compile or exec. ValueError
+     EXCEPTION - validate_codegen hands back a dict with `accepted` and
+     `reason`, and execute on rejected code returns `accepted: False`
+     without reaching compile or exec. frame_name may be left out here,
+     because the room has ONE attached frame (GitHub #339). ValueError
      is reserved for MALFORMED REQUESTS (empty code, empty frame name):
      bad input raises, bad code reports. execute VALIDATES FIRST anyway,
      so the separate verb buys the answer early and never a way around
@@ -28242,9 +28270,9 @@ ARC B COMPLETE (lessons 07-09)
      booting one behind your back)
 
   13 one_workshop_many_worlds (one codegen room, THREE postured frames,
-     two attached - where frame_name stops looking like ceremony. A
-     default would not be a convenience, it would be a coin flip with
-     side effects. Attachment is PER FRAME and there is no
+     two attached - where frame_name has to be given. A default would
+     not be a convenience, it would be a coin flip with side effects, so
+     a call without it is refused. Attachment is PER FRAME and there is no
      attach-to-everything verb, because there is no honest way to ask for
      that. THE TWO BUDGET KNOBS ARE NOT REDUNDANT: the boolean permits
      the plural case at all, the count bounds it. Both default closed.
@@ -29337,7 +29365,7 @@ END FILE: UX_and_AIX_experiences/04_expert/_concept_map.txt
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/AGENTS.md
-CONTENT SHA256: 2219ab126dce3bab2e5fae347f6e68ddbe362c107a879778993ce3b7b5f8deec
+CONTENT SHA256: 8bb86fc1adf9154a3f1cf4bff11ea906b098203bbb1fcb56be89aa640bbe5061
 SOURCE ENCODING: utf-8
 ================================================================================
 # UX_and_AIX_experiences (AGENTS.md)
@@ -29381,6 +29409,10 @@ Tickets: context_compass/tickets/epics/2026-07-19_ux_aix_{tier}_experience_epic.
 pytest_examples/ runs every example plus contract probes on 3.14t:
 
     pytest UX_and_AIX_experiences/pytest_examples -v
+
+A plain `pytest` runs it too, and so does CI with the test tiers
+(.github/scripts/run_runtime_tests.py), so a lesson that breaks blocks a
+pull request (GitHub #505).
 
 LAW (2026-07-19, after the bind(**kwargs) miss): examples may only assert
 behavior VERIFIED in source or PROVEN by a probe row. Uncertain contracts get
@@ -29444,8 +29476,8 @@ a probe here first; the probe's printed outcome then hardens the example.
   class-level values and bases, or an existing object's class and data -
   and of nothing from the bind call. One object registers once: binding it
   again under any binding_name, existence or spellframe is refused at bind
-  ("Spell ID collision"), or at conjure when another Book holds it
-  ("Conjure refused"). A changed class is a new spell_id: stage it with
+  ("Spell ID collision"), also when another Book holds it, conjured or
+  not (0.2.8327). A changed class is a new spell_id: stage it with
   bind_inactive, bound the way its index's first version was (next
   bullet), and notch. Same-NAMED classes with different code coexist
   at different addresses (0.2.8206). Working patterns: subclass-per-role
@@ -29476,13 +29508,14 @@ a probe here first; the probe's printed outcome then hardens the example.
   factories, prebuilt instances, or meld(override={...}).
 - Disposal (disposal_method_names) fires at conduit.cleanup().
 - Harness isolation: reset the Aether singleton + rebind Spellbook/
-  Conduit._aether around every test (component-suite fixture, verbatim).
+  Conduit._aether around every test (component-suite fixture, verbatim),
+  and give every test a checkpoint folder of its own (conftest.py).
 ================================================================================
 END FILE: UX_and_AIX_experiences/AGENTS.md
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/pytest_examples/conftest.py
-CONTENT SHA256: 0d2efac0050faf6b06d6b6dfbcc9d357ef997261089968502994941c3dd40b9d
+CONTENT SHA256: a221c4da55f919052b8e9eaa190af226d522ac7beec3de54a0fd3731cd1fc02d
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -29523,11 +29556,44 @@ Reset the hosted roots BEFORE `Aether`, then construct a fresh `Aether`
 and rebind the class seams. `Aether` boots the hosted singletons, so
 resetting it first and the children second would leave the fresh root
 holding children that are about to be discarded.
+
+WHERE THE CHECKPOINTS GO
+------------------------
+Resetting `Crystallizer` empties the record in memory, not the checkpoint
+files on disk. Those used to land in the package's own cache folder, which
+every run on a machine shares. So a lesson could pass or fail by what
+earlier runs had left there: on 2026-12-28 four expert lessons failed on a
+machine whose folder was full, and passed with an empty one (GitHub #505).
+Each test has a checkpoint folder of its own now.
 """
+from pathlib import Path
+
 import pytest
 
 from melder import Aether, Conduit, Crystallizer, MutationResearch, Nexus
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.asset_management.crystallizer_cache import CrystallizerCache
+
+
+@pytest.fixture(autouse=True)
+def checkpoint_folder_per_example(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Purpose:
+        Every example and probe saves its checkpoints in a folder of its
+        own, and never in the cache folder of the package.
+
+    Contract:
+        - Replaces `CrystallizerCache.resolve_cache_root_path` for one
+          test; monkeypatch puts the real one back afterwards.
+        - A test finds only what it saved itself, so its result does not
+          depend on earlier runs, and it leaves no checkpoint behind.
+
+    Args:
+        tmp_path: The folder that pytest makes for this test.
+        monkeypatch: Undoes the replacement when the test ends.
+    """
+    root = tmp_path / "__melder_cache__" / "__crystallizer_cache__"
+    monkeypatch.setattr(CrystallizerCache, "resolve_cache_root_path", staticmethod(lambda: root))
 
 
 @pytest.fixture(autouse=True)
@@ -29741,7 +29807,7 @@ END FILE: UX_and_AIX_experiences/pytest_examples/test_advanced_examples.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/pytest_examples/test_advanced_probes.py
-CONTENT SHA256: ea7b333c57fb8261a494dc0a3d1fd19e0002ffcc697f1b5e2be798d9fac43e15
+CONTENT SHA256: 1a50f1d4047f46bf9b104ba5acc66f6055d7f60fed699576a06d180c6e21fac3
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -29803,27 +29869,30 @@ class TenantBPayload(Payload):
     """probe-tenant-b's own Payload - a new class, so its own spell_id."""
 
 
-def test_probe_frames_isolate_instances_but_not_identity():
-    """Lesson 02 contract, REWRITTEN 2026-08-03 and again at 0.2.8257.
-    This row used to pin the README claim that "two frames bind the SAME
-    class with zero collision". EPIC-2026-08-02 S2 retired that, and
-    0.2.8257 finished it: a spell_id is the SHA256 of the class's CODE,
-    with neither the frame nor anything from the bind call in it, so the
-    same class in two frames is one spell_id under any binding_name and
-    the second conjure is refused (the second bind, once the first book
-    is conjured). Until 0.2.8257 a binding_name per frame told them apart.
+def test_probe_frames_isolate_instances_but_not_identity() -> None:
+    """Lesson 02 contract: a frame walls off instances, and not identity.
 
-    What survived is the half that was always the real point - one class
-    PER FRAME, even at one address, and `unique` is one instance per
-    frame and the wall holds. Both halves are asserted here so neither
-    can drift alone."""
+    A spell_id is the SHA256 of the class's CODE, with neither the frame
+    nor anything from the bind call in it, so the same class in two
+    frames is one spell_id under any binding_name. One Book owns it: the
+    second Book is refused at its BIND, even before the first one is
+    conjured, and the first Book works on as if nothing had happened.
+
+    The other half was always the real point - one class PER FRAME, even
+    at one address, and `unique` is one instance per frame and the wall
+    holds. Both halves are asserted here so neither can drift alone.
+
+    History: this row first pinned the README claim that "two frames bind
+    the SAME class with zero collision", which EPIC-2026-08-02 S2 retired.
+    Until 0.2.8257 a binding_name per frame told them apart, and until
+    0.2.8327 the refusal came at the second conjure."""
     same_a = Spellbook(aetheric_frame="probe-same-a")
     same_b = Spellbook(aetheric_frame="probe-same-b")
     same_a.bind(spell=Payload, existence="unique", binding_name="tenant-a")
-    same_b.bind(spell=Payload, existence="unique", binding_name="tenant-b")
-    same_a.conjure()
-    with pytest.raises(RuntimeError, match="Conjure refused"):
-        same_b.conjure()
+    with pytest.raises(md.SpellIdCollisionError):
+        same_b.bind(spell=Payload, existence="unique", binding_name="tenant-b")
+    kept = same_a.conjure().meld("Payload", binding_name="tenant-a")
+    assert type(kept) is Payload
 
     book_a = Spellbook(aetheric_frame="probe-tenant-a")
     book_b = Spellbook(aetheric_frame="probe-tenant-b")
@@ -30824,18 +30893,20 @@ def test_probe_policy_accepts_both_the_enum_and_the_string():
     print("both forms pinned: enum and string are equally accepted")
 
 
-def test_probe_policies_value_is_an_int_not_the_mode_name():
-    """Lesson 16 FINDING: Policies uses auto(), so `.value` is an INT.
-    Anyone reaching for `.value` to build the string argument gets a
-    number. `.name` is the string form."""
-    assert {p.name for p in md.Policies} == {
-        "default", "whitelist_all", "block_all",
-        "inbound_only", "outbound_only",
-    }
-    for policy in md.Policies:
-        assert isinstance(policy.value, int)
-    assert md.Policies.block_all.name == "block_all"
-    print("auto() pinned: .value is int, .name is the mode string")
+def test_probe_policies_value_is_the_mode_name() -> None:
+    """Lesson 16, finding 3: `.value`, `.name` and the literal are one text.
+
+    Policies is a StrEnum since release 0.2.8300. Before that it was built
+    on auto(), `.value` was a number, and this row pinned the number. The
+    old numbers 1-5 are still read as the modes they stood for, so a value
+    that somebody kept does not change its meaning."""
+    modes = ("default", "whitelist_all", "block_all",
+             "inbound_only", "outbound_only")
+    assert {policy.name for policy in md.Policies} == set(modes)
+    for number, mode in enumerate(modes, start=1):
+        assert md.Policies[mode].value == mode
+        assert md.Policies(number) is md.Policies[mode]
+    print("StrEnum pinned: .value is the mode name, 1-5 are still read")
 
 
 def test_probe_lesser_conduits_cannot_hold_a_policy():
@@ -31715,7 +31786,7 @@ END FILE: UX_and_AIX_experiences/pytest_examples/test_expert_examples.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/pytest_examples/test_expert_probes.py
-CONTENT SHA256: 7e3cbd87045e613bf5a047703a97cae4e239d13ad84bbbd69a63ccfae6661906
+CONTENT SHA256: a25a7b4d39b4e158b554addba9204e8334f5c8703c5d5924cccbd51521005aaf
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -32405,21 +32476,24 @@ def test_probe_codegen_verbs_exist_only_on_the_codegen_room():
     print("codegen verbs pinned: present on one room kind only")
 
 
-def test_probe_codegen_requires_both_code_and_a_named_frame():
-    """Lesson 07 claim: neither `code` nor `frame_name` defaults.
-    Generated code has to land in a NAMED world - a codegen call that
-    guessed its target frame would be the worst possible bug, and the
-    signature is what prevents it."""
-    import inspect
+def test_probe_codegen_needs_code_and_never_guesses_a_frame() -> None:
+    """Lessons 12 and 13: `code` is required, and a target frame is never
+    guessed.
+
+    Since 0.2.8314 (GitHub #339) `frame_name` may be left out in a room
+    with exactly one attached frame; lesson 12 shows that. This room has
+    none, so the same call refuses with ValueError before anything is
+    validated or run. A codegen call that guessed its target frame would
+    be the worst possible bug. Until then the signature itself required
+    `frame_name`, and this row pinned that."""
     nexus = _enabled_nexus()
     commands = _room(nexus, "codegen", "probe-cg-sig").command_system
-    for verb in ("validate_codegen", "execute_codegen"):
-        parameters = inspect.signature(getattr(commands, verb)).parameters
-        assert parameters["code"].default is inspect.Parameter.empty, verb
-        assert parameters["frame_name"].default is inspect.Parameter.empty, verb
+    for verb in (commands.validate_codegen, commands.execute_codegen):
         with pytest.raises(TypeError):
-            getattr(commands, verb)()
-    print("codegen signatures pinned: code and frame_name both required")
+            verb()
+        with pytest.raises(ValueError, match="no default runtime frame"):
+            verb("result = 1\n")
+    print("codegen target pinned: code required, a frame never guessed")
 
 
 def test_probe_research_access_is_graduated_across_the_three_rooms():
@@ -32951,7 +33025,7 @@ END FILE: UX_and_AIX_experiences/pytest_examples/test_intermediate_examples.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/pytest_examples/test_intermediate_probes.py
-CONTENT SHA256: 47f56bb5adea645f9c7b4a1c5410a5d70eb911eb9f441821922157c58fa5a296
+CONTENT SHA256: 57ab5cb73b93c06ecd6dbdf35b732c0e603fb662fd85958aa2b94bc106a8dd3b
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -33261,30 +33335,53 @@ def test_probe_sever_link_kills_the_contract():
     print("double-sever refusal type:", type(double_sever.value).__name__)
 
 
-def test_probe_upgrade_to_normal_keeps_creations_and_registers():
-    """Lesson 28 contract (mirrors the validated component test
-    test_component_conduit_upgrade_transfers_lesser_creations_and_
-    reuses_unique): a promoted lesser keeps its per-conduit creations
-    and becomes name-discoverable in the cloud."""
+class _Bench:
+    """Counts its own disposals, so a probe sees which scope ended it."""
+
+    def __init__(self) -> None:
+        """Start undisposed; holds a plain number, so it needs no cleanup of its own."""
+        self.disposals = 0
+
+    def cleanup(self) -> None:
+        """Count one disposal. Melder calls this as the bound disposal method."""
+        self.disposals += 1
+
+
+def test_probe_upgrade_to_normal_keeps_creations_but_not_definitions() -> None:
+    """Lesson 28 contract: a promoted lesser keeps what it built, and
+    starts with a NEW, EMPTY Book.
+
+    The creation stays the worker's own: it is disposed of at the worker's
+    cleanup, and not before. The definition stays behind in the former
+    Book, so the worker no longer resolves it while the old root still
+    does. The worker is found by its name in the cloud.
+
+    History: until the upgrade got a Book of its own (2026-09-22), the
+    worker went on melding its old spell, and this row pinned that."""
     import sys
     from pathlib import Path as _P
     sys.path.insert(0, str(_P(__file__).parent.parent / "02_intermediate"))
     from _dynamic_world import dynamic_spellbook
 
     book = dynamic_spellbook()
-    book.bind(spell=Payload, existence="unique_per_conduit")
+    book.bind(spell=_Bench, existence="unique_per_conduit",
+              disposal_method_names=["cleanup"])
     root = book.conjure(dynamic=True, name="factory-floor")
 
     worker = root.create_lesser_conduit()
-    before = worker.meld(spell=Payload)
+    bench = worker.meld(spell=_Bench)
 
     worker.upgrade_to_normal(name="worker")
 
-    after = worker.meld(spell=Payload)
-    assert after is before  # creations survive the promotion
+    with pytest.raises(KeyError):
+        worker.meld(spell=_Bench)
+    assert root.meld(spell=_Bench) is not bench
     cloud = root.get_conduit_cloud()
     assert cloud.get_conduit_by_name("worker") is worker
-    print("promotion kept creations and registered the name")
+    assert bench.disposals == 0  # the promotion ended nothing
+    worker.cleanup()
+    assert bench.disposals == 1  # its own scope did
+    print("promotion kept the creation, left the definition, registered the name")
 
 
 def test_probe_scoped_cleanup_child_disposes_root_survives():
@@ -81468,7 +81565,7 @@ END FILE: new_tickets/investigation_scoped_sys_modules.md
 ================================================================================
 ================================================================================
 BEGIN FILE: pyproject.toml
-CONTENT SHA256: dde43b263b3d565e641eb47b2fa31d02d358a5646b4af3b80ed0de5275bc4b08
+CONTENT SHA256: 9148261fcef89249080fec2a5a85f03bee76b68013b29df194b88009b3c08071
 SOURCE ENCODING: utf-8
 ================================================================================
 [build-system]
@@ -81683,7 +81780,9 @@ exclude_also = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+# The lessons run with the tests (GitHub #505). norecursedirs still lists their parent folder, because only the
+# harness in pytest_examples/ holds tests; pytest collects a folder that testpaths names in any case.
+testpaths = ["tests", "UX_and_AIX_experiences/pytest_examples"]
 norecursedirs = [
     "benchmarks",
     "Plans",

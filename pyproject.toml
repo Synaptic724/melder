@@ -210,7 +210,9 @@ exclude_also = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+# The lessons run with the tests (GitHub #505). norecursedirs still lists their parent folder, because only the
+# harness in pytest_examples/ holds tests; pytest collects a folder that testpaths names in any case.
+testpaths = ["tests", "UX_and_AIX_experiences/pytest_examples"]
 norecursedirs = [
     "benchmarks",
     "Plans",
