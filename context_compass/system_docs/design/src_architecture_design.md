@@ -163,9 +163,10 @@ All of #488.
 
 1. **Are checkpoints and formations kept out of the folders that a new version deletes?** *Proposed:* yes, in the
    user's data folder. Otherwise an upgrade deletes what people saved.
-2. **Does each installed copy keep its own checkpoints, as today, or do all programs of a user share them?**
-   *Proposed:* each copy keeps its own. One folder for all would let more programs run into #510, where a load
-   mixes what two programs saved.
+2. **Which folder do saved checkpoints go into?** *Proposed:* one for each installed copy, as today, and a
+   program can name its own in the Crystallizer's configuration, which a new environment or a moved project
+   then still finds. One folder for all programs is turned down as a default: more of them would mix their
+   worlds (#510), and the limit of one would delete the checkpoints of another.
 3. **What is the limit of the saved build plans?** (#509) *Proposed:* 100 files, and the one saved longest ago goes
    first.
 4. **Does Melder get a call that deletes the saved build plans?** *Proposed:* not yet. The folder is known, and may
