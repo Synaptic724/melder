@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "ac039cea536ea3f845b354b67a55442009c75e06130886f54795d440cdb49daa",
+ "source_sha256": "90771e44f25ef0497eac370efbc1b8c237f800ece9101f36d871b3c28ad7f38e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -122,7 +122,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9a92726e7778d374b7b0ffd8c358db00b20d3cd2deb71d3dc31827bb0523e3b9",
+   "span_sha256": "9e6e0ff132c0a99cf5909940557e9b13df6d9d60cd8f390f16703d72a38f2cb0",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -169,7 +169,8 @@
     "routes an untyped end_transaction whose innermost session is its Book's bind session to the Book's bind end; passes the NOTCH request id to Spellbook._notch_spell as change_id and the notch's change_reason into its transaction metadata; writes cleanup_spell's own ChangeRecord (op- id, committed or failed) once the disposal was reached, reading the writer and the identity before the disposal (0.2.8335)",
     "validate_resolution() runs Phases 1-4 over the Book's active spells (unless refresh_structural=False), then phases 5-11 for the root conduit, with no rebuild window and no gate (GitHub #392); the run is registered as a check of the whole Book, which a cleanup_spell that starts meanwhile lets end (0.2.8351)",
     "OPEN FINDING #403: a root severs its links (the ward's cleanup) before it empties its store, so SpellContract consumers it holds are not disposed; a lender that ends before its borrower takes such objects out of the borrower's store the same way, and whether that counts is open on #403",
-    "cleanup_spell waits, ten seconds at most, for checks already running in the frame before the spell is taken apart (0.2.8351)"
+    "cleanup_spell waits, ten seconds at most, for checks already running in the frame before the spell is taken apart (0.2.8351)",
+    "cleans up the Scan that its scan makes, also when the scan fails (0.2.8355, GitHub #489)"
    ],
    "owns_state": [
     "_meld",
@@ -187,7 +188,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "9a92726e7778d374b7b0ffd8c358db00b20d3cd2deb71d3dc31827bb0523e3b9"
+   "semantics_authored_against": "9e6e0ff132c0a99cf5909940557e9b13df6d9d60cd8f390f16703d72a38f2cb0"
   }
  },
  "edges_out": [
@@ -315,13 +316,13 @@
   },
   {
    "from": "melder.aether.conduit.conduit.Conduit",
-   "to_label": "Spellbook",
+   "to_label": "Scan",
    "relation": "creates",
    "confidence": "candidate"
   },
   {
    "from": "melder.aether.conduit.conduit.Conduit",
-   "to_label": "Scan",
+   "to_label": "Spellbook",
    "relation": "creates",
    "confidence": "candidate"
   }

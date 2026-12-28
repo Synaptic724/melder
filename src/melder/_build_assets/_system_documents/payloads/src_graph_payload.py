@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29508
-CONTENT_SHA256 = 'bed50d2a6104ad10edaeb0f1e2d29e9da7575485ccc8eae44fe02245d0eeb8d0'
+LINE_COUNT = 29514
+CONTENT_SHA256 = '8640305b1af01f619c43042b6e486f1ddfdb4a159b29a0545ccb348ad9ce85db'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `fcd14d0be5e04b8af596122363a10e6cd3143c55e1d6245d75575be5afa26114`
+- source_sha256: `e8b20aec6396b3715f67dda622fec8fbe3c428afaf457c539dfcdff4dd5b793c`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `52e82acbf69cbca914cde9716f98141ed59f283e743beb730b0731c8c5863224`
+- source_sha256: `27709057a6a75ddb9dee998dd9c37db5fa78ee2c230aaaaf321b0792f129bfa5`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `7f3022b822ba5349b537874595f15362736b3034264280b1090ce08abd647e41`
+- source_sha256: `dfe823b62684abce634a0ec6fcef56d8919faeb6340af54ecc9eda874cff599c`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `317adb807039b082986016b03964d9f22691a944cfbdd86bc4deaad16f33587d`
+- source_sha256: `9e5928e033705316cffddf7bfece3fc4235ae964035c8d54164a246c7f7c5376`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `e66e4b28f5807a2d7d33506f73374dd9932254f04272a2a2d818d3aa28386adf`
+- source_sha256: `110f7a3e2e20dc131dcf9284d5fe8b92123154f5c1245b27981923b523f54f59`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `496fb44016ad1fcaba658212e8043f0e1e6692cb55aa72434db1dd212239992a`
+- source_sha256: `0ae9f05e655aaf201a4a0db7c51756967a9a4a243a9a3bbbc136a76a869c6652`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `59195db24e845f2efc8f38bb84d356266d2caca95088a5d69c343b231eb8013c`
+- source_sha256: `a9a7a50015c48203b1288b759d345bd1d5fea2566889b43150ec3f173d18593d`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `f9d8ac0df0ed114a7a2fbf7e4b80fcb1808f89f9a0dfc79899aefdd9a2e9bcee`
+- source_sha256: `189f745f6b66e5224eba415ac5592c1e617ef5848fe00e49d12f32a84403ae75`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `e79b7a0f97af73269915ac726e6c263712b5c4c201f2fb97f2dc3d377d97cfd4`
+- source_sha256: `55c663667be1e18a0ef3a001007adf2e98377a10501c349522d5ffb57588ca9b`
 - nodes: 1
 
 ### Nodes
@@ -2662,7 +2662,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident.py
 
-- source_sha256: `ea9f8a77e9b5a4f63eb84a029c2b1290f45de8bad1c25a81a6319c331b2fa17e`
+- source_sha256: `0d6c2beb80f527983c86d9a2897e65162b1f1be327e5d400265fe9da13eedc49`
 - nodes: 2
 
 ### Nodes
@@ -2683,9 +2683,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - stores one incident payload plus controlled lifecycle status
   - supports the acknowledge and suppress labels, which raise RuntimeError on a resolved incident, and resolve(resolved_at, resolved_by), called only by the IncidentManager, after which the first resolution stands (0.2.8335; the transitions were plain setters before)
   - carries its Book, conduits, change id or found_by, root cause, root and dependent links, occurrence count and times; only the IncidentManager refreshes, converts and links it (_refresh, _convert, _add_dependent, _remove_dependent); stores details as plain values through IncidentRecord.value_details and hands agents a detached IncidentRecord built under its lock (to_record) (0.2.8335)
+  - carries repair_owed, fixed at construction: True when something is missing that no check can bring back (0.2.8355, GitHub #475); the detached IncidentRecord has no such field
 - owns_state: `_kind`, `_severity`, `_status`, `_spell_index_id`, `_root_ids`, `_details`, `_summary`, `_spellbook_id`, `_conduit_ids`, `_change_id`, `_found_by`, `_root_cause_code`, `_root_cause_details`, `_root_incident_id`, `_dependent_incident_ids`, `_occurrence_count`, `_opened_at`, `_last_seen_at`, `_resolved_at`, `_resolved_by`
 - phases: `runtime`, `cleanup`
-- public methods: `acknowledge`, `change_id`, `cleanup`, `conduit_ids`, `dependent_incident_ids`, `details`, `found_by`, `id`, `kind`, `last_seen_at`, `occurrence_count`, `opened_at` (+14 more)
+- public methods: `acknowledge`, `change_id`, `cleanup`, `conduit_ids`, `dependent_incident_ids`, `details`, `found_by`, `id`, `kind`, `last_seen_at`, `occurrence_count`, `opened_at` (+15 more)
 
 ### Edges out
 
@@ -2715,7 +2716,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py
 
-- source_sha256: `acbda9b197f08352ffb85c649826fe12d68f9f194d57bab8dea5a5e60baae711`
+- source_sha256: `d0fcce28e8e7d027864d3c70cabda24c41136eb26f866c69197f6302197116c8`
 - nodes: 2
 
 ### Nodes
@@ -2737,7 +2738,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - tracks incidents by id for one frame
   - filters and returns incident snapshots for tooling
   - keeps at most one unresolved spell_broken, impacted_by_dependency or validation_required incident per (Book, lineage): opens, refreshes or converts in place the spell_broken root and opens or refreshes its dependents, each on its own Book and linked both ways, in one locked section (open_broken_spell_incident); opens or refreshes validation_required, the latest change winning (open_validation_required_incident); records the transfer's per-event kinds outside the key (create_incident) (0.2.8335)
-  - resolves incidents only on the RiskManager's announcement (on_lineage_settled, its lineage-settled listener): validated resolves a Book's incidents of the lineage except dependents, removed resolves that Book's of every kind or, with no Book, every Book's, and a root's dependents resolve with it as root_resolved; keeps the latest 256 resolved incidents per frame and never drops an unresolved one (RESOLVED_RETENTION) (0.2.8335)
+  - resolves incidents only on the RiskManager's announcement (on_lineage_settled, its lineage-settled listener): validated resolves a Book's incidents of the lineage except dependents and those that owe a repair (create_incident(repair_owed=True)), removed resolves that Book's of every kind or, with no Book, every Book's, and a root's dependents resolve with it as root_resolved; keeps the latest 256 resolved incidents per frame and never drops an unresolved one (RESOLVED_RETENTION) (0.2.8335)
   - returns a Book's incidents as detached records, open first (list_records), and names a failure's root cause from the spell's Phase-4 errors, then the conduit's recorded ERROR diagnostics, then a fallback code (root_cause_of); its lock is a leaf: it calls nothing outside itself and its Incidents (0.2.8335)
 - owns_state: `_incidents_by_id`, `_next_numeric_id`, `_unresolved_by_key`, `_unresolved_ids_by_lineage`, `_resolved_order`
 - phases: `runtime`, `cleanup`
@@ -4734,7 +4735,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `ac039cea536ea3f845b354b67a55442009c75e06130886f54795d440cdb49daa`
+- source_sha256: `90771e44f25ef0497eac370efbc1b8c237f800ece9101f36d871b3c28ad7f38e`
 - nodes: 2
 
 ### Nodes
@@ -4802,6 +4803,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - validate_resolution() runs Phases 1-4 over the Book's active spells (unless refresh_structural=False), then phases 5-11 for the root conduit, with no rebuild window and no gate (GitHub #392); the run is registered as a check of the whole Book, which a cleanup_spell that starts meanwhile lets end (0.2.8351)
   - OPEN FINDING #403: a root severs its links (the ward's cleanup) before it empties its store, so SpellContract consumers it holds are not disposed; a lender that ends before its borrower takes such objects out of the borrower's store the same way, and whether that counts is open on #403
   - cleanup_spell waits, ten seconds at most, for checks already running in the frame before the spell is taken apart (0.2.8351)
+  - cleans up the Scan that its scan makes, also when the scan fails (0.2.8355, GitHub #489)
 - owns_state: `_meld`, `_creations`, `_conduit_ward`, `_creation_gate`, `_spellspace_stack`, `_spellspace_pool`, `_conduit_pool`, `_cluster_creations`, `_transaction_identity`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `add_index_to_contract`, `add_spell_to_contract`, `add_spell_to_contract_with_dependencies`, `add_spells_to_contract`, `add_to_spell_index`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `check_spell_id`, `cleanup` (+69 more)
@@ -4864,7 +4866,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.conduit.conduit.Conduit` creates `ChangeRecord`
 - `melder.aether.conduit.conduit.Conduit` creates `SpellbookValidationError`
 - `melder.aether.conduit.conduit.Conduit` creates `Conduit`
-- `melder.aether.conduit.conduit.Conduit` creates `Spellbook`
+- `melder.aether.conduit.conduit.Conduit` creates `Scan`
 - ... 1 more
 
 <!-- END FILE: src/melder/aether/conduit/conduit.py -->
@@ -5025,7 +5027,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `acf57a0b22ea001b49d32a8e5ffd16c1a98a0406a2f88d59055cbf8788ba59cf`
+- source_sha256: `4095f48d5ba6c8ae568be2529b0253a0cebfcb01693407aa70e9c8d915abb908`
 - nodes: 2
 
 ### Nodes
@@ -5062,11 +5064,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - resolves a grant's or release's spell_id exactly (_check_spell_id_and_spell), so a parked spell_id is granted or released as itself, and names each granted version's own Spell in the outbound half of a contract listing; the contract dependency walk and its preflight (_link_spell_dependencies, _preflight_contract_dependency_collisions) and the transfer's spell_id handle (_transfer_spell_ownership) take an explicit index step - the spell that owns the spell_id, then the spell its index has active in the owner's Book (0.2.8253)
   - releases a disposed version from every contract whose owner side holds its Detail - an index link's member Detail or a version grant, with the borrower's entry, active or parked, and its borrowed id - under its own lock, before the Book disposes it, and emits each changed contract's record afterwards (_emit_spell_disposed, 0.2.8261)
   - takes its conduit out of its parent ward's _lesser_conduits in cleanup(), under its own lock and after its own children are cleaned, so a lesser torn down for good leaves the registry as a pool return does; cleanup_all_lesser_conduits walks a list() snapshot because each child removes itself during the walk (#354, 0.2.8319)
-  - cleanup severs every link, permanently cleans the lesser conduits and calls cleanup() on the SafeLogger it shares with its conduit
+  - cleanup severs every link, permanently cleans the lesser conduits and only lets go of the SafeLogger that it borrows from its conduit (0.2.8355, GitHub #493)
   - with link_dependencies, preflights binding-key collisions over the dependency closure, contracts each dependency another conduit owns (linking to that owner first) and removes the root's sources when that fails
   - index links (_add_index_to_contract) contract the current and later members of a SpellIndex; a member of an index link is neither re-granted at another permission nor released on its own
   - a release that empties a contract severs the link (_remove_spell_from_contract, _remove_root_from_contracts); releasing a root spell from every contract also severs links whose contracts were already empty
-  - transfers spell ownership through a TransferOfOwnership (dynamic mode only)
+  - transfers spell ownership through a TransferOfOwnership (dynamic mode only), cleans it up before the call returns and hands the caller a copy of its plan (0.2.8355, GitHub #490)
 - owns_state: `_lock`, `_contracts`, `_initiated_index`, `_received_index`, `_lesser_conduits`, `_parent_conduit`, `_root_conduit`, `_policy`, `_devops_identity`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `cleanup_all_lesser_conduits`, `root_conduit`
@@ -5372,7 +5374,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
 
-- source_sha256: `d6f6f061b8a5a880a57f6562489778730e9685aba8e7fb3e0bf81498b6169429`
+- source_sha256: `4619706ef80f66a8c97667127fe514c2292af9a0a46d3ef919410c60b3846535`
 - nodes: 2
 
 ### Nodes
@@ -5390,7 +5392,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `TransferOfOwnership` (class)
 
 - id: `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership`
-- defined at: `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:43`
+- defined at: `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:45`
 - extends: `Cleanable`
 - role: Control-plane helper that migrates a spell lineage between conduit owners.
 - responsibilities:
@@ -5404,10 +5406,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - resolves a spell_id in two explicit steps - the spell that owns it, then the spell its index has active in the source Book (in the member's own Book for the target-side dependency check) - for its own spell handle (_resolve_spell, RuntimeError when that index has no active spell), the target-side dependency check (_deps_resolvable_on_target) and the owned-dependency sub-transfers (_transfer_owned_dependencies), so a parked Spell object never reaches a transfer (0.2.8253)
   - keeps both Books' _spell_indexes_by_id beside their _spells in the flip and its rollback, under both Books' locks, so a meld by index id finds the index on its owner (#346, 0.2.8317)
   - moves each member's spell-id registry entry to the target Book before the source gives the id up (SpellIdRegistry.move in the flip and _migrate_inactive_members), adds the active member's id to the target's _spell_ids, and moves an entry back in each rollback while the target holds it (#361, 0.2.8327)
-  - reports what a failed transfer's rollback could not undo instead of dropping it (C11 of #209, 0.2.8332): _rollback runs every undo step newest first, whatever the earlier ones raised, and returns one '<step>: <ErrorType>: <message>' line per step that raised, the cluster-share restore included; the undo helpers (_rollback_inactive_members, one member at a time under both Books' locks, _rollback_creations_move, _restore_cluster_shares, _restore_contract_entry, _restore_contract_entry_with_fallback and _rollback_spellbook_move) restore what they can, then raise naming the rest
+  - reports what a failed transfer's rollback could not undo instead of dropping it (C11 of #209, 0.2.8332): _rollback runs every undo step, newest first and those that give a borrower its share back after all others, whatever the earlier ones raised, and returns one '<step>: <ErrorType>: <message>' line per step that raised, the cluster-share restore included; the undo helpers (_rollback_inactive_members, one member at a time under both Books' locks, _rollback_creations_move, _restore_cluster_shares, _restore_contract_entry, _restore_contract_entry_with_fallback and _rollback_spellbook_move) restore what they can, then raise naming the rest
   - after the rollback and _lift_disable(gated=True) names the index's versions the target Book still owns (_versions_left_in_target, under the target Book's lock) and, when a step failed or a version stayed behind, adds one note to the original error and logs one ERROR line through the source conduit's SafeLogger, which it borrows (_report_incomplete_rollback); records rollback_failures and left_in_target in the ownership_transfer_failed incident, critical when a version stayed behind and naming the repair - the target conduit's cleanup_spell(spell_id=...) - for a parked one (_record_incident, _parked_repair); a failure to log or to record the incident becomes a note, and the original error is always the one re-raised (C11 of #209, 0.2.8332)
   - skips, in the disable step's undo (_restore_disabled_validity), a lineage state the flip's unregister_index cleaned, and gives a live one its validity and change reason back (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)
   - pins a failed transfer's two incidents to the lineage's owner Book after the rollback (the source Book when the registry has none), with the source and target conduits, the TRANSFER_OWNERSHIP request id as change id and the error's type and text as root cause, then runs the post-open check; a failure to record the reminder, read the pin or run the check is a note on the transfer's error, never swallowed (_incident_pin, _record_revalidation_reminder, _settle_if_no_open_reason; 0.2.8335)
+  - undoes in the order in which things depend on each other (0.2.8355, GitHub #475): the spell to its old owner under its own Book in the spell states, each link from the side that had made it, each share with its own permission and reason (_describe_share, _give_share_back), then the cluster shares; an incomplete undo records its incident with repair_owed
+  - is cleaned up by whoever made it before that call returns, the helpers of dependencies included (0.2.8355, GitHub #490)
 - owns_state: `source_conduit`, `target_conduit`, `spell`, `_preflight_summary`, `_change_control_manager`, `_incident_manager`, `_rollback_actions`
 - phases: `runtime`
 - public methods: `cleanup`, `execute`, `preflight`
@@ -5668,7 +5672,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/creations/managed_spell_quantity.py
 
-- source_sha256: `d1b493e6b19b37708ceb037bcb593317e697f1184907b5a14406ab8bd798d22a`
+- source_sha256: `dfb69cee740612fcc53447cf65eba3710ac29d49a2e6fc26ec3d70320bbe23da`
 - nodes: 2
 
 ### Nodes
@@ -5696,7 +5700,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - keeps no reference to an object that is out (identity is not tracked): only id(obj) keys the record of the disposal-bearing many children adopt() records for it, and a record whose id was reused moves to the orphaned records
   - abandon(children, error): a failed build gives its place back, wakes one waiter and disposes the children it built, each failure added as a note on the build's error
   - destroy_object: the Spell's disposal methods, then the object's recorded children newest first, count down by one and one waiter woken; disposal never runs on a plain release
-  - cleanup(): under the lock drains the idle objects, swaps the children maps for empty ones, deletes the borrowed Spell and wakes every waiter; outside it disposes the idle objects with their children, then the children of objects still out, then the orphans, failures as one ExceptionGroup; other fields stay as tombstones
+  - cleanup(): under the lock drains the idle objects, swaps the children maps for empty ones, deletes the borrowed Spell and the managed class, copies the disposal names and wakes every waiter; outside it disposes the idle objects with their children, then the children of objects still out, then the orphans, failures as one ExceptionGroup; the fields that hold plain values stay as tombstones, and managed_class raises afterwards (0.2.8355, GitHub #491)
   - describe(): the base retention keys - the effective baseline, ceiling, target, stretch, settle and decay values - without in_use_count, plus identity, policy, count, out_count and children_recorded
   - _rebind_spell(spell): a definition bound again under the same spell_id (cleanup_spell, then bind) meets this pool through Creations.ensure_managed_quantity after the store lock is released; under the pool lock it re-points the Spell, the class key and the disposal list and, when a setting differs - the mode, limit, queue timeout, reset names or the effective retention _retention_for gives (0.2.8322) - takes the new values and writes the baseline, stretch, settle, decay percent and decay interval exactly as a fresh pool of those settings is sized (the ceiling the limit, the target back at the baseline, the decay step recomputed), then wakes every waiter to re-check; equal settings (an ownership transfer's restamp) only re-point; nothing is destroyed - the count stays the objects alive (0.2.8254)
 - owns_state: `_count`, `_condition`, `_children_by_object`, `_orphaned_children`, `_managed_class`, `_mode`, `_limit`, `_timeout_seconds`, `_reset_method_names`, `_notify_on_return`, `_spell (borrowed)`, `_disposal_method_names (borrowed)`
@@ -16411,7 +16415,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `7599f4d31c7bcc8154d71f3886dc20c8f4ed694627ce63eaffc0a9f94f56aae9`
+- source_sha256: `588fac5eafcbc38ce5e9211a7efaf4f0b7363fd826a3d1b930fd1d160c3393ab`
 - nodes: 2
 
 ### Nodes
@@ -16484,6 +16488,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - waits for running checks before a retired version leaves and is taken apart (_wait_for_running_checks: a whole-Book check first, then every earlier check, one ten-second deadline, no Book lock held), and registers its own check walks (0.2.8351)
   - takes the live Aether when it is built, keeps it (borrowed) and never reaches into a later one; its cleanup takes the frame's RiskManager from the frame it holds, so a teardown by the frame or the Aether runs it to the end (0.2.8352)
   - keeps its build plans in the Aether's StorageFolders cache folder, in the folder that the frame's system_cache_root_path names (0.2.8354, GitHub #488)
+  - refuses in bind_inactive what bind refuses (_refuse_unbindable_target) and a world that isn't dynamic, before a transaction opens or a hook runs (0.2.8355, GitHub #472), and cleans a scan's helper up when the scan ends (#489)
 - owns_state: `_bind`, `_spells`, `_spells_by_id`, `_lookup_spells`, `_contracted_spells`, `_configuration`, `_conduit`, `_spell_indexes_by_id`, `_spell_id_registry`, `_bind_windows`
 - phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells` (+20 more)
@@ -25752,7 +25757,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/frame_viewer/static_frame_viewer.py
 
-- source_sha256: `3726abca5af70817811a77257a80fcb59871ccf5362dd042c0a28f58f9c1600d`
+- source_sha256: `8a908b66e59ebef66a7feeb8c8c106b73404a7ff0399c32b042418c2ca9a214f`
 - nodes: 2
 
 ### Nodes
@@ -25766,7 +25771,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `StaticFrameViewer` (class)
 
 - id: `melder.nexus.rift.frame_viewer.static_frame_viewer.StaticFrameViewer`
-- defined at: `src/melder/nexus/rift/frame_viewer/static_frame_viewer.py:14`
+- defined at: `src/melder/nexus/rift/frame_viewer/static_frame_viewer.py:18`
 - extends: `FrameViewer`
 - role: Static-room viewer specialization.
 - responsibilities:
@@ -25775,7 +25780,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - resolves spell owners through the live Aether's conduit lookup, asking for Aether() on each call, None on a miss
   - reports a many, unique_per_spell_space or managed_spell_quantity spell as never live statically - a managed spell's objects are leased from a pool (0.2.8243)
   - ViewMultiFrame reads that go straight to the descriptor (spell record counts, frame descriptions, topology, frame spell comparison) are not filtered by it
-  - is not decorated with decorate_public_view_actions: its clone and list_spell_source_ids_for_frame overrides run without the Rift gate ticket and the viewer hook scope
+  - is decorated with decorate_public_view_actions, so its clone and list_spell_source_ids_for_frame overrides take the Rift gate ticket and run the viewer hook scope like every other viewer call (0.2.8355, GitHub #420)
 - phases: `refresh`, `runtime`, `cleanup`
 - public methods: `clone`, `from_frame_viewer`, `list_spell_source_ids_for_frame`
 
@@ -27241,7 +27246,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/caching_system/caching_system.py
 
-- source_sha256: `989eec57ef4650c6dceada6baebe42338918f2460aa2d980ebd354123d2c88ea`
+- source_sha256: `7d835a0050d6896da5bc447d6daf6050512506513de89b6f53f2d32f30f31f29`
 - nodes: 2
 
 ### Nodes
@@ -27281,6 +27286,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - cache generation 26 retires bundles whose structural rows were resolved while a class lookup reached a spell bound under a spellframe or a binding name: a class annotation, list[Class] and SpellMap(spell=Class) now reach only a spell bound bare, so a replayed phase 3 row could hold a match the rule refuses (class_lookup_bare_spells, 2026-11-07, 0.2.8278; the owner's point 11)
   - cache generation 27 retires bundles captured before HIDDEN_PROVIDER: their structural rows could replay a valid verdict for a consumer Phase 4 now refuses, and their socket rows lack the hidden-candidate fields of payload format 3 (class_lookup_hidden_providers, 2026-11-07, 0.2.8281)
   - keeps the plans of all frame and conduit pairs in one folder as <frame>__<conduit>.meldercache, at most MAX_SAVED_PLANS (100): a save that adds a file to a full folder deletes the one saved longest ago; a loaded bundle must name its frame too (0.2.8354, GitHub #488, #509)
+  - only lets go of a SafeLogger that is handed to it, and ends one that it made itself (0.2.8355, GitHub #493)
 - owns_state: `_id`, `_lock`, `_frame_name`, `_conduit_name`, `_cache_root_path`, `_bundle_path`, `_cache_data`, `_refused_save_logged`, `_logger`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `bundle_path`, `cached_spell_ids`, `cached_structural_spell_ids`, `cleanup`, `conduit_name`, `emit`, `get_spell_payload`, `get_structural_payload`, `has_spell_payload`, `has_structural_payload`, `remove_spell_payload`, `remove_structural_payload` (+7 more)

@@ -2455,6 +2455,10 @@ Parent Component: Component Test Suite
 Purpose:
 - validate descriptor/ACL/viewer and conduit/dev_ops slices with real objects
 Protects:
+- a failed ownership transfer gives everybody what they had, and the call leaves no helper behind (0.2.8355, GitHub
+  #475, #490): `test_conduit_component_failed_transfer_gives_shares_back.py` (8)
+- an error late in a teardown is logged, because a part that borrows a logger doesn't end it (0.2.8355, GitHub #493):
+  `test_conduit_component_teardown_errors_reach_the_log.py` (2)
 - the descriptor manager keeping frame, conduit and spell records coherent; one ACL
   container per descriptor creation flow, cleaned on frame detach even without
   managed-frame state; the extended viewer surface matrix

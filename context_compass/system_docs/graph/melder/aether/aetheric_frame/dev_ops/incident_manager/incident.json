@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident.py",
- "source_sha256": "ea9f8a77e9b5a4f63eb84a029c2b1290f45de8bad1c25a81a6319c331b2fa17e",
+ "source_sha256": "0d6c2beb80f527983c86d9a2897e65162b1f1be327e5d400265fe9da13eedc49",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.incident_manager.incident": {
@@ -37,6 +37,7 @@
     "last_seen_at",
     "occurrence_count",
     "opened_at",
+    "repair_owed",
     "resolve",
     "resolved_at",
     "resolved_by",
@@ -53,16 +54,17 @@
     "to_record"
    ],
    "shape": {
-    "method_count": 32,
+    "method_count": 33,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f53233239881117b9c6e1026f074c27531bbaf46790afaf53126df985d8e19ac",
+   "span_sha256": "c8242220138ef047d10357e694e7852b9853af6bf04592fe4c8030ba44c2eb68",
    "role": "Mutable incident record owned by IncidentManager.",
    "responsibilities": [
     "stores one incident payload plus controlled lifecycle status",
     "supports the acknowledge and suppress labels, which raise RuntimeError on a resolved incident, and resolve(resolved_at, resolved_by), called only by the IncidentManager, after which the first resolution stands (0.2.8335; the transitions were plain setters before)",
-    "carries its Book, conduits, change id or found_by, root cause, root and dependent links, occurrence count and times; only the IncidentManager refreshes, converts and links it (_refresh, _convert, _add_dependent, _remove_dependent); stores details as plain values through IncidentRecord.value_details and hands agents a detached IncidentRecord built under its lock (to_record) (0.2.8335)"
+    "carries its Book, conduits, change id or found_by, root cause, root and dependent links, occurrence count and times; only the IncidentManager refreshes, converts and links it (_refresh, _convert, _add_dependent, _remove_dependent); stores details as plain values through IncidentRecord.value_details and hands agents a detached IncidentRecord built under its lock (to_record) (0.2.8335)",
+    "carries repair_owed, fixed at construction: True when something is missing that no check can bring back (0.2.8355, GitHub #475); the detached IncidentRecord has no such field"
    ],
    "owns_state": [
     "_kind",
@@ -90,7 +92,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "f53233239881117b9c6e1026f074c27531bbaf46790afaf53126df985d8e19ac"
+   "semantics_authored_against": "c8242220138ef047d10357e694e7852b9853af6bf04592fe4c8030ba44c2eb68"
   }
  },
  "edges_out": [

@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7450
-CONTENT_SHA256 = '092dbb9d85d92a986932ef078ff5c625b151428110a3b872dd558fcb2410cff0'
+LINE_COUNT = 7456
+CONTENT_SHA256 = '8fc0f657b59c4758639de100415a4d5d324c89019c7e79dd1b833cb9efbd54af'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1326,7 +1326,8 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - Optionally transfers or dirties dependencies.
    - Marks lineage dirty/gated for revalidation.
    - When a step fails (0.2.8332, C11 of GitHub #209): `_rollback()` runs every undo step registered so far, newest
-     first, whatever the earlier ones raised, then the cluster-share restore, and returns each one that raised as
+     first, whatever the earlier ones raised - since 0.2.8355 (GitHub #475) those that give a borrower its share back
+     after all others, so the spell has its old owner first - then the cluster-share restore, and returns each one that raised as
      one line; `_lift_disable(gated=True)` leaves the index gated; `_versions_left_in_target` names the index's
      versions the target Book still owns. When a step failed or a version stayed behind, the error gets one note
      and the source conduit's logger one ERROR line naming both and, for a parked version, the repair; the
@@ -1339,7 +1340,8 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      lineage after the rollback (the source conduit's Book when the registry records none), the source and target
      conduits, the `TRANSFER_OWNERSHIP` request id as change id (the active root request `execute` runs inside;
      None outside a transaction) and the error's type and text as root cause; then the post-open check settles them
-     when the lineage has no open reason left in that Book. A failure to record the reminder, to read the pin or to
+     when the lineage has no open reason left in that Book - except `ownership_transfer_failed` after an incomplete
+     undo, which owes a repair and closes only when the spell leaves that Book (0.2.8355, GitHub #475). A failure to record the reminder, to read the pin or to
      run the check is one more note on the original error; until 0.2.8335 the reminder's failure was swallowed.
      EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2491-2741 (`_record_incident`,
      `_record_revalidation_reminder`, `_incident_pin`, `_settle_if_no_open_reason`)
@@ -1555,7 +1557,7 @@ records none, and conjure opens none in either mode: it still raises for a broke
    unaffected consumer is never named) and the root cause (`IncidentManager.root_cause_of`: the spell's Phase-4
    errors, else the conduit's recorded ERROR diagnostics, else a fallback code) - then opens, then runs the
    post-open check: when the lineage has no open reason left in that Book the IncidentManager is told it settled,
-   so no incident stays open without one. The recording is documented best-effort: a failure becomes a note on
+   so no incident stays open without one, but for one that owes a repair (below, 0.2.8355). The recording is documented best-effort: a failure becomes a note on
    the error the producer raises, or an ERROR log line when it raises nothing, and the producer raises or returns
    exactly what it did before.
 3. Resolution, by melder only. The RiskManager announces to its listener - `IncidentManager.on_lineage_settled`,
@@ -1885,8 +1887,10 @@ each entry in `src_components.md`; this list is the set that crosses components.
 - Incidents are melder's own record of what is broken or owed (0.2.8335, GitHub #372; Sequence: Incident Lifecycle):
   every incident opens with an open reason in its Book - each producer runs the post-open check, and a dependent is
   named only while its lineage has an open reason in its own Book - so a Book with an open incident has its flag up,
-  with one exception: an `impacted_by_dependency` incident whose own reasons close before its root resolves stays
-  open with its Book's flag down, since "validated" passes dependents over and a dependent resolves with its root
+  with two exceptions. An `ownership_transfer_failed` incident of an incomplete undo (`Incident.repair_owed`,
+  0.2.8355, GitHub #475) is passed over by a passed check and stays open until the spell leaves its Book. And an
+  `impacted_by_dependency` incident whose own reasons close before its root resolves stays open with its Book's flag
+  down, since "validated" passes dependents over and a dependent resolves with its root
   (Sequence: Incident Lifecycle, steps 3 and 5; `_settled_incidents_locked`,
   src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:936-958); only melder opens and
   resolves them, and an agent's labels change no reason, verdict or flag; at most one
@@ -3479,7 +3483,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
 - A failed ownership transfer re-raises its own error and reports what its rollback could not undo (0.2.8332, C11 of
   GitHub #209; the owner's go of 2026-12-12). The rollback stays best-effort: `TransferOfOwnership.execute`'s failure
   path runs `_rollback()`, which pops and runs every registered undo step, newest first, whatever the steps before it
-  raised, then restores the preflight's cluster shares when there were any; each step that raises becomes one line of
+  raised - since 0.2.8355 the steps that give borrowers their shares back run after all others: the spell to its old
+  owner, then each link from the side that had made it, then each share with its own permission and reason
+  (`_describe_share`, `_give_share_back`) - then restores the preflight's cluster shares when there were any; each step that raises becomes one line of
   the list it returns, "<step>: <ErrorType>: <message>", the step named by `_describe_rollback_step` (a partial's
   function, or the callable's own qualified name). An undo helper does what it still can before it raises:
   `_rollback_inactive_members` moves each parked member back under its own SafeGuard of both Book locks, goes on past
@@ -4260,8 +4266,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
 
 - `Nexus.remove_rift` and `Nexus.cleanup` tear a Rift down only after the threads inside its agent doors have left
   (0.2.8301, GitHub #274, step 3). The doors are every public `Workstation` method, every viewer read (one place,
-  `FrameViewer._entered_view_action`, covers every viewer method and the helpers it builds, except the static room's
-  `StaticFrameViewer.clone` and `list_spell_source_ids_for_frame`: run, GitHub #417), every room command,
+  `FrameViewer._entered_view_action`, covers every viewer method and the helpers it builds; the static room's own
+  `clone` and `list_spell_source_ids_for_frame` too since 0.2.8355, GitHub #420), every room command,
   the room's hook registration methods and seven Rift methods (`get_frame_link_contract`, `create_frame_link`,
   `get_frame_viewer`, `get_nexus_frame`, `create_nexus_frame`, `list_accessible_nexus_frame_names`,
   `list_accessible_non_nexus_frame_names`). Each holds the calling thread's ticket on the Rift's `RiftGate` while it

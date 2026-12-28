@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/conduit_ward.py",
- "source_sha256": "acf57a0b22ea001b49d32a8e5ffd16c1a98a0406a2f88d59055cbf8788ba59cf",
+ "source_sha256": "4095f48d5ba6c8ae568be2529b0253a0cebfcb01693407aa70e9c8d915abb908",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.conduit_ward": {
@@ -43,7 +43,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c0052251469d44192d84c4b1aaadcf7e683e3a7385d49bcdce329619d7c9696a",
+   "span_sha256": "3fdd3abad15156be07b74928ed4a2eec1488f0f70cbc88239616e2a8fc894c80",
    "role": "Contract and lineage graph manager for a conduit.",
    "responsibilities": [
     "manages peer contracts: links two normal root conduits of one frame in dynamic mode, with one Contract held by both wards and a link bucket in each Book",
@@ -60,11 +60,11 @@
     "resolves a grant's or release's spell_id exactly (_check_spell_id_and_spell), so a parked spell_id is granted or released as itself, and names each granted version's own Spell in the outbound half of a contract listing; the contract dependency walk and its preflight (_link_spell_dependencies, _preflight_contract_dependency_collisions) and the transfer's spell_id handle (_transfer_spell_ownership) take an explicit index step - the spell that owns the spell_id, then the spell its index has active in the owner's Book (0.2.8253)",
     "releases a disposed version from every contract whose owner side holds its Detail - an index link's member Detail or a version grant, with the borrower's entry, active or parked, and its borrowed id - under its own lock, before the Book disposes it, and emits each changed contract's record afterwards (_emit_spell_disposed, 0.2.8261)",
     "takes its conduit out of its parent ward's _lesser_conduits in cleanup(), under its own lock and after its own children are cleaned, so a lesser torn down for good leaves the registry as a pool return does; cleanup_all_lesser_conduits walks a list() snapshot because each child removes itself during the walk (#354, 0.2.8319)",
-    "cleanup severs every link, permanently cleans the lesser conduits and calls cleanup() on the SafeLogger it shares with its conduit",
+    "cleanup severs every link, permanently cleans the lesser conduits and only lets go of the SafeLogger that it borrows from its conduit (0.2.8355, GitHub #493)",
     "with link_dependencies, preflights binding-key collisions over the dependency closure, contracts each dependency another conduit owns (linking to that owner first) and removes the root's sources when that fails",
     "index links (_add_index_to_contract) contract the current and later members of a SpellIndex; a member of an index link is neither re-granted at another permission nor released on its own",
     "a release that empties a contract severs the link (_remove_spell_from_contract, _remove_root_from_contracts); releasing a root spell from every contract also severs links whose contracts were already empty",
-    "transfers spell ownership through a TransferOfOwnership (dynamic mode only)"
+    "transfers spell ownership through a TransferOfOwnership (dynamic mode only), cleans it up before the call returns and hands the caller a copy of its plan (0.2.8355, GitHub #490)"
    ],
    "owns_state": [
     "_lock",
@@ -82,7 +82,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c0052251469d44192d84c4b1aaadcf7e683e3a7385d49bcdce329619d7c9696a"
+   "semantics_authored_against": "3fdd3abad15156be07b74928ed4a2eec1488f0f70cbc88239616e2a8fc894c80"
   }
  },
  "edges_out": [

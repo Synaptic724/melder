@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py",
- "source_sha256": "acbda9b197f08352ffb85c649826fe12d68f9f194d57bab8dea5a5e60baae711",
+ "source_sha256": "d0fcce28e8e7d027864d3c70cabda24c41136eb26f866c69197f6302197116c8",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager": {
@@ -41,14 +41,14 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "ed8d4d71bdda11af682d5519cd4d7765d70456b5ba556365b7ff7a5906ad1838",
+   "span_sha256": "fc7a56a5e19f2d614ebe8bc2b3f1d57e0f085b7236b91bd464d9313c6981bac3",
    "role": "Frame-local incident registry.",
    "responsibilities": [
     "creates and owns incident records",
     "tracks incidents by id for one frame",
     "filters and returns incident snapshots for tooling",
     "keeps at most one unresolved spell_broken, impacted_by_dependency or validation_required incident per (Book, lineage): opens, refreshes or converts in place the spell_broken root and opens or refreshes its dependents, each on its own Book and linked both ways, in one locked section (open_broken_spell_incident); opens or refreshes validation_required, the latest change winning (open_validation_required_incident); records the transfer's per-event kinds outside the key (create_incident) (0.2.8335)",
-    "resolves incidents only on the RiskManager's announcement (on_lineage_settled, its lineage-settled listener): validated resolves a Book's incidents of the lineage except dependents, removed resolves that Book's of every kind or, with no Book, every Book's, and a root's dependents resolve with it as root_resolved; keeps the latest 256 resolved incidents per frame and never drops an unresolved one (RESOLVED_RETENTION) (0.2.8335)",
+    "resolves incidents only on the RiskManager's announcement (on_lineage_settled, its lineage-settled listener): validated resolves a Book's incidents of the lineage except dependents and those that owe a repair (create_incident(repair_owed=True)), removed resolves that Book's of every kind or, with no Book, every Book's, and a root's dependents resolve with it as root_resolved; keeps the latest 256 resolved incidents per frame and never drops an unresolved one (RESOLVED_RETENTION) (0.2.8335)",
     "returns a Book's incidents as detached records, open first (list_records), and names a failure's root cause from the spell's Phase-4 errors, then the conduit's recorded ERROR diagnostics, then a fallback code (root_cause_of); its lock is a leaf: it calls nothing outside itself and its Incidents (0.2.8335)"
    ],
    "owns_state": [
@@ -62,7 +62,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "ed8d4d71bdda11af682d5519cd4d7765d70456b5ba556365b7ff7a5906ad1838"
+   "semantics_authored_against": "fc7a56a5e19f2d614ebe8bc2b3f1d57e0f085b7236b91bd464d9313c6981bac3"
   }
  },
  "edges_out": [

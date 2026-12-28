@@ -475,9 +475,8 @@ Lifecycle/Cleanup:
   - Order: spells and indexes before its own fields; child cleanups and `del`s are interleaved; the logger last.
   - A second call returns; a first call that failed is not resumed. Afterward the Book's calls refuse.
   - Not kept today: it never ends its root, so a direct `cleanup()` leaves a live root whose next meld raises
-    AttributeError (run). It also ends a logger the caller passed in, and
-    its caching system ends the Book's logger, which it only borrows. `bind_inactive` takes a number or a text, which
-    `bind` refuses, and in an automatic world runs the hooks before it refuses (#472). A failure of the `Bind`, a window record or
+    AttributeError (run). It also ends a logger the caller passed in. A
+    failure of the `Bind`, a window record or
     its identity stops the rest; one of a spell, index, scheduler or configuration is logged and swallowed.
 - `SpellbookConfiguration` is validated/frozen before conjure.
 - Cleanup is idempotent, unregisters local lineages from SpellSystemStates, cleans its spells - the parked
@@ -942,6 +941,8 @@ EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.conjure` and
 
 Release-bound creation cache (2026-09-24):
 - The Book owns one CachingSystem for its selected frame/conduit cache path when caching is enabled.
+  The cache utility only lets go of a `SafeLogger` that is handed to it, the Book's among them, and ends one that it
+  made itself (0.2.8355, fa66e1f7e, GitHub #493).
   Since 0.2.8354 (GitHub #488, #509) the folder lies in `StorageFolders.open_cache_folder()`, under the name that the
   frame's `system_cache_root_path` gives (`__melder_cache__` by default, one folder for all worlds). A file is called
   `<world>__<root>.meldercache`, other characters written as `%` and their number, and a loaded bundle must name its
@@ -2017,7 +2018,7 @@ Lifecycle/Cleanup:
   - Order: in the spell-cleanup route the index ends before its last version. A second call returns. Not every
     method refuses afterward; some raise AttributeError.
   - Not kept today: what the id work remembers lives until the Book ends (#409); a bind refused before its `Spell`
-    exists leaves an index and a profile behind (#441); nothing calls `Scan.cleanup()`; failures in a spell's child
+    exists leaves an index and a profile behind (#441); failures in a spell's child
     cleanups are swallowed.
 - SpellIndex and Spell are Cleanable and delete their fields on cleanup; a SpellIndex keeps its id and its binding
   (0.2.8273), immutable values a racing reader must never find deleted.
@@ -5476,8 +5477,8 @@ Lifecycle/Cleanup:
     spell space another thread holds open outlives the conduit (#474); a pooled child can get itself as its own
     child (#480).
 - Root cleanup (and a lesser's permanent cleanup) fires hooks, tears down Meld, ConduitWard, SpellSpaces
-  and Creations, and raises the collected disposal failures last (0.2.8203); the ward ends the logger before the
-  store is ended. A root first
+  and Creations, and raises the collected disposal failures last (0.2.8203); the ward lets go of the
+  logger that it borrows (0.2.8355; until then it ended it). A root first
   closes every creation gate it owns and gives the melds inside up to one second (0.2.8331). A lesser's
   soft cleanup is its pool return: descendants, SpellSpaces, own store, retirement or detach, hooks, pool,
   then its disposal failures. `with conduit:` runs that cleanup at block exit.
@@ -5773,13 +5774,13 @@ Lifecycle/Cleanup:
 - Cleanup is required (D57, D64). What the code does, compared on GitHub #485 (source 0.2.8346):
   - Owns and ends: its contracts (each sits in both wards; the one that severs ends it), its child conduits and its
     `_devops_identity`.
-  - Only borrows: its conduit, the cloud, the parent, the root and the conduit's logger.
+  - Only borrows: its conduit, the cloud, the parent, the root and the conduit's logger, which it lets go of and
+    doesn't end since 0.2.8355 (fa66e1f7e, GitHub #493).
   - Who calls it: only the Conduit, from its lesser and its normal teardown.
   - Order: sever the links, end the children, leave the parent's registry, empty the maps, end the identity, delete
     the fields, logger last. A second call returns.
   - Not kept today: the links end before the conduit's store does (#403; swapping the two steps inside the ward
-    changes nothing, ending the store first does); it ends the logger it only borrows, so later teardown errors of
-    the conduit are lost; a sever that fails leaves the peer a contract that is not ended.
+    changes nothing, ending the store first does); a sever that fails leaves the peer a contract that is not ended.
 - Cleanup is ORDERED AND BEST-EFFORT, and the order is the point. Under the
   ward lock, with the standard double-checked `_cleaned` guard: sever peer
   contract links FIRST (which updates the Spellbook's maps, so the peer stops
@@ -6414,8 +6415,10 @@ Outputs:
 Owned State:
 - Pool: `_idle` (assigned once, drained, never swapped, so a plan may bind its `pop`), `_count`, `_condition` over
   the base `_lock`, `_children_by_object` (`id(obj)` -> children), `_orphaned_children`, descriptive tombstones
-  (spell id and name, binding, frame, owner conduit id, mode, limit, timeout, reset and disposal names,
-  `managed_class`), a borrowed Spell behind `spell`.
+  (spell id and name, binding, frame, owner conduit id, mode, limit, timeout, reset and disposal names),
+  a borrowed Spell behind `spell` and the managed class. Cleanup lets go of the Spell and the class, so
+  `managed_class` raises afterwards, and keeps the disposal names as the pool's own copy, for an object that is
+  being built meanwhile (0.2.8355, fa66e1f7e, GitHub #491).
 - Registry: `_pools_by_class` and `_registrations`, republished whole (copy-on-write) under a leaf `_lock`; the
   class-level `_instance`, `_singleton_lock` and `_initialized`.
 - Lease: the object and its pool (borrowed) and `_released`.
@@ -8095,8 +8098,9 @@ Responsibilities:
   Lifecycle): opens, refreshes or converts in place the one unresolved `spell_broken`, `impacted_by_dependency` or
   `validation_required` incident per (Book, lineage) (`open_broken_spell_incident` with the root's dependents, each on
   its own Book and linked both ways; `open_validation_required_incident`, the latest change winning), records the
-  ownership transfer's per-event kinds (`create_incident`), resolves on the RiskManager's announcement
-  (`on_lineage_settled`, a dependent with its root), keeps the latest 256 resolved per frame, returns a Book's
+  ownership transfer's per-event kinds (`create_incident`, with `repair_owed` for an incomplete undo, 0.2.8355),
+  resolves on the RiskManager's announcement (`on_lineage_settled`, a dependent with its root; a passed check passes
+  over one that owes a repair), keeps the latest 256 resolved per frame, returns a Book's
   records, open first (`list_records`), and names a failure's root cause (`root_cause_of`). It decides nothing:
   it writes no verdict, reason or flag, and meld never reads it. EVIDENCE:
   src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:416-1050.
@@ -8248,8 +8252,9 @@ Invariants/Guarantees:
   aborts or fails its commit, and a late bind whose compile fails, keep their spells (0.2.8328, #362).
 - A Book's flag is written only by the RiskManager, under its lock, computed from the open reasons at every change,
   and it is up while any reason of the Book is open (0.2.8335).
-- Every incident opens with an open reason in its Book (the post-open check), except that an
-  `impacted_by_dependency` incident whose own reasons close before its root resolves stays open with its Book's flag
+- Every incident opens with an open reason in its Book (the post-open check), with two exceptions since 0.2.8355:
+  an `ownership_transfer_failed` incident of an incomplete undo (`Incident.repair_owed`) stays open until the spell
+  leaves its Book, also with the flag down (GitHub #475). And an `impacted_by_dependency` incident whose own reasons close before its root resolves stays open with its Book's flag
   down - "validated" passes dependents over and a dependent resolves with its root (`_settled_incidents_locked`);
   only melder opens and resolves incidents; at most one unresolved keyed incident per (Book, lineage);
   `dependents_of`, `owner_spellbook_id` and `lineage_has_open_reason` change nothing (0.2.8335).
@@ -10634,7 +10639,8 @@ Contract/Interface:
   source does not hold raises RuntimeError ("... This is a Melder bug ...") inside the transfer, which rolls back.
 - A failed transfer reports what its rollback could not undo (2026-12-13, 0.2.8332; C11 of GitHub #209, the owner's
   go of 2026-12-12; patch transfer_rollback_reports_2026_12_12). `execute`'s failure path: `_rollback()` pops and
-  runs every registered undo step, newest first, whatever the earlier ones raised, then `_restore_cluster_shares`
+  runs every registered undo step, newest first, whatever the earlier ones raised - those that give a borrower its share
+  back after all others (`_register_share_restore`, 0.2.8355, GitHub #475) - then `_restore_cluster_shares`
   when the preflight snapshot holds shares, and returns one "<step>: <ErrorType>: <message>" line per step that
   raised (`_describe_rollback_step` names a partial by its function); `_lift_disable(gated=True)`;
   `_versions_left_in_target` - the index's members whose spell_id the target Book owns, each {"spell_id", "state":
@@ -10652,7 +10658,12 @@ Contract/Interface:
   even after a failed take-out from the target store, then raises naming the spell_id; `_restore_cluster_shares`
   raises naming the clusters whose share it could not restore; `_restore_contract_entry` and
   `_restore_contract_entry_with_fallback` raise what the ward raised (an AttributeError from a primary ward without
-  the restore method still reaches the fallback ward, and with none a RuntimeError names the entry);
+  the restore method still reaches the fallback ward, and with none a RuntimeError names the entry). Since 0.2.8355
+  the unshare reads each share before it takes it (`_describe_share`: permission, reason, sources, which side made the
+  link) and `_give_share_back` makes the link again from that side and gives the share back as it was, the target's
+  own borrowed share too; a borrower whose root is just ending is passed over. With `force_unshare=False` the undo
+  goes the older way (`_repoint_borrowers`, `_restore_contract_entry`). `_rollback_spellbook_move` registers the
+  lineage under the source Book again, so the states name the old owner;
   `_rollback_spellbook_move`'s owner-id write raises like the rest of it. The disable step's undo is
   `partial(_restore_disabled_validity, state, prev_validity, prev_reason)` (the owner's go of 2026-12-13): a state
   the flip unregistered - `SpellSystemStates.unregister_index` cleans it - is left alone and a live one gets its
@@ -10669,7 +10680,8 @@ Contract/Interface:
   `execute` runs inside, None outside one - as change id (`_incident_pin`), and the error's type name and text as
   root cause; then the post-open check (`_settle_if_no_open_reason`) settles them when the lineage has no open reason
   left in that Book. Each is per-event (`IncidentManager.create_incident`, outside the one-per-lineage key) and
-  resolves when its Book announces the lineage settled or gone. A failure to read the pin, to record the reminder or
+  resolves when its Book announces the lineage settled or gone - except `ownership_transfer_failed` after an
+  incomplete undo, recorded with `repair_owed`, which only "gone" closes (0.2.8355, GitHub #475). A failure to read the pin, to record the reminder or
   to run the check is one more note on the original error; until 0.2.8335 the reminder's failure was swallowed.
   EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2491-2741.
 Data Structures:
@@ -10686,13 +10698,12 @@ Cleanup:
 - Cleanup is required (D57, D64). What the code does, compared on GitHub #485 (source 0.2.8346):
   - Holds what it built: a preflight summary, the steps to take the transfer back, and a lock. Only borrows both
     conduits, the spell, both Books, the managers and the source's logger.
-  - Who calls it: only the Conduit, for the helper that sizes the transaction. The helper of the real transfer and
-    of its sub-transfers is never cleaned.
-  - The undo steps end with `execute()`, after success and after failure. The plan a call returns is the helper's
-    own summary dict.
-  - Not kept today: a failed transfer keeps its pending-change record in the change control manager; its undo
-    gives no borrower the spell back, and leaves the target's Book as the owner in the spell states, so its incident
-    goes there and closes at once (#475).
+  - Who calls it: the call that makes a helper cleans it up before it returns, also when it fails (0.2.8355,
+    fa66e1f7e, GitHub #490): the ward for the real transfer, `_transfer_owned_dependencies` for each dependency's, the
+    Conduit for the one that sizes the transaction.
+  - The undo steps end with `execute()`, after success and after failure. A call returns a copy of the helper's
+    preflight summary, because the helper empties its own.
+  - Not kept today: a failed transfer keeps its pending-change record in the change control manager.
 Key Files (C1):
 - `src/melder/aether/conduit/conduit.py`
 - `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
@@ -11835,9 +11846,9 @@ Concurrency/Threading:
   through its scope factory, `ViewMultiFrame` through the viewer, `ViewConduit` and `ViewSpell` through their frame
   view - takes the calling thread's ticket on the Rift's gate before the room's hook scope and releases it last;
   nested reads pass by re-entry. A removal therefore waits for in-flight reads and refuses new ones, and an ACL
-  refresh with the gate on waits for them before it swaps a projection. Except the static room's own `clone` and
-  `list_spell_source_ids_for_frame`: `StaticFrameViewer` isn't decorated, so they take no ticket and run no hooks,
-  and nothing waits for them (run, GitHub #417; to be changed by #420).
+  refresh with the gate on waits for them before it swaps a projection. `StaticFrameViewer` is decorated
+  too, so its own `clone` and `list_spell_source_ids_for_frame` take the ticket and run the hooks (0.2.8355,
+  fa66e1f7e, GitHub #420).
 - A read that overlaps a frame link or an ACL refresh of its frame can raise the cleaned RuntimeError of the
   projection object it read - the Rift cleans the set it replaces - and changes nothing; a retry reads the new
   projection (0.2.8292, the class Threading; GitHub #274, V1; the owner, 2026-11-08). Narrowed in 0.2.8301 to a
@@ -12426,7 +12437,9 @@ are new; steps 3-7 were 1-5.)
      in a `finally`, `Spellbook._end_bind_window(window)` (its own marks cleared, its reason closed with
      `close_window_reason`, each failure logged at ERROR, the record cleaned). An untyped `end_transaction()` whose
      innermost session is the Book's bind session takes this path too (0.2.8335).
-2. `Spellbook.bind_inactive(...)` runs the same stages for a parked version; right after the collision check,
+2. `Spellbook.bind_inactive(...)` first refuses what `bind` refuses (`_refuse_unbindable_target`: None, bools,
+   numbers, texts, bytes) and a world that isn't dynamic, before a transaction opens or a hook runs (0.2.8355,
+   GitHub #472). It then runs the same stages for a parked version; right after the collision check,
    before the hooks and the registration, it checks the target index's liveness, its ownership (RuntimeError)
    and `SpellIndex.check_admits` (ValueError; 0.2.8273), then registers the version parked, stamps it when the
    Book is conjured and folds it onto the target (`_apply_add_to_index`).
@@ -12438,7 +12451,8 @@ are new; steps 3-7 were 1-5.)
 2. `Spellbook.scan(module)`: `check_cleaned()`, the bind-family posture gate
    (`_bind_family_disabled_for_current_posture`), then `Scan(self).scan_module(module)` - directly when a
    bind-capable window is already active (always before conjure), otherwise inside its own `"bind"`
-   transaction.
+   transaction. The `Scan` is cleaned up when the scan ends, also when it fails, here and in `Conduit.scan`
+   (0.2.8355, GitHub #489).
 3. `Scan.scan_module(module)` walks `vars(module)` in definition order. For each value:
    - `Scan._own_scan_bind_metadata(obj)` reads the object's own `__dict__` only; None skips the value and
      anything but a `ScanBindMetadata` raises TypeError.
