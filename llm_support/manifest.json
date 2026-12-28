@@ -6324,13 +6324,13 @@
     },
     "tests": {
       "bundle": {
-        "bytes": 16019217,
-        "lines": 425603,
+        "bytes": 16020052,
+        "lines": 425624,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "a53741cd110a4155152a31278bf94c1c1506f7f4bc7d989c072d276786445613"
+        "sha256": "f655afe6e5b27cd934ef28e189da84dbc0630b46fc57a4df63f93db73aaa647b"
       },
-      "content_bytes": 15229561,
-      "content_lines": 415253,
+      "content_bytes": 15230396,
+      "content_lines": 415274,
       "file_count": 1293,
       "files": {
         "tests/_annotation_audit_support.py": {
@@ -10720,9 +10720,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership.py": {
-          "content_bytes": 178240,
-          "content_lines": 5323,
-          "content_sha256": "a93b78ea64a969bb874521cdc1f849c0520554c9933a095dd667ae3d479e885e",
+          "content_bytes": 179075,
+          "content_lines": 5344,
+          "content_sha256": "4c74108abcb848d30e1dfa2c631d35054650aa586ba9979519cc107bc4cbfcff",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_contracts.py": {
@@ -14096,9 +14096,9 @@
         "bytes": 255040,
         "lines": 1315,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "70e0b9f534e3635675c8bc6fe91ddba9685e94a096db55e8938f8006946af399"
+        "sha256": "dba84e9f35ca9e619058fd992a2c91271f53a33957e2d45493c310de32095711"
       },
-      "source_fingerprint": "23bef01d9120210f478c5d47441207b6b3ad54226146f1696f44b219f0ca888d"
+      "source_fingerprint": "3156e8e6b946dfe0f8fb1e17bcac375b708e27a98e939b3a5d7192a74b0c2e5f"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

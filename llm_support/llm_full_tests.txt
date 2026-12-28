@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 23bef01d9120210f478c5d47441207b6b3ad54226146f1696f44b219f0ca888d
+SOURCE FINGERPRINT: 3156e8e6b946dfe0f8fb1e17bcac375b708e27a98e939b3a5d7192a74b0c2e5f
 FILE COUNT: 1293
 
 ================================================================================
@@ -221077,7 +221077,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_permission_policy_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership.py
-CONTENT SHA256: a93b78ea64a969bb874521cdc1f849c0520554c9933a095dd667ae3d479e885e
+CONTENT SHA256: 4c74108abcb848d30e1dfa2c631d35054650aa586ba9979519cc107bc4cbfcff
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -223869,6 +223869,27 @@ def test_unshare_everywhere_registers_rollback_and_restores() -> None:
     assert len(env.contract_ward_a.remove_calls) == 1
     transfer._rollback()
     assert len(env.contract_ward_a.add_calls) == 1
+
+
+def test_unshare_everywhere_passes_over_a_borrower_whose_root_is_ending() -> None:
+    """
+    Verify the unshare beside a borrower's teardown (GitHub #475).
+
+    Contract:
+    - A borrower whose ward has let go of its conduit gets no undo step: there is nobody left to give the share back to.
+    - The transfer goes on.
+    """
+    env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
+    env.contract._peer_b = SimpleNamespace(_conduit=None)
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    transfer._unshare_everywhere([{"type": "contract"}], env.spell)
+    assert transfer._rollback() == []
+    assert env.contract_ward_a.add_calls == []
+    assert env.contract_ward_b.add_calls == []
 
 
 def test_unshare_everywhere_falls_back_to_owner_remove_when_borrower_remove_is_missing() -> None:

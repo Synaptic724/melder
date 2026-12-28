@@ -2789,6 +2789,27 @@ def test_unshare_everywhere_registers_rollback_and_restores() -> None:
     assert len(env.contract_ward_a.add_calls) == 1
 
 
+def test_unshare_everywhere_passes_over_a_borrower_whose_root_is_ending() -> None:
+    """
+    Verify the unshare beside a borrower's teardown (GitHub #475).
+
+    Contract:
+    - A borrower whose ward has let go of its conduit gets no undo step: there is nobody left to give the share back to.
+    - The transfer goes on.
+    """
+    env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
+    env.contract._peer_b = SimpleNamespace(_conduit=None)
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    transfer._unshare_everywhere([{"type": "contract"}], env.spell)
+    assert transfer._rollback() == []
+    assert env.contract_ward_a.add_calls == []
+    assert env.contract_ward_b.add_calls == []
+
+
 def test_unshare_everywhere_falls_back_to_owner_remove_when_borrower_remove_is_missing() -> None:
     """
     Verify unshare falls back to owner-side removal on borrower API mismatch.
