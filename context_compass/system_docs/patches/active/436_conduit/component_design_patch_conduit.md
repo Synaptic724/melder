@@ -63,7 +63,9 @@
   holds, and to end what it owns. **Used:** the scope above it, or the program that opened it, calls it when the
   scope ends, by `cleanup()` or by leaving its `with` block. A root is ended by the program. A second cleanup does
   nothing. It holds its children, its spell spaces, its store, its ward and its gate. The order stands under
-  "Promises": its children, its spell spaces, its own objects, and its fields last. What it borrows from its root or
+  "Promises": its children, its spell spaces, its own objects, and its fields last. Its ward ends only after its
+  store, so that what a borrower built is disposed while its links are still there (*proposed*). *Not kept today:*
+  the ward ends first, which is the cause of #403 (run by melder_design_eng, #485). What it borrows from its root or
   its world, it only lets go of.
 
   | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
@@ -77,10 +79,11 @@
   | Its gate | The conduit | One for all | First, when the conduit ends |
   | Its store, its door for melding and its ward | The conduit | See Creations, Meld and ConduitWard | In the conduit's teardown |
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences, without a ticket yet: canvas 1 to 4, 6, 7, 9 and 20. A hook of a conduit, a
-  link or a contract that fails is only written to the log (canvas 8). The rule that "After an error", in section 5
-  of `hld.md`, proposes would cover it. melder_design_eng found two more on 2026-12-25 (#436): a spell space that
-  another thread holds open (#474), and a cleanup through a child that records no initiator.
+- **State:** Built. Known differences: #403 (under "Cleanup"). Without a ticket yet: canvas 1 to 4, 6, 7, 9 and 20.
+  A hook of a conduit, a link or a contract that fails is only written to the log (canvas 8). The rule that "After
+  an error", in section 5 of `hld.md`, proposes would cover it. melder_design_eng found two more on 2026-12-25
+  (#436): a spell space that another thread holds open (#474), and a cleanup through a child that records no
+  initiator.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).

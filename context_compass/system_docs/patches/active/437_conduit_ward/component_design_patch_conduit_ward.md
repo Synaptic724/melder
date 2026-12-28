@@ -68,7 +68,8 @@
   holds, and to end what it owns. **Used:** its conduit calls it, as the conduit itself ends. A second cleanup does
   nothing. It holds the links, the contracts and the list of children of its conduit. At the end, the children end
   first, and the links are let go of only after the borrower's objects have been disposed (*proposed*). *Not kept
-  today:* it lets go of its links first, and that is the cause of #403.
+  today:* the conduit ends the ward before its store, and that is the cause of #403 (run by melder_design_eng,
+  #485).
 
   | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
   | --- | --- | --- | --- |
@@ -79,8 +80,9 @@
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #403, #404, #405, #414 (canvas 5), #415, #422 and #426. melder_design_eng
   found more on 2026-12-25 (#437): a lookup of borrowed spells that doesn't take the ward's lock, and a pull with
-  dependencies that follows only what a class takes by its type. That the ward ends its links first and its children
-  afterward is the cause of #403. Without a ticket yet: canvas 1, 2, 4, 8, 10 and 11.
+  dependencies that follows only what a class takes by its type. The cause of #403 is the order in the conduit's
+  teardown, which ends the ward before the store (run by melder_design_eng, #485), and not the order inside the
+  ward. Without a ticket yet: canvas 1, 2, 4, 8, 10 and 11.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
