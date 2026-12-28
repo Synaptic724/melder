@@ -356,6 +356,7 @@ class FakeIncidentManager:
         conduit_ids: Any = (),
         change_id: Optional[str] = None,
         found_by: Optional[str] = None,
+        repair_owed: bool = False,
     ) -> None:
         """
         Record an incident payload.
@@ -373,6 +374,7 @@ class FakeIncidentManager:
             conduit_ids: The conduits the incident names.
             change_id: The change that surfaced it.
             found_by: The check that found it.
+            repair_owed: Whether a passed check must not close it.
         """
         self.incidents.append(
             {
@@ -940,6 +942,7 @@ class FakeConduitWard:
         """
         self._policy = policy
         self._contracts: Dict[str, Any] = {}
+        self._initiated_index: Dict[str, str] = {}
         self.link_calls: List[Any] = []
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
@@ -1004,6 +1007,17 @@ class FakeConduitWard:
             conduit_id: Peer conduit id.
         """
         self.remove_calls.append({"spell_id": spell_id, "conduit": conduit, "conduit_id": conduit_id})
+
+    def _find_contract_by_id(self, conduit_id: str) -> Optional[Any]:
+        """
+        Answer that no contract with the peer is left, as after a contract's last share went.
+
+        Args:
+            conduit_id: Peer conduit id.
+        Returns:
+            None; a test that needs a contract replaces the method.
+        """
+        return None
 
     def _get_contracted_conduits(self) -> List[Any]:
         """
@@ -1116,6 +1130,19 @@ class FakeConduit:
         return None
 
 
+def build_detail(spell_id: str, permissions: Permissions = Permissions.create) -> SimpleNamespace:
+    """
+    Build the detail of one share: what the transfer reads before it takes the share away.
+
+    Args:
+        spell_id: The shared spell_id, which is also the root it was pulled for.
+        permissions: The permission it was shared with.
+    Returns:
+        SimpleNamespace: The detail stand-in.
+    """
+    return SimpleNamespace(permissions=permissions, reason=DetailReason.manual, sources={spell_id})
+
+
 class FakeContract:
     """
     Contract stub providing detail maps and peer resolution.
@@ -1149,8 +1176,8 @@ class FakeContract:
         self._id = contract_id
         self._ward_a = ward_a
         self._ward_b = ward_b
-        self._details_a = {spell_id: "detail"} if details_in_a else {}
-        self._details_b = {spell_id: "detail"} if details_in_b else {}
+        self._details_a = {spell_id: build_detail(spell_id)} if details_in_a else {}
+        self._details_b = {spell_id: build_detail(spell_id)} if details_in_b else {}
         self._peer_a = SimpleNamespace(_conduit=conduit_a)
         self._peer_b = SimpleNamespace(_conduit=conduit_b)
 
@@ -1169,6 +1196,17 @@ class FakeContract:
         if ward is self._ward_b:
             return spell_id in self._details_b
         return False
+
+    def _get_detail_map(self, ward: FakeConduitWard) -> Dict[str, SimpleNamespace]:
+        """
+        Return the details kept under one ward.
+
+        Args:
+            ward: Ward to read.
+        Returns:
+            The ward's own map, spell id to detail.
+        """
+        return self._details_a if ward is self._ward_a else self._details_b
 
     def _get_peer(self, ward: FakeConduitWard) -> SimpleNamespace:
         """

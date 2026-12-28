@@ -265,7 +265,9 @@ class ConduitWard(Cleanable):
             the id walk (`_get_lesser_conduit`, behind `Aether.get_conduit_by_id`). Through 0.2.8318
             only the parent pointer was deleted and the live parent kept the cleaned lesser
             (0.2.8319, GitHub #354). A root ward has no parent and skips this step.
-          - Null internal state and mark cleaned. Logger metadata is nulled last.
+          - Null internal state and mark cleaned. The logger's reference goes last, and only the reference: the ward
+            borrows the Conduit's logger, and the Conduit still logs with it until its own teardown is through. Until
+            0.2.8355 the ward ended it, and what failed later in that teardown was logged nowhere (GitHub #493).
           - Raises the collected disposal failures last, after this ward is fully cleaned.
 
         Threading:
@@ -325,9 +327,7 @@ class ConduitWard(Cleanable):
             del self._conduit_cloud
             del self._dynamic
             
-            # Null logger metadata last (still inside the ward lock)
-            if  hasattr(self._logger, "cleanup"):
-                self._logger.cleanup()
+            # The logger is the Conduit's: let go of it last (still inside the ward lock), and don't end it.
             del self._logger
             if child_failures:
                 raise ExceptionGroup(
@@ -3919,6 +3919,10 @@ class ConduitWard(Cleanable):
             invalidate_after_transfer: If True, mark the moved SpellIndex dirty after transfer.
             mark_dependencies_dirty: If True, mark the dependencies' indexes dirty (even if not moved).
 
+        Contract:
+            - The transfer's helper is cleaned up before this returns, also when the transfer failed (0.2.8355,
+              GitHub #490). It empties its own summary with that, so the caller gets a copy.
+
         Returns:
             dict: Preflight summary of the transfer plan.
         """
@@ -3961,8 +3965,11 @@ class ConduitWard(Cleanable):
             invalidate_after_transfer=invalidate_after_transfer,
             mark_dependencies_dirty=mark_dependencies_dirty,
         )
-        summary = transfer.preflight()
-        transfer.execute()
+        try:
+            summary = dict(transfer.preflight())
+            transfer.execute()
+        finally:
+            transfer.cleanup()
         return summary
     #endregion Ownership Transfer
 

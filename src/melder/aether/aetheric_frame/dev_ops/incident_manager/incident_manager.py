@@ -58,6 +58,10 @@ class IncidentManager(Cleanable):
     - Only melder opens and resolves incidents; labels are an agent's only
       acts. The manager writes no verdict, reason or flag, and meld never
       reads it.
+    - A check that passes closes a Book's incidents of the lineage, with two
+      exceptions: a dependent closes with its root, and an incident that owes a
+      repair (`Incident.repair_owed`, 0.2.8355, GitHub #475) closes only when the
+      lineage leaves the Book. Both can be open with their Book's flag down.
     - Retention: the latest `RESOLVED_RETENTION` resolved incidents are kept
       per frame, older resolved ones dropped and cleaned; an unresolved
       incident is never dropped.
@@ -271,6 +275,7 @@ class IncidentManager(Cleanable):
         conduit_ids: Sequence[str] = (),
         change_id: Optional[str] = None,
         found_by: Optional[str] = None,
+        repair_owed: bool = False,
     ) -> Incident:
         """
         Create and register one new per-event `Incident`.
@@ -287,6 +292,7 @@ class IncidentManager(Cleanable):
               any keyed incident of the same (Book, lineage).
             - It is unresolved until its Book announces the lineage settled or
               gone (`on_lineage_settled`), like every kind but the dependents.
+              With `repair_owed` only "gone" closes it.
             - Argument errors - and a detail that is not a plain value - raise
               before the lock is taken: nothing is recorded and no id is spent.
             - The caller runs the post-open check itself (lifecycle P, step 3).
@@ -311,6 +317,8 @@ class IncidentManager(Cleanable):
             change_id: The change that surfaced the incident (the transfer's
                 TRANSFER_OWNERSHIP request id), if any.
             found_by: The check that found the incident, if any.
+            repair_owed: Whether something is missing that no check can bring
+                back (an ownership transfer whose undo was incomplete).
 
         Returns:
             Incident: Newly created, registry-owned incident object.
@@ -351,6 +359,7 @@ class IncidentManager(Cleanable):
                 found_by=found_by,
                 root_cause_code=root_cause_code,
                 root_cause_details=root_cause_details,
+                repair_owed=repair_owed,
             )
             self._register_locked(incident, keyed=False)
             return incident
@@ -614,7 +623,8 @@ class IncidentManager(Cleanable):
         Contract (lifecycle S):
             - `RiskManager.LINEAGE_SETTLED_VALIDATED` with a Book: that Book's
               unresolved incidents of the lineage resolve "validated", except
-              dependents (a dependent resolves with its root).
+              dependents (a dependent resolves with its root) and those that owe
+              a repair, which a passed check doesn't bring.
             - `RiskManager.LINEAGE_SETTLED_REMOVED` with a Book (the lineage
               left that Book's buckets: a disposal, a transfer out): that
               Book's unresolved incidents of the lineage resolve "removed", of
@@ -953,7 +963,11 @@ class IncidentManager(Cleanable):
             if outcome == RiskManager.LINEAGE_SETTLED_REMOVED:
                 if spellbook_id is None or incident.spellbook_id == spellbook_id:
                     chosen.append(incident)
-            elif incident.spellbook_id == spellbook_id and incident.kind != self.KIND_IMPACTED_BY_DEPENDENCY:
+            elif (
+                    incident.spellbook_id == spellbook_id
+                    and incident.kind != self.KIND_IMPACTED_BY_DEPENDENCY
+                    and not incident.repair_owed
+            ):
                 chosen.append(incident)
         return chosen
 

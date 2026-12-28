@@ -7665,6 +7665,9 @@ class Spellbook(Cleanable):
         Contract:
             - Requires an active binding transaction and a dynamic Spellbook
               posture.
+            - Refuses a target that `bind` refuses, and a world that isn't
+              dynamic, before a transaction opens or a hook runs (0.2.8355,
+              GitHub #472; until then the pre and activation hooks ran first).
             - `spell_index` must be an index this Spellbook owns (its selected
               member id is in `_spell_ids`) and must admit the version
               (`SpellIndex.check_admits`): every version of an index is bound
@@ -7751,17 +7754,26 @@ class Spellbook(Cleanable):
                 owned here ("... is not owned by this spellbook ...", raised before
                 anything is registered), or `spell_index` has been cleaned.
             TypeError:
-                If resolvable is not a bool or the target violates Bind admission rules,
-                including a managed option of the wrong type or a managed non-class.
+                If the target is a bool, a number, a text or bytes, resolvable is not a
+                bool or the target violates Bind admission rules, including a managed
+                option of the wrong type or a managed non-class.
             ValueError:
-                If a managed option is malformed or set on another existence, or
-                the version is bound another way than `spell_index`'s versions
+                If the target is None, a managed option is malformed or set on another
+                existence, or the version is bound another way than `spell_index`'s versions
                 (`SpellIndex.check_admits`: the message names both bindings and
                 the remedy; nothing is registered).
             HookExecutionError:
                 A Book bind callback failed. Activation failure cleans its
                 unpublished allocation; post failure does not undo registration.
         """
+        self.check_cleaned()
+        self._refuse_unbindable_target(spell, "bind_inactive")
+        if not self._is_dynamic_posture():
+            raise RuntimeError(
+                "bind_inactive requires a dynamic Spellbook posture. Build the "
+                "frame configuration with system_state=dynamic before staging an "
+                "inactive spell for later notch activation."
+            )
         # The staging transaction lives directly in this method. Conduit
         # .bind_inactive delegates here without holding a window of its own,
         # so `bind_inactive` opens the bind window and runs the inactive
@@ -7853,12 +7865,6 @@ class Spellbook(Cleanable):
                 # _inactive_spells and keeps existence in _spell_ids. No id-pools,
                 # no _lookup_spells, no _spells[index], no binding-signature claim
                 # -- the spell is inert/unmeldable until notch_spell promotes it.
-                if not self._is_dynamic_posture():
-                    raise RuntimeError(
-                        "bind_inactive requires a dynamic Spellbook posture. Build the "
-                        "frame configuration with system_state=dynamic before staging an "
-                        "inactive spell for later notch activation."
-                    )
                 inactive_index = new_spell.spell_index
                 inactive_index.add_member(new_spell.spell_id)
                 self._inactive_spells[new_spell.spell_id] = new_spell
@@ -8167,17 +8173,7 @@ class Spellbook(Cleanable):
                 for any failed registration.
         """
         self.check_cleaned()
-        if spell is None:
-            raise ValueError(
-                "[SPELLBOOK] bind requires a spell target, but got None. "
-                "Bind a class, function, lambda, or an existing object instance."
-            )
-        if isinstance(spell, (bool, int, float, complex, str, bytes, bytearray)):
-            raise TypeError(
-                "[SPELLBOOK] bind received a primitive "
-                f"{type(spell).__name__!r}, which is not a valid spell target. "
-                "Bind a class, function, lambda, or an existing object instance."
-            )
+        self._refuse_unbindable_target(spell, "bind")
         if self._bind_family_disabled_for_current_posture():
             self._logger.error(
                 "bind denied by current frame posture",
@@ -8691,20 +8687,63 @@ class Spellbook(Cleanable):
             raise RuntimeError(
                 "[SPELLBOOK] Scan is disabled after conjure for the current frame posture."
             )
+        # The helper ends with the scan, also when the scan fails (0.2.8355, GitHub #489).
         scanner = Scan(self)
-        if self._binding_transaction_is_active():
-            return scanner.scan_module(module)
-        with self.transaction(
-                "bind",
-                metadata=self._build_bind_transaction_metadata(
-                    origin_surface="spellbook.scan",
-                    conduit_id=None,
-                    scope_keys=None,
-                    scope_hashes=None,
-                    binding_keys=None,
-                ),
-        ):
-            return scanner.scan_module(module)
+        try:
+            if self._binding_transaction_is_active():
+                return scanner.scan_module(module)
+            with self.transaction(
+                    "bind",
+                    metadata=self._build_bind_transaction_metadata(
+                        origin_surface="spellbook.scan",
+                        conduit_id=None,
+                        scope_keys=None,
+                        scope_hashes=None,
+                        binding_keys=None,
+                    ),
+            ):
+                return scanner.scan_module(module)
+        finally:
+            scanner.cleanup()
+
+    @staticmethod
+    def _refuse_unbindable_target(spell: Any, verb: str) -> None:
+        """
+        Internal
+
+        Refuse a target that can never be a spell, before a bind verb does anything.
+
+        Purpose:
+            One check for `bind` and `bind_inactive`, so that a staged version is held to what an active one is. Until
+            0.2.8355 only `bind` asked: `bind_inactive` staged a number or a text, and None ended in an AttributeError
+            (GitHub #472).
+
+        Contract:
+            - Looks at the target alone: no lock, no transaction, no hook.
+            - Everything that passes is judged further by `Bind`.
+
+        Args:
+            spell: What the caller wants to bind.
+            verb: The public verb's name, for the message.
+
+        Raises:
+            ValueError: If `spell` is None.
+            TypeError: If `spell` is a bool, a number, a text or bytes.
+
+        Returns:
+            None.
+        """
+        if spell is None:
+            raise ValueError(
+                f"[SPELLBOOK] {verb} requires a spell target, but got None. "
+                "Bind a class, function, lambda, or an existing object instance."
+            )
+        if isinstance(spell, (bool, int, float, complex, str, bytes, bytearray)):
+            raise TypeError(
+                f"[SPELLBOOK] {verb} received a primitive "
+                f"{type(spell).__name__!r}, which is not a valid spell target. "
+                "Bind a class, function, lambda, or an existing object instance."
+            )
 
     def _add_hooks_to_spell(self, spell: Spell, **kwargs: Any) -> None:
         """

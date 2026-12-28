@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 01556a10bc729da7d1e3a355ab3bc9224cf8697d603e2e4f01c400af11b337ee
+SOURCE FINGERPRINT: 128f54ec32cd385c998c8062989e1bc6a4a2ca4e099eac91b6e14e76eab11215
 FILE COUNT: 600
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: fcd14d0be5e04b8af596122363a10e6cd3143c55e1d6245d75575be5afa26114
+CONTENT SHA256: e8b20aec6396b3715f67dda622fec8fbe3c428afaf457c539dfcdff4dd5b793c
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8354"
+__version__ = "0.2.8355"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -28930,7 +28930,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/devops_information_strategy_b
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident.py
-CONTENT SHA256: ea9f8a77e9b5a4f63eb84a029c2b1290f45de8bad1c25a81a6319c331b2fa17e
+CONTENT SHA256: 0d6c2beb80f527983c86d9a2897e65162b1f1be327e5d400265fe9da13eedc49
 SOURCE ENCODING: utf-8
 ================================================================================
 from threading import RLock
@@ -28984,6 +28984,8 @@ class Incident(Cleanable):
     - `root_incident_id` / `dependent_incident_ids`: the links between a
       `spell_broken` root and the `impacted_by_dependency` incidents it opened
     - `resolved_at` / `resolved_by`: set once, when melder resolves it
+    - `repair_owed`: True when something is missing that no check can bring back
+      (an ownership transfer whose undo was incomplete); fixed at construction
 
     Contract:
     - Read-only properties expose snapshots or scalar values under the lock.
@@ -29072,6 +29074,7 @@ class Incident(Cleanable):
         "_last_seen_at",
         "_resolved_at",
         "_resolved_by",
+        "_repair_owed",
     ]
 
     def __init__(
@@ -29092,6 +29095,7 @@ class Incident(Cleanable):
         root_cause_code: Optional[str] = None,
         root_cause_details: Optional[str] = None,
         root_incident_id: Optional[str] = None,
+        repair_owed: bool = False,
     ) -> None:
         """
         Create one incident record.
@@ -29136,6 +29140,8 @@ class Incident(Cleanable):
             root_cause_details: The failure's text; None with the code.
             root_incident_id: For a dependent, the id of the root it resolves
                 with.
+            repair_owed: Whether something is missing that no check can bring
+                back, so that a passed check must not close the incident.
 
         Raises:
             ValueError: If `incident_id`, `kind`, `summary` or `spellbook_id`
@@ -29183,6 +29189,7 @@ class Incident(Cleanable):
         # Both None until melder resolves the incident; set once, by `resolve`.
         self._resolved_at: Optional[float] = None
         self._resolved_by: Optional[str] = None
+        self._repair_owed: bool = repair_owed
 
     def cleanup(self) -> None:
         """
@@ -29233,6 +29240,7 @@ class Incident(Cleanable):
             del self._last_seen_at
             del self._resolved_at
             del self._resolved_by
+            del self._repair_owed
             del self._id
         del self._lock
 
@@ -29244,6 +29252,21 @@ class Incident(Cleanable):
         
         with self._lock:
             return self._id
+
+    @property
+    def repair_owed(self) -> bool:
+        """
+        Return whether something is missing that no check can bring back.
+
+        Contract:
+            Fixed at construction. The IncidentManager passes over such an incident when a check passes, and closes it
+            when its lineage leaves its Book (0.2.8355, GitHub #475).
+
+        Returns:
+            bool: True for an ownership transfer whose undo was incomplete, else False.
+        """
+        with self._lock:
+            return self._repair_owed
 
     @property
     def kind(self) -> str:
@@ -29789,7 +29812,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py
-CONTENT SHA256: acbda9b197f08352ffb85c649826fe12d68f9f194d57bab8dea5a5e60baae711
+CONTENT SHA256: d0fcce28e8e7d027864d3c70cabda24c41136eb26f866c69197f6302197116c8
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -29852,6 +29875,10 @@ class IncidentManager(Cleanable):
     - Only melder opens and resolves incidents; labels are an agent's only
       acts. The manager writes no verdict, reason or flag, and meld never
       reads it.
+    - A check that passes closes a Book's incidents of the lineage, with two
+      exceptions: a dependent closes with its root, and an incident that owes a
+      repair (`Incident.repair_owed`, 0.2.8355, GitHub #475) closes only when the
+      lineage leaves the Book. Both can be open with their Book's flag down.
     - Retention: the latest `RESOLVED_RETENTION` resolved incidents are kept
       per frame, older resolved ones dropped and cleaned; an unresolved
       incident is never dropped.
@@ -30065,6 +30092,7 @@ class IncidentManager(Cleanable):
         conduit_ids: Sequence[str] = (),
         change_id: Optional[str] = None,
         found_by: Optional[str] = None,
+        repair_owed: bool = False,
     ) -> Incident:
         """
         Create and register one new per-event `Incident`.
@@ -30081,6 +30109,7 @@ class IncidentManager(Cleanable):
               any keyed incident of the same (Book, lineage).
             - It is unresolved until its Book announces the lineage settled or
               gone (`on_lineage_settled`), like every kind but the dependents.
+              With `repair_owed` only "gone" closes it.
             - Argument errors - and a detail that is not a plain value - raise
               before the lock is taken: nothing is recorded and no id is spent.
             - The caller runs the post-open check itself (lifecycle P, step 3).
@@ -30105,6 +30134,8 @@ class IncidentManager(Cleanable):
             change_id: The change that surfaced the incident (the transfer's
                 TRANSFER_OWNERSHIP request id), if any.
             found_by: The check that found the incident, if any.
+            repair_owed: Whether something is missing that no check can bring
+                back (an ownership transfer whose undo was incomplete).
 
         Returns:
             Incident: Newly created, registry-owned incident object.
@@ -30145,6 +30176,7 @@ class IncidentManager(Cleanable):
                 found_by=found_by,
                 root_cause_code=root_cause_code,
                 root_cause_details=root_cause_details,
+                repair_owed=repair_owed,
             )
             self._register_locked(incident, keyed=False)
             return incident
@@ -30408,7 +30440,8 @@ class IncidentManager(Cleanable):
         Contract (lifecycle S):
             - `RiskManager.LINEAGE_SETTLED_VALIDATED` with a Book: that Book's
               unresolved incidents of the lineage resolve "validated", except
-              dependents (a dependent resolves with its root).
+              dependents (a dependent resolves with its root) and those that owe
+              a repair, which a passed check doesn't bring.
             - `RiskManager.LINEAGE_SETTLED_REMOVED` with a Book (the lineage
               left that Book's buckets: a disposal, a transfer out): that
               Book's unresolved incidents of the lineage resolve "removed", of
@@ -30747,7 +30780,11 @@ class IncidentManager(Cleanable):
             if outcome == RiskManager.LINEAGE_SETTLED_REMOVED:
                 if spellbook_id is None or incident.spellbook_id == spellbook_id:
                     chosen.append(incident)
-            elif incident.spellbook_id == spellbook_id and incident.kind != self.KIND_IMPACTED_BY_DEPENDENCY:
+            elif (
+                    incident.spellbook_id == spellbook_id
+                    and incident.kind != self.KIND_IMPACTED_BY_DEPENDENCY
+                    and not incident.repair_owed
+            ):
                 chosen.append(incident)
         return chosen
 
@@ -48720,7 +48757,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: ac039cea536ea3f845b354b67a55442009c75e06130886f54795d440cdb49daa
+CONTENT SHA256: 90771e44f25ef0497eac370efbc1b8c237f800ece9101f36d871b3c28ad7f38e
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -53100,11 +53137,12 @@ class Conduit(Cleanable):
                 is not enabled, or there is no owning Spellbook; from the Spellbook,
                 if `spell_index` is another Spellbook's (nothing is registered).
             TypeError:
-                If resolvable is not a bool or Bind rejects the target (a managed option of
-                the wrong type or a managed non-class included).
+                If the target is a bool, a number, a text or bytes, resolvable is not a bool
+                or Bind rejects the target (a managed option of the wrong type or a managed
+                non-class included).
             ValueError:
-                If a managed option is malformed or set on another existence, or the
-                version is bound another way than `spell_index`'s versions (the message
+                If the target is None, a managed option is malformed or set on another
+                existence, or the version is bound another way than `spell_index`'s versions (the message
                 names both bindings and the remedy; nothing is registered).
         """
         self.check_cleaned()
@@ -53168,6 +53206,8 @@ class Conduit(Cleanable):
             - Reuses an already-active binding transaction when one exists; otherwise
               opens and closes its own, so a direct conduit-side scan is always
               transaction-correct.
+            - The scan's helper is cleaned up when the scan ends, also when it fails
+              (0.2.8355, GitHub #489).
 
         Args:
             module (ModuleType): The module to scan for decorated spell targets.
@@ -53191,7 +53231,11 @@ class Conduit(Cleanable):
             )
         with self.transaction(ChangeTransactionType.BIND):
             with self._lock:
-                return Scan(self._spellbook).scan_module(module)
+                scanner = Scan(self._spellbook)
+                try:
+                    return scanner.scan_module(module)
+                finally:
+                    scanner.cleanup()
 
 
     def get_spell_permissions(self, spell_id: str) -> Optional[str]:
@@ -59532,7 +59576,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: acf57a0b22ea001b49d32a8e5ffd16c1a98a0406a2f88d59055cbf8788ba59cf
+CONTENT SHA256: 4095f48d5ba6c8ae568be2529b0253a0cebfcb01693407aa70e9c8d915abb908
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -59802,7 +59846,9 @@ class ConduitWard(Cleanable):
             the id walk (`_get_lesser_conduit`, behind `Aether.get_conduit_by_id`). Through 0.2.8318
             only the parent pointer was deleted and the live parent kept the cleaned lesser
             (0.2.8319, GitHub #354). A root ward has no parent and skips this step.
-          - Null internal state and mark cleaned. Logger metadata is nulled last.
+          - Null internal state and mark cleaned. The logger's reference goes last, and only the reference: the ward
+            borrows the Conduit's logger, and the Conduit still logs with it until its own teardown is through. Until
+            0.2.8355 the ward ended it, and what failed later in that teardown was logged nowhere (GitHub #493).
           - Raises the collected disposal failures last, after this ward is fully cleaned.
 
         Threading:
@@ -59862,9 +59908,7 @@ class ConduitWard(Cleanable):
             del self._conduit_cloud
             del self._dynamic
             
-            # Null logger metadata last (still inside the ward lock)
-            if  hasattr(self._logger, "cleanup"):
-                self._logger.cleanup()
+            # The logger is the Conduit's: let go of it last (still inside the ward lock), and don't end it.
             del self._logger
             if child_failures:
                 raise ExceptionGroup(
@@ -63456,6 +63500,10 @@ class ConduitWard(Cleanable):
             invalidate_after_transfer: If True, mark the moved SpellIndex dirty after transfer.
             mark_dependencies_dirty: If True, mark the dependencies' indexes dirty (even if not moved).
 
+        Contract:
+            - The transfer's helper is cleaned up before this returns, also when the transfer failed (0.2.8355,
+              GitHub #490). It empties its own summary with that, so the caller gets a copy.
+
         Returns:
             dict: Preflight summary of the transfer plan.
         """
@@ -63498,8 +63546,11 @@ class ConduitWard(Cleanable):
             invalidate_after_transfer=invalidate_after_transfer,
             mark_dependencies_dirty=mark_dependencies_dirty,
         )
-        summary = transfer.preflight()
-        transfer.execute()
+        try:
+            summary = dict(transfer.preflight())
+            transfer.execute()
+        finally:
+            transfer.cleanup()
         return summary
     #endregion Ownership Transfer
 
@@ -65018,7 +65069,7 @@ END FILE: src/melder/aether/conduit/conduit_ward/policies/policies.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
-CONTENT SHA256: d6f6f061b8a5a880a57f6562489778730e9685aba8e7fb3e0bf81498b6169429
+CONTENT SHA256: 4619706ef80f66a8c97667127fe514c2292af9a0a46d3ef919410c60b3846535
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -65053,6 +65104,8 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity imp
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity import IncidentSeverity
 if TYPE_CHECKING:
     from melder.aether.conduit.conduit import Conduit
+    from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
+    from melder.aether.conduit.conduit_ward.contract.contract import Contract
     from melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager import ChangeControlManager
     from melder.aether.aether import Aether
     from melder.aether.spellbook.spell import Spell
@@ -65097,7 +65150,9 @@ class TransferOfOwnership(Cleanable):
     in a half-moved state. Since 0.2.8332 that holds for its rollback too: an
     undo step that fails is reported - on the error the transfer re-raises, in
     one ERROR line and in the transfer's incident - instead of being dropped
-    (C11 of GitHub #209).
+    (C11 of GitHub #209). Since 0.2.8355 (GitHub #475) the undo gives things back
+    in the order in which they depend on each other: the spell to its old owner,
+    then each borrower's link and share as they were, then the cluster shares.
 
     Thread-safety:
         The registry/spellbook ownership flip is protected by `SafeGuard`.
@@ -65115,6 +65170,11 @@ class TransferOfOwnership(Cleanable):
         Single-use and Cleanable: one instance drives one transfer. It owns
         rollback bookkeeping for the duration, so it must not be reused across
         transfers - a second run would inherit the first run's undo state.
+        Whoever makes one cleans it up before its own call returns, also when the
+        transfer failed (0.2.8355, GitHub #490): the ward for the real transfer,
+        `_transfer_owned_dependencies` for each dependency's, and the Conduit for
+        its read-only look ahead. The cleanup empties the preflight summary, so a
+        caller that hands the plan on copies it first.
 
     Registration:
         MELDER KERNEL - guarded. Constructed by `Conduit.transfer_spell_ownership(...)`;
@@ -66045,6 +66105,31 @@ class TransferOfOwnership(Cleanable):
         if fn is not None:
             self._rollback_actions.append(fn)
 
+    def _register_share_restore(self, fn: Callable[[], object]) -> None:
+        """
+        Register the undo of one share that the transfer takes from a borrower.
+
+        Purpose:
+            A share can only be given back once the spell has its old owner again: the ward refuses to share a spell
+            that the lender doesn't own. So these steps run after every other registered step, whenever they were
+            registered.
+            Until 0.2.8355 they ran in plain reverse order, before the ownership was undone, and failed each time
+            (GitHub #475).
+
+        Contract:
+            - Runs after all steps of `_register_rollback`, also after those registered later than this one.
+            - Shares don't depend on each other; their order among themselves is not part of the contract.
+
+        Args:
+            fn: The step that gives the share back.
+
+        Returns:
+            None.
+        """
+        self.check_cleaned()
+        # `_rollback` pops from the end, so the front of the list is what runs last.
+        self._rollback_actions.insert(0, fn)
+
     def _rollback(self) -> List[str]:
         """
         Execute the accumulated rollback stack after transfer failure, and report what it could not undo.
@@ -66057,7 +66142,8 @@ class TransferOfOwnership(Cleanable):
         outside the spellbook/registry flip itself.
 
         Contract:
-            - Every handler runs, newest first, whatever the handlers before it raised.
+            - Every handler runs, whatever the handlers before it raised: newest first, and those that give a borrower
+              its share back after all others (`_register_share_restore`).
             - A handler that raises is reported, not dropped (C11 of GitHub #209, 0.2.8332; until then each failure was
               skipped without a trace): its step and error become one line of the returned list. A failed cluster
               restore is reported the same way.
@@ -66180,7 +66266,88 @@ class TransferOfOwnership(Cleanable):
             raise RuntimeError("Source Spellbook has no SpellSystemStates.")
         if tgt_states is not None and tgt_states is not src_states:
             tgt_states.unregister_index(spell_obj.spell_index)
-        src_states.register_index(spell_obj.spell_index, resolvable=spell_obj.resolvable)
+        # Named here, or the registry keeps the target's Book as the owner: Books of one frame share one registry, so
+        # nothing was unregistered above. Until 0.2.8355 it did, and the failed transfer's incident went to the target's
+        # Book, where nothing was owed, and closed at once (GitHub #475).
+        src_states.register_index(
+            spell_obj.spell_index,
+            owner_spellbook_id=src_book._id,
+            resolvable=spell_obj.resolvable,
+        )
+
+    @staticmethod
+    def _describe_share(
+        contract: Contract, owner_ward: ConduitWard, borrower: Conduit, spell_id: str,
+    ) -> Dict[str, Any]:
+        """
+        Read what a borrower has of one spell, before the transfer takes it away.
+
+        Contract:
+            - Reads only. The answer holds values, not the contract's own Detail, which its removal cleans.
+            - Must be read before the removal: with its last share a contract goes, and with it the record of which side
+              had made the link.
+
+        Args:
+            contract: The contract between owner and borrower.
+            owner_ward: The owner's ward, under which the contract keeps what it lends.
+            borrower: The borrowing conduit.
+            spell_id: The spell_id that is shared.
+
+        Returns:
+            Dict[str, Any]: `permissions` and `reason` of the share, `root_spell_ids` (the roots it was pulled for), and
+            `linked_by_owner` (True when the owner had made the link, False when the borrower had).
+        """
+        detail = contract._get_detail_map(owner_ward)[spell_id]
+        return {
+            "permissions": detail.permissions,
+            "reason": detail.reason,
+            "root_spell_ids": tuple(sorted(detail.sources)) or (spell_id,),
+            "linked_by_owner": borrower._id in owner_ward._initiated_index,
+        }
+
+    @staticmethod
+    def _give_share_back(borrower_ward: ConduitWard, owner: Conduit, share: Dict[str, Any], spell_obj: Spell) -> None:
+        """
+        Give a borrower the share back that the transfer had taken, and the link when that went with it.
+
+        Purpose:
+            The undo of an unshare (GitHub #475). Removing a contract's last share removes the contract, so the link may
+            have to be made again before anything can be shared over it.
+
+        Contract:
+            - Links only when no contract is left, and from the side that had made the link before, so that the policies
+              of both wards are asked the same question again.
+            - Shares with the permission and the reason the borrower had, once for each root it was pulled for.
+            - Changes nothing when the borrower still has the same share.
+
+        Args:
+            borrower_ward: The borrower's ward, which pulls the spell.
+            owner: The conduit that owns the spell again.
+            share: What `_describe_share` read.
+            spell_obj: The spell.
+
+        Raises:
+            RuntimeError: When a ward refuses the link or the share, for example because its policy has changed
+                meanwhile. `_rollback` reports it.
+
+        Returns:
+            None.
+        """
+        if borrower_ward._find_contract_by_id(owner._id) is None:
+            if share["linked_by_owner"]:
+                owner._conduit_ward._link(borrower_ward._conduit)
+            else:
+                borrower_ward._link(owner)
+        for root_spell_id in share["root_spell_ids"]:
+            borrower_ward._add_spell_to_contract(
+                spell=spell_obj,
+                conduit=owner,
+                conduit_id=owner._id,
+                permissions=share["permissions"],
+                reason=share["reason"],
+                root_spell_id=root_spell_id,
+                link_dependencies=False,
+            )
 
     def _unshare_target_conduit_contract(self, spell_obj: Any) -> None:
         """
@@ -66193,7 +66360,9 @@ class TransferOfOwnership(Cleanable):
         target's spellbook after ownership has already changed.
 
         The helper therefore removes the borrowed contract view first and
-        registers a rollback action that can restore it if the transfer aborts.
+        registers a rollback action that gives the share back as it was, with its
+        link, if the transfer aborts (`_give_share_back`; until 0.2.8355 the link
+        stayed gone and the share was refused, GitHub #475).
         Recovery is best-effort because failure to pre-clean this surface
         should not by itself prevent the larger ownership move from attempting
         rollback.
@@ -66215,19 +66384,17 @@ class TransferOfOwnership(Cleanable):
                 )
             if not existed_before:
                 return
+            share = self._describe_share(
+                contract, self.source_conduit._conduit_ward, self.target_conduit, spell_obj.spell_id,
+            )
             target_ward._remove_spell_from_contract(
                 spell_id=spell_obj.spell_id,
                 conduit=self.source_conduit,
                 conduit_id=self.source_conduit._id,
                 aetheric_frame=self._frame_name,
             )
-            self._register_rollback(
-                lambda: self._restore_contract_entry(
-                    target_ward,
-                    spell_obj,
-                    self.source_conduit,
-                    existed_before,
-                )
+            self._register_share_restore(
+                partial(self._give_share_back, target_ward, self.source_conduit, share, spell_obj)
             )
         except Exception:
             pass
@@ -66419,11 +66586,16 @@ class TransferOfOwnership(Cleanable):
         primary_peer: Any,
         fallback_peer: Any,
         spell_obj: Any,
+        share: Dict[str, Any],
     ) -> None:
         """
         Restore a removed contract entry, with a test-double fallback path.
 
-        In real runtime use the primary ward should always handle the restore.
+        In real runtime use the primary ward should always handle the restore:
+        the link again when it went with the share, then the share with the
+        permission and the reason that it had (`_give_share_back`, 0.2.8355,
+        GitHub #475; until then only a share with the spell's own permission was
+        tried, over a link that was gone).
         The fallback path exists so rollback can still exercise simplified test
         doubles that do not expose the full ward API shape. This keeps the
         production recovery path authoritative while avoiding brittle test-only
@@ -66441,6 +66613,7 @@ class TransferOfOwnership(Cleanable):
             primary_peer: Peer conduit for the real restoration path.
             fallback_peer: Peer conduit paired with the fallback ward.
             spell_obj: Spell whose contract visibility is being restored.
+            share: What the borrower had, as `_describe_share` read it.
 
         Raises:
             RuntimeError: When the primary ward has no restore method and there
@@ -66451,15 +66624,7 @@ class TransferOfOwnership(Cleanable):
         """
         self.check_cleaned()
         try:
-            primary_ward._add_spell_to_contract(
-                spell=spell_obj,
-                conduit=primary_peer,
-                conduit_id=primary_peer._id,
-                permissions=spell_obj.permissions,
-                reason=DetailReason.manual,
-                root_spell_id=spell_obj.spell_id,
-                link_dependencies=False,
-            )
+            self._give_share_back(primary_ward, primary_peer, share, spell_obj)
             return
         except AttributeError as missing_restore:
             # A primary ward without the restore method (a simplified test double) falls back.
@@ -66472,8 +66637,8 @@ class TransferOfOwnership(Cleanable):
             spell=spell_obj,
             conduit=fallback_peer,
             conduit_id=fallback_peer._id,
-            permissions=spell_obj.permissions,
-            reason=DetailReason.manual,
+            permissions=share["permissions"],
+            reason=share["reason"],
             root_spell_id=spell_obj.spell_id,
             link_dependencies=False,
         )
@@ -67094,9 +67259,14 @@ class TransferOfOwnership(Cleanable):
 
         The helper therefore walks every borrower contract that currently
         exposes the spell, removes the detail, and records rollback handlers
-        that can rebuild the prior contract surface if the transfer fails.
+        that can rebuild the prior contract surface if the transfer fails: what
+        the borrower has is read before it is taken (`_describe_share`), and given
+        back after the ownership is undone (`_register_share_restore`).
         Cluster borrowers are treated as already covered by the underlying
         contract removals.
+
+        Best-effort for each borrower: one whose share can't be read or removed -
+        a root that is ending meanwhile - doesn't stop the transfer or the others.
 
         Args:
             borrowers: Borrower descriptors collected during preflight.
@@ -67123,6 +67293,12 @@ class TransferOfOwnership(Cleanable):
                                     owner_conduit = contract._get_peer(borrower_ward)._conduit
                                 except AttributeError:
                                     owner_conduit = None
+                                if borrower_conduit is None:
+                                    # The borrower's root is ending: it has nothing to lose, and nothing to get back.
+                                    continue
+                                share = self._describe_share(
+                                    contract, owner_ward, borrower_conduit, spell_obj.spell_id,
+                                )
                                 owner_is_stub = False
                                 try:
                                     owner_ward._conduit
@@ -67140,14 +67316,14 @@ class TransferOfOwnership(Cleanable):
                                 if owner_is_stub:
                                     primary_ward = owner_ward
                                     fallback_ward = borrower_ward
-                                    primary_peer = borrower_conduit
+                                    primary_peer: Optional[Conduit] = borrower_conduit
                                     fallback_peer = owner_conduit
                                 else:
                                     primary_ward = borrower_ward
                                     fallback_ward = owner_ward
                                     primary_peer = owner_conduit
                                     fallback_peer = borrower_conduit
-                                self._register_rollback(
+                                self._register_share_restore(
                                     partial(
                                         self._restore_contract_entry_with_fallback,
                                         primary_ward=primary_ward,
@@ -67155,6 +67331,7 @@ class TransferOfOwnership(Cleanable):
                                         primary_peer=primary_peer,
                                         fallback_peer=fallback_peer,
                                         spell_obj=spell_obj,
+                                        share=share,
                                     )
                                 )
                                 if owner_conduit is not None:
@@ -67275,6 +67452,8 @@ class TransferOfOwnership(Cleanable):
               0.2.8253. A parked Spell object is never handed to a sub-transfer.
             - A dependency the source does not own, or whose index has no active
               spell, is skipped; so is one whose sub-transfer fails.
+            - Each sub-transfer is cleaned up here, also when it failed
+              (0.2.8355, GitHub #490).
 
         Args:
             deps: Dependency spell ids discovered during preflight.
@@ -67305,7 +67484,10 @@ class TransferOfOwnership(Cleanable):
                     invalidate_after_transfer=self.invalidate_after_transfer,
                     mark_dependencies_dirty=self.mark_dependencies_dirty,
                 )
-                sub_transfer.execute()
+                try:
+                    sub_transfer.execute()
+                finally:
+                    sub_transfer.cleanup()
                 # Mark the dependency's SpellIndex dirty if requested
                 if self.invalidate_after_transfer:
                     if isinstance(dep_spell.spell_index, SpellIndex):
@@ -67558,6 +67740,11 @@ class TransferOfOwnership(Cleanable):
               rather than dropped; since 0.2.8335 so is the reminder's, a failure to
               read the Book or change (nothing is then recorded), and a failure of
               the post-open check - each one note, none raised.
+            - An incomplete rollback - an undo step failed, or a version was left
+              behind - records its failure incident with `repair_owed` (0.2.8355,
+              GitHub #475): a check that passes gives nobody back what is missing,
+              so only the spell leaving its Book closes it. After a complete one
+              the incident closes with the next check that passes.
 
         Args:
             summary: Preflight/transfer summary payload describing the affected
@@ -67614,6 +67801,7 @@ class TransferOfOwnership(Cleanable):
                 details=details,
                 conduit_ids=conduit_ids,
                 change_id=change_id,
+                repair_owed=bool(failures or left),
             )
         except Exception as incident_error:  # best-effort: the transfer's original error must stay the one raised
             exc.add_note(
@@ -67739,7 +67927,7 @@ class TransferOfOwnership(Cleanable):
         Purpose:
             Keep Invariant 2 - every open incident has an open reason in its Book: when the lineage has no open reason
             left in the Book, the IncidentManager is told it settled there, so a settlement the RiskManager announced
-            before the open is applied now.
+            before the open is applied now. The IncidentManager leaves an incident that owes a repair open all the same.
 
         Contract:
             - Asks `RiskManager.lineage_has_open_reason(spellbook_id, lineage_id)`; when False, calls the
@@ -70360,7 +70548,7 @@ END FILE: src/melder/aether/conduit/creations/managed_spell_lease.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/creations/managed_spell_quantity.py
-CONTENT SHA256: d1b493e6b19b37708ceb037bcb593317e697f1184907b5a14406ab8bd798d22a
+CONTENT SHA256: dfb69cee740612fcc53447cf65eba3710ac29d49a2e6fc26ec3d70320bbe23da
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -70435,7 +70623,7 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         - `_spell`: the Spell, borrowed (never cleaned here); `ReleaseManagedSpell`'s cold resolver reads it through
           `_spell_unless_cleaned` (S4).
         - `_managed_class`: the bound class (`spell.spell`), the key `ReleaseManagedSpell` routes releases by;
-          re-captured when a rebind re-points the pool, and kept after cleanup.
+          re-captured when a rebind re-points the pool, and let go of at cleanup.
 
     Threading:
         - The warm lease (`_idle.pop()` in the plan) and a resetless release below the baseline take no lock:
@@ -70450,10 +70638,12 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         Cleaned by the owning store's cleanup (root teardown), by an extract that gives it up for good, or by a
         restore that replaces it. `cleanup()` is idempotent and one-way. Objects out stay their holders'; a release
         after teardown raises. Teardown detaches the idle objects and the children maps (swapping in empty ones)
-        and deletes the borrowed Spell under the lock; every other field (the class key included) stays as a
-        documented tombstone, because an emitted plan,
+        and deletes the borrowed Spell and the managed class under the lock, so that a lease or a plan that still
+        holds the pool doesn't keep them alive (0.2.8355, GitHub #491; until then the class stayed). The fields
+        that hold plain values stay as documented tombstones, because an emitted plan,
         a queue waiter, a release or a trim racing the teardown must reach the torn-down `RuntimeError`, not an
-        `AttributeError` (the base pool keeps all of its fields for the same reason).
+        `AttributeError` (the base pool keeps all of its fields for the same reason). The disposal names stay as
+        the pool's own copy: an object that was being built meanwhile is disposed with them (`adopt`).
 
     Registration:
         MELDER KERNEL - guarded. Constructed only by `Creations`; never user-instantiated and never bindable.
@@ -70583,8 +70773,9 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
             - Outside the lock, in order: each idle object, newest first, with its recorded children (newest
               first); then the records of objects still out (newest record first) - the children die with the
               scope, the objects stay their holders'; then the orphaned records.
-            - Deletes the borrowed Spell while it holds the lock, so `_spell_unless_cleaned` never meets a half-retired
-              pool; the other fields, the class key included, stay as documented tombstones (class docstring).
+            - Deletes the borrowed Spell and the managed class while it holds the lock, so `_spell_unless_cleaned` and
+              `managed_class` never meet a half-retired pool, and swaps the Spell's list of disposal names for a copy;
+              the fields that hold plain values stay as documented tombstones (class docstring).
 
         Raises:
             ExceptionGroup:
@@ -70616,8 +70807,11 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
             orphaned_children = self._orphaned_children
             self._children_by_object = {}
             self._orphaned_children = []
-            # Under the lock: `_spell_unless_cleaned` reads the cleaned flag and the Spell under it.
+            # Under the lock: `_spell_unless_cleaned` and `managed_class` read the cleaned flag and the field under it.
             del self._spell
+            del self._managed_class
+            # The Spell's own list until now. `adopt` still needs the names, for an object that is being built.
+            self._disposal_method_names = list(self._disposal_method_names)
             condition.notify_all()
 
         failures: List[Exception] = []
@@ -70682,12 +70876,22 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
 
         Contract:
             The class the managed spell binds (`spell.spell`); every object the pool holds is of exactly this class.
-            Re-captured when a rebind re-points the pool at another Spell object. Readable after cleanup.
+            Re-captured when a rebind re-points the pool at another Spell object. The registry keeps its own key, so
+            nothing needs the class once the pool is cleaned, and the pool lets go of it then.
+
+        Raises:
+            RuntimeError: If the pool was torn down.
+
+        Threading:
+            Reads the cleaned flag and the class under `_lock`, as `cleanup()` writes them.
 
         Returns:
             type: The managed class.
         """
-        return self._managed_class
+        with self._lock:
+            if self._cleaned:
+                raise self._torn_down_error("it manages no class any more.")
+            return self._managed_class
 
     @property
     def spell_id(self) -> str:
@@ -146383,7 +146587,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: 7599f4d31c7bcc8154d71f3886dc20c8f4ed694627ce63eaffc0a9f94f56aae9
+CONTENT SHA256: 588fac5eafcbc38ce5e9211a7efaf4f0b7363fd826a3d1b930fd1d160c3393ab
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -154053,6 +154257,9 @@ class Spellbook(Cleanable):
         Contract:
             - Requires an active binding transaction and a dynamic Spellbook
               posture.
+            - Refuses a target that `bind` refuses, and a world that isn't
+              dynamic, before a transaction opens or a hook runs (0.2.8355,
+              GitHub #472; until then the pre and activation hooks ran first).
             - `spell_index` must be an index this Spellbook owns (its selected
               member id is in `_spell_ids`) and must admit the version
               (`SpellIndex.check_admits`): every version of an index is bound
@@ -154139,17 +154346,26 @@ class Spellbook(Cleanable):
                 owned here ("... is not owned by this spellbook ...", raised before
                 anything is registered), or `spell_index` has been cleaned.
             TypeError:
-                If resolvable is not a bool or the target violates Bind admission rules,
-                including a managed option of the wrong type or a managed non-class.
+                If the target is a bool, a number, a text or bytes, resolvable is not a
+                bool or the target violates Bind admission rules, including a managed
+                option of the wrong type or a managed non-class.
             ValueError:
-                If a managed option is malformed or set on another existence, or
-                the version is bound another way than `spell_index`'s versions
+                If the target is None, a managed option is malformed or set on another
+                existence, or the version is bound another way than `spell_index`'s versions
                 (`SpellIndex.check_admits`: the message names both bindings and
                 the remedy; nothing is registered).
             HookExecutionError:
                 A Book bind callback failed. Activation failure cleans its
                 unpublished allocation; post failure does not undo registration.
         """
+        self.check_cleaned()
+        self._refuse_unbindable_target(spell, "bind_inactive")
+        if not self._is_dynamic_posture():
+            raise RuntimeError(
+                "bind_inactive requires a dynamic Spellbook posture. Build the "
+                "frame configuration with system_state=dynamic before staging an "
+                "inactive spell for later notch activation."
+            )
         # The staging transaction lives directly in this method. Conduit
         # .bind_inactive delegates here without holding a window of its own,
         # so `bind_inactive` opens the bind window and runs the inactive
@@ -154241,12 +154457,6 @@ class Spellbook(Cleanable):
                 # _inactive_spells and keeps existence in _spell_ids. No id-pools,
                 # no _lookup_spells, no _spells[index], no binding-signature claim
                 # -- the spell is inert/unmeldable until notch_spell promotes it.
-                if not self._is_dynamic_posture():
-                    raise RuntimeError(
-                        "bind_inactive requires a dynamic Spellbook posture. Build the "
-                        "frame configuration with system_state=dynamic before staging an "
-                        "inactive spell for later notch activation."
-                    )
                 inactive_index = new_spell.spell_index
                 inactive_index.add_member(new_spell.spell_id)
                 self._inactive_spells[new_spell.spell_id] = new_spell
@@ -154555,17 +154765,7 @@ class Spellbook(Cleanable):
                 for any failed registration.
         """
         self.check_cleaned()
-        if spell is None:
-            raise ValueError(
-                "[SPELLBOOK] bind requires a spell target, but got None. "
-                "Bind a class, function, lambda, or an existing object instance."
-            )
-        if isinstance(spell, (bool, int, float, complex, str, bytes, bytearray)):
-            raise TypeError(
-                "[SPELLBOOK] bind received a primitive "
-                f"{type(spell).__name__!r}, which is not a valid spell target. "
-                "Bind a class, function, lambda, or an existing object instance."
-            )
+        self._refuse_unbindable_target(spell, "bind")
         if self._bind_family_disabled_for_current_posture():
             self._logger.error(
                 "bind denied by current frame posture",
@@ -155079,20 +155279,63 @@ class Spellbook(Cleanable):
             raise RuntimeError(
                 "[SPELLBOOK] Scan is disabled after conjure for the current frame posture."
             )
+        # The helper ends with the scan, also when the scan fails (0.2.8355, GitHub #489).
         scanner = Scan(self)
-        if self._binding_transaction_is_active():
-            return scanner.scan_module(module)
-        with self.transaction(
-                "bind",
-                metadata=self._build_bind_transaction_metadata(
-                    origin_surface="spellbook.scan",
-                    conduit_id=None,
-                    scope_keys=None,
-                    scope_hashes=None,
-                    binding_keys=None,
-                ),
-        ):
-            return scanner.scan_module(module)
+        try:
+            if self._binding_transaction_is_active():
+                return scanner.scan_module(module)
+            with self.transaction(
+                    "bind",
+                    metadata=self._build_bind_transaction_metadata(
+                        origin_surface="spellbook.scan",
+                        conduit_id=None,
+                        scope_keys=None,
+                        scope_hashes=None,
+                        binding_keys=None,
+                    ),
+            ):
+                return scanner.scan_module(module)
+        finally:
+            scanner.cleanup()
+
+    @staticmethod
+    def _refuse_unbindable_target(spell: Any, verb: str) -> None:
+        """
+        Internal
+
+        Refuse a target that can never be a spell, before a bind verb does anything.
+
+        Purpose:
+            One check for `bind` and `bind_inactive`, so that a staged version is held to what an active one is. Until
+            0.2.8355 only `bind` asked: `bind_inactive` staged a number or a text, and None ended in an AttributeError
+            (GitHub #472).
+
+        Contract:
+            - Looks at the target alone: no lock, no transaction, no hook.
+            - Everything that passes is judged further by `Bind`.
+
+        Args:
+            spell: What the caller wants to bind.
+            verb: The public verb's name, for the message.
+
+        Raises:
+            ValueError: If `spell` is None.
+            TypeError: If `spell` is a bool, a number, a text or bytes.
+
+        Returns:
+            None.
+        """
+        if spell is None:
+            raise ValueError(
+                f"[SPELLBOOK] {verb} requires a spell target, but got None. "
+                "Bind a class, function, lambda, or an existing object instance."
+            )
+        if isinstance(spell, (bool, int, float, complex, str, bytes, bytearray)):
+            raise TypeError(
+                f"[SPELLBOOK] {verb} received a primitive "
+                f"{type(spell).__name__!r}, which is not a valid spell target. "
+                "Bind a class, function, lambda, or an existing object instance."
+            )
 
     def _add_hooks_to_spell(self, spell: Spell, **kwargs: Any) -> None:
         """
@@ -262408,7 +262651,7 @@ END FILE: src/melder/nexus/rift/frame_viewer/frame_viewer.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/frame_viewer/static_frame_viewer.py
-CONTENT SHA256: 3726abca5af70817811a77257a80fcb59871ccf5362dd042c0a28f58f9c1600d
+CONTENT SHA256: 8a908b66e59ebef66a7feeb8c8c106b73404a7ff0399c32b042418c2ca9a214f
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Iterator, List, Optional, Tuple
@@ -262418,12 +262661,16 @@ from melder.nexus.acl.frame_acl_compiled_access_surface import (
     CompiledFrameACLAccessSurface,
 )
 from melder.nexus.rift.frame_viewer.frame_viewer import FrameViewer
+from melder.nexus.rift.frame_viewer.view_action_hooks import (
+    decorate_public_view_actions,
+)
 from melder.aether.spellbook.existence.existence import Existence
 
 if TYPE_CHECKING:
     from melder.nexus.frame_descriptor.spell_record import SpellRecord
 
 
+@decorate_public_view_actions
 class StaticFrameViewer(FrameViewer):
     """
     Static-room viewer overlay that filters spell-facing surfaces to live-only.
@@ -262440,6 +262687,11 @@ class StaticFrameViewer(FrameViewer):
           already-live spells only.
         - Uses the existing no-create live probe/runtime truth and never
           mutates descriptor publication.
+        - The public calls that it overrides go through the Rift's gate and the
+          room's hooks like every other viewer call. A decorator only reaches the
+          methods of its own class, so this one is decorated too; until 0.2.8355
+          `clone` and `list_spell_source_ids_for_frame` passed both by (GitHub
+          #420).
 
     Registration:
         MELDER KERNEL - guarded. Created by `StaticRiftSpace` during room init;
@@ -287112,7 +287364,7 @@ END FILE: src/melder/utilities/caching_system/asset_cache.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/caching_system/caching_system.py
-CONTENT SHA256: 989eec57ef4650c6dceada6baebe42338918f2460aa2d980ebd354123d2c88ea
+CONTENT SHA256: 7d835a0050d6896da5bc447d6daf6050512506513de89b6f53f2d32f30f31f29
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -287446,6 +287698,7 @@ class CachingSystem(Cleanable):
         "_cache_data",
         "_refused_save_logged",
         "_logger",
+        "_owns_logger",
     ]
 
     def __init__(
@@ -287468,7 +287721,9 @@ class CachingSystem(Cleanable):
                 Absolute path of the folder that holds the plans of all worlds.
             logger:
                 Optional explicit logger surface. When omitted, the hosted
-                channel-logger path is used.
+                channel-logger path is used. A SafeLogger is borrowed: its
+                owner ends it. Any other logger gets a wrapper of this
+                utility's own.
 
         Contract:
             - Derives the bundle path as
@@ -287495,6 +287750,8 @@ class CachingSystem(Cleanable):
         # Set by the first refused save so later ones log at DEBUG: one WARNING
         # per bundle, however long a refusal (a read-only folder) lasts.
         self._refused_save_logged: bool = False
+        # A SafeLogger comes from its owner - the Book hands in its own - and stays the owner's (GitHub #493).
+        self._owns_logger: bool = not isinstance(logger, SafeLogger)
         if isinstance(logger, SafeLogger):
             self._logger = logger
         elif logger is not None:
@@ -287681,7 +287938,10 @@ class CachingSystem(Cleanable):
         Contract:
             - Idempotent and double-checked under the lock; clears and deletes
               the in-memory cache and metadata slots, then cleans the logger
-              LAST (best-effort) and drops the lock.
+              LAST (best-effort) when this utility made it, lets go of it, and
+              drops the lock. A borrowed logger goes on: until 0.2.8355 it was
+              ended too, and the Book logged nothing more in its own teardown
+              (GitHub #493).
             - Does NOT delete the cache file on disk; teardown is in-memory only.
 
         Returns:
@@ -287703,10 +287963,12 @@ class CachingSystem(Cleanable):
             del self._frame_name
             del self._id
 
-        try:
-            self._logger.cleanup()
-        except Exception:
-            pass
+        if self._owns_logger:
+            try:
+                self._logger.cleanup()
+            except Exception:
+                pass
+        del self._owns_logger
         del self._logger
         del self._lock
 

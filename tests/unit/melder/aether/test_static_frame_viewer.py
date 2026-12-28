@@ -1,4 +1,6 @@
+from contextlib import contextmanager
 from types import SimpleNamespace
+from typing import Callable, Iterator, List, Tuple
 
 import pytest
 
@@ -232,3 +234,50 @@ def test_static_frame_viewer_live_projection_filters_and_owner_resolution_work(m
         ),
     )
     assert original_get_owner(viewer, "ops", "missing") is None
+
+
+@pytest.mark.parametrize(("action_name", "call"), [
+    ("clone", lambda viewer: viewer.clone()),
+    ("list_spell_source_ids_for_frame", lambda viewer: viewer.list_spell_source_ids_for_frame("ops")),
+])
+def test_the_static_viewers_own_calls_run_the_rooms_hooks(
+        action_name: str, call: Callable[[StaticFrameViewer], object],
+) -> None:
+    """
+    The two calls that the static viewer overrides are viewer actions like all others (GitHub #420).
+
+    Args:
+        action_name: The name the hooks are registered under.
+        call: The call on the viewer.
+    """
+    entered: List[Tuple[str, str]] = []
+
+    @contextmanager
+    def _scope(*, category: str, action_name: str) -> Iterator[None]:
+        """Record one action's hook scope."""
+        entered.append((category, action_name))
+        yield
+
+    viewer = StaticFrameViewer(rift=_build_viewer(("ops",))._rift, action_hook_scope_factory=_scope)
+    call(viewer)
+    assert ("viewer", action_name) in entered
+
+
+@pytest.mark.parametrize("call", [
+    lambda viewer: viewer.clone(),
+    lambda viewer: viewer.list_spell_source_ids_for_frame("ops"),
+])
+def test_the_static_viewers_own_calls_are_refused_once_the_gate_is_closed(
+        call: Callable[[StaticFrameViewer], object],
+) -> None:
+    """
+    A Rift that is being removed lets nobody in, through these two doors either (GitHub #420).
+
+    Args:
+        call: The call on the viewer.
+    """
+    viewer = StaticFrameViewer.from_frame_viewer(_build_viewer(("ops",)))
+    call(viewer)
+    viewer._rift.rift_gate.close_terminally()
+    with pytest.raises(RuntimeError):
+        call(viewer)

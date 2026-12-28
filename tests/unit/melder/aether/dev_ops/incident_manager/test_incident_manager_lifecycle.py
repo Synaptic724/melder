@@ -845,3 +845,35 @@ def test_opens_racing_settlements_keep_each_key_consistent(manager: IncidentMana
     )
     reopened = _open_root(manager, lineage=keys[0])
     assert _record(manager, reopened).occurrence_count == 1
+
+
+def test_an_incident_that_owes_a_repair_is_closed_only_when_its_lineage_leaves_the_book(
+        manager: IncidentManager,
+) -> None:
+    """
+    A passed check settles what a check can settle, and a repair isn't that (GitHub #475).
+
+    Contract:
+    - "validated" closes the ordinary transfer incident, and passes over the one that owes a repair.
+    - A label works on it as on any other.
+    - "removed" closes it.
+    """
+    arguments: Dict[str, Any] = {
+        "kind": "ownership_transfer_failed", "severity": IncidentSeverity.error, "summary": "boom",
+        "spellbook_id": "book-1", "spell_index_id": "idx-a", "root_cause_code": "RuntimeError",
+        "root_cause_details": "boom",
+    }
+    undone = manager.create_incident(**arguments)
+    incomplete = manager.create_incident(**arguments, repair_owed=True)
+    assert (undone.repair_owed, incomplete.repair_owed) == (False, True)
+
+    manager.on_lineage_settled("book-1", "idx-a", RiskManager.LINEAGE_SETTLED_VALIDATED)
+    assert undone.status is IncidentStatus.resolved
+    assert incomplete.status is IncidentStatus.open
+    incomplete.acknowledge()
+    manager.on_lineage_settled("book-1", "idx-a", RiskManager.LINEAGE_SETTLED_VALIDATED)
+    assert incomplete.status is IncidentStatus.acknowledged
+
+    manager.on_lineage_settled("book-1", "idx-a", RiskManager.LINEAGE_SETTLED_REMOVED)
+    assert incomplete.status is IncidentStatus.resolved
+    assert incomplete.resolved_by == RiskManager.LINEAGE_SETTLED_REMOVED

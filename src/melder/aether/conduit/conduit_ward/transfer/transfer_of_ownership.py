@@ -30,6 +30,8 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity imp
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity import IncidentSeverity
 if TYPE_CHECKING:
     from melder.aether.conduit.conduit import Conduit
+    from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
+    from melder.aether.conduit.conduit_ward.contract.contract import Contract
     from melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager import ChangeControlManager
     from melder.aether.aether import Aether
     from melder.aether.spellbook.spell import Spell
@@ -74,7 +76,9 @@ class TransferOfOwnership(Cleanable):
     in a half-moved state. Since 0.2.8332 that holds for its rollback too: an
     undo step that fails is reported - on the error the transfer re-raises, in
     one ERROR line and in the transfer's incident - instead of being dropped
-    (C11 of GitHub #209).
+    (C11 of GitHub #209). Since 0.2.8355 (GitHub #475) the undo gives things back
+    in the order in which they depend on each other: the spell to its old owner,
+    then each borrower's link and share as they were, then the cluster shares.
 
     Thread-safety:
         The registry/spellbook ownership flip is protected by `SafeGuard`.
@@ -92,6 +96,11 @@ class TransferOfOwnership(Cleanable):
         Single-use and Cleanable: one instance drives one transfer. It owns
         rollback bookkeeping for the duration, so it must not be reused across
         transfers - a second run would inherit the first run's undo state.
+        Whoever makes one cleans it up before its own call returns, also when the
+        transfer failed (0.2.8355, GitHub #490): the ward for the real transfer,
+        `_transfer_owned_dependencies` for each dependency's, and the Conduit for
+        its read-only look ahead. The cleanup empties the preflight summary, so a
+        caller that hands the plan on copies it first.
 
     Registration:
         MELDER KERNEL - guarded. Constructed by `Conduit.transfer_spell_ownership(...)`;
@@ -1022,6 +1031,31 @@ class TransferOfOwnership(Cleanable):
         if fn is not None:
             self._rollback_actions.append(fn)
 
+    def _register_share_restore(self, fn: Callable[[], object]) -> None:
+        """
+        Register the undo of one share that the transfer takes from a borrower.
+
+        Purpose:
+            A share can only be given back once the spell has its old owner again: the ward refuses to share a spell
+            that the lender doesn't own. So these steps run after every other registered step, whenever they were
+            registered.
+            Until 0.2.8355 they ran in plain reverse order, before the ownership was undone, and failed each time
+            (GitHub #475).
+
+        Contract:
+            - Runs after all steps of `_register_rollback`, also after those registered later than this one.
+            - Shares don't depend on each other; their order among themselves is not part of the contract.
+
+        Args:
+            fn: The step that gives the share back.
+
+        Returns:
+            None.
+        """
+        self.check_cleaned()
+        # `_rollback` pops from the end, so the front of the list is what runs last.
+        self._rollback_actions.insert(0, fn)
+
     def _rollback(self) -> List[str]:
         """
         Execute the accumulated rollback stack after transfer failure, and report what it could not undo.
@@ -1034,7 +1068,8 @@ class TransferOfOwnership(Cleanable):
         outside the spellbook/registry flip itself.
 
         Contract:
-            - Every handler runs, newest first, whatever the handlers before it raised.
+            - Every handler runs, whatever the handlers before it raised: newest first, and those that give a borrower
+              its share back after all others (`_register_share_restore`).
             - A handler that raises is reported, not dropped (C11 of GitHub #209, 0.2.8332; until then each failure was
               skipped without a trace): its step and error become one line of the returned list. A failed cluster
               restore is reported the same way.
@@ -1157,7 +1192,88 @@ class TransferOfOwnership(Cleanable):
             raise RuntimeError("Source Spellbook has no SpellSystemStates.")
         if tgt_states is not None and tgt_states is not src_states:
             tgt_states.unregister_index(spell_obj.spell_index)
-        src_states.register_index(spell_obj.spell_index, resolvable=spell_obj.resolvable)
+        # Named here, or the registry keeps the target's Book as the owner: Books of one frame share one registry, so
+        # nothing was unregistered above. Until 0.2.8355 it did, and the failed transfer's incident went to the target's
+        # Book, where nothing was owed, and closed at once (GitHub #475).
+        src_states.register_index(
+            spell_obj.spell_index,
+            owner_spellbook_id=src_book._id,
+            resolvable=spell_obj.resolvable,
+        )
+
+    @staticmethod
+    def _describe_share(
+        contract: Contract, owner_ward: ConduitWard, borrower: Conduit, spell_id: str,
+    ) -> Dict[str, Any]:
+        """
+        Read what a borrower has of one spell, before the transfer takes it away.
+
+        Contract:
+            - Reads only. The answer holds values, not the contract's own Detail, which its removal cleans.
+            - Must be read before the removal: with its last share a contract goes, and with it the record of which side
+              had made the link.
+
+        Args:
+            contract: The contract between owner and borrower.
+            owner_ward: The owner's ward, under which the contract keeps what it lends.
+            borrower: The borrowing conduit.
+            spell_id: The spell_id that is shared.
+
+        Returns:
+            Dict[str, Any]: `permissions` and `reason` of the share, `root_spell_ids` (the roots it was pulled for), and
+            `linked_by_owner` (True when the owner had made the link, False when the borrower had).
+        """
+        detail = contract._get_detail_map(owner_ward)[spell_id]
+        return {
+            "permissions": detail.permissions,
+            "reason": detail.reason,
+            "root_spell_ids": tuple(sorted(detail.sources)) or (spell_id,),
+            "linked_by_owner": borrower._id in owner_ward._initiated_index,
+        }
+
+    @staticmethod
+    def _give_share_back(borrower_ward: ConduitWard, owner: Conduit, share: Dict[str, Any], spell_obj: Spell) -> None:
+        """
+        Give a borrower the share back that the transfer had taken, and the link when that went with it.
+
+        Purpose:
+            The undo of an unshare (GitHub #475). Removing a contract's last share removes the contract, so the link may
+            have to be made again before anything can be shared over it.
+
+        Contract:
+            - Links only when no contract is left, and from the side that had made the link before, so that the policies
+              of both wards are asked the same question again.
+            - Shares with the permission and the reason the borrower had, once for each root it was pulled for.
+            - Changes nothing when the borrower still has the same share.
+
+        Args:
+            borrower_ward: The borrower's ward, which pulls the spell.
+            owner: The conduit that owns the spell again.
+            share: What `_describe_share` read.
+            spell_obj: The spell.
+
+        Raises:
+            RuntimeError: When a ward refuses the link or the share, for example because its policy has changed
+                meanwhile. `_rollback` reports it.
+
+        Returns:
+            None.
+        """
+        if borrower_ward._find_contract_by_id(owner._id) is None:
+            if share["linked_by_owner"]:
+                owner._conduit_ward._link(borrower_ward._conduit)
+            else:
+                borrower_ward._link(owner)
+        for root_spell_id in share["root_spell_ids"]:
+            borrower_ward._add_spell_to_contract(
+                spell=spell_obj,
+                conduit=owner,
+                conduit_id=owner._id,
+                permissions=share["permissions"],
+                reason=share["reason"],
+                root_spell_id=root_spell_id,
+                link_dependencies=False,
+            )
 
     def _unshare_target_conduit_contract(self, spell_obj: Any) -> None:
         """
@@ -1170,7 +1286,9 @@ class TransferOfOwnership(Cleanable):
         target's spellbook after ownership has already changed.
 
         The helper therefore removes the borrowed contract view first and
-        registers a rollback action that can restore it if the transfer aborts.
+        registers a rollback action that gives the share back as it was, with its
+        link, if the transfer aborts (`_give_share_back`; until 0.2.8355 the link
+        stayed gone and the share was refused, GitHub #475).
         Recovery is best-effort because failure to pre-clean this surface
         should not by itself prevent the larger ownership move from attempting
         rollback.
@@ -1192,19 +1310,17 @@ class TransferOfOwnership(Cleanable):
                 )
             if not existed_before:
                 return
+            share = self._describe_share(
+                contract, self.source_conduit._conduit_ward, self.target_conduit, spell_obj.spell_id,
+            )
             target_ward._remove_spell_from_contract(
                 spell_id=spell_obj.spell_id,
                 conduit=self.source_conduit,
                 conduit_id=self.source_conduit._id,
                 aetheric_frame=self._frame_name,
             )
-            self._register_rollback(
-                lambda: self._restore_contract_entry(
-                    target_ward,
-                    spell_obj,
-                    self.source_conduit,
-                    existed_before,
-                )
+            self._register_share_restore(
+                partial(self._give_share_back, target_ward, self.source_conduit, share, spell_obj)
             )
         except Exception:
             pass
@@ -1396,11 +1512,16 @@ class TransferOfOwnership(Cleanable):
         primary_peer: Any,
         fallback_peer: Any,
         spell_obj: Any,
+        share: Dict[str, Any],
     ) -> None:
         """
         Restore a removed contract entry, with a test-double fallback path.
 
-        In real runtime use the primary ward should always handle the restore.
+        In real runtime use the primary ward should always handle the restore:
+        the link again when it went with the share, then the share with the
+        permission and the reason that it had (`_give_share_back`, 0.2.8355,
+        GitHub #475; until then only a share with the spell's own permission was
+        tried, over a link that was gone).
         The fallback path exists so rollback can still exercise simplified test
         doubles that do not expose the full ward API shape. This keeps the
         production recovery path authoritative while avoiding brittle test-only
@@ -1418,6 +1539,7 @@ class TransferOfOwnership(Cleanable):
             primary_peer: Peer conduit for the real restoration path.
             fallback_peer: Peer conduit paired with the fallback ward.
             spell_obj: Spell whose contract visibility is being restored.
+            share: What the borrower had, as `_describe_share` read it.
 
         Raises:
             RuntimeError: When the primary ward has no restore method and there
@@ -1428,15 +1550,7 @@ class TransferOfOwnership(Cleanable):
         """
         self.check_cleaned()
         try:
-            primary_ward._add_spell_to_contract(
-                spell=spell_obj,
-                conduit=primary_peer,
-                conduit_id=primary_peer._id,
-                permissions=spell_obj.permissions,
-                reason=DetailReason.manual,
-                root_spell_id=spell_obj.spell_id,
-                link_dependencies=False,
-            )
+            self._give_share_back(primary_ward, primary_peer, share, spell_obj)
             return
         except AttributeError as missing_restore:
             # A primary ward without the restore method (a simplified test double) falls back.
@@ -1449,8 +1563,8 @@ class TransferOfOwnership(Cleanable):
             spell=spell_obj,
             conduit=fallback_peer,
             conduit_id=fallback_peer._id,
-            permissions=spell_obj.permissions,
-            reason=DetailReason.manual,
+            permissions=share["permissions"],
+            reason=share["reason"],
             root_spell_id=spell_obj.spell_id,
             link_dependencies=False,
         )
@@ -2071,9 +2185,14 @@ class TransferOfOwnership(Cleanable):
 
         The helper therefore walks every borrower contract that currently
         exposes the spell, removes the detail, and records rollback handlers
-        that can rebuild the prior contract surface if the transfer fails.
+        that can rebuild the prior contract surface if the transfer fails: what
+        the borrower has is read before it is taken (`_describe_share`), and given
+        back after the ownership is undone (`_register_share_restore`).
         Cluster borrowers are treated as already covered by the underlying
         contract removals.
+
+        Best-effort for each borrower: one whose share can't be read or removed -
+        a root that is ending meanwhile - doesn't stop the transfer or the others.
 
         Args:
             borrowers: Borrower descriptors collected during preflight.
@@ -2100,6 +2219,12 @@ class TransferOfOwnership(Cleanable):
                                     owner_conduit = contract._get_peer(borrower_ward)._conduit
                                 except AttributeError:
                                     owner_conduit = None
+                                if borrower_conduit is None:
+                                    # The borrower's root is ending: it has nothing to lose, and nothing to get back.
+                                    continue
+                                share = self._describe_share(
+                                    contract, owner_ward, borrower_conduit, spell_obj.spell_id,
+                                )
                                 owner_is_stub = False
                                 try:
                                     owner_ward._conduit
@@ -2117,14 +2242,14 @@ class TransferOfOwnership(Cleanable):
                                 if owner_is_stub:
                                     primary_ward = owner_ward
                                     fallback_ward = borrower_ward
-                                    primary_peer = borrower_conduit
+                                    primary_peer: Optional[Conduit] = borrower_conduit
                                     fallback_peer = owner_conduit
                                 else:
                                     primary_ward = borrower_ward
                                     fallback_ward = owner_ward
                                     primary_peer = owner_conduit
                                     fallback_peer = borrower_conduit
-                                self._register_rollback(
+                                self._register_share_restore(
                                     partial(
                                         self._restore_contract_entry_with_fallback,
                                         primary_ward=primary_ward,
@@ -2132,6 +2257,7 @@ class TransferOfOwnership(Cleanable):
                                         primary_peer=primary_peer,
                                         fallback_peer=fallback_peer,
                                         spell_obj=spell_obj,
+                                        share=share,
                                     )
                                 )
                                 if owner_conduit is not None:
@@ -2252,6 +2378,8 @@ class TransferOfOwnership(Cleanable):
               0.2.8253. A parked Spell object is never handed to a sub-transfer.
             - A dependency the source does not own, or whose index has no active
               spell, is skipped; so is one whose sub-transfer fails.
+            - Each sub-transfer is cleaned up here, also when it failed
+              (0.2.8355, GitHub #490).
 
         Args:
             deps: Dependency spell ids discovered during preflight.
@@ -2282,7 +2410,10 @@ class TransferOfOwnership(Cleanable):
                     invalidate_after_transfer=self.invalidate_after_transfer,
                     mark_dependencies_dirty=self.mark_dependencies_dirty,
                 )
-                sub_transfer.execute()
+                try:
+                    sub_transfer.execute()
+                finally:
+                    sub_transfer.cleanup()
                 # Mark the dependency's SpellIndex dirty if requested
                 if self.invalidate_after_transfer:
                     if isinstance(dep_spell.spell_index, SpellIndex):
@@ -2535,6 +2666,11 @@ class TransferOfOwnership(Cleanable):
               rather than dropped; since 0.2.8335 so is the reminder's, a failure to
               read the Book or change (nothing is then recorded), and a failure of
               the post-open check - each one note, none raised.
+            - An incomplete rollback - an undo step failed, or a version was left
+              behind - records its failure incident with `repair_owed` (0.2.8355,
+              GitHub #475): a check that passes gives nobody back what is missing,
+              so only the spell leaving its Book closes it. After a complete one
+              the incident closes with the next check that passes.
 
         Args:
             summary: Preflight/transfer summary payload describing the affected
@@ -2591,6 +2727,7 @@ class TransferOfOwnership(Cleanable):
                 details=details,
                 conduit_ids=conduit_ids,
                 change_id=change_id,
+                repair_owed=bool(failures or left),
             )
         except Exception as incident_error:  # best-effort: the transfer's original error must stay the one raised
             exc.add_note(
@@ -2716,7 +2853,7 @@ class TransferOfOwnership(Cleanable):
         Purpose:
             Keep Invariant 2 - every open incident has an open reason in its Book: when the lineage has no open reason
             left in the Book, the IncidentManager is told it settled there, so a settlement the RiskManager announced
-            before the open is applied now.
+            before the open is applied now. The IncidentManager leaves an incident that owes a repair open all the same.
 
         Contract:
             - Asks `RiskManager.lineage_has_open_reason(spellbook_id, lineage_id)`; when False, calls the

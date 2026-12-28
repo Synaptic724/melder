@@ -70,7 +70,7 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         - `_spell`: the Spell, borrowed (never cleaned here); `ReleaseManagedSpell`'s cold resolver reads it through
           `_spell_unless_cleaned` (S4).
         - `_managed_class`: the bound class (`spell.spell`), the key `ReleaseManagedSpell` routes releases by;
-          re-captured when a rebind re-points the pool, and kept after cleanup.
+          re-captured when a rebind re-points the pool, and let go of at cleanup.
 
     Threading:
         - The warm lease (`_idle.pop()` in the plan) and a resetless release below the baseline take no lock:
@@ -85,10 +85,12 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         Cleaned by the owning store's cleanup (root teardown), by an extract that gives it up for good, or by a
         restore that replaces it. `cleanup()` is idempotent and one-way. Objects out stay their holders'; a release
         after teardown raises. Teardown detaches the idle objects and the children maps (swapping in empty ones)
-        and deletes the borrowed Spell under the lock; every other field (the class key included) stays as a
-        documented tombstone, because an emitted plan,
+        and deletes the borrowed Spell and the managed class under the lock, so that a lease or a plan that still
+        holds the pool doesn't keep them alive (0.2.8355, GitHub #491; until then the class stayed). The fields
+        that hold plain values stay as documented tombstones, because an emitted plan,
         a queue waiter, a release or a trim racing the teardown must reach the torn-down `RuntimeError`, not an
-        `AttributeError` (the base pool keeps all of its fields for the same reason).
+        `AttributeError` (the base pool keeps all of its fields for the same reason). The disposal names stay as
+        the pool's own copy: an object that was being built meanwhile is disposed with them (`adopt`).
 
     Registration:
         MELDER KERNEL - guarded. Constructed only by `Creations`; never user-instantiated and never bindable.
@@ -218,8 +220,9 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
             - Outside the lock, in order: each idle object, newest first, with its recorded children (newest
               first); then the records of objects still out (newest record first) - the children die with the
               scope, the objects stay their holders'; then the orphaned records.
-            - Deletes the borrowed Spell while it holds the lock, so `_spell_unless_cleaned` never meets a half-retired
-              pool; the other fields, the class key included, stay as documented tombstones (class docstring).
+            - Deletes the borrowed Spell and the managed class while it holds the lock, so `_spell_unless_cleaned` and
+              `managed_class` never meet a half-retired pool, and swaps the Spell's list of disposal names for a copy;
+              the fields that hold plain values stay as documented tombstones (class docstring).
 
         Raises:
             ExceptionGroup:
@@ -251,8 +254,11 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
             orphaned_children = self._orphaned_children
             self._children_by_object = {}
             self._orphaned_children = []
-            # Under the lock: `_spell_unless_cleaned` reads the cleaned flag and the Spell under it.
+            # Under the lock: `_spell_unless_cleaned` and `managed_class` read the cleaned flag and the field under it.
             del self._spell
+            del self._managed_class
+            # The Spell's own list until now. `adopt` still needs the names, for an object that is being built.
+            self._disposal_method_names = list(self._disposal_method_names)
             condition.notify_all()
 
         failures: List[Exception] = []
@@ -317,12 +323,22 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
 
         Contract:
             The class the managed spell binds (`spell.spell`); every object the pool holds is of exactly this class.
-            Re-captured when a rebind re-points the pool at another Spell object. Readable after cleanup.
+            Re-captured when a rebind re-points the pool at another Spell object. The registry keeps its own key, so
+            nothing needs the class once the pool is cleaned, and the pool lets go of it then.
+
+        Raises:
+            RuntimeError: If the pool was torn down.
+
+        Threading:
+            Reads the cleaned flag and the class under `_lock`, as `cleanup()` writes them.
 
         Returns:
             type: The managed class.
         """
-        return self._managed_class
+        with self._lock:
+            if self._cleaned:
+                raise self._torn_down_error("it manages no class any more.")
+            return self._managed_class
 
     @property
     def spell_id(self) -> str:

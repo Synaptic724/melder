@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 35425eab1c8e86b91a1b00c6ec8bcc316723973495b3c1082feb75a7a496a95b
-FILE COUNT: 1291
+SOURCE FINGERPRINT: 23bef01d9120210f478c5d47441207b6b3ad54226146f1696f44b219f0ca888d
+FILE COUNT: 1293
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -10388,6 +10388,350 @@ def test_a_cleaned_conduit_refuses_both_facades() -> None:
         root.check_if_bound(_Service)
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_ensure_bound_facade.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_gives_shares_back.py
+CONTENT SHA256: 7ee4550af3fb9647c60b8cba8397a5cdedaaa29d2b06e8a28753563781b71e1c
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: after a failed ownership transfer everybody has what they had, and the call leaves no helper behind
+(GitHub #475 and #490, wave 1 of #497).
+
+Until then a transfer that failed late took the spell from its borrowers for good, for three reasons. The undo gave a
+share back before the spell had its old owner again, and that was refused. Taking away the last share had removed the
+link as well, and nothing made it again. And the undo registered the spell without its owner, so the registry kept the
+target's Book: the incident went there, nothing was owed there, and it closed at once.
+
+The worlds: one dynamic frame with an owner that has one spell, a borrower and a target, each a root with its own
+Book. The transfers here fail at their last step (`TransferOfOwnership._gate_transfer_impacts` raises), when
+everything has moved already.
+"""
+from typing import Iterator, List, NamedTuple, Optional, Tuple
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident import Incident
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward import conduit_ward as ward_module
+from melder.aether.conduit.conduit_ward.transfer import transfer_of_ownership as transfer_module
+from melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership import TransferOfOwnership
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.nexus.nexus import Nexus
+
+
+class Shared:
+    """The spell that is borrowed and transferred."""
+
+
+class Part:
+    """A spell that `Whole` is built from."""
+
+
+class Whole:
+    """A spell with a dependency, so that its transfer makes a second helper."""
+
+    def __init__(self, part: Part) -> None:
+        """
+        Keep the injected part.
+
+        Args:
+            part: The dependency.
+        """
+        self.part = part
+
+
+class Share(NamedTuple):
+    """What one borrower has of one spell: its permission, why, for which roots, and who had made the link."""
+
+    permission: str
+    reason: str
+    roots: Tuple[str, ...]
+    linked_by_owner: bool
+
+
+class World:
+    """An owner with one bound class, a borrower and a target, as three roots of one dynamic frame."""
+
+    def __init__(self, frame: str, bound: Tuple[type, ...] = (Shared,), existence: str = "unique") -> None:
+        """
+        Build the three roots.
+
+        Args:
+            frame: The frame's name.
+            bound: The classes that the owner binds; the last one is transferred.
+            existence: The existence they are bound with.
+        """
+        self.frame = frame
+        self.spell_id = ""
+        book = self._book()
+        for cls in bound:
+            self.spell_id = book.bind(spell=cls, existence=existence, permissions="create")
+        self.name = bound[-1].__name__
+        self.owner: Conduit = book.conjure(dynamic=True, name="owner")
+        self.borrower: Conduit = self._book().conjure(dynamic=True, name="borrower")
+        self.target: Conduit = self._book().conjure(dynamic=True, name="target")
+
+    def _book(self) -> Spellbook:
+        """
+        Build one empty Book of the frame.
+
+        Returns:
+            Spellbook: The Book.
+        """
+        return Spellbook(
+            aetheric_frame=self.frame, configuration=SpellbookConfiguration(self.frame).with_defaults(),
+        )
+
+    def share_of(self, borrower: Conduit) -> Optional[Share]:
+        """
+        Read what a conduit borrows of the owner's spell.
+
+        Args:
+            borrower: The borrowing conduit.
+
+        Returns:
+            Optional[Share]: The share, or None when there is no link or no share.
+        """
+        contract = borrower._conduit_ward._find_contract_by_id(self.owner._id)
+        if contract is None:
+            return None
+        detail = contract._get_detail_map(self.owner._conduit_ward).get(self.spell_id)
+        if detail is None:
+            return None
+        return Share(
+            permission=detail.permissions.name,
+            reason=detail.reason.name,
+            roots=tuple(sorted(detail.sources)),
+            linked_by_owner=borrower._id in self.owner._conduit_ward._initiated_index,
+        )
+
+    def fail_a_transfer(self) -> RuntimeError:
+        """
+        Transfer the owner's spell to the target, which the fixture makes fail, and return the error.
+
+        Returns:
+            RuntimeError: What the transfer raised.
+        """
+        with pytest.raises(RuntimeError, match="forced: the last step fails") as raised:
+            self.owner.transfer_spell_ownership(spell=self.spell_id, target_conduit=self.target)
+        return raised.value
+
+    def incident(self) -> Incident:
+        """
+        Return the frame's one incident of a failed transfer.
+
+        Returns:
+            Incident: The incident.
+        """
+        incidents = Aether()._get_incident_manager(self.frame).list_incidents(kind="ownership_transfer_failed")
+        assert len(incidents) == 1
+        return incidents[0]
+
+
+def _reset_world() -> None:
+    """Fresh utility, Nexus and Aether singletons, rebound on Spellbook and Conduit."""
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_world() -> Iterator[None]:
+    """Isolate each test behind fresh singletons."""
+    _reset_world()
+    yield
+    _reset_world()
+
+
+@pytest.fixture
+def last_step_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every transfer fail at its last step, after everything has moved."""
+
+    def _fail(self: TransferOfOwnership, **impacts: object) -> None:
+        """Fail in place of the step that marks what the transfer touched."""
+        raise RuntimeError("forced: the last step fails")
+
+    monkeypatch.setattr(TransferOfOwnership, "_gate_transfer_impacts", _fail)
+
+
+@pytest.mark.parametrize("linked_by", ["owner", "borrower"])
+@pytest.mark.parametrize("permission", ["create", "read"])
+def test_a_borrower_melds_the_same_object_again_after_a_failed_transfer(
+        last_step_fails: None, linked_by: str, permission: str,
+) -> None:
+    """The share and the link are back as they were - permission, reason, roots and who linked - and serve again."""
+    world = World("failed-transfer-borrower")
+    if linked_by == "owner":
+        world.owner.link(world.borrower)
+    else:
+        world.borrower.link(world.owner)
+    world.owner.link(world.target)
+    world.borrower.add_spell_to_contract(spell_id=world.spell_id, conduit=world.owner, permissions=permission)
+    built = world.owner.meld(world.name)
+    before = world.share_of(world.borrower)
+    assert before is not None and before.permission == permission
+    assert before.linked_by_owner is (linked_by == "owner")
+
+    error = world.fail_a_transfer()
+
+    assert world.share_of(world.borrower) == before
+    assert world.borrower.meld(world.name) is built
+    assert world.owner.meld(world.name) is built
+    assert not [note for note in getattr(error, "__notes__", []) if "rollback was incomplete" in note]
+
+
+def test_two_borrowers_both_have_their_share_again(last_step_fails: None) -> None:
+    """Each borrower gets its own share back, not only the first one."""
+    world = World("failed-transfer-two-borrowers")
+    second = world._book().conjure(dynamic=True, name="second")
+    for borrower, permission in ((world.borrower, "create"), (second, "read")):
+        world.owner.link(borrower)
+        borrower.add_spell_to_contract(spell_id=world.spell_id, conduit=world.owner, permissions=permission)
+    before = (world.share_of(world.borrower), world.share_of(second))
+
+    world.fail_a_transfer()
+
+    assert (world.share_of(world.borrower), world.share_of(second)) == before
+    assert None not in before
+
+
+def test_a_target_that_borrowed_the_spell_borrows_it_again(last_step_fails: None) -> None:
+    """The target's own share is taken away before the move; a failed transfer gives that one back as well."""
+    world = World("failed-transfer-target")
+    world.target.link(world.owner)
+    world.target.add_spell_to_contract(spell_id=world.spell_id, conduit=world.owner, permissions="read")
+    built = world.owner.meld(world.name)
+    before = world.share_of(world.target)
+    assert before is not None
+
+    world.fail_a_transfer()
+
+    assert world.share_of(world.target) == before
+    assert world.target.meld(world.name) is built
+
+
+def test_a_share_that_came_from_a_cluster_is_a_cluster_share_again(last_step_fails: None) -> None:
+    """A cluster member keeps the reason of its share, and the cluster still serves one object."""
+    world = World("failed-transfer-cluster", existence="unique_per_conduit_cluster")
+    world.owner.link(world.borrower)
+    world.owner.link(world.target)
+    cloud = world.owner.get_conduit_cloud()
+    cloud.create_cluster("workers")
+    cloud.add_conduit_to_cluster(world.owner, "workers")
+    cloud.get_cluster("workers").elect_leader(world.owner.id)
+    cloud.add_conduit_to_cluster(world.borrower, "workers")
+    before = world.share_of(world.borrower)
+    assert before is not None
+
+    world.fail_a_transfer()
+
+    assert world.share_of(world.borrower) == before
+    assert world.borrower.meld(world.name) is world.owner.meld(world.name)
+
+
+def test_the_incident_is_in_the_old_owners_book_until_the_spell_has_passed_its_check(last_step_fails: None) -> None:
+    """After a complete undo the incident is open where the spell is, and the next check that passes closes it."""
+    world = World("failed-transfer-incident")
+    world.owner.link(world.borrower)
+    world.borrower.add_spell_to_contract(spell_id=world.spell_id, conduit=world.owner)
+
+    world.fail_a_transfer()
+
+    incident = world.incident()
+    assert incident.spellbook_id == world.owner._spellbook.id
+    assert incident.status is IncidentStatus.open
+    world.owner.meld(world.name)
+    world.owner.validate_resolution()
+    assert incident.status is IncidentStatus.resolved
+    assert incident.resolved_by == "validated"
+
+
+def test_the_incident_stays_open_while_a_share_was_not_given_back(
+        last_step_fails: None, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A passed check doesn't bring the share back, so it doesn't close the incident; the spell's end does."""
+    world = World("failed-transfer-incomplete")
+    world.owner.link(world.borrower)
+    world.borrower.add_spell_to_contract(spell_id=world.spell_id, conduit=world.owner)
+
+    def _refuse(self: TransferOfOwnership, **share: object) -> None:
+        """Fail in place of the step that gives a share back."""
+        raise RuntimeError("forced: the share can't be given back")
+
+    monkeypatch.setattr(TransferOfOwnership, "_restore_contract_entry_with_fallback", _refuse)
+    error = world.fail_a_transfer()
+
+    assert any("rollback was incomplete" in note for note in error.__notes__)
+    incident = world.incident()
+    world.owner.meld(world.name)
+    world.owner.validate_resolution()
+    assert incident.status is IncidentStatus.open
+    world.owner.cleanup_spell(spell_id=world.spell_id)
+    assert incident.status is IncidentStatus.resolved
+    assert incident.resolved_by == "removed"
+
+
+@pytest.fixture
+def helpers(monkeypatch: pytest.MonkeyPatch) -> List[TransferOfOwnership]:
+    """Record every transfer helper that is made, by whichever module makes it."""
+    made: List[TransferOfOwnership] = []
+
+    class _Recorded(TransferOfOwnership):
+        """The real helper, which puts itself on the test's list."""
+
+        def __init__(self, **options: object) -> None:
+            """
+            Build the real helper and record it.
+
+            Args:
+                options: The constructor's own options.
+            """
+            super().__init__(**options)
+            made.append(self)
+
+    monkeypatch.setattr(transfer_module, "TransferOfOwnership", _Recorded)
+    monkeypatch.setattr(ward_module, "TransferOfOwnership", _Recorded)
+    return made
+
+
+def test_a_transfer_cleans_up_its_helpers_and_hands_back_its_whole_plan(helpers: List[TransferOfOwnership]) -> None:
+    """The helper of the call and the one of its dependency are ended, and the plan isn't emptied with them."""
+    world = World("transfer-helpers", bound=(Part, Whole))
+    world.owner.link(world.target)
+    world.owner.meld(world.name)
+
+    plan = world.owner.transfer_spell_ownership(
+        spell=world.spell_id, target_conduit=world.target, include_dependencies=True,
+    )
+
+    assert len(helpers) == 3, "the look ahead, the transfer and the one of its dependency"
+    assert all(helper.cleaned for helper in helpers)
+    assert plan["spell_id"] == world.spell_id
+    assert plan["source"] == world.owner.id and plan["target"] == world.target.id
+    assert len(plan["dependencies"]) == 1
+    assert isinstance(world.target.meld(world.name), Whole)
+
+
+def test_a_failed_transfer_cleans_up_its_helpers_too(
+        helpers: List[TransferOfOwnership], last_step_fails: None,
+) -> None:
+    """The call that failed leaves no helper behind that still holds both conduits."""
+    world = World("failed-transfer-helpers")
+
+    world.fail_a_transfer()
+
+    assert len(helpers) == 2
+    assert all(helper.cleaned for helper in helpers)
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_gives_shares_back.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_rollback_reports.py
@@ -27258,6 +27602,129 @@ def test_ownership_transfer_moves_every_binding_of_the_spell() -> None:
         root.cleanup()
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_store_slots_by_binding.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_teardown_errors_reach_the_log.py
+CONTENT SHA256: aba0167a7a6424ba49fd254c4041232ad7ca25afba4c1136021c52d50daacf03
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: an error late in a teardown is logged, because a part that borrows a logger doesn't end it (GitHub #493,
+wave 1 of #497).
+
+Until then the ward ended the logger that it shares with its Conduit, and the Book's cache utility the one that it
+shares with its Book. Whatever failed after that in the same teardown was logged nowhere.
+"""
+import logging
+from typing import Iterator, List
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.creations.creations import Creations
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.helpers.init_helpers import InitHelpers
+from melder.utilities.logger.safe_logger import SafeLogger
+
+
+class Service:
+    """A plain spell."""
+
+
+class _Lines(logging.Handler):
+    """Keeps the text of every record that it gets."""
+
+    def __init__(self) -> None:
+        """Start with no line."""
+        super().__init__()
+        self.texts: List[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """
+        Keep one record's text.
+
+        Args:
+            record: The logged record.
+        """
+        self.texts.append(record.getMessage())
+
+
+def _reset_aether() -> None:
+    """Make a fresh Aether and rebind it on Spellbook and Conduit."""
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    _reset_aether()
+    yield
+    _reset_aether()
+
+
+@pytest.fixture
+def lines() -> Iterator[_Lines]:
+    """Give a standard logger of this test's own, and take its handler off again."""
+    handler = _Lines()
+    logger = logging.getLogger("melder-teardown-errors")
+    logger.setLevel(logging.DEBUG)
+    logger.addHandler(handler)
+    yield handler
+    logger.removeHandler(handler)
+
+
+def _root(frame: str) -> Conduit:
+    """
+    Conjure one dynamic root with a bound class.
+
+    Args:
+        frame: The frame's name.
+
+    Returns:
+        Conduit: The root.
+    """
+    book = Spellbook(aetheric_frame=frame, configuration=SpellbookConfiguration(frame).with_defaults())
+    book.bind(spell=Service, existence="unique")
+    return book.conjure(dynamic=True, name="root")
+
+
+def test_an_error_after_the_wards_end_is_logged(lines: _Lines, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The store ends after the ward; what goes wrong there stands in the Conduit's log."""
+    root = _root("teardown-ward")
+    shared: SafeLogger = InitHelpers.resolve_safe_logger(logging.getLogger("melder-teardown-errors"))
+    root._logger = shared
+    root._conduit_ward._logger = shared
+
+    def _fail(self: Creations) -> None:
+        """Fail in place of the store's cleanup."""
+        raise RuntimeError("forced: the store can't end")
+
+    monkeypatch.setattr(Creations, "cleanup", _fail)
+    root.cleanup()
+
+    assert any("Error cleaning creations" in text for text in lines.texts)
+    assert shared.cleaned is True, "the Conduit still ends its own logger, last"
+
+
+def test_the_books_cache_utility_leaves_the_books_logger_alone() -> None:
+    """The Book goes on logging with its logger after its cache utility has ended."""
+    root = _root("teardown-cache")
+    book = root._spellbook
+    caching_system = book._get_or_create_caching_system()
+    assert caching_system._logger is book._logger
+
+    caching_system.cleanup()
+
+    assert book._logger.cleaned is False
+    book._caching_system = None
+    root.cleanup()
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_teardown_errors_reach_the_log.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_transactions.py
@@ -67859,7 +68326,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_bind.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_bind_inactive_public_surface.py
-CONTENT SHA256: 85e7de1a31bf4002ec243293b0891ed544f439d1a70c816a2cf0c67257f32d93
+CONTENT SHA256: 2f7dbdd920465023b9b412297baa54d155ca2454569ef6ce8942b5c6c763e213
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -67887,7 +68354,7 @@ so the two share the index's address and only the active one is served there.
 Validation: Not run.
 """
 
-from typing import Any
+from typing import Any, List
 
 import pytest
 
@@ -68108,6 +68575,63 @@ def test_component_a_parked_id_blocks_a_duplicate_bind() -> None:
     assert "collision" in str(excinfo.value).lower(), (
         f"a PARKED spell_id failed to reserve its id; got: {excinfo.value}"
     )
+
+
+@pytest.mark.parametrize("through", ["spellbook", "conduit"])
+@pytest.mark.parametrize("target", [None, 5, 3.5, True, "text", b"bytes"])
+def test_component_bind_inactive_refuses_what_bind_refuses(through: str, target: Any) -> None:
+    """
+    Purpose:
+        A version is a spell, so it takes the targets that `bind` takes (GitHub #472). Until then a number
+        or a text was staged, and None ended in an AttributeError.
+    Contract:
+        - The error is of the type that `bind` raises for the same target, and names the verb.
+        - Nothing is registered, and no hook has run.
+    Args:
+        through: The surface that is called.
+        target: What is staged.
+    Returns:
+        None.
+    """
+    spellbook, conduit, spell_index = _host("parked-target")
+    ran: List[str] = []
+    spellbook.add_bind_hooks(pre=[lambda reference: ran.append("pre")])
+    ids_before = set(spellbook._spell_ids)
+
+    with pytest.raises((TypeError, ValueError)) as by_bind:
+        spellbook.bind(spell=target, existence="unique")
+    surface = spellbook if through == "spellbook" else conduit
+    with pytest.raises(type(by_bind.value), match="bind_inactive"):
+        surface.bind_inactive(spell=target, spell_index=spell_index, spellframe="parked", existence="unique")
+
+    assert ran == []
+    assert spellbook._inactive_spells == {}
+    assert spellbook._spell_ids == ids_before
+
+
+def test_component_bind_inactive_refuses_an_automatic_world_before_any_hook_runs() -> None:
+    """
+    Purpose:
+        A call that isn't allowed is refused before anything has happened (GitHub #472). Until then the
+        user's pre and activation hooks ran first, and only then came the refusal.
+    Returns:
+        None.
+    """
+    spellbook = _dynamic_book("parked-automatic")
+    spellbook.bind(spell=ParkedHostService, spellframe="parked", existence="unique")
+    spell_index = next(iter(spellbook.spells.keys()))
+    ran: List[str] = []
+    spellbook.add_bind_hooks(
+        pre=[lambda reference: ran.append("pre")], activation=[lambda spell: ran.append("activation")],
+    )
+
+    with pytest.raises(RuntimeError, match="requires a dynamic Spellbook posture"):
+        spellbook.bind_inactive(
+            spell=ParkedCandidateService, spell_index=spell_index, spellframe="parked", existence="unique",
+        )
+
+    assert ran == []
+    assert spellbook._inactive_spells == {}
 ================================================================================
 END FILE: tests/component/melder/spellbook/test_spellbook_component_bind_inactive_public_surface.py
 ================================================================================
@@ -220553,7 +221077,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_permission_policy_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership.py
-CONTENT SHA256: 543cc0310a26ad85782d1691a06893d7ef56b252796d31b028e4a6293911a4cc
+CONTENT SHA256: a93b78ea64a969bb874521cdc1f849c0520554c9933a095dd667ae3d479e885e
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -220956,6 +221480,7 @@ class FakeIncidentManager:
         conduit_ids: Tuple[str, ...] = (),
         change_id: Optional[str] = None,
         found_by: Optional[str] = None,
+        repair_owed: bool = False,
     ) -> None:
         """
         Record an incident payload for assertions.
@@ -220973,6 +221498,7 @@ class FakeIncidentManager:
             conduit_ids: The conduits the incident names.
             change_id: The change that surfaced it.
             found_by: The check that found it.
+            repair_owed: Whether a passed check must not close it.
         """
         self.incidents.append(
             {
@@ -220988,6 +221514,7 @@ class FakeIncidentManager:
                 "conduit_ids": tuple(conduit_ids),
                 "change_id": change_id,
                 "found_by": found_by,
+                "repair_owed": repair_owed,
             }
         )
 
@@ -221575,6 +222102,7 @@ class FakeConduitWard:
         """
         self._policy = policy
         self._contracts: Dict[str, Any] = {}
+        self._initiated_index: Dict[str, str] = {}
         self.link_calls: List[Any] = []
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
@@ -221639,6 +222167,17 @@ class FakeConduitWard:
             conduit_id: Peer conduit id.
         """
         self.remove_calls.append({"spell_id": spell_id, "conduit": conduit, "conduit_id": conduit_id})
+
+    def _find_contract_by_id(self, conduit_id: str) -> Optional[Any]:
+        """
+        Answer that no contract with the peer is left, as after a contract's last share went.
+
+        Args:
+            conduit_id: Peer conduit id.
+        Returns:
+            None; a test that needs a contract replaces the method.
+        """
+        return None
 
     def _get_contracted_conduits(self) -> List[Any]:
         """
@@ -221751,6 +222290,19 @@ class FakeConduit:
         return None
 
 
+def build_detail(spell_id: str, permissions: Permissions = Permissions.create) -> SimpleNamespace:
+    """
+    Build the detail of one share: what the transfer reads before it takes the share away.
+
+    Args:
+        spell_id: The shared spell_id, which is also the root it was pulled for.
+        permissions: The permission it was shared with.
+    Returns:
+        SimpleNamespace: The detail stand-in.
+    """
+    return SimpleNamespace(permissions=permissions, reason=DetailReason.manual, sources={spell_id})
+
+
 class FakeContract:
     """
     Contract stub exposing detail maps and peer lookups.
@@ -221788,8 +222340,8 @@ class FakeContract:
         self._id = contract_id
         self._ward_a = ward_a
         self._ward_b = ward_b
-        self._details_a = {spell_id: "detail"} if details_in_a else {}
-        self._details_b = {spell_id: "detail"} if details_in_b else {}
+        self._details_a = {spell_id: build_detail(spell_id)} if details_in_a else {}
+        self._details_b = {spell_id: build_detail(spell_id)} if details_in_b else {}
         self._peer_a = SimpleNamespace(_conduit=conduit_a)
         self._peer_b = SimpleNamespace(_conduit=conduit_b)
 
@@ -221808,6 +222360,17 @@ class FakeContract:
         if ward is self._ward_b:
             return spell_id in self._details_b
         return False
+
+    def _get_detail_map(self, ward: FakeConduitWard) -> Dict[str, SimpleNamespace]:
+        """
+        Return the details kept under one ward.
+
+        Args:
+            ward: Ward to read.
+        Returns:
+            The ward's own map, spell id to detail.
+        """
+        return self._details_a if ward is self._ward_a else self._details_b
 
     def _get_peer(self, ward: FakeConduitWard) -> SimpleNamespace:
         """
@@ -223154,6 +223717,7 @@ def test_unshare_target_conduit_contract_removes_target_detail_and_registers_rol
     """
     env = build_environment()
     remove_calls: List[Dict[str, Any]] = []
+    # A contract keeps a share under the ward of the lender, which is the source here.
     target_contract = FakeContract(
         "target-contract",
         env.target_ward,
@@ -223161,8 +223725,8 @@ def test_unshare_target_conduit_contract_removes_target_detail_and_registers_rol
         env.target,
         env.source,
         spell_id=env.spell.spell_id,
-        details_in_a=True,
-        details_in_b=False,
+        details_in_a=False,
+        details_in_b=True,
     )
     target_contract._lock = threading.RLock()
 
@@ -223727,6 +224291,60 @@ def test_restore_contract_entry_removes_when_not_existed() -> None:
     assert len(env.source_ward.remove_calls) == 1
 
 
+def build_share(linked_by_owner: bool = False) -> Dict[str, Any]:
+    """
+    Build what a borrower had of the default spell, as `TransferOfOwnership._describe_share` reads it.
+
+    Args:
+        linked_by_owner: Whether the owner had made the link.
+    Returns:
+        Dict[str, Any]: The share.
+    """
+    return {
+        "permissions": Permissions.read,
+        "reason": DetailReason.manual,
+        "root_spell_ids": (DEFAULT_SPELL_ID,),
+        "linked_by_owner": linked_by_owner,
+    }
+
+
+@pytest.mark.parametrize("linked_by_owner", [True, False])
+def test_a_share_is_given_back_over_a_link_from_the_side_that_had_made_it(linked_by_owner: bool) -> None:
+    """
+    Verify the undo of an unshare whose contract went with its last share (GitHub #475).
+
+    Contract:
+    - No contract is left, so the link is made again, by the side that had made it.
+    - The share has the permission that the borrower had.
+    """
+    env = build_environment()
+    env.peer._conduit_ward._conduit = env.peer
+    TransferOfOwnership._give_share_back(
+        env.peer._conduit_ward, env.source, build_share(linked_by_owner=linked_by_owner), env.spell,
+    )
+    assert env.source_ward.link_calls == ([env.peer] if linked_by_owner else [])
+    assert env.peer._conduit_ward.link_calls == ([] if linked_by_owner else [env.source])
+    assert [call["permissions"] for call in env.peer._conduit_ward.add_calls] == [Permissions.read]
+
+
+def test_shares_are_given_back_after_every_other_undo_step() -> None:
+    """
+    Verify the order of the undo (GitHub #475): a share needs the old owner first, whenever its step was registered.
+
+    Contract:
+    - Other steps run newest first, also one that was registered after the share's.
+    - The share's step runs last.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+    ran: List[str] = []
+    transfer._register_rollback(lambda: ran.append("first"))
+    transfer._register_share_restore(lambda: ran.append("share"))
+    transfer._register_rollback(lambda: ran.append("second"))
+    assert transfer._rollback() == []
+    assert ran == ["second", "first", "share"]
+
+
 def test_restore_contract_entry_with_fallback_uses_primary() -> None:
     """
     Verify fallback helper uses the primary ward when available.
@@ -223748,6 +224366,7 @@ def test_restore_contract_entry_with_fallback_uses_primary() -> None:
         primary_peer=env.peer,
         fallback_peer=env.target,
         spell_obj=env.spell,
+        share=build_share(),
     )
 
     assert len(env.source_ward.add_calls) == 1
@@ -223776,6 +224395,7 @@ def test_restore_contract_entry_with_fallback_uses_fallback_on_attribute_error()
         primary_peer=env.peer,
         fallback_peer=env.target,
         spell_obj=env.spell,
+        share=build_share(),
     )
 
     assert len(env.source_ward.add_calls) == 1
@@ -223806,7 +224426,9 @@ def test_restore_contract_entry_with_fallback_raises_a_primary_error_without_the
         target_conduit=env.target,
         spell=env.spell,
     )
-    primary_ward = SimpleNamespace(_add_spell_to_contract=_boom)
+    primary_ward = SimpleNamespace(
+        _find_contract_by_id=lambda conduit_id: "a contract that is left", _add_spell_to_contract=_boom,
+    )
 
     with pytest.raises(RuntimeError, match="boom"):
         transfer._restore_contract_entry_with_fallback(
@@ -223815,6 +224437,7 @@ def test_restore_contract_entry_with_fallback_raises_a_primary_error_without_the
             primary_peer=env.peer,
             fallback_peer=env.target,
             spell_obj=env.spell,
+            share=build_share(),
         )
 
     assert env.source_ward.add_calls == []
@@ -223842,6 +224465,7 @@ def test_restore_contract_entry_with_fallback_reports_when_no_ward_can_restore()
             primary_peer=env.peer,
             fallback_peer=None,
             spell_obj=env.spell,
+            share=build_share(),
         )
     assert isinstance(raised.value.__cause__, AttributeError)
 
@@ -224836,15 +225460,16 @@ def test_flip_registry_and_spellbooks_raises_on_target_spell_id_pool_collision()
 # _owner_conduit_id). The guard those tests asserted no longer exists by design.
 
 
-def test_unshare_everywhere_uses_spell_permissions_on_rollback() -> None:
+def test_unshare_everywhere_gives_back_the_permission_that_the_borrower_had() -> None:
     """
-    Verify unshare rollback restores permissions from the spell.
+    Verify unshare rollback restores the share's permission, and not the spell's (GitHub #475).
 
     Contract:
-    - Rollback uses the spell permissions when present.
+    - The spell may be created by its borrowers; this one only had read.
     """
     env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
     env.spell.permissions = Permissions.create
+    env.contract._details_a[env.spell.spell_id] = build_detail(env.spell.spell_id, Permissions.read)
     transfer = TransferOfOwnership(
         source_conduit=env.source,
         target_conduit=env.target,
@@ -224853,7 +225478,7 @@ def test_unshare_everywhere_uses_spell_permissions_on_rollback() -> None:
     transfer._unshare_everywhere([{"type": "contract"}], env.spell)
     transfer._rollback()
     assert env.contract_ward_a.add_calls
-    assert env.contract_ward_a.add_calls[0]["permissions"] == Permissions.create
+    assert env.contract_ward_a.add_calls[0]["permissions"] == Permissions.read
 
 
 def test_repoint_borrowers_skips_target_inbound_only() -> None:
@@ -224963,6 +225588,32 @@ def test_enumerate_dependencies_returns_copy() -> None:
     deps = transfer._enumerate_dependencies(env.spell)
     deps.append("dep-3")
     assert env.spell.dependencies == ["dep-1", "dep-2"]
+
+
+@pytest.mark.parametrize(("rollback_failures", "left_in_target", "owed"), [
+    ([], [], False),
+    (["a step: RuntimeError: refused"], [], True),
+    ([], [{"spell_id": "parked", "state": "parked"}], True),
+])
+def test_a_failed_transfers_incident_owes_a_repair_only_when_something_is_missing(
+        rollback_failures: List[str], left_in_target: List[Dict[str, str]], owed: bool,
+) -> None:
+    """
+    Verify which failure incidents a passed check must not close (GitHub #475).
+
+    Contract:
+    - A complete undo owes nothing.
+    - A step that failed, or a version left in the target's Book, is missing until the spell is gone.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+    summary = {
+        "spell_id": env.spell.spell_id, "spell_index": env.spell.spell_index, "source": env.source._id,
+        "target": env.target._id, "borrowers": [], "dependencies": [], "creations": {}, "op_id": "op-1", "options": {},
+    }
+    transfer._record_incident(summary, RuntimeError("boom"), rollback_failures, left_in_target)
+    assert env.incident_manager.incidents[0]["kind"] == "ownership_transfer_failed"
+    assert env.incident_manager.incidents[0]["repair_owed"] is owed
 
 
 def test_record_incident_skips_warning_when_revalidator_present() -> None:
@@ -225377,6 +226028,12 @@ def test_transfer_owned_dependencies_marks_dirty_when_invalidate_true(monkeypatc
             """
             recorded.append(self.spell)
 
+        def cleanup(self) -> None:
+            """
+            Record that the helper was ended after its run (GitHub #490).
+            """
+            recorded.append("cleaned")
+
     monkeypatch.setattr(transfer_module, "TransferOfOwnership", FakeTransfer)
     transfer = TransferOfOwnership(
         source_conduit=env.source,
@@ -225386,7 +226043,7 @@ def test_transfer_owned_dependencies_marks_dirty_when_invalidate_true(monkeypatc
         invalidate_after_transfer=True,
     )
     transfer._transfer_owned_dependencies(["dep-1"])
-    assert recorded == [env.dependency_spells["dep-1"]]
+    assert recorded == [env.dependency_spells["dep-1"], "cleaned"]
     assert env.states_system.mark_calls
 
 
@@ -225751,7 +226408,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_o
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_contracts.py
-CONTENT SHA256: 49635e96088595f35f0e3ef5cbb63a2c8e9bb806f74e6717533b0282d559fcc9
+CONTENT SHA256: 946ba2a8fc34c6b2c5b46eb33438ecb3281d471249b07930a8d475fd8ff0299a
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -226112,6 +226769,7 @@ class FakeIncidentManager:
         conduit_ids: Any = (),
         change_id: Optional[str] = None,
         found_by: Optional[str] = None,
+        repair_owed: bool = False,
     ) -> None:
         """
         Record an incident payload.
@@ -226129,6 +226787,7 @@ class FakeIncidentManager:
             conduit_ids: The conduits the incident names.
             change_id: The change that surfaced it.
             found_by: The check that found it.
+            repair_owed: Whether a passed check must not close it.
         """
         self.incidents.append(
             {
@@ -226696,6 +227355,7 @@ class FakeConduitWard:
         """
         self._policy = policy
         self._contracts: Dict[str, Any] = {}
+        self._initiated_index: Dict[str, str] = {}
         self.link_calls: List[Any] = []
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
@@ -226760,6 +227420,17 @@ class FakeConduitWard:
             conduit_id: Peer conduit id.
         """
         self.remove_calls.append({"spell_id": spell_id, "conduit": conduit, "conduit_id": conduit_id})
+
+    def _find_contract_by_id(self, conduit_id: str) -> Optional[Any]:
+        """
+        Answer that no contract with the peer is left, as after a contract's last share went.
+
+        Args:
+            conduit_id: Peer conduit id.
+        Returns:
+            None; a test that needs a contract replaces the method.
+        """
+        return None
 
     def _get_contracted_conduits(self) -> List[Any]:
         """
@@ -226872,6 +227543,19 @@ class FakeConduit:
         return None
 
 
+def build_detail(spell_id: str, permissions: Permissions = Permissions.create) -> SimpleNamespace:
+    """
+    Build the detail of one share: what the transfer reads before it takes the share away.
+
+    Args:
+        spell_id: The shared spell_id, which is also the root it was pulled for.
+        permissions: The permission it was shared with.
+    Returns:
+        SimpleNamespace: The detail stand-in.
+    """
+    return SimpleNamespace(permissions=permissions, reason=DetailReason.manual, sources={spell_id})
+
+
 class FakeContract:
     """
     Contract stub providing detail maps and peer resolution.
@@ -226905,8 +227589,8 @@ class FakeContract:
         self._id = contract_id
         self._ward_a = ward_a
         self._ward_b = ward_b
-        self._details_a = {spell_id: "detail"} if details_in_a else {}
-        self._details_b = {spell_id: "detail"} if details_in_b else {}
+        self._details_a = {spell_id: build_detail(spell_id)} if details_in_a else {}
+        self._details_b = {spell_id: build_detail(spell_id)} if details_in_b else {}
         self._peer_a = SimpleNamespace(_conduit=conduit_a)
         self._peer_b = SimpleNamespace(_conduit=conduit_b)
 
@@ -226925,6 +227609,17 @@ class FakeContract:
         if ward is self._ward_b:
             return spell_id in self._details_b
         return False
+
+    def _get_detail_map(self, ward: FakeConduitWard) -> Dict[str, SimpleNamespace]:
+        """
+        Return the details kept under one ward.
+
+        Args:
+            ward: Ward to read.
+        Returns:
+            The ward's own map, spell id to detail.
+        """
+        return self._details_a if ward is self._ward_a else self._details_b
 
     def _get_peer(self, ward: FakeConduitWard) -> SimpleNamespace:
         """
@@ -231827,7 +232522,7 @@ END FILE: tests/unit/melder/aether/conduit/creations/test_managed_spell_lease.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity.py
-CONTENT SHA256: cc26192287557a5195ff4ab9b505e5f4696ec66e6f477abd5fea6dc8c7d1a2de
+CONTENT SHA256: 0e64d39be617a93b0f1c5658cc5a9e3220dabafc1dcfe9bbebe7a0e31101ac3c
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -232759,12 +233454,35 @@ def test_cleanup_of_an_empty_pool_retires_it_quietly() -> None:
         pool.reserve()
 
 
-def test_managed_class_is_the_bound_class_and_survives_cleanup() -> None:
-    """The pool keeps the class the registry keys on, readable after teardown."""
-    pool = _pool()
-    assert pool.managed_class is _Pooled
+def test_a_cleaned_pool_lets_go_of_the_class_it_managed() -> None:
+    """The registry keys on the class while the pool lives; a cleaned pool that somebody still holds keeps none."""
+
+    class _Managed:
+        """A managed class that only the pool and this test know."""
+
+    spell = _SpellStub()
+    spell.spell = _Managed
+    pool = ManagedSpellQuantity(spell=spell, owner_conduit_id="root-1", time_func=_Clock())
+    assert pool.managed_class is _Managed
+    managed = weakref.ref(_Managed)
     pool.cleanup()
-    assert pool.managed_class is _Pooled
+    with pytest.raises(RuntimeError, match="manages no class any more"):
+        _ = pool.managed_class
+    del _Managed, spell
+    gc.collect()
+    assert managed() is None
+
+
+def test_an_object_built_while_the_pool_ended_is_still_disposed_by_name() -> None:
+    """The disposal names outlive the cleanup, and as the pool's own copy: the Spell's list may be emptied."""
+    log: List[str] = []
+    spell = _SpellStub()
+    pool = ManagedSpellQuantity(spell=spell, owner_conduit_id="root-1", time_func=_Clock())
+    pool.cleanup()
+    spell.disposal_method_names.clear()
+    with pytest.raises(RuntimeError, match="its children were disposed"):
+        pool.adopt(_Pooled("late", log), [(_Pooled("child", log), ["close"])])
+    assert log == ["close:late", "close:child"]
 
 
 def test_a_rebind_moves_the_managed_class() -> None:
@@ -267137,7 +267855,7 @@ END FILE: tests/unit/melder/aether/dev_ops/incident_manager/test_incident_manage
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/incident_manager/test_incident_manager_lifecycle.py
-CONTENT SHA256: ac6a4a155e1c5a9a1437df66ec979b98792e6a6d165589b785fac134d8d515f0
+CONTENT SHA256: 7342aa9db57fdec1292204e759b05e29983d18d1b4390ec21340df100e5528ec
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -267987,6 +268705,38 @@ def test_opens_racing_settlements_keep_each_key_consistent(manager: IncidentMana
     )
     reopened = _open_root(manager, lineage=keys[0])
     assert _record(manager, reopened).occurrence_count == 1
+
+
+def test_an_incident_that_owes_a_repair_is_closed_only_when_its_lineage_leaves_the_book(
+        manager: IncidentManager,
+) -> None:
+    """
+    A passed check settles what a check can settle, and a repair isn't that (GitHub #475).
+
+    Contract:
+    - "validated" closes the ordinary transfer incident, and passes over the one that owes a repair.
+    - A label works on it as on any other.
+    - "removed" closes it.
+    """
+    arguments: Dict[str, Any] = {
+        "kind": "ownership_transfer_failed", "severity": IncidentSeverity.error, "summary": "boom",
+        "spellbook_id": "book-1", "spell_index_id": "idx-a", "root_cause_code": "RuntimeError",
+        "root_cause_details": "boom",
+    }
+    undone = manager.create_incident(**arguments)
+    incomplete = manager.create_incident(**arguments, repair_owed=True)
+    assert (undone.repair_owed, incomplete.repair_owed) == (False, True)
+
+    manager.on_lineage_settled("book-1", "idx-a", RiskManager.LINEAGE_SETTLED_VALIDATED)
+    assert undone.status is IncidentStatus.resolved
+    assert incomplete.status is IncidentStatus.open
+    incomplete.acknowledge()
+    manager.on_lineage_settled("book-1", "idx-a", RiskManager.LINEAGE_SETTLED_VALIDATED)
+    assert incomplete.status is IncidentStatus.acknowledged
+
+    manager.on_lineage_settled("book-1", "idx-a", RiskManager.LINEAGE_SETTLED_REMOVED)
+    assert incomplete.status is IncidentStatus.resolved
+    assert incomplete.resolved_by == RiskManager.LINEAGE_SETTLED_REMOVED
 ================================================================================
 END FILE: tests/unit/melder/aether/dev_ops/incident_manager/test_incident_manager_lifecycle.py
 ================================================================================
@@ -318056,10 +318806,12 @@ END FILE: tests/unit/melder/aether/test_static_command_system_direct.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_static_frame_viewer.py
-CONTENT SHA256: d56a0aaf6cdc90e661ecb2dd1c4b09626e03e53382c8601e0b34fc81fd03a787
+CONTENT SHA256: fa853691a5e5aee977efefeca4bf0c9d1b64e80eaaf7d4eae976c250d7c9674e
 SOURCE ENCODING: utf-8
 ================================================================================
+from contextlib import contextmanager
 from types import SimpleNamespace
+from typing import Callable, Iterator, List, Tuple
 
 import pytest
 
@@ -318293,6 +319045,53 @@ def test_static_frame_viewer_live_projection_filters_and_owner_resolution_work(m
         ),
     )
     assert original_get_owner(viewer, "ops", "missing") is None
+
+
+@pytest.mark.parametrize(("action_name", "call"), [
+    ("clone", lambda viewer: viewer.clone()),
+    ("list_spell_source_ids_for_frame", lambda viewer: viewer.list_spell_source_ids_for_frame("ops")),
+])
+def test_the_static_viewers_own_calls_run_the_rooms_hooks(
+        action_name: str, call: Callable[[StaticFrameViewer], object],
+) -> None:
+    """
+    The two calls that the static viewer overrides are viewer actions like all others (GitHub #420).
+
+    Args:
+        action_name: The name the hooks are registered under.
+        call: The call on the viewer.
+    """
+    entered: List[Tuple[str, str]] = []
+
+    @contextmanager
+    def _scope(*, category: str, action_name: str) -> Iterator[None]:
+        """Record one action's hook scope."""
+        entered.append((category, action_name))
+        yield
+
+    viewer = StaticFrameViewer(rift=_build_viewer(("ops",))._rift, action_hook_scope_factory=_scope)
+    call(viewer)
+    assert ("viewer", action_name) in entered
+
+
+@pytest.mark.parametrize("call", [
+    lambda viewer: viewer.clone(),
+    lambda viewer: viewer.list_spell_source_ids_for_frame("ops"),
+])
+def test_the_static_viewers_own_calls_are_refused_once_the_gate_is_closed(
+        call: Callable[[StaticFrameViewer], object],
+) -> None:
+    """
+    A Rift that is being removed lets nobody in, through these two doors either (GitHub #420).
+
+    Args:
+        call: The call on the viewer.
+    """
+    viewer = StaticFrameViewer.from_frame_viewer(_build_viewer(("ops",)))
+    call(viewer)
+    viewer._rift.rift_gate.close_terminally()
+    with pytest.raises(RuntimeError):
+        call(viewer)
 ================================================================================
 END FILE: tests/unit/melder/aether/test_static_frame_viewer.py
 ================================================================================
@@ -394833,16 +395632,19 @@ END FILE: tests/unit/melder/spellbook/test_resolution_style_matrix.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_scan_bind.py
-CONTENT SHA256: 089a523bb761ce43a301d47242e02fd47ba950c3101ef0e9953b189633c8675d
+CONTENT SHA256: 07619df06f201ea7fa664a1ca11b673d811ae96ce486dc93142ee7e07a04bfcf
 SOURCE ENCODING: utf-8
 ================================================================================
 import types
 import uuid
+from typing import List
 
 import pytest
 
 from melder.aether.aether import Aether
+from melder.aether.conduit import conduit as conduit_module
 from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook import spellbook as spellbook_module
 from melder.aether.spellbook.bind.scan import scan_bind
 from melder.aether.spellbook.bind.scan import Scan
 from melder.aether.spellbook.existence.existence import Existence
@@ -395170,6 +395972,64 @@ def test_scan_requires_spellbook_and_module_and_valid_metadata() -> None:
     with pytest.raises(TypeError, match="invalid or corrupted"):
         scanner.scan_module(module)
 
+
+@pytest.mark.parametrize("fails", [False, True])
+@pytest.mark.parametrize("through", ["spellbook", "conduit"])
+def test_a_scans_helper_is_cleaned_when_the_scan_ends(
+        monkeypatch: pytest.MonkeyPatch, through: str, fails: bool,
+) -> None:
+    """
+    Purpose:
+        What a scan builds to do its work ends with the scan, on both ways in and also when it fails
+        (GitHub #489). Until then nobody cleaned it.
+    Args:
+        monkeypatch: Swaps the helper class for one that records itself.
+        through: The surface that is called.
+        fails: Whether a second target refuses its bind.
+    Returns:
+        None.
+    """
+    made: List[Scan] = []
+
+    class _Recorded(Scan):
+        """The real helper, which puts itself on the test's list."""
+
+        def __init__(self, spellbook: Spellbook) -> None:
+            """
+            Build the real helper and record it.
+
+            Args:
+                spellbook: The Book it binds into.
+            """
+            super().__init__(spellbook)
+            made.append(self)
+
+    monkeypatch.setattr(spellbook_module, "Scan", _Recorded)
+    monkeypatch.setattr(conduit_module, "Scan", _Recorded)
+
+    class First:
+        """The target that is bound."""
+
+    class Second:
+        """The target that collides with the first one when the scan is to fail."""
+
+    module = _make_module("scan_helper_module")
+    targets = (First, Second) if fails else (First,)
+    for target in targets:
+        target.__module__ = module.__name__
+        scan_bind(existence="unique", permissions="create", spellframe="same", binding_name="same")(target)
+        setattr(module, target.__name__, target)
+    spellbook = _make_spellbook()
+    surface = spellbook if through == "spellbook" else spellbook.conjure(dynamic=True, name="scan-helper-root")
+
+    if fails:
+        with pytest.raises(RuntimeError):
+            surface.scan(module)
+    else:
+        assert len(surface.scan(module)) == 1
+
+    assert len(made) == 1
+    assert made[0].cleaned is True
 ================================================================================
 END FILE: tests/unit/melder/spellbook/test_scan_bind.py
 ================================================================================
@@ -422964,7 +423824,7 @@ END FILE: tests/unit/melder/utilities/test_asset_cache.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/test_caching_system.py
-CONTENT SHA256: da5ab21877065b2e5928d13f0244b348de444df51295af5a64b903b9284f16df
+CONTENT SHA256: 406db62cb0233d0af57ab2cac1df1928da1c752ff579179001b1914e754d4e02
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -422978,6 +423838,7 @@ import pytest
 
 from melder.__version__ import __version__
 from melder.utilities.caching_system.caching_system import CachingSystem
+from melder.utilities.logger.safe_logger import SafeLogger
 
 
 def _prepare_cache_root(path: Path) -> Path:
@@ -423709,6 +424570,30 @@ def test_caching_system_accepts_current_bundle_without_world_stamp_as_unstamped(
         assert marshal.loads(caching_system.bundle_path.read_bytes())["world_stamp"] == "d" * 64
     finally:
         caching_system.cleanup()
+
+
+def test_caching_system_ends_only_a_logger_that_it_made_itself(tmp_path: Path) -> None:
+    """
+    Verify who ends the logger of a cache utility (GitHub #493).
+
+    Contract:
+        - A SafeLogger that is handed in belongs to somebody else: it goes on after the cleanup.
+        - The wrapper that the utility makes around a standard logger is its own, and ends with it.
+
+    Returns:
+        None.
+    """
+    borrowed = SafeLogger(logging.getLogger("caching-system-borrowed"))
+    borrower = CachingSystem(
+        frame_name="frame-a", conduit_name="borrower", cache_root_path=tmp_path, logger=borrowed,
+    )
+    borrower.cleanup()
+    assert borrowed.cleaned is False
+
+    owner = _make_cache_utility(conduit_name="owner", cache_root_path=tmp_path)
+    own = owner._logger
+    owner.cleanup()
+    assert own.cleaned is True
 ================================================================================
 END FILE: tests/unit/melder/utilities/test_caching_system.py
 ================================================================================

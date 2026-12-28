@@ -4375,11 +4375,12 @@ class Conduit(Cleanable):
                 is not enabled, or there is no owning Spellbook; from the Spellbook,
                 if `spell_index` is another Spellbook's (nothing is registered).
             TypeError:
-                If resolvable is not a bool or Bind rejects the target (a managed option of
-                the wrong type or a managed non-class included).
+                If the target is a bool, a number, a text or bytes, resolvable is not a bool
+                or Bind rejects the target (a managed option of the wrong type or a managed
+                non-class included).
             ValueError:
-                If a managed option is malformed or set on another existence, or the
-                version is bound another way than `spell_index`'s versions (the message
+                If the target is None, a managed option is malformed or set on another
+                existence, or the version is bound another way than `spell_index`'s versions (the message
                 names both bindings and the remedy; nothing is registered).
         """
         self.check_cleaned()
@@ -4443,6 +4444,8 @@ class Conduit(Cleanable):
             - Reuses an already-active binding transaction when one exists; otherwise
               opens and closes its own, so a direct conduit-side scan is always
               transaction-correct.
+            - The scan's helper is cleaned up when the scan ends, also when it fails
+              (0.2.8355, GitHub #489).
 
         Args:
             module (ModuleType): The module to scan for decorated spell targets.
@@ -4466,7 +4469,11 @@ class Conduit(Cleanable):
             )
         with self.transaction(ChangeTransactionType.BIND):
             with self._lock:
-                return Scan(self._spellbook).scan_module(module)
+                scanner = Scan(self._spellbook)
+                try:
+                    return scanner.scan_module(module)
+                finally:
+                    scanner.cleanup()
 
 
     def get_spell_permissions(self, spell_id: str) -> Optional[str]:

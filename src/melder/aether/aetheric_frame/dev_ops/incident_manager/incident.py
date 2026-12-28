@@ -49,6 +49,8 @@ class Incident(Cleanable):
     - `root_incident_id` / `dependent_incident_ids`: the links between a
       `spell_broken` root and the `impacted_by_dependency` incidents it opened
     - `resolved_at` / `resolved_by`: set once, when melder resolves it
+    - `repair_owed`: True when something is missing that no check can bring back
+      (an ownership transfer whose undo was incomplete); fixed at construction
 
     Contract:
     - Read-only properties expose snapshots or scalar values under the lock.
@@ -137,6 +139,7 @@ class Incident(Cleanable):
         "_last_seen_at",
         "_resolved_at",
         "_resolved_by",
+        "_repair_owed",
     ]
 
     def __init__(
@@ -157,6 +160,7 @@ class Incident(Cleanable):
         root_cause_code: Optional[str] = None,
         root_cause_details: Optional[str] = None,
         root_incident_id: Optional[str] = None,
+        repair_owed: bool = False,
     ) -> None:
         """
         Create one incident record.
@@ -201,6 +205,8 @@ class Incident(Cleanable):
             root_cause_details: The failure's text; None with the code.
             root_incident_id: For a dependent, the id of the root it resolves
                 with.
+            repair_owed: Whether something is missing that no check can bring
+                back, so that a passed check must not close the incident.
 
         Raises:
             ValueError: If `incident_id`, `kind`, `summary` or `spellbook_id`
@@ -248,6 +254,7 @@ class Incident(Cleanable):
         # Both None until melder resolves the incident; set once, by `resolve`.
         self._resolved_at: Optional[float] = None
         self._resolved_by: Optional[str] = None
+        self._repair_owed: bool = repair_owed
 
     def cleanup(self) -> None:
         """
@@ -298,6 +305,7 @@ class Incident(Cleanable):
             del self._last_seen_at
             del self._resolved_at
             del self._resolved_by
+            del self._repair_owed
             del self._id
         del self._lock
 
@@ -309,6 +317,21 @@ class Incident(Cleanable):
         
         with self._lock:
             return self._id
+
+    @property
+    def repair_owed(self) -> bool:
+        """
+        Return whether something is missing that no check can bring back.
+
+        Contract:
+            Fixed at construction. The IncidentManager passes over such an incident when a check passes, and closes it
+            when its lineage leaves its Book (0.2.8355, GitHub #475).
+
+        Returns:
+            bool: True for an ownership transfer whose undo was incomplete, else False.
+        """
+        with self._lock:
+            return self._repair_owed
 
     @property
     def kind(self) -> str:

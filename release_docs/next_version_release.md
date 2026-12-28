@@ -1,4 +1,4 @@
-# Melder 0.2.8354
+# Melder 0.2.8355
 
 **Unreleased**
 
@@ -101,6 +101,17 @@ A rollback that undoes everything looks as it did, except that the incident's de
 empty. Internally, the undo step that restored the index's validity from before the transfer had failed on every
 failed transfer that got past the ownership flip, because it addressed the lineage state the flip had replaced; it now
 leaves that state alone. The index ends gated either way, as before.
+
+The rollback also gives the borrowers back what the transfer had taken from them (GitHub issue #475). Until 0.2.8354 a
+borrower lost the spell for good when a transfer failed late: its share was offered again before the spell had its old
+owner, which is refused, and its link was gone, because a link ends with its last share. Now the spell goes back first,
+then the link is made again from the side that had made it, and the spell is shared with the permission that the
+borrower had. The borrower melds the same object as before.
+
+The incident `ownership_transfer_failed` is recorded in the Spellbook that owns the spell after the rollback. It used
+to go to the target's, where nothing was owed, and closed at once. After a complete rollback it closes with the next
+check that passes. After an incomplete one it stays open until the spell leaves its Spellbook, because a check that
+passes gives nobody back what is missing.
 
 ## `cleanup_spell` takes a spell_id too
 
@@ -277,7 +288,8 @@ Spellbook as frozen `IncidentRecord` values, open ones first, for a conduit the 
   a meld runs them). Its next direct meld runs that check, or `devops_validate_pending` (below) runs a batch of them.
 
 Melder opens and resolves incidents itself: an incident resolves when its spell has nothing left to check in its Book
-- a meld, `validate_resolution()` or `devops_validate_pending` passed - or when its spell leaves the Book.
+- a meld, `validate_resolution()` or `devops_validate_pending` passed - or when its spell leaves the Book. The incident
+of a failed transfer that couldn't undo everything only resolves when its spell leaves the Book.
 Acknowledging or suppressing one is a label and changes nothing else. While any incident of a Book is open its
 validation flag stays up,
 so its melds take the checked path. A broken spell whose fix does not re-check it - disposing one of two competing
@@ -452,7 +464,33 @@ stays after its last conduit has ended. So when nothing runs in it any more, cle
 `Aether().find_frame(name).cleanup()`, and then load. The error says that, too. Nothing changes for a formation of one
 conduit, which still loads into a live frame, or for `load_checkpoint`.
 
+## `bind_inactive` refuses what `bind` refuses
+
+**Breaking change:** `bind_inactive` took a number, a text or bytes, and staged it as a version. It now raises the
+`TypeError` that `bind` raises. `None` raises `bind`'s `ValueError`; it used to end in an `AttributeError`. Bind a
+class, a function or an existing object instead (GitHub issue #472).
+
+In an automatic world, `bind_inactive` still raises a `RuntimeError`, but now it does so before it runs any of your
+hooks.
+
+## Two calls of the static room's viewer respect the room
+
+`clone` and `list_spell_source_ids_for_frame` of a static room's viewer ran without the room's hooks, and still
+answered while the Rift was being removed. They now run the hooks, and are refused once the Rift is closed, like every
+other call of a viewer (GitHub issue #420).
+
+## Errors late in a teardown reach the log
+
+A conduit and a Spellbook each lend their logger to a helper. Both helpers ended it when they were cleaned up, so
+whatever failed after that in the same teardown was logged nowhere. Now the conduit and the Spellbook end their logger
+themselves, as the last step (GitHub issue #493).
+
 ## Packaging and documentation
+
+The docstrings of the internal `TransferOfOwnership`, `Incident`, `ConduitWard`, `CachingSystem` and
+`ManagedSpellQuantity`, and of `Conduit.scan`, say who ends what: the helpers of a transfer and of a scan end with the
+call that made them, also when it fails, and a managed pool that has ended no longer keeps the class it managed (GitHub
+issues #475, #489, #490, #491 and #493).
 
 The docstrings of `Conduit.cleanup_spell`, `Conduit.validate_resolution`, `Spellbook.cleanup_spell` and
 `Spellbook.inspect_spell` say who waits for whom, and the new internal `RunningChecks` documents the count of the checks
@@ -534,4 +572,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8354.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8355.

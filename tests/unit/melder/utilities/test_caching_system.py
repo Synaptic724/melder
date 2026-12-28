@@ -9,6 +9,7 @@ import pytest
 
 from melder.__version__ import __version__
 from melder.utilities.caching_system.caching_system import CachingSystem
+from melder.utilities.logger.safe_logger import SafeLogger
 
 
 def _prepare_cache_root(path: Path) -> Path:
@@ -740,3 +741,27 @@ def test_caching_system_accepts_current_bundle_without_world_stamp_as_unstamped(
         assert marshal.loads(caching_system.bundle_path.read_bytes())["world_stamp"] == "d" * 64
     finally:
         caching_system.cleanup()
+
+
+def test_caching_system_ends_only_a_logger_that_it_made_itself(tmp_path: Path) -> None:
+    """
+    Verify who ends the logger of a cache utility (GitHub #493).
+
+    Contract:
+        - A SafeLogger that is handed in belongs to somebody else: it goes on after the cleanup.
+        - The wrapper that the utility makes around a standard logger is its own, and ends with it.
+
+    Returns:
+        None.
+    """
+    borrowed = SafeLogger(logging.getLogger("caching-system-borrowed"))
+    borrower = CachingSystem(
+        frame_name="frame-a", conduit_name="borrower", cache_root_path=tmp_path, logger=borrowed,
+    )
+    borrower.cleanup()
+    assert borrowed.cleaned is False
+
+    owner = _make_cache_utility(conduit_name="owner", cache_root_path=tmp_path)
+    own = owner._logger
+    owner.cleanup()
+    assert own.cleaned is True

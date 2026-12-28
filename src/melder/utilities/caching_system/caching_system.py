@@ -329,6 +329,7 @@ class CachingSystem(Cleanable):
         "_cache_data",
         "_refused_save_logged",
         "_logger",
+        "_owns_logger",
     ]
 
     def __init__(
@@ -351,7 +352,9 @@ class CachingSystem(Cleanable):
                 Absolute path of the folder that holds the plans of all worlds.
             logger:
                 Optional explicit logger surface. When omitted, the hosted
-                channel-logger path is used.
+                channel-logger path is used. A SafeLogger is borrowed: its
+                owner ends it. Any other logger gets a wrapper of this
+                utility's own.
 
         Contract:
             - Derives the bundle path as
@@ -378,6 +381,8 @@ class CachingSystem(Cleanable):
         # Set by the first refused save so later ones log at DEBUG: one WARNING
         # per bundle, however long a refusal (a read-only folder) lasts.
         self._refused_save_logged: bool = False
+        # A SafeLogger comes from its owner - the Book hands in its own - and stays the owner's (GitHub #493).
+        self._owns_logger: bool = not isinstance(logger, SafeLogger)
         if isinstance(logger, SafeLogger):
             self._logger = logger
         elif logger is not None:
@@ -564,7 +569,10 @@ class CachingSystem(Cleanable):
         Contract:
             - Idempotent and double-checked under the lock; clears and deletes
               the in-memory cache and metadata slots, then cleans the logger
-              LAST (best-effort) and drops the lock.
+              LAST (best-effort) when this utility made it, lets go of it, and
+              drops the lock. A borrowed logger goes on: until 0.2.8355 it was
+              ended too, and the Book logged nothing more in its own teardown
+              (GitHub #493).
             - Does NOT delete the cache file on disk; teardown is in-memory only.
 
         Returns:
@@ -586,10 +594,12 @@ class CachingSystem(Cleanable):
             del self._frame_name
             del self._id
 
-        try:
-            self._logger.cleanup()
-        except Exception:
-            pass
+        if self._owns_logger:
+            try:
+                self._logger.cleanup()
+            except Exception:
+                pass
+        del self._owns_logger
         del self._logger
         del self._lock
 

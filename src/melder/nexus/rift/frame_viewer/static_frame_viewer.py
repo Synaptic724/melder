@@ -5,12 +5,16 @@ from melder.nexus.acl.frame_acl_compiled_access_surface import (
     CompiledFrameACLAccessSurface,
 )
 from melder.nexus.rift.frame_viewer.frame_viewer import FrameViewer
+from melder.nexus.rift.frame_viewer.view_action_hooks import (
+    decorate_public_view_actions,
+)
 from melder.aether.spellbook.existence.existence import Existence
 
 if TYPE_CHECKING:
     from melder.nexus.frame_descriptor.spell_record import SpellRecord
 
 
+@decorate_public_view_actions
 class StaticFrameViewer(FrameViewer):
     """
     Static-room viewer overlay that filters spell-facing surfaces to live-only.
@@ -27,6 +31,11 @@ class StaticFrameViewer(FrameViewer):
           already-live spells only.
         - Uses the existing no-create live probe/runtime truth and never
           mutates descriptor publication.
+        - The public calls that it overrides go through the Rift's gate and the
+          room's hooks like every other viewer call. A decorator only reaches the
+          methods of its own class, so this one is decorated too; until 0.2.8355
+          `clone` and `list_spell_source_ids_for_frame` passed both by (GitHub
+          #420).
 
     Registration:
         MELDER KERNEL - guarded. Created by `StaticRiftSpace` during room init;

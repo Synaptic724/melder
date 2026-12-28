@@ -398,6 +398,7 @@ class FakeIncidentManager:
         conduit_ids: Tuple[str, ...] = (),
         change_id: Optional[str] = None,
         found_by: Optional[str] = None,
+        repair_owed: bool = False,
     ) -> None:
         """
         Record an incident payload for assertions.
@@ -415,6 +416,7 @@ class FakeIncidentManager:
             conduit_ids: The conduits the incident names.
             change_id: The change that surfaced it.
             found_by: The check that found it.
+            repair_owed: Whether a passed check must not close it.
         """
         self.incidents.append(
             {
@@ -430,6 +432,7 @@ class FakeIncidentManager:
                 "conduit_ids": tuple(conduit_ids),
                 "change_id": change_id,
                 "found_by": found_by,
+                "repair_owed": repair_owed,
             }
         )
 
@@ -1017,6 +1020,7 @@ class FakeConduitWard:
         """
         self._policy = policy
         self._contracts: Dict[str, Any] = {}
+        self._initiated_index: Dict[str, str] = {}
         self.link_calls: List[Any] = []
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
@@ -1081,6 +1085,17 @@ class FakeConduitWard:
             conduit_id: Peer conduit id.
         """
         self.remove_calls.append({"spell_id": spell_id, "conduit": conduit, "conduit_id": conduit_id})
+
+    def _find_contract_by_id(self, conduit_id: str) -> Optional[Any]:
+        """
+        Answer that no contract with the peer is left, as after a contract's last share went.
+
+        Args:
+            conduit_id: Peer conduit id.
+        Returns:
+            None; a test that needs a contract replaces the method.
+        """
+        return None
 
     def _get_contracted_conduits(self) -> List[Any]:
         """
@@ -1193,6 +1208,19 @@ class FakeConduit:
         return None
 
 
+def build_detail(spell_id: str, permissions: Permissions = Permissions.create) -> SimpleNamespace:
+    """
+    Build the detail of one share: what the transfer reads before it takes the share away.
+
+    Args:
+        spell_id: The shared spell_id, which is also the root it was pulled for.
+        permissions: The permission it was shared with.
+    Returns:
+        SimpleNamespace: The detail stand-in.
+    """
+    return SimpleNamespace(permissions=permissions, reason=DetailReason.manual, sources={spell_id})
+
+
 class FakeContract:
     """
     Contract stub exposing detail maps and peer lookups.
@@ -1230,8 +1258,8 @@ class FakeContract:
         self._id = contract_id
         self._ward_a = ward_a
         self._ward_b = ward_b
-        self._details_a = {spell_id: "detail"} if details_in_a else {}
-        self._details_b = {spell_id: "detail"} if details_in_b else {}
+        self._details_a = {spell_id: build_detail(spell_id)} if details_in_a else {}
+        self._details_b = {spell_id: build_detail(spell_id)} if details_in_b else {}
         self._peer_a = SimpleNamespace(_conduit=conduit_a)
         self._peer_b = SimpleNamespace(_conduit=conduit_b)
 
@@ -1250,6 +1278,17 @@ class FakeContract:
         if ward is self._ward_b:
             return spell_id in self._details_b
         return False
+
+    def _get_detail_map(self, ward: FakeConduitWard) -> Dict[str, SimpleNamespace]:
+        """
+        Return the details kept under one ward.
+
+        Args:
+            ward: Ward to read.
+        Returns:
+            The ward's own map, spell id to detail.
+        """
+        return self._details_a if ward is self._ward_a else self._details_b
 
     def _get_peer(self, ward: FakeConduitWard) -> SimpleNamespace:
         """
@@ -2596,6 +2635,7 @@ def test_unshare_target_conduit_contract_removes_target_detail_and_registers_rol
     """
     env = build_environment()
     remove_calls: List[Dict[str, Any]] = []
+    # A contract keeps a share under the ward of the lender, which is the source here.
     target_contract = FakeContract(
         "target-contract",
         env.target_ward,
@@ -2603,8 +2643,8 @@ def test_unshare_target_conduit_contract_removes_target_detail_and_registers_rol
         env.target,
         env.source,
         spell_id=env.spell.spell_id,
-        details_in_a=True,
-        details_in_b=False,
+        details_in_a=False,
+        details_in_b=True,
     )
     target_contract._lock = threading.RLock()
 
@@ -3169,6 +3209,60 @@ def test_restore_contract_entry_removes_when_not_existed() -> None:
     assert len(env.source_ward.remove_calls) == 1
 
 
+def build_share(linked_by_owner: bool = False) -> Dict[str, Any]:
+    """
+    Build what a borrower had of the default spell, as `TransferOfOwnership._describe_share` reads it.
+
+    Args:
+        linked_by_owner: Whether the owner had made the link.
+    Returns:
+        Dict[str, Any]: The share.
+    """
+    return {
+        "permissions": Permissions.read,
+        "reason": DetailReason.manual,
+        "root_spell_ids": (DEFAULT_SPELL_ID,),
+        "linked_by_owner": linked_by_owner,
+    }
+
+
+@pytest.mark.parametrize("linked_by_owner", [True, False])
+def test_a_share_is_given_back_over_a_link_from_the_side_that_had_made_it(linked_by_owner: bool) -> None:
+    """
+    Verify the undo of an unshare whose contract went with its last share (GitHub #475).
+
+    Contract:
+    - No contract is left, so the link is made again, by the side that had made it.
+    - The share has the permission that the borrower had.
+    """
+    env = build_environment()
+    env.peer._conduit_ward._conduit = env.peer
+    TransferOfOwnership._give_share_back(
+        env.peer._conduit_ward, env.source, build_share(linked_by_owner=linked_by_owner), env.spell,
+    )
+    assert env.source_ward.link_calls == ([env.peer] if linked_by_owner else [])
+    assert env.peer._conduit_ward.link_calls == ([] if linked_by_owner else [env.source])
+    assert [call["permissions"] for call in env.peer._conduit_ward.add_calls] == [Permissions.read]
+
+
+def test_shares_are_given_back_after_every_other_undo_step() -> None:
+    """
+    Verify the order of the undo (GitHub #475): a share needs the old owner first, whenever its step was registered.
+
+    Contract:
+    - Other steps run newest first, also one that was registered after the share's.
+    - The share's step runs last.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+    ran: List[str] = []
+    transfer._register_rollback(lambda: ran.append("first"))
+    transfer._register_share_restore(lambda: ran.append("share"))
+    transfer._register_rollback(lambda: ran.append("second"))
+    assert transfer._rollback() == []
+    assert ran == ["second", "first", "share"]
+
+
 def test_restore_contract_entry_with_fallback_uses_primary() -> None:
     """
     Verify fallback helper uses the primary ward when available.
@@ -3190,6 +3284,7 @@ def test_restore_contract_entry_with_fallback_uses_primary() -> None:
         primary_peer=env.peer,
         fallback_peer=env.target,
         spell_obj=env.spell,
+        share=build_share(),
     )
 
     assert len(env.source_ward.add_calls) == 1
@@ -3218,6 +3313,7 @@ def test_restore_contract_entry_with_fallback_uses_fallback_on_attribute_error()
         primary_peer=env.peer,
         fallback_peer=env.target,
         spell_obj=env.spell,
+        share=build_share(),
     )
 
     assert len(env.source_ward.add_calls) == 1
@@ -3248,7 +3344,9 @@ def test_restore_contract_entry_with_fallback_raises_a_primary_error_without_the
         target_conduit=env.target,
         spell=env.spell,
     )
-    primary_ward = SimpleNamespace(_add_spell_to_contract=_boom)
+    primary_ward = SimpleNamespace(
+        _find_contract_by_id=lambda conduit_id: "a contract that is left", _add_spell_to_contract=_boom,
+    )
 
     with pytest.raises(RuntimeError, match="boom"):
         transfer._restore_contract_entry_with_fallback(
@@ -3257,6 +3355,7 @@ def test_restore_contract_entry_with_fallback_raises_a_primary_error_without_the
             primary_peer=env.peer,
             fallback_peer=env.target,
             spell_obj=env.spell,
+            share=build_share(),
         )
 
     assert env.source_ward.add_calls == []
@@ -3284,6 +3383,7 @@ def test_restore_contract_entry_with_fallback_reports_when_no_ward_can_restore()
             primary_peer=env.peer,
             fallback_peer=None,
             spell_obj=env.spell,
+            share=build_share(),
         )
     assert isinstance(raised.value.__cause__, AttributeError)
 
@@ -4278,15 +4378,16 @@ def test_flip_registry_and_spellbooks_raises_on_target_spell_id_pool_collision()
 # _owner_conduit_id). The guard those tests asserted no longer exists by design.
 
 
-def test_unshare_everywhere_uses_spell_permissions_on_rollback() -> None:
+def test_unshare_everywhere_gives_back_the_permission_that_the_borrower_had() -> None:
     """
-    Verify unshare rollback restores permissions from the spell.
+    Verify unshare rollback restores the share's permission, and not the spell's (GitHub #475).
 
     Contract:
-    - Rollback uses the spell permissions when present.
+    - The spell may be created by its borrowers; this one only had read.
     """
     env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
     env.spell.permissions = Permissions.create
+    env.contract._details_a[env.spell.spell_id] = build_detail(env.spell.spell_id, Permissions.read)
     transfer = TransferOfOwnership(
         source_conduit=env.source,
         target_conduit=env.target,
@@ -4295,7 +4396,7 @@ def test_unshare_everywhere_uses_spell_permissions_on_rollback() -> None:
     transfer._unshare_everywhere([{"type": "contract"}], env.spell)
     transfer._rollback()
     assert env.contract_ward_a.add_calls
-    assert env.contract_ward_a.add_calls[0]["permissions"] == Permissions.create
+    assert env.contract_ward_a.add_calls[0]["permissions"] == Permissions.read
 
 
 def test_repoint_borrowers_skips_target_inbound_only() -> None:
@@ -4405,6 +4506,32 @@ def test_enumerate_dependencies_returns_copy() -> None:
     deps = transfer._enumerate_dependencies(env.spell)
     deps.append("dep-3")
     assert env.spell.dependencies == ["dep-1", "dep-2"]
+
+
+@pytest.mark.parametrize(("rollback_failures", "left_in_target", "owed"), [
+    ([], [], False),
+    (["a step: RuntimeError: refused"], [], True),
+    ([], [{"spell_id": "parked", "state": "parked"}], True),
+])
+def test_a_failed_transfers_incident_owes_a_repair_only_when_something_is_missing(
+        rollback_failures: List[str], left_in_target: List[Dict[str, str]], owed: bool,
+) -> None:
+    """
+    Verify which failure incidents a passed check must not close (GitHub #475).
+
+    Contract:
+    - A complete undo owes nothing.
+    - A step that failed, or a version left in the target's Book, is missing until the spell is gone.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+    summary = {
+        "spell_id": env.spell.spell_id, "spell_index": env.spell.spell_index, "source": env.source._id,
+        "target": env.target._id, "borrowers": [], "dependencies": [], "creations": {}, "op_id": "op-1", "options": {},
+    }
+    transfer._record_incident(summary, RuntimeError("boom"), rollback_failures, left_in_target)
+    assert env.incident_manager.incidents[0]["kind"] == "ownership_transfer_failed"
+    assert env.incident_manager.incidents[0]["repair_owed"] is owed
 
 
 def test_record_incident_skips_warning_when_revalidator_present() -> None:
@@ -4819,6 +4946,12 @@ def test_transfer_owned_dependencies_marks_dirty_when_invalidate_true(monkeypatc
             """
             recorded.append(self.spell)
 
+        def cleanup(self) -> None:
+            """
+            Record that the helper was ended after its run (GitHub #490).
+            """
+            recorded.append("cleaned")
+
     monkeypatch.setattr(transfer_module, "TransferOfOwnership", FakeTransfer)
     transfer = TransferOfOwnership(
         source_conduit=env.source,
@@ -4828,7 +4961,7 @@ def test_transfer_owned_dependencies_marks_dirty_when_invalidate_true(monkeypatc
         invalidate_after_transfer=True,
     )
     transfer._transfer_owned_dependencies(["dep-1"])
-    assert recorded == [env.dependency_spells["dep-1"]]
+    assert recorded == [env.dependency_spells["dep-1"], "cleaned"]
     assert env.states_system.mark_calls
 
 
