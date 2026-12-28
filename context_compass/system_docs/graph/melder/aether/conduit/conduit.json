@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "78eb8e7933c7a119b5a2c46961f943195e872bbea21a5e66760de49eb140724a",
+ "source_sha256": "ac039cea536ea3f845b354b67a55442009c75e06130886f54795d440cdb49daa",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -122,7 +122,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f644de8a3ef584d95a4630232c368c3bcb2bd97acbc43f7ed19b9f50622bd037",
+   "span_sha256": "9a92726e7778d374b7b0ffd8c358db00b20d3cd2deb71d3dc31827bb0523e3b9",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -167,8 +167,9 @@
     "names the version cleanup_spell retires by spell or by spell_id, exactly one, after its posture refusals and before anything else: _resolve_spell_to_move runs the index moves' _check_spell_argument (ValueError for both or neither, TypeError for a non-str spell_id or a str given as spell) and resolves a spell_id through _owned_spell_by_id to the version its Book owns, active or parked, refusing one it does not own; a refused argument changes nothing, and the target conduit's cleanup_spell(spell_id=...) is the repair a failed transfer's incident names for a parked version left there (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)",
     "keeps the incident read and the owed check beside its Meld and creation gate as private methods a Nexus room's RiftDevOpsSystem calls (GitHub #380, 0.2.8338; the public list_incidents and validate_pending from 0.2.8335): _list_incidents(status) lists the incidents pinned to its Book as detached records, open first, status already a member or None, and _validate_pending(spell_ids) runs the owed full checks of its Book's pending validation_required incidents in one call, one creation-gate ticket per check, raising one SpellbookValidationError after the batch whose first line names devops_validate_pending; records incidents for the broken spells validate_resolution()'s structural run finds in a dynamic frame and re-raises the same error (_record_broken_spells) (0.2.8335)",
     "routes an untyped end_transaction whose innermost session is its Book's bind session to the Book's bind end; passes the NOTCH request id to Spellbook._notch_spell as change_id and the notch's change_reason into its transaction metadata; writes cleanup_spell's own ChangeRecord (op- id, committed or failed) once the disposal was reached, reading the writer and the identity before the disposal (0.2.8335)",
-    "validate_resolution() runs Phases 1-4 over the Book's active spells (unless refresh_structural=False), then phases 5-11 for the root conduit, with no rebuild window and no gate (GitHub #392)",
-    "OPEN FINDING #403: a root severs its links (the ward's cleanup) before it empties its store, so SpellContract consumers it holds are not disposed; a lender that ends before its borrower takes such objects out of the borrower's store the same way, and whether that counts is open on #403"
+    "validate_resolution() runs Phases 1-4 over the Book's active spells (unless refresh_structural=False), then phases 5-11 for the root conduit, with no rebuild window and no gate (GitHub #392); the run is registered as a check of the whole Book, which a cleanup_spell that starts meanwhile lets end (0.2.8351)",
+    "OPEN FINDING #403: a root severs its links (the ward's cleanup) before it empties its store, so SpellContract consumers it holds are not disposed; a lender that ends before its borrower takes such objects out of the borrower's store the same way, and whether that counts is open on #403",
+    "cleanup_spell waits, ten seconds at most, for checks already running in the frame before the spell is taken apart (0.2.8351)"
    ],
    "owns_state": [
     "_meld",
@@ -186,7 +187,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "f644de8a3ef584d95a4630232c368c3bcb2bd97acbc43f7ed19b9f50622bd037"
+   "semantics_authored_against": "9a92726e7778d374b7b0ffd8c358db00b20d3cd2deb71d3dc31827bb0523e3b9"
   }
  },
  "edges_out": [

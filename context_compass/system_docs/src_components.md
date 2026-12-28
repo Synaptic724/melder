@@ -586,6 +586,16 @@ version before conjure too and failed there; and `cleanup_spell` and `_dispose_s
 teardown overtook them. Locks: `_dispose_spell` keeps its sections and runs the release with no lock held, and
 `_destroy_spell_index`'s frame, states and gate calls run with `_lock` released, as its frame and states calls did;
 the active last version's lineage state is now unregistered after its id maps; no lock-order edge is added.
+Cleanup waits for running checks (0.2.8351, GitHub #391; commit 61b0dc489). A check copies the Book's maps and reads
+the live spells in the copy, so the route lets it finish: `_dispose_spell` takes one deadline
+(`RunningChecks.deadline()`, 10 s), waits for a running check of the whole Book before anything leaves a list, and
+`_cleanup_and_remove_spell` and `_destroy_spell_index` (both take it as `wait_until`) wait for every check that was
+running when the version left the lists, before the index and the spell are taken apart; a parked version too,
+because a notch may have parked it since. `_wait_for_running_checks` holds no Book lock and, when the time runs out,
+warns and goes on. An index move, `bind_inactive` and the Book's teardown pass no `wait_until`. A thread doesn't
+wait for its own checks, checks that start later aren't waited for, and nothing waits for the cleanup. Not covered:
+a whole-Book check that begins while the spell is leaving the lists, another change to the Book during such a check
+(#392), and the end of a lender's whole root (#415).
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.cleanup_spell`, `Spellbook._dispose_spell`,
 `Spellbook._cleanup_and_remove_spell`, `Spellbook._destroy_spell_index`, `Spellbook._release_unwound_gate`,
 `Spellbook._refuse_spell_cleanup_where_bind_is_refused`, `Spellbook._bind_family_disabled_for_current_posture`,
@@ -1311,6 +1321,9 @@ Native registration capability foundation (2026-09-19):
   and conjure take them Book -> spell, and since 0.2.8233 a direct `Spell.cleanup` no longer takes them the other
   way; corrected 0.2.8232, the note said the spell lock is never taken under `_lock`). `_dispose_spell` returns the destroyed index's id (None when the index
   survived), which `Conduit.cleanup_spell` emits to index-link borrowers.
+- A check's walks are registered in the frame's `RunningChecks` (the late bind's and the notch's check, the
+  post-conjure, target and deferred passes, `inspect_spell` over other Books), and `cleanup_spell` waits for them
+  (0.2.8351; see Spellbook Core: the spell cleanup route).
 - A `cleanup_spell` that overlaps another of the same spell refuses (0.2.8232): `_dispose_spell` adds the id to
   `_disposing_spell_ids` in the `_lock` section that decides ownership - only when it will dispose the spell (owned,
   and not the active member of a multi-member index) - and discards it under `_lock` in a `finally` when the disposal
@@ -2775,6 +2788,9 @@ Outputs:
 
 Owned State:
 - `_conduits`, `_spell_registry` (`_selected_spell_registry` was retired at 0.2.8327).
+- `_running_checks` (0.2.8351, GitHub #391): the frame's `RunningChecks`, the count of the checks running in the
+  frame. `registered(whole_book=...)` holds a check in it, and `wait_for_earlier(until=...)` waits for those that
+  were running when it was called, on a `Condition`; `src/melder/utilities/synchronization/running_checks.py`.
 - `_spell_id_registry` and `_owns_spell_id_registry` (0.2.8327): the uniqueness scope's `SpellIdRegistry`, owned
   only under per-frame spell ids.
 - `_devops_information_registry` and `_conduit_cloud`. The `ConduitCloud` owns the frame's named conduits and its
@@ -2785,6 +2801,8 @@ Owned State:
 
 Lifecycle/Cleanup:
 - Cleanup cascades to conduits, clusters, cloud, and control plane.
+- It owns `_running_checks` and ends it after its conduits, whose teardown still lets the melds inside finish their
+  checks; `RunningChecks.cleanup()` wakes whoever waits.
 
 Concurrency/Threading:
 - One frame-level `RLock` guarding the frame's own registry and services.
@@ -5049,6 +5067,11 @@ invalidation, a direct `Spell.cleanup()` removed it, and the bind flags did not 
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.cleanup_spell` and
 `src/melder/aether/spellbook/spellbook.py:Spellbook._refuse_spell_cleanup_where_bind_is_refused`.
 
+`cleanup_spell` and `validate_resolution()` both use the frame's `RunningChecks` (0.2.8351, GitHub #391):
+`cleanup_spell` waits, ten seconds at most, for checks already running before it takes the spell apart, and
+`validate_resolution()` runs as a registered check of the whole Book, which a `cleanup_spell` that starts meanwhile
+lets end.
+
 Cleanup by spell_id (2026-12-13, 0.2.8332; C11 of GitHub #209, the owner's go of 2026-12-13; patch
 transfer_rollback_reports_2026_12_12): `cleanup_spell` names the version to retire by its Spell object (`spell`) or
 by its spell_id (`spell_id`) - the spell_id `bind` or `bind_inactive` returned, or one a failed ownership transfer's
@@ -6491,6 +6514,8 @@ src/melder/aether/conduit/meld/meld.py:1381-1458 (P5 in the gate), src/melder/ae
 (P4) and src/melder/aether/conduit/meld/meld.py:1883-2268 (`_run_reported_target_pass`, `_run_full_target_pass`,
 `_report_broken_spell`, `_record_broken_spell`, `_broken_spell_texts`, `_restates_broken_dependency`,
 `_recorded_diagnostics`).
+Both structural reruns, P3 and P4, run as registered checks of the frame, so no spell they walk is taken apart under
+them (0.2.8351, GitHub #391).
 
 Index-id call check and the parked miss (2026-11-28, 0.2.8317; TASK-2026-11-28-meld_by_spell_index_id, GitHub
 #346): `Meld._check_spell_index_id_call(verb, spell_index_id, spell, spell_id, spellframe, binding_name)`, a static
@@ -7624,6 +7649,9 @@ Deterministic signatures, phase-8 pool digest and live contract operands (2026-0
   2026-12-20, until a probe of a contract change racing those reads; a `None` there makes the pass rebuild instead
   of reusing a cached graph. EVIDENCE:
   src/melder/aether/spellbook/spell_compiler/spell_analyzer/strategies/spell_occurrence_graph_analyzer_strategy.py:427-546.
+- Phase 8's walk of the spell pool hides no error (0.2.8351, GitHub #391): until 0.2.8350 a walk that failed
+  answered None, the pass went on without the existence-occurrence analysis, and the general plan it chose stayed,
+  so every later meld refused an override name that only `**kwargs` takes.
 - Contract override refs: phase 9 records `("__contract_override__", consumer_spell_id, param_name, key_or_index)`
   beside every raw payload value (`SpellOccurrenceContractAnalysis.contract_override_refs_by_occurrence`); the
   injection spec and both planner step classes carry `contract_payload_refs`.

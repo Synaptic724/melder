@@ -2162,6 +2162,16 @@ each entry in `src_components.md`; this list is the set that crosses components.
   is unregistered after its id maps, in `_destroy_spell_index`; the gate release takes no Book or frame lock; the
   re-point takes the spell's own lock alone, with no Book lock held; no lock-order edge is added. `cleanup_spell` is
   not admitted through a transaction (#273).
+  Since 0.2.8351 (GitHub #391; commit 61b0dc489) the route waits for checks that are already running in the frame,
+  because a check walks copies of the Book's maps and the spells in them are the live ones. `_dispose_spell` first
+  lets a running check of the whole Book end, before the spell leaves any list; after the spell has left the lists
+  it waits for every check that was running then, before the version is taken apart, active or parked. Both waits
+  share `RunningChecks.WAIT_SECONDS` (10 s), after which the cleanup goes on with a warning. It holds no Book lock
+  while it waits, a thread doesn't wait for its own checks, a check that starts later isn't waited for, and no check
+  ever waits for a cleanup. Not covered: a check of the whole Book that begins while a cleanup is taking its spell
+  off the lists, and another change to the Book during such a check (#392). EVIDENCE:
+  `src/melder/utilities/synchronization/running_checks.py:RunningChecks`,
+  `src/melder/aether/spellbook/spellbook.py:Spellbook._wait_for_running_checks`.
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.cleanup_spell`, `Spellbook._dispose_spell`,
   `Spellbook._cleanup_and_remove_spell`, `Spellbook._destroy_spell_index`, `Spellbook._release_unwound_gate`,
   `Spellbook._apply_add_to_index`, `Spellbook._apply_remove_from_index`,
@@ -3582,6 +3592,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   lock. The removal re-checks the Book under its lock: a Book torn down while the call waited returns for a Spell the
   teardown cleaned and raises the cleaned-Book RuntimeError otherwise. A teardown that starts after its first locked
   section is not ordered against the rest of the removal (callers quiesce removals before tearing a Book down).
+  Because it goes through the route, a direct call waits for running checks too (0.2.8351, GitHub #391).
   EVIDENCE: `src/melder/aether/spellbook/spell.py:Spell.cleanup`, `Spell._direct_removal_route`,
   `src/melder/aether/spellbook/spellbook.py:Spellbook.cleanup_spell`, `Spellbook._cleanup_spells` and
   `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem.define_conduit_into_spells`.
@@ -3639,6 +3650,10 @@ each entry in `src_components.md`; this list is the set that crosses components.
   caller neither owns nor locks (contracted maps, contract details) probe with `SpellIndex._has_spell_unless_cleaned`,
   which answers False for a cleaned index. Readers take no Book lock (conjure holds that lock while phase workers and
   hooks run).
+  A snapshot holds live spells, so a walk that reads their fields is also registered as a running check of the frame
+  (0.2.8351, GitHub #391): the late bind's and the notch's check, a first meld's full check and plan-only run, the
+  meld gate's reruns, `validate_resolution()` (as a check of the whole Book), `inspect_spell` over other Books and
+  the look-up behind `UnresolvedInputError`. A cleanup waits for them (the spell cleanup route).
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.bind`, `Spellbook._find_contracted_spell_by_id`,
   `src/melder/aether/spellbook/bind/spell_index.py:SpellIndex.has_spell`, `SpellIndex._has_spell_unless_cleaned`,
   `src/melder/aether/conduit/conduit_ward/contract/details.py:Detail.has_spell`, `IndexDetail.has_spell` and

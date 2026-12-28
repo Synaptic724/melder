@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/custom_exceptions/unresolved_input_error.py",
- "source_sha256": "4c0043c8455230ad18fcd728a1747e0a24c61bb1374b775a03157c87ec6459c4",
+ "source_sha256": "3016d8939a42def6a825fe695b8050f3c7b1ed695c462b810defcb31f3679da8",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.custom_exceptions.unresolved_input_error": {
@@ -40,7 +40,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "57dadf60fcb1832835992f6a405a186105f74fdbd782829687a3ef5123dd2fa6",
+   "span_sha256": "bf8d2287ad47b64035ed97b5e10fc8bf3435913c4db7cc6190306ee7701d1f36",
    "include": true,
    "role": "MeldExecutionError subclass for an UNRESOLVED_INPUT socket the constructing call did not supply.",
    "responsibilities": [
@@ -49,7 +49,8 @@
     "expected_type_name renders Optional, ForwardRef, quoted-string and class annotations as one display name shared with the Phase-4 warning",
     "reads the expected type from the constructor signature when the error is built, because Phase 1-4 artifacts are released after resolution",
     "on the failure path looks up, live, the spells of the first missing parameter's class that a class lookup cannot reach (_hidden_candidates: Phase 3's annotation helpers and CompilerPhase3._hidden_type_key over a copy of the consumer's Book pool, method and lambda spells excluded) and, with any, renders HiddenProviderReport.unresolved_input_message and carries their ids in hidden_spell_ids (0.2.8281)",
-    "names a parameter whose default is a SpellMap by that SpellMap as written (_spellmap_address_name, shared with the Phase-4 warning; the default read by identity from the constructor signature by _constructor_spell_map) and asks for a spell at that address, running no class-lookup search for it (0.2.8303)"
+    "names a parameter whose default is a SpellMap by that SpellMap as written (_spellmap_address_name, shared with the Phase-4 warning; the default read by identity from the constructor signature by _constructor_spell_map) and asks for a spell at that address, running no class-lookup search for it (0.2.8303)",
+    "walks the Book's spell pool for hidden providers as a registered check of the frame (0.2.8351)"
    ],
    "owns_state": [
     "expected_type",
@@ -59,7 +60,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "57dadf60fcb1832835992f6a405a186105f74fdbd782829687a3ef5123dd2fa6"
+   "semantics_authored_against": "bf8d2287ad47b64035ed97b5e10fc8bf3435913c4db7cc6190306ee7701d1f36"
   }
  },
  "edges_out": [

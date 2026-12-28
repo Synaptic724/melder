@@ -2965,6 +2965,11 @@ Protects:
   after it; a passing late bind melds; an in-window abort compiles nothing; a consumer of the broken spell is
   refused with SpellbookValidationError. It replaces `test_spellbook_component_failed_late_bind_is_undone.py`
   (0.2.8316-0.2.8327), removed with the undo
+- a cleanup waits for the checks that still hold its spell (0.2.8351, GitHub #391; commit 61b0dc489):
+  `test_conduit_component_cleanup_spell_beside_running_checks.py` puts a cleanup at each walk that a check makes,
+  `test_multithreading_bind_meld_and_cleanup_spell.py` runs binds, melds and cleanups side by side, and
+  `test_running_checks.py` covers `RunningChecks` itself (registering, waiting for earlier checks only, the
+  deadline, a thread's own checks, cleanup)
 - one route retires a spell (0.2.8318, #343, items C1-C3 of #209; `test_spellbook_component_spell_cleanup_route.py`,
   21 tests, 35 cases, each in a fresh Aether): after a Book's last spell is retired - through each of the three ways
   in (`Conduit.cleanup_spell`, `Spellbook.cleanup_spell`, a direct `Spell.cleanup()`) for the same frame's check -
