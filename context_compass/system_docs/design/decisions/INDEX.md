@@ -105,7 +105,7 @@ only, one object on each thread, or one object for all of them. *Not written yet
 
 The cache moves out of the installed package into the user's cache folder, which Melder works out itself, with
 no other package (D49). It's kept by version: a new version makes its own folder, and deletes the caches of
-older versions. Whether checkpoints and formations count as cache is still open. *Not built yet.* Turned down:
+older versions. Checkpoints and formations are moved, not deleted (D68). *Not built yet.* Turned down:
 staying inside the package, and another package that knows the folders.
 
 ### D67. No program claims an ID, and a load follows one line of saves
@@ -116,6 +116,14 @@ No program has to say who it is, and none is refused because another one runs. A
 that's asked for and those that it continues, never from what another run saved beside them. Programs that share
 a profile share its folder and its checkpoint limit, and laying them out is the user's job. *Not built yet.*
 Turned down: an ID for each program, claimed while it runs, with an error for one in use.
+
+### D68. Saves are kept by version, and a new version moves them forward
+
+2026-12-28, #488. For Crystallizer.
+
+Checkpoints and formations lie in a folder for each version of Melder. A new version looks into the previous
+version's folder, only that one, and moves what's there into its own. They're migrated, never deleted. *Not built
+yet.* Turned down: one place for all versions, converted as it's loaded.
 
 ## Worlds
 

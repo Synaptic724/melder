@@ -161,8 +161,8 @@ They stand on #398 in full, under "Next questions".
 
 All of #488. They go to the owner one at a time.
 
-1. **Are checkpoints and formations kept out of the folders that a new version deletes?** *Proposed:* yes, in the
-   user's data folder. Otherwise an upgrade deletes what people saved.
+1. **Are saves moved to a new version's folder, or copied?** *Proposed:* copied. A project that still runs the
+   older Melder keeps what it saved. The owner said moved.
 2. **Can a program also set the folder on the Aether's configuration?** *Proposed:* yes, for checkpoints and build
    plans. The loader that runs at import can't see it, and follows `MELDER_HOME` only.
 3. **What is the limit of the saved build plans?** (#509) *Proposed:* 100 files, and the one saved longest ago goes
