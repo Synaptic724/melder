@@ -131,8 +131,9 @@
 This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
 and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
 the code doesn't keep. The words come from the part's canvas, which was written by reading the code at source
-0.2.8346, and which the owner hasn't signed off. A number in brackets, such as (7), is a point under "What looks
-odd" in the canvas, `canvases/conduit_ward.md`.
+0.2.8346, and which the owner hasn't signed off. What stands under "What looks odd", or as still to work out, isn't
+agreed as meant. It stays here to be gone over later (the owner, 2026-12-28). A number in brackets, such as (7), is
+one of those points, as the canvas `canvases/conduit_ward.md` numbers them.
 
 A *lender* owns a spell, and a *borrower* gets it over a link. With a *pull*, the borrower asks for one version of a
 spell. With an *index link*, it asks for all versions, and follows the lender from one to the next. A version is
@@ -172,6 +173,73 @@ spell. With an *index link*, it asks for all versions, and follows the lender fr
     records the contracts.
   - People who use Melder, through what the README and the lessons say about links, permissions, policies and
     transfers.
+- **What looks odd:**
+  1. **`read` and `create` do the same.** The guide "Link, pull, and choose permissions" says that `create` lets the
+     borrower build, and that `read` is the more restricted one. But no meld looks at the permission. It's only
+     checked when the spell is pulled. So whoever has pulled a spell with `read` builds with it like anybody else.
+     The lesson about it (Intermediate 22) passes either way. No decision was found. *From reading, not run.*
+  2. **An index link can lend what may not be lent.** It checks the version that is active, and lends all the others
+     with the same permission, also those that come later. So a version that was bound with `block` can reach a
+     borrower with `create`. Published is that a contract never grants more than the spell's own permission. *From
+     reading, not run.*
+  3. **The policies don't do all they say** (#422, #426). With `block_all`, a conduit still links and borrows. With
+     `whitelist_all`, a blocked spell still can't be pulled in the ordinary way. *Run by melder_0 on 2026-12-24
+     (#417).* And neither of the two can be set while there are contracts. For `block_all`, the lesson "Ward
+     policies" says why. For `whitelist_all`, which only opens more, no reason was found.
+  4. **The end of a root can stop another conduit halfway.** It takes its links out of the lists of the conduits on
+     the other side, and doesn't keep them from using those lists meanwhile. When one of them tells its borrowers
+     about a notch at that moment, it can stop in the middle, as before 0.2.8231. That was repaired for a link and
+     for its end, and not for the end of a root. *From reading.* melder_design_eng ran it on 2026-12-25 (#437): the
+     notch failed at its start with an internal error, and not in the middle. The ticket is #479.
+  5. **A failed pull can end links that it has nothing to do with** (#414). A pull with its dependencies links to
+     every conduit that owns one of them. When it fails, those new links have to go again. But every link of the
+     borrower goes over which nothing is lent, also an older one, and also the one to the lender itself. The same
+     happens when somebody takes back a root and names no conduit. *Run by melder_0 on 2026-12-24, on a copy, with a
+     failure made for the trial.*
+  6. **Sometimes a link ends with its last spell, and sometimes it doesn't.** When the borrower takes back the last
+     spell, the link ends. When an index is unlinked, or a version is cleaned up, it stays, and an empty link counts
+     as a live one. No decision was found. It matters for a transfer: it takes the spell back from the borrowers, so
+     their link to the old owner can end, too. If the transfer then fails, it can't give the spell back any more,
+     and its error says so. *From reading.*
+  7. **Taking back a spell by hand takes it from everybody who had asked for it.** Each lent version knows who
+     asked: the borrower itself, a cluster, or another spell that needs it. So when one of them goes, the others
+     keep it. `remove_spell_from_contract` without a `root_spell_id` ignores that, and doesn't say who else still
+     needed it. What speaks for leaving it: the caller has asked for exactly this. *From reading.*
+  8. **An index link does less than a pull.** *From reading, except the second.*
+     - It lets go of no stored objects, neither when it begins nor when it ends. So when a borrower changes from one
+       lender to another by index links, its `unique` is still the one that was built on the first lender. After a
+       pull, it would be a new one (D48).
+     - It doesn't report the lender as a provider. That was seen on 2026-10-25, and the notch got its own list of
+       the borrowers for it. Moving a version from one index to another still goes by the old list, and doesn't
+       pause those borrowers. Only parked versions can be moved, so no harm is known.
+     - When one version can't be lent, because it was pulled before with another permission, the call raises in the
+       middle. The index and some of its versions stay lent.
+     - When it ends, it also takes away a version that had been pulled singly before.
+     - It stands in the release notes and in the API reference, but in no guide and in no lesson.
+  9. **Taking back everything at once leaves the index links.** The borrower's copies go, and the index link stays,
+     so the lender's next notch hands the spell out again. Only the side that asked lets go of its stored objects,
+     although both lose what they had borrowed. What speaks for leaving it: there is no public way to this call, and
+     only tests use it. *From reading.*
+  10. **Calls that ask about a parked version get a wrong answer.** When a borrower has pulled a version, and the
+      lender has gone on to another one, that is meant (0.2.8250). But then `validate_contracts_and_define()` calls
+      the contract invalid, and `get_all_spells_in_contracts()` raises. `get_spell_in_contracts` and
+      `find_contracted_spell` answer with the active version, or with nothing. And taking the parked version back
+      also drops the stored objects of classes that borrow something else, as in #405. *Run by melder_1 on
+      2026-10-18 (task `recheck_contract_consumers_when_provider_changes`), and the code is still the same.* It was
+      left to the owner then, and has no ticket.
+  11. **Some failures reach nobody.** *From reading.*
+      - `cleanup_lesser_conduits()` ends all children. When a disposal method fails there, that only stands in the
+        log. When a child ends by itself, or with its root, it's raised.
+      - `link()` to a child conduit that lies in its pool returns `False`, and raises nothing.
+      - When letting go of a stored object fails after a contract change, nobody hears of it.
+      - `validate_received_contracts()` says no when there is no contract at all.
+  12. **The children end while the ward is locked.** While their disposal methods run, no other thread can link the
+      parent, or look at its links. A disposal method that waits for such a thread would wait forever. What speaks
+      for leaving it: no child may be added while the parent ends. *From reading.*
+  13. **Some of it nobody calls.** Two methods of the ward, four of `Contract`, and one of `TransferOfOwnership`. A
+      mark says that the first policy has been set, and its text promises an error for a second one, but nobody
+      reads the mark. And three notes about work to be done stand at the top of the module. One of them asks for
+      what #422 is about.
 - **Known faults that start here:** #403, the end of a conduit takes objects out of its store before they have been
   closed. #404, a pull or the end of a link takes away the pool of a managed spell. #405, the end of a link also
   drops objects that borrow over another link.
@@ -184,6 +252,10 @@ spell. With an *index link*, it asks for all versions, and follows the lender fr
   side has lists of its own, because each one lends and takes back by itself. The lists for whole indexes came with
   the index link.
 - **Who relies on it:** `ConduitWard` and `TransferOfOwnership` write it. The Crystallizer records it.
+- **What looks odd:**
+  14. **Its text has the direction the wrong way round.** It says that a list holds what its side has borrowed. In
+      the code, each lent version stands in the list of the lender, and everybody who reads it takes it like that.
+      Only the text is wrong. Known since 2026-10-18.
 
 ### `Detail` and `IndexDetail`
 
@@ -195,6 +267,12 @@ spell. With an *index link*, it asks for all versions, and follows the lender fr
   - An index is known by its own id, because that never changes, while its active version does. So a notch only
     moves a pointer, and nothing has to be granted again.
 - **Who relies on them:** `ConduitWard` makes and reads them, and the Crystallizer records them.
+- **What looks odd:**
+  15. **Two of their fields are only recorded.** `ContractTypes` says which side a lent version is seen from. It
+      always says `received`, although it lies with the lender. The other value, `initiated`, is only written by a
+      method that nobody calls. `DetailReason` says why it was lent. Its text claims that it decides what goes when
+      a spell is taken back. What decides that is who has asked for it. What speaks for leaving them: they stand in
+      the recorded checkpoints. *From reading.*
 
 ### The four word lists
 

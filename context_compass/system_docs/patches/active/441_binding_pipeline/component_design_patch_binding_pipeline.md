@@ -119,8 +119,10 @@
 This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
 and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
 the code doesn't keep. The words come from the part's canvas, which the owner signed off on 2026-12-25, with one
-correction made after that: what counts for an object of Python's library inside another one. A number in brackets,
-such as (7), is a point under "What looks odd" in the canvas, `canvases/binding_pipeline.md`.
+correction made after that: what counts for an object of Python's library inside another one. What stands under
+"What looks odd", or as still to work out, isn't agreed as meant. It stays here to be gone over later (the owner,
+2026-12-28). A number in brackets, such as (7), is one of those points, as the canvas `canvases/binding_pipeline.md`
+numbers them.
 
 The *id* of a spell says what was bound. The *binding* says how: under which address, with which lifetime, and with
 which settings.
@@ -143,6 +145,29 @@ which settings.
   - *The settings of a managed spell belong to the binding,* and not to the id (the owner, 2026-10-17).
 - **Who relies on it:** Spellbook, for every bind, and through it everybody who registers something. What it
   refuses, and why, is what people read first when they make a mistake.
+- **What looks odd:**
+  1. **A misspelled argument becomes metadata.** `bind` takes every name that it doesn't know as metadata for the
+     spell. So `disposal_method_name=["close"]` goes through, and `close` never runs. That own names become metadata
+     is the owner's decision of 2026-07-19, and the README says it. That a typing error disappears that way was
+     noted on the same day (epic `object_contract_enrichment_program`). It stays like that, because `bind` can't
+     tell the two apart (2026-12-25).
+  2. **Disposal methods that are named in a bind only count for a class.** For an object that somebody has built
+     already, and for what a function builds, `bind` takes the names, and nobody ever calls them. Nothing says so at
+     the bind. Only the configuration guide mentions it. That the names should count for an object that exists
+     already was accepted in September 2026, and put aside with the whole subject on 2026-09-19 (#214). On
+     2026-12-25, the owner decided that they count, whatever was bound (D54). It isn't built yet (#460). *For an
+     object, run by melder_0 on 2026-12-24 (#409). For a function, from reading.*
+  3. **A Protocol that is built on another one is only checked in part.** Say that `Stream` is built on `Readable`,
+     which asks for `read`. A class without `read` can be bound under `Stream`, because `bind` only looks at what
+     `Stream` itself declares. It then fails at the first call of `read`, and not at the bind. Data without a value,
+     such as `name: str`, isn't looked at either. On a class, that can't be seen, because it may only come with
+     `__init__`. The README says that only the Protocol's own members count. On 2026-12-25, the owner decided that
+     those it inherits count, too. It isn't built yet (#461). *From reading.*
+  4. **`bind_inactive` skips the checks that `bind` makes on what is bound.** Without a spell, `Bind.bind` gives
+     back a decorator. The public `bind` refuses a missing spell before that, and `bind_inactive` doesn't: it fails
+     with an internal `AttributeError`, and leaves nothing behind. It also parks a number or a text as a version,
+     which `bind` refuses. *Run by melder_design_eng on 2026-12-25 (#441, #472).* Corrected on that day: it said
+     before that this way in can't be reached.
 
 ### `SpellCodeDigest`
 
@@ -170,6 +195,37 @@ which settings.
     Book has a memory of its own for that. Classes and objects can change, so they're read anew each time.
 - **Who relies on it:** `Bind`. Then everything that uses an id: the registry of ids, the records, the cache of
   plans, and `check_if_bound` and `ensure_bound`.
+- **What looks odd:** For most classes and functions of the program, nothing. Their id is their code, as it's meant
+  to be. 5 to 7, 9 and 10 are about an object that exists already. It has no code of its own, so its data has to
+  stand in for it. 10 is also about a class that changes while the program runs, and 8 is about installed packages.
+  5. **Binding an object whose parts are shared can take very long** (#409). When several parts point to the same
+     thing, that thing is read again for each way that leads to it. So the time doubles with each step: a chain of
+     18 small objects took 2.9 seconds. All other binds of that Spellbook wait meanwhile. On 2026-12-25, the owner
+     agreed that each thing is read once, and remembered until that bind is done. *Run by melder_0 on 2026-12-24.*
+  6. **Data that is nested very deep doesn't count** (#411). Then only the class and the text of the object are
+     left. So two objects that differ deep inside are taken for one. *Run by melder_0 on 2026-12-24.*
+  7. **Two different library objects can be taken for the same one.** An example: somebody binds two `queue.Queue`
+     objects, one as "jobs" and one as "mail". The second one is refused, because it's said to be registered
+     already. For the program's own classes, the id reads the code and the data. For an object of Python's library,
+     or of an installed package, it doesn't look inside. It takes the class, the version of the package, and the
+     text that the object gives of itself, without its address. A queue only says `<queue.Queue object>`, and so
+     does every other queue. For installed packages, the owner accepted the rule on 2026-10-18. The text was taken
+     in on that day so that two clients with different settings aren't one spell. When the text says nothing, that
+     doesn't help. A test calls it a known limit. On 2026-12-25, the owner decided that both can be bound. It isn't
+     built yet (#462). *From reading, not run.*
+  8. **For some packages, the version of another one counts.** An installed package is known by its version. But
+     several packages can share the first part of their name, such as `google`. Then the version is taken from the
+     one that comes first in the alphabet. So an upgrade of the package that is really used doesn't change the id,
+     and one of the other does. The owner wants exactly the used one to count (2026-12-25). It isn't built yet
+     (#463). *From reading, not run.*
+  9. **The order in which an object got its attributes counts.** When one gets `x` and then `y`, and the other one
+     `y` and then `x`, they have two ids for the same data. For the members of a class, the order doesn't count.
+     *From reading.*
+  10. **An object whose data has changed isn't known any more** (#409, D6). An example: a pool is bound, and then
+      somebody takes a connection from it. From then on, `check_if_bound` says no, `ensure_bound` raises, and under
+      another name the same pool becomes a second spell. The same goes for a class with a value that changes, such
+      as a dict in which plugins register. A test shows that its id changes with it, and by reading, the calls then
+      answer like for the pool. *Run by melder_0 on 2026-12-24.* The question to the owner stands there.
 
 ### `BindingManifest`
 
@@ -185,6 +241,14 @@ which settings.
   - *Permissions and hooks aren't in it,* because no plan reads them.
 - **Who relies on it:** SpellCompiler, for its cache. Creations, for its stores. The Crystallizer records it, and
   says so when a rebuilt spell has another one. People read it as `spell.binding_manifest`.
+- **What looks odd:**
+  11. **There is no call that changes how something is bound.** Somebody has to clean the spell up, and bind the
+      class again. That works. The cleanup marks everything that is built on it, and the next meld checks that
+      again. In the example, a `unique` `Report` that takes the `Session` is refused then, and the error names both
+      lifetimes. While other versions are parked beside it, the active one can't be cleaned up directly. Then
+      somebody notches to another version first, cleans the old one up, stages it with the new lifetime, and notches
+      back. A call that does that in one step was planned, and the owner parked it on 2026-10-19 (#241). *From
+      reading.*
 
 ### `SpellIndex`
 
@@ -203,6 +267,13 @@ which settings.
     children (the owner, 2026-10-18).
 - **Who relies on it:** Spellbook, ConduitWard, DevOps, MutationResearch and the Crystallizer hold it as a key.
   People get it from a spell, and give it to `notch_spell`, `bind_inactive` and an index link.
+- **What looks odd:**
+  12. **Three public methods change the index, and nothing else:** `update`, `add_member` and `remove_member`.
+      `update` makes a version the active one, `add_member` adds one, and `remove_member` takes one out. Whoever
+      calls one directly leaves the Spellbook with another truth. *Said by melder_0 on 2026-12-24 (#398).* On
+      2026-12-25, the owner decided that only Melder changes an index (D55). It isn't built yet (#465). And four
+      places write an address without asking whether it's the one of the index. Nobody has tried yet what that can
+      do (#211, GAP-6).
 
 ### `Scan` and `ScanBindMetadata`
 
@@ -216,6 +287,12 @@ which settings.
     unmarked subclass of a marked one isn't bound.
   - *All checks are those of a bind,* so both ways have the same rules.
 - **Who relies on them:** People who register whole modules, through `Spellbook.scan` and `Conduit.scan`.
+- **What looks odd:**
+  13. **A scan that fails halfway leaves what it has bound.** Its text says so. It's the same for any window with
+      several binds. On 2026-12-25, the owner decided that it's meant that way: it raises, the program stops, and
+      the user corrects it (D13). Whoever goes on in the same program, such as an agent, binds what failed and what
+      is left by itself, and then runs `validate_resolution()`. A second scan is refused at the first class that is
+      bound already. The text of `scan` says all of this. *From reading.*
 
 ### The life of a version and of its index
 
@@ -272,6 +349,24 @@ While reading this canvas on 2026-12-25. None of it is built yet, unless it says
 - **When something goes wrong during a bind,** also in a scan or in a window of several binds, it raises. The
   program should stop there, and the user corrects it. What was bound before stays (13, D13). It works like that
   today.
+
+**Still to work out,** by the team, with a proposal for most of it at the end of
+`../design/src_architecture_design.md`:
+
+- **Objects that exist already: what do people and agents want to do with them?** That comes first. An example:
+  somebody has ten objects, and wants to keep them and meld them. There should be a way for that. Whether the
+  binding of such an object should be more flexible than that of a class isn't clear yet. What was thought about it
+  before stands on the parked epic #214. These are parts of it:
+  - Does Melder recognize what is bound by the thing itself, also when it has changed (10, #409)? The owner wants to
+    know the price of both ways first.
+  - May the name be a part of the id for them (7, #462)?
+  - What does a meld give after a purge of such an object (2, #460)?
+- Does somebody have to hand over the index to stage or notch a version, or does Melder find it by the name (12,
+  #465)? The index is there in any case.
+- Do comments and docstrings count?
+- **The life cycle of a version and of its index, as a whole.** The table above is where it begins. What are
+  `add_to_spell_index` and `remove_from_spell_index` for, now that a version can't go to another spell's index, and
+  no index may be without an active spell?
 
 ## Its checks
 

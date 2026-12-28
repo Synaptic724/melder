@@ -100,8 +100,9 @@
 This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
 and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
 the code doesn't keep. The words come from the part's canvas, which was written by reading the code at source
-0.2.8346, and which the owner hasn't signed off. A number in brackets, such as (7), is a point under "What looks
-odd" in the canvas, `canvases/meld.md`.
+0.2.8346, and which the owner hasn't signed off. What stands under "What looks odd", or as still to work out, isn't
+agreed as meant. It stays here to be gone over later (the owner, 2026-12-28). A number in brackets, such as (7), is
+one of those points, as the canvas `canvases/meld.md` numbers them.
 
 The *plan* of a spell is the code that Melder makes to build its object, and its *creation context* holds that code.
 A meld is *warm* when the plan is ready. A spell is melded *itself* when somebody asks for it, and is *built for
@@ -135,6 +136,49 @@ checked it.
     owner, 2026-09-20).
 - **Who relies on it:** Everybody who melds, through a conduit or a spell space. Each of those has its own. A room
   uses it to run the checks that are owed.
+- **What looks odd:**
+  1. **A borrowed spell can lose what it builds on, for its owner, too.** After a change, the first meld looks up
+     again what the constructor needs. It looks in the Book of the conduit that melds, and not in the one that owns
+     the spell. A pull takes only the spell itself, unless somebody asks for more. So when the borrower is the
+     first, what the constructor needs isn't in its Book, and its meld says that nothing provides it. Both share the
+     result, so the owner's next meld then says the same, although everything is there. The later steps of the check
+     use the owner's Book, and so does the check of whatever the spell builds on. A case: a lender notches something
+     that a lent class needs, and then the borrower melds that class. *From reading, not run.*
+  2. **`meld(TheClass)` goes by the name of the class** (#408). Another class with that name is given out just the
+     same. D53 has decided it, and it isn't built yet. *Run by melder_0 on 2026-12-24.*
+  3. **One question never gets a yes.** Before it checks a spell, a meld asks change control whether the spell is
+     marked as changed. Nothing in Melder sets that mark, only tests do. That was found on 2026-06-14, and again on
+     2026-09-26. Whether to connect it or to take it out stands on #297.
+  4. **While a spell is handed over, a meld of it is refused without the reason.** It looks like a broken spell. The
+     code has a place for this case, and does there what it does for all the others. *From reading.*
+  5. **A meld by name can fail while a link comes or goes.** For a spell that isn't in its own Book, a conduit goes
+     through the list of its lenders, without a copy and without a lock. When another thread links or severs at that
+     moment, the meld ends with an internal error. After the first time, the id is remembered, so it only concerns
+     the first one, and one after a notch. In other places, the same was repaired on 2026-10-10 and 2026-10-11.
+     *From reading, not run.*
+  6. **One owed check slows down the melds of the whole Book** (#342). The flag belongs to the Book, and not to the
+     spell. So a spell that stays broken keeps every other one off the fast way. The owner left it like that on
+     2026-11-22, until there is a better sign.
+  7. **In three calls, a text means something else.** In `meld` and `purge`, `spell="Report"` is a name, and an id
+     has its own `spell_id`. In `has_live_creation`, `describe_live_creation_status` and `meld_existing_spell`, the
+     same text is taken for an id, and isn't found. There, a name goes without the keyword. `meld` has been like
+     that since 2026-08-30. No reason was found for the other three. *From reading.*
+  8. **Arguments that are stored on a spell work only once.** `Spell.apply_mutation_override` sets arguments that
+     every meld uses from then on. For a `unique`, the second meld is refused, because an object that is there can't
+     be built with other arguments. It's the same with every lifetime that keeps its object. And when the spell is
+     built for another one, nobody looks at them. No guide mentions the call. *From reading, not run.*
+  9. **An object that somebody melds by stays in memory.** `meld(spell=report)` looks up the class of that object.
+     The object itself goes into a list of up to 2,048 lookups, and stays there for as long as the conduit lives.
+     The newer list, of 2026-09-27, was built so that this can't happen. *From reading.*
+  10. **The hooks of a spell only run when it's melded itself.** When it's built for another one, none of them runs.
+      A `unique` that was first built like that never gets its `activation` hook, because a later meld finds it
+      there already. *Run on 2026-09-21* (epic `runtime_hook_lifecycle_and_adjustment`). Whether it's meant has been
+      open since then, and the guide doesn't say it.
+  11. **When an `activation` hook fails, the object stays.** The meld raises. The next one gives out the same
+      object, and doesn't run the hook again. And a second thread can get the object while its hook is still
+      running. *From reading, not run.*
+  12. **One event can't be registered.** A meld tells the hooks of a conduit about three things. For the third, a
+      new object, the registration refuses the name. *Run on 2026-09-21.*
 
 ### `ConduitMeld` and `SpellSpaceMeld`
 
@@ -148,6 +192,13 @@ checked it.
     of that.
   - *Both write out the whole way instead of sharing it.* That is the price for a fast warm meld (D18).
 - **Who relies on them:** `Conduit` and `SpellSpace`, and through them everybody.
+- **What looks odd:**
+  13. **A clear error only comes in some cases** (#413). When a spell for a spell space is melded through a conduit,
+      the error says so only while nothing else is built on that spell. Otherwise it's an internal one. *Run by
+      melder_0 on 2026-12-24.*
+  14. **The same steps stand in four places:** in both of these, in `Conduit.meld` and in `SpellSpace.meld`. Whoever
+      changes one has to change all four, and the text of `Meld` says so. What speaks for leaving it: it's fast.
+      Measuring other ways is #238, which is parked.
 
 ### `SpellMap` and `SpellContract`
 
@@ -165,6 +216,7 @@ checked it.
   - *The arguments are handed over as they are,* and never copied into a plan or a cache (2026-09-26).
 - **Who relies on them:** People who write constructors. SpellCompiler reads them, and ConduitWard looks up which
   contracts a class has.
+- **What looks odd:** Nothing.
 
 ### `CreationContext` and `CreationContextBuilder`
 
@@ -179,6 +231,10 @@ checked it.
   - *An object that exists already refuses other arguments.* It has been built.
 - **Who relies on them:** `ConduitMeld` and `SpellSpaceMeld` call the functions. The cache of plans makes contexts,
   too.
+- **What looks odd:**
+  15. **Some of it only tests call:** `execute_no_hooks`, the part of `execute` for dynamic worlds, three of the
+      factory's methods, a list in the factory that is filled and never read, and two properties of `SpellMap` and
+      `SpellContract`. *From a search in the source.*
 
 ### `CreationContextFactory`
 
@@ -190,6 +246,10 @@ checked it.
   - *When the building fails, the others are woken and hear why* (2026-09-26). Before, they would have waited for
     good.
 - **Who relies on it:** The spell, which owns its context.
+- **What looks odd:**
+  16. **When the context is reset while somebody builds it, every later meld of that spell waits for good** (#392).
+      It takes a check of the whole Book at that moment. *Run by melder_0 on 2026-12-22.* How a plan is replaced
+      beside running melds is a talk that the owner takes up after the design docs.
 
 ### `CreationContextRebuild`
 
@@ -204,6 +264,13 @@ checked it.
   - *First the window, and then the lock of the spell.* The other way around, the check would wait for a meld that
     waits for the check.
 - **Who relies on it:** `Meld`, for every check that a meld runs in a dynamic world.
+- **What looks odd:**
+  17. **A class whose constructor melds the class itself can wait 30 seconds for itself** (#295). That takes a check
+      that is owed at that moment. It was noted on 2026-09-26, and nobody has run it since.
+  18. **Not every new plan comes through this window.** A transfer, the end of a root, and a check of the whole Book
+      take the old one away without it. That is where #392 and #410 come from. A notch pauses every meld of its
+      lineage instead, and so it holds up melds of spells that it doesn't touch (melder_design_eng, 2026-12-25,
+      #439). Corrected on that day: a notch stood in the first list.
 
 ## Its checks
 

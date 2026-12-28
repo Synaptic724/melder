@@ -61,8 +61,9 @@
 This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
 and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
 the code doesn't keep. The words come from the part's canvas, which was written by reading the code at source
-0.2.8346, and which the owner hasn't signed off. A number in brackets, such as (7), is a point under "What looks
-odd" in the canvas, `canvases/conduit.md`.
+0.2.8346, and which the owner hasn't signed off. What stands under "What looks odd", or as still to work out, isn't
+agreed as meant. It stays here to be gone over later (the owner, 2026-12-28). A number in brackets, such as (7), is
+one of those points, as the canvas `canvases/conduit.md` numbers them.
 
 ### `ConduitCluster`
 
@@ -83,6 +84,30 @@ odd" in the canvas, `canvases/conduit.md`.
 - **Who relies on it:** People who use clusters, through the cloud of a world (`create_cluster`,
   `add_conduit_to_cluster`, `get_cluster`). AethericFrame owns them. A root leaves its cluster when it ends. DevOps,
   the Crystallizer and Nexus know the members.
+- **What looks odd:**
+  13. **A notch takes the spell away from the other members.** A cluster lends the version that is active when
+      somebody joins, by its id, and not the index. When its owner notches to another version, the members' copy is
+      parked, and nobody lends them the new one. They can't meld the spell until somebody refreshes the shares, or
+      until the notch is taken back. *From reading, not run.*
+  14. **Who leaves after a notch keeps a version.** At the end, the cluster looks for what it has lent by the
+      version that is active now, so it doesn't find the older one. That stays lent. When the owner notches back,
+      its contract for the spell comes back, although it can't meld the spell itself. What was lent along with it,
+      such as a dependency, it can still meld. *Run by melder_design_eng on 2026-12-25 (#436).* Corrected on that
+      day: it said that the conduit can meld the spell again.
+  15. **Deleting a cluster leaves what it has lent.** `delete_cluster` closes the objects and forgets the members,
+      and takes nothing back. A member that leaves by itself gives everything back. The spells themselves can't be
+      melded without the cluster. What was lent along with them, because they need it, still can. *From reading, not
+      run.*
+  16. **A spell that is bound later isn't shared.** Only a join and `refresh_cluster_shares_for_conduit` share
+      something, and no text for users says so. The cluster has two methods for adding and taking away a single
+      spell, and nobody calls them. The first one would share nothing when dependencies aren't linked along. *From
+      reading.*
+  17. **When a share fails, nobody hears of it.** That also happens when two members aren't linked: they're in the
+      same cluster, and share nothing. The guide and the lesson say that links matter. The cluster itself says
+      nothing. And when a join fails halfway, the conduit is in the cluster all the same (melder_0's answer on
+      #398).
+  18. **Its text describes a gap that is closed.** It says that joining isn't one change yet. It is, since
+      2026-06-20. Only the text is wrong.
 
 ## Its checks
 

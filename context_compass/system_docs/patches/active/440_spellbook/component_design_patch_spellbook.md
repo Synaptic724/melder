@@ -101,8 +101,9 @@
 This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
 and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
 the code doesn't keep. The words come from the part's canvas, which was written by reading the code at source
-0.2.8346, and which the owner hasn't signed off. A number in brackets, such as (7), is a point under "What looks
-odd" in the canvas, `canvases/spellbook.md`.
+0.2.8346, and which the owner hasn't signed off. What stands under "What looks odd", or as still to work out, isn't
+agreed as meant. It stays here to be gone over later (the owner, 2026-12-28). A number in brackets, such as (7), is
+one of those points, as the canvas `canvases/spellbook.md` numbers them.
 
 A *Book* is a Spellbook. To *conjure* is to check all of its spells and make its root conduit. A bind after that is
 a *late bind*. A *window* is what stands between the begin and the end of a change, and a Book can bind several
@@ -132,6 +133,42 @@ spells in one.
     `agent_object_persistence_loop`). Otherwise, the record would have spells that were bound under other settings.
 - **Who relies on it:** Everybody who binds. Conduit, Meld, ConduitWard and a transfer work on its maps, and
   SpellCompiler reads them. Crystallizer, MutationResearch and Nexus hear from it what has changed.
+- **What looks odd:**
+  1. **`cleanup()` takes the spells away from under a root that goes on.** The next meld then fails with an internal
+     error. *Run by melder_0 on 2026-12-24 (#398).* It's point 7 of "What doesn't match yet" in `hld.md`.
+  2. **A Book can lose its settings without a word.** Several Books of a world can share one configuration, and the
+     first one counts. A Book that was made before that takes the shared one over at its conjure. Its own is
+     dropped, with its hooks, and is emptied, also for somebody else who still holds it. A Book that is made
+     afterward with settings of its own is refused, and hears why. What speaks for leaving it: the example for this
+     shows both, and says that the first one wins. *From reading.*
+  3. **Two settings of `configure_aether_frame` can't be used.** It asks for `disposal` and `disposal_method_names`
+     in every call. A Book that was made without a configuration has a value for both already, and they can only be
+     set once. So whatever somebody passes raises, except `None`. And the settings of the world that stand before
+     them in the same call have been changed by then. Found on 2026-08-01 (task
+     `disposal_idempotency_default_seed`). It was closed on 2026-09-27, with the question to the owner still open.
+  4. **A conjure that fails at its very end leaves a conduit behind.** The Book counts as conjured before Nexus and
+     the DevOps part are told. When one of them raises, the caller gets the error and no conduit. A second
+     `conjure()` says that it has been done already, and `book.conduit` has the conduit. *From reading, not run.*
+  5. **`inspect_spell` looks in the wrong world,** when the Book isn't in the one called "default" and the caller
+     doesn't name it. Then it says that its own spell isn't bound. That happens only when each world has ids of its
+     own. With the default, one registry for the whole process, it finds the id (run by melder_design_eng on
+     2026-12-25, #440). The same default stands in a few calls of Conduit (#294). It never raises, so `None` can
+     also mean that it didn't work. Its text says so.
+  6. **When nothing is found, some calls raise, and others give back `None`.** `find_spell_index`, `find_spell_key`
+     and `get_spell_permissions` raise. `find_spell_by_spell_id`, `get_spell_by_index_id`, `registered_spell_id` and
+     `inspect_spell` don't. And some of them also look among what is borrowed. *From reading.*
+  7. **`book.spells` is the live map.** Its text calls it immutable. Nobody can change it through that, but it
+     changes by itself. So a loop over it ends with an error when somebody binds or cleans up meanwhile. *From
+     reading.*
+  8. **`with book:` only holds the lock of the Book.** It ends nothing. The owner said on 2026-07-20 that it's of no
+     use to anybody, and the lesson about it was taken out. The call is still there, and the same goes for `with
+     spell:`.
+  9. **Three texts say something else than the code does.** `conjure` says that a bind after it needs a window that
+     somebody opens first. `bind` opens its own. `SystemState` says that it's set on SpellbookConfiguration, and
+     there it can't be. And `with_defaults` says that it can be called first and overridden later, which raises for
+     the two settings of point 3. *From reading.*
+  10. **Some of it only tests call:** six methods, and two marks for a link policy that nobody reads. *From a search
+      in the source.*
 
 ### `BindWindow`
 
@@ -141,6 +178,7 @@ spells in one.
   list for all of them. When a second window began while the first one was ending, it emptied that list. Then the
   first one's spells were never checked, and stayed marked for good.
 - **Who relies on it:** `Spellbook`.
+- **What looks odd:** Nothing.
 
 ### `Spell`
 
@@ -155,6 +193,14 @@ spells in one.
   - *A bind hook may still change the new spell,* before others can see it (2026-09-22). That is what the hook is
     for.
 - **Who relies on it:** All parts. People get one from `find_spell_by_spell_id`, and in their hooks.
+- **What looks odd:**
+  11. **Its fields can be written at any time.** `spell.permissions = ...` on a spell that is in use works, and
+      counts from then on. No check runs, no borrower is told, and the record keeps the old value. There is no call
+      for that change. The text of `Spell` only says about the disposal methods that nobody may change them later.
+      What speaks for leaving it: Python code is usually like that, and hooks need it at the beginning. *From
+      reading.*
+  12. **`timeout` and `retries` do nothing.** Every spell has them. The comments say that they limit how long a
+      spell runs, and how often it's tried. Nobody reads them. *From a search in the source.*
 
 ### `SpellbookCreationSystem`
 
@@ -169,6 +215,18 @@ spells in one.
   - *A file that can't be written stops nothing.* The plans are made again next time (the owner, 2026-10-24).
   - *The check of the whole Book and the check of one spell are two ways* (D36).
 - **Who relies on it:** `Spellbook`, Meld, and `validate_resolution()`.
+- **What looks odd:**
+  13. **A spell that can't be taken over is only noted in the log.** At the end of a conjure, each spell is told
+      whose it is. When that fails for one, the conjure goes on and gives back its conduit. Later, that spell can't
+      be melded or purged, and only the purge says why. *From reading.* Hooks around a conjure that fail also only
+      stand in the log, as with all hooks of a conduit (canvas of Conduit, 8).
+  14. **Ten of its functions only tests call, or nobody.** Most of them are the single steps that were put together
+      into one later. *From a search in the source.*
+  18. **A plan from an earlier run can hand out the wrong class.** Say that a constructor asks for `Storage`, and
+      that this is only another name for `SqlStorage`. Then somebody lets the name mean `FileStorage`, and both
+      classes stay bound. All ids are the same, so the plan from before is used. The constructor gets a
+      `SqlStorage`, and nothing says so. The part of the cache that knows who gets what looks at that, and the one
+      with the finished plans doesn't (#464). *From reading, not run.*
 
 ### `SpellBinder`
 
@@ -176,6 +234,7 @@ spells in one.
   `finalize()`. After that, it can be used for the next one.
 - **Why it's like that:** It's the same bind, only easier to read. It doesn't keep the Book alive.
 - **Who relies on it:** People who like that style. Three lessons and two guides show it.
+- **What looks odd:** Nothing.
 
 ### `SpellbookConfiguration`
 
@@ -188,6 +247,11 @@ spells in one.
   - *The defaults are the whole set, and final.* Somebody takes them, or sets values of their own (the owner,
     2026-08-01). That's why two settings can only be set once: a bind counts on them.
 - **Who relies on it:** `Spellbook`, and the conduits for their hooks. The Crystallizer records it.
+- **What looks odd:**
+  15. **`disposal` does nothing.** It can be switched on and off, and nobody reads it. What counts are the method
+      names. The guide says so.
+  16. **One setting is for the compiler, and not for people:** `generalized_singleton_specialization_enabled`. It
+      has no method of its own, and can only be set by that name. Noted on 2026-08-01, together with 3.
 
 ### `Existence`, `ManagedSpellMode`, `SystemState`, `SpellframeKind` and `SpellType`
 
@@ -199,6 +263,7 @@ spells in one.
     guess it from the name later.
   - *Each value is its own name.* The old numbers can still be read, because older records have them.
 - **Who relies on them:** Everybody who binds, and most parts.
+- **What looks odd:** Nothing, except the text of `SystemState` (9).
 
 ### `ResolutionStyleMatrix`
 
@@ -207,6 +272,9 @@ spells in one.
 - **Why it's like that:** So that the docs and the tests don't have to guess it from the code. A test compares it
   with the lists of kinds and lifetimes.
 - **Who relies on it:** Two test files.
+- **What looks odd:**
+  17. **Nothing in Melder reads it.** The real rule stands in `Bind`. So the table can say something else than the
+      code does, and the test only sees when a kind or a lifetime is missing. *From a search in the source.*
 
 ## Its checks
 

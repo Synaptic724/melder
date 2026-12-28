@@ -102,8 +102,9 @@
 This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
 and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
 the code doesn't keep. The words come from the part's canvas, which was written by reading the code at source
-0.2.8346, and which the owner hasn't signed off. A number in brackets, such as (7), is a point under "What looks
-odd" in the canvas, `canvases/creations.md`.
+0.2.8346, and which the owner hasn't signed off. What stands under "What looks odd", or as still to work out, isn't
+agreed as meant. It stays here to be gone over later (the owner, 2026-12-28). A number in brackets, such as (7), is
+one of those points, as the canvas `canvases/creations.md` numbers them.
 
 ### `Creations`
 
@@ -139,6 +140,46 @@ odd" in the canvas, `canvases/creations.md`.
     (D16).
   - People who use Melder, through `purge`, `has_live_creation` and `describe_live_creation_status`, and through
     what the README promises in "Teardown Is Part of Registration".
+- **What looks odd:**
+  1. **An object that is a `dict` stays where it is.** That is what a function may return, or a class that is built
+     on `dict`. A transfer moves all other objects of a spell (D16). This one stays with the old owner, and the new
+     one builds a second. After a contract change, it isn't let go either, so the next meld hands it out again. The
+     check behind it comes from the time when a spell space kept its objects in the store of its conduit, in a
+     `dict`. That ended on 2026-05-30, and only the check stayed. *Run by melder_0 on 2026-12-25 (#457).* It reaches
+     further than read: a bound class that is built on `dict` gets a second object at the new owner, too, and each
+     of the two is closed at the end of its own owner. The ticket is #468.
+  2. **A `unique` function that returns `None` is called again.** For the store, nothing is there. The next meld
+     calls the function once more. When it takes nothing from Melder, that meld then fails with "Key ... already
+     exists in creations". When it does take something, it's called at every meld, and nothing says so. No decision
+     about it was found. *Run by melder_0 on 2026-12-25 (#457).* The ticket is #469.
+  3. **The order goes by the place, and not by the object.** A place keeps its rank from its first object. So in
+     five cases, an object ends after what it was built on, although the README says that a dependency outlives it.
+     Somebody purges the dependency and melds its user once more. Or the first meld gives the dependency with an
+     `override`, and the second one builds it. Both were run on 2026-10-25 (S10 and S11, task
+     `rebind_while_old_objects_are_alive_tests`). The other two were found on 2026-12-25 (#457): the dependency is
+     notched to another version between two melds, or a second plugin is bound between two melds of a class that
+     takes a list of plugins. melder_design_eng found the fifth on the same day (#438): a transfer moves a
+     dependency into a store that holds its dependent already. A repair was proposed on that day, and what it costs
+     a warm meld still had to be measured. That was done on 2026-12-25 (#457), and the figures stand with the first
+     question about Creations, at the end of `../design/src_architecture_design.md`. The ticket is #470.
+  4. **An object that is finished late can land with somebody else.** A child conduit goes back to its pool while
+     another thread still builds an object in it. The object then lies in the store of whoever gets that conduit
+     next. The owner was told on 2026-09-25. What speaks for leaving it: otherwise, the end of a scope has to wait
+     for every constructor that is running, and that is how the lock from before 2026-09-25 worked. The text of the
+     class asks the caller to stop the melds first. The guides for users don't.
+  5. **A transfer throws away what the new owner already has.** When its store holds an object of the same spell,
+     the one that arrives takes its place, and the old one isn't closed. Decided on 2026-10-14 for a
+     `unique_per_conduit` (D16). But the same happens to `many` objects that the new owner has built itself, while
+     it still borrowed the spell. They leave its store, and nobody closes them, not even when it ends. A `many`
+     needs no place of its own, so nothing would have to go. Nobody has decided that. *Run by melder_design_eng on
+     2026-12-25 (#438).* It has a ticket now, #458.
+  6. **Ctrl+C while a scope ends leaves the rest open.** An interrupt inside a disposal method goes straight
+     through. The store counts as ended by then, so a second `cleanup()` does nothing, and the objects that were
+     still to come are never closed. What speaks for leaving it: an interrupt has to stop the program. *Run by
+     melder_design_eng on 2026-12-25 (#438).*
+  7. **How to end an object is written twice,** here and in `ManagedSpellQuantity`: each method once, in its order,
+     also after a failure. The reason is in the code: the two modules would otherwise need each other. Both say the
+     same today.
 - **Known faults that reach this object, and start in others:** #403, an object that takes something through a
   `SpellContract` is taken out before the scope ends, and isn't closed. #404, a managed spell of that kind loses its
   pool. In both, ConduitWard takes them out, and the store does as it's told.
@@ -150,6 +191,10 @@ odd" in the canvas, `canvases/creations.md`.
   the store of their conduit. A day later, the spell spaces got stores of their own, and its other methods moved
   into `Creations`. It stayed as a place for rules that only conduits have. None has come so far.
 - **Who relies on it:** Conduit makes one for itself. Its name stands in error messages.
+- **What looks odd:**
+  8. **Its text gives a reason that isn't true any more.** It says that the class exists for the upgrade of a child
+     conduit. Today, an upgrade keeps the store as it is. What speaks for leaving the class: it costs nothing. Only
+     the text is wrong.
 
 ### `ClusterCreations`
 
@@ -164,6 +209,9 @@ odd" in the canvas, `canvases/creations.md`.
   - It has no lock, because a leader is only taken away once the running melds are through.
 - **Who relies on it:** Meld, for every `unique_per_conduit_cluster` spell. ConduitCluster switches it on and off. A
   purge asks it who the leader is.
+- **What looks odd:**
+  9. **Two of its methods are only called by tests:** `get_creation` and `add_creation`. A meld takes the store, and
+     works with that. Nothing was found that speaks for keeping them, and nobody is harmed by them.
 
 ### `ManyDisposalBucket`
 
@@ -173,6 +221,7 @@ odd" in the canvas, `canvases/creations.md`.
   time of such a meld, and that was the largest saving that had been measured (story `many_registration_trim`,
   chosen by the owner). The list is the store's own one and no copy, so the two can't contradict each other.
 - **Who relies on it:** Only `Creations`.
+- **What looks odd:** Nothing.
 
 ### `ManagedSpellQuantity`
 
@@ -193,6 +242,19 @@ odd" in the canvas, `canvases/creations.md`.
 - **Who relies on it:** The generated code takes an idle object without any lock. `Creations` makes the pool, ends
   it, and hands it on at a transfer. `ReleaseManagedSpell` puts objects back. People who use Melder read about it in
   `docs/intermediate/managed-spells.md`.
+- **What looks odd:**
+  10. **An object that was built with an `override` goes into the pool when it's given back.** So the next holder
+      gets an object with somebody else's values. It isn't counted either, so a pool can hold more than its limit.
+      Decided on 2026-10-16: whoever uses an `override` there does it on purpose. What isn't on record is that the
+      limit stays wrong afterwards. When such an object comes back, the pool ends another one that was counted. From
+      then on, two objects can be out at a limit of 1. *Run by melder_design_eng on 2026-12-25 (#438).* That has a
+      ticket now, #459. The guide for users says neither.
+  11. **`owner_conduit_id` names the root that made the pool.** After a transfer, that isn't the owner any more.
+      `describe` shows it next to `holding_conduit_id`, which is right. What speaks for leaving it: its text says
+      so.
+  12. **When a root ends, it also closes what was built for a pooled object that is still out,** and the holder
+      still has that object. The owner looked at it on 2026-10-19 and found it right: a root cleans up what it
+      holds, and nothing else (task `correct_root_teardown_docs_wording`).
 
 ### `ReleaseManagedSpell`
 
@@ -202,6 +264,8 @@ odd" in the canvas, `canvases/creations.md`.
   is one for the whole process, and Aether makes it and ends it (the owner, 2026-10-15). It doesn't check whether an
   object was lent, because Melder trusts whoever gives it back (D43).
 - **Who relies on it:** Everybody who uses managed spells. `Creations` tells it which pools there are.
+- **What looks odd:** Nothing. When a class has several pools, the one of the active version gets the object. When
+  that doesn't settle it, the call raises, lists the pools, and says how to pick one.
 
 ### `ManagedSpellLease`
 
@@ -211,6 +275,9 @@ odd" in the canvas, `canvases/creations.md`.
   kept on 2026-10-16). It's a class and no generator, because a generator took about 600 nanoseconds more for each
   use (measured on 2026-10-14).
 - **Who relies on it:** Everybody who calls `managed_spell_meld` or `ReleaseManagedSpell().managed(...)`.
+- **What looks odd:**
+  13. **Its text speaks of "S5",** a step of the plan from October. The call that it announces has been there since
+      0.2.8245. Only the text is out of date.
 
 ## Its checks
 

@@ -98,8 +98,9 @@
 This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
 and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
 the code doesn't keep. The words come from the part's canvas, which was written by reading the code at source
-0.2.8346, and which the owner hasn't signed off. A number in brackets, such as (7), is a point under "What looks
-odd" in the canvas, `canvases/conduit.md`.
+0.2.8346, and which the owner hasn't signed off. What stands under "What looks odd", or as still to work out, isn't
+agreed as meant. It stays here to be gone over later (the owner, 2026-12-28). A number in brackets, such as (7), is
+one of those points, as the canvas `canvases/conduit.md` numbers them.
 
 A *root* is the conduit that a Spellbook conjures, and a *child* is one that is made under it. The code calls them
 normal and lesser. A *gate* lets melds in, counts them, and can be closed.
@@ -139,6 +140,45 @@ normal and lesser. A *gate* lets melds in, counts them, and can be closed.
     Creations and ConduitWard belong to it.
   - Nexus shows it, and its rooms call it. The Crystallizer records the roots and the named children, and builds
     them again through the public calls.
+- **What looks odd:**
+  1. **A child conduit can still be used after it has gone back to its pool.** `meld` doesn't look whether the
+     conduit has been returned. A spell space refuses that since 0.2.8203. For a conduit, it was noted on 2026-09-27
+     and left as it was, because `Conduit.meld` has to stay the fastest path (D18, task
+     `make_with_dispose_scopes_and_finish_pool_returns`).
+  2. **The master switch doesn't stop a notch.** `disable_all_transactions_after_conjure` refuses every new change
+     once the world is live. That is what its text says. A bind, a link, a cluster and a transfer ask it.
+     `notch_spell`, `add_to_spell_index` and `remove_from_spell_index` don't. A version that was staged before
+     conjure can still be notched in, in a world that was meant to be locked. *From reading, not run.*
+  3. **`disable_meld()` stops less than it says.** Its text speaks of the whole lineage. It closes the gate of this
+     one conduit. Its children go on, and so do its spell spaces. *From reading.* And in an automatic world, it does
+     nothing at all, and doesn't say so. *Run by melder_0 on 2026-12-24 (#398).*
+  4. **An interrupt leaves a change open.** `with conduit.transaction(...)`, and every call that opens a change
+     itself, ends the change when an error comes out. They only look for ordinary errors, and Ctrl+C isn't one. Then
+     the claims of the change stay, and whoever needs the same place later waits 30 seconds and is refused. What
+     speaks for leaving it: Ctrl+C mostly ends the program. *From reading, not run.*
+  5. **Some changes open their own window, and others want one.** Pulling one spell, linking an index and unlinking
+     it work by themselves. Pulling several spells, and taking back one, several or a root, only work inside `with
+     borrower.transaction("link", conduits=[...])`. The error says so. No reason was found. *From reading.*
+  6. **A scan holds up new scopes.** `scan` keeps the lock of the conduit as long as it runs. Whoever wants a child
+     conduit from it, or a link, waits until all of the module is bound. A bind doesn't hold that lock. *From
+     reading, not run.*
+  7. **On a child conduit, a notch fails with an internal error.** `bind`, `link` and a transfer say that only a
+     root can do that. `notch_spell` and the two index moves say "identity must not be None". *From reading.*
+  8. **A hook that fails only stands in the log.** That goes for all hooks of conduits, links and contracts. A bind
+     hook that fails is raised. It belongs to question 1 on #398. And the hook at the end of a cleanup gets a
+     conduit that answers nothing any more, not even its id. *From reading.*
+  9. **A new link policy isn't recorded.** Nexus hears of it. The Crystallizer doesn't, so a checkpoint made
+     afterward has the old one, and there is no change record either (D26, and point 8 of "What doesn't match yet"
+     in `hld.md`).
+  10. **A faster shape of `meld` waits for an answer.** Melding by the id of an index made every other warm meld 6
+      to 11 ns slower. The owner accepted that on 2026-11-28 (#346). In the same place, a split was proposed that
+      would win back more than that, an estimated 12 to 22 ns a call. It changes how a spell is melded by its id, so
+      it waits for the owner.
+  11. **It's the largest class of Melder.** It has about 9,000 lines and 80 public names, and most of them only pass
+      the call on. Whether a dynamic and an automatic conduit should be two classes stands on #381.
+  12. **Some of it nobody calls,** or it can't work any more: four private methods, and a branch for a kind of stack
+      that doesn't exist any more. A root can be given a name once, but conjure has always done that already, so the
+      setter can only raise.
 
 ### `ConduitPool`
 
@@ -147,6 +187,8 @@ normal and lesser. A *gate* lets melds in, counts them, and can be closed.
 - **Why it's like that:** It belongs to the root, so that it ends with it. It keeps at least 20, at most 256, and
   lets go again when it gets quiet (2026-10-12, epic `melder_services_and_pools`). Before, it always kept 20.
 - **Who relies on it:** Only `Conduit`.
+- **What looks odd:**
+  19. **Its text calls it a scaffold** for something that isn't built yet. It has been in use since May 2026.
 
 ### `SpellSpace` and `SpellSpacePool`
 
@@ -162,6 +204,11 @@ normal and lesser. A *gate* lets melds in, counts them, and can be closed.
     stand in two places, with a note to keep them in step.
 - **Who relies on them:** Whoever binds something as `unique_per_spell_space`, and web requests or jobs above all.
   The end of a conduit ends the spaces that are still open.
+- **What looks odd:**
+  20. **A meld in a spell space doesn't stop at the gate of its conduit.** In a dynamic world, a meld through a
+      conduit takes a ticket there. Through a spell space, it doesn't. It only takes one at the spell itself, and
+      only when its check is through. So a notch doesn't wait for a check that is running in a spell space, although
+      its pause is there for exactly that (2026-07-12). *From reading, not run.*
 
 ### `SpellSpaceThreadState` and `_SpellSpaceLocal`
 
@@ -170,6 +217,9 @@ normal and lesser. A *gate* lets melds in, counts them, and can be closed.
   each thread, no lock is needed. What was there before was a `ContextVar` for each conduit. Async will need
   something else, and gets it with a conduit of its own (D46).
 - **Who relies on them:** `Conduit`, `SpellSpace`, and Spellbook at an upgrade.
+- **What looks odd:**
+  21. **Four of their methods are only called by tests:** `set`, `push`, `pop` and `clear_current_thread`. `Conduit`
+      writes to the list directly, because that is faster.
 
 ### The states of a conduit
 

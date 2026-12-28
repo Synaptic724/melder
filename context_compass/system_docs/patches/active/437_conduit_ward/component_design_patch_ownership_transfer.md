@@ -79,8 +79,9 @@
 This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
 and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
 the code doesn't keep. The words come from the part's canvas, which was written by reading the code at source
-0.2.8346, and which the owner hasn't signed off. A number in brackets, such as (7), is a point under "What looks
-odd" in the canvas, `canvases/conduit_ward.md`.
+0.2.8346, and which the owner hasn't signed off. What stands under "What looks odd", or as still to work out, isn't
+agreed as meant. It stays here to be gone over later (the owner, 2026-12-28). A number in brackets, such as (7), is
+one of those points, as the canvas `canvases/conduit_ward.md` numbers them.
 
 ### `TransferOfOwnership`
 
@@ -103,6 +104,45 @@ odd" in the canvas, `canvases/conduit_ward.md`.
 - **Who relies on it:** `ConduitWard` starts it. People who use Melder call `transfer_spell_ownership`, and read
   about it in the guide "Named conduits, ownership transfer, and severing". DevOps gets the change, and the incident
   when it fails.
+- **What looks odd:**
+  16. **What the borrowers get after a transfer was never decided.** The question went to the owner on 2026-10-16.
+      Until then, it depends on how they borrow:
+      - Whoever has pulled the active version loses it. That is written down, as `force_unshare`.
+      - Whoever has an index link goes on borrowing from the old owner, who doesn't own the spell any more. The
+        transfer tries to take it back one version at a time, which isn't allowed for an index link, and it passes
+        over the refusal. *Run by melder_1 in October.*
+      - Whoever has pulled a parked version isn't looked for at all, and stays with the old owner, too. *From
+        reading.*
+      - With `force_unshare=False`, the borrowers should follow to the new owner. That is what the README and the
+        API reference promise. But none does. The transfer asks with the two roles the wrong way round, passes over
+        the refusal, and leaves an empty link between the new owner and each borrower. *Run by melder_1 in October.*
+      - A cluster goes on listing the spell under the old owner, and its members have lost it. The README says that
+        a transfer repoints clusters. *From reading.*
+
+      Whoever stays with the old owner doesn't hear of the new owner's notches.
+  17. **After a transfer, the DevOps records don't know the address of the spell.** Later, something changes that
+      the spell is built on. Then the classes that borrow the spell aren't marked for a check, until it's notched or
+      bound again. Known since 2026-10-16. The repair was named then: hand the address over with the index, forward
+      and back.
+  18. **The report of a transfer is its plan.** It was written before anything moved, so it doesn't say when
+      something inside didn't work. The API reference says that it's the plan. The guide says to read it when
+      diagnosing a transfer.
+  19. **Two things that go wrong inside are passed over.** An object that can't be put into the new owner's store is
+      gone from both. And with `include_dependencies=True`, a dependency that can't be moved stays behind, and the
+      call returns as if all of it had worked. *From reading.*
+  20. **A failed transfer doesn't give back what the borrowers had.** A borrower doesn't get the spell back at all.
+      The step that gives it back runs before the spell is back with its old owner, and fails. The incident is
+      closed at once, although its text says that the rollback is incomplete. *Run by melder_design_eng on
+      2026-12-25 (#437, #475).* Corrected on that day: it said that a borrower gets the spell back with another
+      permission.
+  21. **A second incident after a transfer comes only without a revalidator.** It says "Ownership transfer completed
+      but no revalidator is registered". The compiler registers one for each conduit, so it doesn't come after a
+      failed transfer. *Run by melder_design_eng on 2026-12-25 (#437).* Corrected on that day: it said that this
+      incident comes, and that nothing registers a revalidator.
+  22. **It leaves a mark that nobody reads,** on every conduit that it affects. For a notch and a cleanup, the owner
+      had the mark put on the spell on 2026-06-30. The transfer kept the old one.
+  23. **A part of it is only there for tests:** a second way of taking back a contract, for stand-ins that don't
+      have the real methods.
 - **Known faults that start here:** #410, a meld beside a transfer can build a second `unique`, or freeze. #210, a
   class that waits at the new owner for the spell isn't told that it has arrived. The owner set that aside on
   2026-11-08.
