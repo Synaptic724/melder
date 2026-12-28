@@ -19,7 +19,8 @@
 - **Promises:**
   - `bind` registers one thing at one address with one lifetime, and gives back its id (*published*). The same
     object registers once (D6): once in the process by default, or once in each world when the Aether's
-    configuration turns that off (`with_process_wide_unique_spell_ids(False)`), before the first world. An address has one active spell in its world, and a second bind there is refused,
+    configuration turns that off (`with_process_wide_unique_spell_ids(False)`), before the first world. An address has one active spell in its world, and
+    a second bind there is refused,
     and names it (the owner, 2026-06-20).
   - `ensure_bound` binds what isn't registered yet, in one step, and says which of the two it was (*published*).
     *Not kept today* when two objects get the same id (#411, #462). What is registered can also stand in another
