@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 39ca39f7a1d9e276c15c52d7d77e89fe1baa37465be0e980576d715725071986
+SOURCE FINGERPRINT: 434812275dd6302cf7252d5a84161048e9e5f0a0b5bcae10fbb8129cebdcb15f
 FILE COUNT: 446
 
 ================================================================================
@@ -74130,7 +74130,7 @@ END FILE: docs/expert/research.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/expert/restore.md
-CONTENT SHA256: 8427379c1274d1f4efbdd15a6c007af9bc74bdc085e84548ac9ad3deb6e6331f
+CONTENT SHA256: 9e82e4853109ac82a2752692c08efb3252f45aea88af8333786fa97c020275fa
 SOURCE ENCODING: utf-8
 ================================================================================
 # Restore and cold boot
@@ -74183,7 +74183,9 @@ live restore. Transaction load authority does not drain those pool cycles.
 - A saved conduit loads into a live frame, beside what is already there. When its name is taken there, the load
   raises before it builds anything. With `skip_existing=True`, the conduit is built without a name instead.
 - A saved frame loads only where no frame of its name exists. Otherwise the load raises before it builds anything, and
-  the live frame stays as it is. Load it before anything creates that frame, for example right after a restart.
+  the live frame stays as it is. Load it before anything creates that frame, for example right after a restart. A
+  frame stays after its last conduit has ended, so when nothing runs in it any more, clean it up with
+  `Aether().find_frame("ops").cleanup()`, and then load again.
 
 ## Follow both demonstrations
 
@@ -85264,10 +85266,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 347fd9f044bcfe6f4648ebac8077be8dcb77f40f145f3c2016e25f08d55a04a2
+CONTENT SHA256: 702ec489bff0bef8ebd566e093dd64526326b134a2af3ddb4401a02aea5e8c50
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8347
+# Melder 0.2.8348
 
 **Unreleased**
 
@@ -85599,8 +85601,10 @@ Until now the saved frame was mixed into the live one. In an automatic frame, wh
 saved frame that held a link failed halfway and was torn down again. The report was meant to warn about the two modes,
 but the check read the record under a wrong name, so the warning never came.
 
-To upgrade, load a saved frame before anything creates a frame of its name, for example right after a restart. Nothing
-changes for a formation of one conduit, which still loads into a live frame, or for `load_checkpoint`.
+To upgrade, load a saved frame before anything creates a frame of its name, for example right after a restart. A frame
+stays after its last conduit has ended. So when nothing runs in it any more, clean it up with
+`Aether().find_frame(name).cleanup()`, and then load. The error says that, too. Nothing changes for a formation of one
+conduit, which still loads into a live frame, or for `load_checkpoint`.
 
 ## Packaging and documentation
 
@@ -85674,7 +85678,7 @@ The internal-bind guard manifest holds 645 entries (639 at 0.2.8330): the new va
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner` and the compiler's `ResolutionRunArtifacts` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8347.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8348.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

@@ -2379,7 +2379,9 @@ class Crystallizer(Cleanable):
               target's name when `target_frame_name` is given - the load raises before
               anything is built and leaves the live frame as it is, whatever its mode
               (owner decision, 2026-12-28, GitHub #416). Until 0.2.8346 it was mixed into
-              the live frame. A saved conduit still loads into a live frame.
+              the live frame. A frame stays after its last root has ended, so clean up an
+              empty one first (`AethericFrame.cleanup()`). A saved conduit still loads into
+              a live frame.
             - Restoration is PLANNED AND GATED rather than a blind replay, so it can
               legitimately refuse or partially apply - read the result rather than
               assuming a full restore.

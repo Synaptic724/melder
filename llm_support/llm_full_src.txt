@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 3fd129fd575d5c7fec2f0c05b42da732a47fae9bd4147b73ba0eb969c8d32e60
+SOURCE FINGERPRINT: efdd082ad32018f66b770698513f810a08ec9850a7f3c26148f1d9ded98d564e
 FILE COUNT: 597
 
 ================================================================================
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 80c1a58e4098e192dd77782c1e80cc31ff4cd70cdcf03ccacc92f6b4c0262f4d
+CONTENT SHA256: 7ee8b112ff2a58df399cdb7b689c16e8bd2ed3a6b2578192245c1e62b19f0fbc
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8347"
+__version__ = "0.2.8348"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -177546,7 +177546,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/graft_runner.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/load_admission.py
-CONTENT SHA256: 64704068e0a1b2a16ce15b4552d5729f98193ed9f8e1b939bc91d53f8214347c
+CONTENT SHA256: 4387a61ca8702389b211dc27fe141ecef89dc48cba6f2c2c001f6a9020fe88ed
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -178022,8 +178022,9 @@ class LoadAdmission(Cleanable):
         Contract:
             - Frame scope only. A saved conduit loads into a live frame, and a
               checkpoint replays a whole world, so both pass.
-            - Any live frame counts, whatever its mode is, and also before its
-              first conjure.
+            - Any live frame counts, whatever its mode is: also before its
+              first conjure, and after its last root has ended, because the
+              frame stays then. The error says how to free its name.
             - `skip_existing` makes no difference: it is for names that are
               taken inside a frame.
             - Asks `Aether.find_frame`, which never creates a frame. No other
@@ -178050,8 +178051,9 @@ class LoadAdmission(Cleanable):
             if self._aether.find_frame(str(frame_name)) is not None:
                 raise RuntimeError(
                     "Load refused: the frame {0!r} already exists. A saved frame is only loaded where no "
-                    "frame of its name exists, so nothing was built and the live frame is unchanged. Load it "
-                    "before anything creates that frame, for example right after a restart.".format(str(frame_name))
+                    "frame of its name exists, so nothing was built and the live frame is unchanged. If nothing "
+                    "runs in that frame any more, clean it up first, and then load again. Otherwise load it before "
+                    "anything creates that frame, for example right after a restart.".format(str(frame_name))
                 )
 
     def _preflight_host(self, plan: LoadPlan) -> List[Dict[str, object]]:
@@ -181876,7 +181878,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystallizer.py
-CONTENT SHA256: 16feaad74eccffb47f9aeaa71eb1f416f045aacad9e4ebea27ff6094aa1c57cf
+CONTENT SHA256: 80a1892bc6832cb93162bf730799b25b5a5f58fef6748c6e616f5ac5ded4a6be
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -184260,7 +184262,9 @@ class Crystallizer(Cleanable):
               target's name when `target_frame_name` is given - the load raises before
               anything is built and leaves the live frame as it is, whatever its mode
               (owner decision, 2026-12-28, GitHub #416). Until 0.2.8346 it was mixed into
-              the live frame. A saved conduit still loads into a live frame.
+              the live frame. A frame stays after its last root has ended, so clean up an
+              empty one first (`AethericFrame.cleanup()`). A saved conduit still loads into
+              a live frame.
             - Restoration is PLANNED AND GATED rather than a blind replay, so it can
               legitimately refuse or partially apply - read the result rather than
               assuming a full restore.

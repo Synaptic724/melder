@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 88ba2d6a81a09ee34db8f6f8ff63b504d30f900ae740887ba39fa3c5b9f59f2f
+SOURCE FINGERPRINT: 7e4e8593473b9c0e48415743fb66fdf212859f066852060a5aca581003b2bd00
 FILE COUNT: 1277
 
 ================================================================================
@@ -154230,7 +154230,7 @@ END FILE: tests/integration/melder/crystallizer/test_crystallizer_record_lanes_i
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_crystallizer_restore_integration.py
-CONTENT SHA256: 0afcf30409ae69983782e6acb59af8c22f346efc354a91ac1c63582c2879972e
+CONTENT SHA256: 14e8985cedc1c5b93bc023f1d2a9ebd53736c3f2875e7e6953ed4d785c4eeaae
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -157229,6 +157229,35 @@ def test_saved_frame_is_refused_while_a_live_book_is_not_conjured_yet(cache_root
     resident = book.conjure(name="resident")
     assert Aether().find_frame("default").frame_configuration.system_state.name == "automatic"
     assert isinstance(resident.meld(RestoreGamma), RestoreGamma)
+
+
+def test_saved_frame_loads_back_once_the_empty_frame_is_cleaned_up(cache_root: Path) -> None:
+    """
+    Purpose:
+        When its last root has ended, a frame is still there, empty, so the
+        saved one is refused. The error names the way out, and it works in
+        the same process (GitHub #416).
+    Contract:
+        - The refusal says to clean the frame up, and to load again.
+        - After that cleanup the same load completes, in the recorded mode
+          and not in the one that the empty frame had.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the error leaves the way out unsaid, or it fails.
+    """
+    rebooted = _boot_with_a_saved_frame_and_conduit()
+    _live_book("automatic").conjure(name="resident").permanent_cleanup()
+
+    with pytest.raises(RuntimeError, match="clean it up first, and then load again"):
+        rebooted.restore_formation("whole-frame")
+    Aether().find_frame("default").cleanup()
+    report = rebooted.restore_formation("whole-frame")
+
+    assert report["status"] == "complete"
+    frame = Aether().find_frame("default")
+    assert frame.frame_configuration.system_state.name == "dynamic"
+    assert isinstance(frame.conduit_cloud.get_conduit("keeper").meld(RestoreAlpha), RestoreAlpha)
 
 
 def test_saved_frame_goes_by_its_target_name(cache_root: Path) -> None:

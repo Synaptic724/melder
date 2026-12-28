@@ -2996,6 +2996,35 @@ def test_saved_frame_is_refused_while_a_live_book_is_not_conjured_yet(cache_root
     assert isinstance(resident.meld(RestoreGamma), RestoreGamma)
 
 
+def test_saved_frame_loads_back_once_the_empty_frame_is_cleaned_up(cache_root: Path) -> None:
+    """
+    Purpose:
+        When its last root has ended, a frame is still there, empty, so the
+        saved one is refused. The error names the way out, and it works in
+        the same process (GitHub #416).
+    Contract:
+        - The refusal says to clean the frame up, and to load again.
+        - After that cleanup the same load completes, in the recorded mode
+          and not in the one that the empty frame had.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the error leaves the way out unsaid, or it fails.
+    """
+    rebooted = _boot_with_a_saved_frame_and_conduit()
+    _live_book("automatic").conjure(name="resident").permanent_cleanup()
+
+    with pytest.raises(RuntimeError, match="clean it up first, and then load again"):
+        rebooted.restore_formation("whole-frame")
+    Aether().find_frame("default").cleanup()
+    report = rebooted.restore_formation("whole-frame")
+
+    assert report["status"] == "complete"
+    frame = Aether().find_frame("default")
+    assert frame.frame_configuration.system_state.name == "dynamic"
+    assert isinstance(frame.conduit_cloud.get_conduit("keeper").meld(RestoreAlpha), RestoreAlpha)
+
+
 def test_saved_frame_goes_by_its_target_name(cache_root: Path) -> None:
     """
     Purpose:

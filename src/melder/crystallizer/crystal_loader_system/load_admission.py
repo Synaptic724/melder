@@ -471,8 +471,9 @@ class LoadAdmission(Cleanable):
         Contract:
             - Frame scope only. A saved conduit loads into a live frame, and a
               checkpoint replays a whole world, so both pass.
-            - Any live frame counts, whatever its mode is, and also before its
-              first conjure.
+            - Any live frame counts, whatever its mode is: also before its
+              first conjure, and after its last root has ended, because the
+              frame stays then. The error says how to free its name.
             - `skip_existing` makes no difference: it is for names that are
               taken inside a frame.
             - Asks `Aether.find_frame`, which never creates a frame. No other
@@ -499,8 +500,9 @@ class LoadAdmission(Cleanable):
             if self._aether.find_frame(str(frame_name)) is not None:
                 raise RuntimeError(
                     "Load refused: the frame {0!r} already exists. A saved frame is only loaded where no "
-                    "frame of its name exists, so nothing was built and the live frame is unchanged. Load it "
-                    "before anything creates that frame, for example right after a restart.".format(str(frame_name))
+                    "frame of its name exists, so nothing was built and the live frame is unchanged. If nothing "
+                    "runs in that frame any more, clean it up first, and then load again. Otherwise load it before "
+                    "anything creates that frame, for example right after a restart.".format(str(frame_name))
                 )
 
     def _preflight_host(self, plan: LoadPlan) -> List[Dict[str, object]]:

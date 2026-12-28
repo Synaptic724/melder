@@ -48,7 +48,9 @@ live restore. Transaction load authority does not drain those pool cycles.
 - A saved conduit loads into a live frame, beside what is already there. When its name is taken there, the load
   raises before it builds anything. With `skip_existing=True`, the conduit is built without a name instead.
 - A saved frame loads only where no frame of its name exists. Otherwise the load raises before it builds anything, and
-  the live frame stays as it is. Load it before anything creates that frame, for example right after a restart.
+  the live frame stays as it is. Load it before anything creates that frame, for example right after a restart. A
+  frame stays after its last conduit has ended, so when nothing runs in it any more, clean it up with
+  `Aether().find_frame("ops").cleanup()`, and then load again.
 
 ## Follow both demonstrations
 

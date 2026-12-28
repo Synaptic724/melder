@@ -1,4 +1,4 @@
-# Melder 0.2.8347
+# Melder 0.2.8348
 
 **Unreleased**
 
@@ -330,8 +330,10 @@ Until now the saved frame was mixed into the live one. In an automatic frame, wh
 saved frame that held a link failed halfway and was torn down again. The report was meant to warn about the two modes,
 but the check read the record under a wrong name, so the warning never came.
 
-To upgrade, load a saved frame before anything creates a frame of its name, for example right after a restart. Nothing
-changes for a formation of one conduit, which still loads into a live frame, or for `load_checkpoint`.
+To upgrade, load a saved frame before anything creates a frame of its name, for example right after a restart. A frame
+stays after its last conduit has ended. So when nothing runs in it any more, clean it up with
+`Aether().find_frame(name).cleanup()`, and then load. The error says that, too. Nothing changes for a formation of one
+conduit, which still loads into a live frame, or for `load_checkpoint`.
 
 ## Packaging and documentation
 
@@ -405,4 +407,4 @@ The internal-bind guard manifest holds 645 entries (639 at 0.2.8330): the new va
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner` and the compiler's `ResolutionRunArtifacts` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8347.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8348.
