@@ -122,8 +122,9 @@ Turned down: an ID for each program, claimed while it runs, with an error for on
 2026-12-28, #488. For Crystallizer.
 
 Checkpoints and formations lie in a folder for each version of Melder. A new version looks into the previous
-version's folder, only that one, and moves what's there into its own. They're migrated, never deleted. *Not built
-yet.* Turned down: one place for all versions, converted as it's loaded.
+version's folder, only that one, and moves what's there into its own. A save with another format version isn't
+converted, and the user loses it; whether its file is deleted is still open. *Not built
+yet.* Turned down: one place for all versions, and code that converts old saves.
 
 ## Worlds
 

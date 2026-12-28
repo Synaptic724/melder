@@ -163,10 +163,12 @@ All of #488. They go to the owner one at a time.
 
 1. **Are saves moved to a new version's folder, or copied?** *Proposed:* copied. A project that still runs the
    older Melder keeps what it saved. The owner said moved.
-2. **Can a program also set the folder on the Aether's configuration?** *Proposed:* yes, for checkpoints and build
+2. **Is the file of a save with another format version left, or deleted?** *Proposed:* left. It can't be brought
+   back once deleted.
+3. **Can a program also set the folder on the Aether's configuration?** *Proposed:* yes, for checkpoints and build
    plans. The loader that runs at import can't see it, and follows `MELDER_HOME` only.
-3. **What is the limit of the saved build plans?** (#509) *Proposed:* 100 files, and the one saved longest ago goes
+4. **What is the limit of the saved build plans?** (#509) *Proposed:* 100 files, and the one saved longest ago goes
    first.
-4. **Does Melder get a call that deletes the saved build plans?** *Proposed:* not yet. The folder may be deleted.
-5. **What should an automatic checkpoint do when it can't be written?** Today the error comes out of the change that
+5. **Does Melder get a call that deletes the saved build plans?** *Proposed:* not yet. The folder may be deleted.
+6. **What should an automatic checkpoint do when it can't be written?** Today the error comes out of the change that
    set it off. *Proposed:* the change goes through, and the failure is logged and reported, not raised.

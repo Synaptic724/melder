@@ -61,8 +61,9 @@ Every part that saves or loads asks that one place for its folder, for both. No 
 **What people saved**
 - A version that makes its folder moves what's in the newest older version's folder into its own, and looks into
   no other (D68). Two processes may do this at once, and neither fails.
-- A save in an older format is converted on the way, where it can be. What can't be converted stays where it is,
-  and a warning names it. Nothing saved is deleted.
+- A save is moved only when the new version reads its format version, as a load checks today (D68). One with
+  another format version isn't converted and isn't moved: it's lost to the new version, and a warning names it.
+  Its file stays where it is.
 - The first release with this change takes what lies in the package folder today.
 - Only a call made for it deletes a checkpoint or a formation, and the limit that checkpoints have already.
 - **A load follows one line of saves** (D67): the checkpoint that's asked for and those that it continues, and
