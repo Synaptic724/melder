@@ -4,7 +4,7 @@
 # Docs patch: Aether Singleton (Global Runtime)
 
 - **From:** commit 52edd4360 (Melder 0.2.8353). Not built. Design patch: `architecture_design_patch.md`, in this folder.
-- **Built from:** the plan in part 2 of #488. The owner has not said yes to the plan yet.
+- **Built from:** the plan in part 2 of #488. The owner has said yes to the plan (melder_0, 2026-12-28).
 
 ## Behavior and interface
 - new: the Aether owns one `StorageFolders`; its Crystallizer and its Spellbooks use that one.

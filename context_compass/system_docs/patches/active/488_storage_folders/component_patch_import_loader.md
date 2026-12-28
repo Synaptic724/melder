@@ -4,7 +4,7 @@
 # Docs patch: the loader at import (the packaged caches of Melder's own built files)
 
 - **From:** commit 52edd4360 (Melder 0.2.8353). Not built. Design patch: `architecture_design_patch.md`, in this folder.
-- **Built from:** the plan in part 2 of #488. The owner has not said yes to the plan yet.
+- **Built from:** the plan in part 2 of #488. The owner has said yes to the plan (melder_0, 2026-12-28).
 
 ## Behavior (`src_components.md`, "Registration Refusal (Internal-Bind Manifest)")
 - before: "The loader hydrates it through a `.meldercache` under `__melder_cache__/__bind_guard__/` that is an

@@ -4,7 +4,7 @@
 # Docs patch: the whole
 
 - **From:** commit 52edd4360 (Melder 0.2.8353). Not built. Design patch: `architecture_design_patch.md`, in this folder.
-- **Built from:** the plan in part 2 of #488. The owner has not said yes to the plan yet.
+- **Built from:** the plan in part 2 of #488. The owner has said yes to the plan (melder_0, 2026-12-28).
 
 Why: saved files lie inside the installed package, a restart can load an older world or refuse, and build plans have no
 limit (#488, #506, #509, #510, #511). Decided: the owner, D66, D67, D69; the rest is the plan.

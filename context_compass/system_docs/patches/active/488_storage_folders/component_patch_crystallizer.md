@@ -4,7 +4,7 @@
 # Docs patch: Crystallizer Root, Persistence Record (checkpoints and formations)
 
 - **From:** commit 52edd4360 (Melder 0.2.8353). Not built. Design patch: `architecture_design_patch.md`, in this folder.
-- **Built from:** the plan in part 2 of #488. The owner has not said yes to the plan yet.
+- **Built from:** the plan in part 2 of #488. The owner has said yes to the plan (melder_0, 2026-12-28).
 
 ## Behavior (`src_components.md`, "Crystallizer Persistence & Restore" and "CrystallizerBootstrap")
 - "`__crystallizer_cache__/{profile}/{checkpoint_id}.json` (atomic tmp+replace; legacy flat paths tolerated on read)"
@@ -45,4 +45,7 @@
   read-only data folder with automatic flushing on.
 
 ## Open
-- What "made last" is measured by across processes: the plan names no value.
+None. "Made last" goes by the time each checkpoint carries (`created_at`, to the microsecond), then by its number;
+between processes that is the computer's clock. `verify_checkpoint_chain` names that checkpoint in its report, and
+`CrystallizerBootstrap` loads exactly the one checked. A checkpoint's number counts in its line and comes from the
+profile, so it no longer starts again when older ones drop out of memory (melder_0, 2026-12-28).

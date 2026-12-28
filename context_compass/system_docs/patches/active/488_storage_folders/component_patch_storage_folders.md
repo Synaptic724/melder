@@ -4,7 +4,7 @@
 # Docs patch: StorageFolders (new part)
 
 - **From:** commit 52edd4360 (Melder 0.2.8353). Not built. Design patch: `architecture_design_patch.md`, in this folder.
-- **Built from:** the plan in part 2 of #488. The owner has not said yes to the plan yet.
+- **Built from:** the plan in part 2 of #488. The owner has said yes to the plan (melder_0, 2026-12-28).
 
 Purpose and boundary: says where every stored file lies. Lives in `utilities/storage/storage_folders.py`; MUST NOT use
 any other part of Melder, so code that runs at import can use it.
@@ -39,4 +39,5 @@ any other part of Melder, so code that runs at import can use it.
   load.
 
 ## Open
-- The loader runs before there is an Aether. The plan doesn't say whether it makes a `StorageFolders` of its own.
+None. The loader at import makes a `StorageFolders` of its own, which reads `MELDER_HOME` and holds only paths; the
+Aether makes its own when it's built (melder_0, 2026-12-28).
