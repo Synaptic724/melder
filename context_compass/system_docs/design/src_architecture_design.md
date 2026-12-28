@@ -163,5 +163,5 @@ They stand on #398 in full, under "Next questions".
    change that set it off. *Proposed:* the change goes through, and the failure is logged and reported, not raised.
 2. **Where does the setting for the cache folder live, and what does it cover?** (#488) *Proposed:* one setting
    on the configuration of the `Aether`, for the checkpoints and the saved build plans. The owner thinks that it
-   belongs in one central place, and wants to go through the trade-offs first (2026-12-28). The facts for that are
-   on the ticket.
+   belongs in one central place, and is open to an environment variable that holds one path. #488 is deferred, as
+   a known issue, and this question with it (2026-12-28).

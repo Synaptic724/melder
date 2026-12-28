@@ -3,7 +3,7 @@
 
 # Design patch: Crystallizer, where checkpoints are written
 
-- **Signed off:** Not yet. This is a draft.
+- **Signed off:** Not yet. This is a draft, and it's parked: the owner deferred #488 on 2026-12-28.
 - **Worked in:** Nothing yet.
 - **Comes from:** #488, which the owner asked on 2026-12-28 to have addressed.
 - **Builds on:** Nothing.
@@ -48,8 +48,9 @@
   as the whole system (D59, D61, D63).
 - **Details:** None.
 - **Why:** #488. A program that runs from a read-only install can't write a checkpoint today.
-- **Still open:** Two questions, at the end of `src_architecture_design.md`, under "Open questions:
-  Crystallizer". The second one is where the setting lives, so the first promise above may change.
+- **Still open:** Parked. The owner is open to an environment variable that holds one path, to be defined well
+  (2026-12-28). When #488 is taken up again, this draft is rewritten: it covers checkpoints only, and misses
+  formations. The ideas are on the ticket, and two questions are at the end of `src_architecture_design.md`.
 
 ## How it works
 
