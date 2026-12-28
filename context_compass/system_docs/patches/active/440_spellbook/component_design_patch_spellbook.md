@@ -308,9 +308,9 @@ For **"when a spell is broken, it raises the report, and there is no conduit"** 
 
 4. In a world that is set to dynamic, conjure a Book in which one spell has two providers for one parameter. It
    raises, and names both. Clean one of them up, and conjure again. It works. As today.
-5. Make Nexus raise when it hears of the new conduit. *Today*, the call raises, a second one says that the Book has
-   conjured already, and `book.conduit` has the conduit. What has to come out: it raises, the conduit stays, and both Nexus
-   and the DevOps part know it (the owner, 2026-12-28).
+5. Make Nexus raise when it hears of the new conduit. *Today*, the call raises, a second one says that the Book
+   has conjured already, and `book.conduit` has the conduit. What has to come out: it raises, the conduit stays,
+   and both Nexus and the DevOps part know it (the owner, 2026-12-28).
 
 For **"the first conjure settles which kind of world it is"** (D3):
 
