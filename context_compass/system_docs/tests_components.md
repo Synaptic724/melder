@@ -331,7 +331,8 @@ Lifecycle/Cleanup:
   ended, or are reported alive, when `run` returns or raises
 - `AddressWorld` keeps every Book and root a test builds; `teardown` cleans the roots last first, then the
   Books, and a cleanup failure propagates to fail the test. `reset_address_world` resets the utility system,
-  Nexus, Crystallizer and Aether and boots a fresh Aether bound to `Spellbook._aether` and `Conduit._aether`
+  Nexus, Crystallizer and Aether and boots a fresh Aether (setting `Spellbook._aether` and `Conduit._aether`, which
+  nothing reads any more)
 
 Concurrency/Threading:
 - no independent worker model; relies on runtime objects under test - except `CleanupRecheckHandshake.run`
@@ -475,8 +476,8 @@ Owned State:
 
 Lifecycle/Cleanup:
 - runtime-heavy files use autouse fixtures that reset `AetherUtilitySystem`, `Nexus`
-  and `Aether`, then boot `Aether()` and bind it to `Spellbook._aether`, both before
-  and after each test (`tests/unit/melder/aether/conduit/conftest.py:65-85`); a reset
+  and `Aether`, then boot `Aether()`, both before and after each test
+  (`tests/unit/melder/aether/conduit/conftest.py:65-85`); a reset
   alone boots nothing (see `### Flow: Singleton Reset And Re-Boot`)
 
 Concurrency/Threading:
@@ -2965,6 +2966,9 @@ Protects:
   after it; a passing late bind melds; an in-window abort compiles nothing; a consumer of the broken spell is
   refused with SpellbookValidationError. It replaces `test_spellbook_component_failed_late_bind_is_undone.py`
   (0.2.8316-0.2.8327), removed with the undo
+- a program can end the Aether and begin again (0.2.8352, GitHub #496); commit 444b88986:
+  `test_aether_component_a_new_world_after_cleanup.py`, `test_aether_component_a_world_ends_completely.py` and
+  `test_restore_after_aether_cleanup_integration.py`
 - a cleanup waits for the checks that still hold its spell (0.2.8351, GitHub #391; commit 61b0dc489):
   `test_conduit_component_cleanup_spell_beside_running_checks.py` puts a cleanup at each walk that a check makes,
   `test_multithreading_bind_meld_and_cleanup_spell.py` runs binds, melds and cleanups side by side, and
@@ -3705,11 +3709,9 @@ Key Files (C1):
    `Nexus._reset_singleton_for_tests()` and `Aether._reset_singleton_for_tests()`.
    A reset cleans and forgets the instance; it boots nothing.
 2. the fixture boots `Aether()`, which builds the Nexus and the other hosted
-   roots, and binds it to the class-level references its tests use. Three exist in
-   src: `Spellbook._aether` (a `ClassVar`), `CommandSystem._aether` and
-   `StaticFrameViewer._aether`. `Conduit` has no class-level `_aether`, so the
-   `Conduit._aether = ...` lines many test files carry set an attribute nothing
-   reads.
+   roots. One class-level reference is left in src, `CommandSystem._aether`, which each new room renews; a Spellbook
+   takes the live Aether itself and the static viewer asks on each call (0.2.8352, GitHub #496). The
+   `Spellbook._aether = ...` and `Conduit._aether = ...` lines many test files carry set attributes nothing reads.
 3. test builds runtime fixtures.
 4. teardown repeats steps 1-2; `tests/unit/melder/aether/conduit/conftest.py:65-85`
    is the model. A teardown that stops after step 1 leaves no world, and the next
@@ -4038,8 +4040,8 @@ Key Files (C1):
 
 ### Flow: One Active Spell Per Address World
 1. the integration module's autouse fixture calls `reset_address_world` before and after each test: the
-   utility system, Nexus, Crystallizer and Aether are reset, and a fresh Aether is bound to `Spellbook._aether`
-   and `Conduit._aether` (the graft module uses the restore module's reset and cache-root fixtures instead).
+   utility system, Nexus, Crystallizer and Aether are reset, and a fresh Aether is booted (the graft module uses the
+   restore module's reset and cache-root fixtures instead).
 2. the `shape` fixture runs the test once per `address_shape_labels()` - S-category, S-protocol,
    S-protocol-homonym, N-scope, N-case - each an `AddressShape` of three classes at one normalized address.
 3. `AddressWorld.book(frame)` builds a Book on frame `addr-<frame>`, settling the frame dynamic with caching off
@@ -6761,9 +6763,9 @@ graph TD
 - `tests/integration/melder/mutation_research/test_research_lane_runtime_isolation_integration.py`
 - `tests/integration/melder/aether/test_codegen_core_boundary_integration.py`
 - `tests/experiments/cprofile_testing/README.md`
-- `src/melder/aether/spellbook/spellbook.py` (`Spellbook._aether`, the one `ClassVar` Aether cache)
+- `src/melder/aether/spellbook/spellbook.py` (`Spellbook.__init__` takes the live Aether)
 - `src/melder/nexus/rift/command_system/command_system.py` (`CommandSystem._aether`)
-- `src/melder/nexus/rift/frame_viewer/static_frame_viewer.py` (`StaticFrameViewer._aether`)
+- `src/melder/nexus/rift/frame_viewer/static_frame_viewer.py` (asks for `Aether()` on each call)
 - module docstrings and test names of every file cited in a `Protects:` line (read 2026-09-26)
 - `tests/_annotation_audit_support.py`
 - `tests/unit/melder/test_annotation_integrity.py`

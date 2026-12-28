@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/frame_viewer/static_frame_viewer.py",
- "source_sha256": "ea935ef640ea4b162c83ca94ba7b3cdfa71e4fbcbf5e2f3479d659305eef1386",
+ "source_sha256": "3726abca5af70817811a77257a80fcb59871ccf5362dd042c0a28f58f9c1600d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.frame_viewer.static_frame_viewer": {
@@ -34,12 +34,12 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "d0df9b1ca6f29dfa58f7068b769a2ec66a39e7c0ce54554af5241cd13f6f8f91",
+   "span_sha256": "b63dabcee012224f037d12a6df07968a7ac990cb40b24a7de291498ff020c224",
    "role": "Static-room viewer specialization.",
    "responsibilities": [
     "filters spell-facing visibility down to already-live spells: overrides spell iteration, source-id listing and record lookup",
     "rebuilds each compiled view surface with only the live visible spell keys and index ids, so the ViewFrame and ViewSpell built from it see live spells only",
-    "resolves spell owners through Aether's live-conduit lookup, None on a miss",
+    "resolves spell owners through the live Aether's conduit lookup, asking for Aether() on each call, None on a miss",
     "reports a many, unique_per_spell_space or managed_spell_quantity spell as never live statically - a managed spell's objects are leased from a pool (0.2.8243)",
     "ViewMultiFrame reads that go straight to the descriptor (spell record counts, frame descriptions, topology, frame spell comparison) are not filtered by it",
     "is not decorated with decorate_public_view_actions: its clone and list_spell_source_ids_for_frame overrides run without the Rift gate ticket and the viewer hook scope"
@@ -49,7 +49,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "d0df9b1ca6f29dfa58f7068b769a2ec66a39e7c0ce54554af5241cd13f6f8f91"
+   "semantics_authored_against": "b63dabcee012224f037d12a6df07968a7ac990cb40b24a7de291498ff020c224"
   }
  },
  "edges_out": [
@@ -63,12 +63,6 @@
  "edge_candidates": [
   {
    "from": "melder.nexus.rift.frame_viewer.static_frame_viewer.StaticFrameViewer",
-   "to_label": "Aether",
-   "relation": "creates",
-   "confidence": "candidate"
-  },
-  {
-   "from": "melder.nexus.rift.frame_viewer.static_frame_viewer.StaticFrameViewer",
    "to_label": "CompiledFrameACLAccessSurface",
    "relation": "creates",
    "confidence": "candidate"
@@ -76,6 +70,12 @@
   {
    "from": "melder.nexus.rift.frame_viewer.static_frame_viewer.StaticFrameViewer",
    "to_label": "ValueError",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.nexus.rift.frame_viewer.static_frame_viewer.StaticFrameViewer",
+   "to_label": "Aether",
    "relation": "creates",
    "confidence": "candidate"
   }

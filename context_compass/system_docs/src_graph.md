@@ -228,7 +228,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `557ca17d20f6deac65475fffa6d6bdbcc9acc2564bc51c0d8e5b0d0fc19bf176`
+- source_sha256: `9befd25ffc23c69037ea1a8651be366a3cb89ff058df16c176be9d4a77b95ff6`
 - nodes: 1
 
 ### Nodes
@@ -317,7 +317,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `60f1bbcb0e7ec791f5878a1ceea4ecf5251761a1697b03d205206677824d5bce`
+- source_sha256: `9f365e0304a80f75b3883b499e382127b474ced6a058edc705c1183de68a8e88`
 - nodes: 1
 
 ### Nodes
@@ -396,7 +396,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `bb6a625f1a24e16ad74eba6a6d68f14e85b8e56c370af5a5151d66e3b5cbbc2f`
+- source_sha256: `34675a79c7f502e88c0e0c40512567666164e3ffc38c6e8306f8351727f0f00d`
 - nodes: 1
 
 ### Nodes
@@ -474,7 +474,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `a1a79b0be95d09123f4e8f817e9ad3c80b93def9e1737e05e74a4a888d4c8a1f`
+- source_sha256: `f1abe0947eeb9308a12ad789508626788990dcef5d473ecd401e72aba1d70f2c`
 - nodes: 1
 
 ### Nodes
@@ -491,7 +491,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `02efa155e99fb4ec3867f3138047b8ee33a60e043e515082dd348bd7eacf4e3c`
+- source_sha256: `b1c376d052de8636d1f8674aac60753be485b22dd5e6a46ba2fda55ed28ad5b6`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `0ba911f02228599da4d7d61292b7510ac5210f114bd59aa615303947051cdd86`
+- source_sha256: `286277b8d785a9ba93f83ef808b626393097fae9477c37fd4d81f4ae0a7d8b90`
 - nodes: 1
 
 ### Nodes
@@ -528,7 +528,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `4ce874fb3adab16e6c48d04449d9f55df133bd38e941ffb92b38478ba627f0bc`
+- source_sha256: `0225240ac28b965518a6def03a4d862a0c82e25637b4592bf1e36f2257f977cb`
 - nodes: 1
 
 ### Nodes
@@ -545,7 +545,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `3b4e12a747c28a03f3b4f97d2d38b37e5b4b22bf3689304eabad54dfe6aad878`
+- source_sha256: `9b64c852f8153b5729c54b2d349d17f4c4c4fb21479ee8512f4a63c12d0edf65`
 - nodes: 1
 
 ### Nodes
@@ -562,7 +562,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `1e08aac0f72f7e244c58249de2a39b7553bb1ca4194aba0985da67e88887b5b8`
+- source_sha256: `9a14aa853d021eec55be950aa6144c5010b2c0c825b6d3f6980496d695c2a697`
 - nodes: 1
 
 ### Nodes
@@ -16409,7 +16409,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `c18e820e3b703d4f771c7da3a1b5b4a8eefafce7baa88a468a8a55f10e25f505`
+- source_sha256: `15bbc835a1535c6c0e12f0125dd0a6bc079b6f1db01307aba2798576e4cff0ce`
 - nodes: 2
 
 ### Nodes
@@ -16423,7 +16423,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `Spellbook` (class)
 
 - id: `melder.aether.spellbook.spellbook.Spellbook`
-- defined at: `src/melder/aether/spellbook/spellbook.py:86`
+- defined at: `src/melder/aether/spellbook/spellbook.py:85`
 - extends: `Cleanable`
 - role: Public binding, validation, and conjure surface.
 - responsibilities:
@@ -16480,6 +16480,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - registers a borrowed copy it makes active again with the RiskManager for its root conduit, as a first copy is: _reactivate_contracted_spell - reached from _activate_contract_spell and _ensure_contracted_active, a lender's notch fan-out and its undo after a failed notch - ends, once conjured and after its rule-2 mark, outside the Book lock, with _register_spell_with_risk_manager (which reaches the RiskManager directly, so a failure propagates; 0.2.8344), so that conduit's verdict for the version now active - unknown for one it never compiled - raises the Book's validation flag and its next meld compiles the version through the meld-time gate (C9 of #209, 0.2.8333)
   - records incidents for its late binds and notches in a dynamic frame (0.2.8335): spell_broken for each broken late-bound spell, with the window's request id and the dependents_of pairs, and validation_required for each clean resolvable one (_record_late_bind_incidents); spell_broken for a notched version that failed its check, with the NOTCH request id and the dependents the seam's marking returned, else validation_required (_record_notch_incident); each pinned to the lineage's owner Book or this Book, dependents kept only with an open reason in their own Book, then the post-open check; a recording failure is a note on the producer's error or an ERROR log line (_report_incident_failure); a validation_required summary names what runs the owed check - the version's next direct meld or devops_validate_pending in a Nexus capability or codegen room (_notch_pending_summary, _late_bind_passed_summary; GitHub #380, 0.2.8339)
   - waits for running checks before a retired version leaves and is taken apart (_wait_for_running_checks: a whole-Book check first, then every earlier check, one ten-second deadline, no Book lock held), and registers its own check walks (0.2.8351)
+  - takes the live Aether when it is built, keeps it (borrowed) and never reaches into a later one; its cleanup takes the frame's RiskManager from the frame it holds, so a teardown by the frame or the Aether runs it to the end (0.2.8352)
 - owns_state: `_bind`, `_spells`, `_spells_by_id`, `_lookup_spells`, `_contracted_spells`, `_configuration`, `_conduit`, `_spell_indexes_by_id`, `_spell_id_registry`, `_bind_windows`
 - phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells` (+20 more)
@@ -16533,8 +16534,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
-- `melder.aether.spellbook.spellbook.Spellbook` creates `Aether`
 - `melder.aether.spellbook.spellbook.Spellbook` creates `RLock`
+- `melder.aether.spellbook.spellbook.Spellbook` creates `Aether`
 - `melder.aether.spellbook.spellbook.Spellbook` creates `Nexus`
 - `melder.aether.spellbook.spellbook.Spellbook` creates `DevopsIdentity`
 - `melder.aether.spellbook.spellbook.Spellbook` creates `Bind`
@@ -23858,7 +23859,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/nexus_frame_manager.py
 
-- source_sha256: `ffd0068c71d1d62fccc58a683c6f13713b41a6606f8dbe6e1c15d40287ee0ed8`
+- source_sha256: `5f703a58a642a15bae758999aa4d4e8c393ac4f494e5e1afb775e6906d041f33`
 - nodes: 2
 
 ### Nodes
@@ -25740,7 +25741,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/frame_viewer/static_frame_viewer.py
 
-- source_sha256: `ea935ef640ea4b162c83ca94ba7b3cdfa71e4fbcbf5e2f3479d659305eef1386`
+- source_sha256: `3726abca5af70817811a77257a80fcb59871ccf5362dd042c0a28f58f9c1600d`
 - nodes: 2
 
 ### Nodes
@@ -25760,7 +25761,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - filters spell-facing visibility down to already-live spells: overrides spell iteration, source-id listing and record lookup
   - rebuilds each compiled view surface with only the live visible spell keys and index ids, so the ViewFrame and ViewSpell built from it see live spells only
-  - resolves spell owners through Aether's live-conduit lookup, None on a miss
+  - resolves spell owners through the live Aether's conduit lookup, asking for Aether() on each call, None on a miss
   - reports a many, unique_per_spell_space or managed_spell_quantity spell as never live statically - a managed spell's objects are leased from a pool (0.2.8243)
   - ViewMultiFrame reads that go straight to the descriptor (spell record counts, frame descriptions, topology, frame spell comparison) are not filtered by it
   - is not decorated with decorate_public_view_actions: its clone and list_spell_source_ids_for_frame overrides run without the Rift gate ticket and the viewer hook scope
@@ -25780,9 +25781,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
-- `melder.nexus.rift.frame_viewer.static_frame_viewer.StaticFrameViewer` creates `Aether`
 - `melder.nexus.rift.frame_viewer.static_frame_viewer.StaticFrameViewer` creates `CompiledFrameACLAccessSurface`
 - `melder.nexus.rift.frame_viewer.static_frame_viewer.StaticFrameViewer` creates `ValueError`
+- `melder.nexus.rift.frame_viewer.static_frame_viewer.StaticFrameViewer` creates `Aether`
 
 <!-- END FILE: src/melder/nexus/rift/frame_viewer/static_frame_viewer.py -->
 

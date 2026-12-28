@@ -468,7 +468,8 @@ Lifecycle/Cleanup:
   - Owns and ends: its spells and their indexes (parked versions too), its bind-window records, its `Bind`, its
     phase scheduler, its caching system, a configuration of its own, and its logger.
   - Only borrows (lets go of): `_conduit` (the root owns the Book, not the other way round), the frame, the spell-id
-    registry, the spell system states, Nexus and a configuration the frame shares.
+    registry, the spell system states, Nexus, the Aether it was built under (`_aether`) and a configuration the
+    frame shares.
   - Who calls it: the root's teardown, a failed promotion, the RestoreEngine or the program. Nothing ends a Book
     that never conjured when its frame ends.
   - Order: spells and indexes before its own fields; child cleanups and `del`s are interleaved; the logger last.
@@ -592,10 +593,11 @@ the live spells in the copy, so the route lets it finish: `_dispose_spell` takes
 `_cleanup_and_remove_spell` and `_destroy_spell_index` (both take it as `wait_until`) wait for every check that was
 running when the version left the lists, before the index and the spell are taken apart; a parked version too,
 because a notch may have parked it since. `_wait_for_running_checks` holds no Book lock and, when the time runs out,
-warns and goes on. An index move, `bind_inactive` and the Book's teardown pass no `wait_until`. A thread doesn't
-wait for its own checks, checks that start later aren't waited for, and nothing waits for the cleanup. Not covered:
-a whole-Book check that begins while the spell is leaving the lists, another change to the Book during such a check
-(#392), and the end of a lender's whole root (#415).
+warns and goes on. An index move and `bind_inactive` pass no `wait_until`; the Book's teardown doesn't go through
+`_destroy_spell_index` and waits for no check. A thread doesn't wait for its own checks, checks that start later
+aren't waited for, and nothing waits for the cleanup. Not covered: a whole-Book check that begins while the spell is
+leaving the lists, another change to the Book during such a check (#392), and the end of a lender's whole root
+(#415).
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.cleanup_spell`, `Spellbook._dispose_spell`,
 `Spellbook._cleanup_and_remove_spell`, `Spellbook._destroy_spell_index`, `Spellbook._release_unwound_gate`,
 `Spellbook._refuse_spell_cleanup_where_bind_is_refused`, `Spellbook._bind_family_disabled_for_current_posture`,
@@ -766,7 +768,7 @@ its registration happens in the same admitted window as the second test, and the
 (a failed compile leaves it bound and broken and raises from `ensure_bound`; the next call answers it found, #362). A
 hit counts whatever binding the target was registered with;
 only `bind` reads the binding arguments. `check_if_bound(target)` is `registered_spell_id(target) is not None`. The
-read-only property `process_wide_unique_spell_ids` returns `Spellbook._aether.process_wide_unique_spell_ids` after
+read-only property `process_wide_unique_spell_ids` returns `self._aether.process_wide_unique_spell_ids` after
 `check_cleaned()`, so the Book keeps no copy of the regime. Locks: none added; `spell_id_for` takes the Bind's lock
 alone.
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.ensure_bound`, `Spellbook.check_if_bound`,
@@ -1203,8 +1205,10 @@ Native registration capability foundation (2026-09-19):
   conduit and its spells (`_register_conduit_with_risk_manager`, `_unregister_conduit_from_risk_manager`,
   `_register_spell_with_risk_manager`, `_unregister_spell_with_risk_manager`) read
   `_get_required_devops_manager().risk_manager`, typed `RiskManager`, and let whatever it raises reach their caller:
-  conjure, a late bind past its publish, a notch, a contracted copy's arrival or departure, a disposal, the Book's
-  cleanup. The RiskManager exists while the Book does - the frame tears its conduits, and with them their Books,
+  conjure, a late bind past its publish, a notch, a contracted copy's arrival or departure, a disposal. The Book's
+  cleanup takes the RiskManager from the frame it holds instead (0.2.8352, GitHub #496), because the frame and the
+  Aether are marked cleaned before they end what they own. The RiskManager exists while the Book does - the frame
+  tears its conduits, and with them their Books,
   down before its DevOps. Until 0.2.8344 `_get_risk_manager` (typed `Optional[Any]`) returned None on any lookup
   error, and the helpers logged a RiskManager failure and went on.
   EVIDENCE: src/melder/aether/spellbook/spellbook.py:8819-8840 and
@@ -2525,6 +2529,10 @@ Lifecycle/Cleanup:
   `SpellIdRegistry` (the frames' Books released their spell_ids; 0.2.8327), Crystallizer, MutationResearch, the
   configuration, Nexus and the utility system; it resets the singleton bookkeeping in a
   `finally` whatever a child raised, so `Aether()` can build a fresh root, and cleans its logger last.
+
+- A program may begin again after `cleanup()`: a Spellbook keeps the Aether live when it was built (`self._aether`,
+  borrowed, let go of at the end of its cleanup), so an older one never reaches into the next world
+  (0.2.8352, GitHub #496).
 
 Concurrency/Threading:
 - Class-level RLock guards singleton initialization and updates.
@@ -11752,8 +11760,8 @@ Contract/Interface:
   viewing a spell never fails on research state.
 - Frame-local operations require explicit `frame_name`; there is no
   default-frame routing contract.
-- `StaticFrameViewer._get_owner_conduit` resolves a spell record's owner through `Aether.get_conduit_by_id`
-  (roots and attached lessers) and returns None on a miss (0.2.79).
+- `StaticFrameViewer._get_owner_conduit` resolves a spell record's owner through `Aether().get_conduit_by_id`, the
+  live Aether on each call (0.2.8352, GitHub #496) (roots and attached lessers) and returns None on a miss (0.2.79).
 Data Structures:
 - viewer id, borrowed Rift reference, and on-demand helper instances.
 Concurrency/Threading:

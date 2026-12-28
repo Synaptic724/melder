@@ -341,11 +341,10 @@ The most important recent integration addition is the dedicated
   than inheriting it. `Aether` is a process singleton, so without this a test
   file would silently depend on whichever file ran before it.
   A reset BOOTS NOTHING: `_reset_singleton_for_tests()` cleans the instance and
-  clears the bookkeeping, and constructs no new world. `Spellbook`, `CommandSystem`
-  and `StaticFrameViewer` hold class-level `_aether` references bound at import, and
-  `Spellbook()` asks for the Nexus that an Aether boot builds. A fixture that
-  resets must therefore boot `Aether()` again and rebind the class references its
-  tests use, after as well as before (see `### Flow: Singleton Reset And Re-Boot`).
+  clears the bookkeeping, and constructs no new world. Only `CommandSystem` holds a class-level `_aether` reference,
+  which each new room renews; a `Spellbook` takes the live `Aether()` when it is built (0.2.8352, GitHub #496), and
+  asks for the Nexus that an Aether boot builds. A fixture that resets must therefore boot `Aether()` again, after
+  as well as before (see `### Flow: Singleton Reset And Re-Boot`).
 
 ## Boot and Configuration Sequence
 1. `pytest` reads `[tool.pytest.ini_options]` from `pyproject.toml`;
@@ -396,8 +395,7 @@ The most important recent integration addition is the dedicated
 ### Flow: Singleton Reset And Re-Boot
 1. an autouse fixture resets `AetherUtilitySystem`, `Nexus` and `Aether`.
 2. it boots a fresh `Aether()`, which builds the Nexus, utility system and the
-   other hosted roots, and rebinds the class-level `_aether` references its tests
-   use (`Spellbook._aether` at least).
+   other hosted roots. Setting `Spellbook._aether` is no longer needed and has no effect (0.2.8352, GitHub #496).
 3. the test runs; teardown repeats steps 1-2 so the next file finds a live world.
 4. skipping step 2 leaves no Aether behind: the next `Spellbook()` raises "Nexus
    must be initialized with an Aether instance" inside a test that did nothing

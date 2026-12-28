@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_architecture.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-24T13:50:24Z |
-| line_count | 1460 |
+| generated_at | 2026-12-28T17:47:12Z |
+| line_count | 1458 |
 | line_ending | lf |
-| content_sha256 | `81e9b9ff1d99b7920f9cfac5041d09dbb385ce9e96ac94ecbf4b5218c73555f0` |
+| content_sha256 | `53f7380fb8bf3a38c92b1bd6242c909466deb1372a4c4bc59295dee17dba0dd1` |
 | sections | 34 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -37,27 +37,27 @@ which you did.
 | 181-268 | 2 | System Boundary and External Interfaces |
 | 244-268 | 3 | System Boundary and External Interfaces > CI/CD Pipeline |
 | 269-317 | 2 | Architecture Summary (C4) |
-| 318-349 | 2 | Entrypoints and Runtime Guardrails |
-| 350-373 | 2 | Boot and Configuration Sequence |
-| 374-472 | 2 | Data Flows and Sequences |
-| 375-383 | 3 | Data Flows and Sequences > Flow: Standard Pytest Run |
-| 384-395 | 3 | Data Flows and Sequences > Flow: CI Runtime Qualification |
-| 396-406 | 3 | Data Flows and Sequences > Flow: Singleton Reset And Re-Boot |
-| 407-418 | 3 | Data Flows and Sequences > Flow: Concurrent-Writer Stand-In |
-| 419-431 | 3 | Data Flows and Sequences > Flow: Cleanup Recheck Handshake |
-| 432-439 | 3 | Data Flows and Sequences > Flow: Viewer/ACL Matrix Fixture Path |
-| 440-453 | 3 | Data Flows and Sequences > Flow: Static/Capability Rift Bench Path |
-| 454-462 | 3 | Data Flows and Sequences > Flow: Cached Terminal State Round Trip |
-| 463-472 | 3 | Data Flows and Sequences > Flow: One Active Spell Per Address World |
-| 473-652 | 2 | Operational Invariants |
-| 653-704 | 2 | Source Coverage and Evidence |
-| 705-733 | 2 | Core Responsibilities |
-| 734-754 | 2 | C3 Components Overview |
-| 755-799 | 2 | C2 Subcomponents Overview |
-| 800-807 | 2 | Open Questions |
-| 808-873 | 2 | Failure Modes and Error Paths |
-| 874-1269 | 2 | C1 Code Map (Core Only) |
-| 1270-1325 | 2 | Diagrams |
-| 1271-1297 | 3 | Diagrams > ASCII Diagram (C4) |
-| 1298-1325 | 3 | Diagrams > Mermaid Diagram (C4) |
-| 1326-1460 | 2 | Information Sources |
+| 318-348 | 2 | Entrypoints and Runtime Guardrails |
+| 349-372 | 2 | Boot and Configuration Sequence |
+| 373-470 | 2 | Data Flows and Sequences |
+| 374-382 | 3 | Data Flows and Sequences > Flow: Standard Pytest Run |
+| 383-394 | 3 | Data Flows and Sequences > Flow: CI Runtime Qualification |
+| 395-404 | 3 | Data Flows and Sequences > Flow: Singleton Reset And Re-Boot |
+| 405-416 | 3 | Data Flows and Sequences > Flow: Concurrent-Writer Stand-In |
+| 417-429 | 3 | Data Flows and Sequences > Flow: Cleanup Recheck Handshake |
+| 430-437 | 3 | Data Flows and Sequences > Flow: Viewer/ACL Matrix Fixture Path |
+| 438-451 | 3 | Data Flows and Sequences > Flow: Static/Capability Rift Bench Path |
+| 452-460 | 3 | Data Flows and Sequences > Flow: Cached Terminal State Round Trip |
+| 461-470 | 3 | Data Flows and Sequences > Flow: One Active Spell Per Address World |
+| 471-650 | 2 | Operational Invariants |
+| 651-702 | 2 | Source Coverage and Evidence |
+| 703-731 | 2 | Core Responsibilities |
+| 732-752 | 2 | C3 Components Overview |
+| 753-797 | 2 | C2 Subcomponents Overview |
+| 798-805 | 2 | Open Questions |
+| 806-871 | 2 | Failure Modes and Error Paths |
+| 872-1267 | 2 | C1 Code Map (Core Only) |
+| 1268-1323 | 2 | Diagrams |
+| 1269-1295 | 3 | Diagrams > ASCII Diagram (C4) |
+| 1296-1323 | 3 | Diagrams > Mermaid Diagram (C4) |
+| 1324-1458 | 2 | Information Sources |

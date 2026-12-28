@@ -738,7 +738,7 @@ NODES = {
     'melder.aether.spellbook.spellbinder': ('src/melder/aether/spellbook/spellbinder.py', 'spellbinder', 'module', 1, False),
     'melder.aether.spellbook.spellbinder.SpellBinder': ('src/melder/aether/spellbook/spellbinder.py', 'SpellBinder', 'class', 16, False),
     'melder.aether.spellbook.spellbook': ('src/melder/aether/spellbook/spellbook.py', 'spellbook', 'module', 1, False),
-    'melder.aether.spellbook.spellbook.Spellbook': ('src/melder/aether/spellbook/spellbook.py', 'Spellbook', 'class', 86, False),
+    'melder.aether.spellbook.spellbook.Spellbook': ('src/melder/aether/spellbook/spellbook.py', 'Spellbook', 'class', 85, False),
     'melder.aether.spellbook.spellbook_creation_system': ('src/melder/aether/spellbook/spellbook_creation_system.py', 'spellbook_creation_system', 'module', 1, False),
     'melder.aether.spellbook.spellbook_creation_system.SpellbookCreationSystem': ('src/melder/aether/spellbook/spellbook_creation_system.py', 'SpellbookCreationSystem', 'class', 55, False),
     'melder.aether.spellbook.spellframe_kind.spellframe_kind': ('src/melder/aether/spellbook/spellframe_kind/spellframe_kind.py', 'spellframe_kind', 'module', 1, False),

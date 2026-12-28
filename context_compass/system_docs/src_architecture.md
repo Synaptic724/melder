@@ -830,7 +830,8 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
      but that path is disabled by default.
 2) User constructs a `Spellbook` or explicitly engages `Nexus`.
 3) `Spellbook.__init__`:
-   - Ensures the Aether frame exists (`Aether._ensure_frame`; since 0.2.8340 a birth on a thread outside an active
+   - Takes the live `Aether()` and keeps it (`self._aether`) (0.2.8352, GitHub #496), then ensures the frame exists
+     (`Aether._ensure_frame`; since 0.2.8340 a birth on a thread outside an active
      crystallizer load waits for the load, and an existing frame is returned with no plane claim; since 0.2.8341 a
      birth on a thread inside a plane session nests under it).
    - Initializes `SpellbookConfiguration`:
@@ -904,7 +905,8 @@ src/melder/aether/spellbook/spellbook.py:4502-4552 (the notch entry's check, its
 
 ### Sequence: Spellbook Initialization
 1. `Spellbook.__init__`:
-   - `Aether._ensure_frame(aetheric_frame)`: an existing frame is looked up under the Aether lock and returned with
+   - It takes the live `Aether()` and keeps it (`self._aether`, borrowed) (0.2.8352, GitHub #496).
+     `_ensure_frame(aetheric_frame)`: an existing frame is looked up under the Aether lock and returned with
      no plane claim; a birth takes the plane's FRAME_CREATE claim unless the active load's LoadGate admits the
      thread and it holds no plane session, so on a thread outside an active crystallizer load it waits for the
      load, up to the plane's 30 s wait (0.2.8340; Operational Invariants, the plane load claims entry). On a thread
@@ -1699,8 +1701,10 @@ to report.
 2. `Spellbook.cleanup()` cleans spells and SpellIndex keys - its parked versions and the indexes only they
    hold included (0.2.8260), each index's creation gate unregistered from the frame's controller and cleaned with it
    (0.2.8331) - and every bind-window record a session that never ended left behind (0.2.8335; its reason leaves
-   with the conduit's RiskManager bucket, its marks with the lineages) - then configuration and validators, nulls
-   references, logger last.
+   with the conduit's RiskManager bucket, its marks with the lineages) - then configuration and validators, deletes
+   references, logger last. All three ways to end a world - the Book's own cleanup, its frame's end and the Aether's
+   end - run it to the end, because it takes the RiskManager from the frame it holds (0.2.8352, GitHub #496; from
+   0.2.8344 to 0.2.8351 a frame or Aether teardown stopped it there).
 3. `Aether.cleanup()` opens the LoadGate and cleans the aetheric mediator plane first, so parked waiters wake;
    then the frames; then `ReleaseManagedSpell` (the frames' root stores have unregistered their pools) and the
    process-wide `SpellIdRegistry` (the frames' Books have released their spell_ids; 0.2.8327); then
@@ -4061,8 +4065,10 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `cleanup()` resets `_instance` and `_initialized` in a `finally` whatever its
   children raised (BUG-149), so a failed teardown never leaves the cleaned
   instance published. A stale instance cannot unseat a live successor because
-  its `cleanup()` returns at the `_cleaned` check before that reset. The explicit reset
-  exists so a test can get a fresh world; it is the only supported way to do so.
+  its `cleanup()` returns at the `_cleaned` check before that reset. A program can therefore end the world with
+  `Aether().cleanup()` and begin again with `Aether()`; a test also resets it that way. Each Spellbook keeps the
+  Aether that was live when it was built, and the static room's viewer asks for `Aether()` on each call; only
+  `CommandSystem` still holds a class-level reference, renewed by each new room (0.2.8352, GitHub #496).
   EVIDENCE:
   - src/melder/aether/aether.py:125 (`_instance` class slot)
   - src/melder/aether/aether.py:139-143 (double-checked construction)
@@ -4368,7 +4374,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   conjure too since 0.2.8344 (GitHub #209): until then the Spellbook's registration wrapper logged it at ERROR
   ("RiskManager registration failed: ...") and conjure returned a Book whose every meld took the gate. Every
   RiskManager call the Book makes - its conduit's and its spells' registrations and removals - reaches the frame's
-  RiskManager through `_get_required_devops_manager` and lets its errors through; `_get_risk_manager`, which
+  RiskManager through `_get_required_devops_manager` and lets its errors through, except the Book's cleanup, which
+  takes it from the frame the Book holds (0.2.8352, GitHub #496); `_get_risk_manager`, which
   returned None on any lookup error, is gone. Orderly teardown publishes nothing after the
   managers are cleaned, so these raise on a bug or a race with teardown; whether any path publishes a verdict for an
   old spell id of a removed lineage, which would now raise AttributeError, is UNKNOWN (Unknowns).
