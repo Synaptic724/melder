@@ -23,7 +23,8 @@
   - An address has one active spell in its world, and a second bind there is refused, and names it (the owner,
     2026-06-20).
   - `ensure_bound` binds what isn't registered yet, in one step, and says which of the two it was (*published*).
-    *Not kept today* when two objects get the same id (#411, #462). What is registered can also stand in another
+    *Not kept today* when two objects get the same id (#411, #462). Telling look-alikes apart is meant to be built at
+    some point, through #462, and isn't worked out yet (the owner, 2026-12-28). What is registered can also stand in another
     Book, or in another world, as long as ids count for the whole process, as they do by default. When each world
     has ids of its own, `ensure_bound` binds it there again (run by melder_design_eng on 2026-12-25, #440).
   - `conjure` checks every spell once, and gives back the root (*published*). When a spell is broken, it raises the
