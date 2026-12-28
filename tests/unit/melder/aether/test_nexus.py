@@ -3934,9 +3934,8 @@ def test_static_room_wraps_viewer_and_filters_non_live_spells(
         )
     )
     monkeypatch.setattr(
-        StaticFrameViewer,
-        "_aether",
-        SimpleNamespace(
+        "melder.nexus.rift.frame_viewer.static_frame_viewer.Aether",
+        lambda: SimpleNamespace(
             get_conduit_by_id=lambda conduit_id, frame_name: owner_conduit,
         ),
     )
@@ -4050,9 +4049,8 @@ def test_static_room_viewer_filters_non_live_spell_targets(
         )
     )
     monkeypatch.setattr(
-        StaticFrameViewer,
-        "_aether",
-        SimpleNamespace(
+        "melder.nexus.rift.frame_viewer.static_frame_viewer.Aether",
+        lambda: SimpleNamespace(
             get_conduit_by_id=lambda conduit_id, frame_name: owner_conduit,
         ),
     )
@@ -4160,9 +4158,8 @@ def test_static_room_viewer_hides_many_and_spellspace_spells(
         has_live_creation=lambda *, spell_name=None, spell=None, spellframe=None, binding_name=None: True
     )
     monkeypatch.setattr(
-        StaticFrameViewer,
-        "_aether",
-        SimpleNamespace(
+        "melder.nexus.rift.frame_viewer.static_frame_viewer.Aether",
+        lambda: SimpleNamespace(
             get_conduit_by_id=lambda conduit_id, frame_name: owner_conduit,
         ),
     )

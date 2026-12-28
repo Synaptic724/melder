@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: d242e9849e9842a3ffda3e32214e4e0818ec335f7b2043e1cf5f8839c1c09d29
+SOURCE FINGERPRINT: 07c565488685f8231f08f30c3a71e46dd78d54d38fc9771bafbb6845f24aec4f
 FILE COUNT: 446
 
 ================================================================================
@@ -85280,10 +85280,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 75d6477ac3f166d23b6d9a21f1c86656752f58f9fdd7d7b642bfddeaad1a74dd
+CONTENT SHA256: 8ccca84b78d0909e66b979594cbaf92e3e78fd2ce788683090eba9a6de0ddcc2
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8351
+# Melder 0.2.8352
 
 **Unreleased**
 
@@ -85376,6 +85376,26 @@ inside a constructor or a hook doesn't wait for its own thread.
 Two answers on other threads are right now as well. `inspect_spell` could return None for a spell of another Spellbook
 that was there, and a meld that lacked an input could raise an `AttributeError` in place of `UnresolvedInputError`.
 Nothing has to change in your code.
+
+## A program can end the Aether and begin again
+
+`Aether().cleanup()` ends every world and the services around them, and the next `Aether()` is a new one. But the class
+`Spellbook` went on holding the Aether from the import. So every Spellbook that was built after a cleanup asked a dead
+one, and raised `RuntimeError: Aether has already been cleaned.` A saved checkpoint couldn't be loaded into the new
+Aether for the same reason, because a load builds Spellbooks (GitHub issue #496).
+
+A Spellbook now takes the Aether that is live when it's built, and keeps that one:
+
+```python
+Aether().cleanup()                       # ends every world
+book = Spellbook(aetheric_frame="ops")   # belongs to the new Aether, which is empty
+```
+
+- In the new Aether, every name and every class is free again.
+- A Spellbook from before the cleanup never reaches into the new Aether.
+- Did your tests set the private `Spellbook._aether` after a reset, to get around this? You can take that line out,
+  because it has no effect any more. Reading it from the class doesn't give you the Aether any more either: call
+  `Aether()` instead.
 
 ## A borrower melds the version its lender notched to
 
@@ -85716,7 +85736,7 @@ The internal-bind guard manifest holds 646 entries (639 at 0.2.8330): the new va
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts` and the frame's `RunningChecks` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8351.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8352.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

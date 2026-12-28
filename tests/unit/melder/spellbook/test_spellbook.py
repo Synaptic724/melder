@@ -1631,7 +1631,7 @@ def test_begin_transaction_enforces_dynamic_mode_and_admission_failures(monkeypa
         ),
     )
     monkeypatch.setattr(
-        spellbook_module.Spellbook,
+        sb,
         "_aether",
         types.SimpleNamespace(
             _get_change_control_manager=lambda frame: change_control,
@@ -1917,7 +1917,7 @@ def test_bind_configuration_to_aether_and_frame_posture_reraise_failures(monkeyp
             )
         ),
     )
-    monkeypatch.setattr(spellbook_module.Spellbook, "_aether", aether_stub)
+    monkeypatch.setattr(sb, "_aether", aether_stub)
 
     sb._aetheric_frame_configuration = AethericFrameConfiguration(
         origin_spellbook_id="spellbook-id",
@@ -1967,7 +1967,8 @@ def test_risk_manager_helpers_reach_the_frames_manager_and_let_its_errors_throug
         Validate the Spellbook's RiskManager bridge helpers: they reach the frame's RiskManager through
         `_get_required_devops_manager` and let whatever it raises through (0.2.8344, GitHub #209). Until then
         `_get_risk_manager` returned None on any lookup error and each helper logged a RiskManager failure and went
-        on, so this test pinned the swallowing.
+        on, so this test pinned the swallowing. Since 0.2.8352 (GitHub #496), the helper of the teardown takes the
+        RiskManager from the frame that the Book holds, because the Aether refuses every question by then.
     Contract:
         - Each helper calls its verb on the frame's RiskManager with the arguments it was given.
         - _set_spellbook_validation_required coerces truthy/falsy inputs to bool.
@@ -2021,13 +2022,13 @@ def test_risk_manager_helpers_reach_the_frames_manager_and_let_its_errors_throug
             """Fail the spell unregistration."""
             raise RuntimeError("spell unregister boom")
 
-    def _frame_with(risk_manager: object) -> types.SimpleNamespace:
-        """Return an Aether stand-in whose every frame's DevOps holds `risk_manager`."""
-        return types.SimpleNamespace(
-            _get_devops_manager=lambda frame: types.SimpleNamespace(risk_manager=risk_manager),
-        )
+    def _use(risk_manager: object) -> None:
+        """Put `risk_manager` into the DevOps that the Book reaches, by its Aether and by its frame."""
+        dev_ops = types.SimpleNamespace(risk_manager=risk_manager)
+        monkeypatch.setattr(sb, "_aether", types.SimpleNamespace(_get_devops_manager=lambda frame: dev_ops))
+        monkeypatch.setattr(sb, "_aetheric_frame", types.SimpleNamespace(_dev_ops_manager=dev_ops))
 
-    monkeypatch.setattr(spellbook_module.Spellbook, "_aether", _frame_with(_RiskManager()))
+    _use(_RiskManager())
 
     sb._set_spellbook_validation_required("yes")
     assert sb._spellbook_validation_required is True
@@ -2049,7 +2050,7 @@ def test_risk_manager_helpers_reach_the_frames_manager_and_let_its_errors_throug
         ("unregister_spell", "conduit-risk", spell),
     ]
 
-    monkeypatch.setattr(spellbook_module.Spellbook, "_aether", _frame_with(_FailingRiskManager()))
+    _use(_FailingRiskManager())
 
     with pytest.raises(RuntimeError, match="^register boom$"):
         sb._register_conduit_with_risk_manager(conduit)
@@ -2064,9 +2065,7 @@ def test_risk_manager_helpers_reach_the_frames_manager_and_let_its_errors_throug
         """Fail the frame lookup, as a missing frame does."""
         raise ValueError(f"Aetheric frame '{frame}' does not exist.")
 
-    monkeypatch.setattr(
-        spellbook_module.Spellbook, "_aether", types.SimpleNamespace(_get_devops_manager=_no_frame),
-    )
+    monkeypatch.setattr(sb, "_aether", types.SimpleNamespace(_get_devops_manager=_no_frame))
     with pytest.raises(ValueError, match="does not exist"):
         sb._register_spell_with_risk_manager("conduit-risk", spell)
 

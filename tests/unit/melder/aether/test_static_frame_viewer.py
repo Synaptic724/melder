@@ -29,7 +29,6 @@ def fresh_singletons() -> None:
     aether = Aether()
     Spellbook._aether = aether
     Conduit._aether = aether
-    StaticFrameViewer._aether = aether
     yield
     Nexus._reset_singleton_for_tests()
     Aether._reset_singleton_for_tests()
@@ -37,7 +36,6 @@ def fresh_singletons() -> None:
     aether = Aether()
     Spellbook._aether = aether
     Conduit._aether = aether
-    StaticFrameViewer._aether = aether
 
 
 def test_static_frame_viewer_from_frame_viewer_handles_plain_and_static_sources() -> None:
@@ -220,21 +218,17 @@ def test_static_frame_viewer_live_projection_filters_and_owner_resolution_work(m
         return fake_lesser
 
     monkeypatch.setattr(
-        StaticFrameViewer,
-        "_aether",
-        SimpleNamespace(get_conduit_by_id=live_lookup),
-        raising=False,
+        "melder.nexus.rift.frame_viewer.static_frame_viewer.Aether",
+        lambda: SimpleNamespace(get_conduit_by_id=live_lookup),
     )
     assert original_get_owner(viewer, "ops", "lesser-id") is fake_lesser
     assert original_get_owner(viewer, "default", "lesser-id") is fake_lesser
     assert seen_lookups == [("lesser-id", "ops"), ("lesser-id", "default")]
 
     monkeypatch.setattr(
-        StaticFrameViewer,
-        "_aether",
-        SimpleNamespace(
+        "melder.nexus.rift.frame_viewer.static_frame_viewer.Aether",
+        lambda: SimpleNamespace(
             get_conduit_by_id=lambda conduit_id, frame_name: (_ for _ in ()).throw(ValueError("missing")),
         ),
-        raising=False,
     )
     assert original_get_owner(viewer, "ops", "missing") is None

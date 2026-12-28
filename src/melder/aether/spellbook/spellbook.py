@@ -8,7 +8,6 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
-    ClassVar,
     Optional,
     Tuple,
     Union,
@@ -136,6 +135,9 @@ class Spellbook(Cleanable):
     Lifecycle / Cleanup:
         - This object owns local registries, contracted registries, validators, configuration,
           and logging.
+        - It borrows the `Aether` that was live when it was built, and keeps that one. After
+          `Aether().cleanup()`, the next Spellbook belongs to the next `Aether`, and an older
+          one never reaches into it.
         - Cleanup is staged so component teardown happens under the lock first
           and high-level references are dropped afterward.
 
@@ -189,10 +191,10 @@ class Spellbook(Cleanable):
         SpellIndex, and Spellbook applies the membership change because it owns the index
         maps. Neither half is callable on its own.
     """
-    _aether: ClassVar[Aether] = Aether()
     __slots__ = Cleanable.__slots__ + [
         "__dict__",
         "__weakref__",
+        "_aether",
         "_aetheric_frame_name",
         "_aetheric_frame",
         "_aetheric_frame_configuration",
@@ -248,6 +250,9 @@ class Spellbook(Cleanable):
             and contract management.
 
         Contract:
+            - Takes the live Aether first, and keeps it (0.2.8352, GitHub #496). Until 0.2.8351, the class held
+              the one from the import. So once somebody had cleaned that one up, no Spellbook could be built
+              any more in that process.
             - Initializes local and contracted spell registries and lookup maps.
             - Initializes spell_id maps for O(1) resolution by current version id.
             - Attaches to an Aether frame and configures logging.
@@ -281,6 +286,10 @@ class Spellbook(Cleanable):
         # Internal state
         self._lock: threading.RLock = threading.RLock()
         self._id: str = IDBuilder.create_id()
+        # Borrowed, and never cleaned here: the Aether that is live now, and this Book's from here on. It comes
+        # first, because `Nexus()` only answers once an Aether has made it, and after `Aether().cleanup()` this Book
+        # can be the first one to ask for a new Aether.
+        self._aether: Aether = Aether()
         self._nexus: Nexus = Nexus()
         self._conjured = False
         self._cache_emit_required: bool = False
@@ -317,18 +326,18 @@ class Spellbook(Cleanable):
         self._aetheric_frame_name: str = aetheric_frame
         if not isinstance(self._aetheric_frame_name, str):
             raise TypeError(f"aetheric_frame must be a string, got {type(self._aetheric_frame_name).__name__}")
-        self._aetheric_frame = Spellbook._aether._ensure_frame(self._aetheric_frame_name)
+        self._aetheric_frame = self._aether._ensure_frame(self._aetheric_frame_name)
         # Borrowed: the frame's spell-id registry, the one this Book claims every spell_id it binds in and releases
         # every one it gives up from (0.2.8327, GitHub #361). The Aether's under process-wide unique spell ids, the
         # frame's own under per-frame ones; never cleaned here.
         self._spell_id_registry: SpellIdRegistry = self._aetheric_frame.spell_id_registry
         self._crystallizer: Crystallizer = self._aetheric_frame._crystallizer
         # Borrowed world-root reference (owner ruling 2026-07-12): bound at
-        # init exactly like `_crystallizer` above. `Aether.mutation_research`
-        # lazily builds the (inactive) root on first touch and RAISES for a
-        # cleaned root - a cleaned MR root under a live Aether therefore
-        # fail-fasts Spellbook construction by design.
-        self._mutation_research: MutationResearch = Spellbook._aether.mutation_research
+        # init exactly like `_crystallizer` above. The Aether builds that root
+        # with itself (owner ruling 2026-08-03). `Aether.mutation_research`
+        # RAISES for a cleaned root - a cleaned MR root under a live Aether
+        # therefore fail-fasts Spellbook construction by design.
+        self._mutation_research: MutationResearch = self._aether.mutation_research
         self._transaction_identity: DevopsIdentity = DevopsIdentity(
             owner_kind="spellbook",
             owner_id=self._id,
@@ -385,7 +394,7 @@ class Spellbook(Cleanable):
         self._contracted_indexes: dict[str, SpellIndex] = {}  # CONTRACTED INDEXES: index_id -> the contracted SpellIndex (concrete target; ward owns the per-peer relationship)
 
         # Spell States System
-        self._spell_system_states: SpellSystemStates = Spellbook._aether._get_spell_system_states(aetheric_frame)
+        self._spell_system_states: SpellSystemStates = self._aether._get_spell_system_states(aetheric_frame)
         # Validation gate used by Meld to skip safety checks when risk is zero.
         self._spellbook_validation_required: bool = True
 
@@ -968,6 +977,7 @@ class Spellbook(Cleanable):
         del self._spellbook_validation_required
         del self._nexus_publish_enabled
         del self._nexus
+        del self._aether
         self._crystallizer = None
         self._mutation_research = None
 
@@ -3096,7 +3106,7 @@ class Spellbook(Cleanable):
                         matched = True
                         break
             if matched:
-                found = Spellbook._aether._check_for_spell(
+                found = self._aether._check_for_spell(
                     candidate_spell_id,
                     aetheric_frame,
                 )
@@ -3107,9 +3117,9 @@ class Spellbook(Cleanable):
             # before stage 3 re-derives the id from the object's code
             # (an existing object whose data changed misses there).
             if aetheric_frame != "default":
-                frame = Spellbook._aether._aetheric_frames[aetheric_frame]
+                frame = self._aether._aetheric_frames[aetheric_frame]
             else:
-                frame = Spellbook._aether._ensure_default_frame()
+                frame = self._aether._ensure_default_frame()
             # Root registration and removal write the frame's conduit map under the frame lock, which is not held
             # here: walk a one-call snapshot (lock_residuals, 0.2.8232).
             with frame._running_checks.registered():
@@ -3126,13 +3136,13 @@ class Spellbook(Cleanable):
                             candidate_spell_id = (
                                 candidate_spell.spell_index.selected_spell_id
                             )
-                            found = Spellbook._aether._check_for_spell(
+                            found = self._aether._check_for_spell(
                                 candidate_spell_id,
                                 aetheric_frame,
                             )
                             return candidate_spell_id if found else None
             spell_id = self._bind.spell_id_inspector(spell)
-            found = Spellbook._aether._check_for_spell(spell_id, aetheric_frame)
+            found = self._aether._check_for_spell(spell_id, aetheric_frame)
             return spell_id if found else None
         except Exception as e:
             self._logger.error(f"Failed to inspect spell: {e}", "inspect_spell", exc_info=True)
@@ -3379,7 +3389,7 @@ class Spellbook(Cleanable):
             RuntimeError: If a spell ID is found to be duplicated in the Aether.
         """
         with self._lock:
-            check_for_spell = Spellbook._aether._check_for_spell
+            check_for_spell = self._aether._check_for_spell
             aetheric_frame = self._aetheric_frame_name
             spell_ids = self._spell_ids
 
@@ -5646,7 +5656,7 @@ class Spellbook(Cleanable):
         self._aetheric_frame.release_lookup_by_spell_id(spell_id)
         if owner_conduit_id is not None:
             # The single-index verb: the frame keeps its link to this Book's spell ids (C1 of #209).
-            Spellbook._aether._remove_single_spell_index(
+            self._aether._remove_single_spell_index(
                 owner_conduit_id,
                 spell_index,
                 self._aetheric_frame_name,
@@ -5852,7 +5862,7 @@ class Spellbook(Cleanable):
         # unregisters the index when it empties, and the root's teardown with the rest
         # (`_unregister_conduit_spells_from_aether`) (minted_index_registry, 0.2.8259).
         if self._conjured and self._conduit is not None:
-            Spellbook._aether._register_single_spell_index(
+            self._aether._register_single_spell_index(
                 self._get_required_conduit_surface()._id,
                 new_index,
                 self._aetheric_frame_name,
@@ -7930,9 +7940,9 @@ class Spellbook(Cleanable):
             research declaration once the MR root is active.
 
         Contract:
-            - NO-OP unless the Aether-hosted MutationResearch root ALREADY
-              EXISTS (it is never lazily constructed from the bind path)
-              and is activated.
+            - NO-OP unless the Aether-hosted MutationResearch root is live and
+              activated. The Aether builds that root with itself, so there is
+              always one to ask, and the bind path never builds it.
             - Rediscovery (identical content rebinding to the same SHA256)
               is a quiet no-op inside the root - research bookkeeping never
               gates a bind.
@@ -7946,11 +7956,8 @@ class Spellbook(Cleanable):
         Returns:
             None.
         """
-        aether = Spellbook._aether
-        if aether is None:
-            return
-        research = aether._mutation_research
-        if research is None or research.cleaned or not research.activated:
+        research = self._aether._mutation_research
+        if research.cleaned or not research.activated:
             return
         research.record_world_entry(spell_id, staged=staged)
 
@@ -7976,11 +7983,8 @@ class Spellbook(Cleanable):
         Returns:
             None.
         """
-        aether = Spellbook._aether
-        if aether is None:
-            return
-        research = aether._mutation_research
-        if research is None or research.cleaned or not research.activated:
+        research = self._aether._mutation_research
+        if research.cleaned or not research.activated:
             return
         research.record_promotion(from_spell_id, to_spell_id)
 
@@ -8384,7 +8388,7 @@ class Spellbook(Cleanable):
                         new_spell.spell_id, staged=False,
                     )
                 if self._conjured and self._conduit is not None:
-                    Spellbook._aether._register_single_spell_index(
+                    self._aether._register_single_spell_index(
                         self._get_required_conduit_surface()._id,
                         spell_index,
                         self._aetheric_frame_name,
@@ -8820,7 +8824,7 @@ class Spellbook(Cleanable):
                 or not frame_configuration.shared_framewide_spellbook_configuration
             ):
                 return None
-            return Spellbook._aether._get_configuration(self._aetheric_frame_name)
+            return self._aether._get_configuration(self._aetheric_frame_name)
         except Exception as e:
             self._logger.error(
                 f"Error retrieving configuration from Aether: {e}",
@@ -8838,6 +8842,11 @@ class Spellbook(Cleanable):
 
         Determine whether one rich Spellbook configuration is the frame-owned
         shared configuration for this Spellbook's frame.
+
+        Contract:
+            - Only this Spellbook's cleanup asks, and it has to go on. So this never
+              raises: when the Aether or the frame is gone already, the answer is
+              False.
 
         Args:
             configuration:
@@ -8861,7 +8870,7 @@ class Spellbook(Cleanable):
                 or not frame_configuration.shared_framewide_spellbook_configuration
             ):
                 return False
-            shared_configuration = Spellbook._aether._get_configuration(
+            shared_configuration = self._aether._get_configuration(
                 self._aetheric_frame_name
             )
             return shared_configuration is target_configuration
@@ -8880,7 +8889,7 @@ class Spellbook(Cleanable):
             - Spellbook only retrieves and retains that frame-owned object.
         """
         try:
-            frame_configuration = Spellbook._aether._get_aetheric_frame_configuration(
+            frame_configuration = self._aether._get_aetheric_frame_configuration(
                 self._aetheric_frame_name
             )
             if frame_configuration is None:
@@ -8902,12 +8911,13 @@ class Spellbook(Cleanable):
         Return the frame's DevOpsManager, raising instead of returning None.
 
         Purpose:
-            The Book's one way to its frame's RiskManager and IncidentManager (0.2.8335, patch
-            incidents_and_change_records_2026_12_15; the four RiskManager helpers since 0.2.8344, which until then
+            A live Book's way to its frame's RiskManager and IncidentManager (0.2.8335, patch
+            incidents_and_change_records_2026_12_15; the RiskManager helpers since 0.2.8344, which until then
             went through `_get_risk_manager` and its `except Exception: return None`). Opening a window's reason must
             fail the late bind rather than pass
             silently, and a producer that cannot reach the IncidentManager records that as a failure (a note or an
-            ERROR log line), never as a silent skip.
+            ERROR log line), never as a silent skip. The Book's own cleanup doesn't come through here, because the
+            Aether may be ending by then (`_unregister_conduit_from_risk_manager`, 0.2.8352).
 
         Returns:
             DevOpsManager: The DevOps manager of this Book's frame.
@@ -8916,7 +8926,7 @@ class Spellbook(Cleanable):
             ValueError: If the frame no longer exists.
             RuntimeError: If the Aether or the frame has been cleaned.
         """
-        return Spellbook._aether._get_devops_manager(self._aetheric_frame_name)
+        return self._aether._get_devops_manager(self._aetheric_frame_name)
 
     def _set_spellbook_validation_required(self, required: bool) -> None:
         """
@@ -8992,9 +9002,12 @@ class Spellbook(Cleanable):
             windows.
 
         Contract:
-            - Reads the RiskManager through `_get_required_devops_manager`, as
-              `_register_conduit_with_risk_manager` does; whatever it raises reaches the caller. Until 0.2.8344 it
-              was logged and skipped.
+            - Takes the RiskManager from the frame that this Book holds, and doesn't ask the Aether for it as the
+              other helpers do (0.2.8352, GitHub #496). When the frame or the Aether ends this Book, both are
+              marked as cleaned already and refuse every question, while the frame's DevOps still lives: the
+              frame ends its conduits, and with them their Books, first. From 0.2.8344 to 0.2.8351, that refusal
+              stopped the whole cleanup here, and the Book kept its worker threads and its spell_ids.
+            - Whatever the RiskManager raises reaches the caller. Until 0.2.8344 it was logged and skipped.
 
         Args:
             conduit_id: The root conduit's id.
@@ -9003,10 +9016,9 @@ class Spellbook(Cleanable):
             None.
 
         Raises:
-            ValueError: If the Book's frame no longer exists.
-            RuntimeError: If the Aether, the frame or the RiskManager has been cleaned.
+            RuntimeError: If the RiskManager has been cleaned.
         """
-        self._get_required_devops_manager().risk_manager.unregister_conduit(conduit_id)
+        self._aetheric_frame._dev_ops_manager.risk_manager.unregister_conduit(conduit_id)
 
     def _register_spell_with_risk_manager(self, conduit_id: str, spell: Spell) -> None:
         """
@@ -9209,7 +9221,7 @@ class Spellbook(Cleanable):
             if not frame_configuration.shared_framewide_spellbook_configuration:
                 return
 
-            existing_shared_configuration = Spellbook._aether._get_configuration(
+            existing_shared_configuration = self._aether._get_configuration(
                 self._aetheric_frame_name
             )
             if existing_shared_configuration is not None:
@@ -9224,8 +9236,8 @@ class Spellbook(Cleanable):
         else:
             return
         try:
-            Spellbook._aether._bind_configuration(self._configuration, self._aetheric_frame_name)
-            shared_configuration = Spellbook._aether._get_configuration(
+            self._aether._bind_configuration(self._configuration, self._aetheric_frame_name)
+            shared_configuration = self._aether._get_configuration(
                 self._aetheric_frame_name
             )
             if (
@@ -9277,7 +9289,7 @@ class Spellbook(Cleanable):
             )
 
         try:
-            frame = Spellbook._aether._ensure_frame(self._aetheric_frame_name)
+            frame = self._aether._ensure_frame(self._aetheric_frame_name)
             frame.bind_frame_configuration(
                 self._aetheric_frame_configuration
             )
@@ -9802,7 +9814,7 @@ class Spellbook(Cleanable):
             RuntimeError: If the spellbook has been cleaned.
         """
         self.check_cleaned()
-        return Spellbook._aether.process_wide_unique_spell_ids
+        return self._aether.process_wide_unique_spell_ids
 
     def _settle_or_inherit_conjure_mode(self, dynamic: bool) -> bool:
         """

@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 3e7766c85adaa45f00c0fb1a0f25f349d1e9980e3a0ce09633064c152d6cf9f9
-FILE COUNT: 1280
+SOURCE FINGERPRINT: 506e467f48068dc2643c07f68e20ab8149fc75ac8c3a5122e6507dad97c4c6f6
+FILE COUNT: 1283
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -39623,6 +39623,352 @@ def test_component_dev_ops_close_and_wait_conduit_lineage_terminally_closes_all_
 END FILE: tests/component/melder/aether/dev_ops/test_dev_ops_manager_component.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/test_aether_component_a_new_world_after_cleanup.py
+CONTENT SHA256: d078130afd900e0f5ca2d6c0118bc3968cf7a1dfac552ae31c1a7e642d8cc9e1
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+A program ends the Aether, and begins again in the same process (0.2.8352, GitHub #496).
+
+`Aether.cleanup()` ends everything, and makes room for a new root. Until 0.2.8351, the class `Spellbook` went on
+holding the root from the import. So every Spellbook that somebody built after a cleanup asked a cleaned root, and
+raised. The class behind the view of a static room held a root in the same way.
+
+Nothing in this file sets a reference by hand. A program can't know that it would have to, and the tests that did
+it are the reason why no test had shown the fault.
+"""
+import gc
+import weakref
+from typing import Iterator, List
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.nexus.rift.frame_viewer.frame_viewer import FrameViewer
+from melder.nexus.rift.rift import Rift
+
+
+class Thing:
+    """Something that every world here builds."""
+
+
+class LeftBehind:
+    """Something that only a Spellbook of the ended world knows."""
+
+
+@pytest.fixture(autouse=True)
+def an_aether_of_its_own() -> Iterator[None]:
+    """End what an earlier test left, and what this test leaves, by the public call alone."""
+    Aether().cleanup()
+    yield
+    Aether().cleanup()
+
+
+def _world(frame_name: str) -> Conduit:
+    """
+    Build one world the way every program does: bind, then conjure.
+
+    Args:
+        frame_name: The frame that the world lives in.
+
+    Returns:
+        Conduit: The root of the new world.
+    """
+    book = Spellbook(aetheric_frame=frame_name)
+    book.bind(spell=Thing, existence="many")
+    return book.conjure(name="root")
+
+
+def _published_world(frame_name: str) -> Conduit:
+    """
+    Build one dynamic world whose spells a room may see.
+
+    Args:
+        frame_name: The frame that the world lives in.
+
+    Returns:
+        Conduit: The root of the new world. It has one `unique` spell, which nobody has melded yet.
+    """
+    book = Spellbook(aetheric_frame=frame_name)
+    book.configure_aether_frame(
+        system_state="dynamic",
+        disposal=None,
+        disposal_method_names=None,
+        ai_native=True,
+        rift_enabled=True,
+    )
+    book.bind(spell=Thing, existence="unique")
+    return book.conjure(name="root")
+
+
+def _rift(space_type: str, frame_names: List[str]) -> Rift:
+    """
+    Switch the live Aether's Nexus on, and make one Rift with one room.
+
+    Args:
+        space_type: The kind of the room, such as "static".
+        frame_names: The frames that a room may look at.
+
+    Returns:
+        Rift: The new Rift. It isn't linked to a frame yet.
+    """
+    nexus = Aether().nexus
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_direct_rift_access(True)
+    configuration.with_nexus_frame_mode("indexed")
+    configuration.with_max_nexus_frame_count(2)
+    configuration.with_allowed_target_frame_names(frame_names)
+    nexus.activate(configuration)
+    rift_configuration = nexus.create_rift_configuration()
+    rift_configuration.with_space_type(space_type)
+    return nexus.create_rift(configuration=rift_configuration, rift_name="room")
+
+
+def _view_of_a_static_room(frame_name: str) -> FrameViewer:
+    """
+    Open a static room that looks at one frame.
+
+    Args:
+        frame_name: The frame to look at.
+
+    Returns:
+        FrameViewer: What the room sees.
+    """
+    rift = _rift("static", [frame_name])
+    rift.mark_active()
+    rift.create_frame_link(frame_name)
+    return rift.space.frame_viewer
+
+
+@pytest.mark.parametrize("ask_for_the_aether_first", [False, True], ids=["spellbook_first", "aether_first"])
+def test_no_spellbook_could_be_built_after_aether_cleanup(ask_for_the_aether_first: bool) -> None:
+    """
+    The next Spellbook starts a new, empty world, in which every name and every class is free again.
+
+    Both orders count, because each of them failed with an error of its own: "Nexus must be initialized with an
+    Aether instance." when nobody had asked for `Aether()` yet, and "Aether has already been cleaned." after that.
+    """
+    assert isinstance(_world("ops").meld(Thing), Thing)
+    ended = Aether()
+    ended.cleanup()
+    if ask_for_the_aether_first:
+        assert Aether() is not ended
+
+    root = _world("ops")
+
+    assert isinstance(root.meld(Thing), Thing)
+    assert Aether() is not ended
+    assert Aether().list_frame_names() == ("ops",)
+    assert Aether().get_conduit_by_name("root", "ops") is root
+
+
+def test_one_world_can_follow_another_again_and_again() -> None:
+    """Each round ends its world, and the next one doesn't notice, as in a test suite that starts afresh each time."""
+    for _ in range(3):
+        assert isinstance(_world("ops").meld(Thing), Thing)
+        Aether().cleanup()
+
+
+def test_a_spellbook_of_the_ended_world_does_not_reach_into_the_next_one() -> None:
+    """
+    A Spellbook keeps the Aether that it was built with, also when that one is gone.
+
+    A Spellbook that never conjured has no root, so nobody ends it with its Aether. When it asked the live Aether
+    instead, it would find spells that aren't its own.
+    """
+    left_behind = Spellbook(aetheric_frame="ops")
+    left_behind.bind(spell=LeftBehind, existence="many")
+    Aether().cleanup()
+    new_book = Spellbook(aetheric_frame="ops")
+    new_book.bind(spell=Thing, existence="many")
+    root = new_book.conjure(name="root")
+
+    assert new_book.inspect_spell(Thing, aetheric_frame="ops") is not None
+    assert left_behind.inspect_spell(Thing, aetheric_frame="ops") is None
+    with pytest.raises(RuntimeError, match="already been cleaned"):
+        left_behind.conjure(name="late")
+    assert Aether().list_root_conduit_names("ops") == ("root",)
+    assert isinstance(root.meld(Thing), Thing)
+
+
+def test_a_cleaned_spellbook_lets_go_of_its_aether() -> None:
+    """Somebody may keep the Spellbook and the root of an ended world. The Aether behind them is freed all the same."""
+    book = Spellbook(aetheric_frame="ops")
+    book.bind(spell=Thing, existence="many")
+    root = book.conjure(name="root")
+    ended = weakref.ref(Aether())
+
+    Aether().cleanup()
+    gc.collect()
+
+    assert book.cleaned and root.cleaned
+    assert ended() is None
+
+
+def test_a_static_room_of_the_second_world_asked_the_ended_aether() -> None:
+    """
+    A static room shows the spells that are live, and it finds that out in its own world.
+
+    The first world here has such a room, too. The viewer's class took the Aether that was live when the process
+    opened its first static room, and held it from then on.
+    """
+    _published_world("ops").meld(Thing)
+    assert _view_of_a_static_room("ops").list_spell_names(frame_name="ops") == ["Thing"]
+    Aether().cleanup()
+
+    root = _published_world("ops")
+    view = _view_of_a_static_room("ops")
+
+    assert view.list_spell_names(frame_name="ops") == []
+    root.meld(Thing)
+    assert view.list_spell_names(frame_name="ops") == ["Thing"]
+
+
+def test_nexus_creates_a_frame_in_the_second_world_and_moves_no_other_spellbook() -> None:
+    """
+    The frame and its root belong to the live Aether. A Spellbook of the ended world stays with its own.
+
+    Nexus used to set the reference of the class before it made a frame, and that moved every Spellbook.
+    """
+    left_behind = Spellbook(aetheric_frame="ops")
+    Aether().cleanup()
+    assert isinstance(_world("ops").meld(Thing), Thing)
+
+    conduit = _rift("capability", []).create_nexus_frame(frame_name="made")
+
+    assert Aether().get_conduit_by_id(conduit.id, "made") is conduit
+    assert sorted(Aether().list_frame_names()) == ["made", "ops"]
+    assert left_behind.inspect_spell(Thing, aetheric_frame="ops") is None
+================================================================================
+END FILE: tests/component/melder/aether/test_aether_component_a_new_world_after_cleanup.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/test_aether_component_a_world_ends_completely.py
+CONTENT SHA256: 0283792e0781c6459d10085de644cfb21714aeb28f6beebc76de975232991b87
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+A world ends completely, whoever ends it (0.2.8352, GitHub #496).
+
+A program can end a world in three ways: by its root, by its frame, or by the Aether with everything in it. From
+0.2.8344 to 0.2.8351, the last two left a conjured Spellbook half cleaned. Its cleanup asked the Aether for the
+RiskManager. The Aether and the frame refuse every question once they are marked as cleaned, so the cleanup stopped
+at its second step, and only the log said so. The worker threads of the Spellbook stayed, and its claim on its
+spell ids, too.
+"""
+import threading
+from typing import Callable, Dict, Iterator
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.spellbook import Spellbook
+
+
+class Thing:
+    """Something that every world here builds."""
+
+
+class Resource:
+    """Something that has to be closed when its world ends."""
+
+    def __init__(self) -> None:
+        """Start open."""
+        self.closed: int = 0
+
+    def close(self) -> None:
+        """Count each time that somebody closes it."""
+        self.closed += 1
+
+
+@pytest.fixture(autouse=True)
+def an_aether_of_its_own() -> Iterator[None]:
+    """End what an earlier test left, and what this test leaves, by the public call alone."""
+    Aether().cleanup()
+    yield
+    Aether().cleanup()
+
+
+@pytest.fixture(params=["root", "frame", "aether"])
+def end_the_world(request: pytest.FixtureRequest) -> Callable[[Conduit], None]:
+    """
+    Hand out one of the three ways to end a world.
+
+    Args:
+        request: Names the way.
+
+    Returns:
+        Callable[[Conduit], None]: Ends the world of the root that it's given.
+    """
+    ways: Dict[str, Callable[[Conduit], None]] = {
+        "root": lambda root: root.cleanup(),
+        "frame": lambda root: Aether().get_frame("ops").cleanup(),
+        "aether": lambda root: Aether().cleanup(),
+    }
+    return ways[request.param]
+
+
+def _book() -> Spellbook:
+    """
+    Make a Spellbook in the frame "ops", with two spells in it.
+
+    Returns:
+        Spellbook: It hasn't conjured yet.
+    """
+    book = Spellbook(aetheric_frame="ops")
+    book.bind(spell=Thing, existence="many")
+    book.bind(spell=Resource, existence="unique", disposal_method_names=["close"])
+    return book
+
+
+def test_the_worker_threads_of_a_world_stayed_after_its_end(end_the_world: Callable[[Conduit], None]) -> None:
+    """The threads that a conjure starts are gone when the world has ended. Five of them stayed each time."""
+    before = set(threading.enumerate())
+    root = _book().conjure(name="root")
+    started = set(threading.enumerate()) - before
+    assert started, "without a thread that the conjure starts, this test shows nothing"
+
+    end_the_world(root)
+
+    assert [thread.name for thread in started if thread.is_alive()] == []
+
+
+def test_a_class_could_not_be_bound_again_after_its_world_ended(end_the_world: Callable[[Conduit], None]) -> None:
+    """The next world in that frame takes the same classes. It was refused with a `SpellIdCollisionError`."""
+    end_the_world(_book().conjure(name="root"))
+
+    root = _book().conjure(name="root")
+
+    assert isinstance(root.meld(Thing), Thing)
+
+
+def test_the_objects_of_a_world_are_closed_once(end_the_world: Callable[[Conduit], None]) -> None:
+    """Each way to end a world disposes what the world has built, and does it once."""
+    root = _book().conjure(name="root")
+    resource = root.meld(Resource)
+
+    end_the_world(root)
+
+    assert resource.closed == 1
+
+
+def test_an_ended_spellbook_refuses_every_question(end_the_world: Callable[[Conduit], None]) -> None:
+    """Whoever still holds the Spellbook gets a clear error, and a second cleanup does nothing."""
+    book = _book()
+    end_the_world(book.conjure(name="root"))
+
+    assert book.cleaned
+    book.cleanup()
+    with pytest.raises(RuntimeError, match="Spellbook has already been cleaned"):
+        book.check_if_bound(Thing)
+================================================================================
+END FILE: tests/component/melder/aether/test_aether_component_a_world_ends_completely.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/test_aether_component_configuration_collapse_on_first_frame.py
 CONTENT SHA256: 24e4afc51e63c369b231f57324d63e2cf976c0a7c1ef9bdcac067bf2555a65bc
 SOURCE ENCODING: utf-8
@@ -65642,7 +65988,7 @@ END FILE: tests/component/melder/spellbook/test_scan_bind_parity_component.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spell_compiler_component_system.py
-CONTENT SHA256: 295417538ee041007b63dc7a0cee09d8881d90f987085b70b6362e748ae1ffbd
+CONTENT SHA256: 898af57646e7b6937383b9eef3941b63d3707a720fd0cd0c15e1701ce8a1a256
 SOURCE ENCODING: utf-8
 ================================================================================
 """Component tests for SpellCompiler and SpellCompilerSystem on current surfaces."""
@@ -66187,7 +66533,7 @@ def test_component_spell_compiler_system_phase7_frame_wide_registers_revalidator
         run_structural_phases(compiler_system, spellbook, spell)
         run_foundational_phases(compiler_system, spellbook, spell, conduit_id)
 
-        manager = Spellbook._aether._get_change_control_manager(spellbook._aetheric_frame_name)
+        manager = spellbook._aether._get_change_control_manager(spellbook._aetheric_frame_name)
         assert conduit_id in manager._revalidate_fn_by_conduit
     finally:
         compiler_system.cleanup()
@@ -66208,7 +66554,7 @@ def test_component_spell_compiler_system_phase7_local_registers_revalidator() ->
         compiler_system.run_phase_root_blueprints_local(spellbook, spell, conduit_id)
         compiler_system.run_phase_change_control_local(spellbook, spell, conduit_id)
 
-        manager = Spellbook._aether._get_change_control_manager(spellbook._aetheric_frame_name)
+        manager = spellbook._aether._get_change_control_manager(spellbook._aetheric_frame_name)
         assert conduit_id in manager._revalidate_fn_by_conduit
     finally:
         compiler_system.cleanup()
@@ -160804,6 +161150,86 @@ def test_an_installed_leaf_edited_after_recording_reads_back_without_a_drift_ver
 END FILE: tests/integration/melder/crystallizer/test_recorded_leaf_source_read_integration.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_restore_after_aether_cleanup_integration.py
+CONTENT SHA256: 104e59a2cd4e6b44c84f7a66ac092b01271b7b07c16c0b56d5a771485545022d
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+A flushed checkpoint outlives the Aether that recorded it, and loads into the next one (0.2.8352, GitHub #496).
+
+Lesson 27 teaches this: end the runtime on purpose, and unfold the saved record into a new one. Until 0.2.8351, the
+load raised as soon as it built its first Spellbook, because the class `Spellbook` still held the ended Aether.
+Only public calls appear here, as in the lesson.
+"""
+from pathlib import Path
+from typing import Iterator
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.asset_management.crystallizer_cache import CrystallizerCache
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystallizer import Crystallizer
+
+
+class Vault:
+    """The recorded class. A load can import it, because it stands in a module and not in a script."""
+
+
+@pytest.fixture(autouse=True)
+def an_aether_of_its_own() -> Iterator[None]:
+    """End what an earlier test left, and what this test leaves, by the public call alone."""
+    Aether().cleanup()
+    yield
+    Aether().cleanup()
+
+
+@pytest.fixture()
+def cache_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Send the saved checkpoints to a folder of this test."""
+    root = tmp_path / "__melder_cache__" / "__crystallizer_cache__"
+    monkeypatch.setattr(CrystallizerCache, "resolve_cache_root_path", staticmethod(lambda: root))
+    return root
+
+
+def _recording_crystallizer() -> Crystallizer:
+    """
+    Switch on the Crystallizer of the live Aether.
+
+    Returns:
+        Crystallizer: It records from now on.
+    """
+    configuration = CrystallizerConfiguration().with_defaults()
+    configuration.activate()
+    crystallizer = Aether().crystallizer
+    crystallizer.activate(configuration)
+    return crystallizer
+
+
+def test_a_flushed_checkpoint_could_not_be_loaded_after_aether_cleanup(cache_root: Path) -> None:
+    """The load builds the recorded world in the new Aether: its frame, its root and its spell."""
+    crystallizer = _recording_crystallizer()
+    book = Spellbook(aetheric_frame="ops")
+    book.configure_aether_frame(system_state="dynamic", disposal=None, disposal_method_names=None)
+    book.bind(spell=Vault, existence="unique")
+    book.conjure(name="root")
+    checkpoint_id = crystallizer.create_checkpoint()
+    crystallizer.flush_checkpoint(checkpoint_id)
+    assert any(cache_root.rglob("*")), "the checkpoint has to lie on the disk before the world ends"
+
+    Aether().cleanup()
+    reborn = _recording_crystallizer()
+    reborn.reload_cached_checkpoint(checkpoint_id)
+    report = reborn.load_checkpoint(checkpoint_id)
+
+    assert report["status"] == "complete"
+    root = Aether().get_conduit_by_name("root", "ops")
+    assert isinstance(root.meld(Vault), Vault)
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_restore_after_aether_cleanup_integration.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_over_active_nexus_integration.py
 CONTENT SHA256: e261986d541ef45e4528ce8d3c6058bb94192f7db9965ec92ffb8894dee92ab9
 SOURCE ENCODING: utf-8
@@ -171824,7 +172250,7 @@ END FILE: tests/integration/melder/spellbook/test_socket_cache_strenum_657.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_spell_compiler_system_integration.py
-CONTENT SHA256: 7ac3e187d3c22b95679629a19a277e26c3169b0a9cd7fc21b9e6efc4c3e50070
+CONTENT SHA256: 69471e7da3741df8b3536e8fd5766b7527d4f776f31df61352c603ecdf20135f
 SOURCE ENCODING: utf-8
 ================================================================================
 """Integration tests for SpellCompiler and SpellCompilerSystem current surfaces."""
@@ -172308,7 +172734,7 @@ def test_integration_spell_compiler_system_phase7_registers_live_revalidator() -
         run_structural_phases(compiler_system, spellbook, spell)
         run_foundational_phases(compiler_system, spellbook, spell, conduit_id)
 
-        manager = Spellbook._aether._get_change_control_manager(spellbook._aetheric_frame_name)
+        manager = spellbook._aether._get_change_control_manager(spellbook._aetheric_frame_name)
         assert conduit_id in manager._revalidate_fn_by_conduit
     finally:
         compiler_system.cleanup()
@@ -301352,7 +301778,7 @@ END FILE: tests/unit/melder/aether/test_lookup_container_repoint.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_nexus.py
-CONTENT SHA256: c419ac595619c4785d5f188bceb258653ed7f05b29efc327e0378d2d14181784
+CONTENT SHA256: 1695c94e83e679f0b3bb33478749f284803f2c23d7d4acfbed7885a8311283d1
 SOURCE ENCODING: utf-8
 ================================================================================
 import gc
@@ -305291,9 +305717,8 @@ def test_static_room_wraps_viewer_and_filters_non_live_spells(
         )
     )
     monkeypatch.setattr(
-        StaticFrameViewer,
-        "_aether",
-        SimpleNamespace(
+        "melder.nexus.rift.frame_viewer.static_frame_viewer.Aether",
+        lambda: SimpleNamespace(
             get_conduit_by_id=lambda conduit_id, frame_name: owner_conduit,
         ),
     )
@@ -305407,9 +305832,8 @@ def test_static_room_viewer_filters_non_live_spell_targets(
         )
     )
     monkeypatch.setattr(
-        StaticFrameViewer,
-        "_aether",
-        SimpleNamespace(
+        "melder.nexus.rift.frame_viewer.static_frame_viewer.Aether",
+        lambda: SimpleNamespace(
             get_conduit_by_id=lambda conduit_id, frame_name: owner_conduit,
         ),
     )
@@ -305517,9 +305941,8 @@ def test_static_room_viewer_hides_many_and_spellspace_spells(
         has_live_creation=lambda *, spell_name=None, spell=None, spellframe=None, binding_name=None: True
     )
     monkeypatch.setattr(
-        StaticFrameViewer,
-        "_aether",
-        SimpleNamespace(
+        "melder.nexus.rift.frame_viewer.static_frame_viewer.Aether",
+        lambda: SimpleNamespace(
             get_conduit_by_id=lambda conduit_id, frame_name: owner_conduit,
         ),
     )
@@ -316854,7 +317277,7 @@ END FILE: tests/unit/melder/aether/test_static_command_system_direct.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_static_frame_viewer.py
-CONTENT SHA256: e8a15f11bce1a130253a9504e049e1eafa2446017aa30116ea2a19a6d791039f
+CONTENT SHA256: d56a0aaf6cdc90e661ecb2dd1c4b09626e03e53382c8601e0b34fc81fd03a787
 SOURCE ENCODING: utf-8
 ================================================================================
 from types import SimpleNamespace
@@ -316888,7 +317311,6 @@ def fresh_singletons() -> None:
     aether = Aether()
     Spellbook._aether = aether
     Conduit._aether = aether
-    StaticFrameViewer._aether = aether
     yield
     Nexus._reset_singleton_for_tests()
     Aether._reset_singleton_for_tests()
@@ -316896,7 +317318,6 @@ def fresh_singletons() -> None:
     aether = Aether()
     Spellbook._aether = aether
     Conduit._aether = aether
-    StaticFrameViewer._aether = aether
 
 
 def test_static_frame_viewer_from_frame_viewer_handles_plain_and_static_sources() -> None:
@@ -317079,22 +317500,18 @@ def test_static_frame_viewer_live_projection_filters_and_owner_resolution_work(m
         return fake_lesser
 
     monkeypatch.setattr(
-        StaticFrameViewer,
-        "_aether",
-        SimpleNamespace(get_conduit_by_id=live_lookup),
-        raising=False,
+        "melder.nexus.rift.frame_viewer.static_frame_viewer.Aether",
+        lambda: SimpleNamespace(get_conduit_by_id=live_lookup),
     )
     assert original_get_owner(viewer, "ops", "lesser-id") is fake_lesser
     assert original_get_owner(viewer, "default", "lesser-id") is fake_lesser
     assert seen_lookups == [("lesser-id", "ops"), ("lesser-id", "default")]
 
     monkeypatch.setattr(
-        StaticFrameViewer,
-        "_aether",
-        SimpleNamespace(
+        "melder.nexus.rift.frame_viewer.static_frame_viewer.Aether",
+        lambda: SimpleNamespace(
             get_conduit_by_id=lambda conduit_id, frame_name: (_ for _ in ()).throw(ValueError("missing")),
         ),
-        raising=False,
     )
     assert original_get_owner(viewer, "ops", "missing") is None
 ================================================================================
@@ -398344,7 +398761,7 @@ END FILE: tests/unit/melder/spellbook/test_spellbinder_managed_options.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spellbook.py
-CONTENT SHA256: f9486baa668d002599a36595c5574d4a60f0c0e113d13e69649a2a6b394e3d36
+CONTENT SHA256: 3b9289829e7df6943ed60d38f71551188ab1d68c3dd84485a199ff8144bc3676
 SOURCE ENCODING: utf-8
 ================================================================================
 import ast
@@ -399980,7 +400397,7 @@ def test_begin_transaction_enforces_dynamic_mode_and_admission_failures(monkeypa
         ),
     )
     monkeypatch.setattr(
-        spellbook_module.Spellbook,
+        sb,
         "_aether",
         types.SimpleNamespace(
             _get_change_control_manager=lambda frame: change_control,
@@ -400266,7 +400683,7 @@ def test_bind_configuration_to_aether_and_frame_posture_reraise_failures(monkeyp
             )
         ),
     )
-    monkeypatch.setattr(spellbook_module.Spellbook, "_aether", aether_stub)
+    monkeypatch.setattr(sb, "_aether", aether_stub)
 
     sb._aetheric_frame_configuration = AethericFrameConfiguration(
         origin_spellbook_id="spellbook-id",
@@ -400316,7 +400733,8 @@ def test_risk_manager_helpers_reach_the_frames_manager_and_let_its_errors_throug
         Validate the Spellbook's RiskManager bridge helpers: they reach the frame's RiskManager through
         `_get_required_devops_manager` and let whatever it raises through (0.2.8344, GitHub #209). Until then
         `_get_risk_manager` returned None on any lookup error and each helper logged a RiskManager failure and went
-        on, so this test pinned the swallowing.
+        on, so this test pinned the swallowing. Since 0.2.8352 (GitHub #496), the helper of the teardown takes the
+        RiskManager from the frame that the Book holds, because the Aether refuses every question by then.
     Contract:
         - Each helper calls its verb on the frame's RiskManager with the arguments it was given.
         - _set_spellbook_validation_required coerces truthy/falsy inputs to bool.
@@ -400370,13 +400788,13 @@ def test_risk_manager_helpers_reach_the_frames_manager_and_let_its_errors_throug
             """Fail the spell unregistration."""
             raise RuntimeError("spell unregister boom")
 
-    def _frame_with(risk_manager: object) -> types.SimpleNamespace:
-        """Return an Aether stand-in whose every frame's DevOps holds `risk_manager`."""
-        return types.SimpleNamespace(
-            _get_devops_manager=lambda frame: types.SimpleNamespace(risk_manager=risk_manager),
-        )
+    def _use(risk_manager: object) -> None:
+        """Put `risk_manager` into the DevOps that the Book reaches, by its Aether and by its frame."""
+        dev_ops = types.SimpleNamespace(risk_manager=risk_manager)
+        monkeypatch.setattr(sb, "_aether", types.SimpleNamespace(_get_devops_manager=lambda frame: dev_ops))
+        monkeypatch.setattr(sb, "_aetheric_frame", types.SimpleNamespace(_dev_ops_manager=dev_ops))
 
-    monkeypatch.setattr(spellbook_module.Spellbook, "_aether", _frame_with(_RiskManager()))
+    _use(_RiskManager())
 
     sb._set_spellbook_validation_required("yes")
     assert sb._spellbook_validation_required is True
@@ -400398,7 +400816,7 @@ def test_risk_manager_helpers_reach_the_frames_manager_and_let_its_errors_throug
         ("unregister_spell", "conduit-risk", spell),
     ]
 
-    monkeypatch.setattr(spellbook_module.Spellbook, "_aether", _frame_with(_FailingRiskManager()))
+    _use(_FailingRiskManager())
 
     with pytest.raises(RuntimeError, match="^register boom$"):
         sb._register_conduit_with_risk_manager(conduit)
@@ -400413,9 +400831,7 @@ def test_risk_manager_helpers_reach_the_frames_manager_and_let_its_errors_throug
         """Fail the frame lookup, as a missing frame does."""
         raise ValueError(f"Aetheric frame '{frame}' does not exist.")
 
-    monkeypatch.setattr(
-        spellbook_module.Spellbook, "_aether", types.SimpleNamespace(_get_devops_manager=_no_frame),
-    )
+    monkeypatch.setattr(sb, "_aether", types.SimpleNamespace(_get_devops_manager=_no_frame))
     with pytest.raises(ValueError, match="does not exist"):
         sb._register_spell_with_risk_manager("conduit-risk", spell)
 

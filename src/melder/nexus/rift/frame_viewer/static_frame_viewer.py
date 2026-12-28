@@ -58,7 +58,6 @@ class StaticFrameViewer(FrameViewer):
     """
 
     __slots__: tuple[()] = ()
-    _aether = Aether()
 
     @classmethod
     def from_frame_viewer(cls, frame_viewer: FrameViewer) -> "StaticFrameViewer":
@@ -325,6 +324,10 @@ class StaticFrameViewer(FrameViewer):
             - Resolves through `Aether.get_conduit_by_id`, which covers the
               frame's live roots and their attached lesser lineage, named or
               anonymous, at any depth.
+            - Asks for the live Aether on each call, and keeps none (0.2.8352,
+              GitHub #496). Until 0.2.8351, the class held the one that was live
+              when this module was imported. So after `Aether().cleanup()`, a
+              room of the next world asked a dead one.
             - Returns None instead of raising when the frame does not exist or
               no live conduit in it has this id.
 
@@ -338,6 +341,6 @@ class StaticFrameViewer(FrameViewer):
             Optional[Any]: Matching conduit, or None when missing.
         """
         try:
-            return self._aether.get_conduit_by_id(conduit_id, frame_name)
+            return Aether().get_conduit_by_id(conduit_id, frame_name)
         except ValueError:
             return None
