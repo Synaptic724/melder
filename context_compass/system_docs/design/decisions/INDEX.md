@@ -389,7 +389,8 @@ It stands above the planes of the worlds, and doesn't replace them.
 2026-12-19, #209. For Crystallizer, Aetheric Mediator, Aether.
 
 Finding a world that exists never waits for it. Creating one on another thread does, for 30 seconds at most, and is
-then refused. A recorded mode that doesn't fit the live world is reported, and the live one stays.
+then refused. A recorded mode that doesn't fit the live world is reported, and the live one stays. Since D65, a whole
+saved world isn't loaded into one that exists, so the last sentence holds for a saved conduit and for a checkpoint.
 
 ## What Melder tells
 
@@ -470,6 +471,15 @@ reaches. It works in dynamic worlds only.
 2026-09-23, epic `invalidate_creation_cache_on_melder_version_change`. For SpellCompiler.
 
 A new release makes its plans anew.
+
+### D65. A whole saved world is only loaded where no world of its name exists
+
+2026-12-28, #416. For Crystallizer, AethericFrame.
+
+When a world of that name exists already, the load says so and does nothing. That holds for every mode, and also
+before the world's first conjure. A single saved conduit is left alone: it loads into a world that exists. The error
+doesn't send anybody to another world, because links, borrowing, lookups by id and the rooms' access rules go by the
+world's name. Turned down: a warning only, and a refusal for automatic worlds only.
 
 ## Rooms
 

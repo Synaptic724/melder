@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 17, of 2026-12-28.
+**Signed off:** Not yet. This is a draft. It's draft 18, of 2026-12-28.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 17. Not signed off |
+| Status | Draft 18. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -334,6 +334,8 @@ it. A meld never joins that line. When it needs a spell that another thread is b
 
 **After a restart.** A new process reads the record, looks for what would stop it, and builds the world through the
 public calls. Spells keep their ids, and everything else gets a new one. The report names what couldn't be built.
+A whole saved world is loaded only where no world of its name exists. Otherwise the load says so and does nothing
+(D65).
 When a step fails, everything is taken down again. *Open:* on 2026-07-29 the owner also wanted a second outcome, a
 half-built world that agents repair. That work was closed unfinished on 2026-10-24. Does it still count?
 
@@ -571,3 +573,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 - 2026-12-27, draft 16, melder_architect: cleanup is written as a responsibility, with how it's used (D64).
 - 2026-12-28, draft 17, melder_architect: every part draft has a table of who owns what, how many threads may use
   it, and when it's released. New in "What doesn't match yet": 33.
+- 2026-12-28, draft 18, melder_architect: the owner decided that a whole saved world is only loaded where no world
+  of its name exists (D65, #416).
