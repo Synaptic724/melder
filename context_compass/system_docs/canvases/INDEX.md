@@ -13,7 +13,7 @@ canvas shows how each of its objects ends (D57). The six that are there get it w
 
 | Part | Canvas | Story | Read by the owner | Still to work out | Signed off |
 | --- | --- | --- | --- | --- | --- |
-| Binding Pipeline | [binding_pipeline.md](binding_pipeline.md) | #441 | 2026-12-25 | 6 questions | 2026-12-25, at commit 414c04b7b. Two corrections of that day wait for a new yes |
+| Binding Pipeline | [binding_pipeline.md](binding_pipeline.md) | #441 | 2026-12-25 | 6 questions | 2026-12-25, and with its two corrections 2026-12-28, at commit c4f2f3554 |
 | Spellbook | [spellbook.md](spellbook.md) | #440 | Not yet | | Not yet |
 | Meld | [meld.md](meld.md) | #439 | Not yet | | Not yet |
 | Creations | [creations.md](creations.md) | #438 | Not yet | | Not yet |

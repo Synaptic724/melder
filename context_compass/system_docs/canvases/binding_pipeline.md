@@ -3,12 +3,12 @@
 
 # Canvas: Binding Pipeline
 
-**Signed off:** By the owner on 2026-12-25, at commit 414c04b7b (#441). What stands under "Still to work out" isn't
-a part of it.
+**Signed off:** By the owner on 2026-12-25, at commit 414c04b7b, and again on 2026-12-28, at commit c4f2f3554, with
+the two corrections below (#441). What stands under "Still to work out" isn't a part of it.
 
 **Corrected after the sign-off** (melder_architect, 2026-12-25, from melder_design_eng's comparison on #441): odd
-thing 4, and what counts for an object of Python's library inside another one, under `SpellCodeDigest`. Both change
-what the owner agreed to, so they need the owner's yes again. The rest stands as signed.
+thing 4, and what counts for an object of Python's library inside another one, under `SpellCodeDigest`. Both changed
+what the owner had agreed to, and the owner said yes to them on 2026-12-28.
 
 The five modules and six classes of story #441, as they are today, at source 0.2.8346. A canvas says what an object
 does, why it was built like that, who relies on it, and what looks odd. It changes nothing, and it promises nothing.

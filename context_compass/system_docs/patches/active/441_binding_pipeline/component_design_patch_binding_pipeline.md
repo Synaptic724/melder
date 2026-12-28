@@ -3,10 +3,11 @@
 
 # Design patch: Binding Pipeline
 
-- **Signed off:** Not yet. This is a draft.
+- **Signed off:** By the owner on 2026-12-28, at commit c4f2f3554 (#441). It covers the entry and its checks. What
+  stands under "What looks odd" or "Still to work out", or as open, isn't a part of it.
 - **Worked in:** Nothing yet.
-- **Comes from:** Its canvas is `canvases/binding_pipeline.md`, which the owner signed off on 2026-12-25. The
-  numbers below that begin with "canvas" are from there. A line with "the owner, 2026-12-25" was agreed while
+- **Comes from:** Its canvas is `canvases/binding_pipeline.md`, which the owner signed off on 2026-12-25, and
+  again with its two corrections on 2026-12-28. The numbers below that begin with "canvas" are from there. A line with "the owner, 2026-12-25" was agreed while
   reading it.
 - **Builds on:** Nothing.
 - **What is built:** Most of it is there already. A line that the code doesn't keep today says so, with its ticket.
@@ -75,7 +76,7 @@
     it (D55). People go through a conduit. *Not kept today:* three public methods of the index change it alone
     (#465).
   - Only a parked version can be moved to another index (*recovered*). No meld builds a parked version, so a move
-    needs no pause (*proposed*, #410). On 2026-07-12, a pause was planned for moves and transfers, too, so that they
+    needs no pause (the owner, 2026-12-28, #410). On 2026-07-12, a pause was planned for moves and transfers, too, so that they
     work like a notch. It was never switched on.
 - **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses Spellbook, SpellCompiler,
   which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
@@ -101,7 +102,7 @@
   What a refused bind had made, it releases itself, before the error reaches the caller (the owner, 2026-12-28).
   *Not kept today* when one of the first checks refuses: the version list that was just made is never cleaned up,
   and only Python frees it. Nothing of it stays in the Book (#441, read and not run). What the id work remembers for
-  one bind ends with that bind (*proposed*, #409). A borrower of a spell only lets go of it: that is ConduitWard's.
+  one bind ends with that bind (the owner, 2026-12-28, #409). A borrower of a spell only lets go of it: that is ConduitWard's.
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #409, #411, #462, #463, #464, #465, #471 (case 16) and #472 (canvas 4).
   Without a ticket yet: canvas 9, the data inside an object (canvas 7), `remove_from_spell_index` (D56), and the
@@ -122,8 +123,8 @@
 
 This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
 and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
-the code doesn't keep. The words come from the part's canvas, which the owner signed off on 2026-12-25, with one
-correction made after that: what counts for an object of Python's library inside another one. What stands under
+the code doesn't keep. The words come from the part's canvas, which the owner signed off on 2026-12-25, and
+again on 2026-12-28 with its two corrections. What stands under
 "What looks odd", or as still to work out, isn't agreed as meant. It stays here to be gone over later (the owner,
 2026-12-28). A number in brackets, such as (7), is one of those points, as the canvas `canvases/binding_pipeline.md`
 numbers them.
@@ -482,7 +483,7 @@ For **"two threads that bind the same thing get one spell"** (the owner, 2026-12
 21. Eight threads bind the same class at the same moment. One gets the spell, seven are refused, and the Book has
     one spell. Not run.
 
-For **"everything releases its references"** (D64), *proposed*:
+For **"everything releases its references"** (D64):
 
 22. Bind an object, keep only a weak reference to it, and clean the spell up. The weak reference is dead: nothing in
     Melder holds the object any more. The same at the end of the Book, without the cleanup. Not run.
