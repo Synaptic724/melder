@@ -6,9 +6,9 @@
 - **Signed off:** By the owner on 2026-12-28, at commit c4f2f3554 (#441). It covers the entry and its checks. What
   stands under "What looks odd" or "Still to work out", or as open, isn't a part of it.
 - **Worked in:** Nothing yet.
-- **Comes from:** Its canvas is `canvases/binding_pipeline.md`, which the owner signed off on 2026-12-25, and
-  again with its two corrections on 2026-12-28. The numbers below that begin with "canvas" are from there. A line with "the owner, 2026-12-25" was agreed while
-  reading it.
+- **Comes from:** Its canvas is `canvases/binding_pipeline.md`, which the owner signed off on 2026-12-25, and again
+  with its two corrections on 2026-12-28. The numbers below that begin with "canvas" are from there. A line with
+  "the owner, 2026-12-25" was agreed while reading it.
 - **Builds on:** Nothing.
 - **What is built:** Most of it is there already. A line that the code doesn't keep today says so, with its ticket.
 
@@ -76,8 +76,8 @@
     it (D55). People go through a conduit. *Not kept today:* three public methods of the index change it alone
     (#465).
   - Only a parked version can be moved to another index (*recovered*). No meld builds a parked version, so a move
-    needs no pause (the owner, 2026-12-28, #410). On 2026-07-12, a pause was planned for moves and transfers, too, so that they
-    work like a notch. It was never switched on.
+    needs no pause (the owner, 2026-12-28, #410). On 2026-07-12, a pause was planned for moves and transfers, too,
+    so that they work like a notch. It was never switched on.
 - **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses Spellbook, SpellCompiler,
   which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
 - **Threads** (D62, D63): any thread may bind, scan or ask for an id, at any moment. The binds of one Book are made
@@ -102,7 +102,8 @@
   What a refused bind had made, it releases itself, before the error reaches the caller (the owner, 2026-12-28).
   *Not kept today* when one of the first checks refuses: the version list that was just made is never cleaned up,
   and only Python frees it. Nothing of it stays in the Book (#441, read and not run). What the id work remembers for
-  one bind ends with that bind (the owner, 2026-12-28, #409). A borrower of a spell only lets go of it: that is ConduitWard's.
+  one bind ends with that bind (the owner, 2026-12-28, #409). A borrower of a spell only lets go of it: that is
+  ConduitWard's.
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #409, #411, #462, #463, #464, #465, #471 (case 16) and #472 (canvas 4).
   Without a ticket yet: canvas 9, the data inside an object (canvas 7), `remove_from_spell_index` (D56), and the
