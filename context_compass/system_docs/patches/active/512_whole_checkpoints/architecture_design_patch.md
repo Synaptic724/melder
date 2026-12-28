@@ -12,7 +12,7 @@
 
 | Today, under "Where Melder stores things" | What it will say |
 | --- | --- |
-| A load follows one line of saves: the checkpoint that's asked for and those that it continues, and nothing that another run saved beside them | Each checkpoint holds the whole world, and a load needs no other file. A checkpoint of 0.2.8354 and older holds only what changed, and loads as before, with those before it in its line |
+| A load follows one line of saves: the checkpoint that's asked for and those that it continues, and nothing that another run saved beside them | Each checkpoint holds the whole world, and a load needs no other file. Checkpoints of older versions hold only what changed, and load as before, with those before them in their line. |
 | Not kept today: above the checkpoint limit, a save deletes the first checkpoint of its run, and the next start is refused | Goes. The limit, or a deleted file, takes only that one checkpoint |
 
 - **Cleanup** (D64): what two checkpoints share in memory has one owner, and ending one checkpoint leaves it whole for
@@ -23,7 +23,7 @@
 1. Save more often than the limit in one run, and start again. The world is built. Not run.
 2. Delete any one file but the newest, and start again. The world is built. Not run.
 3. Run for more than the automatic interval, save, and start again. The world is built. Not run.
-4. Load the files of 0.2.8354 that two runs saved into one folder. Each load builds its own run's world. Not run.
+4. Load the files of an older version that two runs saved into one folder. Each load builds its own run's world. Not run.
 
 ## Why
 
