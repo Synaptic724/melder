@@ -50,6 +50,9 @@ Every part that saves or loads asks that one place for its folder, for both. No 
 - A version that finds no folder of its own makes it, and deletes the folders of older versions (D66). It never
   deletes a newer one. Two processes may do this at once, and neither fails. What can't be deleted is left for
   the next time.
+- Several processes may write the same build plan file. Each writes it whole, from what it holds in memory, at the
+  end of a conjure or a meld, so the last one wins. What the file loses is built again (*recovered*; read, not
+  run). No lock is needed.
 - Anything there may be deleted at any time, also while a program runs. Melder makes it again.
 - There are at most 100 saved build plans in a copy's folder. The one saved longest ago goes first (#509).
 
