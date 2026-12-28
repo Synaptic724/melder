@@ -20,7 +20,7 @@ Regenerate with:
 
 MANIFEST_VERSION = "2.0.0"
 BUILT_FOR_VERSION = "0.2.8354"
-SOURCE_SHA256 = "477c4dc4d1cfb43fe9345b2565875fa56952f254c1fb5b75cfea253505710a5b"
+SOURCE_SHA256 = "c386095aa712b43871a38a7b80673e244b525694ee1364810a7c1d78e7b75d00"
 DOCUMENT_COUNT = 4
 
 READ_ORDER = (
@@ -52,8 +52,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_components.md',
         'payload_module': 'src_components_payload',
-        'line_count': 16522,
-        'content_sha256': '69157f978aeeb4689293d809d051f8f90390795466b3eb7c67c1b6500f472346',
+        'line_count': 16526,
+        'content_sha256': '926e7a2de64753c7b69e2c5cc033a1f5254262499768e677a266b802034d3b65',
     },
     '__graph_network__': {
         'name': '__graph_network__',

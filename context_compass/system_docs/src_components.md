@@ -475,7 +475,9 @@ Lifecycle/Cleanup:
   - Order: spells and indexes before its own fields; child cleanups and `del`s are interleaved; the logger last.
   - A second call returns; a first call that failed is not resumed. Afterward the Book's calls refuse.
   - Not kept today: it never ends its root, so a direct `cleanup()` leaves a live root whose next meld raises
-    AttributeError (run). It also ends a logger the caller passed in. A failure of the `Bind`, a window record or
+    AttributeError (run). It also ends a logger the caller passed in, and
+    its caching system ends the Book's logger, which it only borrows. `bind_inactive` takes a number or a text, which
+    `bind` refuses, and in an automatic world runs the hooks before it refuses (#472). A failure of the `Bind`, a window record or
     its identity stops the rest; one of a spell, index, scheduler or configuration is logged and swallowed.
 - `SpellbookConfiguration` is validated/frozen before conjure.
 - Cleanup is idempotent, unregisters local lineages from SpellSystemStates, cleans its spells - the parked
@@ -10688,7 +10690,9 @@ Cleanup:
     of its sub-transfers is never cleaned.
   - The undo steps end with `execute()`, after success and after failure. The plan a call returns is the helper's
     own summary dict.
-  - Not kept today: a failed transfer keeps its pending-change record in the change control manager.
+  - Not kept today: a failed transfer keeps its pending-change record in the change control manager; its undo
+    gives no borrower the spell back, and leaves the target's Book as the owner in the spell states, so its incident
+    goes there and closes at once (#475).
 Key Files (C1):
 - `src/melder/aether/conduit/conduit.py`
 - `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
