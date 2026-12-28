@@ -51,10 +51,11 @@ They stand on #398 in full, under "Next questions".
    after its bind, or a value in a class that is bound. Today, Melder then doesn't know it any more.
    `check_if_bound` says no, `ensure_bound` raises, and under another name the same object becomes a second spell.
    *Proposed:* whoever asks with an object is asked first whether this very object is bound, and only then by its
-   data. Its id stays the one from its bind.
+   data. Its id stays the one from its bind. Parked with question 3 by the owner on 2026-12-28 (#462).
 3. **What tells two objects apart that look alike, such as two queues?** (canvas 7, #462) *Proposed:* for an object
    that exists already, the name under which it's bound joins its id. A class and a function keep their code as
-   their id. It makes an exception from D6, by which the way something is bound isn't part of the id.
+   their id. It makes an exception from D6, by which the way something is bound isn't part of the id. Parked by the
+   owner on 2026-12-28: not decided (#462).
 4. **Does somebody have to hand over the index to stage or notch a version?** (#465) The index is there in any case.
    *Proposed:* no. The version that somebody names knows its index, and the spellframe and the binding name lead to
    it, too (D10). It stays as an argument that can be left out.

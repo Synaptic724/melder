@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T15:53:29Z |
-| line_count | 157 |
+| generated_at | 2026-12-28T13:18:27Z |
+| line_count | 158 |
 | line_ending | lf |
-| content_sha256 | `86b7e3b69a338b68ac86eb032f232439a73c7710a8b9ba7a741df8e3cc4f0d01` |
+| content_sha256 | `e29e81a4295f6d65208d473001c68d64994d5e2de5ced62b8dc7ac7e6ec1facc` |
 | sections | 13 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -28,15 +28,15 @@ which you did.
 | lines | lvl | name |
 | --- | --- | --- |
 | 9-12 | 2 | Main parts |
-| 13-157 | 2 | Open questions |
+| 13-158 | 2 | Open questions |
 | 20-35 | 3 | Open questions > Open questions: the whole |
 | 36-43 | 3 | Open questions > Open questions: SpellCompiler |
-| 44-69 | 3 | Open questions > Open questions: Binding Pipeline |
-| 70-83 | 3 | Open questions > Open questions: Spellbook |
-| 84-95 | 3 | Open questions > Open questions: Conduit |
-| 96-104 | 3 | Open questions > Open questions: ConduitWard |
-| 105-119 | 3 | Open questions > Open questions: Meld |
-| 120-140 | 3 | Open questions > Open questions: Creations |
-| 141-145 | 3 | Open questions > Open questions: Nexus |
-| 146-153 | 3 | Open questions > Open questions: Ownership Transfer |
-| 154-157 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |
+| 44-70 | 3 | Open questions > Open questions: Binding Pipeline |
+| 71-84 | 3 | Open questions > Open questions: Spellbook |
+| 85-96 | 3 | Open questions > Open questions: Conduit |
+| 97-105 | 3 | Open questions > Open questions: ConduitWard |
+| 106-120 | 3 | Open questions > Open questions: Meld |
+| 121-141 | 3 | Open questions > Open questions: Creations |
+| 142-146 | 3 | Open questions > Open questions: Nexus |
+| 147-154 | 3 | Open questions > Open questions: Ownership Transfer |
+| 155-158 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |

@@ -38,7 +38,8 @@
     - The same object registers once (D6). *Not kept today* when two objects get the same id: `ensure_bound` then
       gives back the first one's id, and binds nothing (#411, #462).
   - Two different objects that exist already can both be bound, each under a name of its own, also when they look
-    alike (the owner, 2026-12-25). *Not kept today:* #462.
+    alike (the owner, 2026-12-25). *Not kept today:* #462. How they're told apart isn't decided: parked by the owner
+    on 2026-12-28 (#462).
   - Working an id out reads each thing that hangs on the object once, and remembers it until that bind is done. So
     the time goes by the number of things, and not by the number of ways to reach them (the owner, 2026-12-25). *Not
     kept today:* #409. While the id is worked out, the Book's bind lock is held, so the other binds of that Book
