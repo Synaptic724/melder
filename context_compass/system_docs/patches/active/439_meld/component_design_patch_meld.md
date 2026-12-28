@@ -92,8 +92,118 @@
   Nothing else is fixed for this part.
 - **Details:** `constructor_parameters.md` has what counts as "that class".
 - **Why:** `decisions/INDEX.md`, D1, D17 to D19, D25, D33 to D35 and D53. The other decisions stand with their day
-  in the canvas.
+  under "How it works".
 - **Still open:** 5 questions, at the end of `src_architecture_design.md`, under "Open questions: Meld".
+
+## How it works
+
+This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
+and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
+the code doesn't keep. The words come from the part's canvas, which was written by reading the code at source
+0.2.8346, and which the owner hasn't signed off. A number in brackets, such as (7), is a point under "What looks
+odd" in the canvas, `canvases/meld.md`.
+
+The *plan* of a spell is the code that Melder makes to build its object, and its *creation context* holds that code.
+A meld is *warm* when the plan is ready. A spell is melded *itself* when somebody asks for it, and is *built for
+another one* when a constructor needs it. A Book *owes a check* after a change, until the next meld or a call has
+checked it.
+
+### `Meld`
+
+- **What it does:** Is what the two ways in have in common. It finds the spell that somebody asks for by name,
+  class, address, id or index, and decides whether it may run. When a check is owed, it runs it, and then it hands
+  over to the plan. It also says what is alive already, finds what a purge is about, and runs the hooks.
+- **Why it's like that:**
+  - *Nothing gets added to a warm meld* (D18). What has worked once is remembered, by id, by name or by class. It's
+    used again for as long as one counter on the spell stands still. Reading the marks of the spell one by one made
+    this step four times as slow with five threads.
+  - *A check only runs when something has marked the spell.* A flag on the Book says that one is owed (D34), and the
+    next meld runs it (D35). Since 2026-10-16, that goes for a `SpellContract`, too. Before, every meld looked at it
+    again, for about 1.5 milliseconds (the owner).
+  - *Before a plan is made, everything that it builds on gets its check first* (the owner, 2026-10-16). Before, a
+    class two steps away from a notch was refused, or still got the old version.
+  - *A class that was only built for another one gets its own check at its own first meld* (the owner, 2026-09-30).
+    Before, that meld failed.
+  - *A meld that meets a spell in the middle of another thread's bind is refused at once* (D19).
+  - *Every check that fails has an incident, and the error names it* (D25).
+  - *An id is one version, and only the active one gets built* (the owner, 2026-10-17). Whoever asks for a parked
+    one hears which index it belongs to, and how to go on (#346).
+  - *Asking only for an object that is there already is a call of its own,* `meld_existing_spell`, so that the fast
+    way has no extra question (the owner, 2026-04-12). It refuses a `many`, because nobody could say which one is
+    meant.
+  - *A purge takes only what its own scope may end:* a lineage through its root, and a spell space only its own (the
+    owner, 2026-09-20).
+- **Who relies on it:** Everybody who melds, through a conduit or a spell space. Each of those has its own. A room
+  uses it to run the checks that are owed.
+
+### `ConduitMeld` and `SpellSpaceMeld`
+
+- **What they do:** Each conduit has the first one, and each spell space the second. They differ in where an object
+  is kept: in the store of the conduit, or in that of the spell space. Everything else comes from `Meld`.
+- **Why they're like that:**
+  - *A conduit refuses a spell that is made for a spell space.* It could build it, but then the object would live
+    too long, and nobody would notice.
+  - *In a dynamic world, a meld takes a ticket for the index before it looks at the plan,* and keeps it until the
+    object is built. So nobody takes the plan away meanwhile (the owner, 2026-09-26). An automatic world needs none
+    of that.
+  - *Both write out the whole way instead of sharing it.* That is the price for a fast warm meld (D18).
+- **Who relies on them:** `Conduit` and `SpellSpace`, and through them everybody.
+
+### `SpellMap` and `SpellContract`
+
+- **What they do:** Somebody writes them as the default of a constructor's parameter, to say what has to come there.
+  A `SpellMap` names a spell of its own world. A `SpellContract` says that the spell comes from another conduit,
+  later. Both can bring arguments for whoever is built for them. They only say it, and do nothing themselves.
+- **Why they're like that:**
+  - *There are two of them, because they look in different places.* A `SpellMap` looks among what its world has. A
+    `SpellContract` says that a link has to bring it. In an automatic world, that is an error, because no link can
+    ever come. In a dynamic world, it waits.
+  - *A `SpellMap` that finds nothing waits, too* (D9; the owner, 2026-11-16, #329). The order of the binds mustn't
+    matter.
+  - *With only a class, they reach a class that is bound without a spellframe and without a name,* as an annotation
+    and `meld(TheClass)` do (the owner, 2026-11-07).
+  - *The arguments are handed over as they are,* and never copied into a plan or a cache (2026-09-26).
+- **Who relies on them:** People who write constructors. SpellCompiler reads them, and ConduitWard looks up which
+  contracts a class has.
+
+### `CreationContext` and `CreationContextBuilder`
+
+- **What they do:** The first one holds the functions that build one spell: with and without other arguments, and
+  with and without word on whether the object is new. The second one puts it together. For a class, it takes what
+  SpellCompiler has made. For an object that exists already, it writes three small functions that give out that
+  object.
+- **Why they're like that:**
+  - *The first function is only a stand-in.* At its first call, it makes the real one and puts it in its own place.
+    So nobody may keep the function, only the context.
+  - *One function gives back nothing but the object.* Most melds have no hooks, and don't ask whether it's new.
+  - *An object that exists already refuses other arguments.* It has been built.
+- **Who relies on them:** `ConduitMeld` and `SpellSpaceMeld` call the functions. The cache of plans makes contexts,
+  too.
+
+### `CreationContextFactory`
+
+- **What it does:** Sees to it that a spell has one creation context. The first meld builds it, and the others wait
+  for that. In a dynamic world, it also gets the gate of the spell's index.
+- **Why it's like that:**
+  - *One builds, and nobody else is held up.* The election is on the spell, so two different spells never wait for
+    each other.
+  - *When the building fails, the others are woken and hear why* (2026-09-26). Before, they would have waited for
+    good.
+- **Who relies on it:** The spell, which owns its context.
+
+### `CreationContextRebuild`
+
+- **What it does:** Is the window in which one spell gets a new plan. It closes the gate of the spell's index, waits
+  until the melds inside are through, lets the check do its work, puts the new context in place, and opens again.
+  When the check fails, whoever waits hears why.
+- **Why it's like that:**
+  - *All conduits share the plan of a spell.* So a check for one of them could take it away from under another one.
+    A test of that failed in 7 of 40 runs. The owner had turned this design down on 2026-09-05, and chose it on
+    2026-09-26. The reason for turning it down isn't on record.
+  - *Only this one spell is held up* (D17).
+  - *First the window, and then the lock of the spell.* The other way around, the check would wait for a meld that
+    waits for the check.
+- **Who relies on it:** `Meld`, for every check that a meld runs in a dynamic world.
 
 ## Its checks
 

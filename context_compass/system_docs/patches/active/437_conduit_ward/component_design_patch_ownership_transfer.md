@@ -74,6 +74,39 @@
 - **Still open:** One question, at the end of `src_architecture_design.md`, under "Open questions: Ownership
   Transfer".
 
+## How it works
+
+This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
+and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
+the code doesn't keep. The words come from the part's canvas, which was written by reading the code at source
+0.2.8346, and which the owner hasn't signed off. A number in brackets, such as (7), is a point under "What looks
+odd" in the canvas, `canvases/conduit_ward.md`.
+
+### `TransferOfOwnership`
+
+- **What it does:** Moves a spell to another conduit of the same world: its index with all versions, its stored
+  objects, and its place in every list. First it looks at what that touches, and then it moves. When a step fails,
+  it takes back what it can.
+- **Why it's like that:**
+  - *It exists since 2025-12-07.* What it was needed for then isn't on record.
+  - *First it looks, and then it moves.* So a transfer that can't work changes nothing.
+  - *The stored objects move along,* so that a `unique` stays one object. The owner's decision of 2026-10-14
+    (0.2.8239). Before, they were dropped, and the new owner built a second one.
+  - *It hands over stewardship, and not a working setup* (D16). What the spell depends on stays with the old owner,
+    unless the caller takes it along.
+  - *An object of a lineage stays,* because each lineage has one of its own.
+  - *The id of the spell is never free in between.* Otherwise, a third Spellbook could take it (0.2.8327, #361).
+  - *It never goes into another world.* The owner's decision of 2026-11-07 (0.2.8280).
+  - *What it couldn't take back stands in the error and in an incident* (0.2.8332, #209).
+  - *It only looks at root conduits* when it collects who is affected, because a child conduit owns no spells (the
+    owner, 2026-09-27).
+- **Who relies on it:** `ConduitWard` starts it. People who use Melder call `transfer_spell_ownership`, and read
+  about it in the guide "Named conduits, ownership transfer, and severing". DevOps gets the change, and the incident
+  when it fails.
+- **Known faults that start here:** #410, a meld beside a transfer can build a second `unique`, or freeze. #210, a
+  class that waits at the new owner for the spell isn't told that it has arrived. The owner set that aside on
+  2026-11-08.
+
 ## Its checks
 
 For **"everything releases its references"** (D64), *proposed*:

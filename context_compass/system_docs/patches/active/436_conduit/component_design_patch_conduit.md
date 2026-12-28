@@ -89,9 +89,98 @@
   as the whole system (D59, D61, D63).
   Exception to structured concurrency: the end of a root gives the melds inside it one second, and goes on (D21).
 - **Details:** None.
-- **Why:** `decisions/INDEX.md`, D4, D18, D21, D23 and D27. The other decisions stand with their tickets in the
-  canvas.
+- **Why:** `decisions/INDEX.md`, D4, D18, D21, D23 and D27. The other decisions stand with their tickets under "How
+  it works".
 - **Still open:** 4 questions, at the end of `src_architecture_design.md`, under "Open questions: Conduit".
+
+## How it works
+
+This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
+and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
+the code doesn't keep. The words come from the part's canvas, which was written by reading the code at source
+0.2.8346, and which the owner hasn't signed off. A number in brackets, such as (7), is a point under "What looks
+odd" in the canvas, `canvases/conduit.md`.
+
+A *root* is the conduit that a Spellbook conjures, and a *child* is one that is made under it. The code calls them
+normal and lesser. A *gate* lets melds in, counts them, and can be closed.
+
+### `Conduit`
+
+- **What it does:** Is the scope in which spells are melded. It has the way to resolve a spell, the store for its
+  objects, and the gate. A root owns its Spellbook and ends with it. A child shares the Spellbook of its root. And
+  it's the public door for nearly everything that somebody does with a conjured world: melding, binding later,
+  notching, linking, handing a spell over, opening scopes, and watching with hooks.
+- **Why it's like that:**
+  - *A child goes back to a pool when it ends, and is used again.* Building a new one for each request took too long
+    (2026-05-24, epic `reusable_lesser_runtime_pooling`). So `cleanup()` ends a root for good, and only empties a
+    child. `permanent_cleanup()` ends a child for good. How many stay in the pool follows the demand since
+    2026-10-12.
+  - *Children end before their parent.* That is the one job of the link between the two. Turned down: hanging all
+    children on the root (the owner, 2026-07-02, epic `flatten_lesser_conduit_ownership_to_root_star`).
+  - *`with` ends a scope,* as `using` does in .NET, and every end finishes before it raises (the owner, 2026-09-27,
+    0.2.8203). Before, `with` only held a lock.
+  - *A root closes its gates first, and then gives the melds inside one second* (D21).
+  - *In a dynamic world, a meld takes its ticket before it looks at the gate.* Before 2026-07-12, a pause could
+    begin without seeing it.
+  - *A notch pauses the conduits that it touches,* so that no check ends up on the wrong version (the owner,
+    2026-07-12). Since 0.2.8275 (2026-10-25), that includes the borrowers.
+  - *A child can have a name,* so that others find it. It's unique in its world, it's only given at creation, and
+    it's gone at the end of the scope (the owner, 2026-09-22, epic `named_lesser_conduit_discovery`).
+  - *An upgrade keeps the objects and the id, and starts with an empty Spellbook.* The new root has no parent, and
+    inherits no spells (the owner, 2026-09-22).
+  - *`cleanup_spell` isn't a transaction* (D2). It works where a spell can be bound, and nowhere else (the owner,
+    2026-11-30).
+  - *The quick ways of `meld` are written out in four places,* each with a note to keep them in step. That is the
+    price for a fast warm meld (D18).
+  - *Conduit offers no DevOps calls of its own.* Agents reach them through their room (D27).
+- **Who relies on it:**
+  - Everybody who uses Melder. It's what `conjure()` returns.
+  - Spellbook makes the root, and wires it. AethericFrame knows the roots and the names of the children. Meld,
+    Creations and ConduitWard belong to it.
+  - Nexus shows it, and its rooms call it. The Crystallizer records the roots and the named children, and builds
+    them again through the public calls.
+
+### `ConduitPool`
+
+- **What it does:** Keeps the ended child conduits of one root, and hands them out again. When none is there, the
+  root builds a new one.
+- **Why it's like that:** It belongs to the root, so that it ends with it. It keeps at least 20, at most 256, and
+  lets go again when it gets quiet (2026-10-12, epic `melder_services_and_pools`). Before, it always kept 20.
+- **Who relies on it:** Only `Conduit`.
+
+### `SpellSpace` and `SpellSpacePool`
+
+- **What they do:** A `SpellSpace` is a scope for one request. `with conduit.enter_spellspace() as space:` opens it,
+  and its objects end with the block. It has a store and a way to resolve spells of its own. Spell spaces can lie
+  inside each other, and end in the opposite order. The pool keeps ended ones, to use them again.
+- **Why they're like that:**
+  - *It has its own store* since 2026-05-30. Before, its objects lay in the store of the conduit, and had to be
+    sorted out at the end.
+  - *A space that was given back refuses everything* (the owner, 2026-09-27). The owner's condition was that it
+    costs nothing, and it was measured.
+  - *The way into it and out of it is written for speed,* because it's used once for every request. So some steps
+    stand in two places, with a note to keep them in step.
+- **Who relies on them:** Whoever binds something as `unique_per_spell_space`, and web requests or jobs above all.
+  The end of a conduit ends the spaces that are still open.
+
+### `SpellSpaceThreadState` and `_SpellSpaceLocal`
+
+- **What they do:** Remember, for each thread, which spell spaces of a conduit are open, in their order.
+- **Why they're like that:** Two threads can work in the same conduit, each in its own request. With one list for
+  each thread, no lock is needed. What was there before was a `ContextVar` for each conduit. Async will need
+  something else, and gets it with a conduit of its own (D46).
+- **Who relies on them:** `Conduit`, `SpellSpace`, and Spellbook at an upgrade.
+
+### The states of a conduit
+
+`ConduitState` is text since 2026-11-01, and was a number before. Old records with the numbers can still be read.
+
+| State | What it means | What comes next |
+| --- | --- | --- |
+| `normal` | A root: it has a Spellbook, and can link | It ends for good |
+| `lesser` | A child | It goes back to the pool, becomes a root, or ends for good |
+| `pooled_lesser` | A child in the pool, without a parent | It's handed out again, or ends for good |
+| `CLEANED` | It has ended for good | Nothing |
 
 ## Its checks
 

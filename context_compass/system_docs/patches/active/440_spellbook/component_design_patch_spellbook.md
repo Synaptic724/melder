@@ -93,8 +93,120 @@
   Nothing else is fixed for this part.
 - **Details:** None.
 - **Why:** `decisions/INDEX.md`, D1, D3 to D7, D13 to D15, D33, D36 and D56. The other decisions stand with their
-  day in the canvas.
+  day under "How it works".
 - **Still open:** 4 questions, at the end of `src_architecture_design.md`, under "Open questions: Spellbook".
+
+## How it works
+
+This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
+and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
+the code doesn't keep. The words come from the part's canvas, which was written by reading the code at source
+0.2.8346, and which the owner hasn't signed off. A number in brackets, such as (7), is a point under "What looks
+odd" in the canvas, `canvases/spellbook.md`.
+
+A *Book* is a Spellbook. To *conjure* is to check all of its spells and make its root conduit. A bind after that is
+a *late bind*. A *window* is what stands between the begin and the end of a change, and a Book can bind several
+spells in one.
+
+### `Spellbook`
+
+- **What it does:** Keeps what was bound: the active spells, the parked ones, and those that are borrowed. It finds
+  a spell by its id, its address or its index. It opens and closes the windows in which something is bound. It
+  carries out a notch, a move between indexes and a cleanup, when a conduit asks for them. And it conjures once.
+- **Why it's like that:**
+  - *One Book has one root, and conjures once* (*published*). No decision with a day was found. Another root takes
+    another Book.
+  - *Conjure refuses a broken graph,* and there is no conduit then (D5). The first conjure settles which kind of
+    world it is (D3).
+  - *An address has one active spell in its whole world,* and the world keeps that list (the owner, 2026-06-20). So
+    a name never means two things.
+  - *Parked versions stand in a map of their own,* so that no meld ever meets one (the owner, 2026-06-20).
+  - *An id is claimed at the bind,* in one step, so that of two Books that bind the same thing, one is refused (D7).
+    `ensure_bound` binds something only when it isn't registered yet (2026-12-06, #358).
+  - *A late bind is registered first, and checked in the same call.* When it fails, it stays, broken (D13). When
+    something raises in the middle of a window, its spells stay, too, but nobody checks them, and nobody who waits
+    for them is told. Whoever goes on runs `validate_resolution()` (the owner, 2026-12-20).
+  - *A notch that fails its check stands* (D14), and the borrowers come along in the same step (D33).
+  - *A spell is retired by one route* (D15).
+  - *When the Crystallizer records, the settings have to be final before the first bind* (2026-07-05, epic
+    `agent_object_persistence_loop`). Otherwise, the record would have spells that were bound under other settings.
+- **Who relies on it:** Everybody who binds. Conduit, Meld, ConduitWard and a transfer work on its maps, and
+  SpellCompiler reads them. Crystallizer, MutationResearch and Nexus hear from it what has changed.
+
+### `BindWindow`
+
+- **What it does:** Remembers for one window which spells it has bound, and which of them came after the conjure. At
+  its end, exactly those get their check.
+- **Why it's like that:** Each window has one of its own since 2026-12-15 (0.2.8335, #372). Before, the Book had one
+  list for all of them. When a second window began while the first one was ending, it emptied that list. Then the
+  first one's spells were never checked, and stayed marked for good.
+- **Who relies on it:** `Spellbook`.
+
+### `Spell`
+
+- **What it does:** Is one version of what was bound. It has the class, function or object itself, its address,
+  lifetime, permission and hooks, whose it is, what it needs, and its creation context. It also has a mark for a
+  check that is owed, and a counter that a warm meld looks at.
+- **Why it's like that:**
+  - *Everything that a meld needs stands in one place,* so that a warm one has little to look up (D18).
+  - *Its own lock is the one under which a `unique` is built.* So two different spells never wait for each other.
+  - *A direct `cleanup()` goes the same way as any other* (D15). Before 2026-11-30, it took the spell away without
+    telling those who had borrowed it.
+  - *A bind hook may still change the new spell,* before others can see it (2026-09-22). That is what the hook is
+    for.
+- **Who relies on it:** All parts. People get one from `find_spell_by_spell_id`, and in their hooks.
+
+### `SpellbookCreationSystem`
+
+- **What it does:** Carries out a conjure from start to end: the settings become final, all spells are checked, the
+  plans are made or loaded, the conduit is built, and the hooks run. It also has the runs that check one spell, one
+  conduit or the whole Book later.
+- **Why it's like that:**
+  - *It took over what stood in `Spellbook.conjure` before.* A day or a reason beyond that wasn't found.
+  - *Several threads share the work,* each with a handful of spells at once. One task for each spell took longer.
+  - *Plans from an earlier run are only used when all of them still fit together.* Otherwise, all are made anew.
+    Before 2026-09-26, a plan could name a spell that wasn't there any more.
+  - *A file that can't be written stops nothing.* The plans are made again next time (the owner, 2026-10-24).
+  - *The check of the whole Book and the check of one spell are two ways* (D36).
+- **Who relies on it:** `Spellbook`, Meld, and `validate_resolution()`.
+
+### `SpellBinder`
+
+- **What it does:** Collects the settings of one bind, step by step, and hands them to `Spellbook.bind` with
+  `finalize()`. After that, it can be used for the next one.
+- **Why it's like that:** It's the same bind, only easier to read. It doesn't keep the Book alive.
+- **Who relies on it:** People who like that style. Three lessons and two guides show it.
+
+### `SpellbookConfiguration`
+
+- **What it does:** Has the settings of a Book: which method names mean "clean yourself up", in which order they
+  run, and how many threads check the spells. It also has the hooks for melds, conduits and links, and those for
+  binds. At the conjure, it becomes final.
+- **Why it's like that:**
+  - *What counts for the whole world isn't in here,* but in the settings of the world (2026-05-16, epic
+    `explicit_aetheric_frame_configuration_and_spellbook_local_config`).
+  - *The defaults are the whole set, and final.* Somebody takes them, or sets values of their own (the owner,
+    2026-08-01). That's why two settings can only be set once: a bind counts on them.
+- **Who relies on it:** `Spellbook`, and the conduits for their hooks. The Crystallizer records it.
+
+### `Existence`, `ManagedSpellMode`, `SystemState`, `SpellframeKind` and `SpellType`
+
+- **What they do:** The words that a bind and a world use. The first three are chosen by people. The other two are
+  worked out at the bind, and people can read them.
+- **Why they're like that:**
+  - *Functions and objects that exist already are always `unique`.* There is nothing to build anew for each scope.
+  - *A spellframe is a word or a Protocol* (D8). Which of the two it was is written down, so that nobody has to
+    guess it from the name later.
+  - *Each value is its own name.* The old numbers can still be read, because older records have them.
+- **Who relies on them:** Everybody who binds, and most parts.
+
+### `ResolutionStyleMatrix`
+
+- **What it does:** Is a table that says which kind of spell can have which lifetime, and which points of an agreed
+  list for injection are supported.
+- **Why it's like that:** So that the docs and the tests don't have to guess it from the code. A test compares it
+  with the lists of kinds and lifetimes.
+- **Who relies on it:** Two test files.
 
 ## Its checks
 

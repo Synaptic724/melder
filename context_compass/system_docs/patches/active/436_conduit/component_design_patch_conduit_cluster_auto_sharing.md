@@ -52,9 +52,37 @@
   as the whole system (D59, D61, D63).
   Nothing else is fixed for this part.
 - **Details:** None.
-- **Why:** `decisions/INDEX.md`, D33. The other decisions stand with their tickets in the canvas.
+- **Why:** `decisions/INDEX.md`, D33. The other decisions stand with their tickets under "How it works".
 - **Still open:** One question, at the end of `src_architecture_design.md`, under "Open questions: ConduitCluster
   Auto-Sharing".
+
+## How it works
+
+This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
+and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
+the code doesn't keep. The words come from the part's canvas, which was written by reading the code at source
+0.2.8346, and which the owner hasn't signed off. A number in brackets, such as (7), is a point under "What looks
+odd" in the canvas, `canvases/conduit.md`.
+
+### `ConduitCluster`
+
+- **What it does:** Is a named group of roots in one world. Each member lends its `unique_per_conduit_cluster`
+  spells to all the others. The cluster also keeps the objects of these spells, one for the whole group. They can
+  only be melded while a leader is elected.
+- **Why it's like that:**
+  - *It exists since 2025-12-07.* What it was needed for then isn't on record.
+  - *It's made of links and pulls,* and marks what it has lent. So when somebody leaves, only that is taken back,
+    and not what the two had shared by themselves.
+  - *A conduit is in one cluster at most.* Otherwise, it wouldn't be clear which object is meant.
+  - *Without a leader, there's no object.* Agreed on 2026-06-16 (epic `unique_per_conduit_cluster_team_store`).
+  - *The objects belong to the cluster, and not to its leader* (0.2.8237, 2026-10-14). Before, a change of the
+    leader left the object behind.
+  - *A root that ends leaves its cluster first* (the owner, 2026-10-14, 0.2.8236). Before, it stayed in the list,
+    and later calls failed on it.
+  - *Joining and leaving are one change each,* since 2026-06-20. They hold every member while they run.
+- **Who relies on it:** People who use clusters, through the cloud of a world (`create_cluster`,
+  `add_conduit_to_cluster`, `get_cluster`). AethericFrame owns them. A root leaves its cluster when it ends. DevOps,
+  the Crystallizer and Nexus know the members.
 
 ## Its checks
 

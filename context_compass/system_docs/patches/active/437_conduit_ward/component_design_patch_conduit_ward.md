@@ -126,6 +126,87 @@
 | What the spell depends on | Comes along when the caller asks for it, from whoever owns it | Doesn't come along |
 | Taking it back | Each version alone, or together with the spell that needed it | Only the whole index |
 
+## How it works
+
+This is part of the design, and not a separate account of today (the owner, 2026-12-28): the part works like this,
+and the design keeps it. Where this and a line of the entry above differ, the entry counts, because it names what
+the code doesn't keep. The words come from the part's canvas, which was written by reading the code at source
+0.2.8346, and which the owner hasn't signed off. A number in brackets, such as (7), is a point under "What looks
+odd" in the canvas, `canvases/conduit_ward.md`.
+
+A *lender* owns a spell, and a *borrower* gets it over a link. With a *pull*, the borrower asks for one version of a
+spell. With an *index link*, it asks for all versions, and follows the lender from one to the next. A version is
+*parked* when it isn't the active one.
+
+### `ConduitWard`
+
+- **What it does:** Says which conduit borrows which spell from which other one. It makes the links and ends them,
+  and writes down what is lent. When the lender changes something, it tells the borrowers. It also knows the parent
+  and the children of its conduit, and ends the children with it. It builds no object.
+- **Why it's like that:**
+  - *The borrower asks, and names the lender.* So nothing arrives in a conduit that didn't ask for it (README).
+  - *A link is only there once every step has worked that can fail.* Before 2026-07-17, a failed link could be there
+    on one side only (BUG-004).
+  - *A link ends in two phases.* Both sides let go first, in a way that can be taken back, and only then is
+    something destroyed. Before, a failure left one side empty and the other one full (BUG-005, the owner's choice
+    of 2026-07-18).
+  - *There are two ways to borrow.* A pull takes one version. When the lender goes on to another one, the borrower's
+    copy is parked, and it's active again when the lender comes back (0.2.8250, 2026-10-16). An index link was added
+    on 2026-06-30, because a borrower should be able to follow the lender (epic `index_link_contract`, D33).
+  - *A version that is cleaned up leaves every contract first* (D15, 0.2.8261, 2026-10-19).
+  - *Whoever tells the borrowers something keeps other links out meanwhile.* Before 0.2.8231 (2026-10-11), a link
+    that came or went at that moment stopped it halfway. The change stood, and the rest of the borrowers never heard
+    of it (task `prove_and_fix_cross_object_lock_gaps`).
+  - *A contract change lets go of stored objects, and doesn't end them* (D48).
+  - *A child conduit leaves its parent's list at its own end.* Before 0.2.8319, a search by its id still found it
+    (#354).
+  - *When a child fails to end cleanly, the others still end,* and all the failures are raised together (the owner,
+    2026-09-27).
+  - *Permissions are only about linked conduits.* The owner's word of 2026-07-19. They mean nothing for a meld at
+    the owner of the spell.
+- **Who relies on it:**
+  - Conduit. Every public call about links, contracts, policies, children and transfers ends up here.
+  - ConduitCluster, by way of Conduit. A cluster is made of links and pulls.
+  - Spellbook. It sets the first policy, and it holds the borrowed spells that the ward puts there.
+  - Aether finds a child conduit by its id here. Nexus shows the links, the parent and the policy. The Crystallizer
+    records the contracts.
+  - People who use Melder, through what the README and the lessons say about links, permissions, policies and
+    transfers.
+- **Known faults that start here:** #403, the end of a conduit takes objects out of its store before they have been
+  closed. #404, a pull or the end of a link takes away the pool of a managed spell. #405, the end of a link also
+  drops objects that borrow over another link.
+
+### `Contract`
+
+- **What it does:** It's the link between two conduits. It keeps what each of the two lends to the other, version by
+  version and index by index.
+- **Why it's like that:** There is one for both sides, so they can't disagree about whether they're linked. Each
+  side has lists of its own, because each one lends and takes back by itself. The lists for whole indexes came with
+  the index link.
+- **Who relies on it:** `ConduitWard` and `TransferOfOwnership` write it. The Crystallizer records it.
+
+### `Detail` and `IndexDetail`
+
+- **What they do:** A `Detail` is one lent version: which one, with which permission, and who has asked for it. An
+  `IndexDetail` is the same for a whole index, and it also remembers which version is active.
+- **Why they're like that:**
+  - Several can need the same version. So it only goes when the last one has gone who asked for it. Without that,
+    taking back one spell would take away what another one still needs.
+  - An index is known by its own id, because that never changes, while its active version does. So a notch only
+    moves a pointer, and nothing has to be granted again.
+- **Who relies on them:** `ConduitWard` makes and reads them, and the Crystallizer records them.
+
+### The four word lists
+
+They're texts since 2026-11-01, and numbers before. Old records with the numbers can still be read.
+
+| Object | What it says | Who relies on it |
+| --- | --- | --- |
+| `Permissions` | `read`, `create` or `block`, on each spell at its bind, and on each lent version. `create` is the default | People who bind and pull. `ConduitWard` checks it at a pull, a cluster shares by it, Nexus shows it, and the Crystallizer records it |
+| `Policies` | `default`, `whitelist_all`, `block_all`, `inbound_only` or `outbound_only`, on each root. An automatic world only takes `default` | People who conjure, and `ConduitWard`. The table in the design entry says what each one promises |
+| `ContractTypes` | `initiated` or `received` | Only the record (15) |
+| `DetailReason` | `root`, `dependency`, `manual` or `other` | Only the record (15) |
+
 ## Its checks
 
 For **"a pull, a removal and a sever drop the objects that they concern, and don't dispose them"** (D48). A world
