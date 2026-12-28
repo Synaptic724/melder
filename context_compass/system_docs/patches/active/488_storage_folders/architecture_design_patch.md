@@ -5,7 +5,7 @@
 
 - **Signed off:** Not yet. This is a draft. The owner wants #488 built (2026-12-28), and it's built after the sign-off.
 - **Worked in:** Nothing yet.
-- **Comes from:** #488, with what the owner said on 2026-12-28, #509, #506, #510, D66, D67 and D68.
+- **Comes from:** #488, with what the owner said on 2026-12-28, #509, #506, #510, D66, D67 and D69.
 - **Builds on:** Nothing.
 
 Everything below is *proposed*, unless it says otherwise.
@@ -46,8 +46,8 @@ Every part that saves or loads asks that one place for its folder, for both. No 
 - One environment variable, `MELDER_HOME`, holds one absolute path and moves both.
 - **The cache** (D66): a folder for each version of Melder, and in it one for each installed copy, named by a short
   hash of the folder that the package is installed in.
-- **What people saved** (D68): in the data folder, a folder for each version of Melder, and in it one for each
-  profile. No installed copy lies in between, so a new environment or a moved project still finds it.
+- **What people saved:** in the data folder, with a folder for each profile. *Open:* one folder for all versions
+  of Melder (*proposed*), or one for each version, which would hide every save at each release.
 
 **What can be made again**
 - A version that finds no folder of its own makes it, and deletes the folders of older versions (D66). It never
@@ -59,12 +59,9 @@ Every part that saves or loads asks that one place for its folder, for both. No 
 - There are at most 100 saved build plans in a folder. The one saved longest ago goes first (#509).
 
 **What people saved**
-- A version that makes its folder moves what's in the newest older version's folder into its own, and looks into
-  no other (D68). Two processes may do this at once, and neither fails.
-- A save is moved only when the new version reads its format version, as a load checks today (D68). One with
-  another format version isn't converted and isn't moved: it's lost to the new version, and a warning names it.
-  Its file stays where it is.
-- The first release with this change takes what lies in the package folder today.
+- Melder moves and converts nothing that was saved (D69). A load refuses a format version that it can't read, as
+  it does today.
+- A new version of Melder deletes nothing that was saved.
 - Only a call made for it deletes a checkpoint or a formation, and the limit that checkpoints have already.
 - **A load follows one line of saves** (D67): the checkpoint that's asked for and those that it continues, and
   nothing that another run saved beside them (#510).
@@ -83,8 +80,8 @@ Every part that saves or loads asks that one place for its folder, for both. No 
 ## What changes for people
 
 - What Melder saves is no longer found inside `site-packages`.
-- Checkpoints and formations move out of the package folder, into the user's data folder.
-- A program that still runs an older version no longer finds what a newer one has moved.
+- Checkpoints and formations that were saved under the package stay there, and aren't found any more. The release
+  note says where they are.
 - All projects of a user share the profiles, `default` among them. Today, each environment has its own.
 - A program that still runs an older version loses its caches when a newer version first runs on the machine, and
   makes them again.
@@ -101,8 +98,8 @@ None has been run.
 
 1. With the package installed read-only: bind, conjure, save a checkpoint, start again, and load it.
 2. With `MELDER_HOME` set: nothing is written outside it.
-3. Save, and run a newer version. The older caches are gone, and what was saved lies in the newer version's
-   folder and loads.
+3. Save, run a newer version with the same record format, and load. The older caches are gone, and the save is
+   there.
 4. Two programs save into one profile at once. Each load builds its own program's world, and neither fails.
 5. Save, move the project to another environment, and load.
 6. Delete the cache folder while a program runs. It goes on.
@@ -116,7 +113,8 @@ None has been run.
   version deletes the caches of older ones (D66, 2026-12-28).
 - The owner decided that there's no ID that a program claims, and that programs which share a profile sort that out
   themselves (D67, 2026-12-28).
-- The owner decided that saves are kept by version, and that a new version moves them forward (D68, 2026-12-28).
+- The owner decided that nothing saved is migrated, and that a migrator is built if people ask for one (D69,
+  2026-12-28).
 - Turned down: an ID for each program with an error for one in use, because a second process of any program would
   fail, and every test would need an ID of its own.
 - Turned down: telling programs apart by where the package is installed, for what people saved, because a new
