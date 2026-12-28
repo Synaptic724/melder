@@ -79,7 +79,7 @@ They stand on #398 in full, under "Next questions".
 3. **Does the setting `disposal` go?** (canvas 3 and 15) It does nothing today. *Proposed:* yes, and so do the two
    arguments of `configure_aether_frame`. The names of the methods say everything, and no reason for the switch was
    found. It's a breaking change, so it goes with question 3 on #398, from when on people can count on what is
-   public. The same goes for canvas 6.
+   public.
 4. **Does `with book:` go?** (canvas 8) Today, it only holds a lock. *Proposed:* yes, because everybody expects
    something else from it. `with book.conjure() as root:` does that.
 

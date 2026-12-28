@@ -46,11 +46,11 @@
   - A Book ends with its root, and all its spells end with it: the active ones, and every parked version (the
     owner, 2026-12-25). Whether it can end before it is kept for later, below (canvas 1).
 - **What people see:** A call that isn't allowed here is refused with its reason, before anything has changed
-  (*recovered*). *Not kept today* by `configure_aether_frame` (canvas 3), and by `bind_inactive` on the Book in an
-  automatic world. It runs the caller's hooks and claims an id before it refuses, and then gives the id back (run,
-  #440). A lookup that finds nothing gives back nothing, and doesn't raise (*proposed*). *Not kept today* by three
-  of them (canvas 6). When a Book takes over the settings that its world shares, it says so, and leaves alone what
-  somebody else holds (*proposed*). *Not kept today* (canvas 2).
+  (*recovered*). *Not kept today* by `configure_aether_frame` (canvas 3), and by `bind_inactive` on the Book in
+  an automatic world. It runs the caller's hooks and claims an id before it refuses, and then gives the id back
+  (run, #440). A lookup that finds nothing gives back `None`, and doesn't raise (the owner, 2026-12-28). *Not
+  kept today* by three of them (canvas 6). When a Book takes over the settings that its world shares, it says
+  so, and leaves alone what somebody else holds (*proposed*). *Not kept today* (canvas 2).
 - **Always holds:**
   - The id, the address, the index and the mark for "active" never say different things about a spell (D1). *Not
     kept today* when somebody calls an index directly (canvas of the Binding Pipeline, 12).
@@ -164,6 +164,7 @@ spells in one.
   4. **A conjure that fails at its very end leaves a conduit behind.** The Book counts as conjured before Nexus and
      the DevOps part are told. When one of them raises, the caller gets the error and no conduit. A second
      `conjure()` says that it has been done already, and `book.conduit` has the conduit. *From reading, not run.*
+     *Decided 2026-12-28:* it raises, and the conduit stays.
   5. **`inspect_spell` looks in the wrong world,** when the Book isn't in the one called "default" and the caller
      doesn't name it. Then it says that its own spell isn't bound. That happens only when each world has ids of its
      own. With the default, one registry for the whole process, it finds the id (run by melder_design_eng on
@@ -172,6 +173,7 @@ spells in one.
   6. **When nothing is found, some calls raise, and others give back `None`.** `find_spell_index`, `find_spell_key`
      and `get_spell_permissions` raise. `find_spell_by_spell_id`, `get_spell_by_index_id`, `registered_spell_id` and
      `inspect_spell` don't. And some of them also look among what is borrowed. *From reading.*
+     *Decided 2026-12-28:* they all give back `None`.
   7. **`book.spells` is the live map.** Its text calls it immutable. Nobody can change it through that, but it
      changes by itself. So a loop over it ends with an error when somebody binds or cleans up meanwhile. *From
      reading.*
@@ -349,7 +351,7 @@ For **the settings**:
     was made without a configuration. *Today*, it raises, and the world is dynamic already. *Open,* until the owner
     has answered.
 
-For **"a lookup that finds nothing gives back nothing"** (*proposed*):
+For **"a lookup that finds nothing gives back nothing"** (the owner, 2026-12-28):
 
 15. Ask for something that isn't there, with each of the seven lookups. All of them give back `None`. *Today*, three
     of them raise. And go through `book.spells` while another thread binds. The loop ends without an error, and has
