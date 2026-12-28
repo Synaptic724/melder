@@ -197,7 +197,8 @@ Purpose:
 
 Responsibilities:
 - Define collection through `[tool.pytest.ini_options]` in `pyproject.toml`:
-  `testpaths = ["tests"]`, a `norecursedirs` list (`benchmarks`, `Plans`,
+  `testpaths = ["tests", "UX_and_AIX_experiences/pytest_examples"]` (the lessons, commit c0386b449, GitHub #505),
+  a `norecursedirs` list (`benchmarks`, `Plans`,
   `context_compass`, `UX_and_AIX_experiences`, `performance_hunt`, `profiles`,
   `build_scripts`, `.venv`, `.venv_new`, `__pycache__`, `__melder_cache__`) and the
   two declared markers `integration` and `component`.
@@ -239,7 +240,7 @@ Invariants/Guarantees:
 - local tests target local `src/`
 - collection never enters a `norecursedirs` tree; the list names no `codex*` entry
   (an earlier revision of this entry claimed worktrees were excluded - they are not)
-- CI never shards: one pytest process per OS/Python cell runs all three tiers, and
+- CI never shards: one pytest process per OS/Python cell runs all three tiers and the lessons, and
   `tests/experimentation/` is not among them
 
 Failure Modes:

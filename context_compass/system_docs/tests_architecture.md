@@ -185,7 +185,9 @@ Primary test entrypoint:
 CI entrypoint (verified 2026-09-26 against the files named):
 - `.github/scripts/run_runtime_tests.py`, called by `.github/workflows/test-runtime.yml`
   (itself called by `.github/workflows/ci.yml` for pull requests). It calls
-  `pytest.main` with `-q tests/unit tests/component tests/integration` and a JUnit
+  `pytest.main` with `-q tests/unit tests/component tests/integration` and the lessons
+  (`UX_and_AIX_experiences/pytest_examples`, commit c0386b449, GitHub #505; each lesson test saves its checkpoints in
+  a folder of its own, from the lessons' `conftest.py`) and a JUnit
   report, adds `--cov=melder --cov-branch` when a coverage report is requested, and
   raises before AND after the run unless the process is Python 3.14+ built
   free-threaded with the GIL off. `tests/experimentation/` is therefore collected by
@@ -203,7 +205,9 @@ CI entrypoint (verified 2026-09-26 against the files named):
   suites by hand with `PYTHON_GIL=1` on the same interpreter.
 
 Verified test-runner configuration:
-- `testpaths = ["tests"]`
+- `testpaths = ["tests", "UX_and_AIX_experiences/pytest_examples"]` (commit c0386b449, GitHub #505): a plain
+  `pytest` runs the lessons too. Their parent folder stays in `norecursedirs`, because only the harness holds tests,
+  and pytest collects a folder that `testpaths` names in any case.
 - `norecursedirs` excludes, VERIFIED against `pyproject.toml` on 2026-08-02 (the
   previous list named `codex`, `codex_agent_2` and `codex_agent_3`, none of
   which appear in the file - it was labelled "Verified" while being wrong):
@@ -334,7 +338,7 @@ The most important recent integration addition is the dedicated
   `import tests.mocks...` and the `tests/_*_support` modules resolve only when
   the project root is importable. `python -m pytest` gets that free from the
   cwd; a bare `pytest` does not.
-- GUARDRAIL - SCOPE: `testpaths` pins collection to `tests/`, and
+- GUARDRAIL - SCOPE: `testpaths` pins collection to `tests/` and the lessons' harness, and
   `norecursedirs` keeps benchmark, planning, experience and build trees out of
   collection even though they contain Python.
 - GUARDRAIL - SINGLETON RESET: runtime-heavy tests reset singleton state rather
