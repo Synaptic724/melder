@@ -3,12 +3,10 @@
 
 # Design patch: the whole, where Melder stores things
 
-- **Signed off:** Not yet. This is a draft. The owner wants #488 built (2026-12-28), and it's built after the sign-off.
+- **Signed off:** By the owner on 2026-12-28, the whole page, as at commit fe4da5e2b (#488).
 - **Worked in:** Nothing yet.
 - **Comes from:** #488, with what the owner said on 2026-12-28, #509, #506, #510, D66, D67 and D69.
 - **Builds on:** Nothing.
-
-Everything below is *proposed*, unless it says otherwise.
 
 ## Main parts
 
