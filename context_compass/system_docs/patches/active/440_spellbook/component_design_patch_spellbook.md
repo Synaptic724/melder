@@ -35,7 +35,8 @@
   - `cleanup_spell` retires one version, and leaves the others (the owner, 2026-12-25). It does that only in a
     dynamic world, and only where something can be bound (D15). The active version of several is refused, because an
     index always has one (D56). The error says to notch to another one first (*published*). A version that is alone
-    goes together with its index, and a parked one can always go.
+    goes together with its index, and a parked one can always go. It waits for a check that still holds the spell,
+    for up to 10 seconds, and then goes ahead and logs it (*recovered*, #391).
   - A Book ends with its root, and all its spells end with it: the active ones, and every parked version (the owner,
     2026-12-25). It can't end before it (*proposed*). *Not kept today* (canvas 1).
 - **What people see:** A call that isn't allowed here is refused with its reason, before anything has changed
@@ -81,7 +82,7 @@
   | Its settings | The Book, unless its world shares one set | One for all | Ended with the Book. Shared ones are only let go of |
   | Its cache of plans | The Book | One for all | Ended with the Book |
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #294, #391, whose cause lies in SpellCompiler, and #402. Without a ticket
+- **State:** Built. Known differences: #294 and #402. Without a ticket
   yet: canvas 1 to 4, 6, 7, 9 and 11. #388 may be the one for canvas 1. melder_design_eng found four more on
   2026-12-25 (#440): the broken part of a cache (#484), `bind_inactive` on the Book, the Book's own bind hooks after
   conjure, and conjure hooks that run while the Book is locked. Three tests pin the lookups that raise today (canvas
