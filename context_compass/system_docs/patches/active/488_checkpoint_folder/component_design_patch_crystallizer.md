@@ -48,7 +48,8 @@
   as the whole system (D59, D61, D63).
 - **Details:** None.
 - **Why:** #488. A program that runs from a read-only install can't write a checkpoint today.
-- **Still open:** Two questions, at the end of `src_architecture_design.md`, under "Open questions: Crystallizer".
+- **Still open:** Two questions, at the end of `src_architecture_design.md`, under "Open questions:
+  Crystallizer". The second one is where the setting lives, so the first promise above may change.
 
 ## How it works
 

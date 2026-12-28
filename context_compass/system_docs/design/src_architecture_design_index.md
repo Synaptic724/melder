@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-28T15:54:28Z |
-| line_count | 165 |
+| generated_at | 2026-12-28T16:07:27Z |
+| line_count | 167 |
 | line_ending | lf |
-| content_sha256 | `a44d70e63546986c3d3546c6dabf148cf939c1f1e6e34a2bb3407449cc44365c` |
+| content_sha256 | `c84df5a5af313356b163cff2332b62e6eca08a8fd0460c48e1e8b14e5593412a` |
 | sections | 14 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -28,7 +28,7 @@ which you did.
 | lines | lvl | name |
 | --- | --- | --- |
 | 9-12 | 2 | Main parts |
-| 13-165 | 2 | Open questions |
+| 13-167 | 2 | Open questions |
 | 20-35 | 3 | Open questions > Open questions: the whole |
 | 36-43 | 3 | Open questions > Open questions: SpellCompiler |
 | 44-70 | 3 | Open questions > Open questions: Binding Pipeline |
@@ -40,4 +40,4 @@ which you did.
 | 142-146 | 3 | Open questions > Open questions: Nexus |
 | 147-154 | 3 | Open questions > Open questions: Ownership Transfer |
 | 155-159 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |
-| 160-165 | 3 | Open questions > Open questions: Crystallizer |
+| 160-167 | 3 | Open questions > Open questions: Crystallizer |

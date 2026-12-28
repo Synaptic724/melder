@@ -161,5 +161,7 @@ They stand on #398 in full, under "Next questions".
 
 1. **What should an automatic checkpoint do when it can't be written?** (#488) Today the error comes out of the
    change that set it off. *Proposed:* the change goes through, and the failure is logged and reported, not raised.
-2. **Do the saved build plans come along?** (#488) Their folder can only be set inside the package, and a failed write
-   there is only logged. *Proposed:* leave them as they are.
+2. **Where does the setting for the cache folder live, and what does it cover?** (#488) *Proposed:* one setting
+   on the configuration of the `Aether`, for the checkpoints and the saved build plans. The owner thinks that it
+   belongs in one central place, and wants to go through the trade-offs first (2026-12-28). The facts for that are
+   on the ticket.
