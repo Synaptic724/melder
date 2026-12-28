@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-28T19:15:54Z |
-| line_count | 7417 |
+| generated_at | 2026-12-28T20:22:17Z |
+| line_count | 7418 |
 | line_ending | lf |
-| content_sha256 | `f6a583904ac16b1739d29d1bafec66724f23c4e748a4a8e571afa0e527a75fbc` |
+| content_sha256 | `530216ddb1e5c8a8c92d2c0dce5de91a98c48676f040d1d6811dce32505d8458` |
 | sections | 166 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -166,30 +166,30 @@ which you did.
 | 4269-4316 | 3 | Operational Invariants > Rift rooms: agents share them and teardown does not freeze them |
 | 4317-4331 | 3 | Operational Invariants > Where component mechanics live |
 | 4332-5372 | 2 | Failure Modes and Error Paths |
-| 5373-5571 | 2 | Promoted Patch Decisions (re-absorbed 2026-08-02) |
-| 5379-5428 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
-| 5429-5485 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
-| 5486-5545 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > V3 Horizon Architecture (promoted 2026-07-12 from six patch dirs; owner-run full-tree green) |
-| 5546-5571 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11; owner-directed finish of the public_cloud_seams, source_drift_preflight, and spell_index_graft lanes) |
-| 5572-6798 | 2 | C1 Code Map (Core Only) |
-| 6799-7202 | 2 | Diagrams |
-| 6800-6814 | 3 | Diagrams > Creation Cache Compatibility |
-| 6815-6833 | 3 | Diagrams > Named Scope Discovery and Replay |
-| 6834-6850 | 3 | Diagrams > Pooled Hook Lifecycle |
-| 6851-6866 | 3 | Diagrams > Bind Lifecycle |
-| 6867-6905 | 3 | Diagrams > Incident Lifecycle Diagram |
-| 6906-6920 | 3 | Diagrams > Scoped Purge |
-| 6921-6939 | 3 | Diagrams > Registration Capability Foundation |
-| 6940-6968 | 3 | Diagrams > Unresolved Input Resolution |
-| 6969-6986 | 3 | Diagrams > Override Key-Set Plans |
-| 6987-7003 | 3 | Diagrams > Conduit Lookup Coverage |
-| 7004-7040 | 3 | Diagrams > Frame Lookups |
-| 7041-7065 | 3 | Diagrams > Scope Exit and Pool Return |
-| 7066-7094 | 3 | Diagrams > Managed Lease and Release |
-| 7095-7111 | 3 | Diagrams > ASCII Context Diagram (C4) |
-| 7112-7128 | 3 | Diagrams > Mermaid Context Diagram (C4) |
-| 7129-7140 | 3 | Diagrams > ASCII Conjure Pipeline Diagram |
-| 7141-7158 | 3 | Diagrams > Mermaid Meld Flow |
-| 7159-7178 | 3 | Diagrams > Mermaid Conduit Upgrade |
-| 7179-7202 | 3 | Diagrams > Ordered Disposal Data Flow |
-| 7203-7417 | 2 | Information Sources |
+| 5373-5572 | 2 | Promoted Patch Decisions (re-absorbed 2026-08-02) |
+| 5379-5429 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
+| 5430-5486 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
+| 5487-5546 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > V3 Horizon Architecture (promoted 2026-07-12 from six patch dirs; owner-run full-tree green) |
+| 5547-5572 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11; owner-directed finish of the public_cloud_seams, source_drift_preflight, and spell_index_graft lanes) |
+| 5573-6799 | 2 | C1 Code Map (Core Only) |
+| 6800-7203 | 2 | Diagrams |
+| 6801-6815 | 3 | Diagrams > Creation Cache Compatibility |
+| 6816-6834 | 3 | Diagrams > Named Scope Discovery and Replay |
+| 6835-6851 | 3 | Diagrams > Pooled Hook Lifecycle |
+| 6852-6867 | 3 | Diagrams > Bind Lifecycle |
+| 6868-6906 | 3 | Diagrams > Incident Lifecycle Diagram |
+| 6907-6921 | 3 | Diagrams > Scoped Purge |
+| 6922-6940 | 3 | Diagrams > Registration Capability Foundation |
+| 6941-6969 | 3 | Diagrams > Unresolved Input Resolution |
+| 6970-6987 | 3 | Diagrams > Override Key-Set Plans |
+| 6988-7004 | 3 | Diagrams > Conduit Lookup Coverage |
+| 7005-7041 | 3 | Diagrams > Frame Lookups |
+| 7042-7066 | 3 | Diagrams > Scope Exit and Pool Return |
+| 7067-7095 | 3 | Diagrams > Managed Lease and Release |
+| 7096-7112 | 3 | Diagrams > ASCII Context Diagram (C4) |
+| 7113-7129 | 3 | Diagrams > Mermaid Context Diagram (C4) |
+| 7130-7141 | 3 | Diagrams > ASCII Conjure Pipeline Diagram |
+| 7142-7159 | 3 | Diagrams > Mermaid Meld Flow |
+| 7160-7179 | 3 | Diagrams > Mermaid Conduit Upgrade |
+| 7180-7203 | 3 | Diagrams > Ordered Disposal Data Flow |
+| 7204-7418 | 2 | Information Sources |

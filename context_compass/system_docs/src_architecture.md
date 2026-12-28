@@ -5423,7 +5423,8 @@ name, a ULID (0.2.8353, GitHub #508)) -> user DB via ExternalPersistenceManager 
 explicitly the user's opt-in and operational responsibility). Boot lane:
 CrystallizerBootstrap composes activation, manager attach, cache reload,
 remote pull with local re-store, chain-verification gating, and
-newest-checkpoint restore into one fluent, single-use chain.
+a restore of the profile's checkpoint that came into memory last
+(not always the newest one, GitHub #511) into one fluent, single-use chain.
 
 
 ### Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10)

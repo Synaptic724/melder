@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7417
-CONTENT_SHA256 = 'f6a583904ac16b1739d29d1bafec66724f23c4e748a4a8e571afa0e527a75fbc'
+LINE_COUNT = 7418
+CONTENT_SHA256 = '530216ddb1e5c8a8c92d2c0dce5de91a98c48676f040d1d6811dce32505d8458'
 
 TEXT = """# Src Architecture (C4)
 
@@ -5442,7 +5442,8 @@ name, a ULID (0.2.8353, GitHub #508)) -> user DB via ExternalPersistenceManager 
 explicitly the user's opt-in and operational responsibility). Boot lane:
 CrystallizerBootstrap composes activation, manager attach, cache reload,
 remote pull with local re-store, chain-verification gating, and
-newest-checkpoint restore into one fluent, single-use chain.
+a restore of the profile's checkpoint that came into memory last
+(not always the newest one, GitHub #511) into one fluent, single-use chain.
 
 
 ### Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10)

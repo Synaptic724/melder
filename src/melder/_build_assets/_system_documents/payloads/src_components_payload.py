@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16460
-CONTENT_SHA256 = 'c68953c689819b1020efa4013519375b74b29ae7724bf5cfc51309e1004e579d'
+LINE_COUNT = 16461
+CONTENT_SHA256 = '732b9b453529bb1ad2dc705204359676b0bed0039e22565ca6fee1d81afe4819'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -15630,7 +15630,8 @@ facades only.
 - src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py: single-use fluent builder composing ONLY
   facades: activate (defaults or supplied config) -> attach manager -> local cache reload (fresh-ever pods legally
   boot empty) -> remote pull + re-flush into the local cache -> chain-verify gate (broken REFUSES) ->
-  load_checkpoint on the newest profile ULID -> report. Its with_preflight_gate knob is an accepted no-op: blocker
+  load_checkpoint on the profile's checkpoint that came into memory last (older ones that the pull brought from a
+  database count as later, GitHub #511) -> report. Its with_preflight_gate knob is an accepted no-op: blocker
   refusal is STANDARD admission (the engine gate; see the decomposition section).
 
 

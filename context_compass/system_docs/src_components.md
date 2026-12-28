@@ -15611,7 +15611,8 @@ facades only.
 - src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py: single-use fluent builder composing ONLY
   facades: activate (defaults or supplied config) -> attach manager -> local cache reload (fresh-ever pods legally
   boot empty) -> remote pull + re-flush into the local cache -> chain-verify gate (broken REFUSES) ->
-  load_checkpoint on the newest profile ULID -> report. Its with_preflight_gate knob is an accepted no-op: blocker
+  load_checkpoint on the profile's checkpoint that came into memory last (older ones that the pull brought from a
+  database count as later, GitHub #511) -> report. Its with_preflight_gate knob is an accepted no-op: blocker
   refusal is STANDARD admission (the engine gate; see the decomposition section).
 
 
