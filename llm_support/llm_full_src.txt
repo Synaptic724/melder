@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: efdd082ad32018f66b770698513f810a08ec9850a7f3c26148f1d9ded98d564e
+SOURCE FINGERPRINT: 5b09f1ba46d9232412e4d2d419b1bd0db236023c623fae7a4e60777d86763a85
 FILE COUNT: 597
 
 ================================================================================
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 7ee8b112ff2a58df399cdb7b689c16e8bd2ed3a6b2578192245c1e62b19f0fbc
+CONTENT SHA256: 67fce178448f5d562a7c689e8627cb770d4bb729f3dc3ee6010b9cb9f789214d
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8348"
+__version__ = "0.2.8349"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -177546,7 +177546,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/graft_runner.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/load_admission.py
-CONTENT SHA256: 4387a61ca8702389b211dc27fe141ecef89dc48cba6f2c2c001f6a9020fe88ed
+CONTENT SHA256: 37e9af3e331474bd2fce3308c8a402b60108f23beab419faf8bf0d57a4d5c98c
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -178047,13 +178047,14 @@ class LoadAdmission(Cleanable):
         """
         if self._aether is None or plan.scope != "frame":
             return
-        for frame_name in dict(dict(plan.chain[0].get("payloads", {})).get("frame", {})):
-            if self._aether.find_frame(str(frame_name)) is not None:
+        # A saved frame's window holds one frame record, and its key is the frame's name.
+        for frame_name in plan.chain[0]["payloads"]["frame"]:
+            if self._aether.find_frame(frame_name) is not None:
                 raise RuntimeError(
                     "Load refused: the frame {0!r} already exists. A saved frame is only loaded where no "
                     "frame of its name exists, so nothing was built and the live frame is unchanged. If nothing "
                     "runs in that frame any more, clean it up first, and then load again. Otherwise load it before "
-                    "anything creates that frame, for example right after a restart.".format(str(frame_name))
+                    "anything creates that frame, for example right after a restart.".format(frame_name)
                 )
 
     def _preflight_host(self, plan: LoadPlan) -> List[Dict[str, object]]:
@@ -178090,11 +178091,11 @@ class LoadAdmission(Cleanable):
         payloads = dict(window.get("payloads", {}))
         frames = self._aether._aetheric_frames
 
-        for frame_name in dict(payloads.get("frame", {})):
-            if frames.get(str(frame_name)) is None:
+        for frame_name in payloads.get("frame", {}):
+            if frames.get(frame_name) is None:
                 findings.append({
                     "check": "frame_missing", "severity": "info",
-                    "kind": "frame", "key": str(frame_name),
+                    "kind": "frame", "key": frame_name,
                     "detail": "replay postures it into existence",
                 })
 

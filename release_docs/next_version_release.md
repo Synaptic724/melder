@@ -1,4 +1,4 @@
-# Melder 0.2.8348
+# Melder 0.2.8349
 
 **Unreleased**
 
@@ -407,4 +407,4 @@ The internal-bind guard manifest holds 645 entries (639 at 0.2.8330): the new va
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner` and the compiler's `ResolutionRunArtifacts` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8348.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8349.
