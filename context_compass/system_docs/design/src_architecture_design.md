@@ -156,3 +156,10 @@ They stand on #398 in full, under "Next questions".
 
 1. Canvas 13: does a cluster follow a notch? *Proposed:* yes, by sharing the whole index instead of one version.
    Then canvas 14 is settled, too.
+
+### Open questions: Crystallizer
+
+1. **What should an automatic checkpoint do when it can't be written?** (#488) Today the error comes out of the
+   change that set it off. *Proposed:* the change goes through, and the failure is logged and reported, not raised.
+2. **Do the saved build plans come along?** (#488) Their folder can only be set inside the package, and a failed write
+   there is only logged. *Proposed:* leave them as they are.

@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-28T13:18:27Z |
-| line_count | 158 |
+| generated_at | 2026-12-28T15:54:28Z |
+| line_count | 165 |
 | line_ending | lf |
-| content_sha256 | `e29e81a4295f6d65208d473001c68d64994d5e2de5ced62b8dc7ac7e6ec1facc` |
-| sections | 13 |
+| content_sha256 | `a44d70e63546986c3d3546c6dabf148cf939c1f1e6e34a2bb3407449cc44365c` |
+| sections | 14 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -28,7 +28,7 @@ which you did.
 | lines | lvl | name |
 | --- | --- | --- |
 | 9-12 | 2 | Main parts |
-| 13-158 | 2 | Open questions |
+| 13-165 | 2 | Open questions |
 | 20-35 | 3 | Open questions > Open questions: the whole |
 | 36-43 | 3 | Open questions > Open questions: SpellCompiler |
 | 44-70 | 3 | Open questions > Open questions: Binding Pipeline |
@@ -39,4 +39,5 @@ which you did.
 | 121-141 | 3 | Open questions > Open questions: Creations |
 | 142-146 | 3 | Open questions > Open questions: Nexus |
 | 147-154 | 3 | Open questions > Open questions: Ownership Transfer |
-| 155-158 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |
+| 155-159 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |
+| 160-165 | 3 | Open questions > Open questions: Crystallizer |
