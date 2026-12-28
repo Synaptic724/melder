@@ -120,29 +120,29 @@ def test_cache_files_follow_the_checkpoint_limit(cache_root):
     _teardown(assets, system)
 
 
-def test_cache_retention_orders_by_checkpoint_number_not_ulid_name(cache_root):
+def test_cache_retention_orders_by_ulid_name_not_checkpoint_number(cache_root):
     """
-    Regression (owner-run flake, 2026-07-12): two checkpoints sealed
-    within one millisecond share a ULID time component and order by
-    their RANDOM tails, so filename order can invert true creation
-    order and retention would evict the NEWER file. Retention must
-    order by the recorded `checkpoint_number` (monotonic per profile);
-    the filename only breaks ties. Reproduced deterministically here
-    with an inverted name/number pair.
+    Retention goes by the file name, a ULID that begins with the time
+    (owner decision 2026-12-28, 0.2.8353, GitHub #508). From 2026-07-12
+    on it went by the recorded `checkpoint_number`, because two
+    checkpoints from one millisecond don't sort by time. That number
+    starts at 1 again in every process, which is worse: a new process
+    lost its first checkpoints. Which one of two goes first when both
+    are from the same millisecond, as here, doesn't matter.
     """
     import json as _json
 
     profile_directory = cache_root / "default"
     profile_directory.mkdir(parents=True)
-    # OLDER by number, but LARGER by name (the same-ms tail inversion).
-    older_name = "01AAAAAAAAAAAAAAAAAAAAAAAB"
-    newer_name = "01AAAAAAAAAAAAAAAAAAAAAAAA"
-    (profile_directory / f"{older_name}.json").write_text(
-        _json.dumps({"checkpoint_id": older_name, "checkpoint_number": 1}),
+    # LARGER by name, but SMALLER by number: the number doesn't count.
+    larger_name = "01AAAAAAAAAAAAAAAAAAAAAAAB"
+    smaller_name = "01AAAAAAAAAAAAAAAAAAAAAAAA"
+    (profile_directory / f"{larger_name}.json").write_text(
+        _json.dumps({"checkpoint_id": larger_name, "checkpoint_number": 1}),
         encoding="utf-8",
     )
-    (profile_directory / f"{newer_name}.json").write_text(
-        _json.dumps({"checkpoint_id": newer_name, "checkpoint_number": 2}),
+    (profile_directory / f"{smaller_name}.json").write_text(
+        _json.dumps({"checkpoint_id": smaller_name, "checkpoint_number": 2}),
         encoding="utf-8",
     )
 
@@ -152,14 +152,15 @@ def test_cache_retention_orders_by_checkpoint_number_not_ulid_name(cache_root):
     finally:
         probe.cleanup()
 
-    assert removed == [older_name]
-    assert _cached_ids_for_profile("default") == [newer_name]
+    assert removed == [smaller_name]
+    assert _cached_ids_for_profile("default") == [larger_name]
 
 
-def test_cache_retention_reclaims_unreadable_files_first(cache_root):
+def test_cache_retention_takes_an_unreadable_file_when_its_turn_comes(cache_root):
     """
-    Contract: a cache file that cannot rehydrate (unreadable JSON) is
-    dead weight - retention reclaims it before any numbered checkpoint.
+    Contract: retention opens no file (0.2.8353, GitHub #508), so a file
+    that nobody can read is as old as its name says. Until 0.2.8352 it
+    went first, and every flush read all files to find out.
     """
     import json as _json
 
@@ -181,7 +182,7 @@ def test_cache_retention_reclaims_unreadable_files_first(cache_root):
     finally:
         probe.cleanup()
 
-    assert removed == ["01ZZZZZZZZZZZZZZZZZZZZZZZZ"]
+    assert removed == ["01AAAAAAAAAAAAAAAAAAAAAAAA"]
 
 
 def test_reload_profile_from_cache_imports_a_world_idempotently(cache_root):

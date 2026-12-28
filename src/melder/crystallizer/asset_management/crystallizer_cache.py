@@ -27,7 +27,8 @@ class CrystallizerCache(Cleanable):
         - Payloads are JSON round-trip safe by construction
           (`to_cached_item` emits plain values; `from_cached_item`
           normalizes list/tuple shapes back).
-        - Checkpoint retention is FIFO by recorded checkpoint number.
+        - Checkpoint retention is FIFO by file name, a ULID that begins
+          with the time (0.2.8353, GitHub #508).
           Formations are name-addressed and remain until explicitly deleted.
 
     Threading:
@@ -52,8 +53,8 @@ class CrystallizerCache(Cleanable):
     System Context:
         Crystallizer layer (position 2). The cache root always resolves under the melder package
         root (never the caller's working directory) and writes are ATOMIC (tmp + os.replace), so
-        a reader never sees a torn cached-item. Checkpoint retention is FIFO by recorded
-        checkpoint number while name-addressed formations survive until explicitly deleted - a
+        a reader never sees a torn cached-item. Checkpoint retention is FIFO by the time in the
+        file name while name-addressed formations survive until explicitly deleted - a
         profile's cache folder IS its portable form.
 
     AGENT_ACCESS: internal
@@ -186,16 +187,22 @@ class CrystallizerCache(Cleanable):
             Owner ruling: without a DB emitter, cached files follow the
             same checkpoint limit as the ledger - durability beyond the
             cap is the user's explicit opt-in through the external mesh.
-            Oldest files delete first, where "oldest" is the
-            recorded `checkpoint_number` carried in each cached payload
-            (monotonic per profile, minted by the record) - NOT the ULID
-            filename: two checkpoints sealed within one millisecond share
-            a ULID time component and order by their RANDOM tails, so
-            name order can invert true creation order (owner-run flake,
-            fixed 2026-07-12). Unreadable/legacy files sort oldest and
-            reclaim first (a cache file that cannot rehydrate is dead
-            weight); files without a usable number fall back to name
-            order among themselves.
+            The oldest files go first, and a file's name says how old it
+            is: it's a ULID, which begins with the time (owner ruling
+            2026-12-28, 0.2.8353, GitHub #508).
+
+        Contract:
+            - Looks at the names in the folder on every call, and keeps no
+              list of its own: other processes save into the same folder,
+              and people copy files into it and delete them.
+            - Opens no file. One that nobody can read is as old as its name
+              says, and can't stop this call.
+            - Of two checkpoints from one millisecond, either goes first.
+            - A file that another process has deleted meanwhile is no error.
+            - From 2026-07-12 to 0.2.8352, this went by the recorded
+              `checkpoint_number`. Every process counts that from 1 again, so
+              in a folder full of higher numbers a new process lost its first
+              checkpoints as soon as it had saved them.
 
         Args:
             profile_name:
@@ -206,8 +213,8 @@ class CrystallizerCache(Cleanable):
 
         Returns:
             List[str]:
-                Checkpoint ids whose cached files were removed (empty
-                when under the cap).
+                Checkpoint ids whose cached files are gone now (empty when
+                under the cap).
 
         Raises:
             RuntimeError:
@@ -226,40 +233,9 @@ class CrystallizerCache(Cleanable):
             if not profile_directory.is_dir():
                 return []
 
-            def _creation_order(path) -> "tuple[int, int, str]":
-                """
-                True creation-order key for one cached checkpoint file.
-
-                The recorded `checkpoint_number` (monotonic per profile)
-                is the authoritative age; ULID filenames tie within one
-                millisecond (random tails), so they only break ties.
-                Unreadable or non-object payloads sort OLDEST (group 0) so
-                dead cache weight reclaims first.
-                """
-                try:
-                    payload = json.loads(
-                        path.read_text(encoding="utf-8")
-                    )
-                    # A checkpoint payload is a JSON object; any other
-                    # root shape (list, null, scalar) parses cleanly but
-                    # cannot represent a checkpoint, so it is dead weight
-                    # and must not crash the sort on `.get()` (BUG-160).
-                    if isinstance(payload, dict):
-                        number = payload.get("checkpoint_number")
-                        if isinstance(number, int):
-                            return (1, number, path.name)
-                except (OSError, ValueError):
-                    pass
-                return (0, 0, path.name)
-
-            cached = sorted(
-                profile_directory.glob("*.json"),
-                key=_creation_order,
-            )
             removed: List[str] = []
-            while len(cached) > max_cached_items:
-                oldest = cached.pop(0)
-                oldest.unlink()
+            for oldest in sorted(profile_directory.glob("*.json"))[:-max_cached_items]:
+                oldest.unlink(missing_ok=True)
                 removed.append(oldest.stem)
             return removed
 

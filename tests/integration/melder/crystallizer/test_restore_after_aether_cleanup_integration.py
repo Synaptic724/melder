@@ -21,6 +21,14 @@ class Vault:
     """The recorded class. A load can import it, because it stands in a module and not in a script."""
 
 
+class Ledger:
+    """Another class, for something new to record."""
+
+
+class Archive:
+    """A third one."""
+
+
 @pytest.fixture(autouse=True)
 def an_aether_of_its_own() -> Iterator[None]:
     """End what an earlier test left, and what this test leaves, by the public call alone."""
@@ -37,14 +45,17 @@ def cache_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return root
 
 
-def _recording_crystallizer() -> Crystallizer:
+def _recording_crystallizer(limit: int = 100) -> Crystallizer:
     """
     Switch on the Crystallizer of the live Aether.
+
+    Args:
+        limit: How many checkpoints it keeps, in memory and on the disk.
 
     Returns:
         Crystallizer: It records from now on.
     """
-    configuration = CrystallizerConfiguration().with_defaults()
+    configuration = CrystallizerConfiguration().with_defaults().with_max_persistence_crystals(limit)
     configuration.activate()
     crystallizer = Aether().crystallizer
     crystallizer.activate(configuration)
@@ -70,3 +81,27 @@ def test_a_flushed_checkpoint_could_not_be_loaded_after_aether_cleanup(cache_roo
     assert report["status"] == "complete"
     root = Aether().get_conduit_by_name("root", "ops")
     assert isinstance(root.meld(Vault), Vault)
+
+
+def test_flush_reported_a_checkpoint_that_retention_had_deleted(cache_root: Path) -> None:
+    """
+    The next Aether saves its first checkpoint into a full folder, and it's really there (0.2.8353, GitHub #508).
+
+    Each Aether counts its checkpoints from 1, as each process does. Retention deleted the lowest numbers first. So the
+    new checkpoint went at once, and `flush_checkpoint` returned its id all the same.
+    """
+    crystallizer = _recording_crystallizer(limit=2)
+    book = Spellbook(aetheric_frame="ops")
+    book.configure_aether_frame(system_state="dynamic", disposal=None, disposal_method_names=None)
+    for recorded in (Vault, Ledger, Archive):
+        book.bind(spell=recorded, existence="unique")
+        crystallizer.flush_checkpoint(crystallizer.create_checkpoint())
+    assert len(crystallizer.list_cached_checkpoint_ids()) == 2, "the folder has to be full, or this shows nothing"
+
+    Aether().cleanup()
+    reborn = _recording_crystallizer(limit=2)
+    Spellbook(aetheric_frame="next").bind(spell=Vault, existence="unique")
+    newest = reborn.create_checkpoint()
+
+    assert newest in reborn.flush_checkpoint(newest)
+    assert newest in reborn.list_cached_checkpoint_ids()

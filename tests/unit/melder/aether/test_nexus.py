@@ -681,7 +681,7 @@ def test_nexus_cold_start_requires_aether_and_does_not_publish_singleton() -> No
     Aether._reset_singleton_for_tests()
     AetherUtilitySystem._reset_singleton_for_tests()
 
-    with pytest.raises(ValueError, match="Nexus must be initialized with an Aether instance."):
+    with pytest.raises(ValueError, match="There is no live Nexus"):
         Nexus()
 
     assert Nexus._instance is None
@@ -693,6 +693,24 @@ def test_nexus_cold_start_requires_aether_and_does_not_publish_singleton() -> No
     assert aether._nexus is nexus
     assert Nexus._instance is nexus
     assert Nexus._initialized is True
+
+
+def test_a_spellbook_after_nexus_cleanup_did_not_say_what_had_happened() -> None:
+    """
+    Whoever ends Nexus on its own breaks the program, and the next Spellbook says so (0.2.8353, GitHub #504).
+
+    The error named only an Aether that was missing, although there was one. Now it names the call that did it, and
+    the two that help.
+    """
+    Aether().nexus.cleanup()
+
+    with pytest.raises(ValueError) as raised:
+        Spellbook(aetheric_frame="ops")
+
+    message = str(raised.value)
+    assert "nexus.cleanup()" in message
+    assert "nexus.deactivate()" in message
+    assert "Aether().cleanup()" in message
 
 
 def test_nexus_uses_registered_channel_logger_provider() -> None:

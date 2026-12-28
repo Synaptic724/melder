@@ -1,4 +1,4 @@
-# Melder 0.2.8352
+# Melder 0.2.8353
 
 **Unreleased**
 
@@ -111,6 +111,13 @@ book = Spellbook(aetheric_frame="ops")   # belongs to the new Aether, which is e
 - Did your tests set the private `Spellbook._aether` after a reset, to get around this? You can take that line out,
   because it has no effect any more. Reading it from the class doesn't give you the Aether any more either: call
   `Aether()` instead.
+
+## The error after `nexus.cleanup()` says what to do
+
+The Aether makes Nexus, and ends it. When somebody calls `nexus.cleanup()` on its own, no Spellbook can be built any
+more, and the next one raises a `ValueError`. That error used to speak of a missing Aether. Now it names the calls that
+help: `Aether().cleanup()` to end everything and begin again, and `nexus.deactivate()` to only switch Nexus off (GitHub
+issue #504).
 
 ## A borrower melds the version its lender notched to
 
@@ -357,6 +364,18 @@ and skipped, and a failed lookup of the frame's RiskManager skipped the call sil
 caller. A healthy RiskManager does not raise there; the change matters when it has a defect, which now shows where
 it happens. A late bind that fails this way leaves its spell bound, as after any failure past its registration.
 
+## A checkpoint that was just saved stays
+
+The folder for checkpoints keeps as many as `max_persistence_crystals` says, 100 by default. When it was full, the next
+save deleted the checkpoint with the lowest number. But every process counts its checkpoints from 1. So a new process
+could lose its first checkpoints as soon as it had saved them, and `flush_checkpoint` returned their ids all the same
+(GitHub issue #508).
+
+Now the checkpoint that was saved first goes, whichever process saved it. Its file name says when that was, so Melder no
+longer opens every file at every save. With 100 checkpoints, finding the oldest one took 14 ms, and takes 0.6 ms now.
+And two processes that save at the same time no longer fail with a `FileNotFoundError`, when both want to delete the
+same file.
+
 ## A saved frame is only loaded where no frame of its name exists
 
 **Breaking change:** `Crystallizer.restore_formation` refuses a formation of a whole frame when a frame of that name
@@ -451,4 +470,4 @@ The internal-bind guard manifest holds 646 entries (639 at 0.2.8330): the new va
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts` and the frame's `RunningChecks` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8352.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8353.

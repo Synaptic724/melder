@@ -7,6 +7,8 @@ All tests redirect the cache root to a pytest tmp_path - the real root
 under src/melder/__melder_cache__ is never touched.
 """
 import json
+from pathlib import Path
+
 import pytest
 
 from melder.crystallizer.crystals.aether_crystal import AetherCrystal
@@ -162,26 +164,79 @@ def test_flush_all_ships_the_whole_ledger(cache_root):
     assets.cleanup()
 
 
-def test_bug160_non_object_json_is_reclaimed_not_crash(cache_root):
+def _save(profile_directory: Path, checkpoint_id: str, number: int) -> None:
     """
-    BUG-160 regression: a structurally invalid but parseable JSON file (a
-    list, null, or scalar - not an object) must sort as dead weight and be
-    reclaimed, never crash retention with AttributeError on `.get()`. One such
-    file used to permanently block FIFO cleanup for its profile.
+    Write one checkpoint file under the name that a flush gives it.
+
+    Args:
+        profile_directory: The folder of the profile.
+        checkpoint_id: A ULID. Its first ten characters are the time.
+        number: The number that the process which saved it had counted to.
+    """
+    (profile_directory / "{0}.json".format(checkpoint_id)).write_text(
+        json.dumps({"checkpoint_id": checkpoint_id, "checkpoint_number": number}), encoding="utf-8",
+    )
+
+
+def test_bug160_non_object_json_does_not_crash_retention(cache_root: Path) -> None:
+    """
+    BUG-160 regression: a parseable JSON file that isn't an object (a list, null or a scalar) used to crash retention
+    with AttributeError on `.get()`, and blocked the cleanup of its profile for good. Retention opens no file since
+    0.2.8353 (GitHub #508), so such a file goes when its turn comes, as every other one.
     """
     profile_directory = cache_root / "prof"
     profile_directory.mkdir(parents=True)
-    (profile_directory / "01VALID.json").write_text(
-        json.dumps({"checkpoint_number": 1, "checkpoint_id": "01VALID"}),
-        encoding="utf-8",
-    )
-    (profile_directory / "BAD.json").write_text("[]", encoding="utf-8")
+    (profile_directory / "01M59YRC0A0000000000000000.json").write_text("[]", encoding="utf-8")
+    _save(profile_directory, "01M59YRC0B0000000000000000", 1)
 
     cache = CrystallizerCache()
     removed = cache.enforce_cache_retention("prof", 1)
-
-    # The non-object dead weight reclaims first; the valid checkpoint survives.
-    assert "BAD" in removed
-    remaining = sorted(p.name for p in profile_directory.glob("*.json"))
-    assert remaining == ["01VALID.json"]
     cache.cleanup()
+
+    assert removed == ["01M59YRC0A0000000000000000"]
+    assert [path.stem for path in profile_directory.glob("*.json")] == ["01M59YRC0B0000000000000000"]
+
+
+def test_a_new_process_lost_its_first_checkpoint_in_a_full_folder(cache_root: Path) -> None:
+    """
+    The checkpoint that was saved first goes, whichever process has saved it (0.2.8353, GitHub #508).
+
+    Every process counts its checkpoints from 1. Retention went by that number. So in a folder full of higher ones, a
+    new process lost its first checkpoint as soon as it had saved it.
+    """
+    profile_directory = cache_root / "prof"
+    profile_directory.mkdir(parents=True)
+    _save(profile_directory, "01M59YRC0A0000000000000000", 4)
+    _save(profile_directory, "01M59YRC0B0000000000000000", 5)
+    _save(profile_directory, "01M59YRC0C0000000000000000", 1)
+
+    cache = CrystallizerCache()
+    removed = cache.enforce_cache_retention("prof", 2)
+    cache.cleanup()
+
+    assert removed == ["01M59YRC0A0000000000000000"]
+
+
+def test_two_processes_that_delete_the_same_checkpoint_raised_file_not_found(
+        cache_root: Path,
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two processes save into a full folder at the same time, and both want to delete its oldest file."""
+    profile_directory = cache_root / "prof"
+    profile_directory.mkdir(parents=True)
+    _save(profile_directory, "01M59YRC0A0000000000000000", 1)
+    _save(profile_directory, "01M59YRC0B0000000000000000", 2)
+    real_unlink = Path.unlink
+
+    def unlink_after_the_other_process(path: Path, missing_ok: bool = False) -> None:
+        """Let the other process be faster, and then do what was asked."""
+        real_unlink(path)
+        real_unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", unlink_after_the_other_process)
+    cache = CrystallizerCache()
+    removed = cache.enforce_cache_retention("prof", 1)
+    cache.cleanup()
+
+    assert removed == ["01M59YRC0A0000000000000000"]
+    assert [path.stem for path in profile_directory.glob("*.json")] == ["01M59YRC0B0000000000000000"]

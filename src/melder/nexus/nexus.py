@@ -245,7 +245,9 @@ class Nexus(Cleanable):
         Raises:
             ValueError:
                 If first-time initialization is attempted without an `Aether`
-                substrate reference.
+                substrate reference. A new Spellbook gets here when somebody
+                has ended Nexus on its own: the error says so, and names what
+                to call instead (0.2.8353, GitHub #504).
         """
         if Nexus._initialized:
             if logger is not None:
@@ -265,7 +267,12 @@ class Nexus(Cleanable):
                 if Nexus._instance is self:
                     Nexus._instance = None
                 Nexus._initialized = False
-                raise ValueError("Nexus must be initialized with an Aether instance.")
+                raise ValueError(
+                    "There is no live Nexus. The Aether makes it, and ends it. If somebody has called nexus.cleanup() "
+                    "on its own, no Spellbook can be built any more: call Aether().cleanup() as well, and begin again. "
+                    "To only switch Nexus off, call nexus.deactivate() instead. If there is no Aether yet, call "
+                    "Aether() first."
+                )
             try:
                 super().__init__()
                 self._id: str = IDBuilder.create_id()
