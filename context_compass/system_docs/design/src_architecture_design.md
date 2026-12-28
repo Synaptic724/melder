@@ -164,7 +164,8 @@ All of #488.
 1. **Are checkpoints and formations kept out of the folders that a new version deletes?** *Proposed:* yes, in the
    user's data folder. Otherwise an upgrade deletes what people saved.
 2. **Does each installed copy keep its own checkpoints, as today, or do all programs of a user share them?**
-   *Proposed:* each copy keeps its own.
+   *Proposed:* each copy keeps its own. One folder for all would let more programs run into #510, where a load
+   mixes what two programs saved.
 3. **What is the limit of the saved build plans?** (#509) *Proposed:* 100 files, and the one saved longest ago goes
    first.
 4. **Does Melder get a call that deletes the saved build plans?** *Proposed:* not yet. The folder is known, and may

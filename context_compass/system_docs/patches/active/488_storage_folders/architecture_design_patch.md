@@ -56,6 +56,11 @@ Every part that saves or loads asks that one place for its folder, for both. No 
 **What people saved**
 - A new version of Melder never deletes or moves it.
 - Only a call made for it deletes a checkpoint or a formation, and the limit that checkpoints have already.
+- Programs that use one installed copy share this folder, as they do today. A program that wants its own sets
+  `MELDER_HOME`.
+- **Not solved here:** a load can mix what two programs, or two runs of one, saved into the same folder (#510).
+  No layout of folders repairs that, because two runs of one program share the folder on purpose. The repair is
+  in how a load picks its checkpoints.
 
 **When a folder can't be written**
 - The caches are skipped, and Melder runs on (*recovered*).

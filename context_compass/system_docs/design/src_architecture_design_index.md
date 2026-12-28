@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-28T19:13:51Z |
-| line_count | 173 |
+| generated_at | 2026-12-28T19:16:43Z |
+| line_count | 174 |
 | line_ending | lf |
-| content_sha256 | `c4259aadcc85616a161009124f33ea2cfdb70a9e48ee47ee1db4229588e764a6` |
+| content_sha256 | `f191f62879c2930ef60583fcaac5f385ccb66d920539d399b96c4c7ef88e99d0` |
 | sections | 14 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -28,7 +28,7 @@ which you did.
 | lines | lvl | name |
 | --- | --- | --- |
 | 9-12 | 2 | Main parts |
-| 13-173 | 2 | Open questions |
+| 13-174 | 2 | Open questions |
 | 20-35 | 3 | Open questions > Open questions: the whole |
 | 36-43 | 3 | Open questions > Open questions: SpellCompiler |
 | 44-70 | 3 | Open questions > Open questions: Binding Pipeline |
@@ -40,4 +40,4 @@ which you did.
 | 142-146 | 3 | Open questions > Open questions: Nexus |
 | 147-154 | 3 | Open questions > Open questions: Ownership Transfer |
 | 155-159 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |
-| 160-173 | 3 | Open questions > Open questions: where Melder stores things |
+| 160-174 | 3 | Open questions > Open questions: where Melder stores things |
