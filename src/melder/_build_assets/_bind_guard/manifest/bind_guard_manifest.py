@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8350"
-SOURCE_SHA256 = "1a2c2c08c72308a51ed451d838e6728e62e2583261350cf26b57b528c6a38036"
-ENTRY_COUNT = 645
+BUILT_FOR_VERSION = "0.2.8351"
+SOURCE_SHA256 = "203b8e31142104b19901732fa655027440ea27846c1ca4bcffd026763fc8005f"
+ENTRY_COUNT = 646
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -660,6 +660,7 @@ ENTRIES = (
     ('melder.utilities.synchronization.load_gate', 'LoadGate'),
     ('melder.utilities.synchronization.phase_latch', 'PhaseLatch'),
     ('melder.utilities.synchronization.phase_scheduler', 'PhaseScheduler'),
+    ('melder.utilities.synchronization.running_checks', 'RunningChecks'),
     ('melder.utilities.synchronization.safeguard', 'SafeGuard'),
     ('melder.utilities.synchronization.sync_weak_ref', 'SyncWeakRef'),
     ('melder.utilities.synchronization.ticket_flag', 'TicketFlag'),

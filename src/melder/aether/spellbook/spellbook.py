@@ -59,6 +59,7 @@ from melder.utilities.helpers.general_helpers import EnumHelpers, SpellInputUtil
 from melder.utilities.helpers.id_builder import IDBuilder
 from melder.utilities.helpers.init_helpers import InitHelpers
 from melder.utilities.synchronization.phase_scheduler import PhaseScheduler
+from melder.utilities.synchronization.running_checks import RunningChecks
 
 if TYPE_CHECKING:
     from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator import (
@@ -778,7 +779,7 @@ class Spellbook(Cleanable):
             index_ids.update(spell.spell_index.id for spell in self._inactive_spells.values())
         return tuple(index_ids)
 
-    def _cleanup_and_remove_spell(self, spell: Union[Spell, str]) -> None:
+    def _cleanup_and_remove_spell(self, spell: Union[Spell, str], *, wait_until: Optional[float] = None) -> None:
         """
         Internal
 
@@ -813,7 +814,8 @@ class Spellbook(Cleanable):
               `_destroy_spell_index` (the Book maps, the frame's address claim,
               the index's frame registration - the frame's link to this Book's
               spell ids stays -, the lineage state, the index's creation gate,
-              the index crystal, the index), and the spell's local teardown runs
+              the index crystal, the wait for the checks that may still hold
+              the spell, the index), and the spell's local teardown runs
               last. Until 0.2.8318 this method removed the index from the frame
               with the root-wide verb, which dropped the frame's link to the
               Book's spell ids with the Book's last index, and left the index's
@@ -822,6 +824,9 @@ class Spellbook(Cleanable):
         Args:
             spell:
                 Live local spell instance or current versioned `spell_id`.
+            wait_until:
+                The moment until which the call may wait for running checks
+                (`RunningChecks.deadline()`), or None to take one of its own.
 
         Returns:
             None.
@@ -933,6 +938,7 @@ class Spellbook(Cleanable):
             spell_id=target_spell_id,
             binding_key=target_lookup_key,
             owner_conduit_id=owner_conduit_id,
+            wait_until=wait_until if wait_until is not None else RunningChecks.deadline(),
         )
 
         target_spell._spellbook_cleanup = True
@@ -3061,7 +3067,10 @@ class Spellbook(Cleanable):
             which root registration and removal write under the frame lock, and a
             one-call copy of each other Spellbook's spell map (0.2.8230); a conduit
             or spell added or removed during the walk may be missed or still seen.
-            (lock_residuals, 0.2.8232)
+            (lock_residuals, 0.2.8232) The walk is registered as a running check of
+            that frame, so no spell in it is taken apart before it ends. Until
+            0.2.8350 a cleanup on another thread made it answer None for a spell
+            that was there (GitHub #391).
         """
         try:
             # A spell_id is the object's code (SpellCodeDigest), so the id
@@ -3103,24 +3112,25 @@ class Spellbook(Cleanable):
                 frame = Spellbook._aether._ensure_default_frame()
             # Root registration and removal write the frame's conduit map under the frame lock, which is not held
             # here: walk a one-call snapshot (lock_residuals, 0.2.8232).
-            for frame_conduit in list(frame._conduits.values()):
-                conduit_spellbook = frame_conduit._spellbook
-                if conduit_spellbook is None or conduit_spellbook is self:
-                    continue
-                # Another Book's map, read without that Book's lock: walk a one-call snapshot.
-                for candidate_spell in list(conduit_spellbook._spells.values()):
-                    if (
-                            candidate_spell.spell is spell
-                            or candidate_spell.user_created_object is spell
-                    ):
-                        candidate_spell_id = (
-                            candidate_spell.spell_index.selected_spell_id
-                        )
-                        found = Spellbook._aether._check_for_spell(
-                            candidate_spell_id,
-                            aetheric_frame,
-                        )
-                        return candidate_spell_id if found else None
+            with frame._running_checks.registered():
+                for frame_conduit in list(frame._conduits.values()):
+                    conduit_spellbook = frame_conduit._spellbook
+                    if conduit_spellbook is None or conduit_spellbook is self:
+                        continue
+                    # Another Book's map, read without that Book's lock: walk a one-call snapshot.
+                    for candidate_spell in list(conduit_spellbook._spells.values()):
+                        if (
+                                candidate_spell.spell is spell
+                                or candidate_spell.user_created_object is spell
+                        ):
+                            candidate_spell_id = (
+                                candidate_spell.spell_index.selected_spell_id
+                            )
+                            found = Spellbook._aether._check_for_spell(
+                                candidate_spell_id,
+                                aetheric_frame,
+                            )
+                            return candidate_spell_id if found else None
             spell_id = self._bind.spell_id_inspector(spell)
             found = Spellbook._aether._check_for_spell(spell_id, aetheric_frame)
             return spell_id if found else None
@@ -5541,6 +5551,7 @@ class Spellbook(Cleanable):
             spell_id: str,
             binding_key: tuple[str, str],
             owner_conduit_id: Optional[str],
+            wait_until: Optional[float] = None,
     ) -> None:
         """
         Internal -- idempotently end a LOCAL SpellIndex: the one routine every
@@ -5596,7 +5607,13 @@ class Spellbook(Cleanable):
                the gate registered under the index's id (`_release_unwound_gate`;
                a no-op when none is, as in an automatic world).
             5. The index crystal, when the Crystallizer is activated.
-            6. The index object: `cleanup()`.
+            6. For an index whose version was active, with `wait_until` given: the
+               wait for the checks that were running by now
+               (`_wait_for_running_checks`). One of them can hold the index, and
+               its spell, from the copy it made. An index that only ever held
+               parked versions is in no such copy, so an index move and
+               `bind_inactive` don't wait (0.2.8351, GitHub #391).
+            7. The index object: `cleanup()`.
 
         Args:
             spell_index: The index to end.
@@ -5604,12 +5621,14 @@ class Spellbook(Cleanable):
                 held, moved out or being disposed.
             binding_key: The `(frame_key, bind_key)` key of the departing member.
             owner_conduit_id: The owning conduit id, or None when unconjured.
+            wait_until: The moment until which to wait for running checks before
+                the index is cleaned, or None when no check can hold it.
 
         Threading:
             The route check and pops run under the Book lock; the claim release is
             the frame lookup's leaf call, taken after the Book lock is released, as
             before; the gate release takes no Book or frame lock. No lock or
-            lock-order edge is added.
+            lock-order edge is added. The wait for running checks holds none of them.
         """
         with self._lock:
             self._spells.pop(spell_index, None)
@@ -5642,7 +5661,50 @@ class Spellbook(Cleanable):
         # the index never recorded).
         if self._crystallizer.activated:
             self._crystallizer.emit_spell_index_removed(spell_index.id)
+        if wait_until is not None:
+            self._wait_for_running_checks(spell_id, until=wait_until)
         spell_index.cleanup()
+
+    def _wait_for_running_checks(self, spell_id: str, *, until: float, whole_book_only: bool = False) -> None:
+        """
+        Internal
+
+        Wait, while a spell is being retired, until the checks that it would disturb have ended.
+
+        Purpose:
+            A check goes over a copy of the Book's spells, and the spells in that copy are the live ones. One that made
+            its copy before the spell left the lists would read fields that are gone, and fail a bind or a first meld
+            that has nothing to do with the spell. Until 0.2.8350 that happened, and one of the walks hid the error and
+            left a wrong plan behind (GitHub #391).
+            A check of the whole Book reads the lists several times. A spell that leaves them in between makes it take
+            every spell of the Book for invalid, so that one has to end before the spell leaves them.
+
+        Contract:
+            - The route calls it twice: with `whole_book_only` before it touches a contract or a list, and without once
+              the spell is off every list that a check copies, before its index or the spell itself is cleaned.
+            - Waits only for the checks of this frame that were running at the call, in any of its Books, because a
+              borrower's check reads what its lender lent it. One that begins later can't see the spell any more.
+            - Nobody waits for this call. Binds, melds and checks go on, and new ones begin.
+            - Goes on at `until`, with a warning: a check that is still running then can fail.
+
+        Args:
+            spell_id: The spell that is being retired, for the warning.
+            until: The moment at which to go on anyway. One disposal takes one (`RunningChecks.deadline()`) for both
+                calls, so it never waits longer than `RunningChecks.WAIT_SECONDS`.
+            whole_book_only: True to wait only for checks of the whole Book.
+
+        Returns:
+            None.
+
+        Threading:
+            The caller holds no Melder lock. The calling thread's own checks don't count.
+        """
+        if not self._aetheric_frame._running_checks.wait_for_earlier(until=until, whole_book_only=whole_book_only):
+            self._logger.warning(
+                f"The cleanup of spell {spell_id} went ahead after {RunningChecks.WAIT_SECONDS} s with a check still "
+                "running that began before it. That check can fail.",
+                "_wait_for_running_checks",
+            )
 
     def _remove_from_spell_index(self, *, spell: Spell, source_index: SpellIndex) -> Spell:
         """
@@ -5924,6 +5986,12 @@ class Spellbook(Cleanable):
             0.2.8318). A teardown that starts after the re-check is not ordered
             against the disposal (callers quiesce removals before tearing a Book
             down).
+            The call lets a check of the whole Book that is running in the frame
+            end, takes the spell off every list, and then waits for the other
+            checks that were already running before it takes the spell apart -
+            `RunningChecks.WAIT_SECONDS` at most, both waits together. Until
+            0.2.8350 it waited for none, and a bind or a first meld on another
+            thread could fail (GitHub #391). Nobody waits for this call.
 
         Returns:
             None.
@@ -6018,6 +6086,10 @@ class Spellbook(Cleanable):
             cleaned and raises the cleaned-Book error otherwise; until 0.2.8318
             it read the deleted in-flight set and raised AttributeError
             (spell_cleanup_route_2026_11_30).
+            The call waits twice, with no Book lock held (`_wait_for_running_checks`): after the decision for a running
+            check of the whole Book, and before the version is taken apart, active or parked, for every check that was
+            running when it left the lists. A parked version can be in a check's copy too, when a notch has parked it
+            since (0.2.8351, GitHub #391).
         """
         self.check_cleaned()
         spell_id = spell.spell_id
@@ -6084,6 +6156,11 @@ class Spellbook(Cleanable):
                 )
         # Reached only when this call marked the spell above: nothing between the mark and here can raise.
         try:
+            # One deadline for both waits of this call, the one here and the one before the version is taken apart
+            # (0.2.8351, GitHub #391). A check of the whole Book reads the lists several times, so the version doesn't
+            # leave a contract or a list while one is running.
+            wait_until = RunningChecks.deadline()
+            self._wait_for_running_checks(spell_id, until=wait_until, whole_book_only=True)
             # CONTRACTS FIRST (the owner's order, 2026-10-19): the caller's hook takes the version out of every
             # contract that holds it while it is still live, before anything below invalidates or disposes it;
             # a raise here leaves it undisposed and the finally clears the mark
@@ -6107,7 +6184,7 @@ class Spellbook(Cleanable):
                 # compiled, so there is nothing to invalidate (spell_cleanup_route_2026_11_30).
                 if self._conjured:
                     spell.invalidate_spell(change_reason=SpellStateChangeReason.cleaned_up_spell)
-                self._cleanup_and_remove_spell(spell)
+                self._cleanup_and_remove_spell(spell, wait_until=wait_until)
                 return index_id
             else:
                 # Inactive member: drop just this member; the shared index and its other
@@ -6143,6 +6220,8 @@ class Spellbook(Cleanable):
                             index, self._id
                         )
                     )
+                # A check that began before a notch parked this version can still hold it (0.2.8351, GitHub #391).
+                self._wait_for_running_checks(spell_id, until=wait_until)
                 # Local teardown only (already off the maps); set the guard so
                 # Spell.cleanup() does not re-enter the route (`cleanup_spell`).
                 spell._spellbook_cleanup = True
@@ -10446,6 +10525,8 @@ class Spellbook(Cleanable):
             late-bind marks until the window ends. The phase runners beneath it
             (`SpellbookCreationSystem.run_post_conjure_structural_phases`,
             `SpellCompilerSystem.run_structural_phases`) take no lock either.
+            Registered as a running check of the frame, so a spell in the copies it makes isn't taken apart before it
+            ends (0.2.8351, GitHub #391).
         Args:
             spells: Newly bound spells requiring structural validation.
         Returns:
@@ -10454,10 +10535,11 @@ class Spellbook(Cleanable):
             SpellbookValidationError: If any provided spell validates as broken.
             Exception: Propagates phase execution failures.
         """
-        SpellbookCreationSystem.run_post_conjure_structural_phases(
-            spellbook=self,
-            spells=spells,
-        )
+        with self._aetheric_frame._running_checks.registered():
+            SpellbookCreationSystem.run_post_conjure_structural_phases(
+                spellbook=self,
+                spells=spells,
+            )
 
     def _run_resolution_phases_for_conduit(
             self,
@@ -10504,6 +10586,8 @@ class Spellbook(Cleanable):
             - Restricts cleanup and diagnostics to target-local scope.
         Threading:
             Caller must hold the Spellbook lock for deterministic target revalidation.
+            Registered as a running check of the frame, so a spell in the copies it makes isn't taken apart before it
+            ends (0.2.8351, GitHub #391).
         Args:
             conduit_id: Conduit id for resolution scope.
             target_spell: Spell being resolved locally.
@@ -10513,12 +10597,13 @@ class Spellbook(Cleanable):
             ValueError: If conduit_id is empty or target_spell is None.
             PhaseExecutionError: On non-visibility execution failures.
         """
-        return SpellbookCreationSystem.run_resolution_phases_for_target_spell(
-            spellbook=self,
-            conduit_id=conduit_id,
-            target_spell=target_spell,
-            phase_scheduler_cls=PhaseScheduler,
-        )
+        with self._aetheric_frame._running_checks.registered():
+            return SpellbookCreationSystem.run_resolution_phases_for_target_spell(
+                spellbook=self,
+                conduit_id=conduit_id,
+                target_spell=target_spell,
+                phase_scheduler_cls=PhaseScheduler,
+            )
 
     def _run_deferred_resolution_phases_for_target_spell(
             self,
@@ -10537,6 +10622,8 @@ class Spellbook(Cleanable):
         Threading:
             Caller must hold target spell synchronization for deterministic
             deferred runtime gating.
+            Registered as a running check of the frame, so a spell in the copies it makes isn't taken apart before it
+            ends (0.2.8351, GitHub #391).
         Args:
             conduit_id: Conduit id for deferred-resolution scope.
             target_spell: Spell being resolved in deferred mode.
@@ -10546,12 +10633,13 @@ class Spellbook(Cleanable):
             ValueError: If conduit_id is empty or target_spell is None.
             PhaseExecutionError: On non-visibility execution failures.
         """
-        return SpellbookCreationSystem.run_deferred_resolution_phases_for_target_spell(
-            spellbook=self,
-            conduit_id=conduit_id,
-            target_spell=target_spell,
-            phase_scheduler_cls=PhaseScheduler,
-        )
+        with self._aetheric_frame._running_checks.registered():
+            return SpellbookCreationSystem.run_deferred_resolution_phases_for_target_spell(
+                spellbook=self,
+                conduit_id=conduit_id,
+                target_spell=target_spell,
+                phase_scheduler_cls=PhaseScheduler,
+            )
 
     #endregion
 #endregion

@@ -239,3 +239,18 @@ def test_phase8_pool_walk_keeps_its_rows_when_a_bind_lands() -> None:
     assert walk is not None
     spell_rows = walk[0]
     assert {row[0] for row in spell_rows} == {spell.spell_id for spell in spells.values()}
+
+
+def test_phase8_pool_walk_says_so_when_a_spell_in_it_is_gone() -> None:
+    """
+    The walk raises. Until 0.2.8350 it answered None, the pass went on without the analysis, and the plan it then chose
+    refused override names for good (GitHub #391).
+    """
+    _book, _conduit, spells = _conjured_book()
+    gone = spells[PoolConfig]
+    pool = {spell.spell_id: spell for spell in spells.values()}
+    gone._spellbook_cleanup = True
+    gone.cleanup()
+
+    with pytest.raises(AttributeError):
+        SpellOccurrenceGraphAnalyzerStrategy._build_spell_walk_rows(spell_lookup=pool)

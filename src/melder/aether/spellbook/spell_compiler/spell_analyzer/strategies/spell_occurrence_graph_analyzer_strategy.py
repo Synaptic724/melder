@@ -560,7 +560,8 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
               counts, disposal-enabled count, existence/disposal counts, and
               existence by spell id), reusing the `phase8_spell_walk`
               pass-cache slot when a cache is supplied.
-            - Returns `None` when no lookup is supplied or the walk fails.
+            - Returns `None` when no lookup is supplied. An error of the walk goes
+              on to the caller (`_build_spell_walk_rows`).
             - The bundle is POOL-scoped by design (one walk per pass); callers
               needing root-scoped truth must filter it through
               `_build_existence_occurrence_analysis`.
@@ -572,8 +573,6 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
             shared = analysis_pass_cache.get("phase8_spell_walk")
         if shared is None:
             shared = self._build_spell_walk_rows(spell_lookup=spell_lookup)
-            if shared is None:
-                return None
             if analysis_pass_cache is not None:
                 analysis_pass_cache["phase8_spell_walk"] = shared
         return shared
@@ -652,7 +651,7 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
     def _build_spell_walk_rows(
             *,
             spell_lookup: Dict[str, "Spell"],
-    ) -> Optional[Tuple[Any, ...]]:
+    ) -> Tuple[Any, ...]:
         """
         Walk the full spell pool once and freeze every root-independent row.
 
@@ -660,52 +659,66 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
             - Returns an immutable bundle (tuples + one read-only dict) safe
               to share across all per-spell analyses in one pass; concurrent
               builders may race benignly (identical values, last write wins).
-            - Returns `None` on any walk failure.
+            - Hides no error. Until 0.2.8350 a walk that failed answered `None`,
+              and the pass went on without the existence-occurrence analysis. It
+              then chose the general plan, which stayed, so every later meld of
+              the class refused an override name that only `**kwargs` takes
+              (GitHub #391).
             - Iterates a copy of `spell_lookup` (the live pool at every call site)
               taken in one call; a concurrent bind used to fail the walk here and
               drop the existence-occurrence analysis for the pass.
-        """
-        try:
-            spell_rows_list: List[Tuple[Any, ...]] = []
-            occurrence_rows_list: List[SpellExistenceOccurrence] = []
-            existence_counts_by_name: Dict[Existence, int] = {}
-            existence_disposal_counts_by_name: Dict[Tuple[Existence, bool], int] = {}
-            existence_by_spell_id: Dict[str, Existence] = {}
-            disposal_enabled_spell_count = 0
 
-            for spell_id, candidate_spell in sorted(spell_lookup.copy().items()):
-                current_spell_id = candidate_spell.spell_index.selected_spell_id
-                existence = candidate_spell.existence
-                has_disposal_methods = bool(candidate_spell.has_disposal_methods)
-                spell_rows_list.append(
-                    (
-                        spell_id,
-                        current_spell_id,
-                        existence.name,
-                        bool(candidate_spell.is_existing_creation),
-                    )
+        Args:
+            spell_lookup: The Book's pool, spell_id to spell.
+
+        Returns:
+            Tuple[Any, ...]: The spell rows, the occurrence rows, the existence counts, the number of spells with
+            disposal methods, the counts by existence and disposal, and the existence by spell_id.
+
+        Raises:
+            Exception: Whatever reading a spell raises, such as one that has been cleaned.
+
+        Threading:
+            Runs inside a registered check, so no spell in the copy is taken apart before the walk ends.
+        """
+        spell_rows_list: List[Tuple[Any, ...]] = []
+        occurrence_rows_list: List[SpellExistenceOccurrence] = []
+        existence_counts_by_name: Dict[Existence, int] = {}
+        existence_disposal_counts_by_name: Dict[Tuple[Existence, bool], int] = {}
+        existence_by_spell_id: Dict[str, Existence] = {}
+        disposal_enabled_spell_count = 0
+
+        for spell_id, candidate_spell in sorted(spell_lookup.copy().items()):
+            current_spell_id = candidate_spell.spell_index.selected_spell_id
+            existence = candidate_spell.existence
+            has_disposal_methods = bool(candidate_spell.has_disposal_methods)
+            spell_rows_list.append(
+                (
+                    spell_id,
+                    current_spell_id,
+                    existence.name,
+                    bool(candidate_spell.is_existing_creation),
                 )
-                occurrence_rows_list.append(
-                    SpellExistenceOccurrence(
-                        spell_id=spell_id,
-                        existence=existence,
-                        has_disposal_methods=has_disposal_methods,
-                    )
+            )
+            occurrence_rows_list.append(
+                SpellExistenceOccurrence(
+                    spell_id=spell_id,
+                    existence=existence,
+                    has_disposal_methods=has_disposal_methods,
                 )
-                existence_by_spell_id[spell_id] = existence
-                current_count = existence_counts_by_name.get(existence, 0)
-                existence_counts_by_name[existence] = current_count + 1
-                current_pair_count = existence_disposal_counts_by_name.get(
-                    (existence, has_disposal_methods),
-                    0,
-                )
-                existence_disposal_counts_by_name[
-                    (existence, has_disposal_methods)
-                ] = current_pair_count + 1
-                if has_disposal_methods:
-                    disposal_enabled_spell_count += 1
-        except Exception:
-            return None
+            )
+            existence_by_spell_id[spell_id] = existence
+            current_count = existence_counts_by_name.get(existence, 0)
+            existence_counts_by_name[existence] = current_count + 1
+            current_pair_count = existence_disposal_counts_by_name.get(
+                (existence, has_disposal_methods),
+                0,
+            )
+            existence_disposal_counts_by_name[
+                (existence, has_disposal_methods)
+            ] = current_pair_count + 1
+            if has_disposal_methods:
+                disposal_enabled_spell_count += 1
 
         existence_counts = tuple(
             sorted(

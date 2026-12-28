@@ -519,7 +519,10 @@ class UnresolvedInputError(MeldExecutionError):
               SpellIndex under its selected id, described by
               `HiddenProviderReport.describe` in id order.
             - Iterates a copy of the pool: a concurrent bind may change the live
-              dict, which this failure path does not lock.
+              dict, which this failure path does not lock. The walk is registered
+              as a running check of the frame, so no spell in the copy is taken
+              apart before it ends; until 0.2.8350 a cleanup on another thread put
+              an AttributeError in this error's place (GitHub #391).
             - Failure path only; raises nothing of its own.
 
         Args:
@@ -536,13 +539,14 @@ class UnresolvedInputError(MeldExecutionError):
             return []
         key = CompilerPhase3._annotation_key(normalized)
         found: Dict[str, Spell] = {}
-        for pooled in spell._spellbook._spell_id_pool.copy().values():
-            if pooled.spell_type in (
-                    SpellType.METHOD,
-                    SpellType.METHOD_WITH_BINDING_NAME,
-                    SpellType.LAMBDA_METHOD_WITH_BINDING_NAME,
-            ):
-                continue
-            if CompilerPhase3._hidden_type_key(pooled) == key:
-                found[pooled.spell_index.selected_spell_id] = pooled
-        return [HiddenProviderReport.describe(spell_id, found[spell_id]) for spell_id in sorted(found)]
+        with spell._spellbook._aetheric_frame._running_checks.registered():
+            for pooled in spell._spellbook._spell_id_pool.copy().values():
+                if pooled.spell_type in (
+                        SpellType.METHOD,
+                        SpellType.METHOD_WITH_BINDING_NAME,
+                        SpellType.LAMBDA_METHOD_WITH_BINDING_NAME,
+                ):
+                    continue
+                if CompilerPhase3._hidden_type_key(pooled) == key:
+                    found[pooled.spell_index.selected_spell_id] = pooled
+            return [HiddenProviderReport.describe(spell_id, found[spell_id]) for spell_id in sorted(found)]

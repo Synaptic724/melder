@@ -1,4 +1,4 @@
-# Melder 0.2.8350
+# Melder 0.2.8351
 
 **Unreleased**
 
@@ -72,6 +72,25 @@ A spell's cleanup now ends that spell's own state and nothing else, whatever ord
 rebuild after a notch as they always should have, and a consumer whose only provider was cleaned up raises
 `UnresolvedInputError`, naming the input it is missing. Nothing changes for a Spellbook whose spells are never cleaned
 up one at a time.
+
+## Cleaning up a spell no longer disturbs other threads
+
+In a dynamic frame, threads that each bound, melded and cleaned up a spell of their own could disturb each other
+(GitHub issue #391). While one thread called `cleanup_spell`, a bind or a first meld on another thread, which had
+nothing to do with that spell, now and then failed with
+`AttributeError: 'Spell' object has no attribute 'spell_index'` or `RuntimeError: Spell has already been cleaned.` Or it
+went through with a wrong plan. Then every later meld of that class refused an override name that its constructor takes
+through `**kwargs`, with `No sockets found for override path`. `validate_resolution()` could fail in the same way.
+
+`cleanup_spell` now lets the checks that are already running in the frame end before it takes its spell apart. Only the
+thread that calls it waits. Binds, melds and checks go on, and it doesn't wait for one that begins later. The wait is
+usually a fraction of a millisecond. Beside a `validate_resolution()` it lasts until that has ended, which took about a
+second in a Spellbook with 3,000 spells. After ten seconds the cleanup goes on anyway and logs a warning. A cleanup from
+inside a constructor or a hook doesn't wait for its own thread.
+
+Two answers on other threads are right now as well. `inspect_spell` could return None for a spell of another Spellbook
+that was there, and a meld that lacked an input could raise an `AttributeError` in place of `UnresolvedInputError`.
+Nothing has to change in your code.
 
 ## A borrower melds the version its lender notched to
 
@@ -337,6 +356,11 @@ conduit, which still loads into a live frame, or for `load_checkpoint`.
 
 ## Packaging and documentation
 
+The docstrings of `Conduit.cleanup_spell`, `Conduit.validate_resolution`, `Spellbook.cleanup_spell` and
+`Spellbook.inspect_spell` say who waits for whom, and the new internal `RunningChecks` documents the count of the checks
+that are running in a frame. The expert guide on structural operations has a section on cleaning up a spell beside other
+threads (GitHub issue #391).
+
 The docstrings of `Crystallizer.restore_formation` and of the internal `LoadAdmission` and `CrystalLoaderSystem` say
 when a saved frame is refused, and the expert lesson "Restore and cold boot" says where a saved conduit and a saved
 frame can be loaded (GitHub issue #416).
@@ -403,8 +427,8 @@ are added to its session's claims - or refused at once, never waiting, when anot
 Aether's frame creation on a crystallizer load's thread nests under the load's session instead of skipping the plane
 (GitHub issue #382).
 
-The internal-bind guard manifest holds 645 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The internal-bind guard manifest holds 646 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
-`NestedTransactionJoiner` and the compiler's `ResolutionRunArtifacts` joined it.
+`NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts` and the frame's `RunningChecks` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8350.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8351.

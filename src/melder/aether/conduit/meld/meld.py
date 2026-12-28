@@ -1060,10 +1060,13 @@ class Meld(Cleanable, ABC):
         if self._gated_validation_required(spell):
             with self._rebuild_window(spell), spell._lock:
                 if self._gated_validation_required(spell):
-                    self._get_spell_compiler_system().run_structural_phases(
-                        self._spellbook,
-                        spell,
-                    )
+                    # Registered inside the window and the lock, so a cleanup never waits for a check that is still
+                    # waiting itself (0.2.8351, GitHub #391).
+                    with self._spellbook._aetheric_frame._running_checks.registered():
+                        self._get_spell_compiler_system().run_structural_phases(
+                            self._spellbook,
+                            spell,
+                        )
                     # If structural validation produced errors, hard-pin to invalid and bail.
                     if spell.is_broken:
                         state = spell.system_state
@@ -1859,7 +1862,9 @@ class Meld(Cleanable, ABC):
             dependency_book = dependency._spellbook
             if dependency_book is None:
                 raise RuntimeError("Spell has no owning Spellbook surface.")
-            spell_compiler_system.run_structural_phases(dependency_book, dependency)
+            # Registered inside the window and the lock, as the gate's own rerun is (0.2.8351, GitHub #391).
+            with dependency_book._aetheric_frame._running_checks.registered():
+                spell_compiler_system.run_structural_phases(dependency_book, dependency)
             state = dependency.system_state
             if dependency.is_broken:
                 if state is not None:

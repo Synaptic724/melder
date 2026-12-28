@@ -6905,6 +6905,12 @@ class Conduit(Cleanable):
             Spellbook takes it again for its decision; a version another call
             disposes in between is refused there as already disposed, as a
             Spell object disposed meanwhile is.
+            The call waits for checks that are already running in the frame: for
+            a `validate_resolution()` before the spell leaves the lists, and for
+            the checks of binds, first melds and notches before the spell is
+            taken apart. It waits ten seconds at most, and then goes on with a
+            warning in the log. Nobody waits for this call. (0.2.8351, GitHub
+            #391)
 
         Returns:
             None.
@@ -7445,7 +7451,9 @@ class Conduit(Cleanable):
         Threading:
             Resolves conduit identity under the conduit lock but executes phase
             pipelines outside of it to avoid long-held locks. The incidents are
-            recorded with no conduit lock held.
+            recorded with no conduit lock held. The run is registered as a check
+            of the whole Book, and a `cleanup_spell` that starts meanwhile waits
+            for its end (0.2.8351, GitHub #391).
         """
         self.check_cleaned()
 
@@ -7479,16 +7487,17 @@ class Conduit(Cleanable):
             )
             raise RuntimeError("SpellSystemStates is not available for this conduit.")
 
-        if refresh_structural:
-            try:
-                spellbook._run_structural_phases()
-            except SpellbookValidationError as error:
-                # P7 (0.2.8335): a dynamic frame records each broken spell, then the same error goes on as before.
-                if self.__dynamic_environment__:
-                    self._record_broken_spells(error, conduit_id)
-                raise
+        with spellbook._aetheric_frame._running_checks.registered(whole_book=True):
+            if refresh_structural:
+                try:
+                    spellbook._run_structural_phases()
+                except SpellbookValidationError as error:
+                    # P7 (0.2.8335): a dynamic frame records each broken spell, then the same error goes on as before.
+                    if self.__dynamic_environment__:
+                        self._record_broken_spells(error, conduit_id)
+                    raise
 
-        spellbook._run_resolution_phases_for_conduit(conduit_id)
+            spellbook._run_resolution_phases_for_conduit(conduit_id)
 
         return spell_system_states.get_conduit_resolution_state(conduit_id)
 

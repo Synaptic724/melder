@@ -18,6 +18,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state
 from melder.aether.aetheric_frame.dev_ops.dev_ops_manager import DevOpsManager
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
 from melder.aether.spellbook.configuration.system_state import SystemState
+from melder.utilities.synchronization.running_checks import RunningChecks
 if TYPE_CHECKING:
     from melder.aether.conduit.conduit import Conduit
     from melder.aether.spellbook.bind.spell_index import SpellIndex
@@ -47,6 +48,8 @@ class AethericFrame(Cleanable):
         transaction mirror for reporting and future strategy resolution.
       - Owns one `ConduitCloud` over the frame-local conduit registries.
       - Owns `SpellSystemStates` and `DevOpsManager` for this frame.
+      - Owns one `RunningChecks`, the count of the checks that are running in this frame. A spell's cleanup waits there
+        before it takes the spell apart (0.2.8351, GitHub #391).
       - Owns one narrow frame-level AR posture object distinct from the richer
         shared Spellbook configuration object.
       - Detaches itself from `Aether` only after frame-owned cleanup completes.
@@ -118,6 +121,7 @@ class AethericFrame(Cleanable):
         "_spell_id_registry",
         "_owns_spell_id_registry",
         "_lookup_container",
+        "_running_checks",
         "_conduit_cloud",
         "_devops_information_registry",
         "_spell_system_states",
@@ -195,6 +199,11 @@ class AethericFrame(Cleanable):
         # claim/release never take the frame RLock.
         #   (frame_key, bind_key) -> active spell_id
         self._lookup_container: LookupContainer = LookupContainer()
+
+        # The checks that are running in this frame, whichever Book they are about. Whoever reads spells out of a copy
+        # registers here, and `Spellbook._wait_for_running_checks` waits here before a spell is taken apart (0.2.8351,
+        # GitHub #391). Owns its own lock, so neither takes the frame RLock.
+        self._running_checks: RunningChecks = RunningChecks()
 
         # Frame-local topology and transaction registry used by DevOps-facing
         # reporting and future transaction resolution.
@@ -310,6 +319,8 @@ class AethericFrame(Cleanable):
         - Cleans its `SpellIdRegistry` when the frame owns it (per-frame spell
           ids), after its conduits - their Books release their ids as they are
           torn down; a shared registry, the Aether's, is only dropped.
+        - Cleans the count of running checks after its conduits, whose teardown
+          still lets the melds inside them finish their checks.
         - Cleans conduit cloud, spell-system-state, and DevOps services when
           present. The cloud raises its clusters' team-store disposal failures
           after it finished (0.2.8237); frame teardown logs them through the
@@ -375,6 +386,8 @@ class AethericFrame(Cleanable):
         if self._lookup_container is not None:
             self._lookup_container.cleanup()
 
+        self._running_checks.cleanup()
+
         del self._conduits
         del self._conduit_ids_by_name
         del self._spell_registry
@@ -383,6 +396,7 @@ class AethericFrame(Cleanable):
         del self._conduit_cloud
         del self._devops_information_registry
         del self._lookup_container
+        del self._running_checks
         del self._spell_system_states
         del self._dev_ops_manager
 

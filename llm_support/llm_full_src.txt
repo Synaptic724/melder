@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 4d036feeee2caec2418daeb34795ad92c2e20567f1c80bca8f642808663e0fc4
-FILE COUNT: 597
+SOURCE FINGERPRINT: d3c02460fb859c655eb49e11ace9f3171993cc21be53573404040ba248e44084
+FILE COUNT: 598
 
 ================================================================================
 BEGIN FILE: src/melder/__architecture__.py
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: cee9c715b6b33c63a0da5c87684ee27377104c837550fc464f2f5f9aa2f17342
+CONTENT SHA256: 557ca17d20f6deac65475fffa6d6bdbcc9acc2564bc51c0d8e5b0d0fc19bf176
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8350"
+__version__ = "0.2.8351"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -8512,7 +8512,7 @@ END FILE: src/melder/aether/aether_utility_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/aetheric_frame.py
-CONTENT SHA256: 224049e2235d05b1b3a673d79acea4601a9b15428d45b1e2b97c7fbeab743633
+CONTENT SHA256: de981b024b3e9fe026a46d4dbfd56e9cb5dd6844e811871c0b08ed57e270439f
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -8535,6 +8535,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state
 from melder.aether.aetheric_frame.dev_ops.dev_ops_manager import DevOpsManager
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
 from melder.aether.spellbook.configuration.system_state import SystemState
+from melder.utilities.synchronization.running_checks import RunningChecks
 if TYPE_CHECKING:
     from melder.aether.conduit.conduit import Conduit
     from melder.aether.spellbook.bind.spell_index import SpellIndex
@@ -8564,6 +8565,8 @@ class AethericFrame(Cleanable):
         transaction mirror for reporting and future strategy resolution.
       - Owns one `ConduitCloud` over the frame-local conduit registries.
       - Owns `SpellSystemStates` and `DevOpsManager` for this frame.
+      - Owns one `RunningChecks`, the count of the checks that are running in this frame. A spell's cleanup waits there
+        before it takes the spell apart (0.2.8351, GitHub #391).
       - Owns one narrow frame-level AR posture object distinct from the richer
         shared Spellbook configuration object.
       - Detaches itself from `Aether` only after frame-owned cleanup completes.
@@ -8635,6 +8638,7 @@ class AethericFrame(Cleanable):
         "_spell_id_registry",
         "_owns_spell_id_registry",
         "_lookup_container",
+        "_running_checks",
         "_conduit_cloud",
         "_devops_information_registry",
         "_spell_system_states",
@@ -8712,6 +8716,11 @@ class AethericFrame(Cleanable):
         # claim/release never take the frame RLock.
         #   (frame_key, bind_key) -> active spell_id
         self._lookup_container: LookupContainer = LookupContainer()
+
+        # The checks that are running in this frame, whichever Book they are about. Whoever reads spells out of a copy
+        # registers here, and `Spellbook._wait_for_running_checks` waits here before a spell is taken apart (0.2.8351,
+        # GitHub #391). Owns its own lock, so neither takes the frame RLock.
+        self._running_checks: RunningChecks = RunningChecks()
 
         # Frame-local topology and transaction registry used by DevOps-facing
         # reporting and future transaction resolution.
@@ -8827,6 +8836,8 @@ class AethericFrame(Cleanable):
         - Cleans its `SpellIdRegistry` when the frame owns it (per-frame spell
           ids), after its conduits - their Books release their ids as they are
           torn down; a shared registry, the Aether's, is only dropped.
+        - Cleans the count of running checks after its conduits, whose teardown
+          still lets the melds inside them finish their checks.
         - Cleans conduit cloud, spell-system-state, and DevOps services when
           present. The cloud raises its clusters' team-store disposal failures
           after it finished (0.2.8237); frame teardown logs them through the
@@ -8892,6 +8903,8 @@ class AethericFrame(Cleanable):
         if self._lookup_container is not None:
             self._lookup_container.cleanup()
 
+        self._running_checks.cleanup()
+
         del self._conduits
         del self._conduit_ids_by_name
         del self._spell_registry
@@ -8900,6 +8913,7 @@ class AethericFrame(Cleanable):
         del self._conduit_cloud
         del self._devops_information_registry
         del self._lookup_container
+        del self._running_checks
         del self._spell_system_states
         del self._dev_ops_manager
 
@@ -48513,7 +48527,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 78eb8e7933c7a119b5a2c46961f943195e872bbea21a5e66760de49eb140724a
+CONTENT SHA256: ac039cea536ea3f845b354b67a55442009c75e06130886f54795d440cdb49daa
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -55423,6 +55437,12 @@ class Conduit(Cleanable):
             Spellbook takes it again for its decision; a version another call
             disposes in between is refused there as already disposed, as a
             Spell object disposed meanwhile is.
+            The call waits for checks that are already running in the frame: for
+            a `validate_resolution()` before the spell leaves the lists, and for
+            the checks of binds, first melds and notches before the spell is
+            taken apart. It waits ten seconds at most, and then goes on with a
+            warning in the log. Nobody waits for this call. (0.2.8351, GitHub
+            #391)
 
         Returns:
             None.
@@ -55963,7 +55983,9 @@ class Conduit(Cleanable):
         Threading:
             Resolves conduit identity under the conduit lock but executes phase
             pipelines outside of it to avoid long-held locks. The incidents are
-            recorded with no conduit lock held.
+            recorded with no conduit lock held. The run is registered as a check
+            of the whole Book, and a `cleanup_spell` that starts meanwhile waits
+            for its end (0.2.8351, GitHub #391).
         """
         self.check_cleaned()
 
@@ -55997,16 +56019,17 @@ class Conduit(Cleanable):
             )
             raise RuntimeError("SpellSystemStates is not available for this conduit.")
 
-        if refresh_structural:
-            try:
-                spellbook._run_structural_phases()
-            except SpellbookValidationError as error:
-                # P7 (0.2.8335): a dynamic frame records each broken spell, then the same error goes on as before.
-                if self.__dynamic_environment__:
-                    self._record_broken_spells(error, conduit_id)
-                raise
+        with spellbook._aetheric_frame._running_checks.registered(whole_book=True):
+            if refresh_structural:
+                try:
+                    spellbook._run_structural_phases()
+                except SpellbookValidationError as error:
+                    # P7 (0.2.8335): a dynamic frame records each broken spell, then the same error goes on as before.
+                    if self.__dynamic_environment__:
+                        self._record_broken_spells(error, conduit_id)
+                    raise
 
-        spellbook._run_resolution_phases_for_conduit(conduit_id)
+            spellbook._run_resolution_phases_for_conduit(conduit_id)
 
         return spell_system_states.get_conduit_resolution_state(conduit_id)
 
@@ -75004,7 +75027,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: bd32f84dc8b3c4c62ec0c4dd23af7c0cc5acececf388ad7bd527df31843c79e6
+CONTENT SHA256: b62ff1734743ee828d0fdc94ec11b738ec84ab96e416f4691d389b83af0891a0
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -76069,10 +76092,13 @@ class Meld(Cleanable, ABC):
         if self._gated_validation_required(spell):
             with self._rebuild_window(spell), spell._lock:
                 if self._gated_validation_required(spell):
-                    self._get_spell_compiler_system().run_structural_phases(
-                        self._spellbook,
-                        spell,
-                    )
+                    # Registered inside the window and the lock, so a cleanup never waits for a check that is still
+                    # waiting itself (0.2.8351, GitHub #391).
+                    with self._spellbook._aetheric_frame._running_checks.registered():
+                        self._get_spell_compiler_system().run_structural_phases(
+                            self._spellbook,
+                            spell,
+                        )
                     # If structural validation produced errors, hard-pin to invalid and bail.
                     if spell.is_broken:
                         state = spell.system_state
@@ -76868,7 +76894,9 @@ class Meld(Cleanable, ABC):
             dependency_book = dependency._spellbook
             if dependency_book is None:
                 raise RuntimeError("Spell has no owning Spellbook surface.")
-            spell_compiler_system.run_structural_phases(dependency_book, dependency)
+            # Registered inside the window and the lock, as the gate's own rerun is (0.2.8351, GitHub #391).
+            with dependency_book._aetheric_frame._running_checks.registered():
+                spell_compiler_system.run_structural_phases(dependency_book, dependency)
             state = dependency.system_state
             if dependency.is_broken:
                 if state is not None:
@@ -124424,7 +124452,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_analyzer/spell_analyz
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_analyzer/strategies/spell_occurrence_graph_analyzer_strategy.py
-CONTENT SHA256: 652fdf73d542f7a6b6c379d1d19ba9a5388c883fffb47522cd5ae66a4b776d39
+CONTENT SHA256: 0b69ebbd06b33e74f1f7fc388eb30c13e1416c2804320f6a63fe3b9678740c3a
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -124989,7 +125017,8 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
               counts, disposal-enabled count, existence/disposal counts, and
               existence by spell id), reusing the `phase8_spell_walk`
               pass-cache slot when a cache is supplied.
-            - Returns `None` when no lookup is supplied or the walk fails.
+            - Returns `None` when no lookup is supplied. An error of the walk goes
+              on to the caller (`_build_spell_walk_rows`).
             - The bundle is POOL-scoped by design (one walk per pass); callers
               needing root-scoped truth must filter it through
               `_build_existence_occurrence_analysis`.
@@ -125001,8 +125030,6 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
             shared = analysis_pass_cache.get("phase8_spell_walk")
         if shared is None:
             shared = self._build_spell_walk_rows(spell_lookup=spell_lookup)
-            if shared is None:
-                return None
             if analysis_pass_cache is not None:
                 analysis_pass_cache["phase8_spell_walk"] = shared
         return shared
@@ -125081,7 +125108,7 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
     def _build_spell_walk_rows(
             *,
             spell_lookup: Dict[str, "Spell"],
-    ) -> Optional[Tuple[Any, ...]]:
+    ) -> Tuple[Any, ...]:
         """
         Walk the full spell pool once and freeze every root-independent row.
 
@@ -125089,52 +125116,66 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
             - Returns an immutable bundle (tuples + one read-only dict) safe
               to share across all per-spell analyses in one pass; concurrent
               builders may race benignly (identical values, last write wins).
-            - Returns `None` on any walk failure.
+            - Hides no error. Until 0.2.8350 a walk that failed answered `None`,
+              and the pass went on without the existence-occurrence analysis. It
+              then chose the general plan, which stayed, so every later meld of
+              the class refused an override name that only `**kwargs` takes
+              (GitHub #391).
             - Iterates a copy of `spell_lookup` (the live pool at every call site)
               taken in one call; a concurrent bind used to fail the walk here and
               drop the existence-occurrence analysis for the pass.
-        """
-        try:
-            spell_rows_list: List[Tuple[Any, ...]] = []
-            occurrence_rows_list: List[SpellExistenceOccurrence] = []
-            existence_counts_by_name: Dict[Existence, int] = {}
-            existence_disposal_counts_by_name: Dict[Tuple[Existence, bool], int] = {}
-            existence_by_spell_id: Dict[str, Existence] = {}
-            disposal_enabled_spell_count = 0
 
-            for spell_id, candidate_spell in sorted(spell_lookup.copy().items()):
-                current_spell_id = candidate_spell.spell_index.selected_spell_id
-                existence = candidate_spell.existence
-                has_disposal_methods = bool(candidate_spell.has_disposal_methods)
-                spell_rows_list.append(
-                    (
-                        spell_id,
-                        current_spell_id,
-                        existence.name,
-                        bool(candidate_spell.is_existing_creation),
-                    )
+        Args:
+            spell_lookup: The Book's pool, spell_id to spell.
+
+        Returns:
+            Tuple[Any, ...]: The spell rows, the occurrence rows, the existence counts, the number of spells with
+            disposal methods, the counts by existence and disposal, and the existence by spell_id.
+
+        Raises:
+            Exception: Whatever reading a spell raises, such as one that has been cleaned.
+
+        Threading:
+            Runs inside a registered check, so no spell in the copy is taken apart before the walk ends.
+        """
+        spell_rows_list: List[Tuple[Any, ...]] = []
+        occurrence_rows_list: List[SpellExistenceOccurrence] = []
+        existence_counts_by_name: Dict[Existence, int] = {}
+        existence_disposal_counts_by_name: Dict[Tuple[Existence, bool], int] = {}
+        existence_by_spell_id: Dict[str, Existence] = {}
+        disposal_enabled_spell_count = 0
+
+        for spell_id, candidate_spell in sorted(spell_lookup.copy().items()):
+            current_spell_id = candidate_spell.spell_index.selected_spell_id
+            existence = candidate_spell.existence
+            has_disposal_methods = bool(candidate_spell.has_disposal_methods)
+            spell_rows_list.append(
+                (
+                    spell_id,
+                    current_spell_id,
+                    existence.name,
+                    bool(candidate_spell.is_existing_creation),
                 )
-                occurrence_rows_list.append(
-                    SpellExistenceOccurrence(
-                        spell_id=spell_id,
-                        existence=existence,
-                        has_disposal_methods=has_disposal_methods,
-                    )
+            )
+            occurrence_rows_list.append(
+                SpellExistenceOccurrence(
+                    spell_id=spell_id,
+                    existence=existence,
+                    has_disposal_methods=has_disposal_methods,
                 )
-                existence_by_spell_id[spell_id] = existence
-                current_count = existence_counts_by_name.get(existence, 0)
-                existence_counts_by_name[existence] = current_count + 1
-                current_pair_count = existence_disposal_counts_by_name.get(
-                    (existence, has_disposal_methods),
-                    0,
-                )
-                existence_disposal_counts_by_name[
-                    (existence, has_disposal_methods)
-                ] = current_pair_count + 1
-                if has_disposal_methods:
-                    disposal_enabled_spell_count += 1
-        except Exception:
-            return None
+            )
+            existence_by_spell_id[spell_id] = existence
+            current_count = existence_counts_by_name.get(existence, 0)
+            existence_counts_by_name[existence] = current_count + 1
+            current_pair_count = existence_disposal_counts_by_name.get(
+                (existence, has_disposal_methods),
+                0,
+            )
+            existence_disposal_counts_by_name[
+                (existence, has_disposal_methods)
+            ] = current_pair_count + 1
+            if has_disposal_methods:
+                disposal_enabled_spell_count += 1
 
         existence_counts = tuple(
             sorted(
@@ -146149,7 +146190,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: 9021ddcaa7eae4688e3c422ca27db2e1863552a0c32646b2cfcee4ffc66c6f09
+CONTENT SHA256: c18e820e3b703d4f771c7da3a1b5b4a8eefafce7baa88a468a8a55f10e25f505
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -146213,6 +146254,7 @@ from melder.utilities.helpers.general_helpers import EnumHelpers, SpellInputUtil
 from melder.utilities.helpers.id_builder import IDBuilder
 from melder.utilities.helpers.init_helpers import InitHelpers
 from melder.utilities.synchronization.phase_scheduler import PhaseScheduler
+from melder.utilities.synchronization.running_checks import RunningChecks
 
 if TYPE_CHECKING:
     from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator import (
@@ -146932,7 +146974,7 @@ class Spellbook(Cleanable):
             index_ids.update(spell.spell_index.id for spell in self._inactive_spells.values())
         return tuple(index_ids)
 
-    def _cleanup_and_remove_spell(self, spell: Union[Spell, str]) -> None:
+    def _cleanup_and_remove_spell(self, spell: Union[Spell, str], *, wait_until: Optional[float] = None) -> None:
         """
         Internal
 
@@ -146967,7 +147009,8 @@ class Spellbook(Cleanable):
               `_destroy_spell_index` (the Book maps, the frame's address claim,
               the index's frame registration - the frame's link to this Book's
               spell ids stays -, the lineage state, the index's creation gate,
-              the index crystal, the index), and the spell's local teardown runs
+              the index crystal, the wait for the checks that may still hold
+              the spell, the index), and the spell's local teardown runs
               last. Until 0.2.8318 this method removed the index from the frame
               with the root-wide verb, which dropped the frame's link to the
               Book's spell ids with the Book's last index, and left the index's
@@ -146976,6 +147019,9 @@ class Spellbook(Cleanable):
         Args:
             spell:
                 Live local spell instance or current versioned `spell_id`.
+            wait_until:
+                The moment until which the call may wait for running checks
+                (`RunningChecks.deadline()`), or None to take one of its own.
 
         Returns:
             None.
@@ -147087,6 +147133,7 @@ class Spellbook(Cleanable):
             spell_id=target_spell_id,
             binding_key=target_lookup_key,
             owner_conduit_id=owner_conduit_id,
+            wait_until=wait_until if wait_until is not None else RunningChecks.deadline(),
         )
 
         target_spell._spellbook_cleanup = True
@@ -149215,7 +149262,10 @@ class Spellbook(Cleanable):
             which root registration and removal write under the frame lock, and a
             one-call copy of each other Spellbook's spell map (0.2.8230); a conduit
             or spell added or removed during the walk may be missed or still seen.
-            (lock_residuals, 0.2.8232)
+            (lock_residuals, 0.2.8232) The walk is registered as a running check of
+            that frame, so no spell in it is taken apart before it ends. Until
+            0.2.8350 a cleanup on another thread made it answer None for a spell
+            that was there (GitHub #391).
         """
         try:
             # A spell_id is the object's code (SpellCodeDigest), so the id
@@ -149257,24 +149307,25 @@ class Spellbook(Cleanable):
                 frame = Spellbook._aether._ensure_default_frame()
             # Root registration and removal write the frame's conduit map under the frame lock, which is not held
             # here: walk a one-call snapshot (lock_residuals, 0.2.8232).
-            for frame_conduit in list(frame._conduits.values()):
-                conduit_spellbook = frame_conduit._spellbook
-                if conduit_spellbook is None or conduit_spellbook is self:
-                    continue
-                # Another Book's map, read without that Book's lock: walk a one-call snapshot.
-                for candidate_spell in list(conduit_spellbook._spells.values()):
-                    if (
-                            candidate_spell.spell is spell
-                            or candidate_spell.user_created_object is spell
-                    ):
-                        candidate_spell_id = (
-                            candidate_spell.spell_index.selected_spell_id
-                        )
-                        found = Spellbook._aether._check_for_spell(
-                            candidate_spell_id,
-                            aetheric_frame,
-                        )
-                        return candidate_spell_id if found else None
+            with frame._running_checks.registered():
+                for frame_conduit in list(frame._conduits.values()):
+                    conduit_spellbook = frame_conduit._spellbook
+                    if conduit_spellbook is None or conduit_spellbook is self:
+                        continue
+                    # Another Book's map, read without that Book's lock: walk a one-call snapshot.
+                    for candidate_spell in list(conduit_spellbook._spells.values()):
+                        if (
+                                candidate_spell.spell is spell
+                                or candidate_spell.user_created_object is spell
+                        ):
+                            candidate_spell_id = (
+                                candidate_spell.spell_index.selected_spell_id
+                            )
+                            found = Spellbook._aether._check_for_spell(
+                                candidate_spell_id,
+                                aetheric_frame,
+                            )
+                            return candidate_spell_id if found else None
             spell_id = self._bind.spell_id_inspector(spell)
             found = Spellbook._aether._check_for_spell(spell_id, aetheric_frame)
             return spell_id if found else None
@@ -151695,6 +151746,7 @@ class Spellbook(Cleanable):
             spell_id: str,
             binding_key: tuple[str, str],
             owner_conduit_id: Optional[str],
+            wait_until: Optional[float] = None,
     ) -> None:
         """
         Internal -- idempotently end a LOCAL SpellIndex: the one routine every
@@ -151750,7 +151802,13 @@ class Spellbook(Cleanable):
                the gate registered under the index's id (`_release_unwound_gate`;
                a no-op when none is, as in an automatic world).
             5. The index crystal, when the Crystallizer is activated.
-            6. The index object: `cleanup()`.
+            6. For an index whose version was active, with `wait_until` given: the
+               wait for the checks that were running by now
+               (`_wait_for_running_checks`). One of them can hold the index, and
+               its spell, from the copy it made. An index that only ever held
+               parked versions is in no such copy, so an index move and
+               `bind_inactive` don't wait (0.2.8351, GitHub #391).
+            7. The index object: `cleanup()`.
 
         Args:
             spell_index: The index to end.
@@ -151758,12 +151816,14 @@ class Spellbook(Cleanable):
                 held, moved out or being disposed.
             binding_key: The `(frame_key, bind_key)` key of the departing member.
             owner_conduit_id: The owning conduit id, or None when unconjured.
+            wait_until: The moment until which to wait for running checks before
+                the index is cleaned, or None when no check can hold it.
 
         Threading:
             The route check and pops run under the Book lock; the claim release is
             the frame lookup's leaf call, taken after the Book lock is released, as
             before; the gate release takes no Book or frame lock. No lock or
-            lock-order edge is added.
+            lock-order edge is added. The wait for running checks holds none of them.
         """
         with self._lock:
             self._spells.pop(spell_index, None)
@@ -151796,7 +151856,50 @@ class Spellbook(Cleanable):
         # the index never recorded).
         if self._crystallizer.activated:
             self._crystallizer.emit_spell_index_removed(spell_index.id)
+        if wait_until is not None:
+            self._wait_for_running_checks(spell_id, until=wait_until)
         spell_index.cleanup()
+
+    def _wait_for_running_checks(self, spell_id: str, *, until: float, whole_book_only: bool = False) -> None:
+        """
+        Internal
+
+        Wait, while a spell is being retired, until the checks that it would disturb have ended.
+
+        Purpose:
+            A check goes over a copy of the Book's spells, and the spells in that copy are the live ones. One that made
+            its copy before the spell left the lists would read fields that are gone, and fail a bind or a first meld
+            that has nothing to do with the spell. Until 0.2.8350 that happened, and one of the walks hid the error and
+            left a wrong plan behind (GitHub #391).
+            A check of the whole Book reads the lists several times. A spell that leaves them in between makes it take
+            every spell of the Book for invalid, so that one has to end before the spell leaves them.
+
+        Contract:
+            - The route calls it twice: with `whole_book_only` before it touches a contract or a list, and without once
+              the spell is off every list that a check copies, before its index or the spell itself is cleaned.
+            - Waits only for the checks of this frame that were running at the call, in any of its Books, because a
+              borrower's check reads what its lender lent it. One that begins later can't see the spell any more.
+            - Nobody waits for this call. Binds, melds and checks go on, and new ones begin.
+            - Goes on at `until`, with a warning: a check that is still running then can fail.
+
+        Args:
+            spell_id: The spell that is being retired, for the warning.
+            until: The moment at which to go on anyway. One disposal takes one (`RunningChecks.deadline()`) for both
+                calls, so it never waits longer than `RunningChecks.WAIT_SECONDS`.
+            whole_book_only: True to wait only for checks of the whole Book.
+
+        Returns:
+            None.
+
+        Threading:
+            The caller holds no Melder lock. The calling thread's own checks don't count.
+        """
+        if not self._aetheric_frame._running_checks.wait_for_earlier(until=until, whole_book_only=whole_book_only):
+            self._logger.warning(
+                f"The cleanup of spell {spell_id} went ahead after {RunningChecks.WAIT_SECONDS} s with a check still "
+                "running that began before it. That check can fail.",
+                "_wait_for_running_checks",
+            )
 
     def _remove_from_spell_index(self, *, spell: Spell, source_index: SpellIndex) -> Spell:
         """
@@ -152078,6 +152181,12 @@ class Spellbook(Cleanable):
             0.2.8318). A teardown that starts after the re-check is not ordered
             against the disposal (callers quiesce removals before tearing a Book
             down).
+            The call lets a check of the whole Book that is running in the frame
+            end, takes the spell off every list, and then waits for the other
+            checks that were already running before it takes the spell apart -
+            `RunningChecks.WAIT_SECONDS` at most, both waits together. Until
+            0.2.8350 it waited for none, and a bind or a first meld on another
+            thread could fail (GitHub #391). Nobody waits for this call.
 
         Returns:
             None.
@@ -152172,6 +152281,10 @@ class Spellbook(Cleanable):
             cleaned and raises the cleaned-Book error otherwise; until 0.2.8318
             it read the deleted in-flight set and raised AttributeError
             (spell_cleanup_route_2026_11_30).
+            The call waits twice, with no Book lock held (`_wait_for_running_checks`): after the decision for a running
+            check of the whole Book, and before the version is taken apart, active or parked, for every check that was
+            running when it left the lists. A parked version can be in a check's copy too, when a notch has parked it
+            since (0.2.8351, GitHub #391).
         """
         self.check_cleaned()
         spell_id = spell.spell_id
@@ -152238,6 +152351,11 @@ class Spellbook(Cleanable):
                 )
         # Reached only when this call marked the spell above: nothing between the mark and here can raise.
         try:
+            # One deadline for both waits of this call, the one here and the one before the version is taken apart
+            # (0.2.8351, GitHub #391). A check of the whole Book reads the lists several times, so the version doesn't
+            # leave a contract or a list while one is running.
+            wait_until = RunningChecks.deadline()
+            self._wait_for_running_checks(spell_id, until=wait_until, whole_book_only=True)
             # CONTRACTS FIRST (the owner's order, 2026-10-19): the caller's hook takes the version out of every
             # contract that holds it while it is still live, before anything below invalidates or disposes it;
             # a raise here leaves it undisposed and the finally clears the mark
@@ -152261,7 +152379,7 @@ class Spellbook(Cleanable):
                 # compiled, so there is nothing to invalidate (spell_cleanup_route_2026_11_30).
                 if self._conjured:
                     spell.invalidate_spell(change_reason=SpellStateChangeReason.cleaned_up_spell)
-                self._cleanup_and_remove_spell(spell)
+                self._cleanup_and_remove_spell(spell, wait_until=wait_until)
                 return index_id
             else:
                 # Inactive member: drop just this member; the shared index and its other
@@ -152297,6 +152415,8 @@ class Spellbook(Cleanable):
                             index, self._id
                         )
                     )
+                # A check that began before a notch parked this version can still hold it (0.2.8351, GitHub #391).
+                self._wait_for_running_checks(spell_id, until=wait_until)
                 # Local teardown only (already off the maps); set the guard so
                 # Spell.cleanup() does not re-enter the route (`cleanup_spell`).
                 spell._spellbook_cleanup = True
@@ -156600,6 +156720,8 @@ class Spellbook(Cleanable):
             late-bind marks until the window ends. The phase runners beneath it
             (`SpellbookCreationSystem.run_post_conjure_structural_phases`,
             `SpellCompilerSystem.run_structural_phases`) take no lock either.
+            Registered as a running check of the frame, so a spell in the copies it makes isn't taken apart before it
+            ends (0.2.8351, GitHub #391).
         Args:
             spells: Newly bound spells requiring structural validation.
         Returns:
@@ -156608,10 +156730,11 @@ class Spellbook(Cleanable):
             SpellbookValidationError: If any provided spell validates as broken.
             Exception: Propagates phase execution failures.
         """
-        SpellbookCreationSystem.run_post_conjure_structural_phases(
-            spellbook=self,
-            spells=spells,
-        )
+        with self._aetheric_frame._running_checks.registered():
+            SpellbookCreationSystem.run_post_conjure_structural_phases(
+                spellbook=self,
+                spells=spells,
+            )
 
     def _run_resolution_phases_for_conduit(
             self,
@@ -156658,6 +156781,8 @@ class Spellbook(Cleanable):
             - Restricts cleanup and diagnostics to target-local scope.
         Threading:
             Caller must hold the Spellbook lock for deterministic target revalidation.
+            Registered as a running check of the frame, so a spell in the copies it makes isn't taken apart before it
+            ends (0.2.8351, GitHub #391).
         Args:
             conduit_id: Conduit id for resolution scope.
             target_spell: Spell being resolved locally.
@@ -156667,12 +156792,13 @@ class Spellbook(Cleanable):
             ValueError: If conduit_id is empty or target_spell is None.
             PhaseExecutionError: On non-visibility execution failures.
         """
-        return SpellbookCreationSystem.run_resolution_phases_for_target_spell(
-            spellbook=self,
-            conduit_id=conduit_id,
-            target_spell=target_spell,
-            phase_scheduler_cls=PhaseScheduler,
-        )
+        with self._aetheric_frame._running_checks.registered():
+            return SpellbookCreationSystem.run_resolution_phases_for_target_spell(
+                spellbook=self,
+                conduit_id=conduit_id,
+                target_spell=target_spell,
+                phase_scheduler_cls=PhaseScheduler,
+            )
 
     def _run_deferred_resolution_phases_for_target_spell(
             self,
@@ -156691,6 +156817,8 @@ class Spellbook(Cleanable):
         Threading:
             Caller must hold target spell synchronization for deterministic
             deferred runtime gating.
+            Registered as a running check of the frame, so a spell in the copies it makes isn't taken apart before it
+            ends (0.2.8351, GitHub #391).
         Args:
             conduit_id: Conduit id for deferred-resolution scope.
             target_spell: Spell being resolved in deferred mode.
@@ -156700,12 +156828,13 @@ class Spellbook(Cleanable):
             ValueError: If conduit_id is empty or target_spell is None.
             PhaseExecutionError: On non-visibility execution failures.
         """
-        return SpellbookCreationSystem.run_deferred_resolution_phases_for_target_spell(
-            spellbook=self,
-            conduit_id=conduit_id,
-            target_spell=target_spell,
-            phase_scheduler_cls=PhaseScheduler,
-        )
+        with self._aetheric_frame._running_checks.registered():
+            return SpellbookCreationSystem.run_deferred_resolution_phases_for_target_spell(
+                spellbook=self,
+                conduit_id=conduit_id,
+                target_spell=target_spell,
+                phase_scheduler_cls=PhaseScheduler,
+            )
 
     #endregion
 #endregion
@@ -289471,7 +289600,7 @@ END FILE: src/melder/utilities/custom_exceptions/spellbook_validation_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/custom_exceptions/unresolved_input_error.py
-CONTENT SHA256: 4c0043c8455230ad18fcd728a1747e0a24c61bb1374b775a03157c87ec6459c4
+CONTENT SHA256: 3016d8939a42def6a825fe695b8050f3c7b1ed695c462b810defcb31f3679da8
 SOURCE ENCODING: utf-8
 ================================================================================
 import annotationlib
@@ -289995,7 +290124,10 @@ class UnresolvedInputError(MeldExecutionError):
               SpellIndex under its selected id, described by
               `HiddenProviderReport.describe` in id order.
             - Iterates a copy of the pool: a concurrent bind may change the live
-              dict, which this failure path does not lock.
+              dict, which this failure path does not lock. The walk is registered
+              as a running check of the frame, so no spell in the copy is taken
+              apart before it ends; until 0.2.8350 a cleanup on another thread put
+              an AttributeError in this error's place (GitHub #391).
             - Failure path only; raises nothing of its own.
 
         Args:
@@ -290012,16 +290144,17 @@ class UnresolvedInputError(MeldExecutionError):
             return []
         key = CompilerPhase3._annotation_key(normalized)
         found: Dict[str, Spell] = {}
-        for pooled in spell._spellbook._spell_id_pool.copy().values():
-            if pooled.spell_type in (
-                    SpellType.METHOD,
-                    SpellType.METHOD_WITH_BINDING_NAME,
-                    SpellType.LAMBDA_METHOD_WITH_BINDING_NAME,
-            ):
-                continue
-            if CompilerPhase3._hidden_type_key(pooled) == key:
-                found[pooled.spell_index.selected_spell_id] = pooled
-        return [HiddenProviderReport.describe(spell_id, found[spell_id]) for spell_id in sorted(found)]
+        with spell._spellbook._aetheric_frame._running_checks.registered():
+            for pooled in spell._spellbook._spell_id_pool.copy().values():
+                if pooled.spell_type in (
+                        SpellType.METHOD,
+                        SpellType.METHOD_WITH_BINDING_NAME,
+                        SpellType.LAMBDA_METHOD_WITH_BINDING_NAME,
+                ):
+                    continue
+                if CompilerPhase3._hidden_type_key(pooled) == key:
+                    found[pooled.spell_index.selected_spell_id] = pooled
+            return [HiddenProviderReport.describe(spell_id, found[spell_id]) for spell_id in sorted(found)]
 ================================================================================
 END FILE: src/melder/utilities/custom_exceptions/unresolved_input_error.py
 ================================================================================
@@ -305880,6 +306013,217 @@ class PhaseScheduler(Cleanable):
         self._cancel_signal.cancel()
 ================================================================================
 END FILE: src/melder/utilities/synchronization/phase_scheduler.py
+================================================================================
+================================================================================
+BEGIN FILE: src/melder/utilities/synchronization/running_checks.py
+CONTENT SHA256: c13f17af077daf371fb7293493d7e253c4bb5626b98e396c843b37030f6de97c
+SOURCE ENCODING: utf-8
+================================================================================
+import threading
+import time
+from contextlib import contextmanager
+from typing import ClassVar, Dict, Iterator, Tuple
+
+from melder.utilities.general_base.cleanable import Cleanable
+
+
+class RunningChecks(Cleanable):
+    """
+    The checks that are running in one frame, so that a cleanup can wait for those that may still hold its spell.
+
+    Purpose:
+        A check goes over a copy of a Spellbook's spells. The copy keeps the loop safe, but the spells in it are the
+        live ones. So `cleanup_spell` takes its spell off every list first, then waits here until the checks that were
+        running by then have ended, and only then takes the spell apart. A check that begins later can't see the spell
+        any more, so nobody has to wait for that one (GitHub #391, 0.2.8351).
+        A check of the whole Book needs more: it reads the lists several times and compares what it found. When a spell
+        leaves them in between, it takes the Book for broken. So a cleanup lets one that is running end before it takes
+        its spell off the lists.
+
+    Contract:
+        - `registered()` counts the calling thread's check as running for as long as its block runs. It never waits for
+          a cleanup.
+        - `wait_for_earlier()` returns once every check that was registered before the call has ended, or every one of
+          the whole Book when it is asked for those only. It doesn't wait for one that registers later, however many
+          those are, nor for one of its own thread.
+        - It waits until the given moment at most, and then answers False instead of waiting on. A cleanup takes one
+          moment, `deadline()`, for both of its waits, so it never waits longer than `WAIT_SECONDS`.
+        - A check, here, is everything that reads spells out of a copy without holding the Book's lock: a run of the
+          compiler's phases, and the few reads outside one that do the same.
+
+    Owned State:
+        - `_ended`: the condition that a check notifies when it ends. Its lock guards the two fields below.
+        - `_running`: the number of each check that is running, with the thread that runs it and whether it is one of
+          the whole Book.
+        - `_next_number`: the number that the next check gets. Every lower one belongs to a check that began earlier.
+
+    Threading:
+        Any thread may call either method at any time. The lock is held for a few steps, and never while a check or a
+        cleanup works, so registering holds no check up. The numbers are what lets the wait end: under a steady stream
+        of checks there may never be a moment without one, but the earlier ones always end. A thread that waits must
+        hold no lock that a check takes.
+
+    Lifecycle / Cleanup:
+        One `AethericFrame` owns it, from the frame's birth to its cleanup. `cleanup()` lets a waiting thread go on. It
+        keeps `_ended`, because a check can outlive its frame: a root's teardown waits one second for the melds inside
+        it, and then goes on. Such a check meets the cleaned flag under the lock and ends without an error of its own.
+
+    Registration:
+        MELDER KERNEL - guarded. Each frame creates its own; a user has no reason to register one as a spell.
+
+    Subsystem Context:
+        A neighbour of the gates in `utilities/synchronization/`. A gate holds newcomers back until everybody inside has
+        left. This one holds nobody back, and waits only for those who were there first.
+
+    System Context:
+        One for each frame and not for each Spellbook, because a borrower's check reads the spells that its lender lent
+        it, and a link never leaves its frame.
+
+    AGENT_ACCESS: internal
+
+    AGENT_PURPOSE:
+        access: internal. The checks running in one frame. registered() counts the calling thread's check while its
+        block runs; wait_for_earlier() waits, until a deadline, for the checks that began before it. Melder kernel
+        machinery: read it to understand the runtime, do not drive it directly.
+    """
+
+    __slots__ = Cleanable.__slots__ + ["_ended", "_running", "_next_number"]
+
+    # The longest a cleanup waits for checks, all in all (the owner's decision of 2026-12-28, GitHub #391). It only
+    # matters when a check hangs: one of a whole Book with 3,000 spells took about a second that day.
+    WAIT_SECONDS: ClassVar[float] = 10.0
+
+    def __init__(self) -> None:
+        """
+        Start with no check running.
+
+        Returns:
+            None.
+        """
+        super().__init__()
+        self._ended: threading.Condition = threading.Condition()
+        self._running: Dict[int, Tuple[int, bool]] = {}
+        self._next_number: int = 0
+
+    def cleanup(self) -> None:
+        """
+        End the count, and let a thread that still waits go on.
+
+        Contract:
+            - Idempotent, and double-checked under the lock.
+            - Whoever waits in `wait_for_earlier()` is woken and gets True: nothing is left to wait for.
+            - Keeps `_ended`, a documented post-cleanup field: a check that is still running takes its lock when it
+              ends, and reads the cleaned flag under it.
+
+        Returns:
+            None.
+        """
+        if self._cleaned:
+            return
+        with self._ended:
+            if self._cleaned:
+                return
+            self._cleaned = True
+            self._ended.notify_all()
+            del self._running
+            del self._next_number
+
+    @staticmethod
+    def deadline() -> float:
+        """
+        Return the moment until which a cleanup that begins now may wait.
+
+        Returns:
+            float: `WAIT_SECONDS` from now, on the clock of `time.monotonic()`.
+        """
+        return time.monotonic() + RunningChecks.WAIT_SECONDS
+
+    @contextmanager
+    def registered(self, *, whole_book: bool = False) -> Iterator[None]:
+        """
+        Count the calling thread's check as running while the block runs.
+
+        Contract:
+            - Enter it before the check makes its first copy, and after everything that the check has to wait for, such
+              as a rebuild window or a claim. Otherwise a cleanup could wait for a check that waits for the cleanup's
+              own thread.
+            - The check ends with the block, also when the block raises. The error goes on unchanged.
+            - A block inside another one on the same thread counts as a check of its own.
+
+        Args:
+            whole_book: True for a check of every spell in the Book, which no cleanup may take a spell from while it
+                runs.
+
+        Yields:
+            None.
+
+        Raises:
+            RuntimeError: If the frame that owns this has been cleaned up.
+        """
+        with self._ended:
+            self.check_cleaned()
+            number = self._next_number
+            self._next_number += 1
+            self._running[number] = (threading.get_ident(), whole_book)
+        try:
+            yield
+        finally:
+            with self._ended:
+                if not self._cleaned:
+                    del self._running[number]
+                    self._ended.notify_all()
+
+    def wait_for_earlier(self, *, until: float, whole_book_only: bool = False) -> bool:
+        """
+        Wait until the checks that were registered before this call have ended.
+
+        Contract:
+            - A cleanup calls it twice. The first time, before it touches the lists, for the checks of the whole Book
+              only. The second time, once the spell is off every list that a check copies and before the spell is taken
+              apart, for all of them.
+            - The calling thread's own checks don't count: it can't wait for itself.
+            - The caller holds no lock that a check takes.
+
+        Args:
+            until: The moment at which to stop waiting (`deadline()`). One that has passed makes this a mere look.
+            whole_book_only: True to wait only for checks of the whole Book.
+
+        Returns:
+            bool: True once those checks have ended, or when the frame was cleaned up meanwhile. False when one of them
+            was still running at `until`.
+
+        Raises:
+            RuntimeError: If the frame that owns this had been cleaned up before the call.
+        """
+        with self._ended:
+            self.check_cleaned()
+            first_later = self._next_number
+            return self._ended.wait_for(
+                lambda: self._cleaned or not self._has_earlier(first_later, whole_book_only),
+                timeout=max(0.0, until - time.monotonic()),
+            )
+
+    def _has_earlier(self, first_later: int, whole_book_only: bool) -> bool:
+        """
+        Tell whether another thread still runs a check with a lower number.
+
+        Args:
+            first_later: The first number that doesn't count.
+            whole_book_only: True to look only at checks of the whole Book.
+
+        Returns:
+            bool: True while such a check is running.
+
+        Threading:
+            The caller holds the lock of `_ended`.
+        """
+        own_thread = threading.get_ident()
+        return any(
+            number < first_later and thread != own_thread and (whole_book or not whole_book_only)
+            for number, (thread, whole_book) in self._running.items()
+        )
+================================================================================
+END FILE: src/melder/utilities/synchronization/running_checks.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/synchronization/safeguard.py

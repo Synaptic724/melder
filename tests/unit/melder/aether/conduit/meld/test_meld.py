@@ -33,6 +33,7 @@ from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutio
 from melder.utilities.custom_exceptions.spellbook_validation_error import (
     SpellbookValidationError,
 )
+from melder.utilities.synchronization.running_checks import RunningChecks
 if TYPE_CHECKING:
     from melder.aether.spellbook.bind.spell_index import SpellIndex
 
@@ -499,6 +500,8 @@ class _SpellbookStub:
         self._lookup_spells = lookup_spells or {}
         self._lookup_contracted_spells = lookup_contracted_spells or {}
         self._aetheric_frame_name = aetheric_frame
+        # The frame's count of running checks, which the gate's reruns register in (GitHub #391).
+        self._aetheric_frame = SimpleNamespace(_running_checks=RunningChecks())
         self._aether = aether
         self._spells_by_id = {
             spell.spell_id: spell

@@ -32,6 +32,7 @@ from melder.aether.spellbook.spell_compiler.system.system_diagnostic import (
     SystemDiagnosticSeverity,
 )
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from melder.utilities.synchronization.running_checks import RunningChecks
 
 
 class _IncidentManagerDouble:
@@ -315,7 +316,7 @@ class _World:
             _lookup_contracted_spells={},
             _aetheric_frame_name=None,
             _aether=None,
-            _aetheric_frame=SimpleNamespace(dev_ops_manager=dev_ops_manager),
+            _aetheric_frame=SimpleNamespace(dev_ops_manager=dev_ops_manager, _running_checks=RunningChecks()),
             _run_resolution_phases_for_target_spell=MagicMock(),
             _run_deferred_resolution_phases_for_target_spell=MagicMock(),
         )

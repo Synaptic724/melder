@@ -17,6 +17,7 @@ from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import
 from melder.aether.spellbook.spell_types.spell_types import SpellType
 from melder.aether.spellbook.spellframe_kind.spellframe_kind import SpellframeKind
 from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
+from melder.utilities.synchronization.running_checks import RunningChecks
 
 
 class Greeter(Protocol):
@@ -94,7 +95,9 @@ def _consumer(consumer: type, pool: Dict[str, Any], *params: str) -> SimpleNames
         spell_name=consumer.__name__,
         spell_index=SimpleNamespace(selected_spell_id="consumer"),
         _spell_system_states=SimpleNamespace(get_local_topology=lambda index: topology),
-        _spellbook=SimpleNamespace(_spell_id_pool=pool),
+        _spellbook=SimpleNamespace(
+            _spell_id_pool=pool, _aetheric_frame=SimpleNamespace(_running_checks=RunningChecks()),
+        ),
     )
 
 
