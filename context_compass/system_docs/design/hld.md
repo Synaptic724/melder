@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 20, of 2026-12-28.
+**Signed off:** Not yet. This is a draft. It's draft 21, of 2026-12-28.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 20. Not signed off |
+| Status | Draft 21. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -582,3 +582,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   package folder can't be written (#488). New in "What doesn't match yet": 34.
 - 2026-12-28, draft 20, melder_architect: the owner decided that Melder's cache moves to the user's cache
   folder, and is kept by version (D66, #488).
+- 2026-12-28, draft 21, melder_architect: the owner decided that no program claims an ID, and that a load follows
+  one line of saves (D67, #488, #510).

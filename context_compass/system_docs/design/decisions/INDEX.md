@@ -108,6 +108,15 @@ no other package (D49). It's kept by version: a new version makes its own folder
 older versions. Whether checkpoints and formations count as cache is still open. *Not built yet.* Turned down:
 staying inside the package, and another package that knows the folders.
 
+### D67. No program claims an ID, and a load follows one line of saves
+
+2026-12-28, #488, #510. For Crystallizer, Aether.
+
+No program has to say who it is, and none is refused because another one runs. A load builds from the checkpoint
+that's asked for and those that it continues, never from what another run saved beside them. Programs that share
+a profile share its folder and its checkpoint limit, and laying them out is the user's job. *Not built yet.*
+Turned down: an ID for each program, claimed while it runs, with an error for one in use.
+
 ## Worlds
 
 ### D3. The first conjure settles the mode of a world
