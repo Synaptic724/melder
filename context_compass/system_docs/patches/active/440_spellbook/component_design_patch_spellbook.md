@@ -48,9 +48,9 @@
 - **What people see:** A call that isn't allowed here is refused with its reason, before anything has changed
   (*recovered*). *Not kept today* by `configure_aether_frame` (canvas 3), and by `bind_inactive` on the Book in
   an automatic world. It runs the caller's hooks and claims an id before it refuses, and then gives the id back
-  (run, #440). A lookup that finds nothing gives back `None`, and doesn't raise (the owner, 2026-12-28). *Not
-  kept today* by three of them (canvas 6). When a Book takes over the settings that its world shares, it says
-  so, and leaves alone what somebody else holds (*proposed*). *Not kept today* (canvas 2).
+  (run, #440). How a lookup that finds nothing answers is kept for later, below: today four of the seven give
+  back nothing. Three raise (canvas 6). When a Book takes over the settings that its world shares, it says so,
+  and leaves alone what somebody else holds (*proposed*). *Not kept today* (canvas 2).
 - **Always holds:**
   - The id, the address, the index and the mark for "active" never say different things about a spell (D1). *Not
     kept today* when somebody calls an index directly (canvas of the Binding Pipeline, 12).
@@ -110,6 +110,9 @@ Good questions that aren't urgent. Each is to be thought through, and gets a tic
 1. **Ending a Book while its root lives.** Today `book.cleanup()` takes the spells from under the conduit, and
    its next meld fails with an internal error (canvas 1). Should the Book refuse, so that only the end of the
    root ends it?
+2. **What a lookup that finds nothing does.** Of the Book's seven, four give back `None`, and three raise:
+   `find_spell_index`, `find_spell_key` and `get_spell_permissions` (canvas 6). The library should answer this
+   one way everywhere.
 
 ## How it works
 
@@ -173,7 +176,7 @@ spells in one.
   6. **When nothing is found, some calls raise, and others give back `None`.** `find_spell_index`, `find_spell_key`
      and `get_spell_permissions` raise. `find_spell_by_spell_id`, `get_spell_by_index_id`, `registered_spell_id` and
      `inspect_spell` don't. And some of them also look among what is borrowed. *From reading.*
-     *Decided 2026-12-28:* they all give back `None`.
+     *Kept for later, 2026-12-28.*
   7. **`book.spells` is the live map.** Its text calls it immutable. Nobody can change it through that, but it
      changes by itself. So a loop over it ends with an error when somebody binds or cleans up meanwhile. *From
      reading.*
@@ -351,7 +354,7 @@ For **the settings**:
     was made without a configuration. *Today*, it raises, and the world is dynamic already. *Open,* until the owner
     has answered.
 
-For **"a lookup that finds nothing gives back nothing"** (the owner, 2026-12-28):
+For **"a lookup that finds nothing gives back nothing"** (*open*, kept for later):
 
 15. Ask for something that isn't there, with each of the seven lookups. All of them give back `None`. *Today*, three
     of them raise. And go through `book.spells` while another thread binds. The loop ends without an error, and has

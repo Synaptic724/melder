@@ -83,6 +83,9 @@ They stand on #398 in full, under "Next questions".
 4. **Does `with book:` go?** (canvas 8) Today, it only holds a lock. *Proposed:* yes, because everybody expects
    something else from it. `with book.conjure() as root:` does that.
 
+5. **What does a lookup that finds nothing do, in the whole library?** (canvas 6) Of the Book's seven, four give
+   back `None` and three raise. Kept for later by the owner (2026-12-28).
+
 ### Open questions: Conduit
 
 1. Canvas 1: somebody uses a child conduit through an old reference. *Proposed:* as long as it lies in its pool, it
