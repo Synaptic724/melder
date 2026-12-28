@@ -81,8 +81,11 @@
   which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
 - **Threads** (D62, D63): any thread may bind, scan or ask for an id, at any moment. The binds of one Book are made
   one at a time. Hooks run outside that step, because a hook may bind something itself (the owner, 2026-09-21 and
-  2026-09-22). Two threads that bind the same thing at once get one spell and one refusal (*proposed*). *Not kept
-  today* in full beside a cleanup on another thread (#391).
+  2026-09-22). Two threads that bind the same thing at once get one spell and one refusal, and the refused bind is
+  rolled back (the owner, 2026-12-28). Within one Book, the second bind waits for the first. Binds of different
+  Books don't wait for each other: a check on the spell's id and address refuses the second one. The owner doesn't
+  think that they need to be made one at a time, and wants to go over it on a ticket (2026-12-28). *Not kept today*
+  in full beside a cleanup on another thread (#391).
 - **Cleanup, one of its responsibilities** (required in everything, D57 and D64): each thing releases every
   reference that it holds, and ends what it owns. **Used:** its one owner calls it, at the moment in the table. A
   second cleanup does nothing, and nothing uses the thing afterward.
@@ -95,9 +98,10 @@
   | The index of a spell | The Spellbook | One for all. It has its own lock. Which version is active is read without it | When its last version goes, or when its Book ends. It lets go of its list of versions. Its id and its address, which are plain text, stay |
   | A scan | The call that runs it | One thread. Each call makes its own | When the call returns. *Not kept today* (by reading): nothing calls its cleanup |
 
-  What a refused bind had made, it releases itself, before the error reaches the caller (*proposed*). *Not kept
-  today:* it leaves an index behind that nobody ends (#441). What the id work remembers for one bind ends with that
-  bind (*proposed*, #409). A borrower of a spell only lets go of it: that is ConduitWard's.
+  What a refused bind had made, it releases itself, before the error reaches the caller (the owner, 2026-12-28).
+  *Not kept today* when one of the first checks refuses: the version list that was just made is never cleaned up,
+  and only Python frees it. Nothing of it stays in the Book (#441, read and not run). What the id work remembers for
+  one bind ends with that bind (*proposed*, #409). A borrower of a spell only lets go of it: that is ConduitWard's.
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #409, #411, #462, #463, #464, #465, #471 (case 16) and #472 (canvas 4).
   Without a ticket yet: canvas 9, the data inside an object (canvas 7), `remove_from_spell_index` (D56), and the
@@ -471,7 +475,7 @@ For **"when something goes wrong in the middle of a scan, it raises, and what wa
     today when B is a name that the module imports. When B is a marked function that is bound as `many`, or a marked
     lambda, the error names nothing (run, #441).
 
-For **"two threads that bind the same thing get one spell"** (D62), *proposed*:
+For **"two threads that bind the same thing get one spell"** (the owner, 2026-12-28):
 
 20. Eight threads bind eight different classes of one Book at the same moment, 100 times. All eight are bound each
     time. Not run.
