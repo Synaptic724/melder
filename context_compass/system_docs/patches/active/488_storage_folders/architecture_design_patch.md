@@ -1,0 +1,102 @@
+<!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
+     value. -->
+
+# Design patch: the whole, where Melder stores things
+
+- **Signed off:** Not yet. This is a draft. #488 is deferred until the owner takes it up.
+- **Worked in:** Nothing yet.
+- **Comes from:** #488, with the owner's ideas of 2026-12-28, and #509.
+- **Builds on:** Nothing.
+
+Everything below is *proposed*, unless it says otherwise.
+
+## Main parts
+
+| What is stored | The part that saves and loads it | Its kind |
+| --- | --- | --- |
+| Saved build plans | Spellbook | Melder can make it again |
+| Caches of Melder's own built files, such as the bind guard | The loader that runs at import | Melder can make it again |
+| Checkpoints | Crystallizer | People save it on purpose |
+| Formations | Crystallizer | People save it on purpose |
+
+**One small new thing says where all of this lies.** It sits at the bottom, and uses nothing else of Melder, so
+code that runs at import can use it. Each part keeps its own saving, loading and cleanup.
+
+## Who may use what
+
+Every part that saves or loads asks that one place for its folder, for both. No part works out a folder itself.
+
+## What holds everywhere
+
+**The folders**
+- Melder writes nothing inside its installed package.
+- What it can make again lies in the user's cache folder, and what people saved lies in the user's data folder.
+
+| System | Can be made again | Saved by people |
+| --- | --- | --- |
+| Linux | `melder` under `$XDG_CACHE_HOME`, or `~/.cache` | `melder` under `$XDG_DATA_HOME`, or `~/.local/share` |
+| macOS | `~/Library/Caches/melder` | `~/Library/Application Support/melder` |
+| Windows | `%LOCALAPPDATA%\melder\Cache` | `%LOCALAPPDATA%\melder\Data` |
+
+- One environment variable, `MELDER_HOME`, holds one absolute path. Set, it moves both, to `cache` and `data` under
+  that path. It's read when `melder` is imported.
+- In both places, each installed copy of Melder has a folder of its own, named by a short hash of the folder that the
+  package is installed in. So two programs with different versions never share one.
+
+**What can be made again**
+- Under the copy's folder lies one folder for each version of Melder.
+- When a version makes its folder, it deletes the other version folders of the same copy, and nothing else. Two
+  processes may do this at once, and neither fails.
+- Anything there may be deleted at any time, also while a program runs. Melder makes it again.
+- There are at most 100 saved build plans in a version's folder. The one saved longest ago goes first (#509).
+
+**What people saved**
+- A new version of Melder never deletes or moves it.
+- Only a call made for it deletes a checkpoint or a formation, and the limit that checkpoints have already.
+
+**When a folder can't be written**
+- The caches are skipped, and Melder runs on (*recovered*).
+- Saving a checkpoint or a formation raises, and names the folder and `MELDER_HOME`.
+
+**Also**
+- Melder needs no other package (D49), so it works these folders out itself.
+- **Cleanup** (D57, D64): the new place holds only paths, and has nothing to end. On disk, each set of files has one
+  part that's responsible for removing them: the version folders, the new place; the build plans above the limit,
+  Spellbook's cache; checkpoints and formations, the Crystallizer.
+
+## What changes for people
+
+- What Melder saves is no longer found inside `site-packages`.
+- Checkpoints and formations that were saved under the package stay where they are, and aren't found any more. The
+  release note says where they are.
+- A world's own setting for a cache folder names a folder inside Melder's cache folder, no longer inside the package.
+
+## Methods and structure
+
+As the whole system (D59, D61, D63). No exceptions.
+
+## Kinds of checks
+
+None has been run.
+
+1. With the package installed read-only: bind, conjure, save a checkpoint, start again, and load it.
+2. With `MELDER_HOME` set: nothing is written outside it.
+3. Install a newer version into the same environment. The older version's folder is gone, another environment's is
+   untouched, and the checkpoints still load.
+4. Start two processes of a new version at once. Neither fails.
+5. Delete the cache folder while a program runs. It goes on.
+6. Save build plans for 101 pairs of world and root conduit. There are 100 files.
+
+## Why
+
+- The owner wants this reorganized: it lies inside `site-packages` with a normal install, and people have to be able
+  to delete what's in it (#488).
+- The owner's ideas: do it as Poetry does, and give each version of Melder a folder that replaces the others. Which
+  parts to keep, and how to manage them, is left to the team (as melder_0 reports).
+- Turned down: a version's folder that all programs share, because a new version would delete another program's.
+
+## How it is today
+
+Read at Melder 0.2.8350, and not run. All four lie inside the package folder. The build plans can be moved inside the
+package only, for each world. A read-only install skips the caches, and saving a checkpoint or a formation raises.
+Checkpoints have a limit, and build plans have none.

@@ -157,11 +157,17 @@ They stand on #398 in full, under "Next questions".
 1. Canvas 13: does a cluster follow a notch? *Proposed:* yes, by sharing the whole index instead of one version.
    Then canvas 14 is settled, too.
 
-### Open questions: Crystallizer
+### Open questions: where Melder stores things
 
-1. **What should an automatic checkpoint do when it can't be written?** (#488) Today the error comes out of the
-   change that set it off. *Proposed:* the change goes through, and the failure is logged and reported, not raised.
-2. **Where does the setting for the cache folder live, and what does it cover?** (#488) *Proposed:* one setting
-   on the configuration of the `Aether`, for the checkpoints and the saved build plans. The owner thinks that it
-   belongs in one central place, and is open to an environment variable that holds one path. #488 is deferred, as
-   a known issue, and this question with it (2026-12-28).
+All of #488, which is deferred until the owner takes it up.
+
+1. **Are checkpoints and formations kept away from what a new version may delete?** *Proposed:* yes, in the user's
+   data folder, and no version ever deletes them.
+2. **Does each installed copy keep its own checkpoints, as today, or do all programs of a user share them?**
+   *Proposed:* each copy keeps its own.
+3. **What is the limit of the saved build plans?** (#509) *Proposed:* 100 files, and the one saved longest ago goes
+   first.
+4. **Does Melder get a call that deletes the saved build plans?** *Proposed:* not yet. The folder is known, and may
+   be deleted.
+5. **What should an automatic checkpoint do when it can't be written?** Today the error comes out of the change that
+   set it off. *Proposed:* the change goes through, and the failure is logged and reported, not raised.
