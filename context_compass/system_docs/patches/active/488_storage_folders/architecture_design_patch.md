@@ -5,7 +5,7 @@
 
 - **Signed off:** Not yet. This is a draft. The owner wants #488 built (2026-12-28), and it's built after the sign-off.
 - **Worked in:** Nothing yet.
-- **Comes from:** #488, with what the owner said on 2026-12-28, #509 and D66.
+- **Comes from:** #488, with what the owner said on 2026-12-28, #509, #506 and D66.
 - **Builds on:** Nothing.
 
 Everything below is *proposed*, unless it says otherwise.
@@ -78,6 +78,8 @@ No part works out a folder or an ID itself.
 
 **Also**
 - Melder needs no other package, so it works these folders out itself (D49, D66).
+- The loader at import closes every file that it opens (D64). Today it leaves each bundle that it reads to Python
+  (#506, part of this refactor by the owner, 2026-12-28).
 - **Cleanup** (D57, D64): the claim on an ID is released by the Aether, which owns it. On disk, the version folders
   are removed by the new place, the build plans above the limit by Spellbook's cache, and checkpoints and
   formations by the Crystallizer.
