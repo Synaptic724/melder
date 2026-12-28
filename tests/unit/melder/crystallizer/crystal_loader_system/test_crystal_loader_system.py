@@ -6,6 +6,8 @@ before any replay), and the loader's durable load state.
 
 Runs only on 3.14t (melder package root import chain).
 """
+from typing import Dict, Optional, Tuple
+
 import pytest
 
 from melder.crystallizer.crystal_loader_system.load_admission import (
@@ -342,14 +344,14 @@ def test_detach_profile_chain_refuses_unknown_checkpoints():
         record_system.cleanup()
 
 
-def _stub_host(frames):
+def _stub_host(frames: Dict[str, Dict[str, Tuple[str, ...]]]) -> object:
     """
     Build a minimal Aether stand-in for host-preflight unit runs.
 
-    The admission plane touches exactly: `_aetheric_frames` (registry
-    read, never creating), `frame.frame_configuration.system_state.name`,
-    and the PUBLIC cloud probes `has_conduit_name` / `has_cluster_name`
-    via `frame.conduit_cloud` (public_cloud_seams 2026-07-12) - so the
+    The admission plane touches exactly: `_aetheric_frames` and
+    `find_frame` (registry reads, never creating), and the PUBLIC cloud
+    probes `has_conduit_name` / `has_cluster_name` via
+    `frame.conduit_cloud` (public_cloud_seams 2026-07-12) - so the
     stubs carry exactly those surfaces.
     """
     class _StubCloud:
@@ -363,24 +365,25 @@ def _stub_host(frames):
         def has_cluster_name(self, cluster_name):
             return cluster_name in self._clusters
 
-    class _StubState:
-        def __init__(self, name):
-            self.name = name
-
-    class _StubFrameConfiguration:
-        def __init__(self, state_name):
-            self.system_state = _StubState(state_name)
-
     class _StubFrame:
-        def __init__(self, state_name="dynamic", taken_names=(),
-                     clusters=()):
-            self.frame_configuration = _StubFrameConfiguration(state_name)
+        """A live frame with the conduit and cluster names that are taken in it."""
+
+        def __init__(
+                self,
+                taken_names: Tuple[str, ...] = (),
+                clusters: Tuple[str, ...] = (),
+        ) -> None:
+            """Keep both lists of names behind the frame's cloud."""
             # Public accessor spelling (public_cloud_seams 2026-07-12).
             self.conduit_cloud = _StubCloud(taken_names, clusters)
 
     class _StubAether:
         def __init__(self, frame_map):
             self._aetheric_frames = frame_map
+
+        def find_frame(self, aetheric_frame_name: str) -> Optional[_StubFrame]:
+            """Return the frame of this name or None, and never create one, as Aether does."""
+            return self._aetheric_frames.get(aetheric_frame_name)
 
     built = {
         name: _StubFrame(**spec) for name, spec in frames.items()
@@ -397,7 +400,7 @@ def _retargetable_record():
         "created_at": "01J1",
         "description": "",
         "payloads": {
-            "frame": {"alpha": {"system_state": "dynamic"}},
+            "frame": {"alpha": {"system_state_name": "dynamic"}},
             "spellbook": {
                 "book-1": {"spellbook_id": "book-1", "frame_name": "alpha"},
             },
@@ -415,6 +418,14 @@ def _retargetable_record():
             },
         },
     }
+
+
+def _conduit_record() -> Dict[str, object]:
+    """The same record as one saved conduit, which carries no frame record."""
+    record = _retargetable_record()
+    record["scope"] = {"conduit_id": "cond-1"}
+    del record["payloads"]["frame"]
+    return record
 
 
 def test_retarget_rewrites_the_detached_window_only():
@@ -464,7 +475,7 @@ def test_retarget_refuses_multi_frame_windows_and_bad_names():
     admission_plane = LoadAdmission(record_system)
     formation_record = _retargetable_record()
     formation_record["payloads"]["frame"]["gamma"] = {
-        "system_state": "dynamic"
+        "system_state_name": "dynamic"
     }
     try:
         for bad_target in ("beta", ""):
@@ -481,30 +492,46 @@ def test_retarget_refuses_multi_frame_windows_and_bad_names():
         record_system.cleanup()
 
 
-def test_host_preflight_reports_all_four_check_kinds():
+@pytest.mark.parametrize("skip_existing", [False, True])
+def test_saved_frame_is_refused_when_a_live_frame_has_its_name(skip_existing: bool) -> None:
+    """
+    Contract (owner decision, 2026-12-28, GitHub #416): a whole saved frame
+    raises when the host has a frame of its name, with skip_existing as well,
+    and the error names the frame and says that nothing was built.
+    """
+    record_system = PersistenceSystem()
+    admission_plane = LoadAdmission(record_system, aether=_stub_host({"alpha": {}}))
+    try:
+        plan = admission_plane.plan_formation_load(
+            _retargetable_record(), skip_existing=skip_existing
+        )
+        try:
+            with pytest.raises(RuntimeError, match="frame 'alpha' already exists.*nothing was built"):
+                admission_plane.execute_plan(plan)
+        finally:
+            plan.cleanup()
+    finally:
+        admission_plane.cleanup()
+        record_system.cleanup()
+
+
+def test_host_preflight_reports_all_three_check_kinds() -> None:
     """
     Contract (S1): against a wired host, the preflight reports frame
-    absence as info, posture conflict as warning, and conduit/cluster
-    name collisions as blockers; with no host wired it reports empty.
+    absence as info, and conduit/cluster name collisions as blockers; with
+    no host wired it reports empty.
     """
     record_system = PersistenceSystem()
     host = _stub_host({
-        "alpha": {
-            "state_name": "automatic",
-            "taken_names": ("pump",),
-            "clusters": ("pod",),
-        },
+        "alpha": {"taken_names": ("pump",), "clusters": ("pod",)},
     })
     admission_plane = LoadAdmission(record_system, aether=host)
     bare_plane = LoadAdmission(PersistenceSystem())
     try:
-        plan = admission_plane.plan_formation_load(_retargetable_record())
+        plan = admission_plane.plan_formation_load(_conduit_record())
         try:
             findings = admission_plane._preflight_host(plan)
             by_check = {row["check"]: row for row in findings}
-            assert by_check["frame_posture_conflict"]["severity"] == (
-                "warning"
-            )
             assert by_check["conduit_name_taken"]["severity"] == "blocker"
             assert by_check["cluster_name_taken"]["severity"] == "blocker"
             assert bare_plane._preflight_host(plan) == []
@@ -528,7 +555,7 @@ def test_host_preflight_reports_all_four_check_kinds():
         record_system.cleanup()
 
 
-def test_host_blockers_refuse_before_any_replay_unless_skipping():
+def test_host_blockers_refuse_before_any_replay_unless_skipping() -> None:
     """
     Contract (S1): host-collision blockers refuse execute_plan BEFORE the
     engine is even imported (teach-grade error names the rows); the same
@@ -536,11 +563,11 @@ def test_host_blockers_refuse_before_any_replay_unless_skipping():
     """
     record_system = PersistenceSystem()
     host = _stub_host({
-        "alpha": {"state_name": "dynamic", "taken_names": ("pump",)},
+        "alpha": {"taken_names": ("pump",)},
     })
     admission_plane = LoadAdmission(record_system, aether=host)
     try:
-        plan = admission_plane.plan_formation_load(_retargetable_record())
+        plan = admission_plane.plan_formation_load(_conduit_record())
         try:
             try:
                 admission_plane.execute_plan(plan)
@@ -554,7 +581,7 @@ def test_host_blockers_refuse_before_any_replay_unless_skipping():
             plan.cleanup()
 
         armed = admission_plane.plan_formation_load(
-            _retargetable_record(), skip_existing=True
+            _conduit_record(), skip_existing=True
         )
         try:
             assert armed.skip_existing is True

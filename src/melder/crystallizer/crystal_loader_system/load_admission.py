@@ -52,9 +52,13 @@ class LoadAdmission(Cleanable):
           additive "admission" payload only.
         - Formation windows are minted here in the canonical kind order
           (moved from the ledger in S4) so folds see parents first.
+        - A saved frame is loaded whole, and only where no live frame has
+          its name: `execute_plan` refuses it before anything is built (owner
+          decision, 2026-12-28, GitHub #416). A saved conduit loads into a
+          live frame.
         - The persistence record and optional `Aether` host are borrowed;
           admission never cleans either collaborator and never creates a frame
-          merely to inspect host posture.
+          merely to look for one.
 
     Threading:
         Thread-confined to its owning CrystalLoaderSystem, which
@@ -80,7 +84,7 @@ class LoadAdmission(Cleanable):
         `refuse_on_blockers=True`, so blocker refusal is standard admission, not an opt-in; and
         adjudication is a VIEW - raw preflight findings are never rewritten, scope-expected
         warnings are only RECLASSIFIED into the additive "admission" payload. It never creates a
-        frame merely to inspect host posture.
+        frame merely to look for one.
 
     AGENT_ACCESS: internal
 
@@ -117,10 +121,11 @@ class LoadAdmission(Cleanable):
             aether:
                 Optional borrowed Aether singleton (S1 load-scope
                 maturity): when supplied, formation loads run the HOST
-                preflight - live-world collision checks (frame presence/
-                posture, conduit and cluster name collisions) - before
-                any replay. None = bare-record posture: no host to check,
-                host preflight reports empty (unit suites over records).
+                preflight - live-world collision checks (frame presence,
+                conduit and cluster name collisions) - before any replay,
+                and a saved frame is refused when a live frame has its name.
+                None = bare-record posture: no host to check, host preflight
+                reports empty (unit suites over records).
 
         Returns:
             None.
@@ -362,6 +367,8 @@ class LoadAdmission(Cleanable):
         Contract:
             - The engine refuses "blockers" verdicts BEFORE any replay
               (standard admission; teach-grade error names the rows).
+            - A saved frame whose name a live frame has is refused first of
+              all, with or without skip_existing (`_refuse_existing_frame`).
             - S1 HOST PREFLIGHT (conduit/frame scopes, live host wired):
               live-world collision findings are computed FIRST; host
               blockers refuse pre-replay unless the plan carries
@@ -390,11 +397,13 @@ class LoadAdmission(Cleanable):
 
         Raises:
             RuntimeError:
-                If the admission plane was cleaned, admission refused the
-                load (host-collision or preflight blockers), or a replay
-                stage failed (after teardown; cause chained).
+                If the admission plane was cleaned, a live frame has the
+                saved frame's name, admission refused the load
+                (host-collision or preflight blockers), or a replay stage
+                failed (after teardown; cause chained).
         """
         self.check_cleaned()
+        self._refuse_existing_frame(plan)
         host_findings = self._preflight_host(plan)
         host_blockers = [
             row for row in host_findings
@@ -449,6 +458,51 @@ class LoadAdmission(Cleanable):
         }
         return payload
 
+    def _refuse_existing_frame(self, plan: LoadPlan) -> None:
+        """
+        Refuse a whole saved frame when a live frame already has its name.
+
+        Purpose:
+            A saved frame isn't mixed into a live one (owner decision,
+            2026-12-28, GitHub #416). In an automatic frame, what came in
+            could not link or bind, and a load with a link in it failed there
+            halfway.
+
+        Contract:
+            - Frame scope only. A saved conduit loads into a live frame, and a
+              checkpoint replays a whole world, so both pass.
+            - Any live frame counts, whatever its mode is, and also before its
+              first conjure.
+            - `skip_existing` makes no difference: it is for names that are
+              taken inside a frame.
+            - Asks `Aether.find_frame`, which never creates a frame. No other
+              thread can create one of this name after the check, because the
+              load holds its plane claim until it ends.
+            - No host wired (self._aether is None) -> nothing to check.
+
+        Args:
+            plan:
+                The plan about to run. A retargeted window carries the target's
+                name, so that is the name that has to be free.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError:
+                If a live frame has the name. Nothing has been built by then,
+                and the live frame is untouched.
+        """
+        if self._aether is None or plan.scope != "frame":
+            return
+        for frame_name in dict(dict(plan.chain[0].get("payloads", {})).get("frame", {})):
+            if self._aether.find_frame(str(frame_name)) is not None:
+                raise RuntimeError(
+                    "Load refused: the frame {0!r} already exists. A saved frame is only loaded where no "
+                    "frame of its name exists, so nothing was built and the live frame is unchanged. Load it "
+                    "before anything creates that frame, for example right after a restart.".format(str(frame_name))
+                )
+
     def _preflight_host(self, plan: LoadPlan) -> List[Dict[str, object]]:
         """
         Compute live-world collision findings for one formation plan.
@@ -460,11 +514,12 @@ class LoadAdmission(Cleanable):
               registry directly (documented private seam - the
               crystallizer is Aether-owned; under lazy frames an
               _ensure_frame probe would BIRTH the frame it checks for).
-            - Checks: frame missing -> "info" (replay creates it);
-              recorded-vs-live posture conflict -> "warning"; conduit
-              name collision -> "blocker"; cluster name collision ->
-              "blocker". Both collision checks use the frame's public
-              `conduit_cloud` accessor and public name probes.
+            - Checks: frame missing -> "info" (replay creates it; a saved
+              frame whose name is taken was refused before this, see
+              `_refuse_existing_frame`); conduit name collision -> "blocker";
+              cluster name collision -> "blocker". Both collision checks use
+              the frame's public `conduit_cloud` accessor and public name
+              probes.
             - No host wired (self._aether is None) -> empty findings.
 
         Args:
@@ -482,32 +537,12 @@ class LoadAdmission(Cleanable):
         payloads = dict(window.get("payloads", {}))
         frames = self._aether._aetheric_frames
 
-        for frame_name, frame_payload in dict(
-                payloads.get("frame", {})
-        ).items():
-            live_frame = frames.get(str(frame_name))
-            if live_frame is None:
+        for frame_name in dict(payloads.get("frame", {})):
+            if frames.get(str(frame_name)) is None:
                 findings.append({
                     "check": "frame_missing", "severity": "info",
                     "kind": "frame", "key": str(frame_name),
                     "detail": "replay postures it into existence",
-                })
-                continue
-            recorded_state = dict(frame_payload).get("system_state")
-            live_state = str(
-                live_frame.frame_configuration.system_state.name
-            )
-            if (
-                recorded_state is not None
-                and str(recorded_state) != live_state
-            ):
-                findings.append({
-                    "check": "frame_posture_conflict",
-                    "severity": "warning",
-                    "kind": "frame", "key": str(frame_name),
-                    "detail": "recorded={0} live={1}".format(
-                        recorded_state, live_state
-                    ),
                 })
 
         book_frames = {

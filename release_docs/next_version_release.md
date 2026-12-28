@@ -1,4 +1,4 @@
-# Melder 0.2.8346
+# Melder 0.2.8347
 
 **Unreleased**
 
@@ -318,7 +318,26 @@ and skipped, and a failed lookup of the frame's RiskManager skipped the call sil
 caller. A healthy RiskManager does not raise there; the change matters when it has a defect, which now shows where
 it happens. A late bind that fails this way leaves its spell bound, as after any failure past its registration.
 
+## A saved frame is only loaded where no frame of its name exists
+
+**Breaking change:** `Crystallizer.restore_formation` refuses a formation of a whole frame when a frame of that name
+already exists (GitHub issue #416). It raises `RuntimeError` before anything is built, names the frame, and leaves the
+live one as it is. That holds whatever mode the live frame is in, before its first conjure as well, and also with
+`skip_existing=True`, which is for conduit and cluster names that are taken. With `target_frame_name`, the target's name
+has to be free.
+
+Until now the saved frame was mixed into the live one. In an automatic frame, what came in could not link or bind, and a
+saved frame that held a link failed halfway and was torn down again. The report was meant to warn about the two modes,
+but the check read the record under a wrong name, so the warning never came.
+
+To upgrade, load a saved frame before anything creates a frame of its name, for example right after a restart. Nothing
+changes for a formation of one conduit, which still loads into a live frame, or for `load_checkpoint`.
+
 ## Packaging and documentation
+
+The docstrings of `Crystallizer.restore_formation` and of the internal `LoadAdmission` and `CrystalLoaderSystem` say
+when a saved frame is refused, and the expert lesson "Restore and cold boot" says where a saved conduit and a saved
+frame can be loaded (GitHub issue #416).
 
 The docstrings of the internal `SpellCompilerSystem` and `SpellCompilerArtifact`, and of the compiler's phases 5 to 7,
 say who owns what a check of a whole Spellbook builds: the new internal `ResolutionRunArtifacts` holds the blueprint of
@@ -386,4 +405,4 @@ The internal-bind guard manifest holds 645 entries (639 at 0.2.8330): the new va
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner` and the compiler's `ResolutionRunArtifacts` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8346.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8347.

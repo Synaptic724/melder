@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 7eaa4fdff01f996b2093e6bf16064d56351e7d33ab473fd2dccc3a87c65bc90b
+SOURCE FINGERPRINT: 39ca39f7a1d9e276c15c52d7d77e89fe1baa37465be0e980576d715725071986
 FILE COUNT: 446
 
 ================================================================================
@@ -74130,7 +74130,7 @@ END FILE: docs/expert/research.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/expert/restore.md
-CONTENT SHA256: 663c9760dab1d9a224431d74b351ff038f232d967896c13ff5581e46a7d6bbf8
+CONTENT SHA256: 8427379c1274d1f4efbdd15a6c007af9bc74bdc085e84548ac9ad3deb6e6331f
 SOURCE ENCODING: utf-8
 ================================================================================
 # Restore and cold boot
@@ -74174,6 +74174,16 @@ root-only readers refuse safely; valid older root-only records remain readable.
 
 Quiesce ordinary lesser/SpellSpace creation, cleanup and lineage changes during
 live restore. Transaction load authority does not drain those pool cycles.
+
+## Load one saved piece
+
+`save_formation` keeps one conduit with its Spellbook, or a whole frame, under a name that you choose.
+`restore_formation` loads that piece again, and leaves the rest of the world alone:
+
+- A saved conduit loads into a live frame, beside what is already there. When its name is taken there, the load
+  raises before it builds anything. With `skip_existing=True`, the conduit is built without a name instead.
+- A saved frame loads only where no frame of its name exists. Otherwise the load raises before it builds anything, and
+  the live frame stays as it is. Load it before anything creates that frame, for example right after a restart.
 
 ## Follow both demonstrations
 
@@ -85254,10 +85264,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 808744f4c69ed7063faa19e3d6c0cafbb958682b652be4fe1c9113688c4244dc
+CONTENT SHA256: 347fd9f044bcfe6f4648ebac8077be8dcb77f40f145f3c2016e25f08d55a04a2
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8346
+# Melder 0.2.8347
 
 **Unreleased**
 
@@ -85577,7 +85587,26 @@ and skipped, and a failed lookup of the frame's RiskManager skipped the call sil
 caller. A healthy RiskManager does not raise there; the change matters when it has a defect, which now shows where
 it happens. A late bind that fails this way leaves its spell bound, as after any failure past its registration.
 
+## A saved frame is only loaded where no frame of its name exists
+
+**Breaking change:** `Crystallizer.restore_formation` refuses a formation of a whole frame when a frame of that name
+already exists (GitHub issue #416). It raises `RuntimeError` before anything is built, names the frame, and leaves the
+live one as it is. That holds whatever mode the live frame is in, before its first conjure as well, and also with
+`skip_existing=True`, which is for conduit and cluster names that are taken. With `target_frame_name`, the target's name
+has to be free.
+
+Until now the saved frame was mixed into the live one. In an automatic frame, what came in could not link or bind, and a
+saved frame that held a link failed halfway and was torn down again. The report was meant to warn about the two modes,
+but the check read the record under a wrong name, so the warning never came.
+
+To upgrade, load a saved frame before anything creates a frame of its name, for example right after a restart. Nothing
+changes for a formation of one conduit, which still loads into a live frame, or for `load_checkpoint`.
+
 ## Packaging and documentation
+
+The docstrings of `Crystallizer.restore_formation` and of the internal `LoadAdmission` and `CrystalLoaderSystem` say
+when a saved frame is refused, and the expert lesson "Restore and cold boot" says where a saved conduit and a saved
+frame can be loaded (GitHub issue #416).
 
 The docstrings of the internal `SpellCompilerSystem` and `SpellCompilerArtifact`, and of the compiler's phases 5 to 7,
 say who owns what a check of a whole Spellbook builds: the new internal `ResolutionRunArtifacts` holds the blueprint of
@@ -85645,7 +85674,7 @@ The internal-bind guard manifest holds 645 entries (639 at 0.2.8330): the new va
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner` and the compiler's `ResolutionRunArtifacts` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8346.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8347.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

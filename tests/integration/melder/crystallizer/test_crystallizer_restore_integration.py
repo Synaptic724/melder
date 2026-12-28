@@ -10,6 +10,8 @@ address a bare bind of RestoreAlpha has - because every version of an index is b
 
 Runs only on 3.14t (melder package root import chain).
 """
+from pathlib import Path
+
 import pytest
 
 from melder.aether.aether import Aether
@@ -2854,6 +2856,197 @@ def test_skip_existing_formation_composes_over_a_live_world(cache_root):
     survivor = cloud.get_conduit("keeper")
     assert survivor._id == resident_id
     assert survivor.cleaned is False
+
+
+def _boot_with_a_saved_frame_and_conduit() -> Crystallizer:
+    """
+    Save one dynamic world twice, as a whole frame and as a single conduit,
+    then boot again without it.
+
+    Contract:
+        The frame is "default", and its only root conduit "keeper" holds
+        RestoreAlpha. The formations are "whole-frame" and "one-conduit".
+
+    Returns:
+        Crystallizer: The activated singleton after the boot; no frame is live.
+    """
+    crystallizer = _activate_crystallizer()
+    book = _dynamic_book()
+    book.bind(
+        spell=RestoreAlpha,
+        existence=Existence.unique,
+        permissions="create",
+    )
+    keeper = book.conjure(dynamic=True, name="keeper")
+    crystallizer.save_formation("whole-frame", frame_name="default")
+    crystallizer.save_formation("one-conduit", conduit_id=keeper._id)
+    return _fresh_boot()
+
+
+def _live_book(mode: str) -> Spellbook:
+    """
+    Put a Book of its own into the live "default" frame.
+
+    Args:
+        mode: "dynamic" or "automatic", the mode that the Book's conjure settles.
+
+    Returns:
+        Spellbook: The Book, holding RestoreGamma and not conjured yet.
+    """
+    if mode == "dynamic":
+        book = _dynamic_book()
+    else:
+        configuration = SpellbookConfiguration().with_defaults()
+        configuration.set_property("phase_scheduler_workers_per_spellbook", 1)
+        configuration.finalize()
+        book = Spellbook(configuration=configuration)
+    book.bind(
+        spell=RestoreGamma,
+        existence=Existence.unique,
+        permissions="create",
+    )
+    return book
+
+
+def test_saved_frame_loads_where_no_frame_of_its_name_exists(cache_root: Path) -> None:
+    """
+    Purpose:
+        A whole saved frame comes back after a restart, before anything has
+        created a frame of its name (GitHub #416).
+    Contract:
+        The load completes in the recorded mode, reports the frame as
+        missing before it, and the loaded conduit melds.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the frame, its Book or its conduit isn't rebuilt.
+    """
+    rebooted = _boot_with_a_saved_frame_and_conduit()
+
+    report = rebooted.restore_formation("whole-frame")
+
+    assert report["status"] == "complete"
+    assert report["built_counts"]["frame"] == 1
+    assert report["built_counts"]["conduit"] == 1
+    assert report["admission"]["scope"] == "frame"
+    assert [row["check"] for row in report["admission"]["host"]["findings"]] == ["frame_missing"]
+    frame = Aether().find_frame("default")
+    assert frame.frame_configuration.system_state.name == "dynamic"
+    loaded = frame.conduit_cloud.get_conduit("keeper")
+    assert isinstance(loaded.meld(RestoreAlpha), RestoreAlpha)
+
+
+@pytest.mark.parametrize("skip_existing", [False, True])
+@pytest.mark.parametrize("mode", ["automatic", "dynamic"])
+def test_saved_frame_over_a_live_frame_is_refused_and_leaves_it_alone(
+        cache_root: Path,
+        mode: str,
+        skip_existing: bool,
+) -> None:
+    """
+    Purpose:
+        A whole saved frame isn't loaded over a live frame of its name
+        (owner decision, 2026-12-28, GitHub #416). Until then it was mixed
+        into the live one, and into an automatic one without its links.
+    Contract:
+        - The load raises, names the frame, and says that it exists already.
+        - `skip_existing` makes no difference: it is for names inside a frame.
+        - The live frame is the same object with the same conduits, it still
+          melds, and the load has let go of its authority.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the load goes through, or changes the live frame.
+    """
+    rebooted = _boot_with_a_saved_frame_and_conduit()
+    resident = _live_book(mode).conjure(dynamic=mode == "dynamic", name="resident")
+    live_frame = Aether().find_frame("default")
+
+    with pytest.raises(RuntimeError, match="frame 'default' already exists"):
+        rebooted.restore_formation("whole-frame", skip_existing=skip_existing)
+
+    assert Aether().find_frame("default") is live_frame
+    assert live_frame.frame_configuration.system_state.name == mode
+    assert live_frame.conduit_cloud.list_conduit_names() == ("resident",)
+    assert isinstance(resident.meld(RestoreGamma), RestoreGamma)
+    assert Aether()._load_gate.is_held() is False
+
+
+def test_saved_frame_is_refused_while_a_live_book_is_not_conjured_yet(cache_root: Path) -> None:
+    """
+    Purpose:
+        A frame exists from its first Book on, and not from its first conjure
+        on, so the saved one is refused in between as well (GitHub #416).
+    Contract:
+        The load raises, and the live Book conjures afterward in the mode
+        that it was made for, instead of the recorded one.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the load settles the live frame's mode.
+    """
+    rebooted = _boot_with_a_saved_frame_and_conduit()
+    book = _live_book("automatic")
+
+    with pytest.raises(RuntimeError, match="frame 'default' already exists"):
+        rebooted.restore_formation("whole-frame")
+
+    resident = book.conjure(name="resident")
+    assert Aether().find_frame("default").frame_configuration.system_state.name == "automatic"
+    assert isinstance(resident.meld(RestoreGamma), RestoreGamma)
+
+
+def test_saved_frame_goes_by_its_target_name(cache_root: Path) -> None:
+    """
+    Purpose:
+        With `target_frame_name`, the target's name has to be free, and not
+        the recorded one (GitHub #416).
+    Contract:
+        Beside a live "default" frame, the saved one is refused under the
+        name of another live frame, and loads under a free one.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the check looks at the recorded name instead.
+    """
+    rebooted = _boot_with_a_saved_frame_and_conduit()
+    _live_book("dynamic").conjure(dynamic=True, name="resident")
+    Spellbook(aetheric_frame="taken")
+
+    with pytest.raises(RuntimeError, match="frame 'taken' already exists"):
+        rebooted.restore_formation("whole-frame", target_frame_name="taken")
+    report = rebooted.restore_formation("whole-frame", target_frame_name="free")
+
+    assert report["status"] == "complete"
+    assert Aether().find_frame("free").conduit_cloud.list_conduit_names() == ("keeper",)
+    assert Aether().find_frame("default").conduit_cloud.list_conduit_names() == ("resident",)
+
+
+@pytest.mark.parametrize("mode", ["automatic", "dynamic"])
+def test_saved_conduit_still_loads_into_a_live_frame(cache_root: Path, mode: str) -> None:
+    """
+    Purpose:
+        The refusal is for whole frames only. A single saved conduit loads
+        beside what is live, as before (owner decision, 2026-12-28, GitHub
+        #416).
+    Contract:
+        The load completes, both conduits are there, and both meld.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If a saved conduit is refused because its frame exists.
+    """
+    rebooted = _boot_with_a_saved_frame_and_conduit()
+    resident = _live_book(mode).conjure(dynamic=mode == "dynamic", name="resident")
+
+    report = rebooted.restore_formation("one-conduit")
+
+    assert report["status"] == "complete"
+    assert report["admission"]["scope"] == "conduit"
+    cloud = Aether().find_frame("default").conduit_cloud
+    assert sorted(cloud.list_conduit_names()) == ["keeper", "resident"]
+    assert isinstance(cloud.get_conduit("keeper").meld(RestoreAlpha), RestoreAlpha)
+    assert isinstance(resident.meld(RestoreGamma), RestoreGamma)
 
 
 def test_wide_pool_chaos_tears_down_three_book_world(cache_root):

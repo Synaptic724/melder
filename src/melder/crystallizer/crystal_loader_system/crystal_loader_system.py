@@ -454,6 +454,8 @@ class CrystalLoaderSystem(Cleanable):
             engine replays it, and the adjudicated payload is remembered.
             S1 load-scope maturity: the load can RETARGET onto another
             frame and can SKIP host name collisions instead of refusing.
+            A whole saved frame is refused when a live frame has its name
+            (owner decision, 2026-12-28, GitHub #416).
 
         Threading:
             Caller quiesces ordinary lesser/SpellSpace lifecycle work during live
@@ -483,10 +485,11 @@ class CrystalLoaderSystem(Cleanable):
 
         Raises:
             RuntimeError:
-                If the loader has been cleaned, admission refused the
-                load, the Aetheric Mediator refused its claim (a scope held
-                past the plane's wait limit), or a replay stage failed (after
-                teardown; cause chained).
+                If the loader has been cleaned, a live frame has the saved
+                frame's name, admission refused the load, the Aetheric
+                Mediator refused its claim (a scope held past the plane's
+                wait limit), or a replay stage failed (after teardown; cause
+                chained).
             KeyError:
                 If the record lacks its required keys.
         """

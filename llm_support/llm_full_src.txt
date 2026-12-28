@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 647d22d95dee07d9db584b1709c3d5ad74bb2c987e5d355afd660bf1e308e967
+SOURCE FINGERPRINT: 3fd129fd575d5c7fec2f0c05b42da732a47fae9bd4147b73ba0eb969c8d32e60
 FILE COUNT: 597
 
 ================================================================================
@@ -614,7 +614,7 @@ END FILE: src/melder/__melder_cache__/__melder_cache__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 4f99e97a8324694506388c94f40372cb4e7b70f7aa41ece2f1eb99e4157e8cab
+CONTENT SHA256: 80c1a58e4098e192dd77782c1e80cc31ff4cd70cdcf03ccacc92f6b4c0262f4d
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,7 +628,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8346"
+__version__ = "0.2.8347"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -176216,7 +176216,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py
-CONTENT SHA256: 9dee942a1d9cd6cf526ad4fdeaedce8db7e6e06398d5b160e0771c26e1f5ca3e
+CONTENT SHA256: 06a51eec1b31fe4f5db856981acea7bbd096f5e8c60e9c3f0845a625f9126a1c
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -176675,6 +176675,8 @@ class CrystalLoaderSystem(Cleanable):
             engine replays it, and the adjudicated payload is remembered.
             S1 load-scope maturity: the load can RETARGET onto another
             frame and can SKIP host name collisions instead of refusing.
+            A whole saved frame is refused when a live frame has its name
+            (owner decision, 2026-12-28, GitHub #416).
 
         Threading:
             Caller quiesces ordinary lesser/SpellSpace lifecycle work during live
@@ -176704,10 +176706,11 @@ class CrystalLoaderSystem(Cleanable):
 
         Raises:
             RuntimeError:
-                If the loader has been cleaned, admission refused the
-                load, the Aetheric Mediator refused its claim (a scope held
-                past the plane's wait limit), or a replay stage failed (after
-                teardown; cause chained).
+                If the loader has been cleaned, a live frame has the saved
+                frame's name, admission refused the load, the Aetheric
+                Mediator refused its claim (a scope held past the plane's
+                wait limit), or a replay stage failed (after teardown; cause
+                chained).
             KeyError:
                 If the record lacks its required keys.
         """
@@ -177543,7 +177546,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/graft_runner.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/load_admission.py
-CONTENT SHA256: e775143bc7cf379b0899c81c0cf88f39d030336e5b086149b3f0e19cb3ffee98
+CONTENT SHA256: 64704068e0a1b2a16ce15b4552d5729f98193ed9f8e1b939bc91d53f8214347c
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -177600,9 +177603,13 @@ class LoadAdmission(Cleanable):
           additive "admission" payload only.
         - Formation windows are minted here in the canonical kind order
           (moved from the ledger in S4) so folds see parents first.
+        - A saved frame is loaded whole, and only where no live frame has
+          its name: `execute_plan` refuses it before anything is built (owner
+          decision, 2026-12-28, GitHub #416). A saved conduit loads into a
+          live frame.
         - The persistence record and optional `Aether` host are borrowed;
           admission never cleans either collaborator and never creates a frame
-          merely to inspect host posture.
+          merely to look for one.
 
     Threading:
         Thread-confined to its owning CrystalLoaderSystem, which
@@ -177628,7 +177635,7 @@ class LoadAdmission(Cleanable):
         `refuse_on_blockers=True`, so blocker refusal is standard admission, not an opt-in; and
         adjudication is a VIEW - raw preflight findings are never rewritten, scope-expected
         warnings are only RECLASSIFIED into the additive "admission" payload. It never creates a
-        frame merely to inspect host posture.
+        frame merely to look for one.
 
     AGENT_ACCESS: internal
 
@@ -177665,10 +177672,11 @@ class LoadAdmission(Cleanable):
             aether:
                 Optional borrowed Aether singleton (S1 load-scope
                 maturity): when supplied, formation loads run the HOST
-                preflight - live-world collision checks (frame presence/
-                posture, conduit and cluster name collisions) - before
-                any replay. None = bare-record posture: no host to check,
-                host preflight reports empty (unit suites over records).
+                preflight - live-world collision checks (frame presence,
+                conduit and cluster name collisions) - before any replay,
+                and a saved frame is refused when a live frame has its name.
+                None = bare-record posture: no host to check, host preflight
+                reports empty (unit suites over records).
 
         Returns:
             None.
@@ -177910,6 +177918,8 @@ class LoadAdmission(Cleanable):
         Contract:
             - The engine refuses "blockers" verdicts BEFORE any replay
               (standard admission; teach-grade error names the rows).
+            - A saved frame whose name a live frame has is refused first of
+              all, with or without skip_existing (`_refuse_existing_frame`).
             - S1 HOST PREFLIGHT (conduit/frame scopes, live host wired):
               live-world collision findings are computed FIRST; host
               blockers refuse pre-replay unless the plan carries
@@ -177938,11 +177948,13 @@ class LoadAdmission(Cleanable):
 
         Raises:
             RuntimeError:
-                If the admission plane was cleaned, admission refused the
-                load (host-collision or preflight blockers), or a replay
-                stage failed (after teardown; cause chained).
+                If the admission plane was cleaned, a live frame has the
+                saved frame's name, admission refused the load
+                (host-collision or preflight blockers), or a replay stage
+                failed (after teardown; cause chained).
         """
         self.check_cleaned()
+        self._refuse_existing_frame(plan)
         host_findings = self._preflight_host(plan)
         host_blockers = [
             row for row in host_findings
@@ -177997,6 +178009,51 @@ class LoadAdmission(Cleanable):
         }
         return payload
 
+    def _refuse_existing_frame(self, plan: LoadPlan) -> None:
+        """
+        Refuse a whole saved frame when a live frame already has its name.
+
+        Purpose:
+            A saved frame isn't mixed into a live one (owner decision,
+            2026-12-28, GitHub #416). In an automatic frame, what came in
+            could not link or bind, and a load with a link in it failed there
+            halfway.
+
+        Contract:
+            - Frame scope only. A saved conduit loads into a live frame, and a
+              checkpoint replays a whole world, so both pass.
+            - Any live frame counts, whatever its mode is, and also before its
+              first conjure.
+            - `skip_existing` makes no difference: it is for names that are
+              taken inside a frame.
+            - Asks `Aether.find_frame`, which never creates a frame. No other
+              thread can create one of this name after the check, because the
+              load holds its plane claim until it ends.
+            - No host wired (self._aether is None) -> nothing to check.
+
+        Args:
+            plan:
+                The plan about to run. A retargeted window carries the target's
+                name, so that is the name that has to be free.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError:
+                If a live frame has the name. Nothing has been built by then,
+                and the live frame is untouched.
+        """
+        if self._aether is None or plan.scope != "frame":
+            return
+        for frame_name in dict(dict(plan.chain[0].get("payloads", {})).get("frame", {})):
+            if self._aether.find_frame(str(frame_name)) is not None:
+                raise RuntimeError(
+                    "Load refused: the frame {0!r} already exists. A saved frame is only loaded where no "
+                    "frame of its name exists, so nothing was built and the live frame is unchanged. Load it "
+                    "before anything creates that frame, for example right after a restart.".format(str(frame_name))
+                )
+
     def _preflight_host(self, plan: LoadPlan) -> List[Dict[str, object]]:
         """
         Compute live-world collision findings for one formation plan.
@@ -178008,11 +178065,12 @@ class LoadAdmission(Cleanable):
               registry directly (documented private seam - the
               crystallizer is Aether-owned; under lazy frames an
               _ensure_frame probe would BIRTH the frame it checks for).
-            - Checks: frame missing -> "info" (replay creates it);
-              recorded-vs-live posture conflict -> "warning"; conduit
-              name collision -> "blocker"; cluster name collision ->
-              "blocker". Both collision checks use the frame's public
-              `conduit_cloud` accessor and public name probes.
+            - Checks: frame missing -> "info" (replay creates it; a saved
+              frame whose name is taken was refused before this, see
+              `_refuse_existing_frame`); conduit name collision -> "blocker";
+              cluster name collision -> "blocker". Both collision checks use
+              the frame's public `conduit_cloud` accessor and public name
+              probes.
             - No host wired (self._aether is None) -> empty findings.
 
         Args:
@@ -178030,32 +178088,12 @@ class LoadAdmission(Cleanable):
         payloads = dict(window.get("payloads", {}))
         frames = self._aether._aetheric_frames
 
-        for frame_name, frame_payload in dict(
-                payloads.get("frame", {})
-        ).items():
-            live_frame = frames.get(str(frame_name))
-            if live_frame is None:
+        for frame_name in dict(payloads.get("frame", {})):
+            if frames.get(str(frame_name)) is None:
                 findings.append({
                     "check": "frame_missing", "severity": "info",
                     "kind": "frame", "key": str(frame_name),
                     "detail": "replay postures it into existence",
-                })
-                continue
-            recorded_state = dict(frame_payload).get("system_state")
-            live_state = str(
-                live_frame.frame_configuration.system_state.name
-            )
-            if (
-                recorded_state is not None
-                and str(recorded_state) != live_state
-            ):
-                findings.append({
-                    "check": "frame_posture_conflict",
-                    "severity": "warning",
-                    "kind": "frame", "key": str(frame_name),
-                    "detail": "recorded={0} live={1}".format(
-                        recorded_state, live_state
-                    ),
                 })
 
         book_frames = {
@@ -181838,7 +181876,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystallizer.py
-CONTENT SHA256: 486cab98d44260aa7ab385a71f77193f5b3961593065879c79adfde7febfa490
+CONTENT SHA256: 16feaad74eccffb47f9aeaa71eb1f416f045aacad9e4ebea27ff6094aa1c57cf
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -184205,9 +184243,10 @@ class Crystallizer(Cleanable):
             Facade over PersistenceSystem.restore_formation: reload JUST
             the formation - not the world - with the engine's normal
             all-or-nothing and shortfall semantics. S1 load-scope
-            maturity: formations COMPOSE into live worlds - optionally
-            retargeted onto another frame, optionally skipping host name
-            collisions instead of refusing on them.
+            maturity: a saved conduit COMPOSES into a live world -
+            optionally retargeted onto another frame, optionally skipping
+            host name collisions instead of refusing on them. A whole
+            saved frame loads only where no frame of its name exists.
 
         Contract:
             - REQUIRES AN ACTIVATED CRYSTALLIZER: it calls the activation guard before
@@ -184217,6 +184256,11 @@ class Crystallizer(Cleanable):
             - THREE-STAGE: the asset side loads the stored record, the loader mints a
               SCOPED PLAN, and a gated engine runs it. The ledger deliberately no
               longer replays anything itself.
+            - A SAVED FRAME NEEDS A FREE NAME: when a live frame already has it - the
+              target's name when `target_frame_name` is given - the load raises before
+              anything is built and leaves the live frame as it is, whatever its mode
+              (owner decision, 2026-12-28, GitHub #416). Until 0.2.8346 it was mixed into
+              the live frame. A saved conduit still loads into a live frame.
             - Restoration is PLANNED AND GATED rather than a blind replay, so it can
               legitimately refuse or partially apply - read the result rather than
               assuming a full restore.
@@ -184238,7 +184282,8 @@ class Crystallizer(Cleanable):
                 "skipped_existing" in the admission view and the engine
                 runs its skip lanes (a taken conduit name builds unnamed
                 with a shortfall; an existing cluster is reused and
-                recorded members join it).
+                recorded members join it). It doesn't let a saved frame
+                into a live frame of its name.
 
         Returns:
             Dict[str, object]: The detached restore report (+ "admission"
@@ -184246,9 +184291,9 @@ class Crystallizer(Cleanable):
 
         Raises:
             RuntimeError: If crystallizer is cleaned or not yet active,
-                admission refused the load (host-collision or preflight
-                blockers), or the replay failed (torn down; cause
-                chained).
+                a live frame has the saved frame's name, admission refused
+                the load (host-collision or preflight blockers), or the
+                replay failed (torn down; cause chained).
             KeyError: If the formation does not exist.
             ValueError: If a retarget hits a multi-frame window or an
                 invalid target name.

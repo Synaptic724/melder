@@ -40,6 +40,16 @@ root-only readers refuse safely; valid older root-only records remain readable.
 Quiesce ordinary lesser/SpellSpace creation, cleanup and lineage changes during
 live restore. Transaction load authority does not drain those pool cycles.
 
+## Load one saved piece
+
+`save_formation` keeps one conduit with its Spellbook, or a whole frame, under a name that you choose.
+`restore_formation` loads that piece again, and leaves the rest of the world alone:
+
+- A saved conduit loads into a live frame, beside what is already there. When its name is taken there, the load
+  raises before it builds anything. With `skip_existing=True`, the conduit is built without a name instead.
+- A saved frame loads only where no frame of its name exists. Otherwise the load raises before it builds anything, and
+  the live frame stays as it is. Load it before anything creates that frame, for example right after a restart.
+
 ## Follow both demonstrations
 
 Expert 24 keeps the recorder alive and retires the original root before rebuilding it. Expert 27

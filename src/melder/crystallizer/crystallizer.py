@@ -2362,9 +2362,10 @@ class Crystallizer(Cleanable):
             Facade over PersistenceSystem.restore_formation: reload JUST
             the formation - not the world - with the engine's normal
             all-or-nothing and shortfall semantics. S1 load-scope
-            maturity: formations COMPOSE into live worlds - optionally
-            retargeted onto another frame, optionally skipping host name
-            collisions instead of refusing on them.
+            maturity: a saved conduit COMPOSES into a live world -
+            optionally retargeted onto another frame, optionally skipping
+            host name collisions instead of refusing on them. A whole
+            saved frame loads only where no frame of its name exists.
 
         Contract:
             - REQUIRES AN ACTIVATED CRYSTALLIZER: it calls the activation guard before
@@ -2374,6 +2375,11 @@ class Crystallizer(Cleanable):
             - THREE-STAGE: the asset side loads the stored record, the loader mints a
               SCOPED PLAN, and a gated engine runs it. The ledger deliberately no
               longer replays anything itself.
+            - A SAVED FRAME NEEDS A FREE NAME: when a live frame already has it - the
+              target's name when `target_frame_name` is given - the load raises before
+              anything is built and leaves the live frame as it is, whatever its mode
+              (owner decision, 2026-12-28, GitHub #416). Until 0.2.8346 it was mixed into
+              the live frame. A saved conduit still loads into a live frame.
             - Restoration is PLANNED AND GATED rather than a blind replay, so it can
               legitimately refuse or partially apply - read the result rather than
               assuming a full restore.
@@ -2395,7 +2401,8 @@ class Crystallizer(Cleanable):
                 "skipped_existing" in the admission view and the engine
                 runs its skip lanes (a taken conduit name builds unnamed
                 with a shortfall; an existing cluster is reused and
-                recorded members join it).
+                recorded members join it). It doesn't let a saved frame
+                into a live frame of its name.
 
         Returns:
             Dict[str, object]: The detached restore report (+ "admission"
@@ -2403,9 +2410,9 @@ class Crystallizer(Cleanable):
 
         Raises:
             RuntimeError: If crystallizer is cleaned or not yet active,
-                admission refused the load (host-collision or preflight
-                blockers), or the replay failed (torn down; cause
-                chained).
+                a live frame has the saved frame's name, admission refused
+                the load (host-collision or preflight blockers), or the
+                replay failed (torn down; cause chained).
             KeyError: If the formation does not exist.
             ValueError: If a retarget hits a multi-frame window or an
                 invalid target name.
