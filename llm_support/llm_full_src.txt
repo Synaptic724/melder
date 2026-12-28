@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 3b84b30ace141b44fd36eef1f6f59e17edb81e2a9e1333fedb985810f3df0ebf
-FILE COUNT: 598
+SOURCE FINGERPRINT: 01556a10bc729da7d1e3a355ab3bc9224cf8697d603e2e4f01c400af11b337ee
+FILE COUNT: 600
 
 ================================================================================
 BEGIN FILE: src/melder/__architecture__.py
@@ -600,21 +600,8 @@ __license__ = "Apache-2.0"
 END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
-BEGIN FILE: src/melder/__melder_cache__/__melder_cache__.py
-CONTENT SHA256: 805e6faacff6b558d223cb1773145cecce81a000d6f401baade5583d35e3fae5
-SOURCE ENCODING: utf-8
-================================================================================
-"""
-This module serves as a cache for Melder-related data and functions.
-It provides a centralized location for storing and accessing Melder-specific information,
-ensuring consistency and efficiency across different parts of the package.
-"""
-================================================================================
-END FILE: src/melder/__melder_cache__/__melder_cache__.py
-================================================================================
-================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 1b9456458413cbab5e2e7aef9d20c7eef01c746fd39ea567acacbb784050aef3
+CONTENT SHA256: fcd14d0be5e04b8af596122363a10e6cd3143c55e1d6245d75575be5afa26114
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -628,13 +615,13 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8353"
+__version__ = "0.2.8354"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/_build_assets/_agent_documentation/_builder.py
-CONTENT SHA256: 1e610b6944779ebc963db6ea6b0f39a1cd8d6a717d6b54f63eb4e9191f89b6a1
+CONTENT SHA256: a6afe49aefeafe39cf8f20fc14c7743bad30cf7d946300154b4b9ac51ea40e5a
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -1251,8 +1238,8 @@ def render_from_payload(payload: Dict[str, object], version: str) -> str:
         "inspect.getmro at runtime because direct bases drop grandparents.",
         "",
         "Consumed by `_build_assets/_agent_documentation/agent_documentation.py`,",
-        "which hydrates these into real containers and caches them under",
-        "__melder_cache__/__agent_documentation__/.",
+        "which hydrates these into real containers and caches them in Melder's",
+        "cache folder, outside the package.",
         "",
         "Regenerate with:",
         "    python src/melder/_build_assets/_build_asset_runner.py",
@@ -1346,7 +1333,7 @@ END FILE: src/melder/_build_assets/_agent_documentation/_builder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/_build_assets/_agent_documentation/agent_documentation.py
-CONTENT SHA256: 3c7f0f4319cf0c64444353f1e47ad9e3763f344713db264dcc72bfd55addb78b
+CONTENT SHA256: f3bfa2e301ef5f4a50ca64ab015b5d1b47fc759aebd42a999821bddb8e33a0ce
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -1356,9 +1343,9 @@ WHAT THIS IS
 ------------
 `AGENT_ACCESS:` / `AGENT_PURPOSE:` sections are authored in class docstrings and
 harvested into a COMMITTED manifest (`manifest/agent_documentation_manifest.py`)
-so the classes themselves stop carrying the facts. The `.meldercache` under
-`__melder_cache__` is only an accelerator - see `_asset_cache` for why the cache
-must never be the source.
+so the classes themselves stop carrying the facts. The `.meldercache` in Melder's
+cache folder is only an accelerator - see `asset_cache` for why the cache must
+never be the source.
 
 `-OO` is irrelevant here: it strips docstrings from BYTECODE, never from source,
 and the harvest reads source text at build time. Consumers see ordinary string
@@ -1408,7 +1395,7 @@ class AgentDocumentationAsset:
 
     Attributes:
         ASSET_NAME: Bare asset name; drives the cache path
-            `__melder_cache__/__agent_documentation__/agent_documentation.meldercache`.
+            `<cache folder>/__agent_documentation__/agent_documentation.meldercache`.
         MANIFEST_DIR_NAME: Directory holding the committed manifest.
         MANIFEST_MODULE_NAME: Generated manifest module filename.
     """
@@ -1483,7 +1470,7 @@ END FILE: src/melder/_build_assets/_agent_documentation/agent_documentation.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/_build_assets/_bind_guard/_builder.py
-CONTENT SHA256: 387d9da9ebf8811cd771d16f4171ca571ae53dbc7f105855ee3ec40303a171e2
+CONTENT SHA256: f6f7593e478b35a8d6e1bfb5a17e5ef4b42308dacdbb75dd5db03b64eff64cb0
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -1502,8 +1489,8 @@ generation is cycle-free, side-effect free, and runs against a half-built tree.
 WHAT IT DOES NOT OWN
 --------------------
 The `.meldercache` cache. This builder writes ONE file: the manifest. Hydration and
-caching belong to `bind_guard.py` and `_asset_cache`, and the cache is derived
-at runtime under `__melder_cache__/__bind_guard__/`. A build step that wrote an
+caching belong to `bind_guard.py` and `asset_cache`, and the cache is derived
+at runtime into Melder's cache folder. A build step that wrote an
 interpreter-specific `marshal` bundle into the source tree would be committing
 an artifact only one Python version can read.
 
@@ -1515,8 +1502,8 @@ LAYOUT
         manifest/
             bind_guard_manifest.py         GENERATED, committed, the truth
 
-    __melder_cache__/__bind_guard__/
-        bind_guard.meldercache             derived, gitignored, per-interpreter
+    <Melder's cache folder>/__bind_guard__/
+        bind_guard.meldercache             derived, outside the package, per-interpreter
 """
 import ast
 import hashlib
@@ -1550,7 +1537,8 @@ class BindGuardBuildPolicy:
             cannot tell "built by an older melder" (fine, the fingerprint
             decides) from "written in a shape I cannot parse" (fatal).
         SKIP_DIR_NAMES: Directories excluded from the scan. `__melder_cache__`
-            is disposable runtime output and `_build_assets` is skipped so the
+            is where Melder stored until 0.2.8353, and a checkout may still have
+            it. `_build_assets` is skipped so the
             generator never records its own scaffolding - including the manifest
             it is about to write - as bindable internals.
     """
@@ -1772,7 +1760,7 @@ def render_manifest(entries: List[Tuple[str, str]], version: str) -> str:
         "whatever is committed here IS the enforced policy.",
         "",
         "Consumed by `_build_assets/_bind_guard/bind_guard.py`, which hydrates it",
-        "into a frozenset and caches that under __melder_cache__/__bind_guard__/.",
+        "into a frozenset and caches that in Melder's cache folder, outside the package.",
         "",
         "Regenerate with:",
         "    python src/melder/_build_assets/_build_asset_runner.py",
@@ -1878,7 +1866,7 @@ END FILE: src/melder/_build_assets/_bind_guard/_builder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/_build_assets/_bind_guard/bind_guard.py
-CONTENT SHA256: 6169e1abff4aaab9aeb51e145880b9e976895f3552d9ca37992ff5399f356e2d
+CONTENT SHA256: f093452e78304eb1453d05e7e7244e5ec7abda74ecc4dc285fff6256a04246f8
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -1889,8 +1877,8 @@ WHAT THIS IS
 `bind.py` imports `INTERNAL_MANIFEST` at module scope and there is no runtime
 rebuild lane, so whatever this resolves to IS the enforced registration policy.
 That is why the truth lives in a COMMITTED manifest
-(`manifest/bind_guard_manifest.py`) and the `.meldercache` under `__melder_cache__` is
-only ever an accelerator - see `_asset_cache` for why the cache must never be
+(`manifest/bind_guard_manifest.py`) and the `.meldercache` in Melder's cache folder is
+only ever an accelerator - see `asset_cache` for why the cache must never be
 the source.
 
 WHY THIS MODULE IS HAND-WRITTEN
@@ -1921,7 +1909,7 @@ class BindGuardAsset:
 
     Attributes:
         ASSET_NAME: Bare asset name; drives the cache path
-            `__melder_cache__/__bind_guard__/bind_guard.meldercache`.
+            `<cache folder>/__bind_guard__/bind_guard.meldercache`.
         MANIFEST_DIR_NAME: Directory holding the committed manifest.
         MANIFEST_MODULE_NAME: Generated manifest module filename.
     """
@@ -1982,7 +1970,7 @@ END FILE: src/melder/_build_assets/_bind_guard/bind_guard.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/_build_assets/_build_asset_runner.py
-CONTENT SHA256: f515b46b98c57393ab90c5247f2ca188168f778a658461829a2e969fa1341632
+CONTENT SHA256: 68464a3f338c3ee0665079f98a3fbe11c78342fd20e96cd79ab6c2ba78205542
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -2022,8 +2010,8 @@ says which behaviour it owns rather than which file format it happens to use.
 
 WHAT THE RUNNER DOES *NOT* TOUCH
 --------------------------------
-The `.meldercache` caches under `__melder_cache__/__<asset>__/`. Those are derived,
-gitignored, interpreter-specific, and rebuilt on demand at import time by
+The `.meldercache` caches in Melder's cache folder. Those are derived, outside the
+package, interpreter-specific, and rebuilt on demand at import time by
 `melder.utilities.caching_system.asset_cache`. This runner's whole surface is
 the COMMITTED manifest: the truth the cache is derived FROM. Building a cache
 here would bake one interpreter's marshal format into a build step that has no
@@ -3692,7 +3680,7 @@ END FILE: src/melder/_build_assets/_system_documents/system_documents.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aether.py
-CONTENT SHA256: 55e071c6eb8ee9978f35293169a22114dc116c75a7b1b39db826f719f53561f7
+CONTENT SHA256: 0f6d758a0f5b8f069cfca0c6d8bfa831e7fc343216bb519df3e7f5b5c2bd20a6
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -3724,6 +3712,7 @@ from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.init_helpers import InitHelpers
 from melder.utilities.helpers.ulid_factory import new_ulid
 from melder.utilities.interfaces.ichannellogger import IChannelLogger
+from melder.utilities.storage.storage_folders import StorageFolders
 from melder.utilities.synchronization.load_gate import LoadGate
 
 if TYPE_CHECKING:
@@ -3769,6 +3758,9 @@ class Aether(Cleanable):
           cleaned right after the frames (0.2.8327, GitHub #361).
         - Owns one optional Aether root configuration that applies policy into
           the hosted utility system.
+        - Owns the `StorageFolders` that say where Melder stores things, built
+          before everything else, and lends them to the Crystallizer and to every
+          Spellbook (0.2.8354, GitHub #488).
         - Becomes reinitializable only after `cleanup()` fully resets singleton state.
 
     Threading / Concurrency:
@@ -3887,6 +3879,9 @@ class Aether(Cleanable):
             try:
                 super().__init__()
                 self._id: str = new_ulid()
+                # Where Melder stores things (0.2.8354, GitHub #488). Built first, because the Crystallizer takes it
+                # from this host as it is built. A configuration can move it until the first world exists.
+                self._storage_folders: StorageFolders = StorageFolders()
                 self._crystallizer: Crystallizer = Crystallizer(aether=self)
                 self._configuration: Optional[AetherConfiguration] = None
                 # The regime, as a PLAIN BOOL on the hot path. Sealed once by
@@ -4032,6 +4027,7 @@ class Aether(Cleanable):
                 self._aether_utility_system.cleanup()
 
                 del self._aether_utility_system
+                del self._storage_folders
                 del self._aetheric_frames
                 del self._spell_id_registry
                 del self._crystallizer
@@ -4628,6 +4624,39 @@ class Aether(Cleanable):
         return self._crystallizer
 
     @property
+    def storage_folders(self) -> StorageFolders:
+        """
+        Return the object that says where Melder stores things.
+
+        Purpose:
+            Let a program and its people find their files: `data_folder` holds the
+            checkpoints and formations, and `cache_folder` holds what Melder can make
+            again, so it may be deleted at any time (0.2.8354, GitHub #488).
+
+        Contract:
+            - The Crystallizer and every Spellbook of this Aether store under these
+              folders. What was written while `melder` was imported follows
+              `MELDER_HOME` only.
+            - The folders stay the same as long as a world exists.
+            - Returns the OWNED instance by reference. Callers read it, and move it
+              only through `AetherConfiguration.with_melder_home(path)`.
+
+        Threading:
+            Unsynchronized read; a snapshot only.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`. Let go of by `Aether.cleanup`.
+
+        Raises:
+            RuntimeError: If the Aether has been cleaned.
+
+        Returns:
+            StorageFolders: The folders of this Aether.
+        """
+        self.check_cleaned()
+        return self._storage_folders
+
+    @property
     def nexus(self) -> Nexus:
         """
         Return the Aether-owned Rift-domain root.
@@ -4751,9 +4780,14 @@ class Aether(Cleanable):
               refused and nothing is installed, so `configuration` can never
               report a regime that does not apply. With no frame, any regime is
               accepted and the next first frame seals it.
+            - SEALED HOME (0.2.8354, GitHub #488): `with_melder_home(path)` of the
+              configuration moves `storage_folders`. While any frame exists, a
+              configuration with another home, or without the one in force, is
+              refused the same way, or the files of a living world would lie in two
+              places.
 
         Threading:
-            The regime check and the install run under the Aether lock that frame
+            The checks and the install run under the Aether lock that frame
             birth holds, so a concurrent first frame either seals from this
             configuration or is seen by the check.
 
@@ -4762,7 +4796,7 @@ class Aether(Cleanable):
 
         Raises:
             RuntimeError: If the object has been cleaned, or frames exist and the
-                configuration's spell-id regime differs from the sealed one.
+                configuration's spell-id regime or home differs from the one in force.
             TypeError: If `configuration` is not an `AetherConfiguration`.
 
         Returns:
@@ -4773,6 +4807,7 @@ class Aether(Cleanable):
             raise TypeError("configuration must be an AetherConfiguration instance.")
         with self._lock:
             self._refuse_regime_change_while_frames_exist(configuration)
+            self._take_over_home(configuration)
             self._configuration = configuration
             self._configured = True
 
@@ -4798,10 +4833,11 @@ class Aether(Cleanable):
             - Re-checks the SEALED REGIME (0.2.8209): an installed configuration
               that was still mutable when installed can have its
               `process_wide_unique_spell_ids` changed afterwards, so activation
-              refuses it while frames exist exactly as `configure()` would.
+              refuses it while frames exist exactly as `configure()` would. The same
+              goes for its home, which activation takes over (0.2.8354).
 
         Threading:
-            The regime check runs under the Aether lock; the rest of the state
+            The checks run under the Aether lock; the rest of the state
             transition is unchanged.
 
         Lifecycle / Cleanup:
@@ -4810,7 +4846,7 @@ class Aether(Cleanable):
         Raises:
             RuntimeError: If Aether is not configured, the installed
                 configuration has not been activated, or frames exist and its
-                spell-id regime differs from the sealed one.
+                spell-id regime or home differs from the one in force.
             TypeError: If a supplied configuration is not an `AetherConfiguration`.
 
         Returns:
@@ -4827,6 +4863,7 @@ class Aether(Cleanable):
             )
         with self._lock:
             self._refuse_regime_change_while_frames_exist(self._configuration)
+            self._take_over_home(self._configuration)
         self._configuration.validate()
         self._apply_configuration_to_utility_system()
         self._activated = True
@@ -4878,6 +4915,44 @@ class Aether(Cleanable):
                 "ever applying, so it is refused. Install it before the first "
                 "Spellbook creates a frame, or keep "
                 f"process_wide_unique_spell_ids={sealed}."
+            )
+
+    def _take_over_home(
+            self,
+            configuration: AetherConfiguration,
+    ) -> None:
+        """
+        Internal
+
+        Move `storage_folders` to the configuration's home, or refuse that while a world exists.
+
+        Contract:
+            - The caller holds the Aether lock, as for the check of the spell-id regime.
+            - No frame: any home may still be installed. Without one, `MELDER_HOME` and the
+              variables of the system are read anew.
+            - Frames exist: both folders stay where they are, also when `MELDER_HOME` holds
+              something else by now. A configuration that names another home than the one in
+              force, or none when there is one, raises and changes nothing.
+
+        Args:
+            configuration: The configuration about to be installed or activated.
+
+        Raises:
+            RuntimeError: Frames exist and the configuration names another home.
+
+        Returns:
+            None.
+        """
+        requested = configuration.melder_home
+        if not self._aetheric_frames:
+            self._storage_folders.use_home(requested)
+            return
+        in_force = self._storage_folders.home
+        if requested != in_force:
+            raise RuntimeError(
+                "Melder's home can't change while a world exists, or its files would lie in two places. "
+                f"The home in force is {str(in_force)!r}, and this configuration has {str(requested)!r}. "
+                "Give it the same with_melder_home(path), or install it before the first Spellbook."
             )
 
     def _apply_configuration_to_utility_system(self) -> None:
@@ -5020,9 +5095,12 @@ class Aether(Cleanable):
             AethericFrame: The existing or newly created frame.
 
         Raises:
-            ValueError: If the frame name is empty (`AethericFrame` construction).
+            ValueError: If the frame name is empty (`AethericFrame` construction), or `MELDER_HOME` holds a
+                relative path.
         """
         with self._lock:
+            # A wrong MELDER_HOME shows at the first world, and not at the first save (0.2.8354, GitHub #488).
+            self._storage_folders.check()
             # Seal the regime before any frame can exist under it. Frames are
             # lazy, so this is the first moment the process is guaranteed to
             # have one - and the last moment a change is still safe.
@@ -5273,13 +5351,15 @@ class Aether(Cleanable):
             AethericFrame: Newly created frame.
 
         Raises:
-            ValueError: If the frame already exists.
+            ValueError: If the frame already exists, or `MELDER_HOME` holds a relative path.
         """
         with self._lock:
             if aetheric_frame_name in self._aetheric_frames:
                 raise ValueError(
                     f"AethericFrame '{aetheric_frame_name}' already exists."
                 )
+            # A wrong MELDER_HOME shows at the first world, as in `_ensure_frame_locked`.
+            self._storage_folders.check()
             # Seal the regime before the process's first frame exists, as
             # `_ensure_frame_locked` does: frames created through Nexus come
             # here, and a first frame born here used to leave a configured
@@ -6770,13 +6850,14 @@ END FILE: src/melder/aether/aether.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aether_configuration.py
-CONTENT SHA256: 6b3807af63c1272b356186c4f6997d4fdcde25f84ca6e80f0a01b7fe00aeca42
+CONTENT SHA256: b1c9f260c1c3ec7d0ee6092b81757c7fdb45b0c44d76aa4468dbac1330596896
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
 import threading
 from collections.abc import Callable
-from typing import Any, Optional
+from pathlib import Path
+from typing import Any, Optional, Union
 
 from melder.crystallizer.crystallizer import Crystallizer
 from melder.crystallizer.crystals.aether_crystal import AetherCrystal
@@ -6790,8 +6871,9 @@ class AetherConfiguration(Cleanable):
 
     Purpose:
         Hold process-wide Aether policy inputs before the root applies them to
-        hosted subsystems. The current owned policy slice is logger activation
-        control for `AetherUtilitySystem`.
+        hosted subsystems: logger activation control for `AetherUtilitySystem`,
+        the scope of a spell id, and the home of everything that Melder stores
+        (`with_melder_home`, 0.2.8354, GitHub #488).
 
     Contract:
         - mutable until frozen
@@ -6800,8 +6882,9 @@ class AetherConfiguration(Cleanable):
         - explicit logger attachment remains outside this config surface
 
     Note:
-        System caching policy is owned by `AethericFrameConfiguration`
-        (frame-level toggle plus the cache root path), not by this root config.
+        Whether a world saves its build plans, and in which folder inside
+        Melder's cache folder, is owned by `AethericFrameConfiguration`. This
+        root config only says where that cache folder is.
 
     Registration:
         MELDER KERNEL - guarded. Obtained through
@@ -6814,11 +6897,11 @@ class AetherConfiguration(Cleanable):
         them.
 
     System Context:
-        Its scope is deliberately NARROW: process-wide logger activation policy
-        for `AetherUtilitySystem`, and the docstring's Note draws the boundary
-        explicitly by pointing system caching policy at
-        `AethericFrameConfiguration` instead. Root configuration answers only
-        what must be true for the whole process.
+        Its scope is deliberately NARROW: the logger activation policy for
+        `AetherUtilitySystem`, the scope of a spell id and the home of the stored
+        files. The docstring's Note draws the boundary explicitly by pointing
+        system caching policy at `AethericFrameConfiguration` instead. Root
+        configuration answers only what must be true for the whole process.
         Automatic channel-logger activation being DISABLED BY DEFAULT is the
         conservative posture that matters: a library that silently activated
         logging on import would emit into a host application's logging
@@ -6829,8 +6912,9 @@ class AetherConfiguration(Cleanable):
     AGENT_ACCESS: public
 
     AGENT_PURPOSE:
-        access: public. Root logger-activation policy for AetherUtilitySystem. Mutable until
-        frozen; activation implies validation. Automatic channel logging is OFF by default.
+        access: public. Root logger-activation policy for AetherUtilitySystem, and
+        with_melder_home(path), where Melder stores everything. Mutable until frozen;
+        activation implies validation. Automatic channel logging is OFF by default.
         Obtain via Aether.create_configuration().
     """
 
@@ -6882,6 +6966,8 @@ class AetherConfiguration(Cleanable):
             # same id in every frame, however it is bound. Owner ruling
             # 2026-08-02: one spell_id means one spell, process-wide.
             "process_wide_unique_spell_ids": True,
+            # None: MELDER_HOME decides, or else the system (0.2.8354, GitHub #488).
+            "melder_home": None,
         }
 
     def cleanup(self) -> None:
@@ -7129,6 +7215,37 @@ class AetherConfiguration(Cleanable):
             )
         return value
 
+    @property
+    def melder_home(self) -> Optional[Path]:
+        """
+        Return the folder under which Melder stores everything, if the program names one.
+
+        Contract:
+            - `None` is a legitimate value: then `MELDER_HOME` decides, or else the
+              usual folders of the system. `Aether().storage_folders` shows the result.
+            - DEFENSIVE READ: the stored value's type is re-checked on every read and
+              a drifted value raises `TypeError` rather than being returned.
+            - Reflects the sealed value once frozen, so a post-freeze read is stable.
+
+        Threading:
+            State transitions are applied under the configuration lock.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Raises:
+            RuntimeError: If the configuration has been cleaned.
+            TypeError: If the stored value is neither a Path nor None.
+
+        Returns:
+            Optional[Path]: An absolute path, or None.
+        """
+        self.check_cleaned()
+        value = self._properties["melder_home"]
+        if value is not None and not isinstance(value, Path):
+            raise TypeError("melder_home must remain a Path or None.")
+        return value
+
     def get_configuration_dictionary(self) -> dict[str, object]:
         """
         Return a snapshot of the properties this configuration currently holds.
@@ -7142,8 +7259,7 @@ class AetherConfiguration(Cleanable):
             - Returns a NEW dict of every property currently set, name to value.
               Changing the returned dict never changes this configuration.
             - Values are the stored objects BY REFERENCE (no deep copy, no
-              serialization); all four logger/regime properties are always
-              present.
+              serialization); all five properties are always present.
             - Never validates, freezes, activates or emits a recorded twin, and
               works in every lifecycle state until cleanup.
 
@@ -7190,6 +7306,7 @@ class AetherConfiguration(Cleanable):
         self.set_channel_logger_resolver(None)
         self.set_default_logger(None)
         self.set_process_wide_unique_spell_ids(True)
+        self.set_melder_home(None)
         return self
 
     @classmethod
@@ -7215,6 +7332,8 @@ class AetherConfiguration(Cleanable):
               since record major 4) reloads the same way; when absent (an
               older record) it keeps the default (True) and is reported
               under "missing".
+            - `melder_home` is never in a record, because the path belongs to one
+              computer. It isn't reported either: the live setting stays.
             - Callable-bearing entries can NEVER reload from a record:
               when the payload marks channel_logger_resolver_present or
               default_logger_present True, the key is reported under
@@ -7403,6 +7522,44 @@ class AetherConfiguration(Cleanable):
         self.set_process_wide_unique_spell_ids(enabled)
         return self
 
+    def with_melder_home(
+            self,
+            path: Optional[Union[str, Path]],
+    ) -> AetherConfiguration:
+        """
+        Set the folder under which Melder stores everything, and return this configuration.
+
+        Contract:
+            - Checkpoints and formations then lie in `<path>/data`, and what Melder can
+              make again lies in `<path>/cache`. It means the same as the variable
+              `MELDER_HOME`, and comes before it.
+            - Set it before the first world. `Aether.configure` refuses another home
+              while one exists.
+            - What is written while `melder` is imported follows `MELDER_HOME` only.
+            - It moves no file, and a checkpoint never records it.
+            - FLUENT WRAPPER over `set_melder_home`; refused once frozen.
+
+        Args:
+            path:
+                An absolute path, or None to let `MELDER_HOME` or the system decide.
+
+        Threading:
+            State transitions are applied under the configuration lock.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Raises:
+            RuntimeError: If the configuration is cleaned or frozen.
+            TypeError: If `path` is neither a str, a Path nor None.
+            ValueError: If `path` isn't absolute.
+
+        Returns:
+            AetherConfiguration: This configuration instance.
+        """
+        self.set_melder_home(path)
+        return self
+
     def set_channel_logger_activation_enabled(self, enabled: bool) -> None:
         """
         Set the automatic channel logger activation flag.
@@ -7525,9 +7682,43 @@ class AetherConfiguration(Cleanable):
                 raise RuntimeError("Cannot modify AetherConfiguration after freeze().")
             self._properties["process_wide_unique_spell_ids"] = enabled
 
+    def set_melder_home(self, path: Optional[Union[str, Path]]) -> None:
+        """
+        Set the folder under which Melder stores everything.
+
+        Contract:
+            - Refused once frozen. See `with_melder_home` for what the home means.
+
+        Args:
+            path:
+                An absolute path, or None to let `MELDER_HOME` or the system decide.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError:
+                If the configuration is cleaned or frozen.
+            TypeError:
+                If `path` is neither a str, a Path nor None.
+            ValueError:
+                If `path` isn't absolute. A relative one would depend on the folder that
+                the program happens to run in.
+        """
+        self.check_cleaned()
+        if path is not None and not isinstance(path, (str, Path)):
+            raise TypeError("melder_home must be a str, a Path or None.")
+        home = None if path is None else Path(path)
+        if home is not None and not home.is_absolute():
+            raise ValueError(f"melder_home must be an absolute path, and {str(path)!r} is relative.")
+        with self._lock:
+            if self._frozen:
+                raise RuntimeError("Cannot modify AetherConfiguration after freeze().")
+            self._properties["melder_home"] = home
+
     def validate(self) -> bool:
         """
-        Validate the logger policy values.
+        Validate the logger policy values and the home.
 
         Contract:
             - NEVER RETURNS False. Every failure raises `ValueError`; the `bool` return
@@ -7536,7 +7727,7 @@ class AetherConfiguration(Cleanable):
               unreachable.)
             - Checks VALUE TYPES only - the activation flag must be a bool, the
               resolver must be callable or None, the default logger must be a
-              `logging.Logger` or None.
+              `logging.Logger` or None, the home must be a Path or None.
             - Does not mutate, and may be called before or after freeze.
 
         Threading:
@@ -7566,6 +7757,11 @@ class AetherConfiguration(Cleanable):
             raise ValueError(
                 "default_logger must be logging.Logger or None."
             )
+        if (
+                self._properties["melder_home"] is not None
+                and not isinstance(self._properties["melder_home"], Path)
+        ):
+            raise ValueError("melder_home must be a Path or None.")
         return True
 
     def freeze(self) -> None:
@@ -7679,6 +7875,8 @@ class AetherConfiguration(Cleanable):
               them as code_participation.
             - Records the spell-id regime (`process_wide_unique_spell_ids`)
               so a restore can rebuild a per-frame world under per-frame ids.
+            - Never records `melder_home`: the path belongs to one computer, and a
+              record travels (0.2.8354, GitHub #488).
             - Replace-on-emit in the profile keeps exactly one root twin.
 
         Returns:
@@ -7715,13 +7913,14 @@ END FILE: src/melder/aether/aether_configuration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aether_configuration_builder.py
-CONTENT SHA256: 2b2e1c4745ccd21b83abf26c41f927878c62a1df9b0b5c4aff7c097398e13649
+CONTENT SHA256: 18cdcccb366344d338e7811cb8990e5cbf738a484beab90bcb7f9aad3d6e70f6
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
 import threading
 from collections.abc import Callable
-from typing import Any, Optional
+from pathlib import Path
+from typing import Any, Optional, Union
 
 from melder.aether.aether_configuration import AetherConfiguration
 from melder.utilities.general_base.cleanable import Cleanable
@@ -7951,6 +8150,39 @@ class AetherConfigurationBuilder(Cleanable):
         """
         self.check_cleaned()
         self._configuration.with_default_logger(logger)
+        return self
+
+    def with_melder_home(
+            self,
+            path: Optional[Union[str, Path]],
+    ) -> AetherConfigurationBuilder:
+        """
+        Set the folder under which Melder stores everything (0.2.8354, GitHub #488).
+
+        Contract:
+            - Delegates to `AetherConfiguration.with_melder_home` and returns the
+              BUILDER. `None` lets `MELDER_HOME` or the system decide.
+
+        Threading:
+            State transitions are applied under the configuration lock.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Raises:
+            RuntimeError: If the configuration has been cleaned.
+            TypeError: If `path` is neither a str, a Path nor None.
+            ValueError: If `path` isn't absolute.
+
+        Returns:
+            AetherConfigurationBuilder: This builder.
+
+        Args:
+            path:
+                An absolute path, or None.
+        """
+        self.check_cleaned()
+        self._configuration.with_melder_home(path)
         return self
 
     def build(self) -> AetherConfiguration:
@@ -9794,7 +10026,7 @@ END FILE: src/melder/aether/aetheric_frame/aetheric_frame.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/aetheric_frame_configuration.py
-CONTENT SHA256: 102400faa9b6af5f06dccef9f5cdef4d1edb25211a8bd6903a75657f7bdbb63b
+CONTENT SHA256: 03893271e4ee08d6dba170041c214385d74f3ecbd2ca7e89d6b311caa704d3af
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -10054,9 +10286,8 @@ class AethericFrameConfiguration(Cleanable):
         Build the default cache root fragment.
 
         Returns:
-            Path: Relative `__melder_cache__` fragment resolved later against
-            the `melder` package root (site-packages when installed,
-            `src/melder` in a source checkout).
+            Path: `__melder_cache__`, the folder inside Melder's cache folder
+            that all worlds share which name none of their own.
         """
         return Path("__melder_cache__")
 
@@ -10082,7 +10313,8 @@ class AethericFrameConfiguration(Cleanable):
         normalized_root_path = Path(root_path)
         if normalized_root_path.is_absolute():
             raise ValueError(
-                "system_cache_root_path must remain relative to the melder package root."
+                "system_cache_root_path must be relative: it names a folder inside Melder's cache folder. To move "
+                "that one, use AetherConfiguration.with_melder_home(path) or the variable MELDER_HOME."
             )
         return normalized_root_path
 
@@ -10547,15 +10779,16 @@ class AethericFrameConfiguration(Cleanable):
             root_path: Union[str, Path],
     ) -> "AethericFrameConfiguration":
         """
-        Set the relative cache-root fragment for the frame and return `self`.
+        Give this frame a folder of its own for its build plans, and return `self`.
 
         Contract:
-            - MUST BE RELATIVE. An absolute path raises `ValueError`. The
-              fragment is resolved later against the MELDER PACKAGE ROOT -
-              site-packages when installed, `src/melder` in a source checkout -
-              so the cache lives with the package, NOT under the working
-              directory. You cannot redirect it outside the package with this
-              setter.
+            - MUST BE RELATIVE. An absolute path raises `ValueError`. It names a
+              folder inside Melder's cache folder
+              (`Aether().storage_folders.cache_folder`), and no longer one inside
+              the installed package (0.2.8354, GitHub #488). To move the cache
+              folder itself, use `AetherConfiguration.with_melder_home(path)` or
+              the variable `MELDER_HOME`.
+            - The folder has a limit of its own, 100 plans.
             - Passing `None` restores the default `__melder_cache__` fragment,
               even though the annotation reads `Union[str, Path]`. The None
               path is supported by the normalizer.
@@ -10577,8 +10810,8 @@ class AethericFrameConfiguration(Cleanable):
 
         Args:
             root_path:
-                Relative directory fragment under which cache profile folders
-                are written. None restores the default location.
+                Relative path of the folder. None restores the default, which all
+                worlds share that name none of their own.
 
         Raises:
             TypeError: If `root_path` is not a str or Path.
@@ -11473,13 +11706,12 @@ class AethericFrameConfiguration(Cleanable):
     @property
     def system_cache_root_path(self) -> Path:
         """
-        Return the configured relative cache-root fragment for the frame.
+        Return the folder for this frame's build plans, relative to Melder's cache folder.
 
         Contract:
-            - A RELATIVE fragment, resolved against the melder PACKAGE root -
-              site-packages when installed, `src/melder` in a source checkout.
-              It is not relative to the working directory, and absolute paths
-              are rejected by the setter.
+            - A RELATIVE path inside `Aether().storage_folders.cache_folder`. It is
+              not relative to the working directory, and absolute paths are
+              rejected by the setter.
             - Defaults to `__melder_cache__`, and `with_defaults()` recomputes
               that default rather than preserving a custom fragment.
             - Reflects the settled posture once the frame is frozen; posture cannot
@@ -11495,50 +11727,11 @@ class AethericFrameConfiguration(Cleanable):
             rather than returning a stale value.
 
         Returns:
-            Path: Package-relative cache root fragment.
+            Path: The relative path, `__melder_cache__` by default.
         """
         self.check_cleaned()
         with self._lock:
             return self._system_cache_root_path
-
-    def resolve_system_cache_root_path(self) -> Path:
-        """
-        Resolve the cache-root fragment against the melder package root.
-
-        Contract:
-            - The cache always lives under the `melder` package root itself:
-              `<site-packages>/melder/<fragment>` for installed runs and
-              `src/melder/<fragment>` for source-checkout runs.
-            - Never resolves against the caller's working directory, so cache
-              placement is independent of where the process is launched from.
-
-        Returns:
-            Path: Absolute cache root path under the `melder` package root.
-        """
-        self.check_cleaned()
-        with self._lock:
-            fragment = self._system_cache_root_path
-        return (
-            Path(__file__).resolve().parent.parent.parent / fragment
-        ).resolve()
-
-    def resolve_conjure_cache_root_path(self) -> Path:
-        """
-        Resolve the conjure-cache subsystem root under the shared cache root.
-
-        Contract:
-            - The shared cache root (`resolve_system_cache_root_path`) hosts
-              one subdirectory per caching subsystem; compiler artifact
-              bundles (the conjure cache) live under `__conjure_cache__`.
-            - Sibling subsystems own their own fragments (for example the
-              crystallizer's `__crystallizer_cache__`); this method never
-              returns the shared root itself.
-
-        Returns:
-            Path: Absolute conjure-cache root
-            (`<melder package root>/__melder_cache__/__conjure_cache__`).
-        """
-        return self.resolve_system_cache_root_path() / "__conjure_cache__"
 
     @property
     def disable_all_transactions_after_conjure(self) -> bool:
@@ -146190,7 +146383,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: 15bbc835a1535c6c0e12f0125dd0a6bc079b6f1db01307aba2798576e4cff0ce
+CONTENT SHA256: 7599f4d31c7bcc8154d71f3886dc20c8f4ed694627ce63eaffc0a9f94f56aae9
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -147379,8 +147572,11 @@ class Spellbook(Cleanable):
 
         Contract:
             - Reuses the same utility instance after first creation.
-            - Uses the Aether root cache path resolver as the authoritative
-              filesystem root.
+            - The Aether's `StorageFolders` say where the plans lie: in the cache
+              folder of this version and installed copy, and there in the folder
+              that the frame's `system_cache_root_path` names (0.2.8354, GitHub
+              #488). The first Spellbook of a new version deletes the caches of
+              older ones that way, unless the import has done it.
             - Assumes the caller already proved:
               - root caching is enabled, and
               - the Spellbook owns a root conduit.
@@ -147398,7 +147594,10 @@ class Spellbook(Cleanable):
             caching_system = CachingSystem(
                 frame_name=self._aetheric_frame_name,
                 conduit_name=conduit_name,
-                cache_root_path=self._aetheric_frame_configuration.resolve_conjure_cache_root_path(),
+                cache_root_path=(
+                    self._aether.storage_folders.open_cache_folder()
+                    / self._aetheric_frame_configuration.system_cache_root_path
+                ),
                 logger=self._logger,
             )
             self._caching_system = caching_system
@@ -155773,10 +155972,11 @@ class Spellbook(Cleanable):
                 Optional toggle for sharing one spellbook configuration across
                 every book on the frame.
             system_cache_root_path:
-                Optional replacement cache-root fragment, as a `str` or `Path`.
-                MUST BE RELATIVE - it is resolved against the melder package
-                root, not the working directory, and an absolute path raises
-                `ValueError`.
+                Optional folder for the build plans of this world, as a `str` or
+                `Path`. MUST BE RELATIVE - it names a folder inside Melder's cache
+                folder (`Aether().storage_folders.cache_folder`), and an absolute
+                path raises `ValueError`. To move the cache folder itself, use
+                `AetherConfiguration.with_melder_home(path)` or `MELDER_HOME`.
             disable_all_transactions_after_conjure:
                 Optional toggle that closes the transaction surface once the
                 frame has conjured.
@@ -160953,7 +161153,7 @@ END FILE: src/melder/crystallizer/asset_management/adapters/sqlite_mesh_adapter.
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/asset_management/asset_management_system.py
-CONTENT SHA256: a0f4656170c9b9848d16ac455149b4962c319d1ececb3e29bdd1d57001424119
+CONTENT SHA256: 16bbe316b48ffc48835881078781dcc42f9e94b7ce4f97d1cdd1670f008f8400
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -160982,6 +161182,7 @@ from melder.crystallizer.asset_management.external_persistence_manager import (
 from melder.crystallizer.asset_management.mesh_interface_contract import (
     MeshInterfaceContract,
 )
+from melder.utilities.storage.storage_folders import StorageFolders
 
 if TYPE_CHECKING:
     from melder.crystallizer.asset_management.external_persistence_manager_configuration import (
@@ -161065,7 +161266,11 @@ class AssetManagementSystem(Cleanable):
         "_external_persistence_manager",
     ]
 
-    def __init__(self, persistence_system: PersistenceSystem) -> None:
+    def __init__(
+            self,
+            persistence_system: PersistenceSystem,
+            storage_folders: Optional[StorageFolders] = None,
+    ) -> None:
         """
         Initialize the asset system over one borrowed record.
 
@@ -161078,6 +161283,10 @@ class AssetManagementSystem(Cleanable):
             persistence_system:
                 The crystallizer's record. Borrowed collaborator: used
                 and stored, never owned or cleaned here.
+            storage_folders:
+                The Aether's, which says where the files lie. Handed on to
+                the local cache; None lets that one follow `MELDER_HOME` and
+                the system.
 
         Returns:
             None.
@@ -161090,7 +161299,7 @@ class AssetManagementSystem(Cleanable):
             raise TypeError("persistence_system cannot be None.")
         self._lock: threading.RLock = threading.RLock()
         self._persistence_system: PersistenceSystem = persistence_system
-        self._crystallizer_cache: CrystallizerCache = CrystallizerCache()
+        self._crystallizer_cache: CrystallizerCache = CrystallizerCache(storage_folders)
         self._external_persistence_manager: Optional[
             ExternalPersistenceManager
         ] = None
@@ -161164,6 +161373,9 @@ class AssetManagementSystem(Cleanable):
                 If the asset system has been cleaned.
             KeyError:
                 If `checkpoint_id` names no ledger crystal.
+            StorageFolderError:
+                If the system refuses to write a file. The local leg comes first,
+                so nothing was sent to the external manager then.
         """
         self.check_cleaned()
         with self._lock:
@@ -161273,6 +161485,9 @@ class AssetManagementSystem(Cleanable):
               idempotent.
             - Retention dropout does NOT run here (reloading history must
               not evict newer crystals).
+            - Programs that share a profile delete its oldest files above the
+              limit. One that goes while this reads the folder is left out, and
+              the others still load (0.2.8354, GitHub #488).
 
         Args:
             profile_name:
@@ -161300,10 +161515,12 @@ class AssetManagementSystem(Cleanable):
                     "some first (flush_checkpoint_to_cache) or copy the "
                     "profile's cache folder into place.".format(profile_name)
                 )
-            cached_items = [
-                self._crystallizer_cache.load_cached_item(cached_id)
-                for cached_id in cached_ids
-            ]
+            cached_items: List[Dict[str, object]] = []
+            for cached_id in cached_ids:
+                try:
+                    cached_items.append(self._crystallizer_cache.load_cached_item(cached_id))
+                except KeyError:
+                    continue
             summary = self._persistence_system.insert_cached_items(
                 cached_items
             )
@@ -161336,6 +161553,7 @@ class AssetManagementSystem(Cleanable):
         Raises:
             RuntimeError: If the asset system has been cleaned.
             ValueError: If the formation name is not filesystem-safe.
+            StorageFolderError: If the system refuses to write the file.
         """
         self.check_cleaned()
         with self._lock:
@@ -162004,16 +162222,20 @@ END FILE: src/melder/crystallizer/asset_management/asset_management_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/asset_management/crystallizer_cache.py
-CONTENT SHA256: 2eac482341b7f4fb0a4dc6d5749bbb8ba0fb952bdd0fd6ba54130bd3d59aa7d0
+CONTENT SHA256: f27227e261fa30bf48bcb2bae9f135bf09e484e6f57d65d671dac6d01b5b73e6
 SOURCE ENCODING: utf-8
 ================================================================================
 import json
 import os
+import sys
 import threading
 from pathlib import Path
-from typing import Dict, List, ClassVar
+from typing import ClassVar, Dict, List, Optional
 
+from melder.utilities.custom_exceptions.storage_folder_error import StorageFolderError
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.utilities.storage.rename_when_free import rename_when_free
+from melder.utilities.storage.storage_folders import StorageFolders
 
 
 class CrystallizerCache(Cleanable):
@@ -162028,11 +162250,15 @@ class CrystallizerCache(Cleanable):
         durability layer and does not change these local file contracts.
 
     Contract:
-        - The cache root always resolves under the melder package root
-          (mirrors `AethericFrameConfiguration.resolve_system_cache_root_path`
-          semantics): never against the caller's working directory.
-        - Writes are ATOMIC (tmp file + os.replace): a reader never sees a
-          torn cached-item; re-storing an id overwrites its previous item.
+        - Everything lies in the data folder that `StorageFolders` names, in a
+          folder for each profile, and never inside the installed package
+          (0.2.8354, GitHub #488). Programs that share a profile share its
+          folder and its limit.
+        - Writes are ATOMIC (a tmp file of the writer's own + os.replace): a
+          reader never sees a torn cached-item; re-storing an id overwrites its
+          previous item, and of two writers of one name the last one wins.
+        - A write that the system refuses raises `StorageFolderError`, which
+          names the folder and `MELDER_HOME`.
         - Payloads are JSON round-trip safe by construction
           (`to_cached_item` emits plain values; `from_cached_item`
           normalizes list/tuple shapes back).
@@ -162045,8 +162271,9 @@ class CrystallizerCache(Cleanable):
 
     Lifecycle / Cleanup:
         Owned by exactly one `AssetManagementSystem`, not by the persistence
-        record. Cleanup releases the in-memory lock only; cached checkpoints
-        and formation files deliberately survive for later reload.
+        record. It borrows the Aether's `StorageFolders`. Cleanup releases the
+        in-memory state only; cached checkpoints and formation files
+        deliberately survive for later reload.
 
     Registration:
         MELDER KERNEL - guarded (internal manifest). Owned by
@@ -162060,9 +162287,9 @@ class CrystallizerCache(Cleanable):
         and does not change these local file contracts.
 
     System Context:
-        Crystallizer layer (position 2). The cache root always resolves under the melder package
-        root (never the caller's working directory) and writes are ATOMIC (tmp + os.replace), so
-        a reader never sees a torn cached-item. Checkpoint retention is FIFO by the time in the
+        Crystallizer layer (position 2). Everything lies in the user's data folder, one for all
+        versions and environments, and writes are ATOMIC (tmp + os.replace), so a reader never
+        sees a torn cached-item. Checkpoint retention is FIFO by the time in the
         file name while name-addressed formations survive until explicitly deleted - a
         profile's cache folder IS its portable form.
 
@@ -162074,23 +162301,38 @@ class CrystallizerCache(Cleanable):
     """
 
 
+    # Windows refuses to rename onto a file that another program is reading or writing at that moment. Two programs
+    # that save one formation at the same time meet that, so the rename is tried again for about 300 ms there.
+    RENAME_ATTEMPTS: ClassVar[int] = 8 if sys.platform == "win32" else 1
+    RENAME_DELAY_SECONDS: ClassVar[float] = 0.01
+
     __slots__ = Cleanable.__slots__ + [
         "_lock",
+        "_storage_folders",
     ]
 
-    def __init__(self) -> None:
+    def __init__(self, storage_folders: Optional[StorageFolders] = None) -> None:
         """
         Initialize the cache surface.
 
         Contract:
-            Allocates only the synchronization lock. Cache directories are
-            resolved or created lazily by storage operations.
+            Reads and writes nothing. Cache directories are resolved or created
+            lazily by storage operations, so a home that a program sets after
+            this still counts.
+
+        Args:
+            storage_folders:
+                The Aether's, which says where everything lies. Borrowed. None
+                makes one that follows `MELDER_HOME` and the system.
 
         Returns:
             None.
         """
         super().__init__()
         self._lock: threading.RLock = threading.RLock()
+        self._storage_folders: StorageFolders = (
+            storage_folders if storage_folders is not None else StorageFolders()
+        )
 
     def cleanup(self) -> None:
         """
@@ -162100,7 +162342,8 @@ class CrystallizerCache(Cleanable):
             - Idempotent and terminal for this cache object.
             - Deletes no filesystem entry; cleanup is reference teardown, not
               cache eviction. Explicit delete/retention verbs own file removal.
-            - Deletes the synchronization lock after operations are quiescent.
+            - Lets go of the borrowed folders, and deletes the synchronization
+              lock after operations are quiescent.
 
         Threading:
             Must not race with a storage operation.
@@ -162115,24 +162358,70 @@ class CrystallizerCache(Cleanable):
         if self._cleaned:
             return
         self._cleaned = True
+        del self._storage_folders
         del self._lock
 
-    @staticmethod
-    def resolve_cache_root_path() -> Path:
+    def resolve_cache_root_path(self) -> Path:
         """
-        Resolve the crystallizer-cache root under the shared cache root.
+        Return the folder that holds a folder for each profile.
 
         Contract:
-            - `<melder package root>/__melder_cache__/__crystallizer_cache__`
-              for both installed and source-checkout runs.
+            - `StorageFolders.data_folder`, for both installed and
+              source-checkout runs. Asked at every operation.
+            - The one place that tests replace to send the files elsewhere.
 
         Returns:
-            Path: Absolute crystallizer-cache root.
+            Path: An absolute path. The folder doesn't have to exist yet.
+
+        Raises:
+            ValueError: If `MELDER_HOME` holds a relative path.
         """
-        melder_package_root = Path(__file__).resolve().parent.parent.parent
-        return (
-            melder_package_root / "__melder_cache__" / "__crystallizer_cache__"
-        )
+        return self._storage_folders.data_folder
+
+    def _write_whole(self, folder: Path, name: str, payload: Dict[str, object]) -> Path:
+        """
+        Write one JSON file, so that a reader sees the old one or the new one, and never half of it.
+
+        Contract:
+            - Caller holds `self._lock`. Makes the folder when it's missing.
+            - Writes a file of this process and thread first, and then renames it.
+              So two programs that save one name at the same moment don't write
+              into one unfinished file. The last rename wins, and on Windows it
+              waits a moment for the other one (`rename_when_free`).
+            - A refused write leaves the old file as it was, and removes the
+              unfinished one. When even that is refused, the unfinished file stays:
+              it ends in `.tmp`, and nobody reads it.
+
+        Args:
+            folder: Where the file goes.
+            name: Its name, without the ending.
+            payload: What it holds, in plain values.
+
+        Returns:
+            Path: The finished file.
+
+        Raises:
+            StorageFolderError: If the system refuses the folder, the file or the rename.
+        """
+        finished = folder / "{0}.json".format(name)
+        unfinished = folder / "{0}.json.{1}.{2}.tmp".format(name, os.getpid(), threading.get_ident())
+        text = json.dumps(payload, sort_keys=True)
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            unfinished.write_text(text, encoding="utf-8")
+            rename_when_free(
+                unfinished, finished, attempts=self.RENAME_ATTEMPTS, delay_seconds=self.RENAME_DELAY_SECONDS
+            )
+        except OSError as error:
+            try:
+                unfinished.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise StorageFolderError(
+                "Melder can't save {0!r} in {1}: {2}. Make that folder writable, or set {3} to an absolute path "
+                "that is.".format(finished.name, folder, error, StorageFolders.HOME_VARIABLE)
+            ) from error
+        return finished
 
     def store_cached_item(
             self,
@@ -162143,9 +162432,8 @@ class CrystallizerCache(Cleanable):
         Store one checkpoint cached-item into the crystallizer cache.
 
         Contract:
-            - Atomic: the payload lands via tmp-file + os.replace, so a
-              concurrent reader sees the previous item or the new one,
-              never a torn file.
+            - Atomic (`_write_whole`): a concurrent reader sees the previous
+              item or the new one, never a torn file.
             - Re-storing an id overwrites its previous cached-item.
 
         Args:
@@ -162162,6 +162450,8 @@ class CrystallizerCache(Cleanable):
                 If the cache has been cleaned.
             ValueError:
                 If `checkpoint_id` is empty.
+            StorageFolderError:
+                If the system refuses to write it.
         """
         self.check_cleaned()
         if not checkpoint_id:
@@ -162173,16 +162463,9 @@ class CrystallizerCache(Cleanable):
             # under their profile's folder inside the cache root -
             # "make a profile name and put checkpoints under it".
             profile_name = str(cached_item.get("profile_name", "default"))
-            profile_directory = self.resolve_cache_root_path() / profile_name
-            profile_directory.mkdir(parents=True, exist_ok=True)
-            final_path = profile_directory / "{0}.json".format(checkpoint_id)
-            tmp_path = profile_directory / "{0}.json.tmp".format(
-                checkpoint_id
+            self._write_whole(
+                self.resolve_cache_root_path() / profile_name, checkpoint_id, cached_item
             )
-            tmp_path.write_text(
-                json.dumps(cached_item, sort_keys=True), encoding="utf-8"
-            )
-            os.replace(tmp_path, final_path)
 
     def enforce_cache_retention(
             self,
@@ -162207,7 +162490,9 @@ class CrystallizerCache(Cleanable):
             - Opens no file. One that nobody can read is as old as its name
               says, and can't stop this call.
             - Of two checkpoints from one millisecond, either goes first.
-            - A file that another process has deleted meanwhile is no error.
+            - A file that another process has deleted meanwhile is no error. One
+              that the system won't delete now stays for the next call: Windows
+              refuses that while another program reads the file (0.2.8354).
             - From 2026-07-12 to 0.2.8352, this went by the recorded
               `checkpoint_number`. Every process counts that from 1 again, so
               in a folder full of higher numbers a new process lost its first
@@ -162244,13 +162529,20 @@ class CrystallizerCache(Cleanable):
 
             removed: List[str] = []
             for oldest in sorted(profile_directory.glob("*.json"))[:-max_cached_items]:
-                oldest.unlink(missing_ok=True)
+                try:
+                    oldest.unlink(missing_ok=True)
+                except PermissionError:
+                    continue
                 removed.append(oldest.stem)
             return removed
 
     def load_cached_item(self, checkpoint_id: str) -> Dict[str, object]:
         """
         Load one checkpoint cached-item from the crystallizer cache.
+
+        Contract:
+            - A file that another program deletes between the search and the read
+              counts as one that isn't there.
 
         Args:
             checkpoint_id:
@@ -162274,11 +162566,14 @@ class CrystallizerCache(Cleanable):
             # is a ULID, unique across profiles; the flat legacy path is
             # also checked for pre-layout caches).
             if root.is_dir():
-                for candidate in root.glob("*/{0}.json".format(checkpoint_id)):
-                    return json.loads(candidate.read_text(encoding="utf-8"))
-                legacy_path = root / "{0}.json".format(checkpoint_id)
-                if legacy_path.exists():
-                    return json.loads(legacy_path.read_text(encoding="utf-8"))
+                for candidate in (
+                        *root.glob("*/{0}.json".format(checkpoint_id)),
+                        root / "{0}.json".format(checkpoint_id),
+                ):
+                    try:
+                        return json.loads(candidate.read_text(encoding="utf-8"))
+                    except FileNotFoundError:
+                        continue
             raise KeyError(
                 "No cached checkpoint item for id {0!r} under {1}. Flush "
                 "the checkpoint first (flush_checkpoint) or check "
@@ -162367,8 +162662,9 @@ class CrystallizerCache(Cleanable):
 
         Contract:
             - Path: <cache root>/{profile}/__formations__/{name}.json
-              (atomic tmp+replace; re-storing a name overwrites - the
-              user owns their formation names).
+              (atomic, `_write_whole`; re-storing a name overwrites - the
+              user owns their formation names, also when another program that
+              shares the profile has saved it).
             - The name must be filesystem-safe: letters, digits,
               underscore, hyphen.
 
@@ -162389,6 +162685,7 @@ class CrystallizerCache(Cleanable):
             RuntimeError: If the cache has been cleaned.
             ValueError: If either name is empty or the formation name is
                 not filesystem-safe.
+            StorageFolderError: If the system refuses to write it.
         """
         self.check_cleaned()
         if not profile_name or not formation_name:
@@ -162411,19 +162708,9 @@ class CrystallizerCache(Cleanable):
                 / profile_name
                 / "__formations__"
             )
-            formation_directory.mkdir(parents=True, exist_ok=True)
-            final_path = formation_directory / "{0}.json".format(
-                formation_name
-            )
-            tmp_path = formation_directory / "{0}.json.tmp".format(
-                formation_name
-            )
-            tmp_path.write_text(
-                json.dumps(formation_payload, sort_keys=True),
-                encoding="utf-8",
-            )
-            os.replace(tmp_path, final_path)
-            return str(final_path)
+            return str(self._write_whole(
+                formation_directory, formation_name, formation_payload
+            ))
 
     def load_formation(
             self,
@@ -164153,7 +164440,7 @@ END FILE: src/melder/crystallizer/asset_management/external_persistence_manager_
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/asset_management/mesh_interface_contract.py
-CONTENT SHA256: 89bbcc84376771f1d34f60266d6ade2eda9045f7b570779ec0f5e81f574fb8fa
+CONTENT SHA256: 886d964f194bbc85dea8c2d425e6db39e1f6b4a4e33de4fd9c02fdaa82bb21b2
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Dict, List, ClassVar
@@ -164287,7 +164574,7 @@ class MeshInterfaceContract:
             "unit_id_semantics": "checkpoint ULID (lexicographic = age)",
             "keys": [
                 "record_version", "checkpoint_id", "profile_name",
-                "checkpoint_number", "created_at", "description",
+                "checkpoint_number", "line_id", "created_at", "description",
                 "sequence_range", "journal_segment", "captured_payloads",
             ],
             "reader_gate": "RecordVersion.check_readable at from_cached_item",
@@ -175801,11 +176088,11 @@ END FILE: src/melder/crystallizer/crystal_analysis/strategies/import_statement_s
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py
-CONTENT SHA256: 2096cdeb3e2f25142636db08cfc7dac502ddbc70b6bd9c4aa2fceb3b4028c62c
+CONTENT SHA256: 291422a0a82b41e298731af45f8db07571d72db2307d8c8077a41968fdc49e83
 SOURCE ENCODING: utf-8
 ================================================================================
 
-from typing import ClassVar, Dict, List, Optional
+from typing import Dict, Optional
 
 from melder.crystallizer.configuration.crystallizer_configuration import (
     CrystallizerConfiguration,
@@ -175823,10 +176110,10 @@ class CrystallizerBootstrap(Cleanable):
 
     Purpose:
         Compose the restart sequence for a fresh process: activate the
-        crystallizer, attach optional external assets, recover local and remote
-        history, verify the selected profile's chain, and load its newest
-        checkpoint. A process with no history is valid and starts an empty
-        recording world.
+        crystallizer under the selected profile, attach optional external assets,
+        recover local and remote history, verify the line of saves that the
+        profile's newest checkpoint belongs to, and load that checkpoint. A
+        process with no history is valid and starts an empty recording world.
 
     Usage:
         Choose this object for process/pod restart orchestration. Use direct
@@ -175845,6 +176132,13 @@ class CrystallizerBootstrap(Cleanable):
         - Single-use: bootstrap() consumes the builder.
         - A fresh-ever pod is LEGAL: no history anywhere boots an empty
           recording world (restored_checkpoint_id None, no error).
+        - The newest checkpoint is the one that was made last, whichever program
+          made it. All programs of a user share the profile `default`, so a
+          program that isn't alone names a profile of its own (`with_profile`),
+          and one that can't build another program's world is refused
+          (0.2.8354, GitHub #488).
+        - What the process records from then on goes into the same profile, in a
+          line of saves of its own.
         - Remote-pulled checkpoints re-flush through the facade so the
           local cache holds them; remote write handlers may therefore receive
           the same checkpoint id again and must be upsert-safe.
@@ -176163,7 +176457,9 @@ class CrystallizerBootstrap(Cleanable):
 
         Contract (the ORDER is the product):
             1. Activate the crystallizer (supplied or defaults-lane
-               configuration; the persistence system comes up with it).
+               configuration; the persistence system comes up with it), and
+               make the selected profile the active one. A profile that this
+               process doesn't know yet is created.
             2. Attach the external manager when configured.
             3. Reload the profile's LOCAL cache (empty tolerated).
             4. Pull the profile's REMOTE history when enabled and a
@@ -176174,10 +176470,12 @@ class CrystallizerBootstrap(Cleanable):
                fetch+list lanes - legacy-only managers skip silently;
                with_formation_reload(False) also skips) so slice
                restores work on the rebuilt pod.
-            6. Verify the chain: "broken" REFUSES loudly; anything else
-               rides the report.
-            7. Load the profile's most recent checkpoint by exact ledger
-               insertion order; a history-less process boots an empty world
+            6. Verify the line of saves that the profile's newest checkpoint
+               belongs to: "broken" REFUSES loudly; anything else rides the
+               report.
+            7. Load the checkpoint that this report names, the one that was made
+               last, and not the one that was read last (GitHub #511); a
+               history-less process boots an empty world
                (`restored_checkpoint_id` is None).
 
         Returns:
@@ -176208,6 +176506,12 @@ class CrystallizerBootstrap(Cleanable):
         configuration.activate()
         crystallizer = Crystallizer()
         crystallizer.activate(configuration)
+        # A new process knows only `default`. Without this, a restart under any
+        # other profile failed as soon as something was saved under it.
+        if self._profile_name in crystallizer.list_profile_names():
+            crystallizer.set_active_profile(self._profile_name)
+        else:
+            crystallizer.create_profile(self._profile_name, activate=True)
         if self._manager_configuration is not None:
             crystallizer.configure_external_persistence_manager(
                 self._manager_configuration
@@ -176252,11 +176556,10 @@ class CrystallizerBootstrap(Cleanable):
         chain_report: Optional[Dict[str, object]] = None
         restored_checkpoint_id: Optional[str] = None
         restore_report: Optional[Dict[str, object]] = None
-        newest = self._newest_profile_checkpoint(crystallizer)
-        if newest is not None:
-            chain_report = crystallizer.verify_checkpoint_chain(
-                self._profile_name
-            )
+        newest_line = crystallizer.verify_checkpoint_chain(self._profile_name)
+        if newest_line["last_checkpoint_id"] is not None:
+            chain_report = newest_line
+            newest = str(chain_report["last_checkpoint_id"])
             if str(chain_report["verdict"]) == "broken":
                 raise RuntimeError(
                     "Bootstrap refused: profile {0!r} has a BROKEN "
@@ -176284,34 +176587,6 @@ class CrystallizerBootstrap(Cleanable):
             "restored_checkpoint_id": restored_checkpoint_id,
             "restore_report": restore_report,
         }
-
-    def _newest_profile_checkpoint(
-            self,
-            crystallizer: Crystallizer,
-    ) -> Optional[str]:
-        """
-        Return the profile's most recent ledger checkpoint id.
-
-        Contract:
-            - `list_checkpoint_ids()` returns exact ledger insertion order,
-              including checkpoints minted in the same millisecond. The newest
-              matching profile id is therefore the last one encountered.
-
-        Args:
-            crystallizer:
-                The activated crystallizer (facade reads only).
-
-        Returns:
-            Optional[str]: Newest id, or None when the profile holds no
-            checkpoints (fresh-ever boot).
-        """
-        newest: Optional[str] = None
-        checkpoint_ids: List[str] = crystallizer.list_checkpoint_ids()
-        for checkpoint_id in checkpoint_ids:
-            described = crystallizer.describe_checkpoint(checkpoint_id)
-            if str(described.get("profile_name")) == self._profile_name:
-                newest = checkpoint_id
-        return newest
 
     def _require_unconsumed(self) -> None:
         """
@@ -178656,7 +178931,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/load_plan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/restore_engine.py
-CONTENT SHA256: 001d4ebf025d3128cc8bfaa918ec4d760adf80895738bba215c2c46fd383544b
+CONTENT SHA256: 8541f5cdacebc7a0451991830544299a1cb2f281a6e07ab3ba2d62dd109c4a46
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -179425,7 +179700,11 @@ class RestoreEngine(Cleanable):
             raise RuntimeError(
                 "admission refused the load: the folded chain pre-flighted "
                 "with {0} blocker finding(s) - {1}. Fix the recorded world "
-                "(or its environment) and retry; nothing was built.".format(
+                "(or its environment) and retry; nothing was built. When another "
+                "program has saved this world, let each program name a profile of "
+                "its own (CrystallizerBootstrap.with_profile, "
+                "Crystallizer.create_profile), or give it a MELDER_HOME of its "
+                "own.".format(
                     len(blocker_rows),
                     "; ".join(
                         "{0}[{1}:{2}] {3}".format(
@@ -181995,7 +182274,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystallizer.py
-CONTENT SHA256: 80a1892bc6832cb93162bf730799b25b5a5f58fef6748c6e616f5ac5ded4a6be
+CONTENT SHA256: f46f13bbcb232d8ebb2522fd2cb8dc9907b74775e903642b9462367f340a5984
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -182030,8 +182309,11 @@ from melder.crystallizer.crystals.spell_index_crystal import (
 )
 from melder.crystallizer.persistence.persistence_system import PersistenceSystem
 from melder.crystallizer.synthetic_module import SyntheticModule
+from melder.utilities.custom_exceptions.storage_folder_error import StorageFolderError
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
+from melder.utilities.helpers.init_helpers import InitHelpers
+from melder.utilities.logger.safe_logger import SafeLogger
 
 if TYPE_CHECKING:
     from melder.aether.aether import Aether
@@ -182141,6 +182423,7 @@ class Crystallizer(Cleanable):
         "_checkpoint_interval_seconds",
         "_last_automatic_checkpoint_monotonic",
         "_auto_flush_checkpoints",
+        "_logger",
     ]
 
     def __new__(
@@ -182238,14 +182521,20 @@ class Crystallizer(Cleanable):
             self._configuration: Optional[CrystallizerConfiguration] = None
             self._configured: bool = False
             self._activated: bool = False
+            # Silent until `activate()`: the Aether builds this root before the
+            # utility system that hands out loggers.
+            self._logger: SafeLogger = InitHelpers.resolve_safe_logger(None)
             self._persistence_system: PersistenceSystem = PersistenceSystem()
             # Same-rank children (V3 ownership): the record and the asset
             # system. The asset system BORROWS the record (feedstock in,
             # insert sink back) and OWNS the cache + the optional
             # ExternalPersistenceManager the user attaches via
-            # configure_external_persistence_manager.
+            # configure_external_persistence_manager. Its files lie where
+            # the Aether's StorageFolders say (0.2.8354, GitHub #488).
             self._asset_management_system: AssetManagementSystem = (
-                AssetManagementSystem(self._persistence_system)
+                AssetManagementSystem(
+                    self._persistence_system, storage_folders=aether.storage_folders
+                )
             )
             # The unfold owner (V3 third child): every load runs through
             # its mediated admission pipeline and it remembers the last
@@ -182279,7 +182568,8 @@ class Crystallizer(Cleanable):
             - Idempotent and terminal; public methods reject later use.
             - Cleans the loader and asset borrowers before the persistence
               record they reference, preserving the V3 edge and lock laws.
-            - Cleans the installed configuration after all three subsystems.
+            - Cleans the installed configuration after all three subsystems,
+              and its logger last.
             - Resets class-level singleton state only after instance teardown.
 
         Returns:
@@ -182328,6 +182618,8 @@ class Crystallizer(Cleanable):
             del self._configuration
             del self._aether
             del self._id
+            self._logger.cleanup()
+            del self._logger
         with Crystallizer._lock:
             Crystallizer._instance = None
             Crystallizer._initialized = False
@@ -182619,6 +182911,8 @@ class Crystallizer(Cleanable):
               activated".
             - This is the switch every emission seam in the codebase checks, which is
               why a missing record never implies a failed operation upstream.
+            - Takes the logger that the Aether's utility system hands out now. It
+              stays silent when a program hasn't switched on Melder's logging.
 
         Args:
             configuration:
@@ -182641,6 +182935,7 @@ class Crystallizer(Cleanable):
                 "CrystallizerConfiguration must be activated before activating Crystallizer."
             )
         self._configuration.validate()
+        self._refresh_logger()
         with self._lock:
             self._activated = True
             # Install the checkpoint policy from the frozen configuration:
@@ -182692,6 +182987,30 @@ class Crystallizer(Cleanable):
                 and self._aether.configuration is not None
         ):
             self._aether.configuration.emit_configured_twin_when_recording()
+
+    def _refresh_logger(self) -> None:
+        """
+        Internal
+
+        Take the logger that the hosted utility system hands out now.
+
+        Contract:
+            - Cleans the wrapper that it replaces, except when both wrap the same
+              logger: cleaning the old one would then end the new one, too.
+
+        Returns:
+            None.
+        """
+        displaced = self._logger
+        self._logger = InitHelpers.resolve_channel_logger(
+            self,
+            groups=["crystallizer", "persistence"],
+            system_groups=["crystallizer", "aether"],
+            props={"component": "crystallizer"},
+            channels="system",
+        )
+        if displaced._logger is not self._logger._logger:
+            displaced.cleanup()
 
     def _emit_policy_twin(self, profile_name: Optional[str] = None) -> None:
         """
@@ -182774,6 +183093,11 @@ class Crystallizer(Cleanable):
               cannot hot-loop on every subsequent emit.
             - Ledger retention (FIFO dropout) is enforced by the
               persistence system at every seal.
+            - A file that can't be written fails no caller (0.2.8354, GitHub
+              #488): the change that set this off, such as a late bind, has
+              done its work already. The refusal is logged at WARNING, and the
+              checkpoint stays in memory. Any other error propagates, also one
+              of an external manager with strict uploads.
 
         Returns:
             None.
@@ -182799,7 +183123,14 @@ class Crystallizer(Cleanable):
             # immediately (one atomic JSON write per interval), then to
             # the external manager when one is attached (the DB opt-in).
             # S3 decomposition: one asset verb runs both legs.
-            self._asset_management_system.flush_checkpoint(sealed_id)
+            try:
+                self._asset_management_system.flush_checkpoint(sealed_id)
+            except StorageFolderError as error:
+                self._logger.warning(
+                    f"An automatic checkpoint wasn't written: {error} It stays in memory, and "
+                    f"flush_checkpoint({sealed_id!r}) can write it later.",
+                    "_maybe_create_automatic_checkpoint",
+                )
 
     def deactivate(self) -> None:
         """
@@ -184126,7 +184457,9 @@ class Crystallizer(Cleanable):
               return does NOT prove the remote received anything - the local seal is
               what is guaranteed. Set `strict_uploads` if that must be an error.
             - The FIFO cap means an old cached checkpoint can be evicted as a side
-              effect of this call.
+              effect of this call. Programs that share a profile share the cap.
+            - The files lie in `Aether().storage_folders.data_folder`, in a folder for
+              each profile (0.2.8354, GitHub #488).
 
         Args:
             checkpoint_id:
@@ -184141,6 +184474,9 @@ class Crystallizer(Cleanable):
                 If the crystallizer has been cleaned or is not activated.
             KeyError:
                 If `checkpoint_id` names no ledger crystal.
+            StorageFolderError:
+                If the system refuses to write a file. It names the folder, and how to
+                move it. The checkpoint stays in memory.
         """
         self.check_cleaned()
         self._require_activated()
@@ -184335,6 +184671,8 @@ class Crystallizer(Cleanable):
         Raises:
             RuntimeError: If crystallizer is cleaned or not yet active.
             ValueError/KeyError: Per the system verb's contract.
+            StorageFolderError: If the system refuses to write the file. It names
+                the folder, and how to move it.
         """
         self.check_cleaned()
         self._require_activated()
@@ -189159,7 +189497,7 @@ END FILE: src/melder/crystallizer/crystals/spellbook_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/persistence_crystal.py
-CONTENT SHA256: 476c533dcdf516d70ddf6a3dfccf79be2d0f09990ad88e3f864d862b8d09e3da
+CONTENT SHA256: 825bd877b9b237c6a90faf1a68e03c485f07792c595b774997f494389db285c0
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -189190,8 +189528,10 @@ class PersistenceCrystal(Cleanable):
         - Incremental at the world level (only identities journaled inside
           the capture window appear); full objects at the twin level (each
           payload is the complete final state of that unit in the window).
-        - Composing a world at checkpoint K = fold the profile's checkpoint
-          chain 1..K, later payloads winning per (kind, key).
+        - Composing a world at checkpoint K = fold the chain 1..K of its line of
+          saves, later payloads winning per (kind, key). `line_id` names that line:
+          one run of one program under one profile. Checkpoints that another run
+          saved under the same profile aren't part of it (0.2.8354, GitHub #510).
         - Immutable after construction.
 
     Threading:
@@ -189233,6 +189573,7 @@ class PersistenceCrystal(Cleanable):
         "_id",
         "_profile_name",
         "_checkpoint_number",
+        "_line_id",
         "_created_at",
         "_description",
         "_journal_segment",
@@ -189250,6 +189591,7 @@ class PersistenceCrystal(Cleanable):
             captured_payloads: Dict[str, Dict[str, Dict[str, object]]],
             sequence_range: Tuple[int, int],
             created_at: Optional[str] = None,
+            line_id: Optional[str] = None,
     ) -> None:
         """
         Initialize one sealed checkpoint from a captured profile segment.
@@ -189266,7 +189608,7 @@ class PersistenceCrystal(Cleanable):
             profile_name:
                 Profile this checkpoint was cut from.
             checkpoint_number:
-                Per-profile monotonic checkpoint counter (1-based).
+                Position in its line of saves (1-based).
             description:
                 Optional caller note.
             journal_segment:
@@ -189279,6 +189621,10 @@ class PersistenceCrystal(Cleanable):
             created_at:
                 ISO-8601 creation stamp; None mints now (UTC). Supplied only
                 by `from_cached_item` rehydration.
+            line_id:
+                The line of saves that it belongs to. None only for one that
+                Melder 0.2.8353 or older has saved: those of a profile count as
+                one line, in the order of their numbers, as they did then.
 
         Returns:
             None.
@@ -189301,6 +189647,7 @@ class PersistenceCrystal(Cleanable):
         self._id: str = checkpoint_id
         self._profile_name: str = profile_name
         self._checkpoint_number: int = checkpoint_number
+        self._line_id: Optional[str] = line_id
         self._created_at: str = (
             created_at
             if created_at is not None
@@ -189375,6 +189722,7 @@ class PersistenceCrystal(Cleanable):
         del self._id
         del self._profile_name
         del self._checkpoint_number
+        del self._line_id
         del self._created_at
         del self._description
         del self._journal_segment
@@ -189404,7 +189752,7 @@ class PersistenceCrystal(Cleanable):
 
         Contract:
             - The source profile; a checkpoint composes only with others from
-              the SAME profile chain.
+              the same profile and the same line of saves.
 
         Returns:
             str:
@@ -189416,18 +189764,34 @@ class PersistenceCrystal(Cleanable):
     @property
     def checkpoint_number(self) -> int:
         """
-        Return the per-profile checkpoint counter (1-based).
+        Return the checkpoint's position in its line of saves (1-based).
 
         Contract:
-            - 1-based monotonic position in the profile chain; minted highest+1
-              (count-based minting duplicated under FIFO dropout, since fixed).
+            - Counted by the profile that sealed it, so no two checkpoints of a
+              line share one, and the count goes on when older ones have dropped
+              out. Two lines of one profile both begin with 1.
 
         Returns:
             int:
-                Position of this checkpoint in its profile's chain.
+                Position of this checkpoint in its line.
         """
         self.check_cleaned()
         return self._checkpoint_number
+
+    @property
+    def line_id(self) -> Optional[str]:
+        """
+        Return the id of the line of saves that this checkpoint belongs to.
+
+        Contract:
+            - None only for one that Melder 0.2.8353 or older has saved.
+
+        Returns:
+            Optional[str]:
+                A ULID, or None.
+        """
+        self.check_cleaned()
+        return self._line_id
 
     @property
     def created_at(self) -> str:
@@ -189495,6 +189859,7 @@ class PersistenceCrystal(Cleanable):
             "checkpoint_id": self._id,
             "profile_name": self._profile_name,
             "checkpoint_number": self._checkpoint_number,
+            "line_id": self._line_id,
             "created_at": self._created_at,
             "description": self._description,
             "sequence_range": list(self._sequence_range),
@@ -189555,6 +189920,7 @@ class PersistenceCrystal(Cleanable):
             "checkpoint_id": self._id,
             "profile_name": self._profile_name,
             "checkpoint_number": self._checkpoint_number,
+            "line_id": self._line_id,
             "created_at": self._created_at,
             "description": self._description,
             "sequence_range": list(self._sequence_range),
@@ -189597,6 +189963,8 @@ class PersistenceCrystal(Cleanable):
             for entry in cached_item["journal_segment"]
         ]
         sequence_range = cached_item["sequence_range"]
+        # Absent in records before 5.2, which Melder 0.2.8353 and older wrote.
+        line_id = cached_item.get("line_id")
         return cls(
             checkpoint_id=str(cached_item["checkpoint_id"]),
             profile_name=str(cached_item["profile_name"]),
@@ -189606,13 +189974,14 @@ class PersistenceCrystal(Cleanable):
             captured_payloads=cached_item["captured_payloads"],
             sequence_range=(int(sequence_range[0]), int(sequence_range[1])),
             created_at=str(cached_item["created_at"]),
+            line_id=None if line_id is None else str(line_id),
         )
 ================================================================================
 END FILE: src/melder/crystallizer/persistence/persistence_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/persistence_profile.py
-CONTENT SHA256: 62808582c5d3be6846eb33b1e3110def123b7953bcf23b0230c7878db853cf17
+CONTENT SHA256: 0850e3985c9f32c5ebe1add1d269fc4086bf129ec4a1bb1d49033492ffded123
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -189641,6 +190010,7 @@ from melder.crystallizer.crystals.nexus_crystal import NexusCrystal
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 from melder.crystallizer.crystals.spellbook_crystal import SpellbookCrystal
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.utilities.helpers.id_builder import IDBuilder
 
 
 class PersistenceProfile(Cleanable):
@@ -189675,6 +190045,11 @@ class PersistenceProfile(Cleanable):
           (0.2.8214).
         - Emission sequence: every record is journaled with a monotonically
           increasing sequence number; replay order derives from it.
+        - Line of saves (0.2.8354, GitHub #510): the checkpoints of one profile
+          continue each other as long as its journal goes on. `line_id` names
+          that line, and `checkpoint_count` numbers its checkpoints from 1. A new
+          line begins wherever the journal begins empty: with a new profile
+          object, so in every process, and after `clear()`.
         - L3 rule (documented for the restore engine): spell crystals replay
           as binds before their spellbook's conduit twin; link edges last.
 
@@ -189722,6 +190097,8 @@ class PersistenceProfile(Cleanable):
         "_emission_sequence",
         "_emission_log",
         "_last_checkpoint_sequence",
+        "_line_id",
+        "_checkpoint_count",
         "_aether_crystal",
         "_crystallizer_crystal",
         "_nexus_crystal",
@@ -189743,9 +190120,10 @@ class PersistenceProfile(Cleanable):
         Initialize one empty profile store.
 
         Contract:
-            Starts with sequence and checkpoint marks at zero, empty level
-            maps, and no singleton state observations. Construction creates no
-            twin and performs no disk or remote operation.
+            Starts with sequence and checkpoint marks at zero, a line of saves
+            of its own, empty level maps, and no singleton state observations.
+            Construction creates no twin and performs no disk or remote
+            operation.
 
         Args:
             profile_name:
@@ -189769,6 +190147,8 @@ class PersistenceProfile(Cleanable):
         self._emission_sequence: int = 0
         self._emission_log: List[Tuple[int, str, str]] = []
         self._last_checkpoint_sequence: int = 0
+        self._line_id: str = IDBuilder.create_id()
+        self._checkpoint_count: int = 0
         self._aether_crystal: Optional[AetherCrystal] = None
         self._crystallizer_crystal: Optional[CrystallizerCrystal] = None
         self._nexus_crystal: Optional[NexusCrystal] = None
@@ -189823,6 +190203,8 @@ class PersistenceProfile(Cleanable):
         del self._emission_sequence
         del self._emission_log
         del self._last_checkpoint_sequence
+        del self._line_id
+        del self._checkpoint_count
         del self._aether_crystal
         del self._crystallizer_crystal
         del self._nexus_crystal
@@ -190715,7 +191097,8 @@ class PersistenceProfile(Cleanable):
         Contract:
             - The profile object itself stays live (reusable); only content
               resets. This is the profile-scoped form of `clear_bootstrap`.
-            - Emission journal and sequence reset with the content.
+            - Emission journal and sequence reset with the content, so the next
+              checkpoint begins a new line of saves.
 
         Returns:
             None.
@@ -190730,6 +191113,8 @@ class PersistenceProfile(Cleanable):
             self._emission_sequence = 0
             self._emission_log = []
             self._last_checkpoint_sequence = 0
+            self._line_id = IDBuilder.create_id()
+            self._checkpoint_count = 0
             # State switches are recorded content too: a cleared profile
             # must not report a previous world's singleton lifecycle.
             self._nexus_state = None
@@ -190753,6 +191138,48 @@ class PersistenceProfile(Cleanable):
         self.check_cleaned()
         with self._lock:
             return self._last_checkpoint_sequence
+
+    @property
+    def line_id(self) -> str:
+        """
+        Return the id of the line of saves that this profile writes now.
+
+        Contract:
+            - Every checkpoint sealed from this profile carries it, and a load
+              takes only checkpoints of one line. `clear()` begins a new one.
+
+        Returns:
+            str:
+                A ULID.
+
+        Raises:
+            RuntimeError:
+                If the profile has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return self._line_id
+
+    @property
+    def checkpoint_count(self) -> int:
+        """
+        Return how many checkpoints this line of saves has.
+
+        Contract:
+            - Counts what was sealed, also what has left the memory or the folder
+              since. So the next checkpoint's number never repeats one.
+
+        Returns:
+            int:
+                0 before the first checkpoint, and after `clear()`.
+
+        Raises:
+            RuntimeError:
+                If the profile has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return self._checkpoint_count
 
     def capture_segment_since(
             self,
@@ -191090,7 +191517,7 @@ class PersistenceProfile(Cleanable):
 
     def mark_checkpoint(self, sequence: int) -> None:
         """
-        Advance the checkpoint mark after a successful seal.
+        Advance the checkpoint mark after a successful seal, and count the checkpoint.
 
         Args:
             sequence:
@@ -191115,6 +191542,7 @@ class PersistenceProfile(Cleanable):
                     )
                 )
             self._last_checkpoint_sequence = sequence
+            self._checkpoint_count += 1
 
     def _resolve_twin(self, kind: str, key: str):
         """
@@ -191257,7 +191685,7 @@ END FILE: src/melder/crystallizer/persistence/persistence_profile.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/persistence_system.py
-CONTENT SHA256: 08d5e18ec20834eb10c0198b59a4e8eb6f6c80862e67a03d5d96619458b58c48
+CONTENT SHA256: 8d91792ecf1875d164b63330938e7ef29c5bd76f348ed653c93614b7fcf7a22d
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -192240,6 +192668,8 @@ class PersistenceSystem(Cleanable):
         Contract:
             - Incremental: the first checkpoint of a profile captures its
               whole record; each later one captures the delta window.
+            - Carries the profile's `line_id`, and its number in that line from 1
+              (0.2.8354, GitHub #510). A load takes only checkpoints of one line.
             - An empty window still seals (a marker checkpoint recording
               that nothing changed); the window bounds say so honestly.
 
@@ -192274,11 +192704,12 @@ class PersistenceSystem(Cleanable):
             crystal = PersistenceCrystal(
                 checkpoint_id=IDBuilder.create_id(),
                 profile_name=resolved_name,
-                checkpoint_number=self._next_checkpoint_number(resolved_name),
+                checkpoint_number=profile.checkpoint_count + 1,
                 description=description,
                 journal_segment=entries,
                 captured_payloads=payloads,
                 sequence_range=sequence_range,
+                line_id=profile.line_id,
             )
             self._checkpoint_crystals_by_id[crystal.id] = crystal
             profile.mark_checkpoint(sequence_range[1])
@@ -192403,11 +192834,19 @@ class PersistenceSystem(Cleanable):
         Assemble one checkpoint's detached profile chain (loader feedstock).
 
         Purpose:
-            Resolve the target's profile chain - every ledger crystal
-            sealed from the same profile up to and including the target,
+            Resolve the target's chain - every ledger crystal of the same
+            profile and the same line of saves up to and including the target,
             in creation order - fully DETACHED under the subsystem lock so
             the loader's engine can run OUTSIDE it (replay re-enters the
             emit path, which must be free to record the rebuilt world).
+
+        Contract:
+            - What another run or another program saved under the same profile
+              stays out (0.2.8354, GitHub #510). Until 0.2.8353, only the
+              numbers counted, which every run begins at 1, so a load mixed
+              several worlds.
+            - Checkpoints of Melder 0.2.8353 and older carry no line. Those of a
+              profile count as one, as they did then.
 
         Args:
             checkpoint_id:
@@ -192434,6 +192873,7 @@ class PersistenceSystem(Cleanable):
                 if (
                     not crystal.cleaned
                     and crystal.profile_name == profile_name
+                    and crystal.line_id == target.line_id
                     and crystal.checkpoint_number <= target.checkpoint_number
                 )
             ]
@@ -192453,7 +192893,7 @@ class PersistenceSystem(Cleanable):
             profile_name: Optional[str] = None,
     ) -> Dict[str, object]:
         """
-        Report one profile's checkpoint-chain fold-safety (read-only).
+        Report the fold-safety of the profile's newest line of saves (read-only).
 
         Purpose:
             The chain-integrity verb: before anyone folds a chain (the
@@ -192464,6 +192904,10 @@ class PersistenceSystem(Cleanable):
 
         Contract:
             - Read-only: never mutates the ledger or any profile.
+            - Looks at the line that the profile's newest checkpoint belongs to,
+              and names that checkpoint in `last_checkpoint_id`. What other runs
+              have saved under the same profile neither helps nor breaks it
+              (0.2.8354, GitHub #510).
             - Verdicts: "intact" (contiguous from checkpoint 1 with the
               baseline retained), "truncated_prefix" (contiguous run whose
               head was dropped by retention), "broken" (number gap, duplicate
@@ -192487,9 +192931,10 @@ class PersistenceSystem(Cleanable):
         Returns:
             Dict[str, object]:
                 {"profile_name", "ledger_count", "first_checkpoint_number",
-                 "last_checkpoint_number", "dropped_prefix_count",
-                 "breaks": [evidence rows], "empty_windows": [ids],
-                 "restorable": bool, "verdict"} - fully detached.
+                 "last_checkpoint_number", "last_checkpoint_id",
+                 "dropped_prefix_count", "breaks": [evidence rows],
+                 "empty_windows": [ids], "restorable": bool, "verdict"} -
+                fully detached. The counts and numbers are those of the line.
 
         Raises:
             RuntimeError:
@@ -192505,15 +192950,7 @@ class PersistenceSystem(Cleanable):
                 else self._active_profile_name
             )
             self._require_profile(resolved_name)
-            run = [
-                crystal
-                for crystal in self._checkpoint_crystals_by_id.values()
-                if (
-                    not crystal.cleaned
-                    and crystal.profile_name == resolved_name
-                )
-            ]
-            run.sort(key=lambda crystal: crystal.checkpoint_number)
+            run = self._newest_line(resolved_name)
             breaks: List[Dict[str, object]] = []
             empty_windows: List[str] = []
             if not run:
@@ -192522,6 +192959,7 @@ class PersistenceSystem(Cleanable):
                     "ledger_count": 0,
                     "first_checkpoint_number": None,
                     "last_checkpoint_number": None,
+                    "last_checkpoint_id": None,
                     "dropped_prefix_count": 0,
                     "breaks": [],
                     "empty_windows": [],
@@ -192574,10 +193012,10 @@ class PersistenceSystem(Cleanable):
                         })
                 previous = crystal
             dropped_prefix = run[0].checkpoint_number - 1
-            # A fully dropped-out profile restarts numbering at 1 while the
-            # journal sequence keeps climbing: the first retained window's
-            # start position betrays the lost prefix even when the numbers
-            # look pristine.
+            # Until 0.2.8353, a fully dropped-out profile restarted numbering at
+            # 1 while the journal sequence kept climbing: in such a record, the
+            # first retained window's start position betrays the lost prefix
+            # even when the numbers look pristine.
             prefix_history_lost = (
                 dropped_prefix > 0 or run[0].sequence_range[0] > 1
             )
@@ -192601,6 +193039,7 @@ class PersistenceSystem(Cleanable):
                 "ledger_count": len(run),
                 "first_checkpoint_number": run[0].checkpoint_number,
                 "last_checkpoint_number": run[-1].checkpoint_number,
+                "last_checkpoint_id": run[-1].id,
                 "dropped_prefix_count": dropped_prefix,
                 "breaks": breaks,
                 "empty_windows": empty_windows,
@@ -192608,37 +193047,37 @@ class PersistenceSystem(Cleanable):
                 "verdict": verdict,
             }
 
-    def _next_checkpoint_number(self, profile_name: str) -> int:
+    def _newest_line(self, profile_name: str) -> List[PersistenceCrystal]:
         """
-        Return the next 1-based checkpoint number for one profile.
+        Return the retained checkpoints of the line that the profile's newest checkpoint belongs to.
 
         Contract:
             - Caller holds `self._lock`.
+            - The newest is the one that was made last, by the time that it
+              carries, and then by its number. The order in which checkpoints came
+              into memory says nothing: a restart reads older ones from a database
+              after the newer ones from the folder (GitHub #511).
 
         Args:
             profile_name:
-                Profile whose chain position is being computed.
+                Profile whose newest line is wanted.
 
         Returns:
-            int:
-                1 + the HIGHEST retained checkpoint number for that profile
-                (count-based minting duplicated numbers once retention
-                dropout engaged: dropping the head shrank the count while
-                the tail kept the dropped numbers; found by the
-                chain-integrity verb's duplicate check, 2026-07-07).
+            List[PersistenceCrystal]:
+                The line in the order of its numbers, so the newest checkpoint is
+                the last one. Empty when the profile has none.
         """
-        highest = max(
-            (
-                crystal.checkpoint_number
-                for crystal in self._checkpoint_crystals_by_id.values()
-                if (
-                    not crystal.cleaned
-                    and crystal.profile_name == profile_name
-                )
-            ),
-            default=0,
-        )
-        return highest + 1
+        retained = [
+            crystal
+            for crystal in self._checkpoint_crystals_by_id.values()
+            if not crystal.cleaned and crystal.profile_name == profile_name
+        ]
+        if not retained:
+            return []
+        newest = max(retained, key=lambda crystal: (crystal.created_at, crystal.checkpoint_number))
+        line = [crystal for crystal in retained if crystal.line_id == newest.line_id]
+        line.sort(key=lambda crystal: crystal.checkpoint_number)
+        return line
 
     def _require_profile(self, profile_name: str) -> PersistenceProfile:
         """
@@ -192702,7 +193141,7 @@ END FILE: src/melder/crystallizer/persistence/persistence_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/record_version.py
-CONTENT SHA256: 4d0a79f7ac3e0af914fcd4aef77de2cf33c901c9a5342076da1c4446e2409055
+CONTENT SHA256: a39bba117e34ef8d94f68ad5d29660cf54d32d5165c00a9268226b8923e76b53
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -192811,7 +193250,10 @@ class RecordVersion:
     # (`managed_spell_baseline_idle`, `managed_spell_stretch_percent`, `managed_spell_settle_time_seconds`,
     # `managed_spell_decay_percent_per_interval`, `managed_spell_decay_interval_seconds`), each written only when
     # the binding set it; 5.0 readers ignore them, and a 5.0 record replays them unset - today's pool.
-    CURRENT: ClassVar[str] = "5.1.0"
+    # Minor 5.2 (2026-12-28, #510) adds a checkpoint's `line_id`, the line of saves that it belongs to: a load takes
+    # only checkpoints of one line. 5.1 readers ignore it, and 5.1 checkpoints without it count as one line for each
+    # profile, in the order of their numbers, as they did before.
+    CURRENT: ClassVar[str] = "5.2.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     KEY: ClassVar[str] = "record_version"
 
@@ -286411,7 +286853,7 @@ END FILE: src/melder/utilities/ai_native_support_tools/system_document_view.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/caching_system/asset_cache.py
-CONTENT SHA256: 4859dc3d861eb917ccb5e009dff380700a1d50ec9c6f93c71f62731026dbf04d
+CONTENT SHA256: e171ec844f779e200d5aa5e34aece4ae2bf0a6a3d1ecc21a88927c790fb4cf64
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -286430,8 +286872,8 @@ It sits beside `caching_system.py` because that is where melder's cache
 machinery lives, and the two are deliberately different scopes of the same
 idea: `CachingSystem` is a per-conduit instance cache with a lock, a logger and
 a lifecycle; this is a process-lifetime, read-mostly bundle for build assets.
-Both write `.meldercache` under `__melder_cache__`, both stamp
-`sys.implementation.cache_tag`, and both treat a bad bundle as a cold cache.
+Both write `.meldercache` into the cache folder that `StorageFolders` names, both
+stamp `sys.implementation.cache_tag`, and both treat a bad bundle as a cold cache.
 
 Importing this module does NOT pull in `caching_system.py` - there is no
 `__init__.py` in this directory (PEP 420 namespace package), so the sibling
@@ -286447,9 +286889,10 @@ mistake this module exists to prevent:
                diffable in review, and the thing `--check` gates on. This is
                the TRUTH.
 
-    CACHE      `__melder_cache__/__<asset>__/<asset>.meldercache`
-               DERIVED and GITIGNORED. One marshal bundle, rebuilt on demand.
-               This is SPEED, and nothing else.
+    CACHE      `<cache folder>/__<asset>__/<asset>.meldercache`
+               DERIVED, and outside the package since 0.2.8354 (GitHub #488).
+               One marshal bundle, rebuilt on demand. This is SPEED, and
+               nothing else.
 
 WHY THE CACHE CANNOT BE THE TRUTH
 ---------------------------------
@@ -286488,14 +286931,17 @@ by any real edit, and CI gates manifest-vs-source separately through
 
 IMPORT COST
 -----------
-`marshal`, `os` and `sys` only. All three are already resident before any
-melder code runs, so this module adds nothing measurable to boot. `pathlib`
-(3.77 ms) and `typing` (2.88 ms) are deliberately absent - both were measured
-costing more than the hydration they were meant to describe.
+Nothing here is the first to import anything big. `marshal`, `os` and `sys` are
+resident before any melder code runs. `StorageFolders` needs `pathlib`, `typing`,
+`hashlib` and `shutil`: the first three are loaded by the time the first loader
+runs, and the runtime needs `shutil` a moment later anyway (measured for 0.2.8354).
 """
 import marshal
 import os
 import sys
+from collections.abc import Callable
+
+from melder.utilities.storage.storage_folders import StorageFolders
 
 
 class AssetCachePolicy:
@@ -286514,13 +286960,6 @@ class AssetCachePolicy:
             that caused it.
         CURRENT_VERSION: The layout written today; anything else is cold.
         BUNDLE_SUFFIX: Cache bundle extension, matching `CachingSystem`.
-        CACHE_ROOT_DIR_NAME: Package-level cache root shared with the conjure
-            and crystallizer caches.
-        PACKAGE_ROOT: Absolute path of the `melder` package. Resolved once at
-            import from this file's own location - this module sits at
-            `melder/utilities/caching_system/asset_cache.py`, so the package
-            root is three directories up. Computed here rather than at each
-            call so the walk happens once per process.
     """
 
     # Version 1: `{version, python, manifest_size, manifest_mtime_ns, payload}`
@@ -286532,38 +286971,34 @@ class AssetCachePolicy:
     CURRENT_VERSION = max(CACHE_VERSION_HISTORY)
 
     BUNDLE_SUFFIX = ".meldercache"
-    CACHE_ROOT_DIR_NAME = "__melder_cache__"
-
-    # melder/utilities/caching_system/asset_cache.py -> melder/
-    PACKAGE_ROOT = os.path.dirname(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    )
 
 
-def cache_path_for(asset_name):
+def cache_path_for(asset_name: str, folders: StorageFolders) -> str:
     """
     Return the cache bundle path for one asset.
 
     Contract:
-        `<package>/__melder_cache__/__<asset>__/<asset>.meldercache` - the same
-        `<root>/<scope>/<name>.meldercache` shape `CachingSystem` uses for conduits,
-        so every cache in the tree is discoverable by one mental model.
+        `<cache folder>/__<asset>__/<asset>.meldercache`. Each asset has a folder of
+        its own there, so its bundle never lies among the saved build plans.
 
     Args:
         asset_name: Bare asset name, e.g. `bind_guard`.
+        folders: The one that says where Melder's cache folder is.
 
     Returns:
         str: Absolute path to the cache bundle.
+
+    Raises:
+        ValueError: If `MELDER_HOME` holds a relative path.
     """
     return os.path.join(
-        AssetCachePolicy.PACKAGE_ROOT,
-        AssetCachePolicy.CACHE_ROOT_DIR_NAME,
+        folders.cache_folder,
         f"__{asset_name}__",
         f"{asset_name}{AssetCachePolicy.BUNDLE_SUFFIX}",
     )
 
 
-def hydrate(asset_name, manifest_file, build_payload):
+def hydrate(asset_name: str, manifest_file: str, build_payload: Callable[[], object]) -> object:
     """
     Return an asset's payload from cache, rebuilding from the manifest on a miss.
 
@@ -286576,6 +287011,11 @@ def hydrate(asset_name, manifest_file, build_payload):
           written by THIS interpreter, matches `CURRENT_VERSION`, and was built
           from a manifest with the same `(size, mtime_ns)`.
         - Otherwise calls `build_payload()` and writes a fresh bundle.
+        - Closes the bundle that it reads (GitHub #506).
+        - Makes a `StorageFolders` of its own, because this runs at import, before
+          there is an Aether. So `MELDER_HOME` moves this cache, and a home that a
+          program sets in code comes too late for it. With a wrong `MELDER_HOME`
+          it goes on without a cache, and the first world raises.
         - NEVER raises for cache reasons. Every failure - missing, truncated,
           foreign interpreter, unreadable directory - degrades to the manifest,
           because the manifest can always answer and an import-time raise here
@@ -286595,7 +287035,11 @@ def hydrate(asset_name, manifest_file, build_payload):
     Returns:
         object: The asset payload.
     """
-    bundle_path = cache_path_for(asset_name)
+    folders = StorageFolders()
+    try:
+        bundle_path = cache_path_for(asset_name, folders)
+    except ValueError:
+        return build_payload()
     try:
         stamp = os.stat(manifest_file)
     except OSError:
@@ -286604,7 +287048,8 @@ def hydrate(asset_name, manifest_file, build_payload):
         return build_payload()
 
     try:
-        bundle = marshal.loads(open(bundle_path, "rb").read())
+        with open(bundle_path, "rb") as handle:
+            bundle = marshal.loads(handle.read())
         if (
             bundle["version"] == AssetCachePolicy.CURRENT_VERSION
             and bundle["python"] == sys.implementation.cache_tag
@@ -286619,11 +287064,12 @@ def hydrate(asset_name, manifest_file, build_payload):
         pass
 
     payload = build_payload()
+    folders.open_cache_folder()
     _write_bundle(bundle_path, stamp, payload)
     return payload
 
 
-def _write_bundle(bundle_path, stamp, payload):
+def _write_bundle(bundle_path: str, stamp: os.stat_result, payload: object) -> None:
     """
     Persist one cache bundle atomically, best-effort.
 
@@ -286666,7 +287112,7 @@ END FILE: src/melder/utilities/caching_system/asset_cache.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/caching_system/caching_system.py
-CONTENT SHA256: 7967e1dd94d36fab7eb81b30fbe2c9c3b1d0f19718cd5d2fdf63c81c6ca91046
+CONTENT SHA256: 989eec57ef4650c6dceada6baebe42338918f2460aa2d980ebd354123d2c88ea
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -286674,7 +287120,6 @@ import marshal
 import os
 import sys
 import threading
-import time
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, ClassVar, KeysView, Mapping, Optional, Union
@@ -286684,6 +287129,7 @@ from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
 from melder.utilities.helpers.init_helpers import InitHelpers
 from melder.utilities.logger.safe_logger import SafeLogger
+from melder.utilities.storage.rename_when_free import rename_when_free
 
 
 class CachingSystem(Cleanable):
@@ -286705,9 +287151,10 @@ class CachingSystem(Cleanable):
         The sibling is `asset_cache`, which caches BUILD ASSETS: a
         process-lifetime, read-mostly bundle hydrated from a committed manifest,
         with no lock, no logger and no lifecycle. This class is the per-conduit
-        instance cache with all three. Both write `.meldercache` under
-        `__melder_cache__` and both stamp `sys.implementation.cache_tag`;
-        confusing which one owns a given bundle is a category error.
+        instance cache with all three. Both write `.meldercache` into the cache
+        folder that `StorageFolders` names, and both stamp
+        `sys.implementation.cache_tag`; confusing which one owns a given bundle
+        is a category error.
 
     System Context:
         Scoped to one rooted conduit. It keeps the decoded cache dictionary in
@@ -286725,6 +287172,12 @@ class CachingSystem(Cleanable):
     Contract:
         - One instance represents one cache file for one
           `(frame_name, conduit_name)` pair.
+        - The files of all pairs lie in one folder, and it holds at most
+          `MAX_SAVED_PLANS` of them (0.2.8354, GitHub #509). A save that adds a
+          file to a full folder deletes the one that was saved longest ago, and
+          never its own. A save of a file that is there already looks at nothing.
+          One folder for each frame, as until 0.2.8353, would make that look five
+          times slower.
         - The in-memory cache dictionary is loaded once during construction.
         - The in-memory store keeps every spell payload as NESTED-MARSHAL
           BYTES (`spell_id` -> `marshal.dumps(payload)`), never as decoded
@@ -286745,7 +287198,7 @@ class CachingSystem(Cleanable):
           bundle, DEBUG after), removes its own temp file, never touches the
           bundle on disk and keeps every staged payload in memory for the
           next save; it never raises OSError. Each writer saves through its
-          own temp file, `<conduit>.meldercache.<pid>.<thread id>.tmp`, so two
+          own temp file, `<bundle>.<pid>.<thread id>.tmp`, so two
           processes sharing a frame and conduit name never share one.
         - The persisted cache format is one `marshal`-serialized top-level
           dict: `version`, `melder_version`, `python`, `frame_name`, `conduit_name`,
@@ -286792,13 +287245,16 @@ class CachingSystem(Cleanable):
         - Remembers whether a refused save was already logged
           (`_refused_save_logged`); cleanup deletes it with the other owned
           slots.
-        - Does not automatically delete cache files during cleanup.
+        - Does not automatically delete cache files during cleanup. The limit is
+          kept by the saves, and the folders of older versions of Melder are
+          deleted by `StorageFolders`.
 
     AGENT_ACCESS: internal
 
     AGENT_PURPOSE:
         access: internal. Per-conduit on-disk payload cache (one .meldercache marshal bundle per
-        frame_name/conduit_name); upsert/get/remove_spell_payload plus emit() to write.
+        frame_name/conduit_name, at most 100 in a folder); upsert/get/remove_spell_payload plus
+        emit() to write.
         Melder-owned and guarded - the owning conduit gives you this behaviour, you do not
         construct or bind it. Distinct from the crystallizer's restore record.
     """
@@ -286966,6 +287422,10 @@ class CachingSystem(Cleanable):
     # `upsert_structural_payload`). Executor payloads keep the default format.
     STRUCTURAL_MARSHAL_VERSION: ClassVar[int] = 2
     BUNDLE_SUFFIX: ClassVar[str] = ".meldercache"
+    # Until 0.2.8353 nothing deleted a plan: a program that builds a world for
+    # each customer had a folder that grew for ever. Checkpoints keep 100, too
+    # (owner decision 2026-12-28, GitHub #509).
+    MAX_SAVED_PLANS: ClassVar[int] = 100
     # Windows refuses a rename onto a file another handle holds open without
     # FILE_SHARE_DELETE - an on-access scanner or an indexer reading the bundle
     # just written - with PermissionError [WinError 5]; such a holder usually
@@ -287005,16 +287465,18 @@ class CachingSystem(Cleanable):
             conduit_name:
                 Root conduit name used for the conduit-local cache folder.
             cache_root_path:
-                Absolute cache root path resolved from the Aether root config.
+                Absolute path of the folder that holds the plans of all worlds.
             logger:
                 Optional explicit logger surface. When omitted, the hosted
                 channel-logger path is used.
 
         Contract:
             - Derives the bundle path as
-              `<cache_root>/<frame_name>/<conduit_name>.meldercache` and LOADS the
+              `<cache_root>/<frame_name>__<conduit_name>.meldercache` and LOADS the
               cache from disk during construction; a corrupt or version-
-              mismatched bundle is treated as a cold cache, not an error.
+              mismatched bundle, or one of another pair of names, is treated as
+              a cold cache, not an error. A character that a file name may not
+              have stands there as `%` and its number, so any name has a file.
             - Starts with no refused save logged, so the first refused save of
               this bundle logs at WARNING.
 
@@ -287027,10 +287489,8 @@ class CachingSystem(Cleanable):
         self._frame_name: str = frame_name
         self._conduit_name: str = conduit_name
         self._cache_root_path: Path = cache_root_path
-        self._bundle_path: Path = (
-            cache_root_path
-            / frame_name
-            / f"{conduit_name}{self.BUNDLE_SUFFIX}"
+        self._bundle_path: Path = cache_root_path / "{0}__{1}{2}".format(
+            self._as_file_name(frame_name), self._as_file_name(conduit_name), self.BUNDLE_SUFFIX,
         )
         # Set by the first refused save so later ones log at DEBUG: one WARNING
         # per bundle, however long a refusal (a read-only folder) lasts.
@@ -287053,6 +287513,27 @@ class CachingSystem(Cleanable):
             )
         self._cache_data: dict[str, Any] = self._build_empty_cache_data()
         self._load_or_initialize_from_disk()
+
+    @staticmethod
+    def _as_file_name(name: str) -> str:
+        """
+        Return a name in a form that every system takes in a file name.
+
+        Contract:
+            - Letters and digits of any alphabet, `-`, `_` and `.` stay. Everything
+              else, `%` included, becomes `%` and its number in hexadecimal. So two
+              names never get the same form, and no name leads out of the folder.
+
+        Args:
+            name: The name of a frame or a conduit.
+
+        Returns:
+            str: Its form in the file name.
+        """
+        return "".join(
+            letter if letter.isalnum() or letter in "-_." else "%{0:02X}".format(ord(letter))
+            for letter in name
+        )
 
     @property
     def bundle_path(self) -> Path:
@@ -287479,9 +287960,11 @@ class CachingSystem(Cleanable):
         Contract:
             - Serializes under the instance lock and persists atomically: the
               envelope goes to this writer's temp file
-              (`<conduit>.meldercache.<pid>.<thread id>.tmp`), which is then
+              (`<bundle>.<pid>.<thread id>.tmp`), which is then
               renamed onto the bundle, so a crash or a refusal mid-write never
-              leaves a torn bundle. Creates the frame folder if absent.
+              leaves a torn bundle. Creates the folder if absent.
+            - A save that adds a file keeps the folder at `MAX_SAVED_PLANS`:
+              the plan that was saved longest ago goes.
             - On Windows a rename refused with PermissionError is retried
               (`RETRY_REFUSED_RENAME`, `REPLACE_ATTEMPTS`,
               `REPLACE_RETRY_DELAY_SECONDS`); a refusal that outlasts the
@@ -287565,8 +288048,9 @@ class CachingSystem(Cleanable):
         Validate and normalize one loaded cache dict.
 
         Contract:
-            Accepts only the current format, exact installed Melder release
-            and interpreter tag. Preserves the accepted release in the returned
+            Accepts only the current format, exact installed Melder release,
+            interpreter tag and pair of names. All worlds share one folder, so
+            the frame's name counts, too (0.2.8354). Preserves the accepted release in the returned
             envelope so a later emit cannot drop or relabel it. The caller
             converts rejected or incomplete envelopes into a cold cache.
             `world_stamp` is optional on load ("" when absent, which never
@@ -287582,7 +288066,7 @@ class CachingSystem(Cleanable):
 
         Raises:
             KeyError: A required envelope field is absent.
-            ValueError: Format, release, interpreter, conduit or payload
+            ValueError: Format, release, interpreter, frame, conduit or payload
                 metadata is incompatible with this cache utility.
             AttributeError: The persisted payload store is not a mapping.
         """
@@ -287611,6 +288095,10 @@ class CachingSystem(Cleanable):
         if conduit_name != self._conduit_name:
             raise ValueError(
                 "Cache conduit_name does not match the requested conduit."
+            )
+        if loaded_cache_data.get("frame_name", self._frame_name) != self._frame_name:
+            raise ValueError(
+                "Cache frame_name does not match the requested frame."
             )
         for spell_id, payload_bytes in spell_payloads.items():
             if not isinstance(payload_bytes, bytes):
@@ -287668,6 +288156,8 @@ class CachingSystem(Cleanable):
               (`_discard_temp_bundle_locked`), logs the refusal
               (`_log_refused_save_locked`) and leaves `_cache_data`, with every
               staged payload, as it was.
+            - Only a save that adds a file looks at the limit
+              (`_delete_oldest_plans_locked`), after its rename.
 
         Returns:
             bool:
@@ -287691,6 +288181,7 @@ class CachingSystem(Cleanable):
         # Set just before the temp write, so a refusal of the folder never
         # tries to remove a temp file this save did not start.
         temp_started = False
+        adds_a_file = not self._bundle_path.exists()
         try:
             self._bundle_path.parent.mkdir(parents=True, exist_ok=True)
             temp_started = True
@@ -287702,7 +288193,56 @@ class CachingSystem(Cleanable):
             self._log_refused_save_locked(error)
             return False
         self._cache_data = cache_data
+        if adds_a_file:
+            self._delete_oldest_plans_locked()
         return True
+
+    def _delete_oldest_plans_locked(self) -> None:
+        """
+        Bring the folder back to `MAX_SAVED_PLANS` files.
+
+        Contract:
+            - Caller must already hold the instance lock.
+            - The plan that was saved longest ago goes first, by the time of its
+              file. The one that this instance has just saved never goes, also
+              when the clock was set back.
+            - The plan is saved already, so nothing here fails the save. Other
+              processes save into the same folder and delete from it: a file or a
+              folder that is gone meanwhile is no error. A folder that can't be
+              listed, and a file that the system won't delete now, because somebody
+              reads it, are left for the next save.
+            - Counts only finished bundles.
+
+        Returns:
+            None.
+        """
+        plans: list[tuple[int, str]] = []
+        try:
+            with os.scandir(self._cache_root_path) as entries:
+                others = [
+                    entry for entry in entries
+                    if entry.name.endswith(self.BUNDLE_SUFFIX) and entry.name != self._bundle_path.name
+                ]
+        except OSError as error:
+            self._logger.debug(
+                f"Could not list the build plans in '{self._cache_root_path}': {error}. The next save tries again.",
+                "_delete_oldest_plans_locked",
+            )
+            return
+        for entry in others:
+            try:
+                plans.append((entry.stat().st_mtime_ns, entry.path))
+            except OSError:
+                # Another process has deleted it, or is about to.
+                continue
+        for _, oldest in sorted(plans)[:max(0, len(plans) + 1 - self.MAX_SAVED_PLANS)]:
+            try:
+                os.unlink(oldest)
+            except OSError as error:
+                self._logger.debug(
+                    f"Could not delete the old build plan '{oldest}': {error}. The next save tries again.",
+                    "_delete_oldest_plans_locked",
+                )
 
     def _temp_bundle_path(self) -> Path:
         """
@@ -287711,7 +288251,7 @@ class CachingSystem(Cleanable):
         Contract:
             - `<bundle name>.<pid>.<thread id>.tmp` in the bundle's folder:
               unique per process and thread, so two processes saving one
-              bundle (a frame and conduit name shared in one install) never
+              bundle (a frame and conduit name shared in one installed copy) never
               write into one temp file, and a refused save removes only its
               own.
 
@@ -287741,7 +288281,8 @@ class CachingSystem(Cleanable):
               `REPLACE_ATTEMPTS` attempts in all, sleeping
               `REPLACE_RETRY_DELAY_SECONDS` times the attempt number between
               them; while it is False (every other platform) the first refusal
-              is final.
+              is final. `rename_when_free` does the work, for the checkpoints
+              as well.
             - Any other OSError is final at once.
 
         Args:
@@ -287757,16 +288298,12 @@ class CachingSystem(Cleanable):
             OSError:
                 Any other rename failure, on its first attempt.
         """
-        attempt = 1
-        while True:
-            try:
-                temp_bundle_path.replace(self._bundle_path)
-                return
-            except PermissionError:
-                if not self.RETRY_REFUSED_RENAME or attempt >= self.REPLACE_ATTEMPTS:
-                    raise
-            time.sleep(self.REPLACE_RETRY_DELAY_SECONDS * attempt)
-            attempt += 1
+        rename_when_free(
+            temp_bundle_path,
+            self._bundle_path,
+            attempts=self.REPLACE_ATTEMPTS if self.RETRY_REFUSED_RENAME else 1,
+            delay_seconds=self.REPLACE_RETRY_DELAY_SECONDS,
+        )
 
     def _discard_temp_bundle_locked(self, temp_bundle_path: Path) -> None:
         """
@@ -287818,7 +288355,7 @@ class CachingSystem(Cleanable):
             f"Could not save the creation-cache bundle '{self._bundle_path}': {error}. "
             "Melds are not affected and the cache stays in memory for the next save. "
             "To persist it, make the cache folder writable (on Windows, also exclude it from "
-            "real-time scanning), or turn caching off for the frame with "
+            "real-time scanning), or move it with MELDER_HOME. Or turn caching off for the frame with "
             "with_system_caching_enabled(False)."
         )
         if self._refused_save_logged:
@@ -289593,6 +290130,52 @@ class SpellbookValidationError(RuntimeError):
             return []
 ================================================================================
 END FILE: src/melder/utilities/custom_exceptions/spellbook_validation_error.py
+================================================================================
+================================================================================
+BEGIN FILE: src/melder/utilities/custom_exceptions/storage_folder_error.py
+CONTENT SHA256: 336ec5df6510760b5d66b90c92ecfb45a1eb1770a91d61bf7f595d45373d5aac
+SOURCE ENCODING: utf-8
+================================================================================
+class StorageFolderError(OSError):
+    """
+    Purpose:
+        Signal that a checkpoint or a formation couldn't be written into Melder's data folder (0.2.8354, GitHub #488).
+
+    Raised When:
+        The system refuses the folder, the file or its rename: a read-only disk, missing rights, or no space left.
+        `Crystallizer.flush_checkpoint` and `Crystallizer.save_formation` raise it. An automatic checkpoint that can't
+        be written logs it instead, because the change that set it off has nothing to do with the folder.
+
+    What To Do About It:
+        Make the folder that the message names writable. Or move everything that Melder stores: set the variable
+        `MELDER_HOME` to an absolute path, or use `AetherConfiguration.with_melder_home(path)` before the first world.
+
+    Contract:
+        - An `OSError`: code that catches `OSError` around a save keeps working. The error of the system is its cause.
+        - The checkpoint itself isn't lost. It stays in memory, and can be flushed again.
+        - A cache that can't be written never raises this. It's skipped, because Melder can make it again.
+
+    Registration:
+        A public exception type; import, raise and catch freely. Like every Melder class it is refused as a spell
+        registration.
+
+    Subsystem Context:
+        One of the `utilities/custom_exceptions/` types. It imports nothing from the runtime.
+
+    System Context:
+        Fires at the border between the Crystallizer and the disk, in `CrystallizerCache`.
+
+    AGENT_ACCESS: public
+
+    AGENT_PURPOSE:
+        access: public. Raised when a checkpoint or formation can't be written to Melder's data folder (an OSError).
+        Make the named folder writable, or set MELDER_HOME / AetherConfiguration.with_melder_home(path); then flush
+        again.
+    """
+
+    __slots__ = ()
+================================================================================
+END FILE: src/melder/utilities/custom_exceptions/storage_folder_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/custom_exceptions/unresolved_input_error.py
@@ -301296,6 +301879,348 @@ class SafeLogger(Cleanable):
         )
 ================================================================================
 END FILE: src/melder/utilities/logger/safe_logger.py
+================================================================================
+================================================================================
+BEGIN FILE: src/melder/utilities/storage/rename_when_free.py
+CONTENT SHA256: ed941dfc4b246b5f6655581e6e3e92b1468bc5c5c01a0d6cc72c07b2e28c6338
+SOURCE ENCODING: utf-8
+================================================================================
+import time
+from pathlib import Path
+
+
+def rename_when_free(unfinished: Path, finished: Path, attempts: int, delay_seconds: float) -> None:
+    """
+    Rename a file onto its place, and wait a moment when the system refuses that because the place is in use.
+
+    Purpose:
+        A file that is written under another name first, and then renamed, is always whole for whoever reads it. Windows
+        refuses such a rename while another handle holds the old file open without FILE_SHARE_DELETE: a reader or a
+        writer in another process, an on-access scanner or an indexer. It says PermissionError ([WinError 5]), and the
+        holder usually lets go within milliseconds.
+
+    Contract:
+        - Always tries once. A PermissionError is tried again, up to `attempts` in all, with `delay_seconds` times the
+          number of the attempt between them.
+        - Any other OSError is final at once.
+        - The caller chooses the numbers. On other systems than Windows, a refusal has nothing to do with who has the
+          file open, so one attempt is enough there.
+
+    Threading:
+        Sleeps in the calling thread, with whatever locks that thread holds.
+
+    Args:
+        unfinished: The file that was written.
+        finished: Its place. A file that is there already is replaced.
+        attempts: How often to try, at least once.
+        delay_seconds: The first pause.
+
+    Raises:
+        PermissionError: The last attempt was refused, too.
+        OSError: Any other failure of the rename.
+    """
+    attempt = 1
+    while True:
+        try:
+            unfinished.replace(finished)
+            return
+        except PermissionError:
+            if attempt >= attempts:
+                raise
+        time.sleep(delay_seconds * attempt)
+        attempt += 1
+================================================================================
+END FILE: src/melder/utilities/storage/rename_when_free.py
+================================================================================
+================================================================================
+BEGIN FILE: src/melder/utilities/storage/storage_folders.py
+CONTENT SHA256: f9581bddb6ca1dedc9470da0dcf2be023b72b6897af9b16d718eb1df0477ba75
+SOURCE ENCODING: utf-8
+================================================================================
+import hashlib
+import os
+import shutil
+import sys
+from pathlib import Path
+from typing import ClassVar, Optional, Tuple, Union
+
+from melder.__version__ import __version__
+
+
+class StorageFolders:
+    """
+    Say where Melder stores things on the disk.
+
+    Purpose:
+        One place decides which folder a file lies in. Every part that saves or loads asks it, for both, and no part
+        works out a folder itself. Until 0.2.8353, each part had a folder of its own inside the installed package, which
+        a read-only install refuses and an upgrade deletes (GitHub #488).
+
+    Contract:
+        - `cache_folder` holds what Melder can make again: the saved build plans, and the bundles of its own built
+          files. Each version of Melder has a folder there, `melder-<version>`, and in it each installed copy has one,
+          named by a short hash of the folder that the package lies in. So neither two versions nor two environments
+          read or overwrite each other's files. Anything there may be deleted at any time.
+        - `data_folder` holds what people save: checkpoints and formations, in a folder for each profile. It's one for
+          all versions and all environments of a user, so an upgrade, a new environment or a moved project still finds
+          it. This class deletes nothing there.
+        - Without a home, both are the usual folders of the system:
+
+          | System | `cache_folder` lies under | `data_folder` |
+          | --- | --- | --- |
+          | Linux | `$XDG_CACHE_HOME/melder` or `~/.cache/melder` | `$XDG_DATA_HOME/melder` or `~/.local/share/melder` |
+          | macOS | `~/Library/Caches/melder` | `~/Library/Application Support/melder` |
+          | Windows | `%LOCALAPPDATA%\\melder\\Cache` | `%LOCALAPPDATA%\\melder\\Data` |
+
+        - A home is one absolute path that moves both, to `cache` and `data` under it. It comes from the program
+          (`AetherConfiguration.with_melder_home`), or else from the variable `MELDER_HOME`. An empty variable counts as
+          not set.
+        - A relative `MELDER_HOME` is no error until somebody asks for a folder. So `import melder` goes on without its
+          caches, and the first world raises.
+        - Where a user has no home folder, as in some containers, the folders lie under the root of the file system.
+          Usually nobody can write there, so it's the same as any folder that can't be written.
+
+    Threading:
+        The three paths are replaced together, as one tuple, so a reader never sees the cache of one home beside the
+        data of another. `open_cache_folder` may run in several threads and processes at once.
+
+    Lifecycle / Cleanup:
+        It holds paths and nothing else, so it has nothing to end and no `cleanup()`. The Aether owns one, and lends it
+        to its Crystallizer and its Spellbooks. The loader that runs at import makes one of its own, because there is no
+        Aether yet.
+
+    Registration:
+        MELDER KERNEL - guarded. `Aether().storage_folders` hands it out; it's never bound as a spell.
+
+    Subsystem Context:
+        The bottom of everything that touches the disk. `asset_cache`, `CachingSystem` and `CrystallizerCache` keep
+        their own saving, loading and limits, and only ask this class where.
+
+    System Context:
+        It uses nothing else of Melder but the version number, so code that runs while `melder` is imported can use it.
+
+    AGENT_ACCESS: public
+
+    AGENT_PURPOSE:
+        access: public. Where Melder stores things. Read Aether().storage_folders.data_folder (checkpoints and
+        formations, by profile) and .cache_folder (safe to delete at any time). MELDER_HOME or
+        AetherConfiguration.with_melder_home(path) moves both.
+    """
+
+    HOME_VARIABLE: ClassVar[str] = "MELDER_HOME"
+    VERSION_PREFIX: ClassVar[str] = "melder-"
+
+    __slots__ = ("_home", "_paths")
+
+    def __init__(self, home: Optional[Union[str, Path]] = None) -> None:
+        """
+        Work out the folders for one home.
+
+        Args:
+            home:
+                An absolute path that the program has named, or None for `MELDER_HOME` and then the usual folders of the
+                system. The variables of the system are read here, and not again later.
+        """
+        self._home: Optional[Path] = None
+        # The root of all caches, the folder of what people saved, and a wrong MELDER_HOME in the place of both.
+        self._paths: Tuple[Path, Path, Optional[str]] = (Path(), Path(), None)
+        self.use_home(home)
+
+    def use_home(self, home: Optional[Union[str, Path]]) -> None:
+        """
+        Move both folders to another home.
+
+        Contract:
+            - Moves no file. What lies under the old home stays there, and isn't found any more.
+            - The Aether calls this when a program installs its configuration, and refuses it while a world exists.
+
+        Args:
+            home:
+                An absolute path, or None to go back to `MELDER_HOME` and then the usual folders.
+        """
+        self._home = None if home is None else Path(home)
+        named: Union[str, Path] = os.environ.get(self.HOME_VARIABLE, "") if home is None else home
+        if not named:
+            cache, data = self._usual_folders()
+            self._paths = (cache, data, None)
+        elif home is None and not os.path.isabs(named):
+            self._paths = (Path(), Path(), str(named))
+        else:
+            self._paths = (Path(named) / "cache", Path(named) / "data", None)
+
+    @property
+    def home(self) -> Optional[Path]:
+        """
+        Return the home that the program has named.
+
+        Returns:
+            Optional[Path]: That path, or None when `MELDER_HOME` or the system decides.
+        """
+        return self._home
+
+    @property
+    def cache_folder(self) -> Path:
+        """
+        Return the folder for what Melder can make again.
+
+        Contract:
+            - It belongs to this version of Melder and this installed copy, and doesn't have to exist yet.
+            - Whoever writes into it calls `open_cache_folder` first.
+
+        Returns:
+            Path: An absolute path.
+
+        Raises:
+            ValueError: If `MELDER_HOME` holds a relative path.
+        """
+        self.check()
+        return self._paths[0] / "{0}{1}".format(self.VERSION_PREFIX, __version__) / self._name_of_this_copy()
+
+    @property
+    def data_folder(self) -> Path:
+        """
+        Return the folder for what people save, with a folder for each profile in it.
+
+        Returns:
+            Path: An absolute path. The folder doesn't have to exist yet.
+
+        Raises:
+            ValueError: If `MELDER_HOME` holds a relative path.
+        """
+        self.check()
+        return self._paths[1]
+
+    def check(self) -> None:
+        """
+        Raise when `MELDER_HOME` can't be used.
+
+        Purpose:
+            The Aether asks this before its first world, so a wrong variable shows at the start, and not at the first
+            save hours later.
+
+        Raises:
+            ValueError: If `MELDER_HOME` holds a relative path, and the program has named no home itself.
+        """
+        wrong = self._paths[2]
+        if wrong is not None:
+            raise ValueError(
+                "{0} has to hold an absolute path, and it holds {1!r}. Set it to the folder in which Melder keeps its "
+                "caches and your checkpoints, or unset it to use the usual folders of this system.".format(
+                    self.HOME_VARIABLE, wrong,
+                )
+            )
+
+    def open_cache_folder(self) -> Path:
+        """
+        Make the cache folder of this version when it's missing, and then delete those of older versions.
+
+        Contract:
+            - A version that has its folder already deletes nothing. So an older program that still runs keeps the cache
+              that it has made again.
+            - Only a folder whose name is `melder-` and a version number goes, and only when that version is older. A
+              newer version's folder, and anything that isn't Melder's, stays.
+            - Several processes may do this at once, and none of them fails. What can't be deleted, for example because
+              an older program has a file open, is left for the next new version.
+            - A folder that can't be made is no error here. It's a cache: whoever writes into it meets the same error,
+              and goes on without it.
+
+        Returns:
+            Path: `cache_folder`, whether it could be made or not.
+
+        Raises:
+            ValueError: If `MELDER_HOME` holds a relative path.
+        """
+        folder = self.cache_folder
+        is_first_start = not folder.parent.is_dir()
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            if is_first_start:
+                self._delete_older_versions(folder.parent)
+        except OSError:
+            return folder
+        return folder
+
+    @classmethod
+    def _delete_older_versions(cls, own: Path) -> None:
+        """
+        Delete the cache folders of versions that are older than this one.
+
+        Args:
+            own: The folder of this version. The others lie beside it.
+
+        Raises:
+            OSError: If the folder around them can't be listed. A folder that can't be deleted raises nothing.
+        """
+        this_version = cls._version_in(own.name)
+        if this_version is None:
+            # A version that isn't made of numbers alone can't be compared, so it deletes nothing.
+            return
+        with os.scandir(own.parent) as entries:
+            for entry in entries:
+                version = cls._version_in(entry.name)
+                if version is not None and version < this_version and entry.is_dir(follow_symlinks=False):
+                    shutil.rmtree(entry.path, ignore_errors=True)
+
+    @classmethod
+    def _version_in(cls, folder_name: str) -> Optional[Tuple[int, ...]]:
+        """
+        Read the version out of a folder's name.
+
+        Args:
+            folder_name: A name, such as `melder-0.2.8354`.
+
+        Returns:
+            Optional[Tuple[int, ...]]: The numbers of the version, or None when it's no folder of a version.
+        """
+        numbers = folder_name.removeprefix(cls.VERSION_PREFIX).split(".")
+        if not folder_name.startswith(cls.VERSION_PREFIX) or not all(number.isdecimal() for number in numbers):
+            return None
+        return tuple(int(number) for number in numbers)
+
+    @staticmethod
+    def _name_of_this_copy() -> str:
+        """
+        Name the installed copy of Melder that this code belongs to.
+
+        Returns:
+            str: Eight characters that depend only on the folder of the package. The path itself stays out, because it
+            can hold the name of a person.
+        """
+        package = Path(__file__).resolve().parents[2]
+        return hashlib.sha256(os.path.normcase(package).encode("utf-8", "surrogateescape")).hexdigest()[:8]
+
+    @staticmethod
+    def _usual_folders() -> Tuple[Path, Path]:
+        """
+        Return the folders that programs use on this system.
+
+        Contract:
+            - A variable of the system counts only when it holds an absolute path, as the XDG rules ask.
+            - A user without a home folder gets the root of the file system in its place.
+
+        Returns:
+            Tuple[Path, Path]: The root of all caches, and the folder of what people saved.
+        """
+        user = os.path.expanduser("~")
+        if not os.path.isabs(user):
+            user = os.path.abspath(os.sep)
+
+        def folder(variable: str, *otherwise: str) -> str:
+            """Return what the variable holds, or the usual place under the user's home."""
+            named = os.environ.get(variable, "")
+            return named if os.path.isabs(named) else os.path.join(user, *otherwise)
+
+        if sys.platform == "win32":
+            local = folder("LOCALAPPDATA", "AppData", "Local")
+            return Path(local, "melder", "Cache"), Path(local, "melder", "Data")
+        elif sys.platform == "darwin":
+            library = Path(user, "Library")
+            return library / "Caches" / "melder", library / "Application Support" / "melder"
+        else:
+            cache, data = folder("XDG_CACHE_HOME", ".cache"), folder("XDG_DATA_HOME", ".local", "share")
+            return Path(cache, "melder"), Path(data, "melder")
+================================================================================
+END FILE: src/melder/utilities/storage/storage_folders.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/synchronization/cancellation_event_signal.py

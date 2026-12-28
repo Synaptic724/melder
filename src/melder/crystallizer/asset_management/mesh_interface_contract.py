@@ -129,7 +129,7 @@ class MeshInterfaceContract:
             "unit_id_semantics": "checkpoint ULID (lexicographic = age)",
             "keys": [
                 "record_version", "checkpoint_id", "profile_name",
-                "checkpoint_number", "created_at", "description",
+                "checkpoint_number", "line_id", "created_at", "description",
                 "sequence_range", "journal_segment", "captured_payloads",
             ],
             "reader_gate": "RecordVersion.check_readable at from_cached_item",

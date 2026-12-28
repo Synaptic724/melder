@@ -1,10 +1,14 @@
 import json
 import os
+import sys
 import threading
 from pathlib import Path
-from typing import Dict, List, ClassVar
+from typing import ClassVar, Dict, List, Optional
 
+from melder.utilities.custom_exceptions.storage_folder_error import StorageFolderError
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.utilities.storage.rename_when_free import rename_when_free
+from melder.utilities.storage.storage_folders import StorageFolders
 
 
 class CrystallizerCache(Cleanable):
@@ -19,11 +23,15 @@ class CrystallizerCache(Cleanable):
         durability layer and does not change these local file contracts.
 
     Contract:
-        - The cache root always resolves under the melder package root
-          (mirrors `AethericFrameConfiguration.resolve_system_cache_root_path`
-          semantics): never against the caller's working directory.
-        - Writes are ATOMIC (tmp file + os.replace): a reader never sees a
-          torn cached-item; re-storing an id overwrites its previous item.
+        - Everything lies in the data folder that `StorageFolders` names, in a
+          folder for each profile, and never inside the installed package
+          (0.2.8354, GitHub #488). Programs that share a profile share its
+          folder and its limit.
+        - Writes are ATOMIC (a tmp file of the writer's own + os.replace): a
+          reader never sees a torn cached-item; re-storing an id overwrites its
+          previous item, and of two writers of one name the last one wins.
+        - A write that the system refuses raises `StorageFolderError`, which
+          names the folder and `MELDER_HOME`.
         - Payloads are JSON round-trip safe by construction
           (`to_cached_item` emits plain values; `from_cached_item`
           normalizes list/tuple shapes back).
@@ -36,8 +44,9 @@ class CrystallizerCache(Cleanable):
 
     Lifecycle / Cleanup:
         Owned by exactly one `AssetManagementSystem`, not by the persistence
-        record. Cleanup releases the in-memory lock only; cached checkpoints
-        and formation files deliberately survive for later reload.
+        record. It borrows the Aether's `StorageFolders`. Cleanup releases the
+        in-memory state only; cached checkpoints and formation files
+        deliberately survive for later reload.
 
     Registration:
         MELDER KERNEL - guarded (internal manifest). Owned by
@@ -51,9 +60,9 @@ class CrystallizerCache(Cleanable):
         and does not change these local file contracts.
 
     System Context:
-        Crystallizer layer (position 2). The cache root always resolves under the melder package
-        root (never the caller's working directory) and writes are ATOMIC (tmp + os.replace), so
-        a reader never sees a torn cached-item. Checkpoint retention is FIFO by the time in the
+        Crystallizer layer (position 2). Everything lies in the user's data folder, one for all
+        versions and environments, and writes are ATOMIC (tmp + os.replace), so a reader never
+        sees a torn cached-item. Checkpoint retention is FIFO by the time in the
         file name while name-addressed formations survive until explicitly deleted - a
         profile's cache folder IS its portable form.
 
@@ -65,23 +74,38 @@ class CrystallizerCache(Cleanable):
     """
 
 
+    # Windows refuses to rename onto a file that another program is reading or writing at that moment. Two programs
+    # that save one formation at the same time meet that, so the rename is tried again for about 300 ms there.
+    RENAME_ATTEMPTS: ClassVar[int] = 8 if sys.platform == "win32" else 1
+    RENAME_DELAY_SECONDS: ClassVar[float] = 0.01
+
     __slots__ = Cleanable.__slots__ + [
         "_lock",
+        "_storage_folders",
     ]
 
-    def __init__(self) -> None:
+    def __init__(self, storage_folders: Optional[StorageFolders] = None) -> None:
         """
         Initialize the cache surface.
 
         Contract:
-            Allocates only the synchronization lock. Cache directories are
-            resolved or created lazily by storage operations.
+            Reads and writes nothing. Cache directories are resolved or created
+            lazily by storage operations, so a home that a program sets after
+            this still counts.
+
+        Args:
+            storage_folders:
+                The Aether's, which says where everything lies. Borrowed. None
+                makes one that follows `MELDER_HOME` and the system.
 
         Returns:
             None.
         """
         super().__init__()
         self._lock: threading.RLock = threading.RLock()
+        self._storage_folders: StorageFolders = (
+            storage_folders if storage_folders is not None else StorageFolders()
+        )
 
     def cleanup(self) -> None:
         """
@@ -91,7 +115,8 @@ class CrystallizerCache(Cleanable):
             - Idempotent and terminal for this cache object.
             - Deletes no filesystem entry; cleanup is reference teardown, not
               cache eviction. Explicit delete/retention verbs own file removal.
-            - Deletes the synchronization lock after operations are quiescent.
+            - Lets go of the borrowed folders, and deletes the synchronization
+              lock after operations are quiescent.
 
         Threading:
             Must not race with a storage operation.
@@ -106,24 +131,70 @@ class CrystallizerCache(Cleanable):
         if self._cleaned:
             return
         self._cleaned = True
+        del self._storage_folders
         del self._lock
 
-    @staticmethod
-    def resolve_cache_root_path() -> Path:
+    def resolve_cache_root_path(self) -> Path:
         """
-        Resolve the crystallizer-cache root under the shared cache root.
+        Return the folder that holds a folder for each profile.
 
         Contract:
-            - `<melder package root>/__melder_cache__/__crystallizer_cache__`
-              for both installed and source-checkout runs.
+            - `StorageFolders.data_folder`, for both installed and
+              source-checkout runs. Asked at every operation.
+            - The one place that tests replace to send the files elsewhere.
 
         Returns:
-            Path: Absolute crystallizer-cache root.
+            Path: An absolute path. The folder doesn't have to exist yet.
+
+        Raises:
+            ValueError: If `MELDER_HOME` holds a relative path.
         """
-        melder_package_root = Path(__file__).resolve().parent.parent.parent
-        return (
-            melder_package_root / "__melder_cache__" / "__crystallizer_cache__"
-        )
+        return self._storage_folders.data_folder
+
+    def _write_whole(self, folder: Path, name: str, payload: Dict[str, object]) -> Path:
+        """
+        Write one JSON file, so that a reader sees the old one or the new one, and never half of it.
+
+        Contract:
+            - Caller holds `self._lock`. Makes the folder when it's missing.
+            - Writes a file of this process and thread first, and then renames it.
+              So two programs that save one name at the same moment don't write
+              into one unfinished file. The last rename wins, and on Windows it
+              waits a moment for the other one (`rename_when_free`).
+            - A refused write leaves the old file as it was, and removes the
+              unfinished one. When even that is refused, the unfinished file stays:
+              it ends in `.tmp`, and nobody reads it.
+
+        Args:
+            folder: Where the file goes.
+            name: Its name, without the ending.
+            payload: What it holds, in plain values.
+
+        Returns:
+            Path: The finished file.
+
+        Raises:
+            StorageFolderError: If the system refuses the folder, the file or the rename.
+        """
+        finished = folder / "{0}.json".format(name)
+        unfinished = folder / "{0}.json.{1}.{2}.tmp".format(name, os.getpid(), threading.get_ident())
+        text = json.dumps(payload, sort_keys=True)
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            unfinished.write_text(text, encoding="utf-8")
+            rename_when_free(
+                unfinished, finished, attempts=self.RENAME_ATTEMPTS, delay_seconds=self.RENAME_DELAY_SECONDS
+            )
+        except OSError as error:
+            try:
+                unfinished.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise StorageFolderError(
+                "Melder can't save {0!r} in {1}: {2}. Make that folder writable, or set {3} to an absolute path "
+                "that is.".format(finished.name, folder, error, StorageFolders.HOME_VARIABLE)
+            ) from error
+        return finished
 
     def store_cached_item(
             self,
@@ -134,9 +205,8 @@ class CrystallizerCache(Cleanable):
         Store one checkpoint cached-item into the crystallizer cache.
 
         Contract:
-            - Atomic: the payload lands via tmp-file + os.replace, so a
-              concurrent reader sees the previous item or the new one,
-              never a torn file.
+            - Atomic (`_write_whole`): a concurrent reader sees the previous
+              item or the new one, never a torn file.
             - Re-storing an id overwrites its previous cached-item.
 
         Args:
@@ -153,6 +223,8 @@ class CrystallizerCache(Cleanable):
                 If the cache has been cleaned.
             ValueError:
                 If `checkpoint_id` is empty.
+            StorageFolderError:
+                If the system refuses to write it.
         """
         self.check_cleaned()
         if not checkpoint_id:
@@ -164,16 +236,9 @@ class CrystallizerCache(Cleanable):
             # under their profile's folder inside the cache root -
             # "make a profile name and put checkpoints under it".
             profile_name = str(cached_item.get("profile_name", "default"))
-            profile_directory = self.resolve_cache_root_path() / profile_name
-            profile_directory.mkdir(parents=True, exist_ok=True)
-            final_path = profile_directory / "{0}.json".format(checkpoint_id)
-            tmp_path = profile_directory / "{0}.json.tmp".format(
-                checkpoint_id
+            self._write_whole(
+                self.resolve_cache_root_path() / profile_name, checkpoint_id, cached_item
             )
-            tmp_path.write_text(
-                json.dumps(cached_item, sort_keys=True), encoding="utf-8"
-            )
-            os.replace(tmp_path, final_path)
 
     def enforce_cache_retention(
             self,
@@ -198,7 +263,9 @@ class CrystallizerCache(Cleanable):
             - Opens no file. One that nobody can read is as old as its name
               says, and can't stop this call.
             - Of two checkpoints from one millisecond, either goes first.
-            - A file that another process has deleted meanwhile is no error.
+            - A file that another process has deleted meanwhile is no error. One
+              that the system won't delete now stays for the next call: Windows
+              refuses that while another program reads the file (0.2.8354).
             - From 2026-07-12 to 0.2.8352, this went by the recorded
               `checkpoint_number`. Every process counts that from 1 again, so
               in a folder full of higher numbers a new process lost its first
@@ -235,13 +302,20 @@ class CrystallizerCache(Cleanable):
 
             removed: List[str] = []
             for oldest in sorted(profile_directory.glob("*.json"))[:-max_cached_items]:
-                oldest.unlink(missing_ok=True)
+                try:
+                    oldest.unlink(missing_ok=True)
+                except PermissionError:
+                    continue
                 removed.append(oldest.stem)
             return removed
 
     def load_cached_item(self, checkpoint_id: str) -> Dict[str, object]:
         """
         Load one checkpoint cached-item from the crystallizer cache.
+
+        Contract:
+            - A file that another program deletes between the search and the read
+              counts as one that isn't there.
 
         Args:
             checkpoint_id:
@@ -265,11 +339,14 @@ class CrystallizerCache(Cleanable):
             # is a ULID, unique across profiles; the flat legacy path is
             # also checked for pre-layout caches).
             if root.is_dir():
-                for candidate in root.glob("*/{0}.json".format(checkpoint_id)):
-                    return json.loads(candidate.read_text(encoding="utf-8"))
-                legacy_path = root / "{0}.json".format(checkpoint_id)
-                if legacy_path.exists():
-                    return json.loads(legacy_path.read_text(encoding="utf-8"))
+                for candidate in (
+                        *root.glob("*/{0}.json".format(checkpoint_id)),
+                        root / "{0}.json".format(checkpoint_id),
+                ):
+                    try:
+                        return json.loads(candidate.read_text(encoding="utf-8"))
+                    except FileNotFoundError:
+                        continue
             raise KeyError(
                 "No cached checkpoint item for id {0!r} under {1}. Flush "
                 "the checkpoint first (flush_checkpoint) or check "
@@ -358,8 +435,9 @@ class CrystallizerCache(Cleanable):
 
         Contract:
             - Path: <cache root>/{profile}/__formations__/{name}.json
-              (atomic tmp+replace; re-storing a name overwrites - the
-              user owns their formation names).
+              (atomic, `_write_whole`; re-storing a name overwrites - the
+              user owns their formation names, also when another program that
+              shares the profile has saved it).
             - The name must be filesystem-safe: letters, digits,
               underscore, hyphen.
 
@@ -380,6 +458,7 @@ class CrystallizerCache(Cleanable):
             RuntimeError: If the cache has been cleaned.
             ValueError: If either name is empty or the formation name is
                 not filesystem-safe.
+            StorageFolderError: If the system refuses to write it.
         """
         self.check_cleaned()
         if not profile_name or not formation_name:
@@ -402,19 +481,9 @@ class CrystallizerCache(Cleanable):
                 / profile_name
                 / "__formations__"
             )
-            formation_directory.mkdir(parents=True, exist_ok=True)
-            final_path = formation_directory / "{0}.json".format(
-                formation_name
-            )
-            tmp_path = formation_directory / "{0}.json.tmp".format(
-                formation_name
-            )
-            tmp_path.write_text(
-                json.dumps(formation_payload, sort_keys=True),
-                encoding="utf-8",
-            )
-            os.replace(tmp_path, final_path)
-            return str(final_path)
+            return str(self._write_whole(
+                formation_directory, formation_name, formation_payload
+            ))
 
     def load_formation(
             self,

@@ -2,14 +2,14 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4020100,
-        "lines": 86945,
+        "bytes": 4030912,
+        "lines": 87140,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "fe6f3f83b86e06dd4bf29b6778238910571a16291e9c051c395303e69f29688f"
+        "sha256": "ceeed1465504d3f5b70e8bb3eaf75c4d5e176fb1040d514e86a170356957f835"
       },
-      "content_bytes": 3771147,
-      "content_lines": 83371,
-      "file_count": 446,
+      "content_bytes": 3781457,
+      "content_lines": 83558,
+      "file_count": 447,
       "files": {
         ".gitattributes": {
           "content_bytes": 2948,
@@ -360,9 +360,9 @@
           "source_encoding": "utf-8"
         },
         ".gitignore": {
-          "content_bytes": 5843,
-          "content_lines": 232,
-          "content_sha256": "46e41cd2865d64ba2e23ef598e7e47c86a4833f021ff23c8e7bc3ddbbbb5dddd",
+          "content_bytes": 5664,
+          "content_lines": 229,
+          "content_sha256": "2f4bdccaa5431fbf618cc27b960feedd4b36d64ed4264c5b25037bfacd75814e",
           "source_encoding": "utf-8"
         },
         ".readthedocs.yaml": {
@@ -390,9 +390,9 @@
           "source_encoding": "utf-8"
         },
         "README.md": {
-          "content_bytes": 74122,
-          "content_lines": 1579,
-          "content_sha256": "065153c7ab80876459f700a66f17dddc4baee37818e26ad21a18fffba920b31c",
+          "content_bytes": 74205,
+          "content_lines": 1580,
+          "content_sha256": "4a9a0093e51e5f0c6345c49ea5e4103132cd3e33f0fd1effcf17cf9f84e67979",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/01_beginner/01_hello_meld.py": {
@@ -1320,9 +1320,9 @@
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/pytest_examples/conftest.py": {
-          "content_bytes": 4560,
-          "content_lines": 107,
-          "content_sha256": "a221c4da55f919052b8e9eaa190af226d522ac7beec3de54a0fd3731cd1fc02d",
+          "content_bytes": 5070,
+          "content_lines": 119,
+          "content_sha256": "98ad76ec3c96496267cde2c799f154ef6b71a41c65975610c093d90028b21880",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/pytest_examples/example_shared_framewide_spellbook_configuration.py": {
@@ -1758,9 +1758,9 @@
           "source_encoding": "utf-8"
         },
         "benchmarks/testing_other_di/profile_bind_conjure_cycle.py": {
-          "content_bytes": 25651,
-          "content_lines": 688,
-          "content_sha256": "9fdd4b8a99ad909593b91a8dcceffdd27c239a106e3af3c65ab4dc664be5f738",
+          "content_bytes": 25311,
+          "content_lines": 677,
+          "content_sha256": "5f05e6162fb531f62ccf60e891de362c1fab1f7cda5dbcb42af50ca764f7c91c",
           "source_encoding": "utf-8"
         },
         "benchmarks/testing_other_di/profile_construction_lane.py": {
@@ -2046,9 +2046,9 @@
           "source_encoding": "utf-8"
         },
         "docs/advanced/checkpoints.md": {
-          "content_bytes": 1174,
-          "content_lines": 22,
-          "content_sha256": "8583142ae796edc8b024ee04d054914ecd9771bb1b80749e9d486767291f183c",
+          "content_bytes": 1379,
+          "content_lines": 26,
+          "content_sha256": "85ff30388cff35b2ede2ac5212336259f22ed28e2c0ba7cce135fb1b3be60b21",
           "source_encoding": "utf-8"
         },
         "docs/advanced/clusters.md": {
@@ -2202,9 +2202,9 @@
           "source_encoding": "utf-8"
         },
         "docs/expert/external-storage.md": {
-          "content_bytes": 1429,
-          "content_lines": 28,
-          "content_sha256": "75256ee0ee813505fb24d7dd6692b2dc12cd42757fe79205073316a91d1632ac",
+          "content_bytes": 1575,
+          "content_lines": 31,
+          "content_sha256": "698005d75089c28e6c1b87fd637558b65b6520ce1ce985cb05b31ecdc8f9ca41",
           "source_encoding": "utf-8"
         },
         "docs/expert/governed-change.md": {
@@ -2220,9 +2220,9 @@
           "source_encoding": "utf-8"
         },
         "docs/expert/persistence.md": {
-          "content_bytes": 1818,
+          "content_bytes": 1868,
           "content_lines": 37,
-          "content_sha256": "a8f70f2edbf87e4f9fb8f4a991961db5aea2b1902bdbcb122f930d0da5b2f303",
+          "content_sha256": "780ee1c867bd5a01cfee617c021296bfa30b18770f4948aa4e127d4abe0ae711",
           "source_encoding": "utf-8"
         },
         "docs/expert/research.md": {
@@ -2232,9 +2232,9 @@
           "source_encoding": "utf-8"
         },
         "docs/expert/restore.md": {
-          "content_bytes": 3783,
-          "content_lines": 65,
-          "content_sha256": "9e82e4853109ac82a2752692c08efb3252f45aea88af8333786fa97c020275fa",
+          "content_bytes": 4648,
+          "content_lines": 84,
+          "content_sha256": "342ec3dfa7995e02e700d6f3fdf3b251bdedcd8db40c25c4d807ba14f70dc20e",
           "source_encoding": "utf-8"
         },
         "docs/expert/self-documents.md": {
@@ -2334,9 +2334,9 @@
           "source_encoding": "utf-8"
         },
         "docs/navigation.toml": {
-          "content_bytes": 1645,
-          "content_lines": 95,
-          "content_sha256": "0023e672162c7d558eee38de8581c01af3feeb0cbfd218e98e46a0936f037b07",
+          "content_bytes": 1766,
+          "content_lines": 101,
+          "content_sha256": "234780eb0cfd68a31bd113487f54cc3b8ffa3e7cf869c682f2119cc03b99ed6c",
           "source_encoding": "utf-8"
         },
         "docs/reference/api.md": {
@@ -2363,10 +2363,16 @@
           "content_sha256": "8b0f1aa93d1e72849f899313b36dc30957a17b59384a9aacd732d879726ef294",
           "source_encoding": "utf-8"
         },
+        "docs/reference/storage.md": {
+          "content_bytes": 3932,
+          "content_lines": 90,
+          "content_sha256": "011fef26cc41259eca2e5390aab884f52db7321717031f23e5cdc90094d2a19f",
+          "source_encoding": "utf-8"
+        },
         "docs/reference/troubleshooting.md": {
-          "content_bytes": 3266,
-          "content_lines": 30,
-          "content_sha256": "57224d6373d3f355776a24688ac7503a586dc2c4cf883b8d22914a623c76996a",
+          "content_bytes": 3606,
+          "content_lines": 32,
+          "content_sha256": "5f6acb805f0be006b59378074694505709febdc83d1a81edb8e123e116620e00",
           "source_encoding": "utf-8"
         },
         "docs/requirements.txt": {
@@ -2658,9 +2664,9 @@
           "source_encoding": "utf-8"
         },
         "release_docs/next_version_release.md": {
-          "content_bytes": 35790,
-          "content_lines": 473,
-          "content_sha256": "2ba26ad458ec0ffd59fd47a53142d672ef5e93ce4b94cda383c3c05a506f88f6",
+          "content_bytes": 40367,
+          "content_lines": 537,
+          "content_sha256": "aa02dcc46d1c54072b956eb80d245b6308356e1ced7f3db9d5af2d99278e2724",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2689,23 +2695,23 @@
         }
       },
       "index": {
-        "bytes": 75327,
-        "lines": 468,
+        "bytes": 75467,
+        "lines": 469,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "49528ba4a99c1bb133fb87a23336b99ed99c0c61e0e4e31e6ad0e368b12a11fa"
+        "sha256": "40f17b2412b47d257f952b19bfc2947bbad5178dd35690060d96d23fa0a9df23"
       },
-      "source_fingerprint": "e1cba7a1906a9c2574c14aeffd5c148334786a4aaa82da6b2fc2d094ead1b4cc"
+      "source_fingerprint": "ea5908fc63dbac85e4102d9daba053bcf61943f9e6ee92abcf7baf6323acab00"
     },
     "src": {
       "bundle": {
-        "bytes": 12604795,
-        "lines": 308070,
+        "bytes": 12648258,
+        "lines": 308995,
         "path": "llm_support/llm_full_src.txt",
-        "sha256": "9bf3bc593fe7c8a4e11915e372b91584774545a1a4f1e991b148358f7a0df416"
+        "sha256": "fa3756b9e9cf475f9c153728b0ad58164b73a18a6fd52ab24f4a5ec1800a346e"
       },
-      "content_bytes": 12242818,
-      "content_lines": 303280,
-      "file_count": 598,
+      "content_bytes": 12285158,
+      "content_lines": 304189,
+      "file_count": 600,
       "files": {
         "src/melder/__architecture__.py": {
           "content_bytes": 1904,
@@ -2755,46 +2761,40 @@
           "content_sha256": "5212e43b2fe8e53fbb6c5979ba5c75a1e0fd9df302e557f90ff73d47e0e17bf2",
           "source_encoding": "utf-8"
         },
-        "src/melder/__melder_cache__/__melder_cache__.py": {
-          "content_bytes": 241,
-          "content_lines": 5,
-          "content_sha256": "805e6faacff6b558d223cb1773145cecce81a000d6f401baade5583d35e3fae5",
-          "source_encoding": "utf-8"
-        },
         "src/melder/__version__.py": {
           "content_bytes": 316,
           "content_lines": 12,
-          "content_sha256": "1b9456458413cbab5e2e7aef9d20c7eef01c746fd39ea567acacbb784050aef3",
+          "content_sha256": "fcd14d0be5e04b8af596122363a10e6cd3143c55e1d6245d75575be5afa26114",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_agent_documentation/_builder.py": {
-          "content_bytes": 26236,
+          "content_bytes": 26234,
           "content_lines": 704,
-          "content_sha256": "1e610b6944779ebc963db6ea6b0f39a1cd8d6a717d6b54f63eb4e9191f89b6a1",
+          "content_sha256": "a6afe49aefeafe39cf8f20fc14c7743bad30cf7d946300154b4b9ac51ea40e5a",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_agent_documentation/agent_documentation.py": {
-          "content_bytes": 4868,
+          "content_bytes": 4865,
           "content_lines": 129,
-          "content_sha256": "3c7f0f4319cf0c64444353f1e47ad9e3763f344713db264dcc72bfd55addb78b",
+          "content_sha256": "f3bfa2e301ef5f4a50ca64ab015b5d1b47fc759aebd42a999821bddb8e33a0ce",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_bind_guard/_builder.py": {
-          "content_bytes": 13741,
-          "content_lines": 387,
-          "content_sha256": "387d9da9ebf8811cd771d16f4171ca571ae53dbc7f105855ee3ec40303a171e2",
+          "content_bytes": 13801,
+          "content_lines": 388,
+          "content_sha256": "f6f7593e478b35a8d6e1bfb5a17e5ef4b42308dacdbb75dd5db03b64eff64cb0",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_bind_guard/bind_guard.py": {
-          "content_bytes": 3416,
+          "content_bytes": 3413,
           "content_lines": 96,
-          "content_sha256": "6169e1abff4aaab9aeb51e145880b9e976895f3552d9ca37992ff5399f356e2d",
+          "content_sha256": "f093452e78304eb1453d05e7e7244e5ec7abda74ecc4dc285fff6256a04246f8",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_build_asset_runner.py": {
-          "content_bytes": 15393,
+          "content_bytes": 15389,
           "content_lines": 399,
-          "content_sha256": "f515b46b98c57393ab90c5247f2ca188168f778a658461829a2e969fa1341632",
+          "content_sha256": "68464a3f338c3ee0665079f98a3fbe11c78342fd20e96cd79ab6c2ba78205542",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_system_documents/_builder.py": {
@@ -2810,21 +2810,21 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aether.py": {
-          "content_bytes": 132595,
-          "content_lines": 3070,
-          "content_sha256": "55e071c6eb8ee9978f35293169a22114dc116c75a7b1b39db826f719f53561f7",
+          "content_bytes": 136955,
+          "content_lines": 3162,
+          "content_sha256": "0f6d758a0f5b8f069cfca0c6d8bfa831e7fc343216bb519df3e7f5b5c2bd20a6",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aether_configuration.py": {
-          "content_bytes": 34854,
-          "content_lines": 937,
-          "content_sha256": "6b3807af63c1272b356186c4f6997d4fdcde25f84ca6e80f0a01b7fe00aeca42",
+          "content_bytes": 39848,
+          "content_lines": 1055,
+          "content_sha256": "b1c9f260c1c3ec7d0ee6092b81757c7fdb45b0c44d76aa4468dbac1330596896",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aether_configuration_builder.py": {
-          "content_bytes": 9475,
-          "content_lines": 286,
-          "content_sha256": "2b2e1c4745ccd21b83abf26c41f927878c62a1df9b0b5c4aff7c097398e13649",
+          "content_bytes": 10528,
+          "content_lines": 320,
+          "content_sha256": "18cdcccb366344d338e7811cb8990e5cbf738a484beab90bcb7f9aad3d6e70f6",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aether_utility_system.py": {
@@ -2840,9 +2840,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/aetheric_frame_configuration.py": {
-          "content_bytes": 86508,
-          "content_lines": 2074,
-          "content_sha256": "102400faa9b6af5f06dccef9f5cdef4d1edb25211a8bd6903a75657f7bdbb63b",
+          "content_bytes": 84957,
+          "content_lines": 2035,
+          "content_sha256": "03893271e4ee08d6dba170041c214385d74f3ecbd2ca7e89d6b311caa704d3af",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/conduit_cloud.py": {
@@ -4724,9 +4724,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spellbook.py": {
-          "content_bytes": 529143,
-          "content_lines": 10657,
-          "content_sha256": "15bbc835a1535c6c0e12f0125dd0a6bc079b6f1db01307aba2798576e4cff0ce",
+          "content_bytes": 529665,
+          "content_lines": 10664,
+          "content_sha256": "7599f4d31c7bcc8154d71f3886dc20c8f4ed694627ce63eaffc0a9f94f56aae9",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spellbook_creation_system.py": {
@@ -4748,15 +4748,15 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/asset_management/asset_management_system.py": {
-          "content_bytes": 39566,
-          "content_lines": 1043,
-          "content_sha256": "a0f4656170c9b9848d16ac455149b4962c319d1ececb3e29bdd1d57001424119",
+          "content_bytes": 40540,
+          "content_lines": 1061,
+          "content_sha256": "16bbe316b48ffc48835881078781dcc42f9e94b7ce4f97d1cdd1670f008f8400",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/asset_management/crystallizer_cache.py": {
-          "content_bytes": 20878,
-          "content_lines": 565,
-          "content_sha256": "2eac482341b7f4fb0a4dc6d5749bbb8ba0fb952bdd0fd6ba54130bd3d59aa7d0",
+          "content_bytes": 24270,
+          "content_lines": 634,
+          "content_sha256": "f27227e261fa30bf48bcb2bae9f135bf09e484e6f57d65d671dac6d01b5b73e6",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/asset_management/external_persistence_manager.py": {
@@ -4772,9 +4772,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/asset_management/mesh_interface_contract.py": {
-          "content_bytes": 9562,
+          "content_bytes": 9573,
           "content_lines": 217,
-          "content_sha256": "89bbcc84376771f1d34f60266d6ade2eda9045f7b570779ec0f5e81f574fb8fa",
+          "content_sha256": "886d964f194bbc85dea8c2d425e6db39e1f6b4a4e33de4fd9c02fdaa82bb21b2",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/configuration/crystallizer_configuration.py": {
@@ -4964,9 +4964,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py": {
-          "content_bytes": 21394,
-          "content_lines": 524,
-          "content_sha256": "2096cdeb3e2f25142636db08cfc7dac502ddbc70b6bd9c4aa2fceb3b4028c62c",
+          "content_bytes": 21513,
+          "content_lines": 512,
+          "content_sha256": "291422a0a82b41e298731af45f8db07571d72db2307d8c8077a41968fdc49e83",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py": {
@@ -4994,9 +4994,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystal_loader_system/restore_engine.py": {
-          "content_bytes": 132369,
-          "content_lines": 3195,
-          "content_sha256": "001d4ebf025d3128cc8bfaa918ec4d760adf80895738bba215c2c46fd383544b",
+          "content_bytes": 132635,
+          "content_lines": 3199,
+          "content_sha256": "8541f5cdacebc7a0451991830544299a1cb2f281a6e07ab3ba2d62dd109c4a46",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py": {
@@ -5006,9 +5006,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystallizer.py": {
-          "content_bytes": 123072,
-          "content_lines": 3100,
-          "content_sha256": "80a1892bc6832cb93162bf730799b25b5a5f58fef6748c6e616f5ac5ded4a6be",
+          "content_bytes": 125944,
+          "content_lines": 3159,
+          "content_sha256": "f46f13bbcb232d8ebb2522fd2cb8dc9907b74775e903642b9462367f340a5984",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystals/aether_crystal.py": {
@@ -5084,27 +5084,27 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/persistence/persistence_crystal.py": {
-          "content_bytes": 16831,
-          "content_lines": 445,
-          "content_sha256": "476c533dcdf516d70ddf6a3dfccf79be2d0f09990ad88e3f864d862b8d09e3da",
+          "content_bytes": 18131,
+          "content_lines": 476,
+          "content_sha256": "825bd877b9b237c6a90faf1a68e03c485f07792c595b774997f494389db285c0",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/persistence/persistence_profile.py": {
-          "content_bytes": 65931,
-          "content_lines": 1637,
-          "content_sha256": "62808582c5d3be6846eb33b1e3110def123b7953bcf23b0230c7878db853cf17",
+          "content_bytes": 67984,
+          "content_lines": 1696,
+          "content_sha256": "0850e3985c9f32c5ebe1add1d269fc4086bf129ec4a1bb1d49033492ffded123",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/persistence/persistence_system.py": {
-          "content_bytes": 52317,
-          "content_lines": 1437,
-          "content_sha256": "08d5e18ec20834eb10c0198b59a4e8eb6f6c80862e67a03d5d96619458b58c48",
+          "content_bytes": 53504,
+          "content_lines": 1448,
+          "content_sha256": "8d91792ecf1875d164b63330938e7ef29c5bd76f348ed653c93614b7fcf7a22d",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/persistence/record_version.py": {
-          "content_bytes": 11030,
-          "content_lines": 226,
-          "content_sha256": "4d0a79f7ac3e0af914fcd4aef77de2cf33c901c9a5342076da1c4446e2409055",
+          "content_bytes": 11330,
+          "content_lines": 229,
+          "content_sha256": "a39bba117e34ef8d94f68ad5d29660cf54d32d5165c00a9268226b8923e76b53",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/synthetic_module.py": {
@@ -6020,15 +6020,15 @@
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/caching_system/asset_cache.py": {
-          "content_bytes": 10817,
-          "content_lines": 247,
-          "content_sha256": "4859dc3d861eb917ccb5e009dff380700a1d50ec9c6f93c71f62731026dbf04d",
+          "content_bytes": 11015,
+          "content_lines": 251,
+          "content_sha256": "e171ec844f779e200d5aa5e34aece4ae2bf0a6a3d1ecc21a88927c790fb4cf64",
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/caching_system/caching_system.py": {
-          "content_bytes": 51062,
-          "content_lines": 1157,
-          "content_sha256": "7967e1dd94d36fab7eb81b30fbe2c9c3b1d0f19718cd5d2fdf63c81c6ca91046",
+          "content_bytes": 55595,
+          "content_lines": 1248,
+          "content_sha256": "989eec57ef4650c6dceada6baebe42338918f2460aa2d980ebd354123d2c88ea",
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/custom_exceptions/dead_reference_error.py": {
@@ -6107,6 +6107,12 @@
           "content_bytes": 25018,
           "content_lines": 547,
           "content_sha256": "ad460b80b1c64b40a9f34b80b35b632d66d3089f3a073ace733f3f5c5412f494",
+          "source_encoding": "utf-8"
+        },
+        "src/melder/utilities/custom_exceptions/storage_folder_error.py": {
+          "content_bytes": 1829,
+          "content_lines": 38,
+          "content_sha256": "336ec5df6510760b5d66b90c92ecfb45a1eb1770a91d61bf7f595d45373d5aac",
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/custom_exceptions/unresolved_input_error.py": {
@@ -6217,6 +6223,18 @@
           "content_sha256": "671e48619710556b22bf71e3c911e37ec3c2871a9ebcaacd495c5952d35c8c5a",
           "source_encoding": "utf-8"
         },
+        "src/melder/utilities/storage/rename_when_free.py": {
+          "content_bytes": 1781,
+          "content_lines": 44,
+          "content_sha256": "ed941dfc4b246b5f6655581e6e3e92b1468bc5c5c01a0d6cc72c07b2e28c6338",
+          "source_encoding": "utf-8"
+        },
+        "src/melder/utilities/storage/storage_folders.py": {
+          "content_bytes": 12340,
+          "content_lines": 282,
+          "content_sha256": "f9581bddb6ca1dedc9470da0dcf2be023b72b6897af9b16d718eb1df0477ba75",
+          "source_encoding": "utf-8"
+        },
         "src/melder/utilities/synchronization/cancellation_event_signal.py": {
           "content_bytes": 14462,
           "content_lines": 389,
@@ -6297,23 +6315,23 @@
         }
       },
       "index": {
-        "bytes": 117024,
-        "lines": 620,
+        "bytes": 117391,
+        "lines": 622,
         "path": "llm_support/llm_full_src_index.md",
-        "sha256": "0c1fa585e000cfabef77f47bb519c0c44a39f29e9d1d78a618cdd006e4c50bcf"
+        "sha256": "c535d894e8807658ab6b2f2e097e04eabec9b47eac537650f310180469bc2504"
       },
-      "source_fingerprint": "3b84b30ace141b44fd36eef1f6f59e17edb81e2a9e1333fedb985810f3df0ebf"
+      "source_fingerprint": "01556a10bc729da7d1e3a355ab3bc9224cf8697d603e2e4f01c400af11b337ee"
     },
     "tests": {
       "bundle": {
-        "bytes": 15931672,
-        "lines": 423445,
+        "bytes": 15984171,
+        "lines": 424718,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "9c6213e163123f9276f6377644e37ae4349f8a5b3b084f346a9d56a76b0b6664"
+        "sha256": "e942fed103818e6ef349819d5ecf7bfca559adbe6d82c3820ceddb5a0af0e418"
       },
-      "content_bytes": 15147920,
-      "content_lines": 413175,
-      "file_count": 1283,
+      "content_bytes": 15195799,
+      "content_lines": 414384,
+      "file_count": 1291,
       "files": {
         "tests/_annotation_audit_support.py": {
           "content_bytes": 29598,
@@ -6478,9 +6496,9 @@
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_conduit_component_injected_provider_direct_meld.py": {
-          "content_bytes": 14997,
-          "content_lines": 295,
-          "content_sha256": "8beae5de4ec80acaf457b62f348646c63dfcb50bbcf96075b708c3b7dc2918ef",
+          "content_bytes": 14760,
+          "content_lines": 291,
+          "content_sha256": "4a680d5d584a5f56e9b2e43bec58482b1d4b63185682ba656af0d6cae2fdb09e",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_conduit_component_input_fast_door.py": {
@@ -6634,9 +6652,9 @@
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_conduit_component_refused_cache_save_does_not_fail_meld.py": {
-          "content_bytes": 17569,
-          "content_lines": 434,
-          "content_sha256": "79ecdd5c0836b9724852c22cfe062ec06c5111f5bd3a8ee8cbde294a97d406ff",
+          "content_bytes": 17621,
+          "content_lines": 435,
+          "content_sha256": "033c2ce5ddf348faf1f1c873dfb211fa4a165f68acc98ffa98b2839fd292c28f",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_conduit_component_resolution_validation.py": {
@@ -6891,6 +6909,12 @@
           "content_sha256": "8573c365fe8557b26eae3d695ca2c5817fc6f007f80532855fd9a3a629cf6ef9",
           "source_encoding": "utf-8"
         },
+        "tests/component/melder/aether/test_aether_component_melder_home.py": {
+          "content_bytes": 7289,
+          "content_lines": 179,
+          "content_sha256": "e1dff4e3b087b5f001765614d2e8fecc91b3b52e5af20ee6bde7485557dce8d7",
+          "source_encoding": "utf-8"
+        },
         "tests/component/melder/aether/test_aether_component_process_wide_spell_id_regime.py": {
           "content_bytes": 10234,
           "content_lines": 267,
@@ -7021,6 +7045,12 @@
           "content_bytes": 4391,
           "content_lines": 129,
           "content_sha256": "e9db84c9a58a810cf487faed9d68d0a47e53581d567895b62558f3b21f8f0813",
+          "source_encoding": "utf-8"
+        },
+        "tests/component/melder/crystallizer/test_crystallizer_component_saves_that_fail.py": {
+          "content_bytes": 6603,
+          "content_lines": 161,
+          "content_sha256": "2c6ef47134ed7318923a935566c0d51c844c7ff82232a22b97c87b678f2f126b",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/crystallizer/test_crystallizer_record_component.py": {
@@ -7378,9 +7408,9 @@
           "source_encoding": "utf-8"
         },
         "tests/component/melder/spellbook/test_spellbook_component_caching_system.py": {
-          "content_bytes": 21981,
-          "content_lines": 675,
-          "content_sha256": "9ddcad5d011479f39ef013179b70fbd8e3a583046e4f3a70e79068baf133785c",
+          "content_bytes": 20809,
+          "content_lines": 664,
+          "content_sha256": "bc6ae6f38b03baef4a7522f5312809887638a6a084943ac322d13e59aa0ef20f",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/spellbook/test_spellbook_component_collection_many_instances.py": {
@@ -7408,9 +7438,9 @@
           "source_encoding": "utf-8"
         },
         "tests/component/melder/spellbook/test_spellbook_component_contract_override_operands.py": {
-          "content_bytes": 11638,
-          "content_lines": 297,
-          "content_sha256": "dc016df1c8bbfbf50a80e80204ee76c75d2be58087b463b9cff59c25783b3936",
+          "content_bytes": 11382,
+          "content_lines": 291,
+          "content_sha256": "fa8b1995150ed7ee81d79c98c9f9d5449590ecfcce0ab6bff4c6726f90acfcf8",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/spellbook/test_spellbook_component_contracts.py": {
@@ -7648,9 +7678,9 @@
           "source_encoding": "utf-8"
         },
         "tests/conftest.py": {
-          "content_bytes": 798,
-          "content_lines": 22,
-          "content_sha256": "2ee4a74292d349292761708f7f2bb14b4f1d2ff423d3fe668165671374eab369",
+          "content_bytes": 1384,
+          "content_lines": 31,
+          "content_sha256": "38f967ded61963adf6e5559d4280d0e72c110cb5d14e913470e955e4468c9e18",
           "source_encoding": "utf-8"
         },
         "tests/experimentation/_physical_to_synth_swap_tmp/swap_case_class_method_11/swap_case_class_method/__init__.py": {
@@ -8560,9 +8590,9 @@
           "source_encoding": "utf-8"
         },
         "tests/experimentation/melc_cache_ledger.py": {
-          "content_bytes": 10882,
-          "content_lines": 218,
-          "content_sha256": "5ee01e90aeb60bcaf9df40b38bcd3b1d892304d331956c66a9a10e51f1eb8b3b",
+          "content_bytes": 10796,
+          "content_lines": 217,
+          "content_sha256": "a30174072fffa95cc2ef971138a089f258c5ca6d3bf7427d1a110da0321cfce3",
           "source_encoding": "utf-8"
         },
         "tests/experimentation/meld_entry_dispatch_experiment.py": {
@@ -8686,9 +8716,9 @@
           "source_encoding": "utf-8"
         },
         "tests/experimentation/test_cache_warm_meld_parity_probe.py": {
-          "content_bytes": 23531,
-          "content_lines": 708,
-          "content_sha256": "add78fbec7c8b213a6add600370f88464a50fea818064a36d4c95db1b021f389",
+          "content_bytes": 23259,
+          "content_lines": 700,
+          "content_sha256": "b80bf9ebb0eb434905773269ba4184e31c3dcad0ee898f51a5424565cb9a7666",
           "source_encoding": "utf-8"
         },
         "tests/experimentation/test_cleanup_dependency_breaks_dependents_experiment.py": {
@@ -8710,9 +8740,9 @@
           "source_encoding": "utf-8"
         },
         "tests/experimentation/test_dynamic_bind_conjure_order_cache_speed_experiment.py": {
-          "content_bytes": 14200,
-          "content_lines": 309,
-          "content_sha256": "e811deeb3b7d42a885b02b6131267337852ed9c11bf177e0196d282aa0a13794",
+          "content_bytes": 14190,
+          "content_lines": 308,
+          "content_sha256": "77bc04c698ac8f3bda83cdb8124bd0b30a41718787c6363339eeeefb547ea896",
           "source_encoding": "utf-8"
         },
         "tests/experimentation/test_dynamic_bind_conjure_order_speed_experiment.py": {
@@ -9544,9 +9574,9 @@
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/conduit/test_conduit_integration_windows_held_cache_bundle.py": {
-          "content_bytes": 25213,
-          "content_lines": 594,
-          "content_sha256": "199ed38fc04520d95599e33db705a4c03caacd4852c88572f4fb70fbfceba87e",
+          "content_bytes": 25273,
+          "content_lines": 595,
+          "content_sha256": "089beb1a638ad354fc74515c781effeed3336e3df58ccce3e5232854090ee885",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/conduit/test_ordered_disposal_runtime.py": {
@@ -9564,7 +9594,7 @@
         "tests/integration/melder/crystallizer/test_cleaned_record_names_656.py": {
           "content_bytes": 7778,
           "content_lines": 170,
-          "content_sha256": "7b46dcf247a99e65f22e9d99352bbe728843086c61141b3357159e967442d00b",
+          "content_sha256": "9df21f0cb9463fb20820d7d5458aa3c3230e9f163452e99f00b5d7d3146c1320",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/crystallizer/test_crystallizer_aether_twin_integration.py": {
@@ -9642,7 +9672,7 @@
         "tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py": {
           "content_bytes": 3923,
           "content_lines": 98,
-          "content_sha256": "cec5c3231481705b806038829d8ec1c04978b70ad8d77ef11b5e82324d8fe82e",
+          "content_sha256": "22a201e8d72945b6622913ee0c805ce6ef9ebf975ec348079f16ae8cd2f61a11",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/crystallizer/test_ordered_disposal_replay.py": {
@@ -9655,6 +9685,12 @@
           "content_bytes": 8814,
           "content_lines": 221,
           "content_sha256": "e9655b624539c358fa5a05922b023446eb6f38e44c4e0ee79280d521a51d22c5",
+          "source_encoding": "utf-8"
+        },
+        "tests/integration/melder/crystallizer/test_restart_integration.py": {
+          "content_bytes": 8973,
+          "content_lines": 226,
+          "content_sha256": "cb617d95eb2e33a6ba1d1743f166549df1796ae6a37b060ae1c21dab64e03140",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/crystallizer/test_restore_after_aether_cleanup_integration.py": {
@@ -9814,15 +9850,15 @@
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/spellbook/test_cache_runtime_integration.py": {
-          "content_bytes": 23214,
-          "content_lines": 578,
-          "content_sha256": "e788b7f0d6c6b15f1bb69c08e152286cb51fd9cbe114c502609652f7b6b86cb7",
+          "content_bytes": 22739,
+          "content_lines": 568,
+          "content_sha256": "cb733745ad9f4dd761e711a935a1a04a7916ea5e7dbbed91b6ffef25d1f73295",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/spellbook/test_cache_schema_version_integration.py": {
-          "content_bytes": 3395,
+          "content_bytes": 3396,
           "content_lines": 96,
-          "content_sha256": "c6086fb775dbd151c91546b42c3920b2b50c069966d1759c1856cc38f7d65c0c",
+          "content_sha256": "3062b25d1a1bf0659f6b64fb66f888e9f8a51a56f6729f4b790b896af3a3444e",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py": {
@@ -9880,9 +9916,9 @@
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/spellbook/test_socket_cache_strenum_657.py": {
-          "content_bytes": 3641,
-          "content_lines": 85,
-          "content_sha256": "c703250af4326f10b76a5758bf629778c149e1878dd2f4f4f1a1a6bb0b10d012",
+          "content_bytes": 3488,
+          "content_lines": 84,
+          "content_sha256": "f19ba07dbccc2e94e304f05ede464da2c4fd85eba39be3dc3a82e6c18f58e458",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/spellbook/test_spell_compiler_system_integration.py": {
@@ -10141,6 +10177,12 @@
           "content_bytes": 8767,
           "content_lines": 191,
           "content_sha256": "fd7716f93b6ae8dbc5b5444125092c0eb16b540538fbaee8990d6c1ce64ffbec",
+          "source_encoding": "utf-8"
+        },
+        "tests/integration/melder/storage/test_storage_integration.py": {
+          "content_bytes": 5683,
+          "content_lines": 144,
+          "content_sha256": "6799e09082daed45883b3655b1ee88102c798acab9ea1f0eae554c0061688308",
           "source_encoding": "utf-8"
         },
         "tests/mocks/SKILLS.MD": {
@@ -11380,9 +11422,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/test_aether.py": {
-          "content_bytes": 77462,
-          "content_lines": 2118,
-          "content_sha256": "0c25ca8ee9b9546f3b6122111956892f80b14733cbbb9f616eb8dacae0657016",
+          "content_bytes": 77360,
+          "content_lines": 2115,
+          "content_sha256": "e0925f0d21da5d40a5ff12c29a8d8f69306008c8f72aa4a9cf5e2a7991c18c9c",
           "source_encoding": "utf-8-bom"
         },
         "tests/unit/melder/aether/test_aether_cleanup_failure_recovery_regression.py": {
@@ -11950,9 +11992,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/test_root_configuration_value_snapshots.py": {
-          "content_bytes": 8355,
-          "content_lines": 197,
-          "content_sha256": "2f8c8297f47c2f3ab4a976b7841d2b1b0187553e7721c2ec796a7157f0e49e4e",
+          "content_bytes": 8432,
+          "content_lines": 199,
+          "content_sha256": "1fc29eec08d27f8656c57a24dd37fa33f9d4c0c86fe05e5b1432677f5ce70617",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/test_spell_descriptor_payload.py": {
@@ -12016,9 +12058,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/build_assets/test_build_asset_runner.py": {
-          "content_bytes": 26288,
-          "content_lines": 716,
-          "content_sha256": "0502f294598a3b797a88934dffe164573366d29d8e77e6d86e58d9b0cd787787",
+          "content_bytes": 24256,
+          "content_lines": 677,
+          "content_sha256": "06845f0d54e6fc3615a6c82a4f5fb094b4282318d51cbf77fb3f46c1a217285e",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/build_assets/test_system_documents_builder.py": {
@@ -12028,9 +12070,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/asset_management/test_asset_crud_completion.py": {
-          "content_bytes": 20201,
+          "content_bytes": 20180,
           "content_lines": 559,
-          "content_sha256": "7b3b25a4f0889363d996330d29ec5dc6afd8024b0c742e00c8539e73958318f3",
+          "content_sha256": "562d7534b7ea89014b50ca4c8f1e5c9d2033319b7a1e4d0cdea6b4a6e8c496b8",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/asset_management/test_sqlite_mesh_adapter.py": {
@@ -12148,9 +12190,15 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_checkpoint_chain_integrity.py": {
-          "content_bytes": 8512,
-          "content_lines": 238,
-          "content_sha256": "f40585b5d569b0875cb409345a5f3380721835d555461eaedff52457df32c3c9",
+          "content_bytes": 8682,
+          "content_lines": 240,
+          "content_sha256": "86620e8a8d53c3e76e7d71b53743aee7c8efc6b53fcfe989cdf82e6cd503428c",
+          "source_encoding": "utf-8"
+        },
+        "tests/unit/melder/crystallizer/persistence/test_checkpoint_lines.py": {
+          "content_bytes": 5702,
+          "content_lines": 142,
+          "content_sha256": "feedf8842c20f2cdaeebe8a191b0b8dec7befa855b71561d20650326b93965a0",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_cluster_crystal.py": {
@@ -12166,9 +12214,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_crystallizer_cache.py": {
-          "content_bytes": 8951,
+          "content_bytes": 8930,
           "content_lines": 242,
-          "content_sha256": "73f73e270b72edfa85ff2fe91a74209f121116432cfd0e92f852368de4e6e9de",
+          "content_sha256": "32f4136e433b63e2837b7d0c7cea382e578eceef431ca769d0da496b74b8776e",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_external_persistence_manager.py": {
@@ -12178,9 +12226,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_kit_export_import.py": {
-          "content_bytes": 7842,
+          "content_bytes": 7846,
           "content_lines": 224,
-          "content_sha256": "b75f16e47be43536b671782e49782e4757a4b4554b8182763a3e92ae64c7b7e6",
+          "content_sha256": "b8e05dcd6847479f9de7e3489b3817f48139ad3ac69f08cf1cfd458a81ea2d89",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_mutation_research_crystal_node_rows.py": {
@@ -12232,9 +12280,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py": {
-          "content_bytes": 13274,
+          "content_bytes": 13278,
           "content_lines": 352,
-          "content_sha256": "54d1992e6f649f74017682835efc1df7917653bb1674118191f03aa0fe798f3b",
+          "content_sha256": "329ea254b05aafef00cfab89add3cd356e76d0be66c4b50d657c92df713a1d16",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_restore_engine.py": {
@@ -12316,9 +12364,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py": {
-          "content_bytes": 10876,
-          "content_lines": 230,
-          "content_sha256": "59c18f6e194ef82b66c0790f518ddc855bfc8a589517114700e0e7370df0fe43",
+          "content_bytes": 11033,
+          "content_lines": 232,
+          "content_sha256": "373226a2155feed385643224079c452eb85183684e931b64cce0ff808cfc86fa",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/test_synthetic_module.py": {
@@ -13911,6 +13959,12 @@
           "content_sha256": "212aa41b01e0ebbd73ec93584da3774375fbcc79bcf32d1ccd378fe85d45c21f",
           "source_encoding": "utf-8"
         },
+        "tests/unit/melder/utilities/storage/test_storage_folders.py": {
+          "content_bytes": 8342,
+          "content_lines": 188,
+          "content_sha256": "589cbe209038f64c67ab13c82e8981444a516d257fe44acad2ec451d270362f5",
+          "source_encoding": "utf-8"
+        },
         "tests/unit/melder/utilities/synchronization/test_cancellation_event_signal.py": {
           "content_bytes": 1711,
           "content_lines": 63,
@@ -13995,16 +14049,28 @@
           "content_sha256": "7303ba0f3ee5874bde2739f476dd9c6a518b4590132859b4b961c428be2212cf",
           "source_encoding": "utf-8"
         },
+        "tests/unit/melder/utilities/test_asset_cache.py": {
+          "content_bytes": 4118,
+          "content_lines": 106,
+          "content_sha256": "05f2c071ec5573429e020b717215519f106b29e08f2637cc603f90e8493d9946",
+          "source_encoding": "utf-8"
+        },
         "tests/unit/melder/utilities/test_caching_system.py": {
-          "content_bytes": 27512,
+          "content_bytes": 27502,
           "content_lines": 742,
-          "content_sha256": "3b931efaa3b7c355201876f677db80c9263d1fd3a50a0e264b88722b4ed805d9",
+          "content_sha256": "da5ab21877065b2e5928d13f0244b348de444df51295af5a64b903b9284f16df",
+          "source_encoding": "utf-8"
+        },
+        "tests/unit/melder/utilities/test_caching_system_limit.py": {
+          "content_bytes": 4944,
+          "content_lines": 131,
+          "content_sha256": "5830fe16d79f4bfe732092a4d9a8250dfc24ee82caf8c77155d47d81c0ef51ef",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/utilities/test_caching_system_refused_save.py": {
-          "content_bytes": 19810,
-          "content_lines": 485,
-          "content_sha256": "5a59fa24b5d3112f5c100cdbb8d299ee32e368aaf697cf8cd8906a4b85bf00af",
+          "content_bytes": 19771,
+          "content_lines": 484,
+          "content_sha256": "eef93bf307d8c882df90939c036d68ba801b80b5eea8c7a969d3c98fd5522a70",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/utilities/test_protocol_crafter.py": {
@@ -14015,12 +14081,12 @@
         }
       },
       "index": {
-        "bytes": 253153,
-        "lines": 1305,
+        "bytes": 254604,
+        "lines": 1313,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "e501e109c0543f7d60b6a919459d5056569892ddb6315c61a5991fa9102714c7"
+        "sha256": "7a2ca1b0802d9cc121c4af164d1e7cdb82a952de3bda91768373a765619c38aa"
       },
-      "source_fingerprint": "93869dbbf4e6e1a216e5c1f8f4919db4f298bc57dab85994f29a0e6b82faa43b"
+      "source_fingerprint": "35425eab1c8e86b91a1b00c6ec8bcc316723973495b3c1082feb75a7a496a95b"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

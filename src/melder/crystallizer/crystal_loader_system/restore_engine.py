@@ -764,7 +764,11 @@ class RestoreEngine(Cleanable):
             raise RuntimeError(
                 "admission refused the load: the folded chain pre-flighted "
                 "with {0} blocker finding(s) - {1}. Fix the recorded world "
-                "(or its environment) and retry; nothing was built.".format(
+                "(or its environment) and retry; nothing was built. When another "
+                "program has saved this world, let each program name a profile of "
+                "its own (CrystallizerBootstrap.with_profile, "
+                "Crystallizer.create_profile), or give it a MELDER_HOME of its "
+                "own.".format(
                     len(blocker_rows),
                     "; ".join(
                         "{0}[{1}:{2}] {3}".format(

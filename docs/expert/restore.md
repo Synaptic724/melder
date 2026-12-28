@@ -19,6 +19,25 @@ Preflight can refuse an incomplete chain before construction. Preserve the full
 required profile chain when preparing a cold start; reloading a single checkpoint
 does not imply every predecessor has been reloaded.
 
+## Start again after a restart
+
+`CrystallizerBootstrap` runs these steps in their order. It loads the newest checkpoint
+of a profile, from the disk or from your own store, and the program then records into
+that profile:
+
+```python
+report = md.CrystallizerBootstrap().with_profile("shop").bootstrap()
+```
+
+- Name a profile when other programs save on the same computer. Without a name it's
+  `default`, which all of them share. A start that meets the world of another program is
+  refused when that program's classes aren't there.
+- Each run saves a line of checkpoints of its own. A load follows the line of the
+  checkpoint that you ask for, and leaves out what other runs saved beside it.
+  `verify_checkpoint_chain` reports on the line of the newest checkpoint.
+- [Where Melder stores things](../reference/storage.md) names the folders, and how to
+  move them.
+
 ## Restore named lesser structure
 
 Run [Named scopes in Nexus and restore](../examples/expert/38-named-scopes-in-nexus-and-restore.md)

@@ -17,6 +17,10 @@ checkpoint receives a different ID.
 | `reload_cached_checkpoint(...)` | A cached record is read back into the record system |
 | `verify_checkpoint_chain(...)` | A report about the recorded lineage |
 
+The files lie in your own data folder, with a folder for each profile. Read
+[where Melder stores things](../reference/storage.md) when a folder has to move, or
+when several programs save on one computer.
+
 A bounded cache can evict older entries. A successful local seal does not establish
 remote durability. Reloading a record is also different from rebuilding its runtime
 objects: use [restore and cold boot](../expert/restore.md) for that next step.

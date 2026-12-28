@@ -3,8 +3,8 @@ Unit + component tests for the LOCAL crystallizer cache: atomic JSON
 storage of checkpoint cached-items, the flush / reload verbs, and history
 recovery across PersistenceSystem instances (the cache's whole purpose).
 
-All tests redirect the cache root to a pytest tmp_path - the real root
-under src/melder/__melder_cache__ is never touched.
+All tests redirect the cache root to a pytest tmp_path - the user's own
+data folder is never touched.
 """
 import json
 from pathlib import Path

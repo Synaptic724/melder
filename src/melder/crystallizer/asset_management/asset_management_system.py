@@ -24,6 +24,7 @@ from melder.crystallizer.asset_management.external_persistence_manager import (
 from melder.crystallizer.asset_management.mesh_interface_contract import (
     MeshInterfaceContract,
 )
+from melder.utilities.storage.storage_folders import StorageFolders
 
 if TYPE_CHECKING:
     from melder.crystallizer.asset_management.external_persistence_manager_configuration import (
@@ -107,7 +108,11 @@ class AssetManagementSystem(Cleanable):
         "_external_persistence_manager",
     ]
 
-    def __init__(self, persistence_system: PersistenceSystem) -> None:
+    def __init__(
+            self,
+            persistence_system: PersistenceSystem,
+            storage_folders: Optional[StorageFolders] = None,
+    ) -> None:
         """
         Initialize the asset system over one borrowed record.
 
@@ -120,6 +125,10 @@ class AssetManagementSystem(Cleanable):
             persistence_system:
                 The crystallizer's record. Borrowed collaborator: used
                 and stored, never owned or cleaned here.
+            storage_folders:
+                The Aether's, which says where the files lie. Handed on to
+                the local cache; None lets that one follow `MELDER_HOME` and
+                the system.
 
         Returns:
             None.
@@ -132,7 +141,7 @@ class AssetManagementSystem(Cleanable):
             raise TypeError("persistence_system cannot be None.")
         self._lock: threading.RLock = threading.RLock()
         self._persistence_system: PersistenceSystem = persistence_system
-        self._crystallizer_cache: CrystallizerCache = CrystallizerCache()
+        self._crystallizer_cache: CrystallizerCache = CrystallizerCache(storage_folders)
         self._external_persistence_manager: Optional[
             ExternalPersistenceManager
         ] = None
@@ -206,6 +215,9 @@ class AssetManagementSystem(Cleanable):
                 If the asset system has been cleaned.
             KeyError:
                 If `checkpoint_id` names no ledger crystal.
+            StorageFolderError:
+                If the system refuses to write a file. The local leg comes first,
+                so nothing was sent to the external manager then.
         """
         self.check_cleaned()
         with self._lock:
@@ -315,6 +327,9 @@ class AssetManagementSystem(Cleanable):
               idempotent.
             - Retention dropout does NOT run here (reloading history must
               not evict newer crystals).
+            - Programs that share a profile delete its oldest files above the
+              limit. One that goes while this reads the folder is left out, and
+              the others still load (0.2.8354, GitHub #488).
 
         Args:
             profile_name:
@@ -342,10 +357,12 @@ class AssetManagementSystem(Cleanable):
                     "some first (flush_checkpoint_to_cache) or copy the "
                     "profile's cache folder into place.".format(profile_name)
                 )
-            cached_items = [
-                self._crystallizer_cache.load_cached_item(cached_id)
-                for cached_id in cached_ids
-            ]
+            cached_items: List[Dict[str, object]] = []
+            for cached_id in cached_ids:
+                try:
+                    cached_items.append(self._crystallizer_cache.load_cached_item(cached_id))
+                except KeyError:
+                    continue
             summary = self._persistence_system.insert_cached_items(
                 cached_items
             )
@@ -378,6 +395,7 @@ class AssetManagementSystem(Cleanable):
         Raises:
             RuntimeError: If the asset system has been cleaned.
             ValueError: If the formation name is not filesystem-safe.
+            StorageFolderError: If the system refuses to write the file.
         """
         self.check_cleaned()
         with self._lock:

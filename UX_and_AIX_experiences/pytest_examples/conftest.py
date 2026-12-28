@@ -45,10 +45,22 @@ every run on a machine shares. So a lesson could pass or fail by what
 earlier runs had left there: on 2026-12-28 four expert lessons failed on a
 machine whose folder was full, and passed with an empty one (GitHub #505).
 Each test has a checkpoint folder of its own now.
+
+Since 0.2.8354 (GitHub #488), Melder stores in the user's own folders.
+`MELDER_HOME` sends everything else that a lesson writes, such as saved
+build plans, into a folder of this run, which goes when the run ends. It
+stands above the import of melder, because that import reads it.
 """
+import atexit
+import os
+import shutil
+import tempfile
 from pathlib import Path
 
 import pytest
+
+os.environ["MELDER_HOME"] = os.path.realpath(tempfile.mkdtemp(prefix="melder_lessons_"))
+atexit.register(shutil.rmtree, os.environ["MELDER_HOME"], ignore_errors=True)
 
 from melder import Aether, Conduit, Crystallizer, MutationResearch, Nexus
 from melder.aether.spellbook.spellbook import Spellbook
@@ -60,7 +72,7 @@ def checkpoint_folder_per_example(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     """
     Purpose:
         Every example and probe saves its checkpoints in a folder of its
-        own, and never in the cache folder of the package.
+        own, and never in the folders of the person who runs it.
 
     Contract:
         - Replaces `CrystallizerCache.resolve_cache_root_path` for one

@@ -222,7 +222,7 @@ def _make_cache_utility(cache_root_path: Path) -> CachingSystem:
 
     Returns:
         CachingSystem: A utility for frame "frame-a" and conduit "root"; its bundle is
-            `<cache_root_path>/frame-a/root.meldercache`.
+            `<cache_root_path>/frame-a__root.meldercache`.
     """
     return CachingSystem(
         frame_name="frame-a",
@@ -333,7 +333,8 @@ def cache_frame(fresh_world: None) -> Iterator[Callable[[str], Path]]:
         configuration = Aether()._ensure_frame(frame_name).frame_configuration
         assert configuration is not None
         configuration.with_system_caching_enabled(True)
-        folder = (configuration.resolve_conjure_cache_root_path() / frame_name).resolve()
+        configuration.with_system_cache_root_path(frame_name)
+        folder = (Aether().storage_folders.cache_folder / frame_name).resolve()
         if folder.exists():
             shutil.rmtree(folder)
         folders.append(folder)
@@ -542,7 +543,7 @@ def test_meld_returns_its_object_while_windows_refuses_its_cache_save(
     book.get_configuration().set_property("phase_scheduler_workers_per_spellbook", 1)
     book.bind(spell=HeldBundleSettings, existence=Existence.unique, permissions="create")
     root = book.conjure(dynamic=True, name="root")
-    bundle_path = folder / f"root{CachingSystem.BUNDLE_SUFFIX}"
+    bundle_path = folder / f"{frame_name}__root{CachingSystem.BUNDLE_SUFFIX}"
     assert bundle_path.exists(), f"Conjure did not save '{bundle_path}', so there is no bundle to hold."
     report_spell_id = root.bind(spell=HeldBundleReport, existence=Existence.unique, permissions="create")
     bytes_before = bundle_path.read_bytes()
@@ -566,7 +567,7 @@ def test_meld_returns_its_object_while_windows_refuses_its_cache_save(
     reloaded = CachingSystem(
         frame_name=frame_name,
         conduit_name="root",
-        cache_root_path=folder.parent,
+        cache_root_path=folder,
         logger=_test_logger(),
     )
     try:

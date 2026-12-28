@@ -104,7 +104,10 @@ class RecordVersion:
     # (`managed_spell_baseline_idle`, `managed_spell_stretch_percent`, `managed_spell_settle_time_seconds`,
     # `managed_spell_decay_percent_per_interval`, `managed_spell_decay_interval_seconds`), each written only when
     # the binding set it; 5.0 readers ignore them, and a 5.0 record replays them unset - today's pool.
-    CURRENT: ClassVar[str] = "5.1.0"
+    # Minor 5.2 (2026-12-28, #510) adds a checkpoint's `line_id`, the line of saves that it belongs to: a load takes
+    # only checkpoints of one line. 5.1 readers ignore it, and 5.1 checkpoints without it count as one line for each
+    # profile, in the order of their numbers, as they did before.
+    CURRENT: ClassVar[str] = "5.2.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     KEY: ClassVar[str] = "record_version"
 

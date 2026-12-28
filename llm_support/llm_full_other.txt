@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: e1cba7a1906a9c2574c14aeffd5c148334786a4aaa82da6b2fc2d094ead1b4cc
-FILE COUNT: 446
+SOURCE FINGERPRINT: ea5908fc63dbac85e4102d9daba053bcf61943f9e6ee92abcf7baf6323acab00
+FILE COUNT: 447
 
 ================================================================================
 BEGIN FILE: .gitattributes
@@ -8404,7 +8404,7 @@ END FILE: .github/workflows/verify-source-qualification.yml
 ================================================================================
 ================================================================================
 BEGIN FILE: .gitignore
-CONTENT SHA256: 46e41cd2865d64ba2e23ef598e7e47c86a4833f021ff23c8e7bc3ddbbbb5dddd
+CONTENT SHA256: 2f4bdccaa5431fbf618cc27b960feedd4b36d64ed4264c5b25037bfacd75814e
 SOURCE ENCODING: utf-8
 ================================================================================
 # Byte-compiled / optimized / DLL files
@@ -8604,14 +8604,10 @@ context_compass/skill_check/.sealed/**/*.json
 context_compass/skill_check/.sealed/**/*.jsonl
 context_compass/skill_check/.sealed/**/*.seed
 
-# Melder runtime cache storage (generated, python-tag specific).
-# The cache root src/melder/__melder_cache__/ hosts one subdirectory per
-# caching subsystem: __conjure_cache__/ (compiler artifact bundles) and
-# __crystallizer_cache__/ (persisted checkpoint cached-items). The package
-# markers (__melder_cache__.py and the per-subsystem marker modules) stay
-# tracked; generated bundle/cache subdirectories are ignored. Test-emitted
-# cache droppings in the source tree are covered until those tests move to
-# tmp_path cache roots.
+# What Melder stored inside the package until 0.2.8353 (GitHub #488). Since then,
+# it stores in the user's own folders and writes nothing here. The lines stay, so
+# that what older runs left in a checkout never shows up as untracked: the caches,
+# and the checkpoints under __crystallizer_cache__/. Nobody needs the caches any more.
 *.meldercache
 # `.melc` was the cache suffix before 0.2.8223. Nothing writes or reads it now; it
 # stays ignored so cache files left by older runs never show up as untracked.
@@ -8621,7 +8617,8 @@ src/melder/__melder_cache__/__crystallizer_cache__/*/
 src/melder/tests/integration/melder/spellbook/_cache_runtime_*/
 tests/tests/unit/melder/utilities/_caching_system_tmp_*/
 
-# Build-asset caches. Same rule as every other .meldercache: derived, never committed.
+# Build-asset caches of those versions. Same rule as every other .meldercache: derived,
+# never committed.
 #
 # `*.meldercache` above already covers these; the directories are listed only so the
 # convention is discoverable from this file.
@@ -9091,7 +9088,7 @@ END FILE: NOTICE
 ================================================================================
 ================================================================================
 BEGIN FILE: README.md
-CONTENT SHA256: 065153c7ab80876459f700a66f17dddc4baee37818e26ad21a18fffba920b31c
+CONTENT SHA256: 4a9a0093e51e5f0c6345c49ea5e4103132cd3e33f0fd1effcf17cf9f84e67979
 SOURCE ENCODING: utf-8
 ================================================================================
 <div align="center">
@@ -10389,14 +10386,14 @@ with fresh application state.
 
 **Excerpt — recording and saving:** place the configured application-building
 steps between activation and `create_checkpoint`. The assertions distinguish
-the in-memory ledger from the durable local cache. This needs write and read
-access to `<melder package>/__melder_cache__/__crystallizer_cache__/`; the cache
-is under the Melder package, not the caller's working directory.
+the in-memory ledger from the durable files. Those lie in your own data folder,
+and never inside the installed package. `MELDER_HOME` moves them:
+[Where Melder stores things](https://github.com/Synaptic724/melder/blob/prod/docs/reference/storage.md).
 
 Local caching needs no external persistence manager or separate enable switch:
 activate the recorder, then explicitly flush. This demonstration starts a new
-named profile so it does not mix a new recording chain with cached history from
-another run. Keep the printed profile name for the cold-process bootstrap below.
+named profile, because all programs of a user share the profile `default`. Keep
+the printed profile name for the cold-process bootstrap below.
 
 ```python
 from uuid import uuid4
@@ -10431,11 +10428,11 @@ step. External upload failures are lenient by default, so a returned ID is not
 proof that a remote store received it. Before replaying into a live process,
 retire original runtime claims that would collide with the restored structure.
 
-To continue an existing profile, reload its cached history into the ledger first
-(the bootstrap does this). A fresh empty ledger restarts checkpoint numbering;
-flushing it into an already-full cache for that profile can immediately evict
-the new checkpoint under the retention rule. Cache retention is bounded per
-profile by `max_persistence_crystals` (100 by default).
+To continue an existing profile, start with the bootstrap below. Each run saves a
+line of checkpoints of its own, and a load follows one line, so runs never mix.
+A profile keeps `max_persistence_crystals` checkpoints on the disk (100 by
+default). Above that, the one that was saved first goes, whichever program that
+uses the profile has saved it.
 
 Restore replays that world **through public verbs only** — the same `bind`,
 `conjure`, `link` calls you would have written. Which means:
@@ -10482,11 +10479,12 @@ report["restore_report"]         # per-stage build counts + shortfalls
 
 Expected outcome: `activated` is true. A process with no saved history starts
 an empty world and reports `restored_checkpoint_id` as `None`; otherwise the
-report identifies the restored checkpoint and any replay shortfalls.
+report identifies the restored checkpoint and any replay shortfalls. It's the
+newest one of the profile. From then on, the program records into that profile.
 
 That single chain does the whole cold start: activate → attach your storage →
-reload the local cache → pull from remote and re-flush it locally → verify the
-checkpoint chain → restore the newest world → hand you a report.
+reload the local files → pull from remote and save it locally → verify the
+newest line of checkpoints → restore the newest world → hand you a report.
 
 **Storage is yours.** Melder ships no database driver and no cloud SDK. You
 hand it four callables — store, fetch, list, delete — and it uses them. Your
@@ -29515,7 +29513,7 @@ END FILE: UX_and_AIX_experiences/AGENTS.md
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/pytest_examples/conftest.py
-CONTENT SHA256: a221c4da55f919052b8e9eaa190af226d522ac7beec3de54a0fd3731cd1fc02d
+CONTENT SHA256: 98ad76ec3c96496267cde2c799f154ef6b71a41c65975610c093d90028b21880
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -29565,10 +29563,22 @@ every run on a machine shares. So a lesson could pass or fail by what
 earlier runs had left there: on 2026-12-28 four expert lessons failed on a
 machine whose folder was full, and passed with an empty one (GitHub #505).
 Each test has a checkpoint folder of its own now.
+
+Since 0.2.8354 (GitHub #488), Melder stores in the user's own folders.
+`MELDER_HOME` sends everything else that a lesson writes, such as saved
+build plans, into a folder of this run, which goes when the run ends. It
+stands above the import of melder, because that import reads it.
 """
+import atexit
+import os
+import shutil
+import tempfile
 from pathlib import Path
 
 import pytest
+
+os.environ["MELDER_HOME"] = os.path.realpath(tempfile.mkdtemp(prefix="melder_lessons_"))
+atexit.register(shutil.rmtree, os.environ["MELDER_HOME"], ignore_errors=True)
 
 from melder import Aether, Conduit, Crystallizer, MutationResearch, Nexus
 from melder.aether.spellbook.spellbook import Spellbook
@@ -29580,7 +29590,7 @@ def checkpoint_folder_per_example(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     """
     Purpose:
         Every example and probe saves its checkpoints in a folder of its
-        own, and never in the cache folder of the package.
+        own, and never in the folders of the person who runs it.
 
     Contract:
         - Replaces `CrystallizerCache.resolve_cache_root_path` for one
@@ -43079,7 +43089,7 @@ END FILE: benchmarks/testing_other_di/persistent_runtime_gauntlet_series_runner.
 ================================================================================
 ================================================================================
 BEGIN FILE: benchmarks/testing_other_di/profile_bind_conjure_cycle.py
-CONTENT SHA256: 9fdd4b8a99ad909593b91a8dcceffdd27c239a106e3af3c65ab4dc664be5f738
+CONTENT SHA256: 5f05e6162fb531f62ccf60e891de362c1fab1f7cda5dbcb42af50ca764f7c91c
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -43130,9 +43140,8 @@ Contract:
       line up with the competitive suite's melder setup figure.
     - Each cycle starts from a fresh Aether singleton; frame + conduit names
       are constant, so warm cycles classify as cache full-hits.
-    - The bench cache lives under `src/melder/__melder_cache__/` (the runtime
-      requires package-root-relative fragments) in its own subfolder and is
-      removed at exit unless BENCH_CYCLE_KEEP_CACHE=1.
+    - The bench cache lives in a folder of its own inside Melder's cache folder
+      and is removed at exit unless BENCH_CYCLE_KEEP_CACHE=1.
     - Writes the cProfile report to `bind_conjure_cycle_profile.txt` next to
       this script.
 """
@@ -43294,23 +43303,13 @@ class CycleTimings:
         return self.bind_ns + self.conjure_ns + self.first_meld_ns
 
 
-def _package_root() -> Path:
-    """
-    Return the melder package root that cache fragments resolve against.
-    """
-    from melder.aether.aetheric_frame.aetheric_frame_configuration import (
-        AethericFrameConfiguration,
-    )
-    import inspect
-
-    return Path(inspect.getfile(AethericFrameConfiguration)).resolve().parents[2]
-
-
 def _bench_cache_dir() -> Path:
     """
     Return the absolute bench cache directory.
     """
-    return _package_root() / CACHE_FRAGMENT
+    from melder.aether.aether import Aether
+
+    return Aether().storage_folders.cache_folder / CACHE_FRAGMENT
 
 
 def _wipe_bench_cache() -> None:
@@ -72035,7 +72034,7 @@ END FILE: codecov.yml
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/advanced/checkpoints.md
-CONTENT SHA256: 8583142ae796edc8b024ee04d054914ecd9771bb1b80749e9d486767291f183c
+CONTENT SHA256: 85ff30388cff35b2ede2ac5212336259f22ed28e2c0ba7cce135fb1b3be60b21
 SOURCE ENCODING: utf-8
 ================================================================================
 # Create, seal, and read a checkpoint
@@ -72056,6 +72055,10 @@ checkpoint receives a different ID.
 | `list_cached_checkpoint_ids()` | Which checkpoint IDs remain in the bounded local cache |
 | `reload_cached_checkpoint(...)` | A cached record is read back into the record system |
 | `verify_checkpoint_chain(...)` | A report about the recorded lineage |
+
+The files lie in your own data folder, with a folder for each profile. Read
+[where Melder stores things](../reference/storage.md) when a folder has to move, or
+when several programs save on one computer.
 
 A bounded cache can evict older entries. A successful local seal does not establish
 remote durability. Reloading a record is also different from rebuilding its runtime
@@ -73991,7 +73994,7 @@ END FILE: docs/expert/concurrency.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/expert/external-storage.md
-CONTENT SHA256: 75256ee0ee813505fb24d7dd6692b2dc12cd42757fe79205073316a91d1632ac
+CONTENT SHA256: 698005d75089c28e6c1b87fd637558b65b6520ce1ce985cb05b31ecdc8f9ca41
 SOURCE ENCODING: utf-8
 ================================================================================
 # Connect storage through your callables
@@ -74018,6 +74021,9 @@ A successful local flush does not establish remote delivery under the default
 lenient write policy. The failure lesson deliberately raises in a store handler,
 checks the local cache, and checks the increased failure count. Missing read lanes
 refuse rather than report an empty remote record.
+
+Your store may keep more checkpoints than the local folder, which has a limit. A restart
+reads both, and loads the newest checkpoint of the two.
 
 The JSON lesson also shows the serialized payload crossing a callable boundary.
 For record round trips, use strict JSON serialization so unsupported values fail
@@ -74138,7 +74144,7 @@ END FILE: docs/expert/index.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/expert/persistence.md
-CONTENT SHA256: a8f70f2edbf87e4f9fb8f4a991961db5aea2b1902bdbcb122f930d0da5b2f303
+CONTENT SHA256: 780ee1c867bd5a01cfee617c021296bfa30b18770f4948aa4e127d4abe0ae711
 SOURCE ENCODING: utf-8
 ================================================================================
 # Record structure before you need to restore it
@@ -74159,7 +74165,7 @@ Activating a recorder afterward does not imply it observed earlier bindings.
 
 | Name | Partitions or identifies |
 | --- | --- |
-| Persistence profile | The content window receiving recorded emissions |
+| Persistence profile | The content window receiving recorded emissions, and the folder that its checkpoints are saved in |
 | Checkpoint ID | A particular checkpoint in ledger creation order |
 | Research set | An independent body of declared version history and residency |
 | Aetheric frame | A live runtime world |
@@ -74227,7 +74233,7 @@ END FILE: docs/expert/research.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/expert/restore.md
-CONTENT SHA256: 9e82e4853109ac82a2752692c08efb3252f45aea88af8333786fa97c020275fa
+CONTENT SHA256: 342ec3dfa7995e02e700d6f3fdf3b251bdedcd8db40c25c4d807ba14f70dc20e
 SOURCE ENCODING: utf-8
 ================================================================================
 # Restore and cold boot
@@ -74250,6 +74256,25 @@ of the record it hydrates. Those are different contracts.
 Preflight can refuse an incomplete chain before construction. Preserve the full
 required profile chain when preparing a cold start; reloading a single checkpoint
 does not imply every predecessor has been reloaded.
+
+## Start again after a restart
+
+`CrystallizerBootstrap` runs these steps in their order. It loads the newest checkpoint
+of a profile, from the disk or from your own store, and the program then records into
+that profile:
+
+```python
+report = md.CrystallizerBootstrap().with_profile("shop").bootstrap()
+```
+
+- Name a profile when other programs save on the same computer. Without a name it's
+  `default`, which all of them share. A start that meets the world of another program is
+  refused when that program's classes aren't there.
+- Each run saves a line of checkpoints of its own. A load follows the line of the
+  checkpoint that you ask for, and leaves out what other runs saved beside it.
+  `verify_checkpoint_chain` reports on the line of the newest checkpoint.
+- [Where Melder stores things](../reference/storage.md) names the folders, and how to
+  move them.
 
 ## Restore named lesser structure
 
@@ -75763,7 +75788,7 @@ END FILE: docs/maintaining.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/navigation.toml
-CONTENT SHA256: 0023e672162c7d558eee38de8581c01af3feeb0cbfd218e98e46a0936f037b07
+CONTENT SHA256: 234780eb0cfd68a31bd113487f54cc3b8ffa3e7cf869c682f2119cc03b99ed6c
 SOURCE ENCODING: utf-8
 ================================================================================
 schema_version = 1
@@ -75842,6 +75867,12 @@ parent = "index"
 id = "reference/troubleshooting"
 title = "Troubleshooting"
 source = "reference/troubleshooting.md"
+parent = "index"
+
+[[page]]
+id = "reference/storage"
+title = "Where Melder stores things"
+source = "reference/storage.md"
 parent = "index"
 
 [[page]]
@@ -76090,8 +76121,106 @@ an older spelling by guesswork.
 END FILE: docs/reference/releases.md
 ================================================================================
 ================================================================================
+BEGIN FILE: docs/reference/storage.md
+CONTENT SHA256: 011fef26cc41259eca2e5390aab884f52db7321717031f23e5cdc90094d2a19f
+SOURCE ENCODING: utf-8
+================================================================================
+# Where Melder stores things
+
+Melder writes nothing inside its installed package, so a read-only `site-packages`
+is enough. Everything lies in two folders of the user:
+
+| System | What Melder can make again | What you save |
+| --- | --- | --- |
+| Linux | `$XDG_CACHE_HOME/melder`, or `~/.cache/melder` | `$XDG_DATA_HOME/melder`, or `~/.local/share/melder` |
+| macOS | `~/Library/Caches/melder` | `~/Library/Application Support/melder` |
+| Windows | `%LOCALAPPDATA%\melder\Cache` | `%LOCALAPPDATA%\melder\Data` |
+
+The first folder holds the saved build plans, which let a program start faster. The
+second one holds your checkpoints and formations, with a folder for each profile.
+Your program can ask for both:
+
+```python
+import melder as md
+
+folders = md.Aether().storage_folders
+print(folders.cache_folder)  # you may delete it at any time
+print(folders.data_folder)   # your checkpoints and formations
+```
+
+## Move both folders
+
+Set the variable `MELDER_HOME` to an absolute path before the program starts. The
+caches then lie in `cache` under that path, and what you save lies in `data`. A
+container needs this when only a mounted folder can be written.
+
+A program can also name the path itself, before its first world:
+
+```python
+configuration = md.Aether().create_configuration().with_defaults()
+configuration.with_melder_home("/srv/shop/melder")
+md.Aether().activate(configuration.activate())
+```
+
+- The path in the program comes before the variable.
+- While a world exists, another path is refused, because its files would lie in two places.
+- What Melder writes while `melder` is imported follows `MELDER_HOME` only.
+- Moving the path moves no files.
+
+## Give each program a profile of its own
+
+All programs of a user share the data folder. What a program saves lies under its
+profile, and that is `default` when it names none. Two programs in one profile share
+its limit on checkpoints. And a start with `CrystallizerBootstrap` takes the newest
+checkpoint, whichever program saved it. When that is a world of another program,
+whose classes aren't there, the start is refused.
+
+So name a profile when your program isn't alone:
+
+```python
+report = md.CrystallizerBootstrap().with_profile("shop").bootstrap()
+```
+
+The start makes `shop` the active profile, so what the program saves later goes
+there, too. Each run saves a line of checkpoints of its own, and a load follows one
+line. So a load never mixes two worlds, also when programs share a profile.
+
+## What gets deleted, and when
+
+| What | When |
+| --- | --- |
+| Saved build plans | A folder keeps the newest 100. The one that was saved longest ago goes first |
+| The caches of an older Melder | When a newer version runs for the first time on this computer |
+| Checkpoints | Above `max_persistence_crystals` for each profile (100 by default), the oldest goes. Or with `delete_cached_checkpoint(...)` |
+| Formations | Only with `delete_formation(...)` |
+
+A new version of Melder never deletes or moves what you saved. Uninstalling Melder
+leaves both folders where they are.
+
+## When a folder can't be written
+
+Melder goes on without its caches. `flush_checkpoint` and `save_formation` raise an
+`OSError` that names the folder. An automatic checkpoint that can't be written fails
+nothing. It writes a warning to Melder's log, which you only see when
+[logging](../advanced/logging.md) is switched on.
+
+## Coming from Melder 0.2.8353 or older
+
+Older versions saved inside the installed package. Your checkpoints and formations
+are still there, in
+`<site-packages>/melder/__melder_cache__/__crystallizer_cache__/<profile>/`. Melder
+doesn't look there any more, and deletes nothing there. To go on using them, copy the
+folder of the profile into `data_folder`, before you delete that environment.
+
+If you had mounted a writable folder at `melder/__melder_cache__`, set `MELDER_HOME`
+to that folder instead. In it, move `__crystallizer_cache__/<profile>` to
+`data/<profile>`.
+================================================================================
+END FILE: docs/reference/storage.md
+================================================================================
+================================================================================
 BEGIN FILE: docs/reference/troubleshooting.md
-CONTENT SHA256: 57224d6373d3f355776a24688ac7503a586dc2c4cf883b8d22914a623c76996a
+CONTENT SHA256: 5f6acb805f0be006b59378074694505709febdc83d1a81edb8e123e116620e00
 SOURCE ENCODING: utf-8
 ================================================================================
 # Troubleshooting by symptom
@@ -76119,6 +76248,8 @@ surface, and denied operation can mean different things.
 | Research appears unavailable | Root activation, custody setup, and the selected record/set | [Research](../expert/research.md) |
 | A clean flush has no remote copy | Store wiring, failure counters, and remote delivery policy | [External storage](../expert/external-storage.md) |
 | Restore refuses before building | Complete chain, source drift, collisions, and the admission report | [Restore](../expert/restore.md) |
+| A checkpoint or a formation can't be saved | The folder that the error names, and whether `MELDER_HOME` leads to one that can be written | [Where Melder stores things](storage.md) |
+| A start is refused because a module isn't importable | Whether another program saves under the same profile | [Give each program a profile](storage.md) |
 | A research join refuses | Anchor, receiver tip, and whether a supersede is actually intended | [Governed change](../expert/governed-change.md) |
 
 The [public error reference](api/errors.md) describes catchable exception types.
@@ -85379,12 +85510,71 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 2ba26ad458ec0ffd59fd47a53142d672ef5e93ce4b94cda383c3c05a506f88f6
+CONTENT SHA256: aa02dcc46d1c54072b956eb80d245b6308356e1ced7f3db9d5af2d99278e2724
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8353
+# Melder 0.2.8354
 
 **Unreleased**
+
+## Melder stores in your own folders, and no longer inside the package
+
+**Breaking change:** checkpoints and formations that an older version has saved lie inside the installed package, in
+`<site-packages>/melder/__melder_cache__/__crystallizer_cache__/<profile>/`. They stay there, and Melder doesn't find
+them any more. To go on using them, copy the folder of the profile into the new data folder, before you delete that
+environment. A container that mounted a writable folder at `melder/__melder_cache__` sets `MELDER_HOME` instead.
+
+Until now, everything that Melder stores lay inside the installed package. A read-only `site-packages` refused every
+checkpoint, and a new environment lost them all (GitHub issue #488). Now there are two folders:
+
+| System | What Melder can make again | What you save |
+| --- | --- | --- |
+| Linux | `$XDG_CACHE_HOME/melder`, or `~/.cache/melder` | `$XDG_DATA_HOME/melder`, or `~/.local/share/melder` |
+| macOS | `~/Library/Caches/melder` | `~/Library/Application Support/melder` |
+| Windows | `%LOCALAPPDATA%\melder\Cache` | `%LOCALAPPDATA%\melder\Data` |
+
+- **To move both,** set the variable `MELDER_HOME` to an absolute path. Or name it in the program, before its first
+  world: `AetherConfiguration.with_melder_home(path)`. `Aether().storage_folders` shows where everything lies.
+- **The caches** are kept for each version of Melder and each environment. A new version deletes those of older ones
+  when it first runs. You may delete them yourself at any time.
+- **What you save** is found from every environment and by every version that reads its format. No new version deletes
+  it.
+- **All programs of a user share the profiles now,** `default` among them. A start with `CrystallizerBootstrap` takes
+  the newest checkpoint of its profile, whichever program saved it. When it can't build that world, it stops, and says
+  to name a profile (`with_profile("shop")`) or to set `MELDER_HOME`.
+- **A save that is refused** raises an `OSError` that names the folder. An automatic checkpoint that can't be written
+  no longer fails the change that set it off, such as a late bind. It's logged as a warning.
+- **`system_cache_root_path`** of a frame names a folder inside Melder's cache folder, and no longer one inside the
+  package.
+- **Removed:** `AethericFrameConfiguration.resolve_system_cache_root_path()` and `resolve_conjure_cache_root_path()`.
+  They worked out the old folder.
+
+## A program can restart as often as it likes
+
+- **A program that saved, restarted and saved again couldn't start a third time.** `CrystallizerBootstrap` said that
+  its checkpoints were broken, because it counted those of both runs as one chain. Each run now saves a line of
+  checkpoints of its own, and a load follows one line. So a load no longer mixes the worlds of two programs that save
+  under one profile, either (GitHub issue #510). `verify_checkpoint_chain` reports on the line of the newest
+  checkpoint, and names that checkpoint in `last_checkpoint_id`.
+- **A restart with a database could load an old world,** and said "complete". That happened when the database kept
+  more checkpoints than the local folder. It loads the newest one now (GitHub issue #511).
+- **A restart under a named profile failed** as soon as something was saved under it. Now `with_profile("shop")`
+  works, and what the program saves afterward goes into the same profile.
+
+The record format goes from 5.1.0 to 5.2.0, with one more key for a checkpoint, `line_id`. Older records of major 5
+load as before. A checkpoint's number now counts within its line, from 1.
+
+## The saved build plans have a limit
+
+Nothing ever deleted a saved build plan. A program that builds a world for each customer had a folder that grew for
+ever. Now a folder keeps 100 plans, and the one that was saved longest ago goes first (GitHub issue #509). The plans
+of all worlds lie in one folder, and a world can have any name: a character that a file name may not have no longer
+stops its plan from being saved.
+
+## `import melder` closes the files that it reads
+
+The import left the bundles of Melder's own built files open, and Python said so in a `ResourceWarning` (GitHub issue
+#506).
 
 ## A root's teardown waits for the melds inside it and releases its indexes' gates
 
@@ -85850,11 +86040,16 @@ are added to its session's claims - or refused at once, never waiting, when anot
 Aether's frame creation on a crystallizer load's thread nests under the load's session instead of skipping the plane
 (GitHub issue #382).
 
-The internal-bind guard manifest holds 646 entries (639 at 0.2.8330): the new value records `ChangeRecord`
-and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
-`NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts` and the frame's `RunningChecks` joined it.
+The documentation has a new page, "Where Melder stores things": the folders for each system, how to move them, what is
+deleted and when, and why a program names a profile of its own. The README and the guides on checkpoints, restore and
+external storage point to it, and the troubleshooting page has two more rows (GitHub issue #488).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8353.
+The internal-bind guard manifest holds 648 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
+`NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
+`StorageFolders` and its error `StorageFolderError` joined it.
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8354.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

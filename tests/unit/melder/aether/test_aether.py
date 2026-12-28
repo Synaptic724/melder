@@ -1872,7 +1872,8 @@ def test_aetheric_frame_configuration_defaults_disable_system_caching() -> None:
     Contract:
         - Fresh AethericFrameConfiguration instances expose
           system_caching_enabled=True.
-        - The stored cache-root fragment is package-relative `__melder_cache__`.
+        - The folder for its build plans is `__melder_cache__`, inside Melder's
+          cache folder.
     """
     from pathlib import Path
 
@@ -1906,15 +1907,13 @@ def test_aetheric_frame_configuration_mutator_can_disable_system_caching() -> No
     assert configuration.system_caching_enabled is False
 
 
-def test_aetheric_frame_configuration_resolves_cache_root_under_package_root() -> None:
+def test_an_absolute_cache_folder_is_refused_and_the_error_says_what_moves_it() -> None:
     """
-    Verify the frame cache-root fragment resolves under the installed package root.
+    A frame names a folder inside Melder's cache folder, so it can't leave it (0.2.8354, GitHub #488).
 
     Contract:
-    - The stored config value remains relative.
-    - The resolver materializes the absolute package-local cache path.
+    - The error names the two ways that move everything that Melder stores.
     """
-    import inspect
     from pathlib import Path
 
     configuration = AethericFrameConfiguration(
@@ -1923,12 +1922,10 @@ def test_aetheric_frame_configuration_resolves_cache_root_under_package_root() -
         ai_native_enabled=False,
         rift_enabled=False,
     )
-    expected_root = (
-        Path(inspect.getfile(AethericFrameConfiguration)).resolve().parent.parent.parent
-        / "__melder_cache__"
-    )
 
-    assert configuration.resolve_system_cache_root_path() == expected_root
+    with pytest.raises(ValueError, match="with_melder_home.*MELDER_HOME"):
+        configuration.with_system_cache_root_path(Path.cwd())
+
 
 def test_cleanup_failure_logging(mock_frame_cls):
     """If a frame fails to clean, error is logged."""

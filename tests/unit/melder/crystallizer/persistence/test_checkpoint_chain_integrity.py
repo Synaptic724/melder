@@ -88,8 +88,8 @@ def test_empty_seal_windows_list_without_breaking_the_verdict():
 def test_retention_dropout_reports_truncated_prefix_and_mints_no_duplicates():
     """
     Contract: FIFO dropout truncates the head - the verdict says so - and
-    the max-based mint keeps numbering monotonic (the count-based mint
-    duplicated numbers exactly here).
+    the numbering goes on. The profile counts what it has sealed (counting
+    what was still retained duplicated numbers exactly here).
     """
     system, emit = _system_with_journal_driver()
     system.set_checkpoint_retention(2)
@@ -114,11 +114,11 @@ def test_retention_dropout_reports_truncated_prefix_and_mints_no_duplicates():
     system.cleanup()
 
 
-def test_full_dropout_restart_is_detected_by_the_first_window():
+def test_full_dropout_shows_in_the_number_and_in_the_first_window():
     """
-    Contract: when every crystal of a profile is gone, fresh numbering
-    restarts at 1 - but the first retained window starting past sequence 1
-    still betrays the lost prefix ("truncated_prefix", never "intact").
+    Contract: when every crystal of a profile is gone, the next one still
+    says how many came before it ("truncated_prefix", never "intact"). Until
+    0.2.8353 its number began at 1 again, and only its window told.
     """
     system, emit = _system_with_journal_driver()
     emit()
@@ -129,8 +129,8 @@ def test_full_dropout_restart_is_detected_by_the_first_window():
     emit()
     system.create_checkpoint()
     report = system.verify_checkpoint_chain()
-    assert report["first_checkpoint_number"] == 1
-    assert report["dropped_prefix_count"] == 0
+    assert report["first_checkpoint_number"] == 2
+    assert report["dropped_prefix_count"] == 1
     assert report["verdict"] == "truncated_prefix"
     assert report["restorable"] is False
     system.cleanup()
@@ -157,12 +157,13 @@ def test_missing_middle_crystal_reports_broken_with_evidence():
 
 def test_duplicate_checkpoint_number_reports_broken():
     """
-    Contract: two retained crystals sharing one checkpoint number report a
-    duplicate_checkpoint_number break.
+    Contract: two retained crystals of one line sharing one checkpoint
+    number report a duplicate_checkpoint_number break. Two lines both begin
+    with 1, and that is none.
     """
     system, emit = _system_with_journal_driver()
     emit()
-    system.create_checkpoint()
+    line_id = system.describe_checkpoint(system.create_checkpoint())["line_id"]
     forged = PersistenceCrystal(
         checkpoint_id="01FORGEDDUPLICATE0000000000",
         profile_name="default",
@@ -171,6 +172,7 @@ def test_duplicate_checkpoint_number_reports_broken():
         journal_segment=[],
         captured_payloads={},
         sequence_range=(2, 1),
+        line_id=line_id,
     )
     system._checkpoint_crystals_by_id[forged.id] = forged
     report = system.verify_checkpoint_chain()

@@ -11,23 +11,23 @@ CLASS_BASES is DIAGNOSTIC ONLY; inheritance resolves through
 inspect.getmro at runtime because direct bases drop grandparents.
 
 Consumed by `_build_assets/_agent_documentation/agent_documentation.py`,
-which hydrates these into real containers and caches them under
-__melder_cache__/__agent_documentation__/.
+which hydrates these into real containers and caches them in Melder's
+cache folder, outside the package.
 
 Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8353"
-SOURCE_SHA256 = "7e3ece6bd143ee583b435e837999f1b4b8624692f1e4e51f0eedf74f2ef696b1"
-MARKED_COUNT = 485
+BUILT_FOR_VERSION = "0.2.8354"
+SOURCE_SHA256 = "24600bc5432f737b5b4a279d7bc8708122f8b4ca72e6e6a76375037a25517aab"
+MARKED_COUNT = 487
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
 
 AGENT_METADATA = {
     ('melder.aether.aether', 'Aether'): ('public', 'access: public. The global singleton root. `Aether()` returns the process-wide instance and boots the hidden substrate (utility system, Crystallizer, Nexus, LoadGate). Creates ZERO frames - the first Spellbook births the frame it names. Use create_configuration()/configure()/activate() for root logger policy, attach_logger(...) to install one directly.'),
-    ('melder.aether.aether_configuration', 'AetherConfiguration'): ('public', 'access: public. Root logger-activation policy for AetherUtilitySystem. Mutable until frozen; activation implies validation. Automatic channel logging is OFF by default. Obtain via Aether.create_configuration().'),
+    ('melder.aether.aether_configuration', 'AetherConfiguration'): ('public', 'access: public. Root logger-activation policy for AetherUtilitySystem, and with_melder_home(path), where Melder stores everything. Mutable until frozen; activation implies validation. Automatic channel logging is OFF by default. Obtain via Aether.create_configuration().'),
     ('melder.aether.aether_configuration_builder', 'AetherConfigurationBuilder'): ('public', 'access: public. Fluent one-shot builder for AetherConfiguration. Assemble, then build()/finalize()/activate() - ownership transfers on that call and the builder is spent. Obtain via Aether.create_configuration_builder().'),
     ('melder.aether.aether_utility_system', 'AetherUtilitySystem'): ('internal', 'access: internal. Process-wide utility host for Aether-owned helper systems. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.aetheric_frame', 'AethericFrame'): ('internal', 'access: internal. Manage one isolated runtime frame within `Aether`. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
@@ -468,7 +468,7 @@ AGENT_METADATA = {
     ('melder.utilities.ai_native_support_tools.system_document_view', 'Section'): ('public', "access: public. One addressable span of a system document, as `index()` returns it. Read `line_count` to budget a read BEFORE making it, then pass `key` to `get()`, `reader()` or `stream()`. `start_line`/`end_line` are 1-based inclusive, matching the source index and the repo's `path:start-end` citation convention."),
     ('melder.utilities.ai_native_support_tools.system_document_view', 'SystemDocumentView'): ('public', 'access: public. What `melder.__architecture__` and `__components__` return. Ask `index()` or `groups()` what is here and what each piece costs, `search(needle)` which sections discuss a term, then `get(key)` for one slice or `reader()`/`stream()` when a section is itself too large. `cite(key)` gives a ready-to-use `document:start-end`. `verify()` re-checks the shipped bytes. Slicing a document that failed its build-time proof RAISES rather than returning empty.'),
     ('melder.utilities.ai_native_support_tools.system_document_view', 'SystemGraphView'): ('public', 'access: public. What `melder.__graph_network__` and `__graph_details__` return - everything `SystemDocumentView` does, plus traversal. `edges_from`/`edges_to`/`neighbors`/`walk` move through adjacency resolved at build time, so reverse lookup costs the same as forward. `impact(node)` turns a change into the files it would touch. `describe(node)` reads the prose for any node a walk reached. Extractor guesses are absent by construction.'),
-    ('melder.utilities.caching_system.caching_system', 'CachingSystem'): ('internal', "access: internal. Per-conduit on-disk payload cache (one .meldercache marshal bundle per frame_name/conduit_name); upsert/get/remove_spell_payload plus emit() to write. Melder-owned and guarded - the owning conduit gives you this behaviour, you do not construct or bind it. Distinct from the crystallizer's restore record."),
+    ('melder.utilities.caching_system.caching_system', 'CachingSystem'): ('internal', "access: internal. Per-conduit on-disk payload cache (one .meldercache marshal bundle per frame_name/conduit_name, at most 100 in a folder); upsert/get/remove_spell_payload plus emit() to write. Melder-owned and guarded - the owning conduit gives you this behaviour, you do not construct or bind it. Distinct from the crystallizer's restore record."),
     ('melder.utilities.custom_exceptions.dead_reference_error', 'DeadReferenceError'): ('public', 'access: public. Raised when a weak-reference target is requested after collection; catch it (it subclasses ReferenceError) or hold a strong reference. It means you outlived the referent.'),
     ('melder.utilities.custom_exceptions.empty_error', 'Empty'): ('public', 'access: public. The contextless empty-container signal; catch it when an operation required at least one item. Not queue.Empty - import this one explicitly.'),
     ('melder.utilities.custom_exceptions.hook_execution_error', 'HookExecutionError'): ('public', 'access: public. Raised when a user lifecycle hook raises during bind or meld; read original_exception, phase, hook_name. It means YOUR callback failed, not Melder.'),
@@ -482,6 +482,7 @@ AGENT_METADATA = {
     ('melder.utilities.custom_exceptions.spell_id_collision_error', 'SpellIdCollisionError'): ('public', 'access: public. Raised by bind/bind_inactive when the object is already registered (its spell_id is taken); error.spell_id names it. Use the registered spell, or cleanup_spell it and bind again; ask first with Spellbook.registered_spell_id(obj).'),
     ('melder.utilities.custom_exceptions.spell_space_scope_error', 'SpellSpaceScopeError'): ('public', 'access: public. Raised when a unique_per_spell_space spell is resolved with no active SpellSpace, or a SpellSpace is used cross-conduit or after close; enter conduit.enter_spellspace() first.'),
     ('melder.utilities.custom_exceptions.spellbook_validation_error', 'SpellbookValidationError'): ('public', "access: public. The build-time 'your graph is broken' error from conjure/meld; the message lists each broken spell's errors by name with a fix, plus whole-graph errors. Fix the binding, not the validator."),
+    ('melder.utilities.custom_exceptions.storage_folder_error', 'StorageFolderError'): ('public', "access: public. Raised when a checkpoint or formation can't be written to Melder's data folder (an OSError). Make the named folder writable, or set MELDER_HOME / AetherConfiguration.with_melder_home(path); then flush again."),
     ('melder.utilities.custom_exceptions.unresolved_input_error', 'UnresolvedInputError'): ('public', "access: public. Raised at meld when an object whose typed parameter has no registered provider, or whose SpellMap default's address has nothing bound, is built without that value; supply it by override (root key, `>param` path key or `**param`), or bind a provider for expected_type (for a SpellMap, a spell at its address)."),
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict', 'WeakConcurrentDict'): ('public', 'access: public. Dict with STRONG keys and WEAK values - putting an object in never keeps it alive, so use it as a cache, not a store. An entry can die between two statements, so `k in d` then `d[k]` may raise DeadReferenceError. Dead entries stay visible until pruned; freeze() speeds reads but does not stop collection.'),
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_list', 'WeakConcurrentList'): ('public', 'access: public. Ordered container holding elements WEAKLY - it never keeps its contents alive. Indices are NOT stable: entries vanish on collection, so iterate directly rather than by index, and expect DeadReferenceError from a stale one.'),
@@ -497,6 +498,7 @@ AGENT_METADATA = {
     ('melder.utilities.helpers.init_helpers', 'InitHelpers'): ('public', 'access: public. Static seam every runtime constructor uses to obtain a logger. resolve_channel_logger(...) asks the hosted provider (returns a null SafeLogger when channel logging is off - the default, so Melder is silent until policy is installed); resolve_safe_logger(...) wraps a logger you already have.'),
     ('melder.utilities.helpers.ulid_factory', 'ULID_Factory'): ('public', 'access: public. Static namespace for ULID values. new_ulid() mints; timestamp_ms()/timestamp()/datetime() read the creation time back out; randomness() breaks same-millisecond ties; is_ulid() validates. Stateless - call the methods directly, never instantiate.'),
     ('melder.utilities.logger.safe_logger', 'SafeLogger'): ('public', "access: public. One logging surface over channel loggers, stdlib loggers, or nothing at all. Wrapping None is legal and silent, which is why every runtime object can take a logger during boot without checking whether logging is configured. Cleaned LAST in an owner's teardown so children can still log while being torn down."),
+    ('melder.utilities.storage.storage_folders', 'StorageFolders'): ('public', 'access: public. Where Melder stores things. Read Aether().storage_folders.data_folder (checkpoints and formations, by profile) and .cache_folder (safe to delete at any time). MELDER_HOME or AetherConfiguration.with_melder_home(path) moves both.'),
     ('melder.utilities.synchronization.cancellation_event_signal', 'CancellationEvent'): ('internal', 'access: internal. Read-only view of a shared cancellation flag. Poll is_set (lock-free) or call throw_if_set() to abort cooperatively. You cannot cancel through this type - only the owning CancellationEventSignal can. Borrowed: never clean up a view you were handed, it is shared by every observer.'),
     ('melder.utilities.synchronization.cancellation_event_signal', 'CancellationEventSignal'): ('internal', 'access: internal. Coordinator side of cooperative cancellation. Call cancel() to stop every observer; hand workers the .event view so they can poll without contending. WARNING: cleanup() cancels as part of teardown - it is an abort, not a release.'),
     ('melder.utilities.synchronization.counter_switch', 'CounterSwitch'): ('public', 'access: public. Three-state coordination latch: 0=idle, 1=pending (a leader claimed it), >=2=open. Call selector() to either pass through, become the leader, or park until the leader finishes. Read fast_state for a lock-free hot-path view. Cleanup is terminal - clean up only once your threads are done, never underneath live selectors.'),
@@ -1184,6 +1186,7 @@ CLASS_BASES = {
     ('melder.utilities.custom_exceptions.spell_id_collision_error', 'SpellIdCollisionError'): ('RuntimeError',),
     ('melder.utilities.custom_exceptions.spell_space_scope_error', 'SpellSpaceScopeError'): ('RuntimeError',),
     ('melder.utilities.custom_exceptions.spellbook_validation_error', 'SpellbookValidationError'): ('RuntimeError',),
+    ('melder.utilities.custom_exceptions.storage_folder_error', 'StorageFolderError'): ('OSError',),
     ('melder.utilities.custom_exceptions.unresolved_input_error', 'UnresolvedInputError'): ('MeldExecutionError',),
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict', 'WeakConcurrentDict'): ('Cleanable',),
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_list', 'WeakConcurrentList'): ('Cleanable',),

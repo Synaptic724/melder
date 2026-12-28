@@ -978,6 +978,8 @@ class PersistenceSystem(Cleanable):
         Contract:
             - Incremental: the first checkpoint of a profile captures its
               whole record; each later one captures the delta window.
+            - Carries the profile's `line_id`, and its number in that line from 1
+              (0.2.8354, GitHub #510). A load takes only checkpoints of one line.
             - An empty window still seals (a marker checkpoint recording
               that nothing changed); the window bounds say so honestly.
 
@@ -1012,11 +1014,12 @@ class PersistenceSystem(Cleanable):
             crystal = PersistenceCrystal(
                 checkpoint_id=IDBuilder.create_id(),
                 profile_name=resolved_name,
-                checkpoint_number=self._next_checkpoint_number(resolved_name),
+                checkpoint_number=profile.checkpoint_count + 1,
                 description=description,
                 journal_segment=entries,
                 captured_payloads=payloads,
                 sequence_range=sequence_range,
+                line_id=profile.line_id,
             )
             self._checkpoint_crystals_by_id[crystal.id] = crystal
             profile.mark_checkpoint(sequence_range[1])
@@ -1141,11 +1144,19 @@ class PersistenceSystem(Cleanable):
         Assemble one checkpoint's detached profile chain (loader feedstock).
 
         Purpose:
-            Resolve the target's profile chain - every ledger crystal
-            sealed from the same profile up to and including the target,
+            Resolve the target's chain - every ledger crystal of the same
+            profile and the same line of saves up to and including the target,
             in creation order - fully DETACHED under the subsystem lock so
             the loader's engine can run OUTSIDE it (replay re-enters the
             emit path, which must be free to record the rebuilt world).
+
+        Contract:
+            - What another run or another program saved under the same profile
+              stays out (0.2.8354, GitHub #510). Until 0.2.8353, only the
+              numbers counted, which every run begins at 1, so a load mixed
+              several worlds.
+            - Checkpoints of Melder 0.2.8353 and older carry no line. Those of a
+              profile count as one, as they did then.
 
         Args:
             checkpoint_id:
@@ -1172,6 +1183,7 @@ class PersistenceSystem(Cleanable):
                 if (
                     not crystal.cleaned
                     and crystal.profile_name == profile_name
+                    and crystal.line_id == target.line_id
                     and crystal.checkpoint_number <= target.checkpoint_number
                 )
             ]
@@ -1191,7 +1203,7 @@ class PersistenceSystem(Cleanable):
             profile_name: Optional[str] = None,
     ) -> Dict[str, object]:
         """
-        Report one profile's checkpoint-chain fold-safety (read-only).
+        Report the fold-safety of the profile's newest line of saves (read-only).
 
         Purpose:
             The chain-integrity verb: before anyone folds a chain (the
@@ -1202,6 +1214,10 @@ class PersistenceSystem(Cleanable):
 
         Contract:
             - Read-only: never mutates the ledger or any profile.
+            - Looks at the line that the profile's newest checkpoint belongs to,
+              and names that checkpoint in `last_checkpoint_id`. What other runs
+              have saved under the same profile neither helps nor breaks it
+              (0.2.8354, GitHub #510).
             - Verdicts: "intact" (contiguous from checkpoint 1 with the
               baseline retained), "truncated_prefix" (contiguous run whose
               head was dropped by retention), "broken" (number gap, duplicate
@@ -1225,9 +1241,10 @@ class PersistenceSystem(Cleanable):
         Returns:
             Dict[str, object]:
                 {"profile_name", "ledger_count", "first_checkpoint_number",
-                 "last_checkpoint_number", "dropped_prefix_count",
-                 "breaks": [evidence rows], "empty_windows": [ids],
-                 "restorable": bool, "verdict"} - fully detached.
+                 "last_checkpoint_number", "last_checkpoint_id",
+                 "dropped_prefix_count", "breaks": [evidence rows],
+                 "empty_windows": [ids], "restorable": bool, "verdict"} -
+                fully detached. The counts and numbers are those of the line.
 
         Raises:
             RuntimeError:
@@ -1243,15 +1260,7 @@ class PersistenceSystem(Cleanable):
                 else self._active_profile_name
             )
             self._require_profile(resolved_name)
-            run = [
-                crystal
-                for crystal in self._checkpoint_crystals_by_id.values()
-                if (
-                    not crystal.cleaned
-                    and crystal.profile_name == resolved_name
-                )
-            ]
-            run.sort(key=lambda crystal: crystal.checkpoint_number)
+            run = self._newest_line(resolved_name)
             breaks: List[Dict[str, object]] = []
             empty_windows: List[str] = []
             if not run:
@@ -1260,6 +1269,7 @@ class PersistenceSystem(Cleanable):
                     "ledger_count": 0,
                     "first_checkpoint_number": None,
                     "last_checkpoint_number": None,
+                    "last_checkpoint_id": None,
                     "dropped_prefix_count": 0,
                     "breaks": [],
                     "empty_windows": [],
@@ -1312,10 +1322,10 @@ class PersistenceSystem(Cleanable):
                         })
                 previous = crystal
             dropped_prefix = run[0].checkpoint_number - 1
-            # A fully dropped-out profile restarts numbering at 1 while the
-            # journal sequence keeps climbing: the first retained window's
-            # start position betrays the lost prefix even when the numbers
-            # look pristine.
+            # Until 0.2.8353, a fully dropped-out profile restarted numbering at
+            # 1 while the journal sequence kept climbing: in such a record, the
+            # first retained window's start position betrays the lost prefix
+            # even when the numbers look pristine.
             prefix_history_lost = (
                 dropped_prefix > 0 or run[0].sequence_range[0] > 1
             )
@@ -1339,6 +1349,7 @@ class PersistenceSystem(Cleanable):
                 "ledger_count": len(run),
                 "first_checkpoint_number": run[0].checkpoint_number,
                 "last_checkpoint_number": run[-1].checkpoint_number,
+                "last_checkpoint_id": run[-1].id,
                 "dropped_prefix_count": dropped_prefix,
                 "breaks": breaks,
                 "empty_windows": empty_windows,
@@ -1346,37 +1357,37 @@ class PersistenceSystem(Cleanable):
                 "verdict": verdict,
             }
 
-    def _next_checkpoint_number(self, profile_name: str) -> int:
+    def _newest_line(self, profile_name: str) -> List[PersistenceCrystal]:
         """
-        Return the next 1-based checkpoint number for one profile.
+        Return the retained checkpoints of the line that the profile's newest checkpoint belongs to.
 
         Contract:
             - Caller holds `self._lock`.
+            - The newest is the one that was made last, by the time that it
+              carries, and then by its number. The order in which checkpoints came
+              into memory says nothing: a restart reads older ones from a database
+              after the newer ones from the folder (GitHub #511).
 
         Args:
             profile_name:
-                Profile whose chain position is being computed.
+                Profile whose newest line is wanted.
 
         Returns:
-            int:
-                1 + the HIGHEST retained checkpoint number for that profile
-                (count-based minting duplicated numbers once retention
-                dropout engaged: dropping the head shrank the count while
-                the tail kept the dropped numbers; found by the
-                chain-integrity verb's duplicate check, 2026-07-07).
+            List[PersistenceCrystal]:
+                The line in the order of its numbers, so the newest checkpoint is
+                the last one. Empty when the profile has none.
         """
-        highest = max(
-            (
-                crystal.checkpoint_number
-                for crystal in self._checkpoint_crystals_by_id.values()
-                if (
-                    not crystal.cleaned
-                    and crystal.profile_name == profile_name
-                )
-            ),
-            default=0,
-        )
-        return highest + 1
+        retained = [
+            crystal
+            for crystal in self._checkpoint_crystals_by_id.values()
+            if not crystal.cleaned and crystal.profile_name == profile_name
+        ]
+        if not retained:
+            return []
+        newest = max(retained, key=lambda crystal: (crystal.created_at, crystal.checkpoint_number))
+        line = [crystal for crystal in retained if crystal.line_id == newest.line_id]
+        line.sort(key=lambda crystal: crystal.checkpoint_number)
+        return line
 
     def _require_profile(self, profile_name: str) -> PersistenceProfile:
         """

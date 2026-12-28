@@ -1,6 +1,65 @@
-# Melder 0.2.8353
+# Melder 0.2.8354
 
 **Unreleased**
+
+## Melder stores in your own folders, and no longer inside the package
+
+**Breaking change:** checkpoints and formations that an older version has saved lie inside the installed package, in
+`<site-packages>/melder/__melder_cache__/__crystallizer_cache__/<profile>/`. They stay there, and Melder doesn't find
+them any more. To go on using them, copy the folder of the profile into the new data folder, before you delete that
+environment. A container that mounted a writable folder at `melder/__melder_cache__` sets `MELDER_HOME` instead.
+
+Until now, everything that Melder stores lay inside the installed package. A read-only `site-packages` refused every
+checkpoint, and a new environment lost them all (GitHub issue #488). Now there are two folders:
+
+| System | What Melder can make again | What you save |
+| --- | --- | --- |
+| Linux | `$XDG_CACHE_HOME/melder`, or `~/.cache/melder` | `$XDG_DATA_HOME/melder`, or `~/.local/share/melder` |
+| macOS | `~/Library/Caches/melder` | `~/Library/Application Support/melder` |
+| Windows | `%LOCALAPPDATA%\melder\Cache` | `%LOCALAPPDATA%\melder\Data` |
+
+- **To move both,** set the variable `MELDER_HOME` to an absolute path. Or name it in the program, before its first
+  world: `AetherConfiguration.with_melder_home(path)`. `Aether().storage_folders` shows where everything lies.
+- **The caches** are kept for each version of Melder and each environment. A new version deletes those of older ones
+  when it first runs. You may delete them yourself at any time.
+- **What you save** is found from every environment and by every version that reads its format. No new version deletes
+  it.
+- **All programs of a user share the profiles now,** `default` among them. A start with `CrystallizerBootstrap` takes
+  the newest checkpoint of its profile, whichever program saved it. When it can't build that world, it stops, and says
+  to name a profile (`with_profile("shop")`) or to set `MELDER_HOME`.
+- **A save that is refused** raises an `OSError` that names the folder. An automatic checkpoint that can't be written
+  no longer fails the change that set it off, such as a late bind. It's logged as a warning.
+- **`system_cache_root_path`** of a frame names a folder inside Melder's cache folder, and no longer one inside the
+  package.
+- **Removed:** `AethericFrameConfiguration.resolve_system_cache_root_path()` and `resolve_conjure_cache_root_path()`.
+  They worked out the old folder.
+
+## A program can restart as often as it likes
+
+- **A program that saved, restarted and saved again couldn't start a third time.** `CrystallizerBootstrap` said that
+  its checkpoints were broken, because it counted those of both runs as one chain. Each run now saves a line of
+  checkpoints of its own, and a load follows one line. So a load no longer mixes the worlds of two programs that save
+  under one profile, either (GitHub issue #510). `verify_checkpoint_chain` reports on the line of the newest
+  checkpoint, and names that checkpoint in `last_checkpoint_id`.
+- **A restart with a database could load an old world,** and said "complete". That happened when the database kept
+  more checkpoints than the local folder. It loads the newest one now (GitHub issue #511).
+- **A restart under a named profile failed** as soon as something was saved under it. Now `with_profile("shop")`
+  works, and what the program saves afterward goes into the same profile.
+
+The record format goes from 5.1.0 to 5.2.0, with one more key for a checkpoint, `line_id`. Older records of major 5
+load as before. A checkpoint's number now counts within its line, from 1.
+
+## The saved build plans have a limit
+
+Nothing ever deleted a saved build plan. A program that builds a world for each customer had a folder that grew for
+ever. Now a folder keeps 100 plans, and the one that was saved longest ago goes first (GitHub issue #509). The plans
+of all worlds lie in one folder, and a world can have any name: a character that a file name may not have no longer
+stops its plan from being saved.
+
+## `import melder` closes the files that it reads
+
+The import left the bundles of Melder's own built files open, and Python said so in a `ResourceWarning` (GitHub issue
+#506).
 
 ## A root's teardown waits for the melds inside it and releases its indexes' gates
 
@@ -466,8 +525,13 @@ are added to its session's claims - or refused at once, never waiting, when anot
 Aether's frame creation on a crystallizer load's thread nests under the load's session instead of skipping the plane
 (GitHub issue #382).
 
-The internal-bind guard manifest holds 646 entries (639 at 0.2.8330): the new value records `ChangeRecord`
-and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
-`NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts` and the frame's `RunningChecks` joined it.
+The documentation has a new page, "Where Melder stores things": the folders for each system, how to move them, what is
+deleted and when, and why a program names a profile of its own. The README and the guides on checkpoints, restore and
+external storage point to it, and the troubleshooting page has two more rows (GitHub issue #488).
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8353.
+The internal-bind guard manifest holds 648 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
+`NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
+`StorageFolders` and its error `StorageFolderError` joined it.
+
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8354.

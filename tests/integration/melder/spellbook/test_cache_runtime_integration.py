@@ -1,4 +1,3 @@
-import inspect
 from importlib import import_module
 import marshal
 import shutil
@@ -8,9 +7,6 @@ from typing import Dict, Optional
 import pytest
 
 from melder.aether.aether import Aether
-from melder.aether.aetheric_frame.aetheric_frame_configuration import (
-    AethericFrameConfiguration,
-)
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spellbook import Spellbook
@@ -36,28 +32,22 @@ def reset_runtime_for_cache_integration() -> None:
     _reset_runtime_singletons()
 
 
-def _package_root() -> Path:
+def _cache_folder() -> Path:
     """
-    Return the installed melder package root for relative cache fragments.
+    Return Melder's cache folder, which a frame's own folder for build plans is relative to.
 
     Contract:
-        Must resolve to the SAME root the runtime anchors relative cache
-        fragments against (`src/melder`). `AethericFrameConfiguration` lives at
-        `src/melder/aether/aetheric_frame/aetheric_frame_configuration.py`, so
-        the package root is three parents up. The old two-parent version
-        resolved to `src/melder/aether`, which made `_prepare_case_cache_root`
-        clean empty decoy directories while the runtime's real cache
-        directories accumulated stale bundles across pytest sessions and
-        poisoned every namespace-sensitive cache assertion in this module.
+        Must be the SAME folder that the runtime uses, or `_prepare_case_cache_root`
+        empties a decoy while old bundles pile up in the real one, and poison
+        every namespace-sensitive cache assertion in this module. It lies under
+        the home of this test run (0.2.8354, GitHub #488).
     """
-    return Path(
-        inspect.getfile(AethericFrameConfiguration)
-    ).resolve().parents[2]
+    return Aether().storage_folders.cache_folder
 
 
 def _prepare_case_cache_root(label: str) -> Path:
-    """Reset one package-root-local cache folder for a test case."""
-    path = _package_root() / "tests/integration/melder/spellbook" / label
+    """Empty one folder inside Melder's cache folder for a test case."""
+    path = _cache_folder() / label
     if path.exists():
         shutil.rmtree(path)
     path.mkdir(parents=True, exist_ok=True)
@@ -65,8 +55,8 @@ def _prepare_case_cache_root(label: str) -> Path:
 
 
 def _build_cache_root_fragment(cache_root_path: Path) -> Path:
-    """Convert an absolute cache root into a package-relative fragment."""
-    return Path(cache_root_path.relative_to(_package_root()))
+    """Convert an absolute folder into a path relative to Melder's cache folder."""
+    return Path(cache_root_path.relative_to(_cache_folder()))
 
 
 def _make_spellbook(

@@ -1,5 +1,5 @@
 
-from typing import ClassVar, Dict, List, Optional
+from typing import Dict, Optional
 
 from melder.crystallizer.configuration.crystallizer_configuration import (
     CrystallizerConfiguration,
@@ -17,10 +17,10 @@ class CrystallizerBootstrap(Cleanable):
 
     Purpose:
         Compose the restart sequence for a fresh process: activate the
-        crystallizer, attach optional external assets, recover local and remote
-        history, verify the selected profile's chain, and load its newest
-        checkpoint. A process with no history is valid and starts an empty
-        recording world.
+        crystallizer under the selected profile, attach optional external assets,
+        recover local and remote history, verify the line of saves that the
+        profile's newest checkpoint belongs to, and load that checkpoint. A
+        process with no history is valid and starts an empty recording world.
 
     Usage:
         Choose this object for process/pod restart orchestration. Use direct
@@ -39,6 +39,13 @@ class CrystallizerBootstrap(Cleanable):
         - Single-use: bootstrap() consumes the builder.
         - A fresh-ever pod is LEGAL: no history anywhere boots an empty
           recording world (restored_checkpoint_id None, no error).
+        - The newest checkpoint is the one that was made last, whichever program
+          made it. All programs of a user share the profile `default`, so a
+          program that isn't alone names a profile of its own (`with_profile`),
+          and one that can't build another program's world is refused
+          (0.2.8354, GitHub #488).
+        - What the process records from then on goes into the same profile, in a
+          line of saves of its own.
         - Remote-pulled checkpoints re-flush through the facade so the
           local cache holds them; remote write handlers may therefore receive
           the same checkpoint id again and must be upsert-safe.
@@ -357,7 +364,9 @@ class CrystallizerBootstrap(Cleanable):
 
         Contract (the ORDER is the product):
             1. Activate the crystallizer (supplied or defaults-lane
-               configuration; the persistence system comes up with it).
+               configuration; the persistence system comes up with it), and
+               make the selected profile the active one. A profile that this
+               process doesn't know yet is created.
             2. Attach the external manager when configured.
             3. Reload the profile's LOCAL cache (empty tolerated).
             4. Pull the profile's REMOTE history when enabled and a
@@ -368,10 +377,12 @@ class CrystallizerBootstrap(Cleanable):
                fetch+list lanes - legacy-only managers skip silently;
                with_formation_reload(False) also skips) so slice
                restores work on the rebuilt pod.
-            6. Verify the chain: "broken" REFUSES loudly; anything else
-               rides the report.
-            7. Load the profile's most recent checkpoint by exact ledger
-               insertion order; a history-less process boots an empty world
+            6. Verify the line of saves that the profile's newest checkpoint
+               belongs to: "broken" REFUSES loudly; anything else rides the
+               report.
+            7. Load the checkpoint that this report names, the one that was made
+               last, and not the one that was read last (GitHub #511); a
+               history-less process boots an empty world
                (`restored_checkpoint_id` is None).
 
         Returns:
@@ -402,6 +413,12 @@ class CrystallizerBootstrap(Cleanable):
         configuration.activate()
         crystallizer = Crystallizer()
         crystallizer.activate(configuration)
+        # A new process knows only `default`. Without this, a restart under any
+        # other profile failed as soon as something was saved under it.
+        if self._profile_name in crystallizer.list_profile_names():
+            crystallizer.set_active_profile(self._profile_name)
+        else:
+            crystallizer.create_profile(self._profile_name, activate=True)
         if self._manager_configuration is not None:
             crystallizer.configure_external_persistence_manager(
                 self._manager_configuration
@@ -446,11 +463,10 @@ class CrystallizerBootstrap(Cleanable):
         chain_report: Optional[Dict[str, object]] = None
         restored_checkpoint_id: Optional[str] = None
         restore_report: Optional[Dict[str, object]] = None
-        newest = self._newest_profile_checkpoint(crystallizer)
-        if newest is not None:
-            chain_report = crystallizer.verify_checkpoint_chain(
-                self._profile_name
-            )
+        newest_line = crystallizer.verify_checkpoint_chain(self._profile_name)
+        if newest_line["last_checkpoint_id"] is not None:
+            chain_report = newest_line
+            newest = str(chain_report["last_checkpoint_id"])
             if str(chain_report["verdict"]) == "broken":
                 raise RuntimeError(
                     "Bootstrap refused: profile {0!r} has a BROKEN "
@@ -478,34 +494,6 @@ class CrystallizerBootstrap(Cleanable):
             "restored_checkpoint_id": restored_checkpoint_id,
             "restore_report": restore_report,
         }
-
-    def _newest_profile_checkpoint(
-            self,
-            crystallizer: Crystallizer,
-    ) -> Optional[str]:
-        """
-        Return the profile's most recent ledger checkpoint id.
-
-        Contract:
-            - `list_checkpoint_ids()` returns exact ledger insertion order,
-              including checkpoints minted in the same millisecond. The newest
-              matching profile id is therefore the last one encountered.
-
-        Args:
-            crystallizer:
-                The activated crystallizer (facade reads only).
-
-        Returns:
-            Optional[str]: Newest id, or None when the profile holds no
-            checkpoints (fresh-ever boot).
-        """
-        newest: Optional[str] = None
-        checkpoint_ids: List[str] = crystallizer.list_checkpoint_ids()
-        for checkpoint_id in checkpoint_ids:
-            described = crystallizer.describe_checkpoint(checkpoint_id)
-            if str(described.get("profile_name")) == self._profile_name:
-                newest = checkpoint_id
-        return newest
 
     def _require_unconsumed(self) -> None:
         """

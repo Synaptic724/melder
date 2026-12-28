@@ -170,21 +170,23 @@ def test_managed_bind_options_is_empty_without_a_recorded_mode() -> None:
     assert SpellCrystal.managed_bind_options({}) == {}
 
 
-def test_record_version_is_5_1_and_refuses_the_4_x_records_that_carried_the_options() -> None:
+def test_record_version_is_5_2_and_refuses_the_4_x_records_that_carried_the_options() -> None:
     """
     4.2.0 added the managed options and 4.3.0 the binding hash (minors). 5.0.0 refuses every 4.x record (the owner's
     call, 2026-10-25: a record made before every version of an index shared its binding cannot promise it), so the
-    options are read from 5.x records only. 5.0.1 (a patch, #327) notes the custody change of 2026-11-16, and 5.1.0
-    (a minor, #351) adds the elastic retention settings; 5.0.0 and 5.0.1 records stay readable.
+    options are read from 5.x records only. 5.0.1 (a patch, #327) notes the custody change of 2026-11-16, 5.1.0
+    (a minor, #351) adds the elastic retention settings, and 5.2.0 (a minor, #510) a checkpoint's line of saves;
+    all older 5.x records stay readable.
     """
-    assert RecordVersion.CURRENT == "5.1.0"
+    assert RecordVersion.CURRENT == "5.2.0"
     for older in ("4.1.0", "4.2.0", "4.3.0"):
         with pytest.raises(ValueError, match=r"older than the oldest this melder reads \(5\.0\.0\)"):
             RecordVersion.check_readable({RecordVersion.KEY: older}, "older record")
     RecordVersion.check_readable({RecordVersion.KEY: "5.0.0"}, "record from before the custody note")
     RecordVersion.check_readable({RecordVersion.KEY: "5.0.1"}, "record from before the retention settings")
-    RecordVersion.check_readable({RecordVersion.KEY: "5.1.0"}, "current record")
-    with pytest.raises(ValueError, match="newer than this code's 5.1.0"):
+    RecordVersion.check_readable({RecordVersion.KEY: "5.1.0"}, "record from before the line of saves")
+    RecordVersion.check_readable({RecordVersion.KEY: "5.2.0"}, "current record")
+    with pytest.raises(ValueError, match="newer than this code's 5.2.0"):
         RecordVersion.check_readable({RecordVersion.KEY: "6.0.0"}, "future record")
 
 

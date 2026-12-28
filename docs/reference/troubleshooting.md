@@ -23,6 +23,8 @@ surface, and denied operation can mean different things.
 | Research appears unavailable | Root activation, custody setup, and the selected record/set | [Research](../expert/research.md) |
 | A clean flush has no remote copy | Store wiring, failure counters, and remote delivery policy | [External storage](../expert/external-storage.md) |
 | Restore refuses before building | Complete chain, source drift, collisions, and the admission report | [Restore](../expert/restore.md) |
+| A checkpoint or a formation can't be saved | The folder that the error names, and whether `MELDER_HOME` leads to one that can be written | [Where Melder stores things](storage.md) |
+| A start is refused because a module isn't importable | Whether another program saves under the same profile | [Give each program a profile](storage.md) |
 | A research join refuses | Anchor, receiver tip, and whether a supersede is actually intended | [Governed change](../expert/governed-change.md) |
 
 The [public error reference](api/errors.md) describes catchable exception types.

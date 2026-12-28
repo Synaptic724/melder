@@ -24,6 +24,7 @@ from melder.crystallizer.crystals.nexus_crystal import NexusCrystal
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 from melder.crystallizer.crystals.spellbook_crystal import SpellbookCrystal
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.utilities.helpers.id_builder import IDBuilder
 
 
 class PersistenceProfile(Cleanable):
@@ -58,6 +59,11 @@ class PersistenceProfile(Cleanable):
           (0.2.8214).
         - Emission sequence: every record is journaled with a monotonically
           increasing sequence number; replay order derives from it.
+        - Line of saves (0.2.8354, GitHub #510): the checkpoints of one profile
+          continue each other as long as its journal goes on. `line_id` names
+          that line, and `checkpoint_count` numbers its checkpoints from 1. A new
+          line begins wherever the journal begins empty: with a new profile
+          object, so in every process, and after `clear()`.
         - L3 rule (documented for the restore engine): spell crystals replay
           as binds before their spellbook's conduit twin; link edges last.
 
@@ -105,6 +111,8 @@ class PersistenceProfile(Cleanable):
         "_emission_sequence",
         "_emission_log",
         "_last_checkpoint_sequence",
+        "_line_id",
+        "_checkpoint_count",
         "_aether_crystal",
         "_crystallizer_crystal",
         "_nexus_crystal",
@@ -126,9 +134,10 @@ class PersistenceProfile(Cleanable):
         Initialize one empty profile store.
 
         Contract:
-            Starts with sequence and checkpoint marks at zero, empty level
-            maps, and no singleton state observations. Construction creates no
-            twin and performs no disk or remote operation.
+            Starts with sequence and checkpoint marks at zero, a line of saves
+            of its own, empty level maps, and no singleton state observations.
+            Construction creates no twin and performs no disk or remote
+            operation.
 
         Args:
             profile_name:
@@ -152,6 +161,8 @@ class PersistenceProfile(Cleanable):
         self._emission_sequence: int = 0
         self._emission_log: List[Tuple[int, str, str]] = []
         self._last_checkpoint_sequence: int = 0
+        self._line_id: str = IDBuilder.create_id()
+        self._checkpoint_count: int = 0
         self._aether_crystal: Optional[AetherCrystal] = None
         self._crystallizer_crystal: Optional[CrystallizerCrystal] = None
         self._nexus_crystal: Optional[NexusCrystal] = None
@@ -206,6 +217,8 @@ class PersistenceProfile(Cleanable):
         del self._emission_sequence
         del self._emission_log
         del self._last_checkpoint_sequence
+        del self._line_id
+        del self._checkpoint_count
         del self._aether_crystal
         del self._crystallizer_crystal
         del self._nexus_crystal
@@ -1098,7 +1111,8 @@ class PersistenceProfile(Cleanable):
         Contract:
             - The profile object itself stays live (reusable); only content
               resets. This is the profile-scoped form of `clear_bootstrap`.
-            - Emission journal and sequence reset with the content.
+            - Emission journal and sequence reset with the content, so the next
+              checkpoint begins a new line of saves.
 
         Returns:
             None.
@@ -1113,6 +1127,8 @@ class PersistenceProfile(Cleanable):
             self._emission_sequence = 0
             self._emission_log = []
             self._last_checkpoint_sequence = 0
+            self._line_id = IDBuilder.create_id()
+            self._checkpoint_count = 0
             # State switches are recorded content too: a cleared profile
             # must not report a previous world's singleton lifecycle.
             self._nexus_state = None
@@ -1136,6 +1152,48 @@ class PersistenceProfile(Cleanable):
         self.check_cleaned()
         with self._lock:
             return self._last_checkpoint_sequence
+
+    @property
+    def line_id(self) -> str:
+        """
+        Return the id of the line of saves that this profile writes now.
+
+        Contract:
+            - Every checkpoint sealed from this profile carries it, and a load
+              takes only checkpoints of one line. `clear()` begins a new one.
+
+        Returns:
+            str:
+                A ULID.
+
+        Raises:
+            RuntimeError:
+                If the profile has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return self._line_id
+
+    @property
+    def checkpoint_count(self) -> int:
+        """
+        Return how many checkpoints this line of saves has.
+
+        Contract:
+            - Counts what was sealed, also what has left the memory or the folder
+              since. So the next checkpoint's number never repeats one.
+
+        Returns:
+            int:
+                0 before the first checkpoint, and after `clear()`.
+
+        Raises:
+            RuntimeError:
+                If the profile has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return self._checkpoint_count
 
     def capture_segment_since(
             self,
@@ -1473,7 +1531,7 @@ class PersistenceProfile(Cleanable):
 
     def mark_checkpoint(self, sequence: int) -> None:
         """
-        Advance the checkpoint mark after a successful seal.
+        Advance the checkpoint mark after a successful seal, and count the checkpoint.
 
         Args:
             sequence:
@@ -1498,6 +1556,7 @@ class PersistenceProfile(Cleanable):
                     )
                 )
             self._last_checkpoint_sequence = sequence
+            self._checkpoint_count += 1
 
     def _resolve_twin(self, kind: str, key: str):
         """

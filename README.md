@@ -1293,14 +1293,14 @@ with fresh application state.
 
 **Excerpt — recording and saving:** place the configured application-building
 steps between activation and `create_checkpoint`. The assertions distinguish
-the in-memory ledger from the durable local cache. This needs write and read
-access to `<melder package>/__melder_cache__/__crystallizer_cache__/`; the cache
-is under the Melder package, not the caller's working directory.
+the in-memory ledger from the durable files. Those lie in your own data folder,
+and never inside the installed package. `MELDER_HOME` moves them:
+[Where Melder stores things](https://github.com/Synaptic724/melder/blob/prod/docs/reference/storage.md).
 
 Local caching needs no external persistence manager or separate enable switch:
 activate the recorder, then explicitly flush. This demonstration starts a new
-named profile so it does not mix a new recording chain with cached history from
-another run. Keep the printed profile name for the cold-process bootstrap below.
+named profile, because all programs of a user share the profile `default`. Keep
+the printed profile name for the cold-process bootstrap below.
 
 ```python
 from uuid import uuid4
@@ -1335,11 +1335,11 @@ step. External upload failures are lenient by default, so a returned ID is not
 proof that a remote store received it. Before replaying into a live process,
 retire original runtime claims that would collide with the restored structure.
 
-To continue an existing profile, reload its cached history into the ledger first
-(the bootstrap does this). A fresh empty ledger restarts checkpoint numbering;
-flushing it into an already-full cache for that profile can immediately evict
-the new checkpoint under the retention rule. Cache retention is bounded per
-profile by `max_persistence_crystals` (100 by default).
+To continue an existing profile, start with the bootstrap below. Each run saves a
+line of checkpoints of its own, and a load follows one line, so runs never mix.
+A profile keeps `max_persistence_crystals` checkpoints on the disk (100 by
+default). Above that, the one that was saved first goes, whichever program that
+uses the profile has saved it.
 
 Restore replays that world **through public verbs only** — the same `bind`,
 `conjure`, `link` calls you would have written. Which means:
@@ -1386,11 +1386,12 @@ report["restore_report"]         # per-stage build counts + shortfalls
 
 Expected outcome: `activated` is true. A process with no saved history starts
 an empty world and reports `restored_checkpoint_id` as `None`; otherwise the
-report identifies the restored checkpoint and any replay shortfalls.
+report identifies the restored checkpoint and any replay shortfalls. It's the
+newest one of the profile. From then on, the program records into that profile.
 
 That single chain does the whole cold start: activate → attach your storage →
-reload the local cache → pull from remote and re-flush it locally → verify the
-checkpoint chain → restore the newest world → hand you a report.
+reload the local files → pull from remote and save it locally → verify the
+newest line of checkpoints → restore the newest world → hand you a report.
 
 **Storage is yours.** Melder ships no database driver and no cloud SDK. You
 hand it four callables — store, fetch, list, delete — and it uses them. Your

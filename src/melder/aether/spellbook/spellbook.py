@@ -1184,8 +1184,11 @@ class Spellbook(Cleanable):
 
         Contract:
             - Reuses the same utility instance after first creation.
-            - Uses the Aether root cache path resolver as the authoritative
-              filesystem root.
+            - The Aether's `StorageFolders` say where the plans lie: in the cache
+              folder of this version and installed copy, and there in the folder
+              that the frame's `system_cache_root_path` names (0.2.8354, GitHub
+              #488). The first Spellbook of a new version deletes the caches of
+              older ones that way, unless the import has done it.
             - Assumes the caller already proved:
               - root caching is enabled, and
               - the Spellbook owns a root conduit.
@@ -1203,7 +1206,10 @@ class Spellbook(Cleanable):
             caching_system = CachingSystem(
                 frame_name=self._aetheric_frame_name,
                 conduit_name=conduit_name,
-                cache_root_path=self._aetheric_frame_configuration.resolve_conjure_cache_root_path(),
+                cache_root_path=(
+                    self._aether.storage_folders.open_cache_folder()
+                    / self._aetheric_frame_configuration.system_cache_root_path
+                ),
                 logger=self._logger,
             )
             self._caching_system = caching_system
@@ -9578,10 +9584,11 @@ class Spellbook(Cleanable):
                 Optional toggle for sharing one spellbook configuration across
                 every book on the frame.
             system_cache_root_path:
-                Optional replacement cache-root fragment, as a `str` or `Path`.
-                MUST BE RELATIVE - it is resolved against the melder package
-                root, not the working directory, and an absolute path raises
-                `ValueError`.
+                Optional folder for the build plans of this world, as a `str` or
+                `Path`. MUST BE RELATIVE - it names a folder inside Melder's cache
+                folder (`Aether().storage_folders.cache_folder`), and an absolute
+                path raises `ValueError`. To move the cache folder itself, use
+                `AetherConfiguration.with_melder_home(path)` or `MELDER_HOME`.
             disable_all_transactions_after_conjure:
                 Optional toggle that closes the transaction surface once the
                 frame has conjured.

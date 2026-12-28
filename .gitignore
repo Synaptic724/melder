@@ -195,14 +195,10 @@ context_compass/skill_check/.sealed/**/*.json
 context_compass/skill_check/.sealed/**/*.jsonl
 context_compass/skill_check/.sealed/**/*.seed
 
-# Melder runtime cache storage (generated, python-tag specific).
-# The cache root src/melder/__melder_cache__/ hosts one subdirectory per
-# caching subsystem: __conjure_cache__/ (compiler artifact bundles) and
-# __crystallizer_cache__/ (persisted checkpoint cached-items). The package
-# markers (__melder_cache__.py and the per-subsystem marker modules) stay
-# tracked; generated bundle/cache subdirectories are ignored. Test-emitted
-# cache droppings in the source tree are covered until those tests move to
-# tmp_path cache roots.
+# What Melder stored inside the package until 0.2.8353 (GitHub #488). Since then,
+# it stores in the user's own folders and writes nothing here. The lines stay, so
+# that what older runs left in a checkout never shows up as untracked: the caches,
+# and the checkpoints under __crystallizer_cache__/. Nobody needs the caches any more.
 *.meldercache
 # `.melc` was the cache suffix before 0.2.8223. Nothing writes or reads it now; it
 # stays ignored so cache files left by older runs never show up as untracked.
@@ -212,7 +208,8 @@ src/melder/__melder_cache__/__crystallizer_cache__/*/
 src/melder/tests/integration/melder/spellbook/_cache_runtime_*/
 tests/tests/unit/melder/utilities/_caching_system_tmp_*/
 
-# Build-asset caches. Same rule as every other .meldercache: derived, never committed.
+# Build-asset caches of those versions. Same rule as every other .meldercache: derived,
+# never committed.
 #
 # `*.meldercache` above already covers these; the directories are listed only so the
 # convention is discoverable from this file.

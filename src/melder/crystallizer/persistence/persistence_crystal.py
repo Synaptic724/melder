@@ -26,8 +26,10 @@ class PersistenceCrystal(Cleanable):
         - Incremental at the world level (only identities journaled inside
           the capture window appear); full objects at the twin level (each
           payload is the complete final state of that unit in the window).
-        - Composing a world at checkpoint K = fold the profile's checkpoint
-          chain 1..K, later payloads winning per (kind, key).
+        - Composing a world at checkpoint K = fold the chain 1..K of its line of
+          saves, later payloads winning per (kind, key). `line_id` names that line:
+          one run of one program under one profile. Checkpoints that another run
+          saved under the same profile aren't part of it (0.2.8354, GitHub #510).
         - Immutable after construction.
 
     Threading:
@@ -69,6 +71,7 @@ class PersistenceCrystal(Cleanable):
         "_id",
         "_profile_name",
         "_checkpoint_number",
+        "_line_id",
         "_created_at",
         "_description",
         "_journal_segment",
@@ -86,6 +89,7 @@ class PersistenceCrystal(Cleanable):
             captured_payloads: Dict[str, Dict[str, Dict[str, object]]],
             sequence_range: Tuple[int, int],
             created_at: Optional[str] = None,
+            line_id: Optional[str] = None,
     ) -> None:
         """
         Initialize one sealed checkpoint from a captured profile segment.
@@ -102,7 +106,7 @@ class PersistenceCrystal(Cleanable):
             profile_name:
                 Profile this checkpoint was cut from.
             checkpoint_number:
-                Per-profile monotonic checkpoint counter (1-based).
+                Position in its line of saves (1-based).
             description:
                 Optional caller note.
             journal_segment:
@@ -115,6 +119,10 @@ class PersistenceCrystal(Cleanable):
             created_at:
                 ISO-8601 creation stamp; None mints now (UTC). Supplied only
                 by `from_cached_item` rehydration.
+            line_id:
+                The line of saves that it belongs to. None only for one that
+                Melder 0.2.8353 or older has saved: those of a profile count as
+                one line, in the order of their numbers, as they did then.
 
         Returns:
             None.
@@ -137,6 +145,7 @@ class PersistenceCrystal(Cleanable):
         self._id: str = checkpoint_id
         self._profile_name: str = profile_name
         self._checkpoint_number: int = checkpoint_number
+        self._line_id: Optional[str] = line_id
         self._created_at: str = (
             created_at
             if created_at is not None
@@ -211,6 +220,7 @@ class PersistenceCrystal(Cleanable):
         del self._id
         del self._profile_name
         del self._checkpoint_number
+        del self._line_id
         del self._created_at
         del self._description
         del self._journal_segment
@@ -240,7 +250,7 @@ class PersistenceCrystal(Cleanable):
 
         Contract:
             - The source profile; a checkpoint composes only with others from
-              the SAME profile chain.
+              the same profile and the same line of saves.
 
         Returns:
             str:
@@ -252,18 +262,34 @@ class PersistenceCrystal(Cleanable):
     @property
     def checkpoint_number(self) -> int:
         """
-        Return the per-profile checkpoint counter (1-based).
+        Return the checkpoint's position in its line of saves (1-based).
 
         Contract:
-            - 1-based monotonic position in the profile chain; minted highest+1
-              (count-based minting duplicated under FIFO dropout, since fixed).
+            - Counted by the profile that sealed it, so no two checkpoints of a
+              line share one, and the count goes on when older ones have dropped
+              out. Two lines of one profile both begin with 1.
 
         Returns:
             int:
-                Position of this checkpoint in its profile's chain.
+                Position of this checkpoint in its line.
         """
         self.check_cleaned()
         return self._checkpoint_number
+
+    @property
+    def line_id(self) -> Optional[str]:
+        """
+        Return the id of the line of saves that this checkpoint belongs to.
+
+        Contract:
+            - None only for one that Melder 0.2.8353 or older has saved.
+
+        Returns:
+            Optional[str]:
+                A ULID, or None.
+        """
+        self.check_cleaned()
+        return self._line_id
 
     @property
     def created_at(self) -> str:
@@ -331,6 +357,7 @@ class PersistenceCrystal(Cleanable):
             "checkpoint_id": self._id,
             "profile_name": self._profile_name,
             "checkpoint_number": self._checkpoint_number,
+            "line_id": self._line_id,
             "created_at": self._created_at,
             "description": self._description,
             "sequence_range": list(self._sequence_range),
@@ -391,6 +418,7 @@ class PersistenceCrystal(Cleanable):
             "checkpoint_id": self._id,
             "profile_name": self._profile_name,
             "checkpoint_number": self._checkpoint_number,
+            "line_id": self._line_id,
             "created_at": self._created_at,
             "description": self._description,
             "sequence_range": list(self._sequence_range),
@@ -433,6 +461,8 @@ class PersistenceCrystal(Cleanable):
             for entry in cached_item["journal_segment"]
         ]
         sequence_range = cached_item["sequence_range"]
+        # Absent in records before 5.2, which Melder 0.2.8353 and older wrote.
+        line_id = cached_item.get("line_id")
         return cls(
             checkpoint_id=str(cached_item["checkpoint_id"]),
             profile_name=str(cached_item["profile_name"]),
@@ -442,4 +472,5 @@ class PersistenceCrystal(Cleanable):
             captured_payloads=cached_item["captured_payloads"],
             sequence_range=(int(sequence_range[0]), int(sequence_range[1])),
             created_at=str(cached_item["created_at"]),
+            line_id=None if line_id is None else str(line_id),
         )

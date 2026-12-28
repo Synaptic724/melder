@@ -7,16 +7,16 @@ through `assert_allowed(...)` and there is NO runtime rebuild lane, so
 whatever is committed here IS the enforced policy.
 
 Consumed by `_build_assets/_bind_guard/bind_guard.py`, which hydrates it
-into a frozenset and caches that under __melder_cache__/__bind_guard__/.
+into a frozenset and caches that in Melder's cache folder, outside the package.
 
 Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8353"
-SOURCE_SHA256 = "7e3ece6bd143ee583b435e837999f1b4b8624692f1e4e51f0eedf74f2ef696b1"
-ENTRY_COUNT = 646
+BUILT_FOR_VERSION = "0.2.8354"
+SOURCE_SHA256 = "24600bc5432f737b5b4a279d7bc8708122f8b4ca72e6e6a76375037a25517aab"
+ENTRY_COUNT = 648
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -624,6 +624,7 @@ ENTRIES = (
     ('melder.utilities.custom_exceptions.spell_id_collision_error', 'SpellIdCollisionError'),
     ('melder.utilities.custom_exceptions.spell_space_scope_error', 'SpellSpaceScopeError'),
     ('melder.utilities.custom_exceptions.spellbook_validation_error', 'SpellbookValidationError'),
+    ('melder.utilities.custom_exceptions.storage_folder_error', 'StorageFolderError'),
     ('melder.utilities.custom_exceptions.unresolved_input_error', 'UnresolvedInputError'),
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict', 'WeakConcurrentDict'),
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict', '_WeakDictItemsView'),
@@ -651,6 +652,7 @@ ENTRIES = (
     ('melder.utilities.interfaces.ichannellogger', 'IChannelLogger'),
     ('melder.utilities.interfaces.icleanable', 'ICleanable'),
     ('melder.utilities.logger.safe_logger', 'SafeLogger'),
+    ('melder.utilities.storage.storage_folders', 'StorageFolders'),
     ('melder.utilities.synchronization.cancellation_event_signal', 'CancellationEvent'),
     ('melder.utilities.synchronization.cancellation_event_signal', 'CancellationEventSignal'),
     ('melder.utilities.synchronization.counter_switch', 'CounterSwitch'),

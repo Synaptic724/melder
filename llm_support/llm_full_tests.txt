@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 93869dbbf4e6e1a216e5c1f8f4919db4f298bc57dab85994f29a0e6b82faa43b
-FILE COUNT: 1283
+SOURCE FINGERPRINT: 35425eab1c8e86b91a1b00c6ec8bcc316723973495b3c1082feb75a7a496a95b
+FILE COUNT: 1291
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -12453,7 +12453,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_hard_reti
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_injected_provider_direct_meld.py
-CONTENT SHA256: 8beae5de4ec80acaf457b62f348646c63dfcb50bbcf96075b708c3b7dc2918ef
+CONTENT SHA256: 4a680d5d584a5f56e9b2e43bec58482b1d4b63185682ba656af0d6cae2fdb09e
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -12566,9 +12566,9 @@ class InjectedProviderWorld:
         """
         book = Spellbook(aetheric_frame=frame, configuration=SpellbookConfiguration(frame).with_defaults())
         book.configure_aether_frame(system_state="dynamic", disposal=None, disposal_method_names=None,
-                                    system_caching_enabled=caching)
+                                    system_caching_enabled=caching, system_cache_root_path=frame)
         if caching:
-            self._track_cache_folder(frame, clear_cache)
+            self._track_cache_folder(Aether().storage_folders.cache_folder / frame, clear_cache)
         if resident:
             book.bind(spell=ResidentService, existence="many")
         if bind_pair and bind_before_conjure:
@@ -12578,12 +12578,8 @@ class InjectedProviderWorld:
             self.bind_pair(root, service_existence)
         return root
 
-    def _track_cache_folder(self, frame: str, clear: bool) -> None:
-        """Resolve the frame's conjure cache folder, empty it when asked, and remember it for teardown."""
-        frame_configuration = Aether().get_frame(frame).frame_configuration
-        if frame_configuration is None:
-            raise RuntimeError(f"Frame {frame!r} has no posture to resolve its conjure cache folder from.")
-        folder = frame_configuration.resolve_conjure_cache_root_path() / frame
+    def _track_cache_folder(self, folder: Path, clear: bool) -> None:
+        """Empty the frame's own folder for build plans when asked, and remember it for teardown."""
         if clear:
             shutil.rmtree(folder, ignore_errors=True)
         self.cache_folders.append(folder)
@@ -23381,7 +23377,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_rebind_wh
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_refused_cache_save_does_not_fail_meld.py
-CONTENT SHA256: 79ecdd5c0836b9724852c22cfe062ec06c5111f5bd3a8ee8cbde294a97d406ff
+CONTENT SHA256: 033c2ce5ddf348faf1f1c873dfb211fa4a165f68acc98ffa98b2839fd292c28f
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -23613,7 +23609,8 @@ def cache_frame(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[str], _Fa
         configuration = Aether()._ensure_frame(frame_name).frame_configuration
         assert configuration is not None
         configuration.with_system_caching_enabled(True)
-        folder = (configuration.resolve_conjure_cache_root_path() / frame_name).resolve()
+        configuration.with_system_cache_root_path(frame_name)
+        folder = (Aether().storage_folders.cache_folder / frame_name).resolve()
         if folder.exists():
             shutil.rmtree(folder)
         folders.append(folder)
@@ -40596,6 +40593,193 @@ def test_a_refused_birth_still_cleans_its_frame_creation_identity(monkeypatch: p
 END FILE: tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/test_aether_component_melder_home.py
+CONTENT SHA256: e1dff4e3b087b5f001765614d2e8fecc91b3b52e5af20ee6bde7485557dce8d7
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+A program sets the place for everything that Melder stores, on the configuration of the Aether (0.2.8354, GitHub #488).
+"""
+import json
+from pathlib import Path
+from typing import Iterator, Optional
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_configuration import AetherConfiguration
+from melder.aether.aether_configuration_builder import AetherConfigurationBuilder
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystallizer import Crystallizer
+
+
+class Thing:
+    """Something that every world here builds."""
+
+
+@pytest.fixture(autouse=True)
+def an_aether_of_its_own() -> Iterator[None]:
+    """End what an earlier test left, and what this test leaves, by the public call alone."""
+    Aether().cleanup()
+    yield
+    Aether().cleanup()
+
+
+def _use_home(home: Optional[Path]) -> None:
+    """Install and activate a configuration that names this home."""
+    Aether().activate(AetherConfiguration().with_defaults().with_melder_home(home).activate())
+
+
+def _world(frame_name: str = "ops") -> Conduit:
+    """Bind, and conjure a root."""
+    book = Spellbook(aetheric_frame=frame_name)
+    book.bind(spell=Thing, existence="unique")
+    return book.conjure(name="root")
+
+
+def _recording_crystallizer() -> Crystallizer:
+    """Switch on the Crystallizer of the live Aether."""
+    configuration = CrystallizerConfiguration().with_defaults()
+    configuration.activate()
+    crystallizer = Aether().crystallizer
+    crystallizer.activate(configuration)
+    return crystallizer
+
+
+def test_a_program_sets_one_home_for_its_plans_and_its_saves(tmp_path: Path) -> None:
+    """The Spellbooks and the Crystallizer of one Aether store under the home that the program has named."""
+    _use_home(tmp_path)
+    crystallizer = _recording_crystallizer()
+
+    _world()
+    saved = crystallizer.create_checkpoint()
+    crystallizer.flush_checkpoint(saved)
+
+    folders = Aether().storage_folders
+    assert folders.data_folder == tmp_path / "data"
+    assert (tmp_path / "data" / "default" / "{0}.json".format(saved)).is_file()
+    plans = list((tmp_path / "cache").rglob("*.meldercache"))
+    assert len(plans) == 1
+    assert folders.cache_folder in plans[0].parents
+
+
+def test_a_world_keeps_a_folder_of_its_own_inside_the_cache(tmp_path: Path) -> None:
+    """`system_cache_root_path` names a folder inside Melder's cache folder, and no longer one inside the package."""
+    _use_home(tmp_path)
+    book = Spellbook(aetheric_frame="ops")
+    book.configure_aether_frame(
+        system_state="automatic", disposal=None, disposal_method_names=None, system_cache_root_path="team_a",
+    )
+    book.bind(spell=Thing, existence="unique")
+
+    book.conjure(name="root")
+
+    assert len(list((Aether().storage_folders.cache_folder / "team_a").glob("*.meldercache"))) == 1
+
+
+def test_another_home_is_refused_while_a_world_exists(tmp_path: Path) -> None:
+    """The files of a living world would lie in two places. The same home is fine, and so is a change of the loggers."""
+    _use_home(tmp_path / "one")
+    _world()
+
+    with pytest.raises(RuntimeError, match="with_melder_home"):
+        Aether().configure(AetherConfiguration().with_defaults().with_melder_home(tmp_path / "two"))
+    with pytest.raises(RuntimeError, match="with_melder_home"):
+        Aether().configure(AetherConfiguration().with_defaults())
+
+    assert Aether().storage_folders.data_folder == tmp_path / "one" / "data"
+    _use_home(tmp_path / "one")
+
+
+def test_a_changed_variable_moved_the_files_of_a_living_world(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each installed configuration read `MELDER_HOME` anew. While a world exists, both folders stay where they are."""
+    monkeypatch.setenv("MELDER_HOME", str(tmp_path / "one"))
+    Aether().cleanup()
+    _world()
+    monkeypatch.setenv("MELDER_HOME", str(tmp_path / "two"))
+
+    _use_home(None)
+
+    assert Aether().storage_folders.data_folder == tmp_path / "one" / "data"
+
+
+def test_a_home_that_changes_after_it_was_installed_counts_at_the_activation(tmp_path: Path) -> None:
+    """A configuration can still be changed after `configure`. `activate` looks again."""
+    configuration = AetherConfiguration().with_defaults().with_melder_home(tmp_path / "one")
+    Aether().configure(configuration)
+    configuration.with_melder_home(tmp_path / "two")
+    configuration.activate()
+
+    Aether().activate()
+
+    assert Aether().storage_folders.data_folder == tmp_path / "two" / "data", "no world is there yet"
+
+
+@pytest.mark.parametrize(("wrong", "kind"), [("relative/folder", ValueError), (7, TypeError)])
+def test_a_home_has_to_be_an_absolute_path(wrong: object, kind: type) -> None:
+    """The call that names a wrong home raises, and not a save much later."""
+    with pytest.raises(kind, match="melder_home"):
+        AetherConfiguration().with_melder_home(wrong)
+
+
+def test_the_builder_and_the_configuration_know_the_home(tmp_path: Path) -> None:
+    """Both ways to a configuration set it, and `None` takes it back."""
+    built = AetherConfigurationBuilder().with_defaults().with_melder_home(str(tmp_path)).build()
+
+    assert built.melder_home == tmp_path
+    assert built.get_configuration_dictionary()["melder_home"] == tmp_path
+    assert AetherConfiguration().with_melder_home(tmp_path).with_melder_home(None).melder_home is None
+
+
+def test_a_checkpoint_never_holds_the_home_and_a_load_keeps_it(tmp_path: Path) -> None:
+    """The path belongs to this computer. A world that is loaded elsewhere must not bring it along."""
+    _use_home(tmp_path / "here")
+    crystallizer = _recording_crystallizer()
+    _world()
+    saved = crystallizer.create_checkpoint()
+    crystallizer.flush_checkpoint(saved)
+    written = (tmp_path / "here" / "data" / "default" / "{0}.json".format(saved)).read_text(encoding="utf-8")
+    assert "melder_home" not in written and json.dumps(str(tmp_path))[1:-1] not in written
+
+    Aether().cleanup()
+    _use_home(tmp_path / "here")
+    reborn = _recording_crystallizer()
+    reborn.reload_cached_checkpoint(saved)
+    assert reborn.load_checkpoint(saved)["status"] == "complete"
+
+    assert Aether().storage_folders.data_folder == tmp_path / "here" / "data"
+
+
+def test_the_next_aether_forgets_the_home_of_the_last_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A home set in code belongs to one Aether. The next one begins with the variable again."""
+    _use_home(tmp_path / "code")
+    Aether().cleanup()
+    monkeypatch.setenv("MELDER_HOME", str(tmp_path / "variable"))
+    Aether().cleanup()
+
+    assert Aether().storage_folders.data_folder == tmp_path / "variable" / "data"
+
+
+def test_a_relative_variable_raises_at_the_first_world(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Aether can be built, because an import builds one. The first world says what is wrong."""
+    monkeypatch.setenv("MELDER_HOME", "somewhere/relative")
+    Aether().cleanup()
+    Aether()
+
+    with pytest.raises(ValueError, match="MELDER_HOME.*somewhere/relative"):
+        Spellbook(aetheric_frame="ops")
+
+    monkeypatch.delenv("MELDER_HOME")
+    Aether().cleanup()
+================================================================================
+END FILE: tests/component/melder/aether/test_aether_component_melder_home.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/test_aether_component_process_wide_spell_id_regime.py
 CONTENT SHA256: aa1252383ad55fdcd785ed962c828ddffb7e630e1e9471a1cad4a3aa4c3b45a8
 SOURCE ENCODING: utf-8
@@ -48321,6 +48505,175 @@ def test_soak_quiet_stretches_mint_nothing(monkeypatch):
     assert len(crystallizer.list_checkpoint_ids()) == 1
 ================================================================================
 END FILE: tests/component/melder/crystallizer/test_crystallizer_cadence_soak_component.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/crystallizer/test_crystallizer_component_saves_that_fail.py
+CONTENT SHA256: 2c6ef47134ed7318923a935566c0d51c844c7ff82232a22b97c87b678f2f126b
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+What happens when a checkpoint or a formation can't be written (0.2.8354, GitHub #488).
+
+A read-only install or a full disk refuses the file. Whoever saves on purpose hears of it, with the folder and the way
+out. A change that only set off an automatic checkpoint goes through.
+"""
+import json
+import logging
+from pathlib import Path
+from threading import Barrier, Thread
+from typing import Iterator, List
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_configuration import AetherConfiguration
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.asset_management.crystallizer_cache import CrystallizerCache
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystallizer import Crystallizer
+from melder.utilities.storage.storage_folders import StorageFolders
+
+
+class Thing:
+    """Bound before the root is conjured."""
+
+
+class Late:
+    """Bound afterward. This change sets off the automatic checkpoint."""
+
+
+@pytest.fixture(autouse=True)
+def an_aether_of_its_own() -> Iterator[None]:
+    """End what an earlier test left, and what this test leaves, by the public call alone."""
+    Aether().cleanup()
+    yield
+    Aether().cleanup()
+
+
+@pytest.fixture()
+def blocked_home(tmp_path: Path) -> Path:
+    """Name a home in which no data folder can be made, because a file is in its place. Melder's logging is on."""
+    (tmp_path / "data").write_text("a file where the folder would be", encoding="utf-8")
+    configuration = AetherConfiguration().with_defaults().with_melder_home(tmp_path)
+    configuration.with_channel_logger_activation_enabled(True).with_default_logger(logging.getLogger("melder.test"))
+    Aether().activate(configuration.activate())
+    return tmp_path
+
+
+def _recording_crystallizer(automatic: bool = False) -> Crystallizer:
+    """Switch on the Crystallizer of the live Aether, with or without automatic files."""
+    configuration = CrystallizerConfiguration().with_defaults().with_auto_flush_checkpoints(automatic)
+    configuration.activate()
+    crystallizer = Aether().crystallizer
+    crystallizer.activate(configuration)
+    return crystallizer
+
+
+def _world() -> Conduit:
+    """Build one dynamic world."""
+    book = Spellbook(aetheric_frame="ops")
+    book.configure_aether_frame(system_state="dynamic", disposal=None, disposal_method_names=None)
+    book.bind(spell=Thing, existence="unique")
+    return book.conjure(name="root")
+
+
+def test_a_refused_save_names_the_folder_and_the_way_out(blocked_home: Path) -> None:
+    """The error says which folder it is, and that `MELDER_HOME` moves it. It's still an `OSError`."""
+    crystallizer = _recording_crystallizer()
+    _world()
+    saved = crystallizer.create_checkpoint()
+
+    for save in (lambda: crystallizer.flush_checkpoint(saved), lambda: crystallizer.save_formation("mine", frame_name="ops")):
+        with pytest.raises(OSError) as refused:
+            save()
+        assert str(blocked_home / "data") in str(refused.value)
+        assert "MELDER_HOME" in str(refused.value)
+
+
+def test_a_late_bind_raised_because_its_automatic_checkpoint_could_not_be_written(
+        blocked_home: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+) -> None:
+    """
+    The bind had done its work, and raised the error of a folder that it knows nothing about.
+
+    Now it goes through, and the failure is logged. The clock of the automatic checkpoints runs out at once here, instead
+    of after an hour.
+    """
+    crystallizer = _recording_crystallizer(automatic=True)
+    root = _world()
+    monkeypatch.setattr(crystallizer, "_checkpoint_interval_seconds", 0.0)
+
+    with caplog.at_level(logging.WARNING):
+        root.bind(spell=Late, existence="unique")
+
+    assert isinstance(root.meld(Late), Late)
+    assert "MELDER_HOME" in caplog.text
+
+
+def test_a_save_raised_because_another_program_was_reading_the_oldest_checkpoint(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Above the limit, a save deletes the oldest file. Windows refuses that while another program reads it.
+
+    The new checkpoint is written, so the save has worked. The old one goes with the next save.
+    """
+    Aether().activate(AetherConfiguration().with_defaults().with_melder_home(tmp_path).activate())
+    crystallizer = Aether().crystallizer
+    crystallizer.activate(CrystallizerConfiguration().with_defaults().with_max_persistence_crystals(1).activate())
+    oldest = crystallizer.create_checkpoint()
+    crystallizer.flush_checkpoint(oldest)
+    delete = Path.unlink
+
+    def refuse(path: Path, missing_ok: bool = False) -> None:
+        """Answer as Windows does for a file that is open elsewhere."""
+        if path.stem == oldest:
+            raise PermissionError(13, "The file is used by another process", str(path))
+        delete(path, missing_ok=missing_ok)
+
+    with monkeypatch.context() as system:
+        system.setattr(Path, "unlink", refuse)
+        second = crystallizer.create_checkpoint()
+        crystallizer.flush_checkpoint(second)
+    assert crystallizer.list_cached_checkpoint_ids() == sorted([oldest, second])
+
+    third = crystallizer.create_checkpoint()
+    crystallizer.flush_checkpoint(third)
+    assert crystallizer.list_cached_checkpoint_ids() == [third]
+
+
+def test_two_programs_save_one_formation_at_the_same_moment(tmp_path: Path) -> None:
+    """Each writes a file of its own and then renames it, so the last one wins, and the file is always whole."""
+    together = Barrier(4)
+    failures: List[BaseException] = []
+
+    def program(name: int) -> None:
+        """Save the same name again and again, beside the others."""
+        cache = CrystallizerCache(StorageFolders(tmp_path))
+        together.wait()
+        try:
+            for turn in range(40):
+                cache.store_formation("default", "nightly", {"from": name, "turn": turn, "filler": "x" * 20000})
+        except BaseException as error:
+            failures.append(error)
+        cache.cleanup()
+
+    threads = [Thread(target=program, args=(name,)) for name in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+
+    assert failures == []
+    folder = tmp_path / "data" / "default" / "__formations__"
+    assert [entry.name for entry in folder.iterdir()] == ["nightly.json"], "no unfinished file is left"
+    assert json.loads((folder / "nightly.json").read_text(encoding="utf-8"))["turn"] in range(40)
+================================================================================
+END FILE: tests/component/melder/crystallizer/test_crystallizer_component_saves_that_fail.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/crystallizer/test_crystallizer_record_component.py
@@ -68719,10 +69072,9 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_bind_window_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_caching_system.py
-CONTENT SHA256: 9ddcad5d011479f39ef013179b70fbd8e3a583046e4f3a70e79068baf133785c
+CONTENT SHA256: bc6ae6f38b03baef4a7522f5312809887638a6a084943ac322d13e59aa0ef20f
 SOURCE ENCODING: utf-8
 ================================================================================
-import inspect
 from pathlib import Path
 import shutil
 from types import CodeType
@@ -68765,29 +69117,20 @@ def reset_aether_singleton_for_component_spellbook_caching() -> None:
     Conduit._aether = aether
 
 
-def _package_root() -> Path:
+def _cache_folder() -> Path:
     """
-    Return the installed melder package root used by AethericFrameConfiguration.
-
-    Contract:
-        Must resolve to the SAME root the runtime anchors relative cache
-        fragments against (`src/melder`); `AethericFrameConfiguration` lives
-        three parents below it. The old two-parent version resolved to
-        `src/melder/aether`, so prepared cache roots and expected bundle paths
-        pointed at decoy directories the runtime never used.
+    Return Melder's cache folder, which lies under the home of this test run.
 
     Returns:
         Path:
-            Absolute melder package root.
+            Absolute path of the cache folder.
     """
-    return Path(
-        inspect.getfile(AethericFrameConfiguration)
-    ).resolve().parents[2]
+    return Aether().storage_folders.cache_folder
 
 
 def _prepare_cache_root(path: Path) -> Path:
     """
-    Reset one repo-local cache root for the component test.
+    Empty one folder for the build plans of a component test.
 
     Args:
         path:
@@ -68805,7 +69148,7 @@ def _prepare_cache_root(path: Path) -> Path:
 
 def _build_cache_root_fragment(cache_root_path: Path) -> Path:
     """
-    Convert an absolute test cache root into a package-relative fragment.
+    Convert an absolute folder into what a frame names it: a path relative to Melder's cache folder.
 
     Args:
         cache_root_path:
@@ -68813,9 +69156,9 @@ def _build_cache_root_fragment(cache_root_path: Path) -> Path:
 
     Returns:
         Path:
-            Path fragment relative to the melder package root.
+            Path relative to Melder's cache folder.
     """
-    return Path(cache_root_path.relative_to(_package_root()))
+    return Path(cache_root_path.relative_to(_cache_folder()))
 
 
 def _activate_aether_cache_configuration(
@@ -68829,7 +69172,7 @@ def _activate_aether_cache_configuration(
 
     Args:
         cache_root_fragment:
-            Relative cache-root fragment anchored under the melder package root.
+            Folder inside Melder's cache folder.
         enabled:
             Desired cache-enabled state.
 
@@ -68909,7 +69252,7 @@ def test_component_spellbook_cache_gate_returns_true_when_enabled() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_gate_enabled"
+        _cache_folder() / "_cache_gate_enabled"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -68949,7 +69292,7 @@ def test_component_spellbook_cache_gate_returns_false_when_disabled() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_gate_disabled"
+        _cache_folder() / "_cache_gate_disabled"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -68970,7 +69313,7 @@ def test_component_spell_stamps_caching_enabled_from_root_posture() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_spell_enabled"
+        _cache_folder() / "_cache_spell_enabled"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -68999,7 +69342,7 @@ def test_component_spell_stamps_caching_disabled_from_root_posture() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_spell_disabled"
+        _cache_folder() / "_cache_spell_disabled"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -69034,7 +69377,7 @@ def test_component_spellbook_does_not_build_caching_system_until_first_request()
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_lazy_build"
+        _cache_folder() / "_cache_lazy_build"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -69058,7 +69401,7 @@ def test_component_spellbook_lazily_builds_caching_system_when_enabled() -> None
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_enabled_root"
+        _cache_folder() / "_cache_enabled_root"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -69072,7 +69415,7 @@ def test_component_spellbook_lazily_builds_caching_system_when_enabled() -> None
 
     assert isinstance(caching_system, CachingSystem)
     assert caching_system.bundle_path == (
-        cache_root_path / "__conjure_cache__" / "default" / "root.meldercache"
+        cache_root_path / "default__root.meldercache"
     )
 
 
@@ -69084,7 +69427,7 @@ def test_component_spellbook_uses_custom_conduit_name_in_cache_path() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_custom_name"
+        _cache_folder() / "_cache_custom_name"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -69097,7 +69440,7 @@ def test_component_spellbook_uses_custom_conduit_name_in_cache_path() -> None:
     caching_system = spellbook._get_or_create_caching_system()
 
     assert caching_system.bundle_path == (
-        cache_root_path / "__conjure_cache__" / "default" / "alpha.meldercache"
+        cache_root_path / "default__alpha.meldercache"
     )
 
 
@@ -69109,7 +69452,7 @@ def test_component_spellbook_uses_frame_name_in_cache_path() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_frame_name"
+        _cache_folder() / "_cache_frame_name"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     # Activation must target the SAME frame the Spellbook conjures on; the
@@ -69126,7 +69469,7 @@ def test_component_spellbook_uses_frame_name_in_cache_path() -> None:
     caching_system = spellbook._get_or_create_caching_system()
 
     assert caching_system.bundle_path == (
-        cache_root_path / "__conjure_cache__" / "ops" / "root.meldercache"
+        cache_root_path / "ops__root.meldercache"
     )
 
 
@@ -69138,7 +69481,7 @@ def test_component_spellbook_returns_same_caching_system_instance_on_repeat_call
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_same_instance"
+        _cache_folder() / "_cache_same_instance"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -69162,7 +69505,7 @@ def test_component_spellbook_stores_caching_system_after_creation() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_stored_field"
+        _cache_folder() / "_cache_stored_field"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -69185,7 +69528,7 @@ def test_component_spellbook_cleanup_cleans_created_caching_system() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_cleanup"
+        _cache_folder() / "_cache_cleanup"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -69209,7 +69552,7 @@ def test_component_spellbook_bundle_path_uses_relative_config_fragment() -> None
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_relative_fragment"
+        _cache_folder() / "_cache_relative_fragment"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     configuration = _activate_aether_cache_configuration(
@@ -69221,14 +69564,13 @@ def test_component_spellbook_bundle_path_uses_relative_config_fragment() -> None
     caching_system = spellbook._get_or_create_caching_system()
 
     assert configuration.system_cache_root_path == cache_root_fragment
-    # Bundle layout is <cache_root>/__conjure_cache__/<frame>/<conduit>.meldercache, so the bundle's
-    # parent directory is the frame directory under the configured root.
-    assert caching_system.bundle_path.parent == cache_root_path / "__conjure_cache__" / "default"
+    # Bundle layout is <the folder that the frame names>/<frame>__<conduit>.meldercache.
+    assert caching_system.bundle_path.parent == cache_root_path
 
 
 def test_component_spell_emit_cache_writes_payload_into_spellbook_cache() -> None:
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_emit_spell"
+        _cache_folder() / "_cache_emit_spell"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -69280,7 +69622,7 @@ def test_component_conduit_meld_does_not_reemit_after_conjure_staged_cache() -> 
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_emit_after_meld"
+        _cache_folder() / "_cache_emit_after_meld"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -69309,7 +69651,7 @@ def test_component_conduit_meld_does_not_reemit_after_conjure_staged_cache() -> 
 
 def test_component_spell_emit_cache_skips_existing_spell_id_payload() -> None:
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_emit_spell_skip_existing"
+        _cache_folder() / "_cache_emit_spell_skip_existing"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -69371,7 +69713,7 @@ def test_component_spell_with_object_payload_is_staged_as_a_reference() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_emit_object_payload"
+        _cache_folder() / "_cache_emit_object_payload"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -70579,7 +70921,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_configuratio
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_contract_override_operands.py
-CONTENT SHA256: dc016df1c8bbfbf50a80e80204ee76c75d2be58087b463b9cff59c25783b3936
+CONTENT SHA256: fa8b1995150ed7ee81d79c98c9f9d5449590ecfcce0ab6bff4c6726f90acfcf8
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -70598,7 +70940,6 @@ itself imports it as a top-level module (no `__init__.py` under `tests/`), which
 consumer class's `__module__` and therefore its spell id, so the writer must not be this process.
 """
 
-import inspect
 import json
 import os
 import shutil
@@ -70673,19 +71014,14 @@ class MapPayloadConsumer:
         self.service = service
 
 
-def _package_root() -> Path:
-    """Return the melder package root the runtime anchors relative cache fragments against."""
-    return Path(inspect.getfile(AethericFrameConfiguration)).resolve().parents[2]
-
-
 def _cache_root_fragment(name: str) -> Path:
-    """Return the package-relative cache root fragment for one test directory name."""
-    return Path("tests/component/melder/spellbook") / name
+    """Return the folder for one test, relative to Melder's cache folder."""
+    return Path(name)
 
 
 def _prepare_cache_root(fragment: Path) -> Path:
-    """Reset the repo-local cache root for the test and return its absolute path."""
-    path = _package_root() / fragment
+    """Empty the test's folder for build plans and return its absolute path."""
+    path = Aether().storage_folders.cache_folder / fragment
     if path.exists():
         shutil.rmtree(path)
     path.mkdir(parents=True, exist_ok=True)
@@ -70694,7 +71030,7 @@ def _prepare_cache_root(fragment: Path) -> Path:
 
 def _bundle_path(fragment: Path) -> Path:
     """Return the root conduit's `.meldercache` path under the default frame for one cache root."""
-    return (_package_root() / fragment / "__conjure_cache__" / "default" / "root.meldercache").resolve()
+    return (Aether().storage_folders.cache_folder / fragment / "default__root.meldercache").resolve()
 
 
 def _activate_cache(fragment: Path, *, enabled: bool) -> None:
@@ -87289,14 +87625,23 @@ END FILE: tests/component/melder/utilities/test_agent_text_reader_component.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/conftest.py
-CONTENT SHA256: 2ee4a74292d349292761708f7f2bb14b4f1d2ff423d3fe668165671374eab369
+CONTENT SHA256: 38f967ded61963adf6e5559d4280d0e72c110cb5d14e913470e955e4468c9e18
 SOURCE ENCODING: utf-8
 ================================================================================
 """Pytest configuration for Melder tests."""
-from __future__ import annotations
-
-from pathlib import Path
+import atexit
+import os
+import shutil
 import sys
+import tempfile
+from pathlib import Path
+
+# No test writes into the folders of the person who runs it (0.2.8354, GitHub #488). Every process of a run has a home
+# of its own, and the programs that a test starts inherit it. It has to be set here, at the top, because the import of
+# melder reads it, and a conftest further down imports melder.
+os.environ["MELDER_HOME"] = os.path.realpath(tempfile.mkdtemp(prefix="melder_tests_"))
+# It goes when the process ends. Windows may still hold a file of a program that a test left behind.
+atexit.register(shutil.rmtree, os.environ["MELDER_HOME"], ignore_errors=True)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SRC_PATH = PROJECT_ROOT / "src"
@@ -91029,14 +91374,14 @@ END FILE: tests/experimentation/many_registration_split_experiment.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/experimentation/melc_cache_ledger.py
-CONTENT SHA256: 5ee01e90aeb60bcaf9df40b38bcd3b1d892304d331956c66a9a10e51f1eb8b3b
+CONTENT SHA256: a30174072fffa95cc2ef971138a089f258c5ca6d3bf7427d1a110da0321cfce3
 SOURCE ENCODING: utf-8
 ================================================================================
 """
 melc cache ledger: what each cached creation plan does per creation, and what a codegen style could remove.
 
 WHY THIS EXISTS
-    Proof before design. A creation cache (`__conjure_cache__/<frame>/<conduit>.meldercache`) holds one
+    Proof before design. A creation cache (`<frame>__<conduit>.meldercache` in Melder's cache folder) holds one
     marshal bundle per conduit; each spell payload carries the family manifest, and for the generalized and
     many_only families the `no_overrides.steps_rows` the normal plan is re-emitted from at hydration. Those rows
     say what the emitted body does on every creation of that root: which sites are shared reads (singletons,
@@ -91060,7 +91405,7 @@ PRICES (VM, CPython 3.14t with the GIL disabled, directional; calibrated on the 
     MELC_NS_PLAN           the plan frame itself                                      25
 
 RUN
-    python tests/experimentation/melc_cache_ledger.py <cache root, or a directory holding __conjure_cache__>
+    python tests/experimentation/melc_cache_ledger.py <the folder that holds the bundles, at any depth>
 """
 
 import marshal
@@ -91169,10 +91514,9 @@ class RootLedger:
 
 
 def load_bundles(root: pathlib.Path) -> List[Tuple[pathlib.Path, Dict[str, Any]]]:
-    """Decode every `.meldercache` bundle under a conjure cache root; unreadable files are reported, not fatal."""
-    conjure = root / "__conjure_cache__" if (root / "__conjure_cache__").is_dir() else root
+    """Decode every `.meldercache` bundle of a build plan under a folder; unreadable files are reported, not fatal."""
     bundles: List[Tuple[pathlib.Path, Dict[str, Any]]] = []
-    for path in sorted(conjure.glob("*/*.meldercache")):
+    for path in sorted(root.rglob("*__*.meldercache")):
         try:
             bundles.append((path, marshal.loads(path.read_bytes())))
         except (ValueError, EOFError, TypeError) as exc:
@@ -98173,7 +98517,7 @@ END FILE: tests/experimentation/test_borrower_provider_validation_experiment.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/experimentation/test_cache_warm_meld_parity_probe.py
-CONTENT SHA256: add78fbec7c8b213a6add600370f88464a50fea818064a36d4c95db1b021f389
+CONTENT SHA256: b80bf9ebb0eb434905773269ba4184e31c3dcad0ee898f51a5424565cb9a7666
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -98214,7 +98558,6 @@ Env knobs:
 This is an experimentation surface, not production runtime code.
 """
 
-import inspect
 import marshal
 import os
 import shutil
@@ -98242,9 +98585,6 @@ from tests._frame_posture_test_support import (
 )
 
 from melder.aether.aether import Aether
-from melder.aether.aetheric_frame.aetheric_frame_configuration import (
-    AethericFrameConfiguration,
-)
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.creation_context.creation_context_builder import (
     CreationContextBuilder,
@@ -98447,18 +98787,14 @@ def _reset_runtime() -> None:
     Conduit._aether = fresh_aether
 
 
-def _package_root() -> Path:
+def _cache_folder() -> Path:
     """
-    Return the melder package root the runtime anchors cache fragments under.
+    Return Melder's cache folder, which a frame's own folder for build plans is relative to.
 
-    Contract:
-        Mirrors the component caching suite: must resolve to `src/melder`,
-        the same root `AethericFrameConfiguration` resolves relative cache
-        fragments against.
+    Returns:
+        Path: The folder that the runtime uses, as in the component caching suite.
     """
-    return Path(
-        inspect.getfile(AethericFrameConfiguration)
-    ).resolve().parents[2]
+    return Aether().storage_folders.cache_folder
 
 
 def _cache_root_fragment(*, prepare: bool) -> Path:
@@ -98472,16 +98808,16 @@ def _cache_root_fragment(*, prepare: bool) -> Path:
 
     Returns:
         Path:
-            Cache-root fragment relative to the melder package root.
+            The probe's folder, relative to Melder's cache folder.
     """
     cache_root_path = (
-        _package_root() / "tests/experimentation/_cache_parity_probe_root"
+        _cache_folder() / "_cache_parity_probe_root"
     )
     if prepare:
         if cache_root_path.exists():
             shutil.rmtree(cache_root_path)
         cache_root_path.mkdir(parents=True, exist_ok=True)
-    return cache_root_path.relative_to(_package_root())
+    return cache_root_path.relative_to(_cache_folder())
 
 
 def _build_runtime(
@@ -99629,7 +99965,7 @@ END FILE: tests/experimentation/test_deque_vs_list_append_popleft_experiment.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/experimentation/test_dynamic_bind_conjure_order_cache_speed_experiment.py
-CONTENT SHA256: e811deeb3b7d42a885b02b6131267337852ed9c11bf177e0196d282aa0a13794
+CONTENT SHA256: 77bc04c698ac8f3bda83cdb8124bd0b30a41718787c6363339eeeefb547ea896
 SOURCE ENCODING: utf-8
 ================================================================================
 """Opt-in cold/warm disk-cache extension of the five-object order speed test.
@@ -99700,22 +100036,21 @@ class CacheOrderBenchmark(OrderBenchmark):
         """Resolve the one cache file owned by an order; reject path escape."""
         if sequence not in self.SEQUENCES:
             raise ValueError(f"Unknown benchmark sequence: {sequence}")
-        path = (
-            self._cache_root / sequence / "__conjure_cache__" / self.FRAME_NAME / "root.meldercache"
-        ).resolve()
+        path = (self._cache_root / sequence / f"{self.FRAME_NAME}__root.meldercache").resolve()
         assert path.is_relative_to(self._cache_root)
         return path
 
     def _make_book(self) -> Spellbook:
         """Match the original configuration except for isolated cache posture.
 
-        The configuration accepts a package-relative fragment. Compute that
-        fragment from the task-owned absolute directory, and verify the public
-        resolver returns the intended path before any cache I/O occurs.
+        A frame names a folder relative to Melder's cache folder. Compute that
+        path from the task-owned absolute directory, and verify that it leads
+        there before any cache I/O occurs.
         """
         book = Spellbook(aetheric_frame=self.FRAME_NAME)
         expected_root = self._cache_root / self._case_sequence
-        fragment = Path(os.path.relpath(expected_root, Path(melder.__file__).resolve().parent))
+        cache_folder = melder.Aether().storage_folders.cache_folder
+        fragment = Path(os.path.relpath(expected_root, cache_folder))
         book.configure_aether_frame(
             system_state="dynamic",
             disposal=None,
@@ -99729,7 +100064,7 @@ class CacheOrderBenchmark(OrderBenchmark):
         posture = book._aetheric_frame.frame_configuration
         assert posture.system_state.name == "dynamic"
         assert posture.system_caching_enabled == (self._cache_mode != "disabled")
-        assert posture.resolve_system_cache_root_path() == expected_root
+        assert (cache_folder / posture.system_cache_root_path).resolve() == expected_root
         assert not book._crystallizer.activated
         return book
 
@@ -152434,7 +152769,7 @@ END FILE: tests/integration/melder/conduit/test_conduit_integration_transfer_own
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/conduit/test_conduit_integration_windows_held_cache_bundle.py
-CONTENT SHA256: 199ed38fc04520d95599e33db705a4c03caacd4852c88572f4fb70fbfceba87e
+CONTENT SHA256: 089beb1a638ad354fc74515c781effeed3336e3df58ccce3e5232854090ee885
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -152661,7 +152996,7 @@ def _make_cache_utility(cache_root_path: Path) -> CachingSystem:
 
     Returns:
         CachingSystem: A utility for frame "frame-a" and conduit "root"; its bundle is
-            `<cache_root_path>/frame-a/root.meldercache`.
+            `<cache_root_path>/frame-a__root.meldercache`.
     """
     return CachingSystem(
         frame_name="frame-a",
@@ -152772,7 +153107,8 @@ def cache_frame(fresh_world: None) -> Iterator[Callable[[str], Path]]:
         configuration = Aether()._ensure_frame(frame_name).frame_configuration
         assert configuration is not None
         configuration.with_system_caching_enabled(True)
-        folder = (configuration.resolve_conjure_cache_root_path() / frame_name).resolve()
+        configuration.with_system_cache_root_path(frame_name)
+        folder = (Aether().storage_folders.cache_folder / frame_name).resolve()
         if folder.exists():
             shutil.rmtree(folder)
         folders.append(folder)
@@ -152981,7 +153317,7 @@ def test_meld_returns_its_object_while_windows_refuses_its_cache_save(
     book.get_configuration().set_property("phase_scheduler_workers_per_spellbook", 1)
     book.bind(spell=HeldBundleSettings, existence=Existence.unique, permissions="create")
     root = book.conjure(dynamic=True, name="root")
-    bundle_path = folder / f"root{CachingSystem.BUNDLE_SUFFIX}"
+    bundle_path = folder / f"{frame_name}__root{CachingSystem.BUNDLE_SUFFIX}"
     assert bundle_path.exists(), f"Conjure did not save '{bundle_path}', so there is no bundle to hold."
     report_spell_id = root.bind(spell=HeldBundleReport, existence=Existence.unique, permissions="create")
     bytes_before = bundle_path.read_bytes()
@@ -153005,7 +153341,7 @@ def test_meld_returns_its_object_while_windows_refuses_its_cache_save(
     reloaded = CachingSystem(
         frame_name=frame_name,
         conduit_name="root",
-        cache_root_path=folder.parent,
+        cache_root_path=folder,
         logger=_test_logger(),
     )
     try:
@@ -153501,7 +153837,7 @@ END FILE: tests/integration/melder/crystallizer/test_bind_hook_recording.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_cleaned_record_names_656.py
-CONTENT SHA256: 7b46dcf247a99e65f22e9d99352bbe728843086c61141b3357159e967442d00b
+CONTENT SHA256: 9df21f0cb9463fb20820d7d5458aa3c3230e9f163452e99f00b5d7d3146c1320
 SOURCE ENCODING: utf-8
 ================================================================================
 """Major5 cached records retain terminal intent across CLEANED naming and both restore drivers."""
@@ -153588,7 +153924,7 @@ def _record_world(
 def _terminal_name_fixture(cache_file: Path, state_name: str) -> Dict[str, object]:
     """Keep a real major5 cached item intact apart from its documented legacy terminal-name spelling."""
     item = cast(Dict[str, object], json.loads(cache_file.read_text(encoding="utf-8")))
-    assert item["record_version"] == "5.1.0"
+    assert item["record_version"] == "5.2.0"
     payloads = cast(Dict[str, Dict[str, Dict[str, object]]], item["captured_payloads"])
     journal = cast(List[List[Union[int, str]]], item["journal_segment"])
     for kind in ("nexus_state", "mutation_research_state"):
@@ -160449,7 +160785,7 @@ END FILE: tests/integration/melder/crystallizer/test_named_lesser_persistence.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py
-CONTENT SHA256: cec5c3231481705b806038829d8ec1c04978b70ad8d77ef11b5e82324d8fe82e
+CONTENT SHA256: 22a201e8d72945b6622913ee0c805ce6ef9ebf975ec348079f16ae8cd2f61a11
 SOURCE ENCODING: utf-8
 ================================================================================
 """Real Nexus configuration checkpoint and cached reload enum contracts."""
@@ -160536,7 +160872,7 @@ def test_nexus_enum_names_remain_plain_through_checkpoint_and_cached_reload(
     profile = str(recorder.describe_checkpoint(checkpoint_id)["profile_name"])
     cache_file = cache_root / profile / f"{checkpoint_id}.json"
     cached = json.loads(cache_file.read_text(encoding="utf-8"))
-    assert cached["record_version"] == "5.1.0"
+    assert cached["record_version"] == "5.2.0"
     saved = cached["captured_payloads"]["nexus"]["root"]["configuration_payload"]
     for key, value in expected.items():
         assert saved[key] == value
@@ -161148,6 +161484,240 @@ def test_an_installed_leaf_edited_after_recording_reads_back_without_a_drift_ver
         conduit.cleanup()
 ================================================================================
 END FILE: tests/integration/melder/crystallizer/test_recorded_leaf_source_read_integration.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_restart_integration.py
+CONTENT SHA256: cb617d95eb2e33a6ba1d1743f166549df1796ae6a37b060ae1c21dab64e03140
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+A program saves its world, ends, and starts again, several times (0.2.8354, GitHub #510 and #511).
+
+`Aether().cleanup()` ends everything, and the next Aether has an empty record, as a new process has. So each start here
+is what a program does with `CrystallizerBootstrap` after a restart.
+"""
+from pathlib import Path
+from typing import Dict, Iterator, List
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_configuration import AetherConfiguration
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.asset_management.crystallizer_cache import CrystallizerCache
+from melder.crystallizer.asset_management.external_persistence_manager_configuration import (
+    ExternalPersistenceManagerConfiguration,
+)
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystal_loader_system.bootstrap_loader import CrystallizerBootstrap
+
+
+class Vault:
+    """Bound in the first run."""
+
+
+class Ledger:
+    """Bound in the second run."""
+
+
+class Second:
+    """Bound before the second save."""
+
+
+class Third:
+    """Bound before the third save."""
+
+
+class Fourth:
+    """Bound before the last save."""
+
+
+@pytest.fixture(autouse=True)
+def an_aether_of_its_own(tmp_path: Path) -> Iterator[None]:
+    """Each test has a home of its own. Whatever is left ends by the public call alone."""
+    _new_process(tmp_path)
+    yield
+    Aether().cleanup()
+
+
+def _new_process(home: Path) -> None:
+    """End everything, and begin again with the same files."""
+    Aether().cleanup()
+    Aether().activate(AetherConfiguration().with_defaults().with_melder_home(home).activate())
+
+
+def _configuration(limit: int = 100) -> CrystallizerConfiguration:
+    """Keep this many checkpoints, in memory and in the folder."""
+    return CrystallizerConfiguration().with_defaults().with_max_persistence_crystals(limit)
+
+
+def _save() -> str:
+    """Seal a checkpoint and write it."""
+    crystallizer = Aether().crystallizer
+    saved = crystallizer.create_checkpoint()
+    crystallizer.flush_checkpoint(saved)
+    return saved
+
+
+def _build(frame_name: str) -> None:
+    """Build one dynamic world with a root and one spell."""
+    book = Spellbook(aetheric_frame=frame_name)
+    book.configure_aether_frame(system_state="dynamic", disposal=None, disposal_method_names=None)
+    book.bind(spell=Vault, existence="unique")
+    book.conjure(name="root")
+
+
+def test_the_third_start_was_refused(tmp_path: Path) -> None:
+    """
+    A program saves in every run. Its own second save made its record count as broken, so the third start raised.
+
+    Every start brings back what the runs before have built, also what the second one added.
+    """
+    CrystallizerBootstrap().with_crystallizer_configuration(_configuration()).bootstrap()
+    _build("ops")
+    _save()
+
+    for start in range(2, 6):
+        _new_process(tmp_path)
+        report = CrystallizerBootstrap().with_crystallizer_configuration(_configuration()).bootstrap()
+
+        assert report["chain_report"]["verdict"] == "intact"
+        assert report["restore_report"]["status"] == "complete"
+        root = Aether().get_conduit_by_name("root", "ops")
+        assert isinstance(root.meld(Vault), Vault)
+        if start == 2:
+            root.bind(spell=Ledger, existence="unique")
+        assert isinstance(root.meld(Ledger), Ledger)
+        _save()
+
+
+def test_a_restart_with_a_database_loaded_an_older_world(tmp_path: Path) -> None:
+    """
+    The database keeps every checkpoint, and the folder only two. The start took the last one that it had read.
+
+    That was an old one, because those that the folder no longer has are read last. It said "complete" all the same.
+    """
+    database: Dict[str, Dict[str, object]] = {}
+
+    def manager() -> ExternalPersistenceManagerConfiguration:
+        """Connect the database, as every start has to."""
+        return (
+            ExternalPersistenceManagerConfiguration()
+            .with_upload_handler(lambda profile, checkpoint_id, item: database.__setitem__(checkpoint_id, item))
+            .with_download_handler(lambda checkpoint_id: database[checkpoint_id])
+            .with_list_handler(lambda profile: sorted(database))
+        )
+
+    def start() -> Dict[str, object]:
+        """Start as a pod does."""
+        bootstrap = CrystallizerBootstrap().with_crystallizer_configuration(_configuration(limit=2))
+        return bootstrap.with_external_persistence_manager(manager()).bootstrap()
+
+    start()
+    _build("ops")
+    saved: List[str] = [_save()]
+    for addition in (Second, Third, Fourth):
+        Aether().get_conduit_by_name("root", "ops").bind(spell=addition, existence="unique")
+        saved.append(_save())
+    assert sorted(database) == sorted(saved)
+
+    _new_process(tmp_path)
+    report = start()
+
+    assert report["restored_checkpoint_id"] == saved[-1]
+    assert isinstance(Aether().get_conduit_by_name("root", "ops").meld(Fourth), Fourth)
+
+
+def test_two_programs_share_a_profile_and_each_loads_its_own_world(tmp_path: Path) -> None:
+    """Both save into `default`. A load of one program's checkpoint builds that program's world, and not the other's."""
+    saved = {}
+    for frame_name in ("shop", "game"):
+        _new_process(tmp_path)
+        Aether().crystallizer.activate(_configuration().activate())
+        _build(frame_name)
+        _save()
+        saved[frame_name] = _save()
+
+    for frame_name, checkpoint_id in saved.items():
+        _new_process(tmp_path)
+        crystallizer = Aether().crystallizer
+        crystallizer.activate(_configuration().activate())
+        crystallizer.reload_profile_from_cache("default")
+
+        assert crystallizer.load_checkpoint(checkpoint_id)["status"] == "complete"
+        assert list(Aether().list_frame_names()) == [frame_name]
+
+
+def test_a_restart_came_up_empty_when_another_program_deleted_an_old_checkpoint_meanwhile(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Two programs share a full profile. One starts and has listed the files, when the other one saves and deletes the
+    oldest. The start took that for a profile without any checkpoint, and began an empty world without a word. Now it
+    goes on without that file, because the newest checkpoint doesn't need it.
+    """
+    saved: List[str] = []
+    for _ in range(2):
+        _new_process(tmp_path)
+        CrystallizerBootstrap().with_crystallizer_configuration(_configuration()).bootstrap()
+        if not saved:
+            _build("ops")
+        saved.append(_save())
+    _new_process(tmp_path)
+    list_the_files = CrystallizerCache.list_cached_item_ids_for_profile
+
+    def and_then_lose_one(cache: CrystallizerCache, profile_name: str) -> List[str]:
+        """List the files, and let the other program delete the oldest right afterward."""
+        listed = list_the_files(cache, profile_name)
+        (tmp_path / "data" / "default" / "{0}.json".format(saved[0])).unlink()
+        return listed
+
+    monkeypatch.setattr(CrystallizerCache, "list_cached_item_ids_for_profile", and_then_lose_one)
+    report = CrystallizerBootstrap().with_crystallizer_configuration(_configuration()).bootstrap()
+
+    assert report["restored_checkpoint_id"] == saved[1]
+    assert report["restore_report"]["status"] == "complete"
+
+
+def test_a_restart_under_a_named_profile_failed(tmp_path: Path) -> None:
+    """
+    A program names a profile, because it isn't the only one that saves. Its second start raised a KeyError.
+
+    A new process knew only `default`. Now the start makes the profile its own, so what the program saves goes there.
+    """
+    for start in range(1, 4):
+        _new_process(tmp_path)
+        boot = CrystallizerBootstrap().with_crystallizer_configuration(_configuration()).with_profile("shop")
+
+        report = boot.bootstrap()
+
+        assert (report["restored_checkpoint_id"] is None) == (start == 1)
+        if start == 1:
+            _build("ops")
+        assert isinstance(Aether().get_conduit_by_name("root", "ops").meld(Vault), Vault)
+        saved = _save()
+        assert (tmp_path / "data" / "shop" / "{0}.json".format(saved)).is_file()
+
+    assert not (tmp_path / "data" / "default").exists()
+
+
+def test_a_start_that_meets_the_world_of_another_program_says_what_to_do(tmp_path: Path) -> None:
+    """
+    Two programs share `default`, and the other one has saved last. Its classes don't exist here, so the start is refused.
+    """
+    Aether().crystallizer.activate(_configuration().activate())
+    _build("ops")
+    path = tmp_path / "data" / "default" / "{0}.json".format(_save())
+    path.write_text(path.read_text(encoding="utf-8").replace(__name__, "a_module_of_another_program"), encoding="utf-8")
+    _new_process(tmp_path)
+
+    with pytest.raises(RuntimeError, match="with_profile.*MELDER_HOME"):
+        CrystallizerBootstrap().with_crystallizer_configuration(_configuration()).bootstrap()
+
+    assert list(Aether().list_frame_names()) == []
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_restart_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_after_aether_cleanup_integration.py
@@ -168658,10 +169228,9 @@ END FILE: tests/integration/melder/spellbook/test_book_teardown_retires_parked_v
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_cache_runtime_integration.py
-CONTENT SHA256: e788b7f0d6c6b15f1bb69c08e152286cb51fd9cbe114c502609652f7b6b86cb7
+CONTENT SHA256: cb733745ad9f4dd761e711a935a1a04a7916ea5e7dbbed91b6ffef25d1f73295
 SOURCE ENCODING: utf-8
 ================================================================================
-import inspect
 from importlib import import_module
 import marshal
 import shutil
@@ -168671,9 +169240,6 @@ from typing import Dict, Optional
 import pytest
 
 from melder.aether.aether import Aether
-from melder.aether.aetheric_frame.aetheric_frame_configuration import (
-    AethericFrameConfiguration,
-)
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spellbook import Spellbook
@@ -168699,28 +169265,22 @@ def reset_runtime_for_cache_integration() -> None:
     _reset_runtime_singletons()
 
 
-def _package_root() -> Path:
+def _cache_folder() -> Path:
     """
-    Return the installed melder package root for relative cache fragments.
+    Return Melder's cache folder, which a frame's own folder for build plans is relative to.
 
     Contract:
-        Must resolve to the SAME root the runtime anchors relative cache
-        fragments against (`src/melder`). `AethericFrameConfiguration` lives at
-        `src/melder/aether/aetheric_frame/aetheric_frame_configuration.py`, so
-        the package root is three parents up. The old two-parent version
-        resolved to `src/melder/aether`, which made `_prepare_case_cache_root`
-        clean empty decoy directories while the runtime's real cache
-        directories accumulated stale bundles across pytest sessions and
-        poisoned every namespace-sensitive cache assertion in this module.
+        Must be the SAME folder that the runtime uses, or `_prepare_case_cache_root`
+        empties a decoy while old bundles pile up in the real one, and poison
+        every namespace-sensitive cache assertion in this module. It lies under
+        the home of this test run (0.2.8354, GitHub #488).
     """
-    return Path(
-        inspect.getfile(AethericFrameConfiguration)
-    ).resolve().parents[2]
+    return Aether().storage_folders.cache_folder
 
 
 def _prepare_case_cache_root(label: str) -> Path:
-    """Reset one package-root-local cache folder for a test case."""
-    path = _package_root() / "tests/integration/melder/spellbook" / label
+    """Empty one folder inside Melder's cache folder for a test case."""
+    path = _cache_folder() / label
     if path.exists():
         shutil.rmtree(path)
     path.mkdir(parents=True, exist_ok=True)
@@ -168728,8 +169288,8 @@ def _prepare_case_cache_root(label: str) -> Path:
 
 
 def _build_cache_root_fragment(cache_root_path: Path) -> Path:
-    """Convert an absolute cache root into a package-relative fragment."""
-    return Path(cache_root_path.relative_to(_package_root()))
+    """Convert an absolute folder into a path relative to Melder's cache folder."""
+    return Path(cache_root_path.relative_to(_cache_folder()))
 
 
 def _make_spellbook(
@@ -169244,7 +169804,7 @@ END FILE: tests/integration/melder/spellbook/test_cache_runtime_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_cache_schema_version_integration.py
-CONTENT SHA256: c6086fb775dbd151c91546b42c3920b2b50c069966d1759c1856cc38f7d65c0c
+CONTENT SHA256: 3062b25d1a1bf0659f6b64fb66f888e9f8a51a56f6729f4b790b896af3a3444e
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -169315,7 +169875,7 @@ def test_cache_schema_version_history_accepts_only_current_bundle(
     conduit_name = "root"
     spell_id = "a" * 64
     cache_root = tmp_path / "cache"
-    bundle_path = cache_root / frame_name / f"{conduit_name}.meldercache"
+    bundle_path = cache_root / f"{frame_name}__{conduit_name}.meldercache"
     bundle_path.parent.mkdir(parents=True, exist_ok=True)
     bundle_path.write_bytes(marshal.dumps({
         "version": bundle_version,
@@ -172192,7 +172752,7 @@ END FILE: tests/integration/melder/spellbook/test_separated_version_is_known_to_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_socket_cache_strenum_657.py
-CONTENT SHA256: c703250af4326f10b76a5758bf629778c149e1878dd2f4f4f1a1a6bb0b10d012
+CONTENT SHA256: f19ba07dbccc2e94e304f05ede464da2c4fd85eba39be3dc3a82e6c18f58e458
 SOURCE ENCODING: utf-8
 ================================================================================
 """Cache-hit replay of an unresolved socket after the #657 enum conversion."""
@@ -172202,7 +172762,6 @@ from pathlib import Path
 import pytest
 
 from melder.aether.aether import Aether
-from melder.aether.aetheric_frame.aetheric_frame_configuration import AethericFrameConfiguration
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.spellbook import Spellbook
 from melder.aether.spellbook.spellbook_creation_system import SpellbookCreationSystem
@@ -172251,7 +172810,7 @@ def test_cached_unresolved_socket_keeps_its_numeric_plan_contract(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A cache-hit world keeps the unresolved refusal and supplied-value behavior."""
-    monkeypatch.setattr(AethericFrameConfiguration, "resolve_system_cache_root_path", lambda self: tmp_path)
+    monkeypatch.setenv("MELDER_HOME", str(tmp_path))
     try:
         book, conduit = _conjure_world()
         with pytest.raises(UnresolvedInputError):
@@ -195617,6 +196176,158 @@ def test_conjure_with_nothing_at_the_address_succeeds_and_a_meld_override_suppli
     assert root.meld(SpectrumBuilders, override={"service_builder": builder}).service_builder is builder
 ================================================================================
 END FILE: tests/integration/melder/spellbook/test_spellmap_consumer_waits_for_its_provider_integration.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/integration/melder/storage/test_storage_integration.py
+CONTENT SHA256: 6799e09082daed45883b3655b1ee88102c798acab9ea1f0eae554c0061688308
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Real processes, and the folders that they write into (0.2.8354, GitHub #488 and #506).
+
+Each program here is a process of its own, with a `MELDER_HOME` that only it and its siblings use.
+"""
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import List, Set
+
+import pytest
+
+import melder
+
+PROGRAM = '''
+"""A program that binds, conjures, melds, and saves a checkpoint and a formation."""
+from melder import Aether, CrystallizerConfigurationBuilder, Spellbook
+
+
+class Thing:
+    """Something to build."""
+
+
+crystallizer = Aether().crystallizer
+crystallizer.activate(CrystallizerConfigurationBuilder().with_defaults().activate())
+book = Spellbook(aetheric_frame="ops")
+book.configure_aether_frame(system_state="dynamic", disposal=None, disposal_method_names=None)
+book.bind(spell=Thing, existence="unique")
+assert isinstance(book.conjure(name="root").meld(Thing), Thing)
+saved = crystallizer.create_checkpoint()
+try:
+    crystallizer.flush_checkpoint(saved)
+    crystallizer.save_formation("nightly", frame_name="ops")
+    print("saved")
+except OSError as error:
+    print("refused:", error)
+'''
+
+
+def _start(code: str, home: str, folder: Path, *flags: str) -> subprocess.Popen:
+    """
+    Start one program.
+
+    Args:
+        code: What it does.
+        home: The `MELDER_HOME` that it gets.
+        folder: The folder that it runs in.
+        flags: More flags for Python.
+
+    Returns:
+        subprocess.Popen: The running program.
+    """
+    surroundings = dict(os.environ, MELDER_HOME=home, PYTHONPATH=str(Path(melder.__file__).resolve().parents[1]))
+    return subprocess.Popen(
+        [sys.executable, "-B", *flags, "-c", code], cwd=folder, env=surroundings,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+
+
+def _finish(program: subprocess.Popen) -> List[str]:
+    """Wait for a program that has to succeed, and return what it printed and what it complained about."""
+    printed, complained = program.communicate(timeout=120)
+    assert program.returncode == 0, complained
+    return [printed, complained]
+
+
+def _package_files() -> Set[Path]:
+    """List the files of the installed package, without those that Python itself writes."""
+    package = Path(melder.__file__).resolve().parent
+    return {path for path in package.rglob("*") if path.is_file() and "__pycache__" not in path.parts}
+
+
+def test_melder_wrote_into_its_installed_package(tmp_path: Path) -> None:
+    """A read-only `site-packages` is enough now. Everything that a program stores lies under its home."""
+    before = _package_files()
+
+    printed, _ = _finish(_start(PROGRAM, str(tmp_path / "home"), tmp_path))
+
+    assert printed.strip() == "saved"
+    assert _package_files() - before == set()
+    files = [path.relative_to(tmp_path / "home") for path in (tmp_path / "home").rglob("*") if path.is_file()]
+    assert sorted({path.parts[0] for path in files}) == ["cache", "data"]
+    assert {path.name for path in files if path.parts[0] == "cache"} == {
+        "bind_guard.meldercache", "agent_documentation.meldercache", "ops__root.meldercache",
+    }
+    assert Path("data", "default", "__formations__", "nightly.json") in files
+
+
+def test_an_import_left_its_cache_files_open(tmp_path: Path) -> None:
+    """The second import reads the caches that the first one has written, and closes them (GitHub #506)."""
+    home = str(tmp_path / "home")
+    _finish(_start("import melder", home, tmp_path))
+
+    _, complained = _finish(_start("import melder", home, tmp_path, "-W", "always::ResourceWarning"))
+
+    assert "ResourceWarning" not in complained
+
+
+def test_a_relative_home_stops_the_first_world_and_not_the_import(tmp_path: Path) -> None:
+    """The error names the variable. Nothing is written into the folder that the program happens to run in."""
+    code = "import melder\ntry:\n    melder.Spellbook()\nexcept ValueError as error:\n    print(error)\n"
+
+    printed, _ = _finish(_start(code, "relative", tmp_path))
+
+    assert "MELDER_HOME" in printed and "'relative'" in printed
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_home_that_cannot_be_written_only_stops_the_saves(tmp_path: Path) -> None:
+    """The program runs without its caches. What it saves on purpose is refused, with the folder and the way out."""
+    blocked = tmp_path / "blocked"
+    blocked.write_text("a file where the home would be", encoding="utf-8")
+
+    printed, _ = _finish(_start(PROGRAM, str(blocked), tmp_path))
+
+    assert printed.startswith("refused:")
+    assert str(blocked / "data") in printed and "MELDER_HOME" in printed
+
+
+def test_a_new_version_starts_in_several_processes_at_once(tmp_path: Path) -> None:
+    """All of them delete the caches of the older version. What was saved stays, and none of them fails."""
+    older = tmp_path / "home" / "cache" / "melder-0.2.1" / "copy"
+    older.mkdir(parents=True)
+    for number in range(50):
+        (older / "{0}.meldercache".format(number)).write_bytes(b"x")
+    kept = tmp_path / "home" / "data" / "default" / "01M59YRC0A0000000000000000.json"
+    kept.parent.mkdir(parents=True)
+    kept.write_text("{}", encoding="utf-8")
+
+    programs = [_start("import melder", str(tmp_path / "home"), tmp_path) for _ in range(4)]
+    for program in programs:
+        _finish(program)
+
+    assert not older.parent.exists()
+    assert kept.is_file()
+
+
+@pytest.mark.parametrize("name", ["__melder_cache__"])
+def test_the_package_ships_no_folder_for_its_caches(name: str) -> None:
+    """The empty module that held the folder is gone. A checkout can still have old files there, and nobody reads them."""
+    folder = Path(melder.__file__).resolve().parent / name
+
+    assert not list(folder.glob("*.py"))
+================================================================================
+END FILE: tests/integration/melder/storage/test_storage_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/mocks/SKILLS.MD
@@ -277625,7 +278336,7 @@ END FILE: tests/unit/melder/aether/spellbook/test_conjure_settle_or_inherit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_aether.py
-CONTENT SHA256: 0c25ca8ee9b9546f3b6122111956892f80b14733cbbb9f616eb8dacae0657016
+CONTENT SHA256: e0925f0d21da5d40a5ff12c29a8d8f69306008c8f72aa4a9cf5e2a7991c18c9c
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 import logging
@@ -279502,7 +280213,8 @@ def test_aetheric_frame_configuration_defaults_disable_system_caching() -> None:
     Contract:
         - Fresh AethericFrameConfiguration instances expose
           system_caching_enabled=True.
-        - The stored cache-root fragment is package-relative `__melder_cache__`.
+        - The folder for its build plans is `__melder_cache__`, inside Melder's
+          cache folder.
     """
     from pathlib import Path
 
@@ -279536,15 +280248,13 @@ def test_aetheric_frame_configuration_mutator_can_disable_system_caching() -> No
     assert configuration.system_caching_enabled is False
 
 
-def test_aetheric_frame_configuration_resolves_cache_root_under_package_root() -> None:
+def test_an_absolute_cache_folder_is_refused_and_the_error_says_what_moves_it() -> None:
     """
-    Verify the frame cache-root fragment resolves under the installed package root.
+    A frame names a folder inside Melder's cache folder, so it can't leave it (0.2.8354, GitHub #488).
 
     Contract:
-    - The stored config value remains relative.
-    - The resolver materializes the absolute package-local cache path.
+    - The error names the two ways that move everything that Melder stores.
     """
-    import inspect
     from pathlib import Path
 
     configuration = AethericFrameConfiguration(
@@ -279553,12 +280263,10 @@ def test_aetheric_frame_configuration_resolves_cache_root_under_package_root() -
         ai_native_enabled=False,
         rift_enabled=False,
     )
-    expected_root = (
-        Path(inspect.getfile(AethericFrameConfiguration)).resolve().parent.parent.parent
-        / "__melder_cache__"
-    )
 
-    assert configuration.resolve_system_cache_root_path() == expected_root
+    with pytest.raises(ValueError, match="with_melder_home.*MELDER_HOME"):
+        configuration.with_system_cache_root_path(Path.cwd())
+
 
 def test_cleanup_failure_logging(mock_frame_cls):
     """If a frame fails to clean, error is logged."""
@@ -316431,7 +317139,7 @@ END FILE: tests/unit/melder/aether/test_rift_validation_mode.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_root_configuration_value_snapshots.py
-CONTENT SHA256: 2f8c8297f47c2f3ab4a976b7841d2b1b0187553e7721c2ec796a7157f0e49e4e
+CONTENT SHA256: 1fc29eec08d27f8656c57a24dd37fa33f9d4c0c86fe05e5b1432677f5ce70617
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -316522,6 +317230,7 @@ def _public_values(configuration: RootConfiguration) -> dict[str, object]:
             "channel_logger_resolver": configuration.channel_logger_resolver,
             "default_logger": configuration.default_logger,
             "process_wide_unique_spell_ids": configuration.process_wide_unique_spell_ids,
+            "melder_home": configuration.melder_home,
         }
     keys = configuration.get_configuration_dictionary().keys()
     assert all(configuration.has_property(key) for key in keys)
@@ -316622,6 +317331,7 @@ def test_aether_snapshot_holds_logger_values_by_reference() -> None:
         "channel_logger_resolver",
         "default_logger",
         "process_wide_unique_spell_ids",
+        "melder_home",
     }
 
 
@@ -318607,7 +319317,7 @@ END FILE: tests/unit/melder/build_assets/test_agent_metadata_builder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/build_assets/test_build_asset_runner.py
-CONTENT SHA256: 0502f294598a3b797a88934dffe164573366d29d8e77e6d86e58d9b0cd787787
+CONTENT SHA256: 06845f0d54e6fc3615a6c82a4f5fb094b4282318d51cbf77fb3f46c1a217285e
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -318737,16 +319447,6 @@ def _shipped_asset_names() -> List[str]:
     return sorted(p.parent.name for p in _load_runner().discover_builders())
 
 
-# Assets whose loader hydrates through a `.meldercache` cache. NOT every asset has one,
-# and the omission is a design decision rather than an oversight:
-# `_system_documents` deliberately has no cache because a cache amortises
-# COMPUTATION and there is none - its payload is already a string - and because
-# a cache read at import would defeat the laziness that keeps four
-# package-scope documents off the boot path.
-#
-# Listed explicitly rather than discovered so that REMOVING a cache from an
-# asset that should have one fails here instead of quietly reducing coverage.
-_CACHED_ASSETS = ("bind_guard", "agent_documentation")
 
 
 @pytest.fixture
@@ -319245,35 +319945,6 @@ def test_shipped_assets_follow_the_directory_convention(asset_name):
     assert manifest.name == f"{bare}_manifest.py", (
         f"{asset_name}: manifest named {manifest.name!r}, breaking the convention"
     )
-
-
-@pytest.mark.parametrize("asset_name", _CACHED_ASSETS)
-def test_shipped_assets_cache_under_melder_cache(asset_name):
-    """
-    Purpose:
-        The `.meldercache` is a CACHE and must land in the shared cache root, not
-        beside the source it was derived from. A committed marshal bundle is
-        interpreter-specific - `marshal` carries no cross-version guarantee -
-        and this repo runs 3.10 while targeting 3.14t, so the previous layout
-        would have handed one interpreter's bundle to another.
-    Contract:
-        The cache path is `__melder_cache__/__<asset>__/<asset>.meldercache`, matching
-        the `<root>/<scope>/<name>.meldercache` shape `CachingSystem` uses, and it is
-        NOT inside `_build_assets`.
-    """
-    # Loaded BY PATH, like everything else in this file: `import melder` would
-    # boot `Aether()` and would also defeat
-    # `test_running_the_runner_never_imports_melder` for any test ordered after
-    # this one.
-    asset_cache = _load_module_by_path(
-        "_rt_asset_cache",
-        _REPO_ROOT / "src" / "melder" / "utilities" / "caching_system" / "asset_cache.py",
-    )
-    path = pathlib.Path(asset_cache.cache_path_for(asset_name))
-    assert path.name == f"{asset_name}.meldercache"
-    assert path.parent.name == f"__{asset_name}__"
-    assert path.parent.parent.name == "__melder_cache__"
-    assert "_build_assets" not in path.parts
 
 
 @pytest.mark.parametrize("asset_name", _shipped_asset_names())
@@ -320333,7 +321004,7 @@ END FILE: tests/unit/melder/build_assets/test_system_documents_builder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/asset_management/test_asset_crud_completion.py
-CONTENT SHA256: 7b3b25a4f0889363d996330d29ec5dc6afd8024b0c742e00c8539e73958318f3
+CONTENT SHA256: 562d7534b7ea89014b50ca4c8f1e5c9d2033319b7a1e4d0cdea6b4a6e8c496b8
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -320341,8 +321012,8 @@ Unit tests for the asset CRUD completion lane (2026-07-11): the
 self-describing MeshInterfaceContract and the two new cache delete
 verbs (single checkpoint evict + formation delete).
 
-All cache tests redirect the cache root to a pytest tmp_path - the real
-root under src/melder/__melder_cache__ is never touched.
+All cache tests redirect the cache root to a pytest tmp_path - the user's
+own data folder is never touched.
 """
 import pytest
 
@@ -328023,7 +328694,7 @@ END FILE: tests/unit/melder/crystallizer/crystal_loader_system/test_restore_spel
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_checkpoint_chain_integrity.py
-CONTENT SHA256: f40585b5d569b0875cb409345a5f3380721835d555461eaedff52457df32c3c9
+CONTENT SHA256: 86620e8a8d53c3e76e7d71b53743aee7c8efc6b53fcfe989cdf82e6cd503428c
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -328116,8 +328787,8 @@ def test_empty_seal_windows_list_without_breaking_the_verdict():
 def test_retention_dropout_reports_truncated_prefix_and_mints_no_duplicates():
     """
     Contract: FIFO dropout truncates the head - the verdict says so - and
-    the max-based mint keeps numbering monotonic (the count-based mint
-    duplicated numbers exactly here).
+    the numbering goes on. The profile counts what it has sealed (counting
+    what was still retained duplicated numbers exactly here).
     """
     system, emit = _system_with_journal_driver()
     system.set_checkpoint_retention(2)
@@ -328142,11 +328813,11 @@ def test_retention_dropout_reports_truncated_prefix_and_mints_no_duplicates():
     system.cleanup()
 
 
-def test_full_dropout_restart_is_detected_by_the_first_window():
+def test_full_dropout_shows_in_the_number_and_in_the_first_window():
     """
-    Contract: when every crystal of a profile is gone, fresh numbering
-    restarts at 1 - but the first retained window starting past sequence 1
-    still betrays the lost prefix ("truncated_prefix", never "intact").
+    Contract: when every crystal of a profile is gone, the next one still
+    says how many came before it ("truncated_prefix", never "intact"). Until
+    0.2.8353 its number began at 1 again, and only its window told.
     """
     system, emit = _system_with_journal_driver()
     emit()
@@ -328157,8 +328828,8 @@ def test_full_dropout_restart_is_detected_by_the_first_window():
     emit()
     system.create_checkpoint()
     report = system.verify_checkpoint_chain()
-    assert report["first_checkpoint_number"] == 1
-    assert report["dropped_prefix_count"] == 0
+    assert report["first_checkpoint_number"] == 2
+    assert report["dropped_prefix_count"] == 1
     assert report["verdict"] == "truncated_prefix"
     assert report["restorable"] is False
     system.cleanup()
@@ -328185,12 +328856,13 @@ def test_missing_middle_crystal_reports_broken_with_evidence():
 
 def test_duplicate_checkpoint_number_reports_broken():
     """
-    Contract: two retained crystals sharing one checkpoint number report a
-    duplicate_checkpoint_number break.
+    Contract: two retained crystals of one line sharing one checkpoint
+    number report a duplicate_checkpoint_number break. Two lines both begin
+    with 1, and that is none.
     """
     system, emit = _system_with_journal_driver()
     emit()
-    system.create_checkpoint()
+    line_id = system.describe_checkpoint(system.create_checkpoint())["line_id"]
     forged = PersistenceCrystal(
         checkpoint_id="01FORGEDDUPLICATE0000000000",
         profile_name="default",
@@ -328199,6 +328871,7 @@ def test_duplicate_checkpoint_number_reports_broken():
         journal_segment=[],
         captured_payloads={},
         sequence_range=(2, 1),
+        line_id=line_id,
     )
     system._checkpoint_crystals_by_id[forged.id] = forged
     report = system.verify_checkpoint_chain()
@@ -328266,6 +328939,156 @@ def test_intact_chain_is_restorable_control():
     system.cleanup()
 ================================================================================
 END FILE: tests/unit/melder/crystallizer/persistence/test_checkpoint_chain_integrity.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_checkpoint_lines.py
+CONTENT SHA256: feedf8842c20f2cdaeebe8a191b0b8dec7befa855b71561d20650326b93965a0
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+A load follows one line of saves (0.2.8354, GitHub #510).
+
+Programs that share a profile save into one folder, and so do two runs of one program. Each of them counts its
+checkpoints from 1. A load took every checkpoint of the profile whose number wasn't higher, so it mixed the worlds of
+several runs. Now each checkpoint says which line of saves it belongs to.
+"""
+from typing import Dict, List
+
+import pytest
+
+from melder.crystallizer.crystals.recorded_unit_state import RecordedUnitState
+from melder.crystallizer.persistence.persistence_system import PersistenceSystem
+
+
+def _run(count: int, profile_name: str = "default") -> List[Dict[str, object]]:
+    """
+    Play one program that saves several times and ends.
+
+    Args:
+        count: How many checkpoints it saves.
+        profile_name: The profile that it saves under.
+
+    Returns:
+        List[Dict[str, object]]: What lies in the folder afterward, oldest first.
+    """
+    record = PersistenceSystem()
+    if profile_name != "default":
+        record.create_profile(profile_name)
+    saved = []
+    for _ in range(count):
+        record.record_nexus_state(RecordedUnitState.enabled)
+        saved.append(record.cached_item_form(record.create_checkpoint()))
+    record.cleanup()
+    return saved
+
+
+def _ids(saved: List[Dict[str, object]]) -> List[str]:
+    """Name the checkpoints."""
+    return [str(item["checkpoint_id"]) for item in saved]
+
+
+def test_a_load_mixed_the_worlds_of_two_programs() -> None:
+    """Each program gets its own checkpoints back, whatever the other one has saved beside them."""
+    first, second = _run(3), _run(2)
+    reader = PersistenceSystem()
+    reader.insert_cached_items(first + second)
+
+    assert reader.detach_profile_chain(_ids(second)[-1])["checkpoint_ids"] == _ids(second)
+    assert reader.detach_profile_chain(_ids(first)[-1])["checkpoint_ids"] == _ids(first)
+    assert reader.detach_profile_chain(_ids(first)[1])["checkpoint_ids"] == _ids(first)[:2], "up to the one asked for"
+    reader.cleanup()
+
+
+def test_the_checkpoints_of_a_second_run_counted_as_broken() -> None:
+    """The report is about the line of the newest checkpoint, and names that one. The other runs don't disturb it."""
+    first, second = _run(3), _run(2)
+    reader = PersistenceSystem()
+    reader.insert_cached_items(second + first)
+
+    report = reader.verify_checkpoint_chain()
+
+    assert report["verdict"] == "intact"
+    assert report["restorable"] is True
+    assert report["ledger_count"] == 2
+    assert report["last_checkpoint_id"] == _ids(second)[-1], "made last, although it came into memory first"
+    reader.cleanup()
+
+
+def test_a_program_that_goes_on_after_loading_begins_a_line_of_its_own() -> None:
+    """It has the old checkpoints in memory, and records its world anew. Its first save is number 1 of a new line."""
+    before = _run(3)
+    record = PersistenceSystem()
+    record.insert_cached_items(before)
+    record.record_nexus_state(RecordedUnitState.enabled)
+
+    own = record.create_checkpoint()
+
+    assert record.describe_checkpoint(own)["checkpoint_number"] == 1
+    assert record.detach_profile_chain(own)["checkpoint_ids"] == [own]
+    assert record.verify_checkpoint_chain()["verdict"] == "intact"
+    record.cleanup()
+
+
+def test_a_cleared_profile_brought_its_old_world_back() -> None:
+    """After `clear_profile`, the record begins empty. A load of what comes afterward doesn't reach behind that."""
+    record = PersistenceSystem()
+    record.record_nexus_state(RecordedUnitState.enabled)
+    old = record.create_checkpoint()
+    record.clear_profile("default")
+    record.record_mutation_research_state(RecordedUnitState.enabled)
+
+    new = record.create_checkpoint()
+
+    assert record.detach_profile_chain(new)["checkpoint_ids"] == [new]
+    assert record.detach_profile_chain(old)["checkpoint_ids"] == [old]
+    record.cleanup()
+
+
+def test_the_number_goes_on_when_older_checkpoints_have_left_the_memory() -> None:
+    """A profile's number is its own. It doesn't start again because other profiles have filled the memory."""
+    record = PersistenceSystem()
+    record.set_checkpoint_retention(1)
+    record.create_profile("other", activate=False)
+    record.record_nexus_state(RecordedUnitState.enabled)
+    record.create_checkpoint("default")
+    record.create_checkpoint("other")
+    record.record_nexus_state(RecordedUnitState.disabled)
+
+    third = record.create_checkpoint("default")
+
+    assert record.describe_checkpoint(third)["checkpoint_number"] == 2
+    report = record.verify_checkpoint_chain("default")
+    assert (report["verdict"], report["dropped_prefix_count"]) == ("truncated_prefix", 1)
+    record.cleanup()
+
+
+def test_an_older_checkpoint_without_a_line_loads_as_before() -> None:
+    """A database can still hold checkpoints of Melder 0.2.8353. They count as one line, in the order of their numbers."""
+    older = _run(3)
+    for item in older:
+        del item["line_id"]
+        item["record_version"] = "5.1.0"
+    newer = _run(1)
+    reader = PersistenceSystem()
+    reader.insert_cached_items(newer + older)
+
+    assert reader.detach_profile_chain(_ids(older)[-1])["checkpoint_ids"] == _ids(older)
+    assert reader.detach_profile_chain(_ids(newer)[-1])["checkpoint_ids"] == _ids(newer)
+    reader.cleanup()
+
+
+@pytest.mark.parametrize("missing", [0, 1])
+def test_a_line_with_a_missing_checkpoint_says_so(missing: int) -> None:
+    """What a line has lost still shows, at its beginning and in its middle."""
+    saved = _run(3)
+    del saved[missing]
+    reader = PersistenceSystem()
+    reader.insert_cached_items(saved)
+
+    assert reader.verify_checkpoint_chain()["verdict"] == ("truncated_prefix" if missing == 0 else "broken")
+    reader.cleanup()
+================================================================================
+END FILE: tests/unit/melder/crystallizer/persistence/test_checkpoint_lines.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_cluster_crystal.py
@@ -328526,7 +329349,7 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_contract_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_crystallizer_cache.py
-CONTENT SHA256: 73f73e270b72edfa85ff2fe91a74209f121116432cfd0e92f852368de4e6e9de
+CONTENT SHA256: 32f4136e433b63e2837b7d0c7cea382e578eceef431ca769d0da496b74b8776e
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -328534,8 +329357,8 @@ Unit + component tests for the LOCAL crystallizer cache: atomic JSON
 storage of checkpoint cached-items, the flush / reload verbs, and history
 recovery across PersistenceSystem instances (the cache's whole purpose).
 
-All tests redirect the cache root to a pytest tmp_path - the real root
-under src/melder/__melder_cache__ is never touched.
+All tests redirect the cache root to a pytest tmp_path - the user's own
+data folder is never touched.
 """
 import json
 from pathlib import Path
@@ -328960,12 +329783,12 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_external_persistence_m
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_kit_export_import.py
-CONTENT SHA256: b75f16e47be43536b671782e49782e4757a4b4554b8182763a3e92ae64c7b7e6
+CONTENT SHA256: b8e05dcd6847479f9de7e3489b3817f48139ad3ac69f08cf1cfd458a81ea2d89
 SOURCE ENCODING: utf-8
 ================================================================================
 """
 Unit tests for the profile-scoped checkpoint cache (owner ruling: the
-cache IS the transport - profile folders under __crystallizer_cache__,
+cache IS the transport - profile folders under Melder's data folder,
 FIFO file retention without a DB emitter, and reload_profile_from_cache
 as the "import a world" verb). Supersedes the removed kit layer.
 
@@ -329050,7 +329873,7 @@ def _cached_ids_for_profile(profile_name):
 def test_flush_stores_checkpoints_under_their_profile_folder(cache_root):
     """
     Contract: cached checkpoints land at
-    __crystallizer_cache__/{profile}/{checkpoint_id}.json - a profile
+    <the folder of all profiles>/{profile}/{checkpoint_id}.json - a profile
     name with checkpoints under it, nothing else.
     """
     system, assets, emit = _world_with_journal_driver()
@@ -331425,7 +332248,7 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_persistence_twins.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py
-CONTENT SHA256: 54d1992e6f649f74017682835efc1df7917653bb1674118191f03aa0fe798f3b
+CONTENT SHA256: 329ea254b05aafef00cfab89add3cd356e76d0be66c4b50d657c92df713a1d16
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -331489,13 +332312,13 @@ def test_record_version_parses_and_defaults():
 
 def test_record_version_stamp_and_gate():
     """
-    Contract: stamp writes CURRENT (5.1.0 since the elastic retention settings of #351)
+    Contract: stamp writes CURRENT (5.2.0 since a checkpoint names its line of saves, #510)
     under the shared key; the read gate passes the current major at any
     minor and refuses a NEWER major with the upgrade instruction. An older
     major is refused too (next test).
     """
     stamped = RecordVersion.stamp({"anything": 1})
-    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "5.1.0"
+    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "5.2.0"
 
     RecordVersion.check_readable(stamped, "self-stamped artifact")
     RecordVersion.check_readable(
@@ -335167,7 +335990,7 @@ END FILE: tests/unit/melder/crystallizer/test_spell_crystal_binding_hash.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py
-CONTENT SHA256: 59c18f6e194ef82b66c0790f518ddc855bfc8a589517114700e0e7370df0fe43
+CONTENT SHA256: 373226a2155feed385643224079c452eb85183684e931b64cce0ff808cfc86fa
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -335342,21 +336165,23 @@ def test_managed_bind_options_is_empty_without_a_recorded_mode() -> None:
     assert SpellCrystal.managed_bind_options({}) == {}
 
 
-def test_record_version_is_5_1_and_refuses_the_4_x_records_that_carried_the_options() -> None:
+def test_record_version_is_5_2_and_refuses_the_4_x_records_that_carried_the_options() -> None:
     """
     4.2.0 added the managed options and 4.3.0 the binding hash (minors). 5.0.0 refuses every 4.x record (the owner's
     call, 2026-10-25: a record made before every version of an index shared its binding cannot promise it), so the
-    options are read from 5.x records only. 5.0.1 (a patch, #327) notes the custody change of 2026-11-16, and 5.1.0
-    (a minor, #351) adds the elastic retention settings; 5.0.0 and 5.0.1 records stay readable.
+    options are read from 5.x records only. 5.0.1 (a patch, #327) notes the custody change of 2026-11-16, 5.1.0
+    (a minor, #351) adds the elastic retention settings, and 5.2.0 (a minor, #510) a checkpoint's line of saves;
+    all older 5.x records stay readable.
     """
-    assert RecordVersion.CURRENT == "5.1.0"
+    assert RecordVersion.CURRENT == "5.2.0"
     for older in ("4.1.0", "4.2.0", "4.3.0"):
         with pytest.raises(ValueError, match=r"older than the oldest this melder reads \(5\.0\.0\)"):
             RecordVersion.check_readable({RecordVersion.KEY: older}, "older record")
     RecordVersion.check_readable({RecordVersion.KEY: "5.0.0"}, "record from before the custody note")
     RecordVersion.check_readable({RecordVersion.KEY: "5.0.1"}, "record from before the retention settings")
-    RecordVersion.check_readable({RecordVersion.KEY: "5.1.0"}, "current record")
-    with pytest.raises(ValueError, match="newer than this code's 5.1.0"):
+    RecordVersion.check_readable({RecordVersion.KEY: "5.1.0"}, "record from before the line of saves")
+    RecordVersion.check_readable({RecordVersion.KEY: "5.2.0"}, "current record")
+    with pytest.raises(ValueError, match="newer than this code's 5.2.0"):
         RecordVersion.check_readable({RecordVersion.KEY: "6.0.0"}, "future record")
 
 
@@ -417219,6 +418044,202 @@ def test_error_without_exception_context_emits_plain_record(
 END FILE: tests/unit/melder/utilities/logger/test_safe_logger_lifecycle_and_exc_info_regression.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/unit/melder/utilities/storage/test_storage_folders.py
+CONTENT SHA256: 589cbe209038f64c67ab13c82e8981444a516d257fe44acad2ec451d270362f5
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Where Melder stores things on the disk (0.2.8354, GitHub #488).
+
+Every test names the folders itself, so none of them looks into the user's own ones.
+"""
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from threading import Barrier, Thread
+from typing import Dict, List
+
+import pytest
+
+from melder.__version__ import __version__
+from melder.utilities.storage import storage_folders
+from melder.utilities.storage.storage_folders import StorageFolders
+
+
+def test_melder_home_moves_both_folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The variable holds one path. The cache and what people saved lie beside each other under it."""
+    monkeypatch.setenv("MELDER_HOME", str(tmp_path))
+
+    folders = StorageFolders()
+
+    assert folders.data_folder == tmp_path / "data"
+    assert folders.cache_folder.parent == tmp_path / "cache" / "melder-{0}".format(__version__)
+
+
+def test_a_home_given_in_code_comes_before_the_variable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A program that names a home means it, also when the variable is wrong. A text and a path both do."""
+    monkeypatch.setenv("MELDER_HOME", "somewhere/relative")
+
+    assert StorageFolders(tmp_path / "mine").data_folder == tmp_path / "mine" / "data"
+    assert StorageFolders(str(tmp_path / "mine")).data_folder == tmp_path / "mine" / "data"
+
+
+@pytest.mark.parametrize(("system", "variables", "cache", "data"), [
+    ("linux", {}, ".cache/melder", ".local/share/melder"),
+    ("linux", {"XDG_CACHE_HOME": "my_cache", "XDG_DATA_HOME": "my_data"}, "my_cache/melder", "my_data/melder"),
+    ("darwin", {}, "Library/Caches/melder", "Library/Application Support/melder"),
+    ("win32", {"LOCALAPPDATA": "local"}, "local/melder/Cache", "local/melder/Data"),
+    ("win32", {}, "AppData/Local/melder/Cache", "AppData/Local/melder/Data"),
+])
+def test_the_usual_folders_of_each_system(
+        system: str,
+        variables: Dict[str, str],
+        cache: str,
+        data: str,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without a home of its own, Melder uses the folders that programs use on that system."""
+    for name in ("MELDER_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "LOCALAPPDATA"):
+        monkeypatch.delenv(name, raising=False)
+    for name, folder in variables.items():
+        monkeypatch.setenv(name, str(tmp_path / folder))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setattr(storage_folders.sys, "platform", system)
+
+    folders = StorageFolders()
+
+    assert folders.cache_folder.parent.parent == tmp_path / cache
+    assert folders.data_folder == tmp_path / data
+
+
+def test_an_empty_melder_home_counts_as_not_set(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Some systems can't unset a variable. An empty one means the same."""
+    monkeypatch.setenv("MELDER_HOME", "")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(storage_folders.sys, "platform", "win32")
+
+    assert StorageFolders().data_folder == tmp_path / "melder" / "Data"
+
+
+def test_a_relative_melder_home_raises_when_somebody_asks_for_a_folder(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The object itself can be made, so an import goes on. Whoever needs a folder hears what is wrong, and where."""
+    monkeypatch.setenv("MELDER_HOME", "somewhere/relative")
+    folders = StorageFolders()
+
+    for ask in (folders.check, folders.open_cache_folder, lambda: folders.data_folder, lambda: folders.cache_folder):
+        with pytest.raises(ValueError, match="MELDER_HOME.*somewhere/relative"):
+            ask()
+
+
+def test_two_environments_share_what_was_saved_and_not_their_caches(tmp_path: Path) -> None:
+    """
+    Two copies of Melder are installed on one computer.
+
+    What people saved is found from both, so a new environment or a moved project loses nothing. Their caches lie apart.
+    Each copy here holds only the version and this one class: it needs nothing else of Melder, so the loader that runs
+    at import can use it.
+    """
+    source = Path(storage_folders.__file__).resolve()
+    answers: List[List[str]] = []
+    for environment in ("one", "two"):
+        package = tmp_path / environment / "melder"
+        (package / "utilities" / "storage").mkdir(parents=True)
+        shutil.copy(source, package / "utilities" / "storage" / source.name)
+        shutil.copy(source.parents[2] / "__version__.py", package / "__version__.py")
+        (package / "__init__.py").write_text("", encoding="utf-8")
+        script = ("from melder.utilities.storage.storage_folders import StorageFolders\n"
+                  "folders = StorageFolders()\nprint(folders.cache_folder)\nprint(folders.data_folder)\n")
+        surroundings = dict(os.environ, PYTHONPATH=str(package.parent), MELDER_HOME=str(tmp_path / "home"))
+        done = subprocess.run(
+            [sys.executable, "-B", "-c", script], env=surroundings, capture_output=True, text=True, timeout=60, check=True,
+        )
+        answers.append(done.stdout.split("\n")[:2])
+
+    assert answers[0][0] != answers[1][0]
+    assert Path(answers[0][0]).parent == Path(answers[1][0]).parent, "both are of one version"
+    assert answers[0][1] == answers[1][1]
+
+
+def test_a_new_version_deletes_the_caches_of_older_ones_and_nothing_else(tmp_path: Path) -> None:
+    """Only a folder that has the name of a version of Melder goes, and only when that version is older."""
+    cache = tmp_path / "cache"
+    for name in ("melder-0.0.1", "melder-0.2.8000", "melder-99.0.0", "melder-notes", "0.0.1", "somebody_else"):
+        (cache / name / "inside").mkdir(parents=True)
+        (cache / name / "inside" / "file.txt").write_text("x", encoding="utf-8")
+    (cache / "melder-0.0.2").write_text("a file and no folder", encoding="utf-8")
+    (tmp_path / "data" / "default").mkdir(parents=True)
+
+    own = StorageFolders(tmp_path).open_cache_folder()
+
+    assert own.is_dir()
+    assert sorted(entry.name for entry in cache.iterdir()) == sorted([
+        "melder-{0}".format(__version__), "melder-99.0.0", "melder-notes", "0.0.1", "somebody_else", "melder-0.0.2",
+    ])
+    assert (tmp_path / "data" / "default").is_dir()
+
+
+def test_a_version_that_has_its_folder_already_deletes_nothing(tmp_path: Path) -> None:
+    """An older program still runs, and has made its cache again. The newer one leaves it alone from then on."""
+    folders = StorageFolders(tmp_path)
+    folders.open_cache_folder()
+    older = tmp_path / "cache" / "melder-0.0.1"
+    older.mkdir()
+
+    folders.open_cache_folder()
+
+    assert older.is_dir()
+
+
+def test_a_deleted_cache_folder_is_made_again(tmp_path: Path) -> None:
+    """Whoever wants the space back may delete the cache at any time."""
+    folders = StorageFolders(tmp_path)
+    shutil.rmtree(folders.open_cache_folder().parents[1])
+
+    assert folders.open_cache_folder().is_dir()
+
+
+def test_many_first_starts_at_once(tmp_path: Path) -> None:
+    """Several processes of a new version start together, and all of them delete the same old folders."""
+    for number in range(20):
+        old = tmp_path / "cache" / "melder-0.0.{0}".format(number)
+        old.mkdir(parents=True)
+        (old / "plan.meldercache").write_bytes(b"x")
+    together = Barrier(8)
+    failures: List[BaseException] = []
+
+    def start() -> None:
+        """Open the folder at the same moment as the others."""
+        together.wait()
+        try:
+            StorageFolders(tmp_path).open_cache_folder()
+        except BaseException as error:
+            failures.append(error)
+
+    threads = [Thread(target=start) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+
+    assert failures == []
+    assert [entry.name for entry in (tmp_path / "cache").iterdir()] == ["melder-{0}".format(__version__)]
+
+
+def test_a_cache_folder_that_cannot_be_made_is_no_error(tmp_path: Path) -> None:
+    """It's only a cache. Whoever writes into the folder meets the error there, and goes on without it."""
+    (tmp_path / "cache").write_text("a file where the folder would be", encoding="utf-8")
+    folders = StorageFolders(tmp_path)
+
+    assert folders.open_cache_folder() == folders.cache_folder
+    assert not folders.cache_folder.exists()
+================================================================================
+END FILE: tests/unit/melder/utilities/storage/test_storage_folders.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/unit/melder/utilities/synchronization/test_cancellation_event_signal.py
 CONTENT SHA256: 44e53efe1b20a17ec219682c1e2f886d1d49b2c178d59f53f80664fb964e5157
 SOURCE ENCODING: utf-8
@@ -421828,8 +422849,122 @@ def test_run_for_scheduler_on_cleaned_unit_is_noop():
 END FILE: tests/unit/melder/utilities/synchronization/test_unit_of_work.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/unit/melder/utilities/test_asset_cache.py
+CONTENT SHA256: 05f2c071ec5573429e020b717215519f106b29e08f2637cc603f90e8493d9946
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+The loader for Melder's own built files, which runs while `melder` is imported (0.2.8354, GitHub #488 and #506).
+
+Its bundles are only there for speed. So nothing about them may ever stop an import.
+"""
+import gc
+import warnings
+from pathlib import Path
+from typing import List
+
+import pytest
+
+from melder.utilities.caching_system.asset_cache import cache_path_for, hydrate
+from melder.utilities.storage.storage_folders import StorageFolders
+
+
+@pytest.fixture()
+def manifest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Stand for the committed file that a bundle is made from, with a home of its own for the bundle."""
+    monkeypatch.setenv("MELDER_HOME", str(tmp_path / "home"))
+    path = tmp_path / "manifest.py"
+    path.write_text("ENTRIES = 1\n", encoding="utf-8")
+    return path
+
+
+def _load(manifest: Path, built: List[str], payload: object = "the payload") -> object:
+    """
+    Load the asset once, and note whether it had to be built.
+
+    Args:
+        manifest: The file that it's made from.
+        built: Gets one entry for each time that it was built.
+        payload: What building gives.
+
+    Returns:
+        object: What the loader handed out.
+    """
+    def build() -> object:
+        """Build it, which the bundle is there to avoid."""
+        built.append("built")
+        return payload
+
+    return hydrate("some_asset", str(manifest), build)
+
+
+@pytest.mark.parametrize("asset_name", ["bind_guard", "agent_documentation"])
+def test_a_bundle_lies_in_the_cache_folder_and_never_beside_its_source(asset_name: str, tmp_path: Path) -> None:
+    """A bundle is made by one interpreter and read by the same one, so it can't be shipped with the package."""
+    path = Path(cache_path_for(asset_name, StorageFolders(tmp_path)))
+
+    assert path.name == "{0}.meldercache".format(asset_name)
+    assert path.parent.parent == StorageFolders(tmp_path).cache_folder
+    assert "_build_assets" not in path.parts
+
+
+def test_the_second_load_reads_the_bundle(manifest: Path) -> None:
+    """The first load builds and saves. The next one builds nothing."""
+    built: List[str] = []
+
+    assert [_load(manifest, built), _load(manifest, built)] == ["the payload", "the payload"]
+    assert built == ["built"]
+
+
+def test_a_changed_manifest_or_a_broken_bundle_is_built_again(manifest: Path) -> None:
+    """The committed file is the truth. A bundle of an older one, or one that nobody can read, is made anew."""
+    built: List[str] = []
+    _load(manifest, built)
+    manifest.write_text("ENTRIES = 200\n", encoding="utf-8")
+
+    assert _load(manifest, built, payload="the new one") == "the new one"
+    Path(cache_path_for("some_asset", StorageFolders())).write_bytes(b"broken")
+    assert _load(manifest, built, payload="the new one") == "the new one"
+    assert _load(manifest, built) == "the new one", "it was saved again"
+    assert len(built) == 3
+
+
+@pytest.mark.parametrize("home", ["somewhere/relative", "a_file"])
+def test_a_home_that_cannot_be_used_only_costs_the_cache(
+        home: str,
+        manifest: Path,
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A wrong variable and a folder that can't be made both mean: build it every time, and say nothing."""
+    monkeypatch.chdir(manifest.parent)
+    (manifest.parent / "a_file").write_text("x", encoding="utf-8")
+    monkeypatch.setenv("MELDER_HOME", home if home == "somewhere/relative" else str(manifest.parent / home))
+    built: List[str] = []
+
+    assert [_load(manifest, built), _load(manifest, built)] == ["the payload", "the payload"]
+
+    assert len(built) == 2
+    assert sorted(path.name for path in manifest.parent.iterdir()) == ["a_file", "manifest.py"]
+
+
+def test_a_loaded_bundle_was_left_open(manifest: Path) -> None:
+    """Python closed it at some later time, and said so in a ResourceWarning (GitHub #506)."""
+    built: List[str] = []
+    _load(manifest, built)
+
+    with warnings.catch_warnings(record=True) as complaints:
+        warnings.simplefilter("always", ResourceWarning)
+        _load(manifest, built)
+        gc.collect()
+
+    assert complaints == []
+    assert built == ["built"]
+================================================================================
+END FILE: tests/unit/melder/utilities/test_asset_cache.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/unit/melder/utilities/test_caching_system.py
-CONTENT SHA256: 3b931efaa3b7c355201876f677db80c9263d1fd3a50a0e264b88722b4ed805d9
+CONTENT SHA256: da5ab21877065b2e5928d13f0244b348de444df51295af5a64b903b9284f16df
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -421941,9 +423076,9 @@ def _write_cache_bundle(cache_root: Path, contents: bytes) -> Path:
         contents: Serialized bundle or deliberately corrupt bytes.
 
     Returns:
-        Path: The frame-a/root.meldercache file read by _make_cache_utility.
+        Path: The frame-a__root.meldercache file read by _make_cache_utility.
     """
-    bundle_path = cache_root / "frame-a" / "root.meldercache"
+    bundle_path = cache_root / "frame-a__root.meldercache"
     bundle_path.parent.mkdir(parents=True, exist_ok=True)
     bundle_path.write_bytes(contents)
     return bundle_path
@@ -422032,7 +423167,7 @@ def test_caching_system_builds_expected_bundle_metadata() -> None:
 
     assert caching_system.conduit_name == "alpha"
     assert caching_system.bundle_path == (
-        cache_root_path / "frame-b" / "alpha.meldercache"
+        cache_root_path / "frame-b__alpha.meldercache"
     )
 
 
@@ -422303,7 +423438,7 @@ def test_caching_system_never_reads_a_legacy_melc_bundle(tmp_path: Path) -> None
     Regression: a current-format bundle under the retired `.melc` name is never read.
 
     Contract:
-        Since 0.2.8223 a conduit cache bundle is `<frame>/<conduit>.meldercache`. A bundle that
+        Since 0.2.8354 a conduit cache bundle is `<frame>__<conduit>.meldercache`. A bundle that
         would be admitted under that name, written beside it under the old `.melc` name, leaves
         the cache cold: Melder neither migrates nor deletes such a file.
 
@@ -422313,13 +423448,13 @@ def test_caching_system_never_reads_a_legacy_melc_bundle(tmp_path: Path) -> None
     Returns:
         None. The legacy file is untouched and no cached spell is exposed.
     """
-    legacy_path = tmp_path / "frame-a" / "root.melc"
+    legacy_path = tmp_path / "frame-a__root.melc"
     legacy_path.parent.mkdir(parents=True, exist_ok=True)
     legacy_bytes = marshal.dumps(_make_populated_cache_bundle())
     legacy_path.write_bytes(legacy_bytes)
     caching_system = _make_cache_utility(cache_root_path=tmp_path)
     try:
-        assert caching_system.bundle_path == tmp_path / "frame-a" / "root.meldercache"
+        assert caching_system.bundle_path == tmp_path / "frame-a__root.meldercache"
         assert tuple(caching_system.cached_spell_ids) == ()
         assert legacy_path.read_bytes() == legacy_bytes
     finally:
@@ -422578,8 +423713,147 @@ def test_caching_system_accepts_current_bundle_without_world_stamp_as_unstamped(
 END FILE: tests/unit/melder/utilities/test_caching_system.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/unit/melder/utilities/test_caching_system_limit.py
+CONTENT SHA256: 5830fe16d79f4bfe732092a4d9a8250dfc24ee82caf8c77155d47d81c0ef51ef
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+The saved build plans have a limit, and all worlds share one folder (0.2.8354, GitHub #509 and #488).
+
+Nothing deleted a plan until 0.2.8353. A program that builds a world for each customer got a folder that grew for ever.
+"""
+import os
+from pathlib import Path
+from threading import Barrier, Thread
+from typing import List
+
+import pytest
+
+from melder.utilities.caching_system.caching_system import CachingSystem
+
+
+def _save(folder: Path, world: str, root: str = "root", stamp: str = "") -> Path:
+    """
+    Save the plan of one world.
+
+    Args:
+        folder: The folder that the plans lie in.
+        world: The name of the world.
+        root: The name of its root conduit.
+        stamp: Something to find again in the file.
+
+    Returns:
+        Path: The file of the plan.
+    """
+    plan = CachingSystem(frame_name=world, conduit_name=root, cache_root_path=folder)
+    plan.set_world_stamp(stamp)
+    assert plan.emit() is True
+    path = plan.bundle_path
+    plan.cleanup()
+    return path
+
+
+def _age(path: Path, seconds: int) -> None:
+    """Set back the time at which a plan was saved, because several are saved within one tick of the clock."""
+    then = path.stat().st_mtime - seconds
+    os.utime(path, (then, then))
+
+
+def test_the_plan_that_was_saved_longest_ago_goes_first(tmp_path: Path) -> None:
+    """A hundred plans fit. With one more, the one that nobody has saved for the longest time goes."""
+    paths = [_save(tmp_path, "world_{0}".format(number)) for number in range(100)]
+    for number, path in enumerate(paths):
+        _age(path, 1000 - number)
+    _save(tmp_path, "world_0")
+
+    newest = _save(tmp_path, "world_100")
+
+    assert len(list(tmp_path.iterdir())) == 100
+    assert not paths[1].exists(), "it was saved longest ago, because the first one was saved again"
+    assert paths[0].exists() and paths[2].exists() and newest.exists()
+
+
+def test_a_plan_that_was_just_saved_never_goes(tmp_path: Path) -> None:
+    """The clock was set back, so every other plan seems to be newer."""
+    for number in range(100):
+        _age(_save(tmp_path, "world_{0}".format(number)), -3600)
+
+    assert _save(tmp_path, "the_new_one").exists()
+    assert len(list(tmp_path.iterdir())) == 100
+
+
+def test_many_writers_keep_the_limit_and_none_fails(tmp_path: Path) -> None:
+    """Several processes save new plans into the full folder, and want to delete the same old ones."""
+    for number in range(100):
+        _save(tmp_path, "old_{0}".format(number))
+    together = Barrier(6)
+    failures: List[BaseException] = []
+
+    def work(name: int) -> None:
+        """Save ten new worlds beside the others."""
+        together.wait()
+        try:
+            for number in range(10):
+                _save(tmp_path, "new_{0}_{1}".format(name, number))
+        except BaseException as error:
+            failures.append(error)
+
+    threads = [Thread(target=work, args=(name,)) for name in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+
+    assert failures == []
+    assert len(list(tmp_path.glob("*.meldercache"))) <= 100
+
+
+def test_a_folder_that_cannot_be_listed_fails_no_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A folder can take a new file and still refuse to be listed. The plan is saved, and only the limit waits."""
+    def refuse(path: Path) -> None:
+        """Answer as such a folder does."""
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(os, "scandir", refuse)
+
+    assert _save(tmp_path, "ops").exists()
+
+
+@pytest.mark.parametrize("world", ["tenant:42", "a/b", "..", "50%", "Kunde Müller", "con"])
+def test_a_world_can_have_any_name(world: str, tmp_path: Path) -> None:
+    """The name of a world isn't made for files. Its plan is saved in the folder all the same, and found again."""
+    path = _save(tmp_path, world, stamp="found")
+
+    assert path.parent == tmp_path
+    again = CachingSystem(frame_name=world, conduit_name="root", cache_root_path=tmp_path)
+    assert again.world_stamp == "found"
+    again.cleanup()
+
+
+def test_two_worlds_whose_names_differ_in_case_never_read_each_other(tmp_path: Path) -> None:
+    """Windows and macOS take "Shop" and "shop" for one file. The rename makes it one on every system."""
+    _save(tmp_path, "Shop", stamp="the first one's").rename(tmp_path / "shop__root.meldercache")
+
+    other = CachingSystem(frame_name="shop", conduit_name="root", cache_root_path=tmp_path)
+
+    assert other.world_stamp == ""
+    other.cleanup()
+
+
+def test_two_worlds_whose_names_meet_never_read_each_other(tmp_path: Path) -> None:
+    """World "a__b" with the root "c", and world "a" with the root "b__c", would have the same file."""
+    _save(tmp_path, "a__b", "c", stamp="the first one's")
+
+    other = CachingSystem(frame_name="a", conduit_name="b__c", cache_root_path=tmp_path)
+
+    assert other.world_stamp == ""
+    other.cleanup()
+================================================================================
+END FILE: tests/unit/melder/utilities/test_caching_system_limit.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/unit/melder/utilities/test_caching_system_refused_save.py
-CONTENT SHA256: 5a59fa24b5d3112f5c100cdbb8d299ee32e368aaf697cf8cd8906a4b85bf00af
+CONTENT SHA256: eef93bf307d8c882df90939c036d68ba801b80b5eea8c7a969d3c98fd5522a70
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -422997,7 +424271,7 @@ def test_refused_cache_folder_returns_false_and_creates_nothing(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
-    A frame folder that cannot be created makes the save refused, and no file is written.
+    A cache folder that cannot be created makes the save refused, and no file is written.
 
     Args:
         tmp_path: The test's isolated cache root.
@@ -423012,17 +424286,16 @@ def test_refused_cache_folder_returns_false_and_creates_nothing(
             raise PermissionError(errno.EACCES, "Permission denied (injected)", os.fspath(path))
         real_mkdir(path, *args, **kwargs)
 
-    caching_system = _make_cache_utility(tmp_path)
+    caching_system = _make_cache_utility(tmp_path / "plans")
     try:
         caching_system.upsert_spell_payload("a" * 64, {"resolve_route_key": "refused"})
         monkeypatch.setattr(Path, "mkdir", mkdir)
         refused = caching_system.emit()
-        frame_folder = caching_system.bundle_path.parent
     finally:
         caching_system.cleanup()
 
     assert refused is False
-    assert not frame_folder.exists()
+    assert not (tmp_path / "plans").exists()
 
 
 def test_temp_file_that_cannot_be_removed_is_logged_not_raised(

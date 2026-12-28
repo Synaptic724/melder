@@ -16,7 +16,7 @@ Activating a recorder afterward does not imply it observed earlier bindings.
 
 | Name | Partitions or identifies |
 | --- | --- |
-| Persistence profile | The content window receiving recorded emissions |
+| Persistence profile | The content window receiving recorded emissions, and the folder that its checkpoints are saved in |
 | Checkpoint ID | A particular checkpoint in ledger creation order |
 | Research set | An independent body of declared version history and residency |
 | Aetheric frame | A live runtime world |

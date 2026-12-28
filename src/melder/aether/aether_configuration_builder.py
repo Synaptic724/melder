@@ -1,7 +1,8 @@
 import logging
 import threading
 from collections.abc import Callable
-from typing import Any, Optional
+from pathlib import Path
+from typing import Any, Optional, Union
 
 from melder.aether.aether_configuration import AetherConfiguration
 from melder.utilities.general_base.cleanable import Cleanable
@@ -231,6 +232,39 @@ class AetherConfigurationBuilder(Cleanable):
         """
         self.check_cleaned()
         self._configuration.with_default_logger(logger)
+        return self
+
+    def with_melder_home(
+            self,
+            path: Optional[Union[str, Path]],
+    ) -> AetherConfigurationBuilder:
+        """
+        Set the folder under which Melder stores everything (0.2.8354, GitHub #488).
+
+        Contract:
+            - Delegates to `AetherConfiguration.with_melder_home` and returns the
+              BUILDER. `None` lets `MELDER_HOME` or the system decide.
+
+        Threading:
+            State transitions are applied under the configuration lock.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Raises:
+            RuntimeError: If the configuration has been cleaned.
+            TypeError: If `path` is neither a str, a Path nor None.
+            ValueError: If `path` isn't absolute.
+
+        Returns:
+            AetherConfigurationBuilder: This builder.
+
+        Args:
+            path:
+                An absolute path, or None.
+        """
+        self.check_cleaned()
+        self._configuration.with_melder_home(path)
         return self
 
     def build(self) -> AetherConfiguration:

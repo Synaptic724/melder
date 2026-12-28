@@ -30,8 +30,11 @@ from melder.crystallizer.crystals.spell_index_crystal import (
 )
 from melder.crystallizer.persistence.persistence_system import PersistenceSystem
 from melder.crystallizer.synthetic_module import SyntheticModule
+from melder.utilities.custom_exceptions.storage_folder_error import StorageFolderError
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
+from melder.utilities.helpers.init_helpers import InitHelpers
+from melder.utilities.logger.safe_logger import SafeLogger
 
 if TYPE_CHECKING:
     from melder.aether.aether import Aether
@@ -141,6 +144,7 @@ class Crystallizer(Cleanable):
         "_checkpoint_interval_seconds",
         "_last_automatic_checkpoint_monotonic",
         "_auto_flush_checkpoints",
+        "_logger",
     ]
 
     def __new__(
@@ -238,14 +242,20 @@ class Crystallizer(Cleanable):
             self._configuration: Optional[CrystallizerConfiguration] = None
             self._configured: bool = False
             self._activated: bool = False
+            # Silent until `activate()`: the Aether builds this root before the
+            # utility system that hands out loggers.
+            self._logger: SafeLogger = InitHelpers.resolve_safe_logger(None)
             self._persistence_system: PersistenceSystem = PersistenceSystem()
             # Same-rank children (V3 ownership): the record and the asset
             # system. The asset system BORROWS the record (feedstock in,
             # insert sink back) and OWNS the cache + the optional
             # ExternalPersistenceManager the user attaches via
-            # configure_external_persistence_manager.
+            # configure_external_persistence_manager. Its files lie where
+            # the Aether's StorageFolders say (0.2.8354, GitHub #488).
             self._asset_management_system: AssetManagementSystem = (
-                AssetManagementSystem(self._persistence_system)
+                AssetManagementSystem(
+                    self._persistence_system, storage_folders=aether.storage_folders
+                )
             )
             # The unfold owner (V3 third child): every load runs through
             # its mediated admission pipeline and it remembers the last
@@ -279,7 +289,8 @@ class Crystallizer(Cleanable):
             - Idempotent and terminal; public methods reject later use.
             - Cleans the loader and asset borrowers before the persistence
               record they reference, preserving the V3 edge and lock laws.
-            - Cleans the installed configuration after all three subsystems.
+            - Cleans the installed configuration after all three subsystems,
+              and its logger last.
             - Resets class-level singleton state only after instance teardown.
 
         Returns:
@@ -328,6 +339,8 @@ class Crystallizer(Cleanable):
             del self._configuration
             del self._aether
             del self._id
+            self._logger.cleanup()
+            del self._logger
         with Crystallizer._lock:
             Crystallizer._instance = None
             Crystallizer._initialized = False
@@ -619,6 +632,8 @@ class Crystallizer(Cleanable):
               activated".
             - This is the switch every emission seam in the codebase checks, which is
               why a missing record never implies a failed operation upstream.
+            - Takes the logger that the Aether's utility system hands out now. It
+              stays silent when a program hasn't switched on Melder's logging.
 
         Args:
             configuration:
@@ -641,6 +656,7 @@ class Crystallizer(Cleanable):
                 "CrystallizerConfiguration must be activated before activating Crystallizer."
             )
         self._configuration.validate()
+        self._refresh_logger()
         with self._lock:
             self._activated = True
             # Install the checkpoint policy from the frozen configuration:
@@ -692,6 +708,30 @@ class Crystallizer(Cleanable):
                 and self._aether.configuration is not None
         ):
             self._aether.configuration.emit_configured_twin_when_recording()
+
+    def _refresh_logger(self) -> None:
+        """
+        Internal
+
+        Take the logger that the hosted utility system hands out now.
+
+        Contract:
+            - Cleans the wrapper that it replaces, except when both wrap the same
+              logger: cleaning the old one would then end the new one, too.
+
+        Returns:
+            None.
+        """
+        displaced = self._logger
+        self._logger = InitHelpers.resolve_channel_logger(
+            self,
+            groups=["crystallizer", "persistence"],
+            system_groups=["crystallizer", "aether"],
+            props={"component": "crystallizer"},
+            channels="system",
+        )
+        if displaced._logger is not self._logger._logger:
+            displaced.cleanup()
 
     def _emit_policy_twin(self, profile_name: Optional[str] = None) -> None:
         """
@@ -774,6 +814,11 @@ class Crystallizer(Cleanable):
               cannot hot-loop on every subsequent emit.
             - Ledger retention (FIFO dropout) is enforced by the
               persistence system at every seal.
+            - A file that can't be written fails no caller (0.2.8354, GitHub
+              #488): the change that set this off, such as a late bind, has
+              done its work already. The refusal is logged at WARNING, and the
+              checkpoint stays in memory. Any other error propagates, also one
+              of an external manager with strict uploads.
 
         Returns:
             None.
@@ -799,7 +844,14 @@ class Crystallizer(Cleanable):
             # immediately (one atomic JSON write per interval), then to
             # the external manager when one is attached (the DB opt-in).
             # S3 decomposition: one asset verb runs both legs.
-            self._asset_management_system.flush_checkpoint(sealed_id)
+            try:
+                self._asset_management_system.flush_checkpoint(sealed_id)
+            except StorageFolderError as error:
+                self._logger.warning(
+                    f"An automatic checkpoint wasn't written: {error} It stays in memory, and "
+                    f"flush_checkpoint({sealed_id!r}) can write it later.",
+                    "_maybe_create_automatic_checkpoint",
+                )
 
     def deactivate(self) -> None:
         """
@@ -2126,7 +2178,9 @@ class Crystallizer(Cleanable):
               return does NOT prove the remote received anything - the local seal is
               what is guaranteed. Set `strict_uploads` if that must be an error.
             - The FIFO cap means an old cached checkpoint can be evicted as a side
-              effect of this call.
+              effect of this call. Programs that share a profile share the cap.
+            - The files lie in `Aether().storage_folders.data_folder`, in a folder for
+              each profile (0.2.8354, GitHub #488).
 
         Args:
             checkpoint_id:
@@ -2141,6 +2195,9 @@ class Crystallizer(Cleanable):
                 If the crystallizer has been cleaned or is not activated.
             KeyError:
                 If `checkpoint_id` names no ledger crystal.
+            StorageFolderError:
+                If the system refuses to write a file. It names the folder, and how to
+                move it. The checkpoint stays in memory.
         """
         self.check_cleaned()
         self._require_activated()
@@ -2335,6 +2392,8 @@ class Crystallizer(Cleanable):
         Raises:
             RuntimeError: If crystallizer is cleaned or not yet active.
             ValueError/KeyError: Per the system verb's contract.
+            StorageFolderError: If the system refuses to write the file. It names
+                the folder, and how to move it.
         """
         self.check_cleaned()
         self._require_activated()

@@ -1,6 +1,6 @@
 """
 Unit tests for the profile-scoped checkpoint cache (owner ruling: the
-cache IS the transport - profile folders under __crystallizer_cache__,
+cache IS the transport - profile folders under Melder's data folder,
 FIFO file retention without a DB emitter, and reload_profile_from_cache
 as the "import a world" verb). Supersedes the removed kit layer.
 
@@ -85,7 +85,7 @@ def _cached_ids_for_profile(profile_name):
 def test_flush_stores_checkpoints_under_their_profile_folder(cache_root):
     """
     Contract: cached checkpoints land at
-    __crystallizer_cache__/{profile}/{checkpoint_id}.json - a profile
+    <the folder of all profiles>/{profile}/{checkpoint_id}.json - a profile
     name with checkpoints under it, nothing else.
     """
     system, assets, emit = _world_with_journal_driver()

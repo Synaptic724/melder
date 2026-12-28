@@ -1,8 +1,17 @@
 """Pytest configuration for Melder tests."""
-from __future__ import annotations
-
-from pathlib import Path
+import atexit
+import os
+import shutil
 import sys
+import tempfile
+from pathlib import Path
+
+# No test writes into the folders of the person who runs it (0.2.8354, GitHub #488). Every process of a run has a home
+# of its own, and the programs that a test starts inherit it. It has to be set here, at the top, because the import of
+# melder reads it, and a conftest further down imports melder.
+os.environ["MELDER_HOME"] = os.path.realpath(tempfile.mkdtemp(prefix="melder_tests_"))
+# It goes when the process ends. Windows may still hold a file of a program that a test left behind.
+atexit.register(shutil.rmtree, os.environ["MELDER_HOME"], ignore_errors=True)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SRC_PATH = PROJECT_ROOT / "src"

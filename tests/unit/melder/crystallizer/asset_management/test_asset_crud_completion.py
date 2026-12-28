@@ -3,8 +3,8 @@ Unit tests for the asset CRUD completion lane (2026-07-11): the
 self-describing MeshInterfaceContract and the two new cache delete
 verbs (single checkpoint evict + formation delete).
 
-All cache tests redirect the cache root to a pytest tmp_path - the real
-root under src/melder/__melder_cache__ is never touched.
+All cache tests redirect the cache root to a pytest tmp_path - the user's
+own data folder is never touched.
 """
 import pytest
 

@@ -23,6 +23,9 @@ lenient write policy. The failure lesson deliberately raises in a store handler,
 checks the local cache, and checks the increased failure count. Missing read lanes
 refuse rather than report an empty remote record.
 
+Your store may keep more checkpoints than the local folder, which has a limit. A restart
+reads both, and loads the newest checkpoint of the two.
+
 The JSON lesson also shows the serialized payload crossing a callable boundary.
 For record round trips, use strict JSON serialization so unsupported values fail
 instead of being silently converted into lossy strings.

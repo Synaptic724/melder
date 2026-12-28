@@ -27,6 +27,7 @@ from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.init_helpers import InitHelpers
 from melder.utilities.helpers.ulid_factory import new_ulid
 from melder.utilities.interfaces.ichannellogger import IChannelLogger
+from melder.utilities.storage.storage_folders import StorageFolders
 from melder.utilities.synchronization.load_gate import LoadGate
 
 if TYPE_CHECKING:
@@ -72,6 +73,9 @@ class Aether(Cleanable):
           cleaned right after the frames (0.2.8327, GitHub #361).
         - Owns one optional Aether root configuration that applies policy into
           the hosted utility system.
+        - Owns the `StorageFolders` that say where Melder stores things, built
+          before everything else, and lends them to the Crystallizer and to every
+          Spellbook (0.2.8354, GitHub #488).
         - Becomes reinitializable only after `cleanup()` fully resets singleton state.
 
     Threading / Concurrency:
@@ -190,6 +194,9 @@ class Aether(Cleanable):
             try:
                 super().__init__()
                 self._id: str = new_ulid()
+                # Where Melder stores things (0.2.8354, GitHub #488). Built first, because the Crystallizer takes it
+                # from this host as it is built. A configuration can move it until the first world exists.
+                self._storage_folders: StorageFolders = StorageFolders()
                 self._crystallizer: Crystallizer = Crystallizer(aether=self)
                 self._configuration: Optional[AetherConfiguration] = None
                 # The regime, as a PLAIN BOOL on the hot path. Sealed once by
@@ -335,6 +342,7 @@ class Aether(Cleanable):
                 self._aether_utility_system.cleanup()
 
                 del self._aether_utility_system
+                del self._storage_folders
                 del self._aetheric_frames
                 del self._spell_id_registry
                 del self._crystallizer
@@ -931,6 +939,39 @@ class Aether(Cleanable):
         return self._crystallizer
 
     @property
+    def storage_folders(self) -> StorageFolders:
+        """
+        Return the object that says where Melder stores things.
+
+        Purpose:
+            Let a program and its people find their files: `data_folder` holds the
+            checkpoints and formations, and `cache_folder` holds what Melder can make
+            again, so it may be deleted at any time (0.2.8354, GitHub #488).
+
+        Contract:
+            - The Crystallizer and every Spellbook of this Aether store under these
+              folders. What was written while `melder` was imported follows
+              `MELDER_HOME` only.
+            - The folders stay the same as long as a world exists.
+            - Returns the OWNED instance by reference. Callers read it, and move it
+              only through `AetherConfiguration.with_melder_home(path)`.
+
+        Threading:
+            Unsynchronized read; a snapshot only.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`. Let go of by `Aether.cleanup`.
+
+        Raises:
+            RuntimeError: If the Aether has been cleaned.
+
+        Returns:
+            StorageFolders: The folders of this Aether.
+        """
+        self.check_cleaned()
+        return self._storage_folders
+
+    @property
     def nexus(self) -> Nexus:
         """
         Return the Aether-owned Rift-domain root.
@@ -1054,9 +1095,14 @@ class Aether(Cleanable):
               refused and nothing is installed, so `configuration` can never
               report a regime that does not apply. With no frame, any regime is
               accepted and the next first frame seals it.
+            - SEALED HOME (0.2.8354, GitHub #488): `with_melder_home(path)` of the
+              configuration moves `storage_folders`. While any frame exists, a
+              configuration with another home, or without the one in force, is
+              refused the same way, or the files of a living world would lie in two
+              places.
 
         Threading:
-            The regime check and the install run under the Aether lock that frame
+            The checks and the install run under the Aether lock that frame
             birth holds, so a concurrent first frame either seals from this
             configuration or is seen by the check.
 
@@ -1065,7 +1111,7 @@ class Aether(Cleanable):
 
         Raises:
             RuntimeError: If the object has been cleaned, or frames exist and the
-                configuration's spell-id regime differs from the sealed one.
+                configuration's spell-id regime or home differs from the one in force.
             TypeError: If `configuration` is not an `AetherConfiguration`.
 
         Returns:
@@ -1076,6 +1122,7 @@ class Aether(Cleanable):
             raise TypeError("configuration must be an AetherConfiguration instance.")
         with self._lock:
             self._refuse_regime_change_while_frames_exist(configuration)
+            self._take_over_home(configuration)
             self._configuration = configuration
             self._configured = True
 
@@ -1101,10 +1148,11 @@ class Aether(Cleanable):
             - Re-checks the SEALED REGIME (0.2.8209): an installed configuration
               that was still mutable when installed can have its
               `process_wide_unique_spell_ids` changed afterwards, so activation
-              refuses it while frames exist exactly as `configure()` would.
+              refuses it while frames exist exactly as `configure()` would. The same
+              goes for its home, which activation takes over (0.2.8354).
 
         Threading:
-            The regime check runs under the Aether lock; the rest of the state
+            The checks run under the Aether lock; the rest of the state
             transition is unchanged.
 
         Lifecycle / Cleanup:
@@ -1113,7 +1161,7 @@ class Aether(Cleanable):
         Raises:
             RuntimeError: If Aether is not configured, the installed
                 configuration has not been activated, or frames exist and its
-                spell-id regime differs from the sealed one.
+                spell-id regime or home differs from the one in force.
             TypeError: If a supplied configuration is not an `AetherConfiguration`.
 
         Returns:
@@ -1130,6 +1178,7 @@ class Aether(Cleanable):
             )
         with self._lock:
             self._refuse_regime_change_while_frames_exist(self._configuration)
+            self._take_over_home(self._configuration)
         self._configuration.validate()
         self._apply_configuration_to_utility_system()
         self._activated = True
@@ -1181,6 +1230,44 @@ class Aether(Cleanable):
                 "ever applying, so it is refused. Install it before the first "
                 "Spellbook creates a frame, or keep "
                 f"process_wide_unique_spell_ids={sealed}."
+            )
+
+    def _take_over_home(
+            self,
+            configuration: AetherConfiguration,
+    ) -> None:
+        """
+        Internal
+
+        Move `storage_folders` to the configuration's home, or refuse that while a world exists.
+
+        Contract:
+            - The caller holds the Aether lock, as for the check of the spell-id regime.
+            - No frame: any home may still be installed. Without one, `MELDER_HOME` and the
+              variables of the system are read anew.
+            - Frames exist: both folders stay where they are, also when `MELDER_HOME` holds
+              something else by now. A configuration that names another home than the one in
+              force, or none when there is one, raises and changes nothing.
+
+        Args:
+            configuration: The configuration about to be installed or activated.
+
+        Raises:
+            RuntimeError: Frames exist and the configuration names another home.
+
+        Returns:
+            None.
+        """
+        requested = configuration.melder_home
+        if not self._aetheric_frames:
+            self._storage_folders.use_home(requested)
+            return
+        in_force = self._storage_folders.home
+        if requested != in_force:
+            raise RuntimeError(
+                "Melder's home can't change while a world exists, or its files would lie in two places. "
+                f"The home in force is {str(in_force)!r}, and this configuration has {str(requested)!r}. "
+                "Give it the same with_melder_home(path), or install it before the first Spellbook."
             )
 
     def _apply_configuration_to_utility_system(self) -> None:
@@ -1323,9 +1410,12 @@ class Aether(Cleanable):
             AethericFrame: The existing or newly created frame.
 
         Raises:
-            ValueError: If the frame name is empty (`AethericFrame` construction).
+            ValueError: If the frame name is empty (`AethericFrame` construction), or `MELDER_HOME` holds a
+                relative path.
         """
         with self._lock:
+            # A wrong MELDER_HOME shows at the first world, and not at the first save (0.2.8354, GitHub #488).
+            self._storage_folders.check()
             # Seal the regime before any frame can exist under it. Frames are
             # lazy, so this is the first moment the process is guaranteed to
             # have one - and the last moment a change is still safe.
@@ -1576,13 +1666,15 @@ class Aether(Cleanable):
             AethericFrame: Newly created frame.
 
         Raises:
-            ValueError: If the frame already exists.
+            ValueError: If the frame already exists, or `MELDER_HOME` holds a relative path.
         """
         with self._lock:
             if aetheric_frame_name in self._aetheric_frames:
                 raise ValueError(
                     f"AethericFrame '{aetheric_frame_name}' already exists."
                 )
+            # A wrong MELDER_HOME shows at the first world, as in `_ensure_frame_locked`.
+            self._storage_folders.check()
             # Seal the regime before the process's first frame exists, as
             # `_ensure_frame_locked` does: frames created through Nexus come
             # here, and a first frame born here used to leave a configured
