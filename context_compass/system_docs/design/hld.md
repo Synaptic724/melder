@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 23, of 2026-12-28.
+**Signed off:** Not yet. This is a draft. It's draft 24, of 2026-12-28.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 23. Not signed off |
+| Status | Draft 24. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -488,9 +488,6 @@ it has what it knows and what it decides.
 33. Four things don't keep the cleanup rule (D64), by reading and not run. Nothing calls the cleanup of a scan, or
     of the helper of a real transfer. A managed pool keeps references after its cleanup. And two caches of compiled
     plans have no owner: they keep up to 4,096 entries each for as long as the process runs. None has a ticket yet.
-34. Melder saves inside its own package folder. Where that folder can't be written, checkpoints and formations
-    can't be saved, and the caches are skipped (#488, by reading). The owner has decided where the cache goes (D66).
-    Not built yet.
 
 ## 6. Delivery and operation
 
@@ -588,3 +585,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   version, and that a new version moves them forward (D68, #488).
 - 2026-12-28, draft 23, melder_architect: the owner decided that Melder migrates nothing that was saved (D69,
   #488), which takes the place of D68.
+- 2026-12-28, draft 24, melder_architect: where Melder stores things is built (0.2.8354), and worked into the
+  design docs (#488). Item 34 is gone.

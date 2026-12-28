@@ -3,12 +3,94 @@
 
 # src_architecture_design.md: the whole system
 
-It only says what the owner has signed off, and what is built. Nothing is worked in yet. The draft is
-`architecture_design_patch.md`, in `system_docs/patches/active/466_sort_the_design_docs/`.
+It only says what the owner has signed off, and what is built. Worked in so far: where Melder stores things. The
+draft for the rest is `architecture_design_patch.md`, in `system_docs/patches/active/466_sort_the_design_docs/`.
+
+**Signed off:** where Melder stores things, by the owner on 2026-12-28 (#488). Built in Melder 0.2.8354.
 
 ## Main parts
 
-Nothing yet.
+- **Storage Folders** says where everything that Melder stores lies. It uses nothing else of Melder, so code that
+  runs at import can use it. Each part keeps its own saving, loading and cleanup.
+- The other parts have no entry here yet.
+
+## Who may use what
+
+Every part that saves or loads asks Storage Folders for its folder, for both. No part works out a folder itself.
+
+## What holds everywhere
+
+### Where Melder stores things
+
+**No program has an ID** (D67)
+- No program claims anything, and none is refused because another one runs.
+- What a program saves lies under its profile, which it can name today. Unnamed, it's `default`.
+- Programs that share a profile share its folder and its checkpoint limit, and a formation saved under a name
+  replaces one of that name. Laying programs out over profiles is the user's job.
+- All projects of a user share the profiles, `default` among them. A start under a named profile works.
+- A start that loads the newest checkpoint of a shared profile gets the newest save of any
+  program in it. When it can't build that, it stops with an error that says to name a profile or to set
+  `MELDER_HOME`.
+
+**The folders**
+- Melder writes nothing inside its installed package (D66).
+
+| System | Can be made again | Saved by people |
+| --- | --- | --- |
+| Linux | `melder` under `$XDG_CACHE_HOME`, or `~/.cache` | `melder` under `$XDG_DATA_HOME`, or `~/.local/share` |
+| macOS | `~/Library/Caches/melder` | `~/Library/Application Support/melder` |
+| Windows | `%LOCALAPPDATA%\melder\Cache` | `%LOCALAPPDATA%\melder\Data` |
+
+- One environment variable, `MELDER_HOME`, holds one absolute path and moves both.
+- **The cache** (D66): a folder for each version of Melder, and in it one for each installed copy, named by a short
+  hash of the folder that the package is installed in.
+- **What people saved:** in the data folder, one folder for all versions of Melder, with a folder for each profile.
+  So an upgrade, a new environment or a moved project still finds it.
+- A program can also set the folder on the Aether's configuration, before its first world. What's written while
+  `melder` is imported follows `MELDER_HOME` only.
+- A relative `MELDER_HOME` lets the import go on without its cache. The first world raises, and names it.
+- A world's own setting for a cache folder names a folder inside Melder's cache folder.
+- While a world exists, both folders stay where they are.
+- `Aether().storage_folders` shows both folders, and `AetherConfiguration.with_melder_home(path)` is the
+  configuration's setting for them.
+
+**What can be made again**
+- A version that finds no folder of its own makes it, and deletes the folders of older versions (D66). It never
+  deletes a newer one. Two processes may do this at once, and neither fails. What can't be deleted is left for
+  the next time.
+- Several processes may write the same build plan file. Each writes it whole, at the end of a conjure or a meld, so
+  the last one wins. What the file loses is built again (*recovered*; read, not run).
+- Anything there may be deleted at any time, also while a program runs. Melder makes it again.
+- A program that still runs an older version loses its caches when a newer version first runs on the
+  machine, and makes them again.
+- There are at most 100 saved build plans in a folder. The one saved longest ago goes first (#509).
+
+**What people saved**
+- Melder moves and converts nothing that was saved (D69). A load refuses a format version that it can't read, as
+  it does today.
+- A new version of Melder deletes nothing that was saved.
+- Only a call made for it deletes a checkpoint or a formation, and the limit that checkpoints have already.
+- **A load follows one line of saves** (D67): the checkpoint that's asked for and those that it continues, and
+  nothing that another run saved beside them (#510).
+- *Not kept today:* above the checkpoint limit, a save deletes the first checkpoint of its run, and the next
+  start is refused (#512).
+
+**When a folder can't be written**
+- The caches are skipped, and Melder runs on (*recovered*).
+- Saving a checkpoint or a formation raises, and names the folder and `MELDER_HOME`.
+- An automatic checkpoint that can't be written doesn't fail the change that set it off. The failure is logged.
+  Melder's logging is off by default, so only a program that switched it on sees it.
+
+**Also**
+- Melder needs no other package, so it works these folders out itself (D49, D66).
+- The loader at import closes every file that it opens (D64). Today it leaves each bundle that it reads to Python
+  (#506, part of this refactor by the owner, 2026-12-28).
+- **Cleanup** (D57, D64): on disk, the version folders are removed by the new place, the build plans above the limit
+  by Spellbook's cache, and checkpoints and formations by the Crystallizer.
+
+## Methods and structure
+
+As `hld.md`, section 4, "Architecture and methods" (D59, D61, D63). No exceptions.
 
 ## Open questions
 
@@ -160,3 +242,9 @@ They stand on #398 in full, under "Next questions".
 
 1. Canvas 13: does a cluster follow a notch? *Proposed:* yes, by sharing the whole index instead of one version.
    Then canvas 14 is settled, too.
+
+### Open questions: Crystallizer
+
+1. **Should a failed automatic checkpoint be seen when logging is off?** (#488) Today it's only logged, and Melder's
+   logging is off by default, so a program that didn't switch it on hears nothing. *Proposed:* report it in a way
+   that a program can ask for.
