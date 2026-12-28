@@ -3,7 +3,9 @@
 
 # Design patch: Spellbook
 
-- **Signed off:** Not yet. This is a draft.
+- **Signed off:** By the owner on 2026-12-28, as at commit b2b26cfc0 (#440): binding, conjure and late binds,
+  cleanup, and lookups and settings, with what isn't kept today. Not part of it: what is kept for later, what looks
+  odd, and the open questions.
 - **Worked in:** Nothing yet.
 - **Comes from:** Its canvas is `canvases/spellbook.md`, and the numbers below that begin with "canvas" are from
   there.
