@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 943b9e813f3f97c3159743c40c08809fa0850dfca3449cbfd72ac310a7b2144e
+SOURCE FINGERPRINT: fce480cdd4c60e5b27d0492e059f6013a97784bc37b27b09733a151b196220e2
 FILE COUNT: 446
 
 ================================================================================
@@ -85266,10 +85266,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 3339c79925b9b7da418b02217caea3791164384e262f7e23fa92b416c998408d
+CONTENT SHA256: 0fbd9308dc48e05168315b514f10d6a9f226904e457a2b80089b99e3ba0aaaf1
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8349
+# Melder 0.2.8350
 
 **Unreleased**
 
@@ -85678,7 +85678,7 @@ The internal-bind guard manifest holds 645 entries (639 at 0.2.8330): the new va
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner` and the compiler's `ResolutionRunArtifacts` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8349.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8350.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

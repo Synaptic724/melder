@@ -496,14 +496,13 @@ class LoadAdmission(Cleanable):
         """
         if self._aether is None or plan.scope != "frame":
             return
-        # A saved frame's window holds one frame record, and its key is the frame's name.
-        for frame_name in plan.chain[0]["payloads"]["frame"]:
-            if self._aether.find_frame(frame_name) is not None:
+        for frame_name in dict(dict(plan.chain[0].get("payloads", {})).get("frame", {})):
+            if self._aether.find_frame(str(frame_name)) is not None:
                 raise RuntimeError(
                     "Load refused: the frame {0!r} already exists. A saved frame is only loaded where no "
                     "frame of its name exists, so nothing was built and the live frame is unchanged. If nothing "
                     "runs in that frame any more, clean it up first, and then load again. Otherwise load it before "
-                    "anything creates that frame, for example right after a restart.".format(frame_name)
+                    "anything creates that frame, for example right after a restart.".format(str(frame_name))
                 )
 
     def _preflight_host(self, plan: LoadPlan) -> List[Dict[str, object]]:
@@ -540,11 +539,11 @@ class LoadAdmission(Cleanable):
         payloads = dict(window.get("payloads", {}))
         frames = self._aether._aetheric_frames
 
-        for frame_name in payloads.get("frame", {}):
-            if frames.get(frame_name) is None:
+        for frame_name in dict(payloads.get("frame", {})):
+            if frames.get(str(frame_name)) is None:
                 findings.append({
                     "check": "frame_missing", "severity": "info",
-                    "kind": "frame", "key": frame_name,
+                    "kind": "frame", "key": str(frame_name),
                     "detail": "replay postures it into existence",
                 })
 
