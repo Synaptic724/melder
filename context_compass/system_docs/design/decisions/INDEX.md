@@ -99,6 +99,15 @@ It is added to the five of D59 and D61, because of D62: the page for free-thread
 methods. Each value that changes has one part that owns it. And each part's design says whether it is for one thread
 only, one object on each thread, or one object for all of them. *Not written yet:* the part drafts don't say it.
 
+### D66. Melder's cache is kept outside its package, by version
+
+2026-12-28, #488. For Spellbook, Crystallizer and the loader that runs at import.
+
+The cache moves out of the installed package into the user's cache folder, which Melder works out itself, with
+no other package (D49). It's kept by version: a new version makes its own folder, and deletes the caches of
+older versions. Whether checkpoints and formations count as cache is still open. *Not built yet.* Turned down:
+staying inside the package, and another package that knows the folders.
+
 ## Worlds
 
 ### D3. The first conjure settles the mode of a world

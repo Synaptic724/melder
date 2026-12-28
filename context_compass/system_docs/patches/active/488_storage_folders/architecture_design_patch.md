@@ -3,7 +3,8 @@
 
 # Design patch: the whole, where Melder stores things
 
-- **Signed off:** Not yet. This is a draft. #488 is deferred until the owner takes it up.
+- **Signed off:** Not yet. This is a draft. The owner wants #488 built (2026-12-28), and it's built after the
+  sign-off.
 - **Worked in:** Nothing yet.
 - **Comes from:** #488, with the owner's ideas of 2026-12-28, and #509.
 - **Builds on:** Nothing.
@@ -40,15 +41,17 @@ Every part that saves or loads asks that one place for its folder, for both. No 
 
 - One environment variable, `MELDER_HOME`, holds one absolute path. Set, it moves both, to `cache` and `data` under
   that path. It's read when `melder` is imported.
-- In both places, each installed copy of Melder has a folder of its own, named by a short hash of the folder that the
-  package is installed in. So two programs with different versions never share one.
+- **The cache** (D66): under the cache folder lies one folder for each version of Melder, and in it one for each
+  installed copy, named by a short hash of the folder that the package is installed in. So two programs never
+  write into each other's files.
+- In the data folder, each installed copy has a folder of its own, and there are no versions.
 
 **What can be made again**
-- Under the copy's folder lies one folder for each version of Melder.
-- When a version makes its folder, it deletes the other version folders of the same copy, and nothing else. Two
-  processes may do this at once, and neither fails.
+- A version that finds no folder of its own makes it, and deletes the folders of older versions (D66). It never
+  deletes a newer one. Two processes may do this at once, and neither fails. What can't be deleted is left for
+  the next time.
 - Anything there may be deleted at any time, also while a program runs. Melder makes it again.
-- There are at most 100 saved build plans in a version's folder. The one saved longest ago goes first (#509).
+- There are at most 100 saved build plans in a copy's folder. The one saved longest ago goes first (#509).
 
 **What people saved**
 - A new version of Melder never deletes or moves it.
@@ -59,7 +62,7 @@ Every part that saves or loads asks that one place for its folder, for both. No 
 - Saving a checkpoint or a formation raises, and names the folder and `MELDER_HOME`.
 
 **Also**
-- Melder needs no other package (D49), so it works these folders out itself.
+- Melder needs no other package, so it works these folders out itself (D49, D66).
 - **Cleanup** (D57, D64): the new place holds only paths, and has nothing to end. On disk, each set of files has one
   part that's responsible for removing them: the version folders, the new place; the build plans above the limit,
   Spellbook's cache; checkpoints and formations, the Crystallizer.
@@ -69,7 +72,10 @@ Every part that saves or loads asks that one place for its folder, for both. No 
 - What Melder saves is no longer found inside `site-packages`.
 - Checkpoints and formations that were saved under the package stay where they are, and aren't found any more. The
   release note says where they are.
-- A world's own setting for a cache folder names a folder inside Melder's cache folder, no longer inside the package.
+- A world's own setting for a cache folder names a folder inside Melder's cache folder, no longer inside the
+  package.
+- A program that still runs an older version loses its caches when a newer version first runs on the machine,
+  and makes them again.
 
 ## Methods and structure
 
@@ -81,8 +87,8 @@ None has been run.
 
 1. With the package installed read-only: bind, conjure, save a checkpoint, start again, and load it.
 2. With `MELDER_HOME` set: nothing is written outside it.
-3. Install a newer version into the same environment. The older version's folder is gone, another environment's is
-   untouched, and the checkpoints still load.
+3. Run a newer version. The folders of older versions are gone, those of newer ones stay, and the checkpoints
+   still load.
 4. Start two processes of a new version at once. Neither fails.
 5. Delete the cache folder while a program runs. It goes on.
 6. Save build plans for 101 pairs of world and root conduit. There are 100 files.
@@ -91,9 +97,10 @@ None has been run.
 
 - The owner wants this reorganized: it lies inside `site-packages` with a normal install, and people have to be able
   to delete what's in it (#488).
-- The owner's ideas: do it as Poetry does, and give each version of Melder a folder that replaces the others. Which
-  parts to keep, and how to manage them, is left to the team (as melder_0 reports).
-- Turned down: a version's folder that all programs share, because a new version would delete another program's.
+- The owner decided that the cache moves out of the package, that Melder works the folder out itself, and that
+  a new version deletes the caches of older ones (D66, 2026-12-28).
+- Turned down: files that all programs share inside a version's folder, because two programs with the same names
+  for their worlds would write over each other's build plans.
 
 ## How it is today
 

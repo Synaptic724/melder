@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 19, of 2026-12-28.
+**Signed off:** Not yet. This is a draft. It's draft 20, of 2026-12-28.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 19. Not signed off |
+| Status | Draft 20. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -489,8 +489,8 @@ it has what it knows and what it decides.
     of the helper of a real transfer. A managed pool keeps references after its cleanup. And two caches of compiled
     plans have no owner: they keep up to 4,096 entries each for as long as the process runs. None has a ticket yet.
 34. Melder saves inside its own package folder. Where that folder can't be written, checkpoints and formations
-    can't be saved, and the caches are skipped (#488, by reading). Known, and deferred by the owner on
-    2026-12-28.
+    can't be saved, and the caches are skipped (#488, by reading). The owner has decided where the cache goes (D66).
+    Not built yet.
 
 ## 6. Delivery and operation
 
@@ -580,3 +580,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   of its name exists (D65, #416).
 - 2026-12-28, draft 19, melder_architect: the owner deferred, as a known issue, that Melder can't save where its
   package folder can't be written (#488). New in "What doesn't match yet": 34.
+- 2026-12-28, draft 20, melder_architect: the owner decided that Melder's cache moves to the user's cache
+  folder, and is kept by version (D66, #488).

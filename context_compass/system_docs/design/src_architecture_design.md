@@ -159,10 +159,10 @@ They stand on #398 in full, under "Next questions".
 
 ### Open questions: where Melder stores things
 
-All of #488, which is deferred until the owner takes it up.
+All of #488.
 
-1. **Are checkpoints and formations kept away from what a new version may delete?** *Proposed:* yes, in the user's
-   data folder, and no version ever deletes them.
+1. **Are checkpoints and formations kept out of the folders that a new version deletes?** *Proposed:* yes, in the
+   user's data folder. Otherwise an upgrade deletes what people saved.
 2. **Does each installed copy keep its own checkpoints, as today, or do all programs of a user share them?**
    *Proposed:* each copy keeps its own.
 3. **What is the limit of the saved build plans?** (#509) *Proposed:* 100 files, and the one saved longest ago goes
