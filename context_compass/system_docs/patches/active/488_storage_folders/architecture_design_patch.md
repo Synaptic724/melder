@@ -3,7 +3,7 @@
 
 # Design patch: the whole, where Melder stores things
 
-- **Signed off:** By the owner on 2026-12-28, the whole page, as at commit fe4da5e2b (#488). One line added later is a draft, marked below.
+- **Signed off:** By the owner on 2026-12-28, the whole page, as at commit fe4da5e2b (#488). Two lines added later were signed with the plan the same day (#488, part 2).
 - **Worked in:** Nothing yet.
 - **Comes from:** #488, with what the owner said on 2026-12-28, #509, #506, #510, D66, D67 and D69.
 - **Builds on:** Nothing.
@@ -31,7 +31,7 @@ Every part that saves or loads asks that one place for its folder, for both. No 
 - What a program saves lies under its profile, which it can name today. Unnamed, it's `default`.
 - Programs that share a profile share its folder and its checkpoint limit, and a formation saved under a name
   replaces one of that name. Laying programs out over profiles is the user's job.
-- *Draft, not signed:* a start that loads the newest checkpoint of a shared profile gets the newest save of any
+- A start that loads the newest checkpoint of a shared profile gets the newest save of any
   program in it. When it can't build that, it stops with an error that says to name a profile or to set
   `MELDER_HOME`.
 
@@ -51,6 +51,8 @@ Every part that saves or loads asks that one place for its folder, for both. No 
   So an upgrade, a new environment or a moved project still finds it.
 - A program can also set the folder on the Aether's configuration, before its first world. What's written while
   `melder` is imported follows `MELDER_HOME` only.
+- `Aether().storage_folders` shows both folders, and `AetherConfiguration.with_melder_home(path)` is the
+  configuration's setting for them.
 
 **What can be made again**
 - A version that finds no folder of its own makes it, and deletes the folders of older versions (D66). It never
