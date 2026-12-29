@@ -19,8 +19,8 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8355"
-SOURCE_SHA256 = "f9fe611d9c59c1bbd8b3396230e8dc649a93d44bb97f30fd983621d114323306"
+BUILT_FOR_VERSION = "0.2.8356"
+SOURCE_SHA256 = "03c6ebb404207bb8bba511a10efc246b46b0dc9550358767f0b21658d660ee24"
 MARKED_COUNT = 487
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
@@ -285,7 +285,7 @@ AGENT_METADATA = {
     ('melder.crystallizer.crystal_analysis.strategies.export_surface_strategy', 'ExportSurfaceStrategy'): ('internal', "access: internal. Derive one module's static export surface. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
     ('melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy', 'FromImportStatementStrategy'): ('internal', 'access: internal. Extract dependency candidates and member maps from from-imports. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_analysis.strategies.import_statement_strategy', 'ImportStatementStrategy'): ('internal', 'access: internal. Extract flat import targets from `import ...` statements. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
-    ('melder.crystallizer.crystal_loader_system.bootstrap_loader', 'CrystallizerBootstrap'): ('public', 'access: public. Fluent single-use pod-boot chain: activate, attach the external manager, reload cache, pull remote, verify the chain, restore the newest checkpoint. Use this to bring a fresh process back to a recorded world in one expression.'),
+    ('melder.crystallizer.crystal_loader_system.bootstrap_loader', 'CrystallizerBootstrap'): ('public', 'access: public. Fluent single-use pod-boot chain: activate, attach the external manager, read the newest checkpoint from the folder or the remote, restore it. Use this to bring a fresh process back to a recorded world in one expression.'),
     ('melder.crystallizer.crystal_loader_system.crystal_loader_system', 'CrystalLoaderSystem'): ('internal', "access: internal. Own the crystallizer's load lanes and their durable state. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
     ('melder.crystallizer.crystal_loader_system.graft_runner', 'GraftRunner'): ('internal', 'access: internal. Re-integrate one captured spell_index into a live host book. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_loader_system.load_admission', 'LoadAdmission'): ('internal', 'access: internal. Plan, execute, and adjudicate admission-gated load transactions. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
@@ -305,7 +305,7 @@ AGENT_METADATA = {
     ('melder.crystallizer.crystals.spell_crystal', 'SpellCrystal'): ('internal', 'access: internal. Loader-facing module dependency manifest for one concrete spell version. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystals.spell_index_crystal', 'SpellIndexCrystal'): ('internal', "access: internal. Digital twin of one live SpellIndex: the record's membership map. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
     ('melder.crystallizer.crystals.spellbook_crystal', 'SpellbookCrystal'): ('internal', "access: internal. Pure-data digital twin of one Spellbook's configured + binding surface. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
-    ('melder.crystallizer.persistence.persistence_crystal', 'PersistenceCrystal'): ('internal', "access: internal. One sealed checkpoint: the snapshot artifact of a profile's segment. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
+    ('melder.crystallizer.persistence.persistence_crystal', 'PersistenceCrystal'): ('internal', 'access: internal. One sealed checkpoint: the whole recorded world of a profile at one moment. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.persistence.persistence_profile', 'PersistenceProfile'): ('internal', 'access: internal. One recorded world: the flat, level-mapped twin store for a single profile. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.persistence.persistence_system', 'PersistenceSystem'): ('internal', "access: internal. The crystallizer's RECORD: profiles and the checkpoint ledger. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
     ('melder.crystallizer.persistence.record_version', 'RecordVersion'): ('internal', "access: internal. The persistence record's schema version authority. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),

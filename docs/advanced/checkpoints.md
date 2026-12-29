@@ -11,16 +11,17 @@ checkpoint receives a different ID.
 
 | Operation | What you can conclude |
 | --- | --- |
-| `create_checkpoint(...)` | A checkpoint exists in the running record |
-| `flush_checkpoint(...)` | The checkpoint is sealed locally; inspect remote delivery separately |
+| `create_checkpoint(...)` | A checkpoint exists in the running record, and holds the whole recorded world |
+| `flush_checkpoint(...)` | The checkpoint is sealed locally; inspect remote delivery separately. Without an ID, it takes every checkpoint that isn't stored yet |
 | `list_cached_checkpoint_ids()` | Which checkpoint IDs remain in the bounded local cache |
 | `reload_cached_checkpoint(...)` | A cached record is read back into the record system |
-| `verify_checkpoint_chain(...)` | A report about the recorded lineage |
+| `verify_checkpoint_chain(...)` | Which checkpoint is the newest, and whether it can be loaded |
 
 The files lie in your own data folder, with a folder for each profile. Read
 [where Melder stores things](../reference/storage.md) when a folder has to move, or
 when several programs save on one computer.
 
-A bounded cache can evict older entries. A successful local seal does not establish
+A bounded cache can evict older entries. The others still load, because each one holds
+the whole recorded world. A successful local seal does not establish
 remote durability. Reloading a record is also different from rebuilding its runtime
 objects: use [restore and cold boot](../expert/restore.md) for that next step.

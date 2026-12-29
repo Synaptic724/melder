@@ -4,6 +4,7 @@ A program saves its world, ends, and starts again, several times (0.2.8354, GitH
 `Aether().cleanup()` ends everything, and the next Aether has an empty record, as a new process has. So each start here
 is what a program does with `CrystallizerBootstrap` after a restart.
 """
+import gzip
 from pathlib import Path
 from typing import Dict, Iterator, List
 
@@ -163,7 +164,7 @@ def test_a_restart_came_up_empty_when_another_program_deleted_an_old_checkpoint_
     """
     Two programs share a full profile. One starts and has listed the files, when the other one saves and deletes the
     oldest. The start took that for a profile without any checkpoint, and began an empty world without a word. Now it
-    goes on without that file, because the newest checkpoint doesn't need it.
+    doesn't open that file at all, because the newest checkpoint is enough.
     """
     saved: List[str] = []
     for _ in range(2):
@@ -178,7 +179,7 @@ def test_a_restart_came_up_empty_when_another_program_deleted_an_old_checkpoint_
     def and_then_lose_one(cache: CrystallizerCache, profile_name: str) -> List[str]:
         """List the files, and let the other program delete the oldest right afterward."""
         listed = list_the_files(cache, profile_name)
-        (tmp_path / "data" / "default" / "{0}.json".format(saved[0])).unlink()
+        (tmp_path / "data" / "default" / "{0}.json.gz".format(saved[0])).unlink()
         return listed
 
     monkeypatch.setattr(CrystallizerCache, "list_cached_item_ids_for_profile", and_then_lose_one)
@@ -205,19 +206,21 @@ def test_a_restart_under_a_named_profile_failed(tmp_path: Path) -> None:
             _build("ops")
         assert isinstance(Aether().get_conduit_by_name("root", "ops").meld(Vault), Vault)
         saved = _save()
-        assert (tmp_path / "data" / "shop" / "{0}.json".format(saved)).is_file()
+        assert (tmp_path / "data" / "shop" / "{0}.json.gz".format(saved)).is_file()
 
     assert not (tmp_path / "data" / "default").exists()
 
 
 def test_a_start_that_meets_the_world_of_another_program_says_what_to_do(tmp_path: Path) -> None:
     """
-    Two programs share `default`, and the other one has saved last. Its classes don't exist here, so the start is refused.
+    Two programs share `default`, and the other one has saved last. Its classes don't exist here, so the start is
+    refused.
     """
     Aether().crystallizer.activate(_configuration().activate())
     _build("ops")
-    path = tmp_path / "data" / "default" / "{0}.json".format(_save())
-    path.write_text(path.read_text(encoding="utf-8").replace(__name__, "a_module_of_another_program"), encoding="utf-8")
+    path = tmp_path / "data" / "default" / "{0}.json.gz".format(_save())
+    text = gzip.decompress(path.read_bytes()).decode("utf-8")
+    path.write_bytes(gzip.compress(text.replace(__name__, "a_module_of_another_program").encode("utf-8")))
     _new_process(tmp_path)
 
     with pytest.raises(RuntimeError, match="with_profile.*MELDER_HOME"):

@@ -2,6 +2,10 @@
 Unit contract tests for PersistenceCrystal, the checkpoint snapshot artifact:
 plain-data immutability, detached describe surfaces, and the REAL
 to_cached_item / from_cached_item round trip the persistence epic rides.
+
+A checkpoint holds the whole world since 0.2.8356 (GitHub #512). Most of these
+tests are about a part, which an older version has saved, because it has more
+that can go wrong. What whole ones promise is in `test_whole_checkpoints.py`.
 """
 import pytest
 
@@ -9,7 +13,7 @@ from melder.crystallizer.persistence.persistence_crystal import PersistenceCryst
 
 
 def _crystal(description="window"):
-    """Build one representative sealed-checkpoint artifact."""
+    """Build one part, as it comes from a file of an older version."""
     return PersistenceCrystal(
         checkpoint_id="01TESTULID0000000000000000",
         profile_name="default",
@@ -21,6 +25,7 @@ def _crystal(description="window"):
             "spell_removed": {"sha-b": {"spell_id": "sha-b", "removed": True}},
         },
         sequence_range=(4, 5),
+        record_version="5.2.0",
     )
 
 
@@ -29,7 +34,8 @@ def test_identity_and_number_properties():
     Purpose:
         Verify the artifact's identity surface.
     Contract:
-        id returns the ULID; checkpoint_number the per-profile ordinal.
+        id returns the ULID; checkpoint_number the per-profile ordinal;
+        a part doesn't pass for a whole world.
     Returns:
         None.
     Raises:
@@ -38,6 +44,7 @@ def test_identity_and_number_properties():
     crystal = _crystal()
     assert crystal.id == "01TESTULID0000000000000000"
     assert crystal.checkpoint_number == 3
+    assert crystal.whole is False
 
 
 def test_describe_reports_window_and_capture_counts():
@@ -183,7 +190,7 @@ def test_bug164_reordered_journal_is_rejected():
     replay the wrong chronology while the chain verifier still calls the run
     intact.
     """
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="strictly increasing"):
         PersistenceCrystal(
             checkpoint_id="01TESTULID0000000000000000",
             profile_name="default",
@@ -192,12 +199,13 @@ def test_bug164_reordered_journal_is_rejected():
             journal_segment=[(5, "spell_removed", "sha-b"), (4, "spell_crystal", "sha-a")],
             captured_payloads={},
             sequence_range=(4, 5),
+            record_version="5.2.0",
         )
 
 
 def test_bug164_duplicate_journal_sequence_is_rejected():
     """BUG-164 regression: duplicate journal sequences are not strictly increasing."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="strictly increasing"):
         PersistenceCrystal(
             checkpoint_id="01TESTULID0000000000000000",
             profile_name="default",
@@ -206,12 +214,13 @@ def test_bug164_duplicate_journal_sequence_is_rejected():
             journal_segment=[(4, "k", "a"), (4, "k", "b")],
             captured_payloads={},
             sequence_range=(4, 4),
+            record_version="5.2.0",
         )
 
 
 def test_bug164_out_of_range_journal_sequence_is_rejected():
     """BUG-164 regression: a journal sequence outside the declared window is rejected."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="outside the declared window"):
         PersistenceCrystal(
             checkpoint_id="01TESTULID0000000000000000",
             profile_name="default",
@@ -220,6 +229,7 @@ def test_bug164_out_of_range_journal_sequence_is_rejected():
             journal_segment=[(4, "k", "a"), (9, "k", "b")],
             captured_payloads={},
             sequence_range=(4, 5),
+            record_version="5.2.0",
         )
 
 
@@ -232,7 +242,7 @@ def test_bug164_reordered_cached_item_is_rejected_on_import():
     good = _crystal()
     item = good.to_cached_item()
     item["journal_segment"] = [[5, "spell_removed", "sha-b"], [4, "spell_crystal", "sha-a"]]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="strictly increasing"):
         PersistenceCrystal.from_cached_item(item)
 
 
@@ -249,5 +259,6 @@ def test_bug164_empty_window_marker_still_allowed():
         journal_segment=[],
         captured_payloads={},
         sequence_range=(6, 5),
+        record_version="5.2.0",
     )
     assert marker.describe()["journal_entry_count"] == 0

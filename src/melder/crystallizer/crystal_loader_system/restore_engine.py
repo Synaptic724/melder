@@ -451,6 +451,9 @@ class RestoreEngine(Cleanable):
         - Consumes DETACHED chain data only (replay_data dicts); never touches
           PersistenceSystem internals or holds its lock (replay re-enters the
           emit path, which must be free to record the rebuilt world).
+        - A checkpoint holds the whole world, so its chain has one window and no
+          tombstones (0.2.8356, GitHub #512). Longer chains, with tombstones,
+          come only from the parts that an older version has saved.
         - All-or-nothing: a stage failure tears down every unit this run
           built (reverse build order), then raises RuntimeError chaining the
           stage error.

@@ -1,4 +1,4 @@
-# Melder 0.2.8355
+# Melder 0.2.8356
 
 **Unreleased**
 
@@ -37,17 +37,56 @@ checkpoint, and a new environment lost them all (GitHub issue #488). Now there a
 ## A program can restart as often as it likes
 
 - **A program that saved, restarted and saved again couldn't start a third time.** `CrystallizerBootstrap` said that
-  its checkpoints were broken, because it counted those of both runs as one chain. Each run now saves a line of
-  checkpoints of its own, and a load follows one line. So a load no longer mixes the worlds of two programs that save
-  under one profile, either (GitHub issue #510). `verify_checkpoint_chain` reports on the line of the newest
-  checkpoint, and names that checkpoint in `last_checkpoint_id`.
+  its checkpoints were broken, because it counted those of both runs as one chain. A load could also mix the worlds of
+  two programs that save under one profile. Now a load takes one checkpoint, and that holds one whole world (GitHub
+  issue #510). `verify_checkpoint_chain` names the newest checkpoint of the profile in `last_checkpoint_id`.
 - **A restart with a database could load an old world,** and said "complete". That happened when the database kept
   more checkpoints than the local folder. It loads the newest one now (GitHub issue #511).
 - **A restart under a named profile failed** as soon as something was saved under it. Now `with_profile("shop")`
   works, and what the program saves afterward goes into the same profile.
 
-The record format goes from 5.1.0 to 5.2.0, with one more key for a checkpoint, `line_id`. Older records of major 5
-load as before. A checkpoint's number now counts within its line, from 1.
+A checkpoint's number now counts within the run that saved it, from 1.
+
+## Each checkpoint holds the whole world
+
+**Breaking change:** an older Melder can't load what this version saves. Its error says to upgrade. What an older version
+has saved still loads.
+
+Until now, a checkpoint held only what had changed since the one before it, and a start needed all of them. When one was
+missing, the start was refused, and nothing that was saved could be loaded (GitHub issue #512). One went missing when
+
+- a program had run for more than an hour before it saved. Melder makes a checkpoint every hour by itself, and with the
+  default settings it doesn't write it,
+- a program saved more often in one run than `max_persistence_crystals` says, 100 by default,
+- it made several checkpoints, and wrote only the last one,
+- or somebody deleted one old file, or one upload to a database failed.
+
+Now each checkpoint holds the whole recorded world, and a load needs no other one. What you may notice:
+
+- **A start reads one checkpoint,** the newest, from the folder or from your database, and sends nothing back to the
+  database. After the start, only that one is in memory. To go back to an older one, read it with
+  `reload_cached_checkpoint(id)`, and then load it. When an older version has saved the newest one, the start reads all
+  of them, as before.
+- **The files are called `<id>.json.gz`,** and are packed with gzip. A file takes roughly half a kilobyte for each spell.
+  So 100 checkpoints of 1,000 spells take about 50 MB, where they took about 6 MB. `max_persistence_crystals` sets how
+  many are kept.
+- **A save takes longer:** 8 ms for 300 spells and 22 ms for 1,000, on one computer. One that held a single change took
+  1 ms. A bind, a conjure and a meld take as long as before.
+- **The record no longer grows with every change** for as long as the program runs. It holds what is there now.
+- **`flush_checkpoint()` without an ID** writes and sends only what isn't stored yet, and what failed before. Until now,
+  it wrote and sent every checkpoint again. A database that you attach later gets everything that is in memory, once.
+- **Your store or upload handler gets the whole world each time,** as plain values that aren't packed: about 2 MB for 300
+  spells, and 6 MB for 1,000. `apply_external_retention(...)` trims what your database keeps.
+- **`describe_checkpoint(id)`** has a new key, `whole`, and no longer has `sequence_range` and `journal_entry_count`.
+  `verify_checkpoint_chain()` answers "intact" for a checkpoint that holds the whole world.
+- **The report of a load** no longer names a shortfall (`journal_entry_without_captured_payload`) for a spell or a scope
+  that had only ended together with its Spellbook.
+- **New:** `Crystallizer.reload_newest_checkpoint(profile_name)` reads what a start reads.
+- **A damaged checkpoint file** raises an error that names the file, and says what to do.
+
+The record format goes from 5.1.0 to 6.0.0, and a checkpoint no longer has the keys `sequence_range` and
+`journal_segment`. Formations and index grafts carry the new number, too. So an older Melder refuses them as well,
+although they look the same as before.
 
 ## The saved build plans have a limit
 
@@ -574,9 +613,14 @@ The documentation has a new page, "Where Melder stores things": the folders for 
 deleted and when, and why a program names a profile of its own. The README and the guides on checkpoints, restore and
 external storage point to it, and the troubleshooting page has two more rows (GitHub issue #488).
 
+The README, the guides on checkpoints, restore, storage and external storage, the operating sheet for agents and six
+lessons say that each checkpoint holds the whole recorded world, and what that takes on the disk and in a database. The
+expert lesson "A world that outlives its own runtime" names the real reason why its load is refused when it runs as a
+script: its class lives in the script itself, and nobody can import that again (GitHub issue #512).
+
 The internal-bind guard manifest holds 648 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8355.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8356.

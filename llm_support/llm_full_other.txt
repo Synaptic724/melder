@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: f6dc4b091f32d549fcc1a5f1880a9bfdcccd2306bfac1d3c97034970e94c2ffe
+SOURCE FINGERPRINT: 0d4e369c1382d40909f35bd91e31a4dfc691e85663a8f25dd6ebe5b02a27224d
 FILE COUNT: 447
 
 ================================================================================
@@ -9088,7 +9088,7 @@ END FILE: NOTICE
 ================================================================================
 ================================================================================
 BEGIN FILE: README.md
-CONTENT SHA256: d3d9820646c3108c9a36db2fda4cf13d4a5044348eee4bb80935ea283f4f1e47
+CONTENT SHA256: 2d9bc35dce5afeb4a7ab84f6be9f6c2c8075b8e1964baa51e929c2877e392354
 SOURCE ENCODING: utf-8
 ================================================================================
 <div align="center">
@@ -10437,11 +10437,11 @@ step. External upload failures are lenient by default, so a returned ID is not
 proof that a remote store received it. Before replaying into a live process,
 retire original runtime claims that would collide with the restored structure.
 
-To continue an existing profile, start with the bootstrap below. Each run saves a
-line of checkpoints of its own, and a load follows one line, so runs never mix.
+To continue an existing profile, start with the bootstrap below. Each checkpoint
+holds the whole recorded world, so a load needs no other file, and runs never mix.
 A profile keeps `max_persistence_crystals` checkpoints on the disk (100 by
 default). Above that, the one that was saved first goes, whichever program that
-uses the profile has saved it.
+uses the profile has saved it. The others still load.
 
 Restore replays that world **through public verbs only** — the same `bind`,
 `conjure`, `link` calls you would have written. Which means:
@@ -10492,8 +10492,8 @@ report identifies the restored checkpoint and any replay shortfalls. It's the
 newest one of the profile. From then on, the program records into that profile.
 
 That single chain does the whole cold start: activate → attach your storage →
-reload the local files → pull from remote and save it locally → verify the
-newest line of checkpoints → restore the newest world → hand you a report.
+read the newest checkpoint, from the disk or from your storage → check it →
+restore its world → hand you a report.
 
 **Storage is yours.** Melder ships no database driver and no cloud SDK. You
 hand it four callables — store, fetch, list, delete — and it uses them. Your
@@ -18892,7 +18892,7 @@ END FILE: UX_and_AIX_experiences/03_advanced/16_ward_policies.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/03_advanced/17_taking_a_checkpoint.py
-CONTENT SHA256: a7f7dc175e91c5bc83339761624a00a14a82b11dc15bcd2236a1a6fc305e04e8
+CONTENT SHA256: f9d1da45f91e0508f0bd938ac2a3408f9d67c5e0c3c86392bb230ea6d6a0306a
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -18939,7 +18939,7 @@ GOAL: TAKING A CHECKPOINT - and settling which configuration ladder is
         list_checkpoint_ids()        what exists
         describe_checkpoint(id)      what is in one
         analyze_checkpoint(id)       a deeper read
-        verify_checkpoint_chain(...) is the lineage intact
+        verify_checkpoint_chain(...) can the newest one be loaded
       Lesson 18 does the loading half.
 
       TWO BITS, FIFTH APPEARANCE: activated / is_activated on the
@@ -19040,7 +19040,7 @@ END FILE: UX_and_AIX_experiences/03_advanced/17_taking_a_checkpoint.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/03_advanced/18_loading_it_back.py
-CONTENT SHA256: 45a58609347ad0e3a85082942e00a2be9baff7d171710fef51989aab36fd7523
+CONTENT SHA256: 3c2c456a53246138e969a9917a126d6c79a1fb2a55f54c80a6cd63fa0f98a948
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -19058,7 +19058,7 @@ GOAL: THE LOADING HALF - and the one place in melder where a successful
         flush_checkpoint(id=None) -> list[str]   seal, then ship
         list_cached_checkpoint_ids()             what is sealed locally
         reload_cached_checkpoint(id)  -> dict    read one back
-        verify_checkpoint_chain(...)  -> dict    is the lineage intact
+        verify_checkpoint_chain(...)  -> dict    can the newest load
         delete_cached_checkpoint(id)  -> str     drop one
 
       NOW THE TWO WARNINGS, BOTH FROM MELDER'S OWN CONTRACT.
@@ -19090,6 +19090,9 @@ GOAL: THE LOADING HALF - and the one place in melder where a successful
          sealing a new checkpoint may silently retire your oldest. If a
          specific checkpoint matters, do not assume it is still cached -
          list_cached_checkpoint_ids() is the check, and it is cheap.
+
+         The ones that stay lose nothing by it. Each checkpoint holds the
+         WHOLE recorded world, so it loads without any other.
 
       THE TIER'S CLOSING IDEA
       Every lesson from 09 onward has been about the same discipline:
@@ -19151,12 +19154,18 @@ def main() -> None:
         print("reload_cached_checkpoint ->", len(reloaded), "keys")
         print("  keys:", sorted(reloaded)[:6])
 
-    # IS THE LINEAGE INTACT? Checkpoints form a chain, not a pile.
+    # CAN THE NEWEST ONE BE LOADED? Each checkpoint holds the whole
+    # recorded world, so it stands alone. The name is from the days when
+    # one held only the changes, and a load needed the chain of them all.
+    # Files that such an older melder saved are still checked that way.
     chain = crystallizer.verify_checkpoint_chain()
     assert isinstance(chain, dict)
+    assert chain["last_checkpoint_id"] == checkpoint_id
+    assert chain["restorable"] is True
     print()
     print("verify_checkpoint_chain ->", len(chain), "keys")
     print("  keys:", sorted(chain)[:6])
+    print("  verdict:", chain["verdict"])
 
     # DROPPING ONE IS EXPLICIT. Eviction is a side effect; deletion is a
     # decision - and the two should never be confused.
@@ -19701,7 +19710,7 @@ END FILE: UX_and_AIX_experiences/03_advanced/_concept_map.txt
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/01_pod_boot_the_order_is_the_product.py
-CONTENT SHA256: a4b4e303a06c339dbdcdc7b8236a36495a569577ad84d79f045dc27b41ab0194
+CONTENT SHA256: f05c98475f02c3088466f3125f1da1529693037f0d10ec0d1fd1c3d81435744a
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -19720,35 +19729,39 @@ GOAL: BOOTING A POD. Advanced 17-18 taught checkpoint and load as two
       the order encodes reasoning you would otherwise have to rediscover
       after a bad restart.
 
-      THE SEVEN STEPS
+      THE SIX STEPS
         1. Activate the crystallizer (the persistence system comes up
            with it).
         2. Attach the external manager, when one is configured.
-        3. Reload the profile's LOCAL cache. An empty cache is tolerated.
-        4. Pull the profile's REMOTE history when enabled AND a manager
-           is attached - then RE-FLUSH the pulled ids so the local cache
-           actually holds them.
-        5. Pull REMOTE FORMATIONS (mesh-aware boot). Default-on when the
+        3. Read the profile's NEWEST CHECKPOINT, from the LOCAL folder,
+           or from the REMOTE when that is enabled AND a manager is
+           attached. ONE IS ENOUGH: each holds the whole recorded world.
+           What came from the remote is written into the folder, too.
+           Finding none is tolerated.
+        4. Pull REMOTE FORMATIONS (mesh-aware boot). Default-on when the
            attached manager carries the generic fetch+list lanes;
            legacy-only managers skip SILENTLY.
-        6. Verify the chain. "broken" REFUSES loudly; anything else rides
-           the report.
-        7. Load the most recent checkpoint by EXACT LEDGER INSERTION
-           ORDER - not by timestamp.
+        5. Verify it. "broken" REFUSES loudly; anything else rides the
+           report.
+        6. Load it.
 
       WHY THE ORDER IS LOAD-BEARING
-      Local before remote (3 before 4) means a pod that cannot reach the
-      network still boots on what it has. The re-flush inside step 4 is
-      the part people miss: pulling remote history does not by itself put
-      it in the local cache, so a pod that pulled and then lost the
-      network would have come back empty. Verify (6) sits BEFORE load (7)
-      so a broken chain refuses instead of half-restoring a world. And
-      insertion order rather than timestamp in step 7 means two
-      checkpoints written in the same second still have one answer.
+      Step 3 asks both places BEFORE it reads anything, so a pod whose
+      folder is older than its remote does not boot an old world. Writing
+      it into the folder is the part people miss: a pod that pulled and
+      then lost the network would otherwise come back empty the next
+      time. And with_pull_remote(False) boots it from the folder alone.
+      Verify (5) sits BEFORE load (6) so damaged history refuses instead
+      of half-restoring a world.
+
+      WHAT CAN STILL BE "BROKEN". A checkpoint of today stands alone and
+      is always intact. An older melder saved only the changes, so for
+      such files a start reads ALL of the profile, and a gap between
+      them is what "broken" means.
 
       THE TWO REFUSAL SHAPES, BOTH DELIBERATE
-        BROKEN CHAIN     -> RuntimeError. Loud. There is no correct
-                            partial restore of a broken lineage.
+        DAMAGED HISTORY  -> an error that names it. Loud. There is no
+                            correct partial restore of it.
         NO HISTORY AT ALL-> boots an EMPTY WORLD, `restored_checkpoint_id`
                             is None. A first boot is not an error.
       That distinction is the whole difference between "nothing to
@@ -19788,9 +19801,10 @@ def main() -> None:
     assert boot.with_preflight_gate(True) is boot
     print("boot staged for profile 'expert-pod'")
 
-    # No external manager attached, no remote pull requested - so steps 2,
-    # 4 and 5 have nothing to do. This is the offline restart case, and it
-    # is the one that must work when everything else is on fire.
+    # No external manager attached, no remote pull requested - so steps 2
+    # and 4 have nothing to do, and step 3 looks into the folder alone.
+    # This is the offline restart case, and it is the one that must work
+    # when everything else is on fire.
     report = boot.bootstrap()
     assert isinstance(report, dict)
     print("bootstrap ran; report keys:", len(report))
@@ -19825,8 +19839,8 @@ def main() -> None:
         print("second bootstrap refused:", type(error).__name__)
 
     print()
-    print("the ORDER is the product - local before remote, verify before load")
-    print("broken chain REFUSES; no history at all boots empty. not the same.")
+    print("the ORDER is the product - find the newest, verify, then load")
+    print("damaged history REFUSES; no history boots empty. not the same.")
 
 
 if __name__ == "__main__":
@@ -24588,7 +24602,7 @@ END FILE: UX_and_AIX_experiences/04_expert/23_branching_the_record_and_joining_b
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/24_loading_a_whole_world_back.py
-CONTENT SHA256: 35b0458aca1c530b97144241713b4d28e73b6ae6c23f0879f410ceae579f8f0d
+CONTENT SHA256: 3394646240704a898769ac1f169fe1b7081a74df2883a0880da4f21c3de9650f
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -24634,7 +24648,8 @@ GOAL: SEAL A WORLD, THEN UNFOLD IT AGAIN. Expert 01 taught the pod-boot
       Every `create_checkpoint` mints a new ULID and
       `list_checkpoint_ids()` returns them in exact ledger creation
       order. There is no "the checkpoint" - there is a history of them,
-      and an id is the whole handle.
+      and an id is the whole handle. Each one holds the WHOLE recorded
+      world, so any of them loads without the others.
 
       AND THE OPERATOR'S ONE-CALL VERSION
         md.CrystallizerBootstrap()
@@ -24755,7 +24770,7 @@ def main() -> None:
     print("  still no live object touched; that is the NEXT verb")
 
     # 5. THE BOOT VERB. Release the old runtime's name and binding claims first;
-    # the sealed checkpoint and its predecessor remain in the living recorder.
+    # the sealed checkpoint remains in the living recorder, and needs no other.
     conduit.permanent_cleanup()
     report = crystallizer.load_checkpoint(second_id)
     assert report["status"] == "complete"
@@ -25279,7 +25294,7 @@ END FILE: UX_and_AIX_experiences/04_expert/26_codegen_create_modify_iterate.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/27_a_world_that_outlives_its_own_runtime.py
-CONTENT SHA256: 2f5139d8f25612f27c9f3425bb739e6dc126747e43511cfb02c6fd62e685edf4
+CONTENT SHA256: 45a6ac61518907a7f924e5d410304be83d7322be9cde2181c53190ea71b36a64
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -25312,22 +25327,25 @@ GOAL: TEAR THE RUNTIME DOWN ON PURPOSE, THEN COME BACK. Expert 24 walked
       deterministically rather than leaving owned objects to the
       collector, so a collect is how the old world is PROVEN gone.
 
-      AND THE LAST RUNG DEMANDS A COMPLETE BUNDLE
-      Unfolding into a virgin runtime is the strictest act here and the
-      one that can refuse. `load_checkpoint` is MEDIATED: the folded
-      chain PRE-FLIGHTS before any replay, and a `blockers` verdict
-      refuses at the one seam owning authoritative folded truth. A
-      refusal ends "nothing was built" - all-or-nothing declining to
-      START rather than half-building a world and unwinding it.
+      ONE CHECKPOINT IS ENOUGH, HOWEVER OFTEN YOU SEALED
+      Each holds the WHOLE recorded world, so a load needs no other one.
+      After a teardown the fresh ledger is empty, and
+      `reload_cached_checkpoint` brings back exactly the id you ask for.
+      That is all that `load_checkpoint` wants.
 
-      THE CHAIN COMES FROM THE LEDGER, which is the part worth knowing.
-      `plan_checkpoint_load` detaches the target's SAME-PROFILE CHAIN in
-      creation order, not the single id you named. After a teardown the
-      fresh ledger is empty and `reload_cached_checkpoint` restores only
-      the id you ask for - so a world sealed across SEVERAL checkpoints
-      and partially reloaded folds an INCOMPLETE chain and refuses
-      exactly as a corrupt one would. Seal more than once and you want
-      `flush_checkpoint()` with NO argument, then every id back.
+      AND THE LAST RUNG CHECKS BEFORE IT BUILDS
+      Unfolding into a virgin runtime is the strictest act here and the
+      one that can refuse. `load_checkpoint` is MEDIATED: the recorded
+      world PRE-FLIGHTS before any replay, and a `blockers` verdict
+      refuses. A refusal ends "nothing was built" - all-or-nothing
+      declining to START rather than half-building a world and unwinding
+      it.
+
+      RUN THIS FILE AS A SCRIPT AND YOU MEET ONE. `Vault` is defined in
+      the file you started, and Python calls that file `__main__`.
+      Nobody can import `__main__` again, so the check answers "root
+      module '__main__' is not importable". A program that wants to come
+      back keeps the classes it binds in a module of their own.
 SURFACE EXERCISED: md.Crystallizer create_checkpoint / flush_checkpoint /
                    list_checkpoint_ids / list_cached_checkpoint_ids /
                    reload_cached_checkpoint / load_checkpoint,
@@ -25463,15 +25481,19 @@ def main() -> None:
     assert isinstance(summary, dict)
     print("reload_cached_checkpoint -> summary keys:", sorted(summary)[:5])
 
-    # THE BOOT VERB. Refuses if the folded chain is incomplete.
+    # THE BOOT VERB. It checks the whole world first, and refuses before
+    # it builds anything. Vault can't be imported again when this file is
+    # the script itself.
     try:
         report = reborn.load_checkpoint(checkpoint_id)
     except RuntimeError as refusal:
+        reason = str(refusal)
+        start = max(reason.find("root module"), 0)
         print()
         print("load_checkpoint REFUSED at admission:")
-        print("  ", str(refusal)[:130])
-        print("  preflight ran BEFORE any replay and the message ends")
-        print("  `nothing was built` - the chain folded incomplete")
+        print("  ", reason[start:start + 90])
+        print("  preflight ran BEFORE any replay, so nothing was built.")
+        print("  Keep the classes you bind in a module of their own")
     else:
         assert isinstance(report, dict)
         print()
@@ -25487,7 +25509,7 @@ def main() -> None:
     print()
     print("the CACHE outlived the runtime that minted it; ledger is memory")
     print("cleanup() IS the reset, and it is public")
-    print("the last rung wants a COMPLETE bundle, checked before it builds")
+    print("the last rung checks the whole world BEFORE it builds anything")
 
 
 if __name__ == "__main__":
@@ -27030,7 +27052,7 @@ END FILE: UX_and_AIX_experiences/04_expert/33_what_a_synthetic_module_actually_i
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/34_several_worlds_of_record_in_one_process.py
-CONTENT SHA256: a663ccacc5a074885b9f90a11476c972670d2d0cd9c12dc0a1618cc478e235e1
+CONTENT SHA256: ec997970c020847cc6d7e6668c140f05f9938aca4b6e01e74efa537925086cdc
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -27046,8 +27068,8 @@ GOAL: KEEP TWO SEPARATE WORLDS OF RECORD IN ONE PROCESS. Every lesson so
       throwaway you clear between experiments.
 
       BUT A PROFILE IS NOT A PRIVATE LEDGER, AND THIS IS THE THING TO GET
-      RIGHT. `create_checkpoint` snapshots ONE profile's window and
-      advances THAT profile's journal mark - the content is partitioned.
+      RIGHT. `create_checkpoint` snapshots the whole record of ONE
+      profile, and nothing of the others - the content is partitioned.
       `list_checkpoint_ids()` returns "all checkpoint ids in exact ledger
       creation order" for the PROCESS. Switching profiles does not give
       you a filtered view and does not hide anyone else's seals.
@@ -27178,8 +27200,8 @@ def main() -> None:
     print("  creation order` - one ledger for the process. Switching")
     print("  profiles does not hand you a private one.")
     print("  What the profile partitions is the CONTENT: create_checkpoint")
-    print("  snapshots ONE profile's twin window and advances THAT")
-    print("  profile's journal mark. Same shelf, different boxes.")
+    print("  snapshots the whole record of ONE profile, and nothing of")
+    print("  the others. Same shelf, different boxes.")
 
     # SWITCHING MOVES A POINTER AND NOTHING ELSE - including not moving
     # the ledger, which is why both ids are still listed below.
@@ -28052,7 +28074,7 @@ END FILE: UX_and_AIX_experiences/04_expert/38_named_scopes_in_nexus_and_restore.
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/_concept_map.txt
-CONTENT SHA256: 4dc478427ef04a41048f3cacaeae0e22a61fd428328709f54de7581b85b0dc49
+CONTENT SHA256: d5cd0188c8c1b051db6e1f30428adf201a81601ba06741b6dfb1ef016adab47a
 SOURCE ENCODING: utf-8
 ================================================================================
 CONCEPT MAP - 04_expert (README tier: BLUE Expert)
@@ -28677,7 +28699,8 @@ ARC F COMPLETE (lessons 20-21) - the agent's bench, and many agents on
      identical to a world that never had those things (expert 18's law
      at the boot grain).
      CHECKPOINTS ACCUMULATE and list_checkpoint_ids() returns them in
-     exact ledger creation order - there is no "the" checkpoint.
+     exact ledger creation order - there is no "the" checkpoint. EACH
+     HOLDS THE WHOLE RECORDED WORLD, so any of them loads alone.
      And md.CrystallizerBootstrap is the operator's one-call form of the
      same sequence, with one knob, `with_preflight_gate`, that is an
      ACCEPTED NO-OP and says so in its own docstring instead of quietly
@@ -29048,7 +29071,11 @@ SOURCE FIXES MADE ALONGSIDE THIS TIER (2026-08-03)
      this lesson deliberately does not reach for it.
      `gc.collect()` is doing real work here, not ceremony: melder cleans
      deterministically, so a collect is how the old world is PROVEN gone
-     rather than asserted gone.)
+     rather than asserted gone.
+     ONE RELOADED CHECKPOINT IS ENOUGH, because each holds the whole
+     recorded world. Run as a script, the load is REFUSED all the same,
+     before it builds anything: Vault lives in `__main__`, and nobody can
+     import that again.)
 
   28 the_record_crosses_as_a_json_string (NO FILE, NO DATABASE, NO
      DRIVER - a Python string. Two lanes merge (one clean join, one
@@ -29137,6 +29164,10 @@ OWNER 3.14t RUN 2026-08-04 - 26/27/28 RED, ALL AUTHOR ERROR
   only the id you name. A world sealed across SEVERAL checkpoints and
   partially reloaded folds an INCOMPLETE chain. Cross-teardown restores
   want flush_checkpoint() with no argument (whole ledger).
+  (NO LONGER TRUE SINCE 0.2.8356: each checkpoint holds the whole
+  recorded world and loads alone. The lesson still meets a refusal when
+  it runs as a script, and that one is explained: `Vault` lives in
+  `__main__`, which nobody can import again.)
   27 no longer claims a completed round trip. It teaches what the run
   PROVED - ledger vs cache, the public teardown, cache survival, ledger
   recovery - then teaches the admission refusal as the all-or-nothing
@@ -34545,7 +34576,7 @@ END FILE: agents.md
 ================================================================================
 ================================================================================
 BEGIN FILE: agents/MELDER_AGENT_OPERATIONS.md
-CONTENT SHA256: f4df9d6f1244f326cc4321588f90bfbf180d2a0694bd00f70ddb3cbe699656d3
+CONTENT SHA256: 426565f189a31b37b4dc59f509612ea13648db65355ec2322a00d72b7a2fe0eb
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder — Agent Operating Cheat Sheet
@@ -34554,6 +34585,7 @@ SOURCE ENCODING: utf-8
 > **Source pin:** `Synaptic724/melder`, commit `9c3ca5ff527903f5cb83f0b7ff8ad7033abb0ef9` (`prod`).  
 > **Evidence:** operational sections of `src_architecture.md` and `src_components.md`, checked against public implementation and executable-example source. **Source-reviewed and Python-syntax-checked; not runtime-tested here.** This environment has Python 3.13 and blocked repository/package downloads; source was read through connected GitHub access, not a completed local clone. Matching version labels do not establish wheel/source byte equivalence. [A], [C], [V]  
 > **Updated 2026-11-09** for 0.2.8301 in §3, §4, §5, §13, §14, §15 and §16, checked against the current `src_architecture.md` and the public signatures in source; the §13 recipe was re-run on 3.14t with the GIL off and on. The rest is as reviewed above.
+> **Updated 2026-12-29** for 0.2.8356 in §14: each checkpoint holds the whole recorded world.
 
 ## 0. Read first — the operating contract
 
@@ -35088,12 +35120,12 @@ if checkpoint_id not in recorder.list_cached_checkpoint_ids():
     raise RuntimeError("Required checkpoint is not present in the local cache")
 ```
 
-**A successful local flush does not prove remote receipt.** Default remote handling is lenient; use your persistence handler's independent acknowledgment/verification. Local cache is FIFO-bounded; another flush may evict older data. Preserve and verify the required **chain**, not just one latest ID. Profiles partition recording windows; changing the active profile does not copy previous content, and checkpoint ID listing is a process-wide ledger read. [RESTORE], [CACHE], [PERSIST]
+**A successful local flush does not prove remote receipt.** Default remote handling is lenient; use your persistence handler's independent acknowledgment/verification. Local cache is FIFO-bounded; another flush may evict older data. Each checkpoint holds the **whole recorded world**, so one ID is enough for a load (0.2.8356). Only those that an older Melder has saved also need the ones before them: reload the whole profile for these. Profiles partition recording windows; changing the active profile does not copy previous content, and checkpoint ID listing is a process-wide ledger read. [RESTORE], [CACHE], [PERSIST]
 
-**Controlled replay:** quiesce application work and ordinary lesser/SpellSpace acquisition/cleanup; retire conflicting live roots only with host authorization. Keep the recorder alive for in-memory replay, or configure storage and reload the complete required chain after a process restart. Do not unconditionally destroy a production world just because load reports a collision.
+**Controlled replay:** quiesce application work and ordinary lesser/SpellSpace acquisition/cleanup; retire conflicting live roots only with host authorization. Keep the recorder alive for in-memory replay, or configure storage and reload the checkpoint after a process restart. Do not unconditionally destroy a production world just because load reports a collision.
 
 ```python
-# PRECONDITION: authorized, quiescent target; required record chain already loaded.
+# PRECONDITION: authorized, quiescent target; the checkpoint is in this process's ledger.
 report = recorder.load_checkpoint(checkpoint_id)
 if report.get("status") != "complete":
     raise RuntimeError(f"Restore not complete: {report}")
@@ -72043,7 +72075,7 @@ END FILE: codecov.yml
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/advanced/checkpoints.md
-CONTENT SHA256: 85ff30388cff35b2ede2ac5212336259f22ed28e2c0ba7cce135fb1b3be60b21
+CONTENT SHA256: 2f76b7f073045d3e1fb49939608db2c6eaf9eb553a871a57c08b4b01c4319237
 SOURCE ENCODING: utf-8
 ================================================================================
 # Create, seal, and read a checkpoint
@@ -72059,17 +72091,18 @@ checkpoint receives a different ID.
 
 | Operation | What you can conclude |
 | --- | --- |
-| `create_checkpoint(...)` | A checkpoint exists in the running record |
-| `flush_checkpoint(...)` | The checkpoint is sealed locally; inspect remote delivery separately |
+| `create_checkpoint(...)` | A checkpoint exists in the running record, and holds the whole recorded world |
+| `flush_checkpoint(...)` | The checkpoint is sealed locally; inspect remote delivery separately. Without an ID, it takes every checkpoint that isn't stored yet |
 | `list_cached_checkpoint_ids()` | Which checkpoint IDs remain in the bounded local cache |
 | `reload_cached_checkpoint(...)` | A cached record is read back into the record system |
-| `verify_checkpoint_chain(...)` | A report about the recorded lineage |
+| `verify_checkpoint_chain(...)` | Which checkpoint is the newest, and whether it can be loaded |
 
 The files lie in your own data folder, with a folder for each profile. Read
 [where Melder stores things](../reference/storage.md) when a folder has to move, or
 when several programs save on one computer.
 
-A bounded cache can evict older entries. A successful local seal does not establish
+A bounded cache can evict older entries. The others still load, because each one holds
+the whole recorded world. A successful local seal does not establish
 remote durability. Reloading a record is also different from rebuilding its runtime
 objects: use [restore and cold boot](../expert/restore.md) for that next step.
 ================================================================================
@@ -74007,7 +74040,7 @@ END FILE: docs/expert/concurrency.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/expert/external-storage.md
-CONTENT SHA256: 698005d75089c28e6c1b87fd637558b65b6520ce1ce985cb05b31ecdc8f9ca41
+CONTENT SHA256: 4223a9605c6b2b9a58db3ffb42c84fee2ed94146e6b87936a26eb15024b069d3
 SOURCE ENCODING: utf-8
 ================================================================================
 # Connect storage through your callables
@@ -74036,7 +74069,17 @@ checks the local cache, and checks the increased failure count. Missing read lan
 refuse rather than report an empty remote record.
 
 Your store may keep more checkpoints than the local folder, which has a limit. A restart
-reads both, and loads the newest checkpoint of the two.
+asks both which ones they have. It fetches only the newest, and writes it into the folder.
+
+## Know what your store receives
+
+Each checkpoint holds the whole recorded world. Your store handler gets it as plain values
+that aren't packed, and that's several kilobytes for each spell. Pack it in your handler
+when that's too much, or keep fewer checkpoints with `apply_external_retention(...)`, which
+needs the list and the delete handler.
+
+`flush_checkpoint()` without an ID sends what your store hasn't got from this process yet,
+also what failed before. With an ID, it sends that checkpoint again.
 
 The JSON lesson also shows the serialized payload crossing a callable boundary.
 For record round trips, use strict JSON serialization so unsupported values fail
@@ -74246,7 +74289,7 @@ END FILE: docs/expert/research.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/expert/restore.md
-CONTENT SHA256: 342ec3dfa7995e02e700d6f3fdf3b251bdedcd8db40c25c4d807ba14f70dc20e
+CONTENT SHA256: 0cd759b9cc3cff82fe26b1a16a99d1887ce18b974c30a70edd2a0b8644273002
 SOURCE ENCODING: utf-8
 ================================================================================
 # Restore and cold boot
@@ -74266,9 +74309,13 @@ Runtime identities are rebuilt; the translation information connects recorded an
 new identities. The separate research-record JSON lesson preserves the identity
 of the record it hydrates. Those are different contracts.
 
-Preflight can refuse an incomplete chain before construction. Preserve the full
-required profile chain when preparing a cold start; reloading a single checkpoint
-does not imply every predecessor has been reloaded.
+Preflight can refuse a load before anything is built, for example when a module can't
+be imported any more. The error names every reason.
+
+A load needs one checkpoint, because each one holds the whole recorded world. Only
+those that an older Melder has saved, up to 0.2.8355, hold what had changed, and load
+together with the ones before them. For these, reload the whole profile with
+`reload_profile_from_cache(...)`, or let `CrystallizerBootstrap` do it.
 
 ## Start again after a restart
 
@@ -74283,9 +74330,11 @@ report = md.CrystallizerBootstrap().with_profile("shop").bootstrap()
 - Name a profile when other programs save on the same computer. Without a name it's
   `default`, which all of them share. A start that meets the world of another program is
   refused when that program's classes aren't there.
-- Each run saves a line of checkpoints of its own. A load follows the line of the
-  checkpoint that you ask for, and leaves out what other runs saved beside it.
-  `verify_checkpoint_chain` reports on the line of the newest checkpoint.
+- It reads one checkpoint, the newest of the profile, and after the start only that one
+  is in memory. To go back to an older one, read it with `reload_cached_checkpoint(id)`,
+  and then load it.
+- A damaged file stops the start, and the error names it. Put a copy of it back, or
+  delete it. The next start then takes the checkpoint before it.
 - [Where Melder stores things](../reference/storage.md) names the folders, and how to
   move them.
 
@@ -74304,8 +74353,8 @@ mutable contents of previously created objects. A later `meld` creates fresh sta
 
 Released names disappear from later checkpoints while earlier sealed checkpoints
 retain their earlier structure. Formations rooted at a named lesser include its
-required ancestry and selected subtree. Record schema **3.0.0** makes older
-root-only readers refuse safely; valid older root-only records remain readable.
+required ancestry and selected subtree. The record format is **6.0.0**: Melder reads
+the formats from 5.0 on, and an older Melder can't load what this version saves.
 
 Quiesce ordinary lesser/SpellSpace creation, cleanup and lineage changes during
 live restore. Transaction load authority does not drain those pool cycles.
@@ -74326,13 +74375,14 @@ live restore. Transaction load authority does not drain those pool cycles.
 
 Expert 24 keeps the recorder alive and retires the original root before rebuilding it. Expert 27
 flushes, tears down the root, creates a new runtime, and reads the cache again.
-The latter deliberately reports an admission refusal if the bundle is incomplete.
+The latter reports a refusal when you run it as a script: its class lives in the script
+itself, and that can't be imported again.
 A script finishing successfully therefore does not, on its own, prove a complete
 world was restored. Read the reported status, built resources, and shortfalls.
 
 `CrystallizerBootstrap` packages the restart sequence into a one-shot operation:
 activate, attach configured storage, reload, verify, load, report. Its empty-history
-case differs from a broken chain. Use the pod-boot lesson for its complete setup.
+case differs from a damaged checkpoint, which stops the start. Use the pod-boot lesson for its complete setup.
 ================================================================================
 END FILE: docs/expert/restore.md
 ================================================================================
@@ -75975,7 +76025,7 @@ END FILE: docs/reference/downloads.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/reference/glossary.md
-CONTENT SHA256: 3582c6a38655f107180f1964356b993cb030d37399fdccb1e28b2610214e7119
+CONTENT SHA256: 1a5b162b00b6e898c79552b96bb9f63b1c83e7e1e29957cd9421a63b764a9028
 SOURCE ENCODING: utf-8
 ================================================================================
 # Glossary
@@ -76005,8 +76055,9 @@ Use these terms to choose the right boundary before choosing an API.
       inherit the active campaign; an unfiltered history query has a different default.
 
    Checkpoint
-      A recorded structural checkpoint identified in ledger creation order. Creating it
-      in memory, sealing it locally, and restoring a world from it are separate operations.
+      The whole recorded world of a profile at one moment, identified in ledger creation
+      order. Creating it in memory, sealing it locally, and restoring a world from it are
+      separate operations.
 
    Composition
       An informational set of pinned spell versions, with identity derived from membership.
@@ -76149,7 +76200,7 @@ END FILE: docs/reference/releases.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/reference/storage.md
-CONTENT SHA256: 011fef26cc41259eca2e5390aab884f52db7321717031f23e5cdc90094d2a19f
+CONTENT SHA256: e2b7e697debd0fa5c0ce7fbdf0df4e4f6489d375e45ee98070b99ef1e22e1472
 SOURCE ENCODING: utf-8
 ================================================================================
 # Where Melder stores things
@@ -76209,8 +76260,23 @@ report = md.CrystallizerBootstrap().with_profile("shop").bootstrap()
 ```
 
 The start makes `shop` the active profile, so what the program saves later goes
-there, too. Each run saves a line of checkpoints of its own, and a load follows one
-line. So a load never mixes two worlds, also when programs share a profile.
+there, too. Each checkpoint holds one whole world, and a load needs no other file. So a
+load never mixes two worlds, also when programs share a profile.
+
+## What a checkpoint takes
+
+Each checkpoint is one file, `<id>.json.gz`: the whole recorded world as JSON, packed
+with gzip. It takes roughly half a kilobyte for each spell. So 100 checkpoints of a
+world with 1,000 spells take about 50 MB. When it also keeps the text of your modules
+(`with_retain_user_sources(True)`), a file is several times as big. Where that's too
+much, keep fewer checkpoints:
+
+```python
+configuration = md.CrystallizerConfiguration().with_defaults()
+configuration.with_max_persistence_crystals(20)
+```
+
+Formations are plain JSON files, in the folder `__formations__` of the profile.
 
 ## What gets deleted, and when
 
@@ -76218,7 +76284,7 @@ line. So a load never mixes two worlds, also when programs share a profile.
 | --- | --- |
 | Saved build plans | A folder keeps the newest 100. The one that was saved longest ago goes first |
 | The caches of an older Melder | When a newer version runs for the first time on this computer |
-| Checkpoints | Above `max_persistence_crystals` for each profile (100 by default), the oldest goes. Or with `delete_cached_checkpoint(...)` |
+| Checkpoints | Above `max_persistence_crystals` for each profile (100 by default), the oldest goes, and the others still load. Or with `delete_cached_checkpoint(...)` |
 | Formations | Only with `delete_formation(...)` |
 
 A new version of Melder never deletes or moves what you saved. Uninstalling Melder
@@ -76242,12 +76308,16 @@ folder of the profile into `data_folder`, before you delete that environment.
 If you had mounted a writable folder at `melder/__melder_cache__`, set `MELDER_HOME`
 to that folder instead. In it, move `__crystallizer_cache__/<profile>` to
 `data/<profile>`.
+
+The checkpoints of an older version hold only what had changed since the one before,
+so a start needs all of them, and reads them all. What the program saves after that
+holds the whole world. An older Melder can't load it.
 ================================================================================
 END FILE: docs/reference/storage.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/reference/troubleshooting.md
-CONTENT SHA256: 5f6acb805f0be006b59378074694505709febdc83d1a81edb8e123e116620e00
+CONTENT SHA256: a06a03a7f81a8453fdfffbe36ce003704d2e6dda7dcf579f6cd8d8cdc8226b39
 SOURCE ENCODING: utf-8
 ================================================================================
 # Troubleshooting by symptom
@@ -76274,7 +76344,8 @@ surface, and denied operation can mean different things.
 | Codegen returns a rejected result | Validation issues, execution errors, and the explicit target frame | [Codegen](../expert/codegen.md) |
 | Research appears unavailable | Root activation, custody setup, and the selected record/set | [Research](../expert/research.md) |
 | A clean flush has no remote copy | Store wiring, failure counters, and remote delivery policy | [External storage](../expert/external-storage.md) |
-| Restore refuses before building | Complete chain, source drift, collisions, and the admission report | [Restore](../expert/restore.md) |
+| Restore refuses before building | Modules that can't be imported, source drift, collisions, and the admission report | [Restore](../expert/restore.md) |
+| A start is refused because a checkpoint file is damaged | The file that the error names. Put a copy of it back, or delete it | [Restore](../expert/restore.md) |
 | A checkpoint or a formation can't be saved | The folder that the error names, and whether `MELDER_HOME` leads to one that can be written | [Where Melder stores things](storage.md) |
 | A start is refused because a module isn't importable | Whether another program saves under the same profile | [Give each program a profile](storage.md) |
 | A research join refuses | Anchor, receiver tip, and whether a supersede is actually intended | [Governed change](../expert/governed-change.md) |
@@ -85537,10 +85608,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 7992d7a98e7fc662fa5e8d6c78698446eaeef3783a9ae7741074d4a805096137
+CONTENT SHA256: e0c9ea5e634403937fe607b938e60c6a8506dfb18ef40e52909237ff487f61cf
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8355
+# Melder 0.2.8356
 
 **Unreleased**
 
@@ -85579,17 +85650,56 @@ checkpoint, and a new environment lost them all (GitHub issue #488). Now there a
 ## A program can restart as often as it likes
 
 - **A program that saved, restarted and saved again couldn't start a third time.** `CrystallizerBootstrap` said that
-  its checkpoints were broken, because it counted those of both runs as one chain. Each run now saves a line of
-  checkpoints of its own, and a load follows one line. So a load no longer mixes the worlds of two programs that save
-  under one profile, either (GitHub issue #510). `verify_checkpoint_chain` reports on the line of the newest
-  checkpoint, and names that checkpoint in `last_checkpoint_id`.
+  its checkpoints were broken, because it counted those of both runs as one chain. A load could also mix the worlds of
+  two programs that save under one profile. Now a load takes one checkpoint, and that holds one whole world (GitHub
+  issue #510). `verify_checkpoint_chain` names the newest checkpoint of the profile in `last_checkpoint_id`.
 - **A restart with a database could load an old world,** and said "complete". That happened when the database kept
   more checkpoints than the local folder. It loads the newest one now (GitHub issue #511).
 - **A restart under a named profile failed** as soon as something was saved under it. Now `with_profile("shop")`
   works, and what the program saves afterward goes into the same profile.
 
-The record format goes from 5.1.0 to 5.2.0, with one more key for a checkpoint, `line_id`. Older records of major 5
-load as before. A checkpoint's number now counts within its line, from 1.
+A checkpoint's number now counts within the run that saved it, from 1.
+
+## Each checkpoint holds the whole world
+
+**Breaking change:** an older Melder can't load what this version saves. Its error says to upgrade. What an older version
+has saved still loads.
+
+Until now, a checkpoint held only what had changed since the one before it, and a start needed all of them. When one was
+missing, the start was refused, and nothing that was saved could be loaded (GitHub issue #512). One went missing when
+
+- a program had run for more than an hour before it saved. Melder makes a checkpoint every hour by itself, and with the
+  default settings it doesn't write it,
+- a program saved more often in one run than `max_persistence_crystals` says, 100 by default,
+- it made several checkpoints, and wrote only the last one,
+- or somebody deleted one old file, or one upload to a database failed.
+
+Now each checkpoint holds the whole recorded world, and a load needs no other one. What you may notice:
+
+- **A start reads one checkpoint,** the newest, from the folder or from your database, and sends nothing back to the
+  database. After the start, only that one is in memory. To go back to an older one, read it with
+  `reload_cached_checkpoint(id)`, and then load it. When an older version has saved the newest one, the start reads all
+  of them, as before.
+- **The files are called `<id>.json.gz`,** and are packed with gzip. A file takes roughly half a kilobyte for each spell.
+  So 100 checkpoints of 1,000 spells take about 50 MB, where they took about 6 MB. `max_persistence_crystals` sets how
+  many are kept.
+- **A save takes longer:** 8 ms for 300 spells and 22 ms for 1,000, on one computer. One that held a single change took
+  1 ms. A bind, a conjure and a meld take as long as before.
+- **The record no longer grows with every change** for as long as the program runs. It holds what is there now.
+- **`flush_checkpoint()` without an ID** writes and sends only what isn't stored yet, and what failed before. Until now,
+  it wrote and sent every checkpoint again. A database that you attach later gets everything that is in memory, once.
+- **Your store or upload handler gets the whole world each time,** as plain values that aren't packed: about 2 MB for 300
+  spells, and 6 MB for 1,000. `apply_external_retention(...)` trims what your database keeps.
+- **`describe_checkpoint(id)`** has a new key, `whole`, and no longer has `sequence_range` and `journal_entry_count`.
+  `verify_checkpoint_chain()` answers "intact" for a checkpoint that holds the whole world.
+- **The report of a load** no longer names a shortfall (`journal_entry_without_captured_payload`) for a spell or a scope
+  that had only ended together with its Spellbook.
+- **New:** `Crystallizer.reload_newest_checkpoint(profile_name)` reads what a start reads.
+- **A damaged checkpoint file** raises an error that names the file, and says what to do.
+
+The record format goes from 5.1.0 to 6.0.0, and a checkpoint no longer has the keys `sequence_range` and
+`journal_segment`. Formations and index grafts carry the new number, too. So an older Melder refuses them as well,
+although they look the same as before.
 
 ## The saved build plans have a limit
 
@@ -86116,12 +86226,17 @@ The documentation has a new page, "Where Melder stores things": the folders for 
 deleted and when, and why a program names a profile of its own. The README and the guides on checkpoints, restore and
 external storage point to it, and the troubleshooting page has two more rows (GitHub issue #488).
 
+The README, the guides on checkpoints, restore, storage and external storage, the operating sheet for agents and six
+lessons say that each checkpoint holds the whole recorded world, and what that takes on the disk and in a database. The
+expert lesson "A world that outlives its own runtime" names the real reason why its load is refused when it runs as a
+script: its class lives in the script itself, and nobody can import that again (GitHub issue #512).
+
 The internal-bind guard manifest holds 648 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8355.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8356.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

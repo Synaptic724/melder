@@ -107,8 +107,15 @@ class RecordVersion:
     # Minor 5.2 (2026-12-28, #510) adds a checkpoint's `line_id`, the line of saves that it belongs to: a load takes
     # only checkpoints of one line. 5.1 readers ignore it, and 5.1 checkpoints without it count as one line for each
     # profile, in the order of their numbers, as they did before.
-    CURRENT: ClassVar[str] = "5.2.0"
+    # Major 6 (2026-12-29, #512) changes what a checkpoint holds: the whole world, and no longer only what has changed
+    # since the one before it. Its keys `line_id`, `sequence_range` and `journal_segment` go. An older loader has to
+    # refuse it: it would read two of them as parts of one world, and what was removed in between would come back.
+    # Checkpoints of major 5 are still read as the parts that they are, and written out again under their own version.
+    # Formations and index grafts carry the same number, so an older version refuses the new ones, too, although their
+    # shape hasn't changed.
+    CURRENT: ClassVar[str] = "6.0.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
+    WHOLE_CHECKPOINT_MAJOR: ClassVar[int] = 6
     KEY: ClassVar[str] = "record_version"
 
     @staticmethod
@@ -172,6 +179,27 @@ class RecordVersion:
         while len(numbers) < 3:
             numbers.append(0)
         return numbers[0], numbers[1], numbers[2]
+
+    @staticmethod
+    def holds_whole_world(cached_item: Dict[str, object]) -> bool:
+        """
+        Say whether a saved checkpoint holds the whole world, or only what had changed since the one before it.
+
+        Contract:
+            - Goes by the version that wrote it: whole from `WHOLE_CHECKPOINT_MAJOR` on (0.2.8356, GitHub #512).
+            - Doesn't say whether this code can read it. That is `check_readable`.
+
+        Args:
+            cached_item:
+                A checkpoint as it lies in the folder or in a database.
+
+        Returns:
+            bool: True when a load needs no other checkpoint.
+
+        Raises:
+            ValueError: If its version doesn't parse.
+        """
+        return RecordVersion.parse(RecordVersion.of(cached_item))[0] >= RecordVersion.WHOLE_CHECKPOINT_MAJOR
 
     @staticmethod
     def check_readable(

@@ -1,6 +1,7 @@
 """
 Unit contract tests for PersistenceProfile: custody locations, removal
-eviction, state switches, journaling, and incremental segment capture.
+eviction, state switches, the emission counter, and what a capture holds.
+How captures share their payloads is in `test_whole_checkpoints.py`.
 
 The profile is pure in-memory record structure (no melder runtime world), so
 these are isolated unit tests; the only stand-in is a light spell-custody
@@ -36,7 +37,7 @@ class _StubSpellCrystal:
           "<spell_id>@<frame>" for a crystal recorded under per-frame spell ids (0.2.8214).
         - `spellbook_id` is the parent edge the subtree sweeps match on.
         - `cleaned`/`cleanup()` mirror the Cleanable surface.
-        - `describe()` returns detached plain data for segment capture.
+        - `describe()` returns detached plain data for a capture.
     """
 
     def __init__(self, spell_id, spellbook_id=None, frame_name=None):
@@ -78,17 +79,17 @@ def _conduit(conduit_id="conduit-1", book_id="book-1"):
     )
 
 
-def test_record_dispatches_each_twin_kind_and_journals():
+def test_record_dispatches_each_twin_kind_and_counts() -> None:
     """
     Purpose:
         Verify record() routes every twin kind to its level container.
     Contract:
-        Singletons, frame-by-name, book/conduit-by-id all land; each
-        emission journals one entry (sequence strictly increases).
+        Singletons, frame-by-name, book/conduit-by-id all land, and a
+        capture holds each of them; every emission counts once.
     Returns:
         None.
     Raises:
-        AssertionError: If a twin kind fails to land or journal.
+        AssertionError: If a twin kind fails to land or count.
     """
     profile = PersistenceProfile("p")
     profile.record(AetherCrystal())
@@ -104,11 +105,12 @@ def test_record_dispatches_each_twin_kind_and_journals():
     assert summary["frame_count"] == 1
     assert summary["spellbook_count"] == 1
     assert summary["conduit_count"] == 1
-    _payloads, entries, _rng = profile.capture_segment_since(0)
-    assert [entry[1] for entry in entries] == [
-        "aether", "nexus", "mutation_research", "frame", "spellbook", "conduit",
-    ]
-    assert [entry[0] for entry in entries] == [1, 2, 3, 4, 5, 6]
+    assert summary["emission_sequence"] == 6
+    world = profile.capture_whole()
+    assert {kind: list(units) for kind, units in world.items()} == {
+        "aether": ["root"], "nexus": ["root"], "mutation_research": ["root"],
+        "frame": ["frame-a"], "spellbook": ["book-1"], "conduit": ["conduit-1"],
+    }
 
 
 def test_record_replaces_and_cleans_displaced_singleton():
@@ -232,22 +234,22 @@ def test_record_spell_activity_moves_custody_between_locations():
     assert crystal.cleaned is False
 
 
-def test_record_spell_activity_tolerates_missing_custody_but_journals():
+def test_record_spell_activity_tolerates_missing_custody_and_counts() -> None:
     """
     Purpose:
-        Verify pre-catch-up activity is tolerated and still journaled.
+        Verify activity of a spell that was never recorded is tolerated.
     Contract:
-        No raise for unknown custody; the journal gains one
-        "spell_activity" entry so checkpoints stay truthful.
+        No raise for unknown custody; the flip counts, and nothing is
+        recorded by it.
     Returns:
         None.
     Raises:
-        AssertionError: If the tolerant journal contract is broken.
+        AssertionError: If the flip raises, or invents custody.
     """
     profile = PersistenceProfile("p")
     profile.record_spell_activity("ghost", active=False)
-    _payloads, entries, _rng = profile.capture_segment_since(0)
-    assert entries == [(1, "spell_activity", "ghost")]
+    assert profile.describe()["emission_sequence"] == 1
+    assert profile.capture_whole() == {}
 
 
 def test_remove_spell_crystal_evicts_both_locations_and_cleans():
@@ -255,8 +257,7 @@ def test_remove_spell_crystal_evicts_both_locations_and_cleans():
     Purpose:
         Verify true removal evicts custody entirely.
     Contract:
-        The crystal is cleaned, both locations are emptied, and one
-        "spell_removed" entry is journaled.
+        The crystal is cleaned, and both locations are emptied.
     Returns:
         None.
     Raises:
@@ -277,18 +278,18 @@ def test_remove_spell_crystal_evicts_both_locations_and_cleans():
 def test_remove_spell_crystal_tolerates_absent_custody():
     """
     Purpose:
-        Verify removal of unrecorded custody is a journaled no-op.
+        Verify removal of unrecorded custody is a counted no-op.
     Contract:
-        No raise; the "spell_removed" entry is journaled either way.
+        No raise; the removal counts either way.
     Returns:
         None.
     Raises:
-        AssertionError: If absence raises or skips the journal.
+        AssertionError: If absence raises, or isn't counted.
     """
     profile = PersistenceProfile("p")
     profile.remove_spell_crystal("ghost")
-    _payloads, entries, _rng = profile.capture_segment_since(0)
-    assert entries == [(1, "spell_removed", "ghost")]
+    assert profile.describe()["emission_sequence"] == 1
+    assert profile.capture_whole() == {}
 
 
 def test_remove_spellbook_subtree_sweeps_by_parent_edge():
@@ -298,7 +299,7 @@ def test_remove_spellbook_subtree_sweeps_by_parent_edge():
     Contract:
         Book twin, conduit twin(s) with the matching spellbook_id, and
         custody in BOTH locations with the matching parent edge are all
-        evicted and cleaned; one "spellbook_removed" entry journals.
+        evicted and cleaned; a capture holds nothing of them.
     Returns:
         None.
     Raises:
@@ -320,8 +321,7 @@ def test_remove_spellbook_subtree_sweeps_by_parent_edge():
     assert summary["conduit_count"] == 0
     assert summary["spell_crystal_count"] == 0
     assert summary["inactive_spell_crystal_count"] == 0
-    _payloads, entries, _rng = profile.capture_segment_since(0)
-    assert entries[-1][1] == "spellbook_removed"
+    assert profile.capture_whole() == {}
 
 
 def test_remove_spellbook_subtree_retains_other_books_world():
@@ -352,18 +352,18 @@ def test_remove_spellbook_subtree_retains_other_books_world():
 def test_remove_spellbook_subtree_tolerates_unrecorded_book():
     """
     Purpose:
-        Verify subtree eviction of an unrecorded book is a journaled no-op.
+        Verify subtree eviction of an unrecorded book is a counted no-op.
     Contract:
-        No raise; "spellbook_removed" journals for replay truth.
+        No raise; the removal counts either way.
     Returns:
         None.
     Raises:
-        AssertionError: If absence raises or skips the journal.
+        AssertionError: If absence raises, or isn't counted.
     """
     profile = PersistenceProfile("p")
     profile.remove_spellbook_subtree("ghost-book")
-    _payloads, entries, _rng = profile.capture_segment_since(0)
-    assert entries == [(1, "spellbook_removed", "ghost-book")]
+    assert profile.describe()["emission_sequence"] == 1
+    assert profile.capture_whole() == {}
 
 
 def test_remove_frame_crystal_evicts_frame_and_leftover_books():
@@ -372,8 +372,7 @@ def test_remove_frame_crystal_evicts_frame_and_leftover_books():
         Verify frame death evicts the frame twin plus the by-frame net.
     Contract:
         The frame twin and every remaining book subtree whose frame_name
-        matches are evicted (per-book "spellbook_removed" entries), then
-        ONE "frame_removed" entry seals the frame.
+        matches are evicted. A capture holds only what is left.
     Returns:
         None.
     Raises:
@@ -392,10 +391,8 @@ def test_remove_frame_crystal_evicts_frame_and_leftover_books():
     assert summary["spellbook_count"] == 1
     assert summary["conduit_count"] == 0
     assert orphan.cleaned is True
-    _payloads, entries, _rng = profile.capture_segment_since(0)
-    kinds = [entry[1] for entry in entries]
-    assert kinds[-1] == "frame_removed"
-    assert "spellbook_removed" in kinds
+    world = profile.capture_whole()
+    assert {kind: list(units) for kind, units in world.items()} == {"spellbook": ["book-other"]}
 
 
 def test_state_switches_flip_markers_and_retain_twins():
@@ -425,41 +422,38 @@ def test_state_switches_flip_markers_and_retain_twins():
     assert nexus_twin.cleaned is False and mr_twin.cleaned is False
 
 
-def test_capture_segment_since_filters_by_sequence_mark():
+def test_every_capture_holds_the_whole_record() -> None:
     """
     Purpose:
-        Verify incremental capture windows.
+        Verify a capture doesn't depend on the ones before it.
     Contract:
-        Only entries with sequence > mark appear; the returned range is
-        (mark + 1, current sequence).
+        What was captured already is in the next capture, too, beside what
+        has come since (0.2.8356, GitHub #512).
     Returns:
         None.
     Raises:
-        AssertionError: If the window leaks earlier entries.
+        AssertionError: If a capture leaves out what an earlier one had.
     """
     profile = PersistenceProfile("p")
     profile.record(AetherCrystal())
     profile.record(_frame())
-    _p1, first_entries, first_range = profile.capture_segment_since(0)
-    assert len(first_entries) == 2 and first_range == (1, 2)
+    assert list(profile.capture_whole()) == ["aether", "frame"]
     profile.record(_book())
-    _p2, second_entries, second_range = profile.capture_segment_since(2)
-    assert [entry[1] for entry in second_entries] == ["spellbook"]
-    assert second_range == (3, 3)
+    assert list(profile.capture_whole()) == ["aether", "frame", "spellbook"]
+    assert list(profile.capture_whole()) == ["aether", "frame", "spellbook"]
 
 
-def test_capture_segment_payload_special_cases():
+def test_a_capture_names_the_states_and_nothing_that_was_removed() -> None:
     """
     Purpose:
-        Verify every non-twin journal kind captures its documented payload.
+        Verify what a capture says of removals and state switches.
     Contract:
-        spell_removed/spellbook_removed/frame_removed are tombstones;
-        spell_activity reports current custody truth; state switches
-        report the flipped value plus twin presence.
+        A removed unit isn't in it, and leaves no trace. A state switch
+        stands under its last state, with the presence of its twin.
     Returns:
         None.
     Raises:
-        AssertionError: If a payload shape drifts from the contract.
+        AssertionError: If a removal leaves something, or a state is wrong.
     """
     profile = PersistenceProfile("p")
     profile.record_spell_crystal(_StubSpellCrystal("sha-a"), active=True)
@@ -468,32 +462,22 @@ def test_capture_segment_payload_special_cases():
     profile.remove_spellbook_subtree("book-x")
     profile.remove_frame_crystal("frame-x")
     profile.record(NexusCrystal(configured=True, enabled=True))
+    profile.record_nexus_state(RecordedUnitState.enabled)
     profile.record_nexus_state(RecordedUnitState.disabled)
-    payloads, _entries, _rng = profile.capture_segment_since(0)
-    assert payloads["spell_activity"]["sha-a"] == {
-        "spell_id": "sha-a", "custody_key": "sha-a", "active": False, "custody_present": False,
-    }
-    assert payloads["spell_removed"]["sha-a"] == {
-        "spell_id": "sha-a", "custody_key": "sha-a", "removed": True,
-    }
-    assert payloads["spellbook_removed"]["book-x"] == {
-        "spellbook_id": "book-x", "removed": True,
-    }
-    assert payloads["frame_removed"]["frame-x"] == {
-        "frame_name": "frame-x", "removed": True,
-    }
-    assert payloads["nexus_state"]["disabled"] == {
-        "state": "disabled", "twin_present": True,
-    }
+    profile.record_mutation_research_state(RecordedUnitState.CLEANED)
+    world = profile.capture_whole()
+    assert set(world) == {"nexus", "nexus_state", "mutation_research_state"}
+    assert world["nexus_state"] == {"disabled": {"state": "disabled", "twin_present": True}}
+    assert world["mutation_research_state"] == {"CLEANED": {"state": "CLEANED", "twin_present": False}}
 
 
-def test_capture_segment_captures_current_twin_for_replaced_identity():
+def test_a_capture_holds_the_current_twin_of_a_replaced_identity() -> None:
     """
     Purpose:
         Verify full-object capture semantics under replacement.
     Contract:
-        An identity journaled then replaced captures its CURRENT twin
-        (final state within the window), not the displaced one.
+        An identity that was recorded twice is captured once, with its
+        CURRENT twin, not the displaced one.
     Returns:
         None.
     Raises:
@@ -502,26 +486,30 @@ def test_capture_segment_captures_current_twin_for_replaced_identity():
     profile = PersistenceProfile("p")
     profile.record(NexusCrystal(configured=True, enabled=False))
     profile.record(NexusCrystal(configured=True, enabled=True))
-    payloads, _entries, _rng = profile.capture_segment_since(0)
-    # Singleton twins journal under the fixed key "root".
-    assert payloads["nexus"]["root"]["enabled"] is True
+    # Singleton twins stand under the fixed key "root".
+    world = profile.capture_whole()
+    assert list(world["nexus"]) == ["root"]
+    assert world["nexus"]["root"]["enabled"] is True
 
 
-def test_mark_checkpoint_rejects_backward_movement():
+def test_the_checkpoint_count_goes_up_and_begins_anew_after_clear() -> None:
     """
     Purpose:
-        Verify the checkpoint mark is monotonic.
+        Verify the numbers that checkpoints get.
     Contract:
-        Advancing works; moving backward raises ValueError.
+        Each sealed checkpoint counts once, and clear() begins again.
     Returns:
         None.
     Raises:
-        AssertionError: If a backward mark is accepted.
+        AssertionError: If a number repeats, or survives clear().
     """
     profile = PersistenceProfile("p")
-    profile.mark_checkpoint(5)
-    with pytest.raises(ValueError, match="cannot move backward"):
-        profile.mark_checkpoint(4)
+    assert profile.checkpoint_count == 0
+    profile.count_checkpoint()
+    profile.count_checkpoint()
+    assert profile.checkpoint_count == 2
+    profile.clear()
+    assert profile.checkpoint_count == 0
 
 
 def test_cleanup_is_idempotent_and_blocks_further_use():
@@ -622,29 +610,24 @@ def test_activity_and_removal_address_one_frames_copy():
     assert profile.get_spell_crystal("sha", frame_name="tenant_a") is first
 
 
-def test_segment_payloads_name_the_spell_and_its_custody_key():
+def test_a_capture_keeps_the_copies_of_two_frames_apart() -> None:
     """
     Purpose:
-        Verify activity and removal tombstones carry both names.
+        Verify a capture goes by the custody key, and names each location.
     Contract:
-        Entries journal under the custody key; spell_activity and spell_removed payloads carry the bare "spell_id"
-        (read from the key once the crystal is gone) and the "custody_key".
+        With one spell id recorded in two frames, each frame's copy stands under its own key. The parked one says
+        "inactive", and the other one "active".
     Returns:
         None.
     Raises:
-        AssertionError: If a tombstone loses either name.
+        AssertionError: If one copy hides the other, or a location is wrong.
     """
     profile = PersistenceProfile("p")
-    profile.record_spell_crystal(_StubSpellCrystal("sha", "book-a", frame_name="tenant_a"), active=True)
+    _record_one_class_in_two_frames(profile)
     profile.record_spell_activity("sha@tenant_a", active=False)
-    profile.remove_spell_crystal("sha@tenant_a")
-    payloads, entries, _rng = profile.capture_segment_since(0)
-    assert [entry[2] for entry in entries] == ["sha@tenant_a", "sha@tenant_a", "sha@tenant_a"]
-    assert payloads["spell_activity"]["sha@tenant_a"] == {
-        "spell_id": "sha", "custody_key": "sha@tenant_a", "active": False, "custody_present": False,
-    }
-    assert payloads["spell_removed"]["sha@tenant_a"] == {
-        "spell_id": "sha", "custody_key": "sha@tenant_a", "removed": True,
+    spells = profile.capture_whole()["spell_crystal"]
+    assert {key: payload["custody_location"] for key, payload in spells.items()} == {
+        "sha@tenant_b": "active", "sha@tenant_a": "inactive",
     }
 
 

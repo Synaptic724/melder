@@ -19,8 +19,8 @@ class PersistenceSystem(Cleanable):
         The boring ledger (V3 ledger law): profiles (live recording
         surfaces; guaranteed "default" + named, ONE active selection that
         emissions route to) sit PARALLEL to the checkpoint ledger (N
-        PersistenceCrystal snapshots, each capturing what happened in its
-        profile since that profile's previous checkpoint). The ledger owns
+        PersistenceCrystal snapshots, each holding the whole world that its
+        profile had recorded at that moment). The ledger owns
         IN-PROCESS truth only - disk and DB custody (cache files, formation
         files, the ExternalPersistenceManager seam) live in
         AssetManagementSystem, which reads feedstock from this record and
@@ -32,12 +32,14 @@ class PersistenceSystem(Cleanable):
           Crystallizer emit path calls) targets it; creating a profile
           activates it by default; deleting the active falls back to
           "default".
-        - `create_checkpoint` performs REAL incremental capture: it seals the
-          profile's journal segment since the last checkpoint into a new
-          PersistenceCrystal (detached plain data), appends it to the
-          ledger, and advances the profile's checkpoint mark.
+        - `create_checkpoint` seals the profile's whole record into a new
+          PersistenceCrystal (detached plain data) and appends it to the
+          ledger, so each checkpoint can be loaded alone (0.2.8356, GitHub
+          #512). What hasn't changed since the checkpoint before is shared
+          between the two, and not copied.
         - The record never executes a load or constructs a restore engine.
-          It detaches value-only checkpoint chains for the loader, whose
+          It detaches a value-only checkpoint for the loader, and the chain
+          of parts for one that an older version has saved. The loader's
           admission pipeline owns folded preflight and runtime replay.
 
     Threading:
@@ -340,7 +342,7 @@ class PersistenceSystem(Cleanable):
         """Retire one conduit twin from the active profile through its record owner.
 
         Contract:
-            The profile owns removal/journaling; no Book or runtime object is touched.
+            The profile owns the removal; no Book or runtime object is touched.
         Args:
             conduit_id: Record-local identity of the retired scope.
         Returns:
@@ -630,8 +632,9 @@ class PersistenceSystem(Cleanable):
 
         Purpose:
             The generalized clear_bootstrap. Also resets the profile's
-            checkpoint mark (its next checkpoint captures from zero); ledger
-            crystals already sealed from it remain in the ledger untouched.
+            counters (its next checkpoint is number 1, and holds only what was
+            recorded since); ledger crystals already sealed from it remain in
+            the ledger untouched.
 
         Args:
             profile_name:
@@ -715,15 +718,15 @@ class PersistenceSystem(Cleanable):
     # NOTE (S3 decomposition): the cache lanes (flush_checkpoint_to_cache,
     # reload_checkpoint_from_cache, list_cached_checkpoint_ids,
     # reload_profile_from_cache) moved to AssetManagementSystem - the record
-    # now exposes FEEDSTOCK (cached_item_form/forms) and the INSERT SINK
+    # now exposes FEEDSTOCK (items_for_writing) and the INSERT SINK
     # (insert_cached_items) and never touches disk itself.
 
-    def cached_item_forms(
+    def items_for_writing(
             self,
             checkpoint_id: Optional[str] = None,
     ) -> List[Dict[str, object]]:
         """
-        Return cached-item forms for one or every ledger crystal.
+        Return cached-item forms for one or every ledger crystal, with the shared payloads in them.
 
         Purpose:
             Flush feedstock for the asset system: each payload already
@@ -731,13 +734,20 @@ class PersistenceSystem(Cleanable):
             side needs exactly one pull per flush (cache write AND remote
             upload reuse the same payloads).
 
+        Contract:
+            - Copies no payload, so it holds the record's lock only for a moment,
+              however big the worlds are (0.2.8356, GitHub #512). Until 0.2.8355
+              this was `cached_item_forms`, and copied them.
+            - Only for code that turns the items into text. Whoever hands one to
+              user code copies it first (`PersistenceCrystal.to_item_for_writing`).
+
         Args:
             checkpoint_id:
                 One ledger ULID, or None for EVERY ledger crystal.
 
         Returns:
             List[Dict[str, object]]:
-                Detached to_cached_item payloads.
+                One item for each checkpoint, in the ledger's order.
 
         Raises:
             RuntimeError:
@@ -751,7 +761,7 @@ class PersistenceSystem(Cleanable):
                 targets = [self._require_checkpoint(checkpoint_id)]
             else:
                 targets = list(self._checkpoint_crystals_by_id.values())
-            return [crystal.to_cached_item() for crystal in targets]
+            return [crystal.to_item_for_writing() for crystal in targets]
 
     @property
     def max_persistence_crystals(self) -> int:
@@ -860,12 +870,12 @@ class PersistenceSystem(Cleanable):
 
     def cached_item_form(self, checkpoint_id: str) -> Dict[str, object]:
         """
-        Return one ledger crystal's cached-item form (upload feedstock).
+        Return one ledger crystal's cached-item form, as a copy.
 
         Purpose:
-            The ExternalPersistenceManager (the crystallizer's sibling-
-            rank remote transport) uploads cached-item payloads; this
-            verb hands them out without exposing the ledger.
+            Whoever looks into a checkpoint, such as the preflight analysis,
+            gets an item of its own. This verb hands it out without exposing
+            the ledger or the payloads that checkpoints share.
 
         Args:
             checkpoint_id:
@@ -967,21 +977,22 @@ class PersistenceSystem(Cleanable):
             description: Optional[str] = None,
     ) -> str:
         """
-        Seal one profile's incremental segment into a new PersistenceCrystal.
+        Seal one profile's whole record into a new PersistenceCrystal.
 
         Purpose:
-            The checkpoint mechanic: capture everything journaled in the
-            profile since its previous checkpoint (detached plain data),
-            mint the time-ordered ULID identity, append the crystal to the
-            ledger, and advance the profile's checkpoint mark.
+            The checkpoint mechanic: capture everything that the profile holds
+            now (detached plain data), mint the time-ordered ULID identity,
+            append the crystal to the ledger, and count it.
 
         Contract:
-            - Incremental: the first checkpoint of a profile captures its
-              whole record; each later one captures the delta window.
-            - Carries the profile's `line_id`, and its number in that line from 1
-              (0.2.8354, GitHub #510). A load takes only checkpoints of one line.
-            - An empty window still seals (a marker checkpoint recording
-              that nothing changed); the window bounds say so honestly.
+            - Whole: each checkpoint holds the whole world, so a load needs no
+              other one, whatever happens to those before it (0.2.8356, GitHub
+              #512). Until 0.2.8355, each held only what had changed since the
+              one before.
+            - What hasn't changed since the checkpoint before is shared, and not
+              copied (`PersistenceProfile.capture_whole`).
+            - When nothing has changed, it seals all the same: a second
+              checkpoint of the same world.
 
         Args:
             profile_name:
@@ -1007,22 +1018,16 @@ class PersistenceSystem(Cleanable):
                 else self._active_profile_name
             )
             profile = self._require_profile(resolved_name)
-            mark = profile.last_checkpoint_sequence
-            payloads, entries, sequence_range = (
-                profile.capture_segment_since(mark)
-            )
+            world = profile.capture_whole()
             crystal = PersistenceCrystal(
                 checkpoint_id=IDBuilder.create_id(),
                 profile_name=resolved_name,
                 checkpoint_number=profile.checkpoint_count + 1,
                 description=description,
-                journal_segment=entries,
-                captured_payloads=payloads,
-                sequence_range=sequence_range,
-                line_id=profile.line_id,
+                captured_payloads=world,
             )
             self._checkpoint_crystals_by_id[crystal.id] = crystal
-            profile.mark_checkpoint(sequence_range[1])
+            profile.count_checkpoint()
             # FIFO dropout: dict insertion order IS creation order (exact
             # even when several crystals mint within one millisecond, where
             # ULID randomness is not lexicographically ordered); the ledger
@@ -1047,8 +1052,9 @@ class PersistenceSystem(Cleanable):
 
         Returns:
             Dict[str, object]:
-                Checkpoint metadata (time, checkpoint number, window,
-                capture counts, custody status).
+                Checkpoint metadata (time, checkpoint number, whether it holds
+                the whole world, capture counts, custody status). A part that an
+                older version has saved also names its line and its window.
 
         Raises:
             RuntimeError:
@@ -1100,7 +1106,7 @@ class PersistenceSystem(Cleanable):
 
         Returns:
             Dict[str, object]:
-                {"journal": ordered window entries, "payloads": captured
+                {"journal": the units in replay order, "payloads": captured
                 final states by kind and key} - fully detached.
 
         Raises:
@@ -1141,22 +1147,25 @@ class PersistenceSystem(Cleanable):
 
     def detach_profile_chain(self, checkpoint_id: str) -> Dict[str, object]:
         """
-        Assemble one checkpoint's detached profile chain (loader feedstock).
+        Assemble what a load of one checkpoint needs, detached (loader feedstock).
 
         Purpose:
-            Resolve the target's chain - every ledger crystal of the same
-            profile and the same line of saves up to and including the target,
-            in creation order - fully DETACHED under the subsystem lock so
-            the loader's engine can run OUTSIDE it (replay re-enters the
-            emit path, which must be free to record the rebuilt world).
+            A whole checkpoint is enough by itself (0.2.8356, GitHub #512). For a
+            part that an older version has saved, resolve its chain - every part
+            of the same profile and the same line of saves up to and including
+            the target, in creation order. Either is fully DETACHED under the
+            subsystem lock so the loader's engine can run OUTSIDE it (replay
+            re-enters the emit path, which must be free to record the rebuilt
+            world).
 
         Contract:
             - What another run or another program saved under the same profile
               stays out (0.2.8354, GitHub #510). Until 0.2.8353, only the
               numbers counted, which every run begins at 1, so a load mixed
               several worlds.
-            - Checkpoints of Melder 0.2.8353 and older carry no line. Those of a
-              profile count as one, as they did then.
+            - Parts of Melder 0.2.8353 and older carry no line. Those of a
+              profile count as one, as they did then. Whole checkpoints carry
+              none either, and are never part of a chain.
 
         Args:
             checkpoint_id:
@@ -1166,6 +1175,7 @@ class PersistenceSystem(Cleanable):
             Dict[str, object]:
                 {"profile_name": str, "checkpoint_ids": [ULIDs in
                 creation order], "chain": [detached replay_data windows]}.
+                One of each for a whole checkpoint.
 
         Raises:
             RuntimeError:
@@ -1177,17 +1187,11 @@ class PersistenceSystem(Cleanable):
         with self._lock:
             target = self._require_checkpoint(checkpoint_id)
             profile_name = target.profile_name
-            chain_crystals = [
+            chain_crystals = [target] if target.whole else [
                 crystal
-                for crystal in self._checkpoint_crystals_by_id.values()
-                if (
-                    not crystal.cleaned
-                    and crystal.profile_name == profile_name
-                    and crystal.line_id == target.line_id
-                    and crystal.checkpoint_number <= target.checkpoint_number
-                )
+                for crystal in self._line_of(target)
+                if crystal.checkpoint_number <= target.checkpoint_number
             ]
-            chain_crystals.sort(key=lambda crystal: crystal.checkpoint_number)
             return {
                 "profile_name": profile_name,
                 "checkpoint_ids": [
@@ -1203,26 +1207,31 @@ class PersistenceSystem(Cleanable):
             profile_name: Optional[str] = None,
     ) -> Dict[str, object]:
         """
-        Report the fold-safety of the profile's newest line of saves (read-only).
+        Report whether the profile's newest checkpoint can be loaded (read-only).
 
         Purpose:
-            The chain-integrity verb: before anyone folds a chain (the
-            restore engine trusts its shape), answer whether the retained
-            ledger run is contiguous - in checkpoint numbers AND in journal
-            windows - how much prefix history retention dropped, and whether
-            the run can still be folded back to the true world (restorable).
+            Name the newest checkpoint, and say whether the ledger holds
+            everything that a load of it needs. A whole checkpoint needs nothing
+            else (0.2.8356, GitHub #512). For the parts that an older version
+            has saved, this is the chain-integrity verb: before anyone folds a
+            chain (the restore engine trusts its shape), answer whether the
+            retained ledger run is contiguous - in checkpoint numbers AND in
+            journal windows - how much prefix history retention dropped, and
+            whether the run can still be folded back to the true world
+            (restorable).
 
         Contract:
             - Read-only: never mutates the ledger or any profile.
-            - Looks at the line that the profile's newest checkpoint belongs to,
-              and names that checkpoint in `last_checkpoint_id`. What other runs
-              have saved under the same profile neither helps nor breaks it
+            - Names the newest checkpoint in `last_checkpoint_id`. When that one is
+              whole, the verdict is "intact", and the counts are about it alone.
+            - When it's a part, looks at the line that it belongs to. What other
+              runs have saved under the same profile neither helps nor breaks it
               (0.2.8354, GitHub #510).
-            - Verdicts: "intact" (contiguous from checkpoint 1 with the
+            - Verdicts on a line: "intact" (contiguous from checkpoint 1 with the
               baseline retained), "truncated_prefix" (contiguous run whose
               head was dropped by retention), "broken" (number gap, duplicate
-              number, or non-contiguous windows). An empty ledger run reports
-              "empty".
+              number, or non-contiguous windows). A profile without any
+              checkpoint in the ledger reports "empty".
             - Restorability (BUG-159): only an "intact" chain is `restorable`.
               Once retention drops the prefix, the evicted baseline may have
               carried live state that no surviving incremental supersedes, and
@@ -1244,7 +1253,8 @@ class PersistenceSystem(Cleanable):
                  "last_checkpoint_number", "last_checkpoint_id",
                  "dropped_prefix_count", "breaks": [evidence rows],
                  "empty_windows": [ids], "restorable": bool, "verdict"} -
-                fully detached. The counts and numbers are those of the line.
+                fully detached. The counts and numbers are those of the line, or
+                of the one whole checkpoint.
 
         Raises:
             RuntimeError:
@@ -1261,80 +1271,81 @@ class PersistenceSystem(Cleanable):
             )
             self._require_profile(resolved_name)
             run = self._newest_line(resolved_name)
-            breaks: List[Dict[str, object]] = []
-            empty_windows: List[str] = []
-            if not run:
-                return {
-                    "profile_name": resolved_name,
-                    "ledger_count": 0,
-                    "first_checkpoint_number": None,
-                    "last_checkpoint_number": None,
-                    "last_checkpoint_id": None,
-                    "dropped_prefix_count": 0,
-                    "breaks": [],
-                    "empty_windows": [],
-                    "restorable": False,
-                    "verdict": "empty",
-                }
-            previous = None
-            for crystal in run:
-                first_sequence, last_sequence = crystal.sequence_range
-                if first_sequence == last_sequence + 1:
-                    empty_windows.append(crystal.id)
-                elif first_sequence > last_sequence + 1:
-                    breaks.append({
-                        "checkpoint_id": crystal.id,
-                        "kind": "inverted_window",
-                        "detail": "sequence_range {0} is not a legal "
-                                  "window".format(list(crystal.sequence_range)),
-                    })
-                if previous is not None:
-                    if crystal.checkpoint_number == previous.checkpoint_number:
-                        breaks.append({
-                            "checkpoint_id": crystal.id,
-                            "kind": "duplicate_checkpoint_number",
-                            "detail": "number {0} already held by {1}".format(
-                                crystal.checkpoint_number, previous.id
-                            ),
-                        })
-                    elif (
-                            crystal.checkpoint_number
-                            != previous.checkpoint_number + 1
-                    ):
-                        breaks.append({
-                            "checkpoint_id": crystal.id,
-                            "kind": "checkpoint_number_gap",
-                            "detail": "number jumps {0} -> {1}".format(
-                                previous.checkpoint_number,
-                                crystal.checkpoint_number,
-                            ),
-                        })
-                    expected_first = previous.sequence_range[1] + 1
-                    if crystal.sequence_range[0] != expected_first:
-                        breaks.append({
-                            "checkpoint_id": crystal.id,
-                            "kind": "window_discontinuity",
-                            "detail": "window starts at {0}; previous "
-                                      "window ended at {1}".format(
-                                          crystal.sequence_range[0],
-                                          previous.sequence_range[1],
-                                      ),
-                        })
-                previous = crystal
-            dropped_prefix = run[0].checkpoint_number - 1
-            # Until 0.2.8353, a fully dropped-out profile restarted numbering at
-            # 1 while the journal sequence kept climbing: in such a record, the
-            # first retained window's start position betrays the lost prefix
-            # even when the numbers look pristine.
-            prefix_history_lost = (
-                dropped_prefix > 0 or run[0].sequence_range[0] > 1
-            )
-            if breaks:
-                verdict = "broken"
-            elif prefix_history_lost:
-                verdict = "truncated_prefix"
-            else:
-                verdict = "intact"
+            report: Dict[str, object] = {
+                "profile_name": resolved_name,
+                "ledger_count": len(run),
+                "first_checkpoint_number": run[0].checkpoint_number if run else None,
+                "last_checkpoint_number": run[-1].checkpoint_number if run else None,
+                "last_checkpoint_id": run[-1].id if run else None,
+                "dropped_prefix_count": 0,
+                "breaks": [],
+                "empty_windows": [],
+                "restorable": False,
+                "verdict": "empty",
+            }
+            if run and run[-1].whole:
+                report["restorable"] = True
+                report["verdict"] = "intact"
+            elif run:
+                report.update(PersistenceSystem._judge_line(run))
+            return report
+
+    @staticmethod
+    def _judge_line(run: List[PersistenceCrystal]) -> Dict[str, object]:
+        """
+        Judge whether the retained parts of one line can still be folded into their world.
+
+        Contract:
+            - Looks at numbers and windows only, never at payloads.
+            - Fails closed: only a line that is complete from its first part on is
+              restorable.
+
+        Args:
+            run:
+                The parts of one line that the ledger holds, in the order of their
+                numbers. At least one.
+
+        Returns:
+            Dict[str, object]:
+                {"dropped_prefix_count", "breaks", "empty_windows",
+                 "restorable", "verdict"}, for the report of
+                `verify_checkpoint_chain`.
+        """
+        breaks: List[Dict[str, object]] = []
+        empty_windows: List[str] = []
+        previous: Optional[PersistenceCrystal] = None
+        for crystal in run:
+            first_sequence, last_sequence = crystal.sequence_range
+            if first_sequence == last_sequence + 1:
+                empty_windows.append(crystal.id)
+            elif first_sequence > last_sequence + 1:
+                breaks.append({
+                    "checkpoint_id": crystal.id,
+                    "kind": "inverted_window",
+                    "detail": "sequence_range {0} is not a legal "
+                              "window".format(list(crystal.sequence_range)),
+                })
+            if previous is not None:
+                breaks.extend(PersistenceSystem._breaks_between(previous, crystal))
+            previous = crystal
+        dropped_prefix = run[0].checkpoint_number - 1
+        # Until 0.2.8353, a fully dropped-out profile restarted numbering at
+        # 1 while the journal sequence kept climbing: in such a record, the
+        # first retained window's start position betrays the lost prefix
+        # even when the numbers look pristine.
+        prefix_history_lost = (
+            dropped_prefix > 0 or run[0].sequence_range[0] > 1
+        )
+        if breaks:
+            verdict = "broken"
+        elif prefix_history_lost:
+            verdict = "truncated_prefix"
+        else:
+            verdict = "intact"
+        return {
+            "dropped_prefix_count": dropped_prefix,
+            "breaks": breaks,
+            "empty_windows": empty_windows,
             # BUG-159 (Critical): a fold only reconstructs the true world when
             # the whole baseline chain survives. A truncated_prefix run is
             # structurally contiguous, but its dropped baseline may have held
@@ -1343,26 +1354,68 @@ class PersistenceSystem(Cleanable):
             # away. Fail closed: certify restorable ONLY for a fully intact
             # chain; retention truncation, breaks, and emptiness are all
             # unrestorable.
-            restorable = verdict == "intact"
-            return {
-                "profile_name": resolved_name,
-                "ledger_count": len(run),
-                "first_checkpoint_number": run[0].checkpoint_number,
-                "last_checkpoint_number": run[-1].checkpoint_number,
-                "last_checkpoint_id": run[-1].id,
-                "dropped_prefix_count": dropped_prefix,
-                "breaks": breaks,
-                "empty_windows": empty_windows,
-                "restorable": restorable,
-                "verdict": verdict,
-            }
+            "restorable": verdict == "intact",
+            "verdict": verdict,
+        }
+
+    @staticmethod
+    def _breaks_between(
+            previous: PersistenceCrystal,
+            crystal: PersistenceCrystal,
+    ) -> List[Dict[str, object]]:
+        """
+        Name what is wrong between two parts that follow each other in one line.
+
+        Args:
+            previous:
+                The part before.
+            crystal:
+                The part after it.
+
+        Returns:
+            List[Dict[str, object]]:
+                Evidence rows ({"checkpoint_id", "kind", "detail"}) for a repeated
+                number, a gap between the numbers, and a window that doesn't begin
+                where the one before ended. Empty when the two fit.
+        """
+        breaks: List[Dict[str, object]] = []
+        if crystal.checkpoint_number == previous.checkpoint_number:
+            breaks.append({
+                "checkpoint_id": crystal.id,
+                "kind": "duplicate_checkpoint_number",
+                "detail": "number {0} already held by {1}".format(
+                    crystal.checkpoint_number, previous.id
+                ),
+            })
+        elif crystal.checkpoint_number != previous.checkpoint_number + 1:
+            breaks.append({
+                "checkpoint_id": crystal.id,
+                "kind": "checkpoint_number_gap",
+                "detail": "number jumps {0} -> {1}".format(
+                    previous.checkpoint_number,
+                    crystal.checkpoint_number,
+                ),
+            })
+        if crystal.sequence_range[0] != previous.sequence_range[1] + 1:
+            breaks.append({
+                "checkpoint_id": crystal.id,
+                "kind": "window_discontinuity",
+                "detail": "window starts at {0}; previous "
+                          "window ended at {1}".format(
+                              crystal.sequence_range[0],
+                              previous.sequence_range[1],
+                          ),
+            })
+        return breaks
 
     def _newest_line(self, profile_name: str) -> List[PersistenceCrystal]:
         """
-        Return the retained checkpoints of the line that the profile's newest checkpoint belongs to.
+        Return what the ledger holds of the profile's newest checkpoint and those that it needs.
 
         Contract:
             - Caller holds `self._lock`.
+            - A whole checkpoint alone (0.2.8356, GitHub #512), or for a part, its
+              line.
             - The newest is the one that was made last, by the time that it
               carries, and then by its number. The order in which checkpoints came
               into memory says nothing: a restart reads older ones from a database
@@ -1374,8 +1427,8 @@ class PersistenceSystem(Cleanable):
 
         Returns:
             List[PersistenceCrystal]:
-                The line in the order of its numbers, so the newest checkpoint is
-                the last one. Empty when the profile has none.
+                In the order of their numbers, so the newest checkpoint is the last
+                one. Empty when the profile has none.
         """
         retained = [
             crystal
@@ -1385,7 +1438,35 @@ class PersistenceSystem(Cleanable):
         if not retained:
             return []
         newest = max(retained, key=lambda crystal: (crystal.created_at, crystal.checkpoint_number))
-        line = [crystal for crystal in retained if crystal.line_id == newest.line_id]
+        return [newest] if newest.whole else self._line_of(newest)
+
+    def _line_of(self, part: PersistenceCrystal) -> List[PersistenceCrystal]:
+        """
+        Return the retained parts of one part's line of saves.
+
+        Contract:
+            - Caller holds `self._lock`.
+            - A whole checkpoint never belongs to a line. It carries no `line_id`,
+              and neither do the parts of Melder 0.2.8353 and older, so the two have
+              to be told apart (0.2.8356, GitHub #512).
+
+        Args:
+            part:
+                A checkpoint that an older version has saved.
+
+        Returns:
+            List[PersistenceCrystal]:
+                All parts of the same profile and line, itself among them, in the
+                order of their numbers.
+        """
+        line = [
+            crystal
+            for crystal in self._checkpoint_crystals_by_id.values()
+            if not crystal.cleaned
+            and not crystal.whole
+            and crystal.profile_name == part.profile_name
+            and crystal.line_id == part.line_id
+        ]
         line.sort(key=lambda crystal: crystal.checkpoint_number)
         return line
 

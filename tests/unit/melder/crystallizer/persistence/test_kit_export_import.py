@@ -85,15 +85,16 @@ def _cached_ids_for_profile(profile_name):
 def test_flush_stores_checkpoints_under_their_profile_folder(cache_root):
     """
     Contract: cached checkpoints land at
-    <the folder of all profiles>/{profile}/{checkpoint_id}.json - a profile
-    name with checkpoints under it, nothing else.
+    <the folder of all profiles>/{profile}/{checkpoint_id}.json.gz - a
+    profile name with checkpoints under it, nothing else.
     """
     system, assets, emit = _world_with_journal_driver()
     emit()
     checkpoint_id = system.create_checkpoint()
     assets.flush_checkpoint(checkpoint_id)
-    expected = cache_root / "default" / "{0}.json".format(checkpoint_id)
+    expected = cache_root / "default" / "{0}.json.gz".format(checkpoint_id)
     assert expected.is_file()
+    assert [path.name for path in (cache_root / "default").iterdir()] == [expected.name]
     assert _cached_ids_for_profile("default") == [checkpoint_id]
     _teardown(assets, system)
 
@@ -189,7 +190,7 @@ def test_reload_profile_from_cache_imports_a_world_idempotently(cache_root):
     """
     Contract: copying a profile folder + reload_profile_from_cache IS the
     import lane - every cached checkpoint inserts through the record's
-    sink, re-running skips all, and the reloaded chain verifies intact.
+    sink, re-running skips all, and the newest one can be loaded.
     """
     source, source_assets, emit = _world_with_journal_driver()
     for _round in range(2):
@@ -209,7 +210,7 @@ def test_reload_profile_from_cache_imports_a_world_idempotently(cache_root):
     assert len(second["skipped_existing"]) == 2
     report = target.verify_checkpoint_chain()
     assert report["verdict"] == "intact"
-    assert report["ledger_count"] == 2
+    assert report["last_checkpoint_number"] == 2
     _teardown(target_assets, target)
 
 

@@ -1,6 +1,7 @@
 """
 A program sets the place for everything that Melder stores, on the configuration of the Aether (0.2.8354, GitHub #488).
 """
+import gzip
 import json
 from pathlib import Path
 from typing import Iterator, Optional
@@ -60,7 +61,7 @@ def test_a_program_sets_one_home_for_its_plans_and_its_saves(tmp_path: Path) -> 
 
     folders = Aether().storage_folders
     assert folders.data_folder == tmp_path / "data"
-    assert (tmp_path / "data" / "default" / "{0}.json".format(saved)).is_file()
+    assert (tmp_path / "data" / "default" / "{0}.json.gz".format(saved)).is_file()
     plans = list((tmp_path / "cache").rglob("*.meldercache"))
     assert len(plans) == 1
     assert folders.cache_folder in plans[0].parents
@@ -144,7 +145,8 @@ def test_a_checkpoint_never_holds_the_home_and_a_load_keeps_it(tmp_path: Path) -
     _world()
     saved = crystallizer.create_checkpoint()
     crystallizer.flush_checkpoint(saved)
-    written = (tmp_path / "here" / "data" / "default" / "{0}.json".format(saved)).read_text(encoding="utf-8")
+    path = tmp_path / "here" / "data" / "default" / "{0}.json.gz".format(saved)
+    written = gzip.decompress(path.read_bytes()).decode("utf-8")
     assert "melder_home" not in written and json.dumps(str(tmp_path))[1:-1] not in written
 
     Aether().cleanup()

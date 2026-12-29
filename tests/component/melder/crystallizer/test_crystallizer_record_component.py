@@ -126,7 +126,7 @@ def test_recorded_world_composes_and_checkpoints_capture_it():
         Verify the loop config-twins -> custody -> checkpoint end to end.
     Contract:
         The described profile mirrors the emitted world; the sealed
-        checkpoint captures one payload per journaled identity with the
+        checkpoint holds one payload for each recorded identity with the
         documented kinds.
     Returns:
         None.
@@ -144,11 +144,11 @@ def test_recorded_world_composes_and_checkpoints_capture_it():
     assert summary["inactive_spell_crystal_count"] == 1
     checkpoint_id = crystallizer.create_checkpoint(description="world")
     described = crystallizer.describe_checkpoint(checkpoint_id)
-    # 8 = the emitted world's 6 entries + the policy twin's activation
-    # emission + its per-seal re-emission (every snapshot is
+    # The emitted world, and the policy twin (every snapshot is
     # self-describing).
-    assert described["journal_entry_count"] == 8
-    assert described["captured_counts"]["spell_crystal"] == 2
+    assert described["captured_counts"] == {
+        "aether": 1, "crystallizer": 1, "frame": 1, "spellbook": 1, "conduit": 1, "spell_crystal": 2,
+    }
 
 
 def test_subtree_eviction_through_the_facade_updates_checkpoint_truth():
@@ -157,8 +157,8 @@ def test_subtree_eviction_through_the_facade_updates_checkpoint_truth():
         Verify book death recorded through the crystallizer facade.
     Contract:
         emit_spellbook_removed sweeps the book twin, its conduit twin,
-        and BOTH custody entries; the incremental checkpoint captures the
-        subtree tombstone.
+        and BOTH custody entries; the next checkpoint holds none of them, and
+        the one before still does.
     Returns:
         None.
     Raises:
@@ -166,7 +166,7 @@ def test_subtree_eviction_through_the_facade_updates_checkpoint_truth():
     """
     crystallizer = _activated_crystallizer()
     active, parked = _emit_world(crystallizer)
-    crystallizer.create_checkpoint()
+    before = crystallizer.create_checkpoint()
     crystallizer.emit_spellbook_removed("book-1")
     assert active.cleaned is True and parked.cleaned is True
     summary = crystallizer.describe_profile()
@@ -176,12 +176,11 @@ def test_subtree_eviction_through_the_facade_updates_checkpoint_truth():
     assert summary["inactive_spell_crystal_count"] == 0
     assert summary["frame_count"] == 1
     checkpoint_id = crystallizer.create_checkpoint()
-    # 2 = the subtree tombstone + the policy twin's per-seal re-emission
-    # (every snapshot is self-describing).
-    assert (
-        crystallizer.describe_checkpoint(checkpoint_id)["journal_entry_count"]
-        == 2
-    )
+    assert crystallizer.describe_checkpoint(checkpoint_id)["captured_counts"] == {
+        "aether": 1, "crystallizer": 1, "frame": 1,
+    }
+    held_before = crystallizer.checkpoint_replay_data(before)["payloads"]
+    assert set(held_before["spell_crystal"]) == {"sha-active", "sha-parked"}
 
 
 def test_frame_eviction_completes_the_removal_cascade():
@@ -234,7 +233,7 @@ def test_state_switches_ride_checkpoints_with_twins_retained():
     Purpose:
         Verify the MR/Nexus switch model through facades + capture.
     Contract:
-        A nexus disable flip journals into the next checkpoint while the
+        A nexus disable flip is in the next checkpoint while the
         nexus twin stays described as present.
     Returns:
         None.
@@ -248,13 +247,9 @@ def test_state_switches_ride_checkpoints_with_twins_retained():
     summary = crystallizer.describe_profile()
     assert summary["has_nexus_crystal"] is True
     assert summary["nexus_state"] == "disabled"
-    checkpoint_id = crystallizer.create_checkpoint()
-    # 2 = the nexus state flip + the policy twin's per-seal re-emission
-    # (every snapshot is self-describing).
-    assert (
-        crystallizer.describe_checkpoint(checkpoint_id)["journal_entry_count"]
-        == 2
-    )
+    held = crystallizer.checkpoint_replay_data(crystallizer.create_checkpoint())["payloads"]
+    assert held["nexus_state"] == {"disabled": {"state": "disabled", "twin_present": True}}
+    assert "nexus" in held
 
 
 def test_replayed_activity_keeps_single_custody_after_moves():
@@ -280,15 +275,15 @@ def test_replayed_activity_keeps_single_custody_after_moves():
     assert custody.cleaned is False
 
 
-def test_contract_twin_rides_the_sealed_replay_window():
+def test_contract_twin_rides_the_sealed_checkpoint() -> None:
     """
     Purpose:
         Pin the S1 record half: an emitted relationship twin seals into
-        the checkpoint replay window with both endpoints intact - the
+        the checkpoint with both endpoints intact - the
         exact payload the restore planner reads as a link graph edge.
     Contract:
         payloads["contract"][id] carries conduit_a_id/conduit_b_id; the
-        journal carries the contract entry.
+        replay order names the contract.
     Returns:
         None.
     Raises:
@@ -317,19 +312,18 @@ def test_contract_twin_rides_the_sealed_replay_window():
     ]
 
 
-def test_contract_removal_tombstone_rides_the_next_window():
+def test_a_severed_contract_is_not_in_the_next_checkpoint() -> None:
     """
     Purpose:
-        Pin sever recording: after emit_contract_removed, the NEXT sealed
-        window carries the contract_removed tombstone (the fold's
-        eviction signal) and no live contract payload.
+        Pin sever recording: after emit_contract_removed, the NEXT
+        checkpoint knows nothing of the contract, so a load of it alone
+        doesn't bring it back.
     Contract:
-        journal names contract_removed for the id; payloads carry the
-        tombstone kind, not a live "contract" entry for the id.
+        No payload and no replay entry names the contract.
     Returns:
         None.
     Raises:
-        AssertionError: If a severed contract survives its window.
+        AssertionError: If a severed contract is still in the checkpoint.
     """
     crystallizer = _activated_crystallizer()
     _emit_world(crystallizer)
@@ -347,24 +341,20 @@ def test_contract_removal_tombstone_rides_the_next_window():
     crystallizer.create_checkpoint()
     crystallizer.emit_contract_removed("ct-doomed")
     checkpoint_id = crystallizer.create_checkpoint()
-    window = crystallizer.checkpoint_replay_data(checkpoint_id)
-    journaled = [
-        [str(entry[1]), str(entry[2])] for entry in window["journal"]
-    ]
-    assert ["contract_removed", "ct-doomed"] in journaled
-    assert "ct-doomed" not in window["payloads"].get("contract", {})
-    assert "ct-doomed" in window["payloads"]["contract_removed"]
+    held = crystallizer.checkpoint_replay_data(checkpoint_id)
+    assert "ct-doomed" not in {key for units in held["payloads"].values() for key in units}
+    assert "ct-doomed" not in {str(entry[2]) for entry in held["journal"]}
 
 
 def test_cluster_twin_records_and_evicts_through_the_facade():
     """
     Purpose:
         Pin cluster topology recording: the cluster twin seals with its
-        membership roster, and live cluster deletion tombstones it in
-        the following window.
+        membership roster, and live cluster deletion takes it out of the
+        following checkpoint.
     Contract:
-        Window 1 carries the cluster payload with member ids; window 2
-        carries cluster_removed for the id.
+        Checkpoint 1 holds the cluster payload with member ids; checkpoint 2
+        holds nothing of the id.
     Returns:
         None.
     Raises:
@@ -391,8 +381,5 @@ def test_cluster_twin_records_and_evicts_through_the_facade():
     crystallizer.emit_cluster_removed("cl-1")
     second_id = crystallizer.create_checkpoint()
     second = crystallizer.checkpoint_replay_data(second_id)
-    journaled = [
-        [str(entry[1]), str(entry[2])] for entry in second["journal"]
-    ]
-    assert ["cluster_removed", "cl-1"] in journaled
-    assert "cl-1" not in second["payloads"].get("cluster", {})
+    assert "cl-1" not in {key for units in second["payloads"].values() for key in units}
+    assert "cl-1" not in {str(entry[2]) for entry in second["journal"]}

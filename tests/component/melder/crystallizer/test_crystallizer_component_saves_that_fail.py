@@ -71,7 +71,10 @@ def test_a_refused_save_names_the_folder_and_the_way_out(blocked_home: Path) -> 
     _world()
     saved = crystallizer.create_checkpoint()
 
-    for save in (lambda: crystallizer.flush_checkpoint(saved), lambda: crystallizer.save_formation("mine", frame_name="ops")):
+    for save in (
+            lambda: crystallizer.flush_checkpoint(saved),
+            lambda: crystallizer.save_formation("mine", frame_name="ops"),
+    ):
         with pytest.raises(OSError) as refused:
             save()
         assert str(blocked_home / "data") in str(refused.value)
@@ -86,8 +89,8 @@ def test_a_late_bind_raised_because_its_automatic_checkpoint_could_not_be_writte
     """
     The bind had done its work, and raised the error of a folder that it knows nothing about.
 
-    Now it goes through, and the failure is logged. The clock of the automatic checkpoints runs out at once here, instead
-    of after an hour.
+    Now it goes through, and the failure is logged. The clock of the automatic checkpoints runs out at once here,
+    instead of after an hour.
     """
     crystallizer = _recording_crystallizer(automatic=True)
     root = _world()
@@ -118,7 +121,7 @@ def test_a_save_raised_because_another_program_was_reading_the_oldest_checkpoint
 
     def refuse(path: Path, missing_ok: bool = False) -> None:
         """Answer as Windows does for a file that is open elsewhere."""
-        if path.stem == oldest:
+        if path.name.startswith(oldest):
             raise PermissionError(13, "The file is used by another process", str(path))
         delete(path, missing_ok=missing_ok)
 

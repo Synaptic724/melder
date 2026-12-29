@@ -12,7 +12,8 @@ Lane: EPIC-2026-07-09-crystallizer-subsystem-decomposition, story S3.
 """
 
 import threading
-from typing import Dict, List, Optional, TYPE_CHECKING, ClassVar
+from copy import deepcopy
+from typing import Dict, List, Optional, Set, Tuple, TYPE_CHECKING, ClassVar
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.crystallizer.asset_management.crystallizer_cache import (
@@ -24,6 +25,7 @@ from melder.crystallizer.asset_management.external_persistence_manager import (
 from melder.crystallizer.asset_management.mesh_interface_contract import (
     MeshInterfaceContract,
 )
+from melder.crystallizer.persistence.record_version import RecordVersion
 from melder.utilities.storage.storage_folders import StorageFolders
 
 if TYPE_CHECKING:
@@ -48,7 +50,7 @@ class AssetManagementSystem(Cleanable):
 
     Contract:
         - BORROWS the PersistenceSystem: reads feedstock
-          (cached_item_form/forms, describe_checkpoint, retention cap,
+          (items_for_writing, describe_checkpoint, retention cap,
           active profile name) and calls its insert sink - always through
           PUBLIC record verbs; never reaches into record internals.
         - OWNS the CrystallizerCache and the optional
@@ -58,6 +60,12 @@ class AssetManagementSystem(Cleanable):
           first, FIFO cache retention at the record's LIVE cap, then the
           lenient remote upload leg (failures count into the manager's
           accounting and never break the local lane).
+        - Remembers which checkpoints of the ledger lie in the folder and in
+          the attached database already, so that a flush of everything takes
+          only what is missing (0.2.8356, GitHub #512). It keeps ids only, in
+          memory only, and begins anew with another database.
+        - A checkpoint holds the whole world, so a start reads one of them
+          (`reload_newest_checkpoint`).
         - Reload lanes are insert-if-absent via the record's sink;
           retention never runs on reloads (importing history must not
           evict newer crystals).
@@ -101,11 +109,16 @@ class AssetManagementSystem(Cleanable):
     """
 
 
+    # A ULID begins with ten characters for the millisecond in which it was made. The rest is random.
+    ID_TIME_LENGTH: ClassVar[int] = 10
+
     __slots__ = Cleanable.__slots__ + [
         "_lock",
         "_persistence_system",
         "_crystallizer_cache",
         "_external_persistence_manager",
+        "_written_ids",
+        "_uploaded_ids",
     ]
 
     def __init__(
@@ -119,7 +132,8 @@ class AssetManagementSystem(Cleanable):
         Contract:
             Creates and owns one local `CrystallizerCache`; no external manager
             exists until configured. Construction neither reads nor writes the
-            filesystem and does not inspect the borrowed record.
+            filesystem and does not inspect the borrowed record. It knows of no
+            checkpoint yet that is written or uploaded.
 
         Args:
             persistence_system:
@@ -145,6 +159,10 @@ class AssetManagementSystem(Cleanable):
         self._external_persistence_manager: Optional[
             ExternalPersistenceManager
         ] = None
+        # Checkpoints of the ledger that this process has written into the folder or read from it, and the same for the
+        # attached database. Another database gets a new set.
+        self._written_ids: Set[str] = set()
+        self._uploaded_ids: Set[str] = set()
 
     def cleanup(self) -> None:
         """
@@ -183,6 +201,8 @@ class AssetManagementSystem(Cleanable):
                 self._crystallizer_cache.cleanup()
         del self._external_persistence_manager
         del self._crystallizer_cache
+        del self._written_ids
+        del self._uploaded_ids
         del self._persistence_system
         del self._lock
 
@@ -202,13 +222,27 @@ class AssetManagementSystem(Cleanable):
             attached with uploads enabled (one feedstock pull serves both
             legs).
 
+        Contract:
+            - Without an id, takes what isn't there yet (0.2.8356, GitHub #512): it
+              writes the checkpoints that this process has neither written nor
+              read from the folder, and uploads those that the attached database
+              hasn't got from it. So an upload that failed is tried again, and
+              another database gets everything once. Until 0.2.8355, each call
+              wrote and sent all of them again.
+            - A file that somebody has deleted, or the limit, doesn't come back.
+            - With an id, writes and uploads that one, whether it's there or not.
+            - The upload handler is user code and gets a copy, so it can't change
+              what checkpoints share.
+
         Args:
             checkpoint_id:
-                One ledger ULID, or None to flush EVERY ledger crystal.
+                One ledger ULID, or None for every ledger crystal that isn't
+                stored yet.
 
         Returns:
             List[str]:
-                The flushed checkpoint ids.
+                The checkpoint ids that were written or uploaded now, in the
+                ledger's order.
 
         Raises:
             RuntimeError:
@@ -221,42 +255,120 @@ class AssetManagementSystem(Cleanable):
         """
         self.check_cleaned()
         with self._lock:
-            cached_items = self._persistence_system.cached_item_forms(
-                checkpoint_id
-            )
-            flushed: List[str] = []
-            touched_profiles: List[str] = []
-            for cached_item in cached_items:
-                item_id = str(cached_item["checkpoint_id"])
-                self._crystallizer_cache.store_cached_item(
-                    item_id, cached_item
-                )
-                flushed.append(item_id)
-                profile_name = str(
-                    cached_item.get("profile_name", "default")
-                )
-                if profile_name not in touched_profiles:
-                    touched_profiles.append(profile_name)
-            # Owner ruling: without a DB emitter the cache follows the
-            # checkpoint limit too - FIFO the oldest cached files out.
-            # Durability beyond the cap is the user's opt-in via a DB
-            # emitter; "its on them".
-            retention_cap = self._persistence_system.max_persistence_crystals
-            for profile_name in touched_profiles:
-                self._crystallizer_cache.enforce_cache_retention(
-                    profile_name, retention_cap
-                )
+            cached_items = {
+                str(item["checkpoint_id"]): item
+                for item in self._persistence_system.items_for_writing(checkpoint_id)
+            }
+            self._forget_what_the_ledger_dropped()
+            missing_only = checkpoint_id is None
+            to_write = [
+                item_id for item_id in cached_items
+                if not missing_only or item_id not in self._written_ids
+            ]
+            self._write_items([cached_items[item_id] for item_id in to_write])
+            flushed = set(to_write)
             # DB opt-in leg: lenient by default - the local lane never
             # dies on a remote failure (the manager accounts for it).
             manager = self._external_persistence_manager
             if manager is not None and manager.upload_enabled:
-                for cached_item in cached_items:
-                    manager.upload_checkpoint(
-                        str(cached_item.get("profile_name", "default")),
-                        str(cached_item["checkpoint_id"]),
-                        cached_item,
-                    )
-            return flushed
+                for item_id, cached_item in cached_items.items():
+                    if missing_only and item_id in self._uploaded_ids:
+                        continue
+                    if manager.upload_checkpoint(
+                            str(cached_item.get("profile_name", "default")),
+                            item_id,
+                            deepcopy(cached_item),
+                    ):
+                        self._uploaded_ids.add(item_id)
+                        flushed.add(item_id)
+            return [item_id for item_id in cached_items if item_id in flushed]
+
+    def _forget_what_the_ledger_dropped(self) -> None:
+        """
+        Keep the ids of written and uploaded checkpoints only while the ledger holds them.
+
+        Contract:
+            - Caller holds `self._lock`. Without this, the two sets would grow for as
+              long as the program runs.
+
+        Returns:
+            None.
+        """
+        retained = self._persistence_system.list_checkpoint_ids()
+        self._written_ids.intersection_update(retained)
+        self._uploaded_ids.intersection_update(retained)
+
+    def _write_items(self, cached_items: List[Dict[str, object]]) -> None:
+        """
+        Write checkpoints into the folder, and keep it at its limit.
+
+        Contract:
+            - Caller holds `self._lock`. Remembers each one as soon as it's written.
+
+        Args:
+            cached_items:
+                What to write. Read only, because checkpoints share the payloads.
+
+        Returns:
+            None.
+
+        Raises:
+            StorageFolderError:
+                If the system refuses a file. Those before it are written.
+        """
+        touched_profiles: List[str] = []
+        for cached_item in cached_items:
+            item_id = str(cached_item["checkpoint_id"])
+            self._crystallizer_cache.store_cached_item(
+                item_id, cached_item
+            )
+            self._written_ids.add(item_id)
+            profile_name = str(
+                cached_item.get("profile_name", "default")
+            )
+            if profile_name not in touched_profiles:
+                touched_profiles.append(profile_name)
+        # Owner ruling: without a DB emitter the cache follows the
+        # checkpoint limit too - FIFO the oldest cached files out.
+        # Durability beyond the cap is the user's opt-in via a DB
+        # emitter; "its on them".
+        retention_cap = self._persistence_system.max_persistence_crystals
+        for profile_name in touched_profiles:
+            self._crystallizer_cache.enforce_cache_retention(
+                profile_name, retention_cap
+            )
+
+    def _land(
+            self,
+            profile_name: str,
+            cached_items: List[Dict[str, object]],
+            stored_ids: Set[str],
+    ) -> Dict[str, object]:
+        """
+        Put what was read into the record, and remember where it's stored already.
+
+        Args:
+            profile_name:
+                Profile that it was read for.
+            cached_items:
+                What was read from the folder or from the database.
+            stored_ids:
+                The ids that this place is known to hold. Taken together with the
+                database, before asking it: when another one was attached
+                meanwhile, that one has a set of its own.
+
+        Returns:
+            Dict[str, object]:
+                {"profile_name", "inserted": [ids], "skipped_existing": [ids]}.
+
+        Raises:
+            KeyError/ValueError: If an item violates the crystal codec.
+        """
+        with self._lock:
+            summary = self._persistence_system.insert_cached_items(cached_items)
+            stored_ids.update(str(item["checkpoint_id"]) for item in cached_items)
+        summary["profile_name"] = profile_name
+        return summary
 
     def reload_checkpoint_from_cache(
             self,
@@ -283,13 +395,17 @@ class AssetManagementSystem(Cleanable):
                 If the asset system has been cleaned.
             KeyError:
                 If no cached item exists for `checkpoint_id`.
+            ValueError:
+                If its file is damaged, or its record version can't be read.
         """
         self.check_cleaned()
         with self._lock:
             cached_item = self._crystallizer_cache.load_cached_item(
                 checkpoint_id
             )
-            self._persistence_system.insert_cached_items([cached_item])
+            self._land(
+                str(cached_item.get("profile_name", "default")), [cached_item], self._written_ids
+            )
             return self._persistence_system.describe_checkpoint(
                 checkpoint_id
             )
@@ -320,7 +436,9 @@ class AssetManagementSystem(Cleanable):
         Purpose:
             "Import a world" the owner's way: a profile's cache folder IS
             its portable form - copy the folder, call this verb on the
-            receiving process, then load_checkpoint unfolds the chain.
+            receiving process, then load_checkpoint unfolds any of them.
+            A start needs only the newest one, and takes
+            `reload_newest_checkpoint` (0.2.8356, GitHub #512).
 
         Contract:
             - Insert-if-absent via the record's sink; re-running is
@@ -357,20 +475,159 @@ class AssetManagementSystem(Cleanable):
                     "some first (flush_checkpoint_to_cache) or copy the "
                     "profile's cache folder into place.".format(profile_name)
                 )
-            cached_items: List[Dict[str, object]] = []
-            for cached_id in cached_ids:
-                try:
-                    cached_items.append(self._crystallizer_cache.load_cached_item(cached_id))
-                except KeyError:
-                    continue
-            summary = self._persistence_system.insert_cached_items(
-                cached_items
-            )
+            cached_items = [item for item in map(self._read_file, cached_ids) if item is not None]
+            return self._land(profile_name, cached_items, self._written_ids)
+
+    def reload_newest_checkpoint(
+            self,
+            profile_name: str,
+            include_external: bool = True,
+    ) -> Dict[str, object]:
+        """
+        Reload what a load of the profile's newest checkpoint needs, and no more.
+
+        Purpose:
+            What a start needs (0.2.8356, GitHub #512). Each checkpoint holds the
+            whole world, so it reads one, the newest of the profile, from the
+            folder or from the database, wherever that one lies.
+
+        Contract:
+            - The newest is the one whose id is the newest. An id begins with the
+              millisecond in which it was made. Of several from one millisecond,
+              the time inside says which one was made last.
+            - One that lies in the folder and in the database is read from the
+              folder. One that comes from the database is also written into the
+              folder.
+            - When the newest one is a part that an older version has saved, it
+              needs those before it. Then this reads every checkpoint of the
+              profile, from the folder and from the database, as until 0.2.8355.
+            - When another program has just deleted the newest file, the one before
+              it counts. A damaged file raises, and doesn't fall back to an older
+              world without a word.
+
+        Args:
+            profile_name:
+                Profile whose newest checkpoint is wanted.
+            include_external:
+                Whether to look in the attached database, too. Without one, this
+                changes nothing.
+
+        Returns:
+            Dict[str, object]:
+                {"profile_name", "cache_reload", "remote_reload"}: what came from
+                the folder and from the database, each {"profile_name",
+                "inserted": [ids], "skipped_existing": [ids]}. The first is None
+                when the folder has nothing for the profile, and the second when no
+                database was asked.
+
+        Raises:
+            RuntimeError:
+                If the asset system has been cleaned, or the attached database has
+                no list or download handler.
+            ValueError:
+                If a file is damaged, a record version can't be read, or the
+                database lists an id that it can't return.
+            StorageFolderError:
+                If the system refuses to write what came from the database.
+        """
+        self.check_cleaned()
+        with self._lock:
+            manager = self._external_persistence_manager if include_external else None
+            uploaded_ids = self._uploaded_ids
+            local_ids = self._crystallizer_cache.list_cached_item_ids_for_profile(profile_name)
+        remote_ids = manager.list_checkpoint_ids(profile_name) if manager is not None else []
+        found = self._read_newest(profile_name, local_ids, remote_ids, manager)
+        from_cache: List[Dict[str, object]] = []
+        from_remote: List[Dict[str, object]] = []
+        if found is not None:
+            newest, lies_in_folder = found
+            (from_cache if lies_in_folder else from_remote).append(newest)
+            if not RecordVersion.holds_whole_world(newest):
+                from_cache = [item for item in map(self._read_file, local_ids) if item is not None]
+                from_remote = manager.download_profile(profile_name) if manager is not None else []
+        cache_reload = self._land(profile_name, from_cache, self._written_ids) if local_ids else None
+        remote_reload = self._land(profile_name, from_remote, uploaded_ids) if manager is not None else None
+        with self._lock:
+            self._write_items([item for item in from_remote if item["checkpoint_id"] not in local_ids])
         return {
             "profile_name": profile_name,
-            "inserted": list(summary["inserted"]),
-            "skipped_existing": list(summary["skipped_existing"]),
+            "cache_reload": cache_reload,
+            "remote_reload": remote_reload,
         }
+
+    def _read_newest(
+            self,
+            profile_name: str,
+            local_ids: List[str],
+            remote_ids: List[str],
+            manager: Optional[ExternalPersistenceManager],
+    ) -> Optional[Tuple[Dict[str, object], bool]]:
+        """
+        Read the newest of the listed checkpoints.
+
+        Contract:
+            - Reads one, and several only when their ids are from the same
+              millisecond. Goes on to the one before when a file is gone by now.
+            - Calls the database's handlers without holding a lock.
+
+        Args:
+            profile_name:
+                Profile that they were listed for.
+            local_ids:
+                What the folder has.
+            remote_ids:
+                What the database has.
+            manager:
+                The database, or None when `remote_ids` is empty.
+
+        Returns:
+            Optional[Tuple[Dict[str, object], bool]]:
+                The cached item, and whether it came from the folder. None when
+                there is no checkpoint.
+
+        Raises:
+            ValueError:
+                If a file is damaged, or the database can't return what it has
+                listed.
+        """
+        remaining = sorted(set(local_ids).union(remote_ids))
+        while remaining:
+            moment = remaining[-1][:self.ID_TIME_LENGTH]
+            candidates = [item_id for item_id in remaining if item_id.startswith(moment)]
+            remaining = remaining[:-len(candidates)]
+            found: List[Tuple[Dict[str, object], bool]] = []
+            for item_id in candidates:
+                item = self._read_file(item_id) if item_id in local_ids else None
+                lies_in_folder = item is not None
+                if item is None and manager is not None and item_id in remote_ids:
+                    item = manager.download_listed_checkpoint(profile_name, item_id)
+                if item is not None:
+                    found.append((item, lies_in_folder))
+            if found:
+                return max(found, key=lambda one: (str(one[0]["created_at"]), int(str(one[0]["checkpoint_number"]))))
+        return None
+
+    def _read_file(self, checkpoint_id: str) -> Optional[Dict[str, object]]:
+        """
+        Read one checkpoint that the folder has listed.
+
+        Args:
+            checkpoint_id:
+                One of the listed ids.
+
+        Returns:
+            Optional[Dict[str, object]]:
+                Its cached item, or None when another program that shares the
+                folder has deleted the file since.
+
+        Raises:
+            ValueError:
+                If the file is damaged.
+        """
+        try:
+            return self._crystallizer_cache.load_cached_item(checkpoint_id)
+        except KeyError:
+            return None
 
     # ------------------------------------------------------------------
     # Formation file custody (moved from PersistenceSystem, S3)
@@ -516,6 +773,8 @@ class AssetManagementSystem(Cleanable):
               in, freeze it - the reload-lane law).
             - Re-configuring replaces the previous manager (the old one
               cleans); attach BEFORE relying on upload-on-flush.
+            - What the previous one has got doesn't count for the new one: the next
+              `flush_checkpoint()` uploads every checkpoint of the ledger to it.
 
         Args:
             manager_configuration:
@@ -537,6 +796,7 @@ class AssetManagementSystem(Cleanable):
         with self._lock:
             previous = self._external_persistence_manager
             self._external_persistence_manager = manager
+            self._uploaded_ids = set()
         if previous is not None and not previous.cleaned:
             previous.cleanup()
 
@@ -573,6 +833,8 @@ class AssetManagementSystem(Cleanable):
             stored cached items (list + per-id download through the
             user's callables) and the record inserts them
             insert-if-absent - then load_checkpoint unfolds as usual.
+            Each one holds a whole world, so this can be a lot. A start
+            takes `reload_newest_checkpoint` (0.2.8356, GitHub #512).
 
         Args:
             profile_name:
@@ -590,16 +852,14 @@ class AssetManagementSystem(Cleanable):
         self.check_cleaned()
         with self._lock:
             manager = self._external_persistence_manager
+            uploaded_ids = self._uploaded_ids
         if manager is None:
             raise RuntimeError(
                 "No ExternalPersistenceManager is attached; call "
                 "configure_external_persistence_manager(...) with your "
                 "handler configuration first."
             )
-        cached_items = manager.download_profile(profile_name)
-        summary = self._persistence_system.insert_cached_items(cached_items)
-        summary["profile_name"] = profile_name
-        return summary
+        return self._land(profile_name, manager.download_profile(profile_name), uploaded_ids)
 
     def reload_formations_from_external(
             self,

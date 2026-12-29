@@ -149,6 +149,8 @@ def test_deactivate_regates_facades_and_silences_sinks():
     crystallizer.deactivate()
     with pytest.raises(RuntimeError):
         crystallizer.describe_profile()
+    with pytest.raises(RuntimeError, match="not activated"):
+        crystallizer.reload_newest_checkpoint("default")
     crystallizer.emit_spell_crystal(_StubSpellCrystal("sha-a"), active=True)
     configuration = CrystallizerConfiguration().with_defaults()
     configuration.activate()
@@ -159,9 +161,9 @@ def test_deactivate_regates_facades_and_silences_sinks():
 def test_bug158_profile_scoped_checkpoint_records_policy_twin_into_that_profile():
     """
     BUG-158 regression: create_checkpoint(profile_name=X) must emit the
-    self-describing policy twin into X's window, not into the active profile.
+    self-describing policy twin into X, not into the active profile.
     With default active and an inactive 'named' profile, checkpointing 'named'
-    must leave 'named' self-describing (a real, non-empty window) and must not
+    must leave 'named' self-describing and must not
     advance the unrelated active default's emission sequence.
     """
     crystallizer = _activated_crystallizer()
@@ -172,13 +174,11 @@ def test_bug158_profile_scoped_checkpoint_records_policy_twin_into_that_profile(
 
     checkpoint_id = crystallizer.create_checkpoint(profile_name="named")
 
-    # The policy twin landed in the TARGETED profile's window (self-describing,
-    # non-empty), not in the active default.
+    # The policy twin landed in the TARGETED profile (self-describing), not in
+    # the active default. The bug sealed an empty checkpoint here.
     record = crystallizer.describe_checkpoint(checkpoint_id)
     assert record["profile_name"] == "named"
-    assert record["journal_entry_count"] >= 1
-    first, last = record["sequence_range"]
-    assert first <= last  # a real window, not the empty/inverted marker the bug produced
+    assert record["captured_counts"] == {"crystallizer": 1}
 
     # The unrelated active profile is untouched (no stray policy traffic; its
     # emission sequence did not advance).

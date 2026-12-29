@@ -1344,11 +1344,11 @@ step. External upload failures are lenient by default, so a returned ID is not
 proof that a remote store received it. Before replaying into a live process,
 retire original runtime claims that would collide with the restored structure.
 
-To continue an existing profile, start with the bootstrap below. Each run saves a
-line of checkpoints of its own, and a load follows one line, so runs never mix.
+To continue an existing profile, start with the bootstrap below. Each checkpoint
+holds the whole recorded world, so a load needs no other file, and runs never mix.
 A profile keeps `max_persistence_crystals` checkpoints on the disk (100 by
 default). Above that, the one that was saved first goes, whichever program that
-uses the profile has saved it.
+uses the profile has saved it. The others still load.
 
 Restore replays that world **through public verbs only** — the same `bind`,
 `conjure`, `link` calls you would have written. Which means:
@@ -1399,8 +1399,8 @@ report identifies the restored checkpoint and any replay shortfalls. It's the
 newest one of the profile. From then on, the program records into that profile.
 
 That single chain does the whole cold start: activate → attach your storage →
-reload the local files → pull from remote and save it locally → verify the
-newest line of checkpoints → restore the newest world → hand you a report.
+read the newest checkpoint, from the disk or from your storage → check it →
+restore its world → hand you a report.
 
 **Storage is yours.** Melder ships no database driver and no cloud SDK. You
 hand it four callables — store, fetch, list, delete — and it uses them. Your

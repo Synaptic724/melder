@@ -150,16 +150,14 @@ def test_staging_and_notch_reshape_the_snapshot():
     )
     checkpoint_id = crystallizer.create_checkpoint()
     described = crystallizer.describe_checkpoint(checkpoint_id)
-    # The notch window re-captured the index snapshot (selection flip).
+    # The checkpoint after the notch holds one index snapshot (selection flip).
     assert described["captured_counts"]["spell_index"] == 1
     assert crystallizer.describe_profile()["spell_index_count"] == 1
     assert crystallizer.get_spell_crystal(staged_id).id == staged_id
     assert crystallizer.get_spell_crystal(spell_id).id == spell_id
     # The snapshot must carry the POST-repoint truth: promoted member
     # selected, both members present (the notch-ordering regression).
-    profile = crystallizer._persistence_system.active_profile
-    payloads, _entries, _rng = profile.capture_segment_since(0)
-    snapshot = list(payloads["spell_index"].values())[0]
+    snapshot = list(crystallizer.checkpoint_replay_data(checkpoint_id)["payloads"]["spell_index"].values())[0]
     assert snapshot["selected_spell_id"] == staged_id
     assert set(snapshot["member_spell_ids"]) == {spell_id, staged_id}
 
@@ -170,7 +168,7 @@ def test_disposal_evicts_the_membership_snapshot():
         Verify true removal takes the index twin with the spell.
     Contract:
         cleanup_spell evicts custody AND the membership
-        snapshot; the checkpoint captures the index tombstone.
+        snapshot; the next checkpoint holds neither.
     Returns:
         None.
     Raises:
@@ -183,8 +181,8 @@ def test_disposal_evicts_the_membership_snapshot():
     assert summary["spell_index_count"] == 0
     assert summary["spell_crystal_count"] == 0
     checkpoint_id = crystallizer.create_checkpoint()
-    described = crystallizer.describe_checkpoint(checkpoint_id)
-    assert described["captured_counts"]["spell_index_removed"] == 1
+    held = crystallizer.describe_checkpoint(checkpoint_id)["captured_counts"]
+    assert not {"spell_index", "spell_crystal"} & set(held)
 
 
 def test_parked_disposal_reshapes_the_surviving_shared_index():
@@ -284,7 +282,7 @@ def test_add_to_spell_index_moves_membership_between_snapshots():
     assert summary["spell_index_count"] == 1
     checkpoint_id = crystallizer.create_checkpoint()
     described = crystallizer.describe_checkpoint(checkpoint_id)
-    assert described["captured_counts"]["spell_index_removed"] >= 1
+    assert described["captured_counts"]["spell_index"] == 1
 
 
 def _second_conduit(name="membership-peer"):
@@ -310,9 +308,7 @@ def _conduit_snapshots(crystallizer):
     Returns:
         dict: conduit_id -> conduit twin payload.
     """
-    profile = crystallizer._persistence_system.active_profile
-    payloads, _entries, _rng = profile.capture_segment_since(0)
-    return payloads.get("conduit", {})
+    return crystallizer._persistence_system.active_profile.capture_whole().get("conduit", {})
 
 
 def test_link_records_the_initiators_outbound_topology():
@@ -390,9 +386,7 @@ def _contract_snapshots(crystallizer):
     Returns:
         dict: contract_id -> relationship twin payload.
     """
-    profile = crystallizer._persistence_system.active_profile
-    payloads, _entries, _rng = profile.capture_segment_since(0)
-    return payloads.get("contract", {})
+    return crystallizer._persistence_system.active_profile.capture_whole().get("contract", {})
 
 
 def test_link_records_the_contract_relationship():
@@ -456,8 +450,8 @@ def test_severing_the_last_detail_evicts_the_contract_record():
         Verify auto-severance reaches the record.
     Contract:
         Removing the last borrowed spell severs the contract (runtime
-        behavior), which must EVICT the relationship twin and journal the
-        contract_removed tombstone.
+        behavior), which must EVICT the relationship twin, so no checkpoint
+        holds it any more.
     Returns:
         None.
     Raises:
@@ -480,6 +474,4 @@ def test_severing_the_last_detail_evicts_the_contract_record():
             conduit=conduit_a,
         )
     assert crystallizer.describe_profile()["contract_count"] == 0
-    profile = crystallizer._persistence_system.active_profile
-    payloads, _entries, _rng = profile.capture_segment_since(0)
-    assert len(payloads.get("contract_removed", {})) == 1
+    assert _contract_snapshots(crystallizer) == {}

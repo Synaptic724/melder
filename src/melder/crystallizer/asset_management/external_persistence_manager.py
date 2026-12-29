@@ -309,6 +309,77 @@ class ExternalPersistenceManager(Cleanable):
         payload = handler(checkpoint_id)
         return dict(payload) if payload is not None else None
 
+    def list_checkpoint_ids(self, profile_name: str) -> List[str]:
+        """
+        Name every checkpoint that the remote holds for one profile.
+
+        Contract:
+            - Fetches none of them. A start asks this first, and then fetches only
+              the newest one (0.2.8356, GitHub #512).
+
+        Args:
+            profile_name:
+                Profile whose remote history is wanted.
+
+        Returns:
+            List[str]:
+                Ids in ULID (creation) order, possibly empty.
+
+        Raises:
+            RuntimeError: If cleaned, or no list handler is attached.
+        """
+        self.check_cleaned()
+        list_handler = self._configuration.list_handler
+        if list_handler is None:
+            # LEGACY BRIDGE: the generic listing lane serves checkpoint
+            # history when no dedicated handler exists.
+            if self._configuration.list_units_handler is not None:
+                return self.list_units("checkpoint", profile_name)
+            raise RuntimeError(
+                "ExternalPersistenceManager has no list handler attached; "
+                "attach one via with_list_handler(...) or "
+                "with_list_units_handler(...) before asking for a "
+                "profile's remote history."
+            )
+        return sorted(str(entry) for entry in list_handler(profile_name))
+
+    def download_listed_checkpoint(
+            self,
+            profile_name: str,
+            checkpoint_id: str,
+    ) -> Dict[str, object]:
+        """
+        Fetch one checkpoint item that the remote has listed.
+
+        Contract:
+            - An id the list reported but download returns None for raises
+              (the remote contradicted itself - refuse loudly).
+
+        Args:
+            profile_name:
+                Profile that it was listed for.
+            checkpoint_id:
+                One id from `list_checkpoint_ids`.
+
+        Returns:
+            Dict[str, object]:
+                Its cached-item payload.
+
+        Raises:
+            RuntimeError: If cleaned, or no download handler is attached.
+            ValueError: If the remote cannot return it.
+        """
+        payload = self.download_checkpoint(checkpoint_id)
+        if payload is None:
+            raise ValueError(
+                "Remote listed checkpoint {0!r} for profile {1!r} "
+                "but returned nothing for it - the remote store is "
+                "inconsistent; repair it before reloading.".format(
+                    checkpoint_id, profile_name
+                )
+            )
+        return payload
+
     def download_profile(
             self,
             profile_name: str,
@@ -321,6 +392,8 @@ class ExternalPersistenceManager(Cleanable):
             - Ids sort into ULID (creation) order before download; an id
               the list reported but download returns None for raises
               (the remote contradicted itself - refuse loudly).
+            - Each checkpoint holds a whole world, so this can be a lot. Whoever
+              needs only the newest one lists them first (0.2.8356, GitHub #512).
 
         Args:
             profile_name:
@@ -335,36 +408,10 @@ class ExternalPersistenceManager(Cleanable):
             ValueError: If the remote lists an id it cannot return.
         """
         self.check_cleaned()
-        list_handler = self._configuration.list_handler
-        if list_handler is None:
-            # LEGACY BRIDGE: the generic listing lane serves checkpoint
-            # history when no dedicated handler exists.
-            if self._configuration.list_units_handler is not None:
-                identifiers = self.list_units("checkpoint", profile_name)
-            else:
-                raise RuntimeError(
-                    "ExternalPersistenceManager has no list handler attached; "
-                    "attach one via with_list_handler(...) or "
-                    "with_list_units_handler(...) before asking for a "
-                    "profile's remote history."
-                )
-        else:
-            identifiers = sorted(
-                str(entry) for entry in list_handler(profile_name)
-            )
-        payloads: List[Dict[str, object]] = []
-        for checkpoint_id in identifiers:
-            payload = self.download_checkpoint(checkpoint_id)
-            if payload is None:
-                raise ValueError(
-                    "Remote listed checkpoint {0!r} for profile {1!r} "
-                    "but returned nothing for it - the remote store is "
-                    "inconsistent; repair it before reloading.".format(
-                        checkpoint_id, profile_name
-                    )
-                )
-            payloads.append(payload)
-        return payloads
+        return [
+            self.download_listed_checkpoint(profile_name, checkpoint_id)
+            for checkpoint_id in self.list_checkpoint_ids(profile_name)
+        ]
 
     @property
     def store_enabled(self) -> bool:

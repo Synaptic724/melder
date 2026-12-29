@@ -55,8 +55,23 @@ report = md.CrystallizerBootstrap().with_profile("shop").bootstrap()
 ```
 
 The start makes `shop` the active profile, so what the program saves later goes
-there, too. Each run saves a line of checkpoints of its own, and a load follows one
-line. So a load never mixes two worlds, also when programs share a profile.
+there, too. Each checkpoint holds one whole world, and a load needs no other file. So a
+load never mixes two worlds, also when programs share a profile.
+
+## What a checkpoint takes
+
+Each checkpoint is one file, `<id>.json.gz`: the whole recorded world as JSON, packed
+with gzip. It takes roughly half a kilobyte for each spell. So 100 checkpoints of a
+world with 1,000 spells take about 50 MB. When it also keeps the text of your modules
+(`with_retain_user_sources(True)`), a file is several times as big. Where that's too
+much, keep fewer checkpoints:
+
+```python
+configuration = md.CrystallizerConfiguration().with_defaults()
+configuration.with_max_persistence_crystals(20)
+```
+
+Formations are plain JSON files, in the folder `__formations__` of the profile.
 
 ## What gets deleted, and when
 
@@ -64,7 +79,7 @@ line. So a load never mixes two worlds, also when programs share a profile.
 | --- | --- |
 | Saved build plans | A folder keeps the newest 100. The one that was saved longest ago goes first |
 | The caches of an older Melder | When a newer version runs for the first time on this computer |
-| Checkpoints | Above `max_persistence_crystals` for each profile (100 by default), the oldest goes. Or with `delete_cached_checkpoint(...)` |
+| Checkpoints | Above `max_persistence_crystals` for each profile (100 by default), the oldest goes, and the others still load. Or with `delete_cached_checkpoint(...)` |
 | Formations | Only with `delete_formation(...)` |
 
 A new version of Melder never deletes or moves what you saved. Uninstalling Melder
@@ -88,3 +103,7 @@ folder of the profile into `data_folder`, before you delete that environment.
 If you had mounted a writable folder at `melder/__melder_cache__`, set `MELDER_HOME`
 to that folder instead. In it, move `__crystallizer_cache__/<profile>` to
 `data/<profile>`.
+
+The checkpoints of an older version hold only what had changed since the one before,
+so a start needs all of them, and reads them all. What the program saves after that
+holds the whole world. An older Melder can't load it.

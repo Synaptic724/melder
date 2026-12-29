@@ -620,7 +620,8 @@ ARC F COMPLETE (lessons 20-21) - the agent's bench, and many agents on
      identical to a world that never had those things (expert 18's law
      at the boot grain).
      CHECKPOINTS ACCUMULATE and list_checkpoint_ids() returns them in
-     exact ledger creation order - there is no "the" checkpoint.
+     exact ledger creation order - there is no "the" checkpoint. EACH
+     HOLDS THE WHOLE RECORDED WORLD, so any of them loads alone.
      And md.CrystallizerBootstrap is the operator's one-call form of the
      same sequence, with one knob, `with_preflight_gate`, that is an
      ACCEPTED NO-OP and says so in its own docstring instead of quietly
@@ -991,7 +992,11 @@ SOURCE FIXES MADE ALONGSIDE THIS TIER (2026-08-03)
      this lesson deliberately does not reach for it.
      `gc.collect()` is doing real work here, not ceremony: melder cleans
      deterministically, so a collect is how the old world is PROVEN gone
-     rather than asserted gone.)
+     rather than asserted gone.
+     ONE RELOADED CHECKPOINT IS ENOUGH, because each holds the whole
+     recorded world. Run as a script, the load is REFUSED all the same,
+     before it builds anything: Vault lives in `__main__`, and nobody can
+     import that again.)
 
   28 the_record_crosses_as_a_json_string (NO FILE, NO DATABASE, NO
      DRIVER - a Python string. Two lanes merge (one clean join, one
@@ -1080,6 +1085,10 @@ OWNER 3.14t RUN 2026-08-04 - 26/27/28 RED, ALL AUTHOR ERROR
   only the id you name. A world sealed across SEVERAL checkpoints and
   partially reloaded folds an INCOMPLETE chain. Cross-teardown restores
   want flush_checkpoint() with no argument (whole ledger).
+  (NO LONGER TRUE SINCE 0.2.8356: each checkpoint holds the whole
+  recorded world and loads alone. The lesson still meets a refusal when
+  it runs as a script, and that one is explained: `Vault` lives in
+  `__main__`, which nobody can import again.)
   27 no longer claims a completed round trip. It teaches what the run
   PROVED - ledger vs cache, the public teardown, cache survival, ledger
   recovery - then teaches the admission refusal as the all-or-nothing

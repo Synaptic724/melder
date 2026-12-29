@@ -173,9 +173,10 @@ class LoadAdmission(Cleanable):
         Build the declarative plan for one whole-world checkpoint load.
 
         Contract:
-            Detaches the target checkpoint's same-profile chain through the
-            record's public seam. The returned plan owns the detached windows
-            and preserves checkpoint creation order; no replay or preflight
+            Detaches what the target needs through the record's public seam: a
+            whole checkpoint alone, and for a part of an older version its
+            chain in creation order (0.2.8356, GitHub #512). The returned plan
+            owns the detached windows; no replay or preflight
             runs during planning.
 
         Args:

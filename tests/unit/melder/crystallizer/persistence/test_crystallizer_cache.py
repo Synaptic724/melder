@@ -6,8 +6,10 @@ recovery across PersistenceSystem instances (the cache's whole purpose).
 All tests redirect the cache root to a pytest tmp_path - the user's own
 data folder is never touched.
 """
+import gzip
 import json
 from pathlib import Path
+from typing import List
 
 import pytest
 
@@ -166,7 +168,7 @@ def test_flush_all_ships_the_whole_ledger(cache_root):
 
 def _save(profile_directory: Path, checkpoint_id: str, number: int) -> None:
     """
-    Write one checkpoint file under the name that a flush gives it.
+    Write one checkpoint file under the name that a flush of an older version gave it.
 
     Args:
         profile_directory: The folder of the profile.
@@ -240,3 +242,130 @@ def test_two_processes_that_delete_the_same_checkpoint_raised_file_not_found(
 
     assert removed == ["01M59YRC0A0000000000000000"]
     assert [path.stem for path in profile_directory.glob("*.json")] == ["01M59YRC0B0000000000000000"]
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Packed files, and the plain ones of older versions (0.2.8356, GitHub #512)
+# ----------------------------------------------------------------------------------------------------------------------
+
+
+def _names(folder: Path) -> List[str]:
+    """Name what lies in a folder."""
+    return sorted(path.name for path in folder.iterdir())
+
+
+def test_a_checkpoint_is_packed_and_keeps_the_order_of_its_units(cache_root: Path) -> None:
+    """Any program can unpack it. A load builds the units in the order of the file, so it isn't sorted by name."""
+    units = {"frame": {"z": {"n": 1}, "a": {"n": 2}}}
+    cache = CrystallizerCache()
+    cache.store_cached_item("01A", {"checkpoint_id": "01A", "profile_name": "shop", "captured_payloads": units})
+
+    assert _names(cache_root / "shop") == ["01A.json.gz"]
+    saved = json.loads(gzip.decompress((cache_root / "shop" / "01A.json.gz").read_bytes()))
+    assert list(saved["captured_payloads"]["frame"]) == ["z", "a"]
+    assert list(cache.load_cached_item("01A")["captured_payloads"]["frame"]) == ["z", "a"]
+    cache.cleanup()
+
+
+def test_the_plain_file_of_an_older_version_is_read_listed_and_deleted(cache_root: Path) -> None:
+    """It stays as it is until somebody deletes it, or the limit does."""
+    folder = cache_root / "shop"
+    folder.mkdir(parents=True)
+    _save(folder, "01OLD", 7)
+    cache = CrystallizerCache()
+    cache.store_cached_item("01NEW", {"checkpoint_id": "01NEW", "profile_name": "shop"})
+
+    assert cache.load_cached_item("01OLD") == {"checkpoint_id": "01OLD", "checkpoint_number": 7}
+    assert cache.list_cached_item_ids() == cache.list_cached_item_ids_for_profile("shop") == ["01NEW", "01OLD"]
+    assert cache.delete_cached_item("01OLD").endswith("01OLD.json")
+    assert _names(folder) == ["01NEW.json.gz"]
+    cache.cleanup()
+
+
+def test_the_limit_counts_checkpoints_of_both_kinds_and_not_files(cache_root: Path) -> None:
+    """Plain and packed ones count together. One that somebody has written again has both files, counts once, and goes
+    with both."""
+    folder = cache_root / "shop"
+    folder.mkdir(parents=True)
+    cache = CrystallizerCache()
+    for checkpoint_id in ("01A", "01B"):
+        _save(folder, checkpoint_id, 1)
+    for checkpoint_id in ("01A", "01C"):
+        cache.store_cached_item(checkpoint_id, {"checkpoint_id": checkpoint_id, "profile_name": "shop"})
+    assert _names(folder) == ["01A.json", "01A.json.gz", "01B.json", "01C.json.gz"]
+
+    assert cache.enforce_cache_retention("shop", 3) == []
+    assert cache.enforce_cache_retention("shop", 2) == ["01A"]
+    assert _names(folder) == ["01B.json", "01C.json.gz"]
+    assert cache.enforce_cache_retention("shop", 1) == ["01B"]
+    cache.cleanup()
+
+
+def test_the_packed_file_counts_when_an_id_has_both(cache_root: Path) -> None:
+    """It was written later. Deleting the checkpoint deletes both, so the plain one doesn't come back in its place."""
+    folder = cache_root / "shop"
+    folder.mkdir(parents=True)
+    _save(folder, "01A", 1)
+    cache = CrystallizerCache()
+    cache.store_cached_item("01A", {"checkpoint_id": "01A", "profile_name": "shop", "checkpoint_number": 2})
+
+    assert cache.load_cached_item("01A")["checkpoint_number"] == 2
+    assert cache.delete_cached_item("01A").endswith("01A.json.gz")
+    assert _names(folder) == []
+    cache.cleanup()
+
+
+def test_a_file_that_vanishes_before_it_is_read_counts_as_gone(
+        cache_root: Path,
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Another program can delete it after this one has found it. The plain file of the same id is then read."""
+    folder = cache_root / "shop"
+    folder.mkdir(parents=True)
+    cache = CrystallizerCache()
+    cache.store_cached_item("01A", {"checkpoint_id": "01A", "profile_name": "shop", "checkpoint_number": 2})
+    _save(folder, "01A", 1)
+    read_the_file = Path.read_bytes
+
+    def and_somebody_was_faster(path: Path) -> bytes:
+        """Delete the packed file right before it's opened."""
+        if path.name == "01A.json.gz":
+            path.unlink()
+        return read_the_file(path)
+
+    monkeypatch.setattr(Path, "read_bytes", and_somebody_was_faster)
+
+    assert cache.load_cached_item("01A")["checkpoint_number"] == 1
+    (folder / "01A.json").unlink()
+    with pytest.raises(KeyError, match="No cached checkpoint item"):
+        cache.load_cached_item("01A")
+    cache.cleanup()
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("01A.json.gz", b"not packed at all"),
+        ("01A.json.gz", gzip.compress(b"{}" * 5000)[:30]),
+        ("01A.json.gz", gzip.compress(b"{\"half\": ")),
+        ("01A.json.gz", gzip.compress(b"{}")[:-6] + b"XXXXXX"),
+        ("01A.json.gz", gzip.compress(b"{}")[:10] + b"XXXXXX"),
+        ("01A.json", b"{\"half\": "),
+        ("01A.json", b"\xff\xfe"),
+    ],
+    ids=["no-gzip", "cut-off", "packed-half", "wrong-checksum", "wrong-bytes", "plain-half", "no-text"],
+)
+def test_a_damaged_file_is_named(cache_root: Path, name: str, content: bytes) -> None:
+    """Whoever can't start because of it learns which file it is, and what to do."""
+    (cache_root / "shop").mkdir(parents=True)
+    path = cache_root / "shop" / name
+    path.write_bytes(content)
+    cache = CrystallizerCache()
+
+    with pytest.raises(ValueError) as refused:
+        cache.load_cached_item("01A")
+
+    assert str(path) in str(refused.value)
+    assert "damaged" in str(refused.value)
+    assert path.exists()
+    cache.cleanup()

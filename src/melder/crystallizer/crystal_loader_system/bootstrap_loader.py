@@ -18,9 +18,9 @@ class CrystallizerBootstrap(Cleanable):
     Purpose:
         Compose the restart sequence for a fresh process: activate the
         crystallizer under the selected profile, attach optional external assets,
-        recover local and remote history, verify the line of saves that the
-        profile's newest checkpoint belongs to, and load that checkpoint. A
-        process with no history is valid and starts an empty recording world.
+        read the profile's newest checkpoint from the folder or the database, and
+        load it. A process with no history is valid and starts an empty recording
+        world.
 
     Usage:
         Choose this object for process/pod restart orchestration. Use direct
@@ -29,9 +29,8 @@ class CrystallizerBootstrap(Cleanable):
         builder is single-use because it transfers configuration ownership and
         may create a live world.
 
-        Remote history is written back through the normal flush lane so the
-        local cache is repopulated. Consequently, attached write handlers must
-        tolerate idempotent re-storage of an existing checkpoint id.
+        A checkpoint that comes from the database is also written into the
+        folder. Nothing is sent back to the database (0.2.8356, GitHub #512).
 
     Contract:
         - Composes ONLY Crystallizer facades (the crystallizer owns its
@@ -44,14 +43,16 @@ class CrystallizerBootstrap(Cleanable):
           program that isn't alone names a profile of its own (`with_profile`),
           and one that can't build another program's world is refused
           (0.2.8354, GitHub #488).
-        - What the process records from then on goes into the same profile, in a
-          line of saves of its own.
-        - Remote-pulled checkpoints re-flush through the facade so the
-          local cache holds them; remote write handlers may therefore receive
-          the same checkpoint id again and must be upsert-safe.
-        - The chain verdict GATES the load: "broken" refuses loudly
-          (bootstrapping a wrong world is worse than not booting);
-          "truncated_prefix" boots and rides the report.
+        - What the process records from then on goes into the same profile. After
+          the start, only the checkpoint that it has loaded is in memory; an older
+          one is read with `Crystallizer.reload_cached_checkpoint(id)`.
+        - Each checkpoint holds the whole world, so the start reads one (0.2.8356,
+          GitHub #512). Only when the newest one was saved by an older version does
+          it read all of the profile, from the folder and from the database.
+        - The chain verdict GATES the load of such an older one: "broken" refuses
+          loudly (bootstrapping a wrong world is worse than not booting);
+          "truncated_prefix" boots and rides the report. A checkpoint that holds
+          the whole world is always "intact".
 
     Threading:
         Builder-thread confined; not shared.
@@ -68,8 +69,8 @@ class CrystallizerBootstrap(Cleanable):
 
     Subsystem Context:
         The pod-restart lane of THE UNFOLD: a single-use fluent builder that composes ONLY
-        `Crystallizer` facades in order - activate -> attach external assets -> reload local
-        cache -> pull remote history + re-flush -> chain-verify gate -> load newest checkpoint
+        `Crystallizer` facades in order - activate -> attach external assets -> reload the
+        newest checkpoint, from the folder or the remote -> chain-verify gate -> load it
         -> report. The crystallizer owns its internals; the bootstrap owns the ORDER.
 
     System Context:
@@ -83,7 +84,7 @@ class CrystallizerBootstrap(Cleanable):
 
     AGENT_PURPOSE:
         access: public. Fluent single-use pod-boot chain: activate, attach the external manager,
-        reload cache, pull remote, verify the chain, restore the newest checkpoint. Use this to
+        read the newest checkpoint from the folder or the remote, restore it. Use this to
         bring a fresh process back to a recorded world in one expression.
     """
 
@@ -264,11 +265,11 @@ class CrystallizerBootstrap(Cleanable):
 
     def with_pull_remote(self, enabled: bool) -> "CrystallizerBootstrap":
         """
-        Set whether bootstrap pulls remote history, and return `self`.
+        Set whether bootstrap looks for the newest checkpoint in the remote, too, and return `self`.
 
         Args:
             enabled:
-                False skips the remote pull even when a manager is
+                False skips the remote even when a manager is
                 attached (local-cache-only boot).
 
         Returns:
@@ -368,19 +369,20 @@ class CrystallizerBootstrap(Cleanable):
                make the selected profile the active one. A profile that this
                process doesn't know yet is created.
             2. Attach the external manager when configured.
-            3. Reload the profile's LOCAL cache (empty tolerated).
-            4. Pull the profile's REMOTE history when enabled and a
-               manager is attached; re-flush pulled ids so the local
-               cache holds them.
-            5. Pull the profile's REMOTE formations (mesh-aware boot;
+            3. Read the profile's newest checkpoint, from the LOCAL folder or, when
+               enabled and a manager is attached, from the REMOTE
+               (`Crystallizer.reload_newest_checkpoint`). One is enough, because it
+               holds the whole world; when an older version has saved it, all of the
+               profile are read. What came from the remote is written into the
+               folder.
+            4. Pull the profile's REMOTE formations (mesh-aware boot;
                default-on when the attached manager carries the generic
                fetch+list lanes - legacy-only managers skip silently;
                with_formation_reload(False) also skips) so slice
                restores work on the rebuilt pod.
-            6. Verify the line of saves that the profile's newest checkpoint
-               belongs to: "broken" REFUSES loudly; anything else rides the
-               report.
-            7. Load the checkpoint that this report names, the one that was made
+            5. Verify what the newest checkpoint needs: "broken" REFUSES loudly;
+               anything else rides the report.
+            6. Load the checkpoint that this report names, the one that was made
                last, and not the one that was read last (GitHub #511); a
                history-less process boots an empty world
                (`restored_checkpoint_id` is None).
@@ -389,12 +391,15 @@ class CrystallizerBootstrap(Cleanable):
             Dict[str, object]:
                 {"activated": True,
                  "profile_name": str,
-                 "cache_reload": summary | None,
-                 "remote_reload": summary | None,
-                 "formation_reload": summary | None,
-                 "chain_report": report | None,
-                 "restored_checkpoint_id": str | None,
-                 "restore_report": report | None}.
+                 "cache_reload": Optional[summary],
+                 "remote_reload": Optional[summary],
+                 "formation_reload": Optional[summary],
+                 "chain_report": Optional[report],
+                 "restored_checkpoint_id": Optional[str],
+                 "restore_report": Optional[report]}. The first summary names what was
+                read from the folder, and is None when it has nothing for the
+                profile. The second does the same for the remote, and is None when
+                it wasn't asked.
 
         Raises:
             RuntimeError:
@@ -402,7 +407,8 @@ class CrystallizerBootstrap(Cleanable):
                 folded admission finds blockers, or replay fails.
             ValueError/TypeError/KeyError:
                 Propagated from configuration activation, transport setup, or
-                selected profile/history operations.
+                selected profile/history operations. A damaged newest file raises a
+                ValueError that names it.
         """
         self.check_cleaned()
         self._require_unconsumed()
@@ -423,24 +429,11 @@ class CrystallizerBootstrap(Cleanable):
             crystallizer.configure_external_persistence_manager(
                 self._manager_configuration
             )
-        cache_reload: Optional[Dict[str, object]] = None
-        try:
-            cache_reload = crystallizer.reload_profile_from_cache(
-                self._profile_name
-            )
-        except KeyError:
-            # Fresh-ever pod: no local history is a legal boot state.
-            cache_reload = None
-        remote_reload: Optional[Dict[str, object]] = None
-        if self._manager_configuration is not None and self._pull_remote:
-            remote_reload = crystallizer.reload_profile_from_external(
-                self._profile_name
-            )
-            # "Store it if it needs to be done": remote-pulled ids land
-            # in the local cache too (the flush upload hook re-upserts
-            # them remotely; user handlers must be upsert-safe).
-            for checkpoint_id in list(remote_reload["inserted"]):
-                crystallizer.flush_checkpoint(checkpoint_id)
+        # Fresh-ever pod: no history anywhere is a legal boot state.
+        reloaded = crystallizer.reload_newest_checkpoint(
+            self._profile_name,
+            include_external=self._manager_configuration is not None and self._pull_remote,
+        )
         formation_reload: Optional[Dict[str, object]] = None
         if (
                 self._manager_configuration is not None
@@ -487,8 +480,8 @@ class CrystallizerBootstrap(Cleanable):
         return {
             "activated": True,
             "profile_name": self._profile_name,
-            "cache_reload": cache_reload,
-            "remote_reload": remote_reload,
+            "cache_reload": reloaded["cache_reload"],
+            "remote_reload": reloaded["remote_reload"],
             "formation_reload": formation_reload,
             "chain_report": chain_report,
             "restored_checkpoint_id": restored_checkpoint_id,

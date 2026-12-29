@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 128f54ec32cd385c998c8062989e1bc6a4a2ca4e099eac91b6e14e76eab11215
+SOURCE FINGERPRINT: cbf0240f07af7a94f73cfad18c5c190cb49d7166c03e77bfa1578b3cada32373
 FILE COUNT: 600
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: e8b20aec6396b3715f67dda622fec8fbe3c428afaf457c539dfcdff4dd5b793c
+CONTENT SHA256: 85cc3a4ef97c00e48813bdba38d9fdf90bb75ac252aeb9ef7d13516403cbdf5a
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8355"
+__version__ = "0.2.8356"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -161396,7 +161396,7 @@ END FILE: src/melder/crystallizer/asset_management/adapters/sqlite_mesh_adapter.
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/asset_management/asset_management_system.py
-CONTENT SHA256: 16bbe316b48ffc48835881078781dcc42f9e94b7ce4f97d1cdd1670f008f8400
+CONTENT SHA256: 222658fae936abc0b61f895978a2389440fdd6d347032999444405507687adb8
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -161413,7 +161413,8 @@ Lane: EPIC-2026-07-09-crystallizer-subsystem-decomposition, story S3.
 """
 
 import threading
-from typing import Dict, List, Optional, TYPE_CHECKING, ClassVar
+from copy import deepcopy
+from typing import Dict, List, Optional, Set, Tuple, TYPE_CHECKING, ClassVar
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.crystallizer.asset_management.crystallizer_cache import (
@@ -161425,6 +161426,7 @@ from melder.crystallizer.asset_management.external_persistence_manager import (
 from melder.crystallizer.asset_management.mesh_interface_contract import (
     MeshInterfaceContract,
 )
+from melder.crystallizer.persistence.record_version import RecordVersion
 from melder.utilities.storage.storage_folders import StorageFolders
 
 if TYPE_CHECKING:
@@ -161449,7 +161451,7 @@ class AssetManagementSystem(Cleanable):
 
     Contract:
         - BORROWS the PersistenceSystem: reads feedstock
-          (cached_item_form/forms, describe_checkpoint, retention cap,
+          (items_for_writing, describe_checkpoint, retention cap,
           active profile name) and calls its insert sink - always through
           PUBLIC record verbs; never reaches into record internals.
         - OWNS the CrystallizerCache and the optional
@@ -161459,6 +161461,12 @@ class AssetManagementSystem(Cleanable):
           first, FIFO cache retention at the record's LIVE cap, then the
           lenient remote upload leg (failures count into the manager's
           accounting and never break the local lane).
+        - Remembers which checkpoints of the ledger lie in the folder and in
+          the attached database already, so that a flush of everything takes
+          only what is missing (0.2.8356, GitHub #512). It keeps ids only, in
+          memory only, and begins anew with another database.
+        - A checkpoint holds the whole world, so a start reads one of them
+          (`reload_newest_checkpoint`).
         - Reload lanes are insert-if-absent via the record's sink;
           retention never runs on reloads (importing history must not
           evict newer crystals).
@@ -161502,11 +161510,16 @@ class AssetManagementSystem(Cleanable):
     """
 
 
+    # A ULID begins with ten characters for the millisecond in which it was made. The rest is random.
+    ID_TIME_LENGTH: ClassVar[int] = 10
+
     __slots__ = Cleanable.__slots__ + [
         "_lock",
         "_persistence_system",
         "_crystallizer_cache",
         "_external_persistence_manager",
+        "_written_ids",
+        "_uploaded_ids",
     ]
 
     def __init__(
@@ -161520,7 +161533,8 @@ class AssetManagementSystem(Cleanable):
         Contract:
             Creates and owns one local `CrystallizerCache`; no external manager
             exists until configured. Construction neither reads nor writes the
-            filesystem and does not inspect the borrowed record.
+            filesystem and does not inspect the borrowed record. It knows of no
+            checkpoint yet that is written or uploaded.
 
         Args:
             persistence_system:
@@ -161546,6 +161560,10 @@ class AssetManagementSystem(Cleanable):
         self._external_persistence_manager: Optional[
             ExternalPersistenceManager
         ] = None
+        # Checkpoints of the ledger that this process has written into the folder or read from it, and the same for the
+        # attached database. Another database gets a new set.
+        self._written_ids: Set[str] = set()
+        self._uploaded_ids: Set[str] = set()
 
     def cleanup(self) -> None:
         """
@@ -161584,6 +161602,8 @@ class AssetManagementSystem(Cleanable):
                 self._crystallizer_cache.cleanup()
         del self._external_persistence_manager
         del self._crystallizer_cache
+        del self._written_ids
+        del self._uploaded_ids
         del self._persistence_system
         del self._lock
 
@@ -161603,13 +161623,27 @@ class AssetManagementSystem(Cleanable):
             attached with uploads enabled (one feedstock pull serves both
             legs).
 
+        Contract:
+            - Without an id, takes what isn't there yet (0.2.8356, GitHub #512): it
+              writes the checkpoints that this process has neither written nor
+              read from the folder, and uploads those that the attached database
+              hasn't got from it. So an upload that failed is tried again, and
+              another database gets everything once. Until 0.2.8355, each call
+              wrote and sent all of them again.
+            - A file that somebody has deleted, or the limit, doesn't come back.
+            - With an id, writes and uploads that one, whether it's there or not.
+            - The upload handler is user code and gets a copy, so it can't change
+              what checkpoints share.
+
         Args:
             checkpoint_id:
-                One ledger ULID, or None to flush EVERY ledger crystal.
+                One ledger ULID, or None for every ledger crystal that isn't
+                stored yet.
 
         Returns:
             List[str]:
-                The flushed checkpoint ids.
+                The checkpoint ids that were written or uploaded now, in the
+                ledger's order.
 
         Raises:
             RuntimeError:
@@ -161622,42 +161656,120 @@ class AssetManagementSystem(Cleanable):
         """
         self.check_cleaned()
         with self._lock:
-            cached_items = self._persistence_system.cached_item_forms(
-                checkpoint_id
-            )
-            flushed: List[str] = []
-            touched_profiles: List[str] = []
-            for cached_item in cached_items:
-                item_id = str(cached_item["checkpoint_id"])
-                self._crystallizer_cache.store_cached_item(
-                    item_id, cached_item
-                )
-                flushed.append(item_id)
-                profile_name = str(
-                    cached_item.get("profile_name", "default")
-                )
-                if profile_name not in touched_profiles:
-                    touched_profiles.append(profile_name)
-            # Owner ruling: without a DB emitter the cache follows the
-            # checkpoint limit too - FIFO the oldest cached files out.
-            # Durability beyond the cap is the user's opt-in via a DB
-            # emitter; "its on them".
-            retention_cap = self._persistence_system.max_persistence_crystals
-            for profile_name in touched_profiles:
-                self._crystallizer_cache.enforce_cache_retention(
-                    profile_name, retention_cap
-                )
+            cached_items = {
+                str(item["checkpoint_id"]): item
+                for item in self._persistence_system.items_for_writing(checkpoint_id)
+            }
+            self._forget_what_the_ledger_dropped()
+            missing_only = checkpoint_id is None
+            to_write = [
+                item_id for item_id in cached_items
+                if not missing_only or item_id not in self._written_ids
+            ]
+            self._write_items([cached_items[item_id] for item_id in to_write])
+            flushed = set(to_write)
             # DB opt-in leg: lenient by default - the local lane never
             # dies on a remote failure (the manager accounts for it).
             manager = self._external_persistence_manager
             if manager is not None and manager.upload_enabled:
-                for cached_item in cached_items:
-                    manager.upload_checkpoint(
-                        str(cached_item.get("profile_name", "default")),
-                        str(cached_item["checkpoint_id"]),
-                        cached_item,
-                    )
-            return flushed
+                for item_id, cached_item in cached_items.items():
+                    if missing_only and item_id in self._uploaded_ids:
+                        continue
+                    if manager.upload_checkpoint(
+                            str(cached_item.get("profile_name", "default")),
+                            item_id,
+                            deepcopy(cached_item),
+                    ):
+                        self._uploaded_ids.add(item_id)
+                        flushed.add(item_id)
+            return [item_id for item_id in cached_items if item_id in flushed]
+
+    def _forget_what_the_ledger_dropped(self) -> None:
+        """
+        Keep the ids of written and uploaded checkpoints only while the ledger holds them.
+
+        Contract:
+            - Caller holds `self._lock`. Without this, the two sets would grow for as
+              long as the program runs.
+
+        Returns:
+            None.
+        """
+        retained = self._persistence_system.list_checkpoint_ids()
+        self._written_ids.intersection_update(retained)
+        self._uploaded_ids.intersection_update(retained)
+
+    def _write_items(self, cached_items: List[Dict[str, object]]) -> None:
+        """
+        Write checkpoints into the folder, and keep it at its limit.
+
+        Contract:
+            - Caller holds `self._lock`. Remembers each one as soon as it's written.
+
+        Args:
+            cached_items:
+                What to write. Read only, because checkpoints share the payloads.
+
+        Returns:
+            None.
+
+        Raises:
+            StorageFolderError:
+                If the system refuses a file. Those before it are written.
+        """
+        touched_profiles: List[str] = []
+        for cached_item in cached_items:
+            item_id = str(cached_item["checkpoint_id"])
+            self._crystallizer_cache.store_cached_item(
+                item_id, cached_item
+            )
+            self._written_ids.add(item_id)
+            profile_name = str(
+                cached_item.get("profile_name", "default")
+            )
+            if profile_name not in touched_profiles:
+                touched_profiles.append(profile_name)
+        # Owner ruling: without a DB emitter the cache follows the
+        # checkpoint limit too - FIFO the oldest cached files out.
+        # Durability beyond the cap is the user's opt-in via a DB
+        # emitter; "its on them".
+        retention_cap = self._persistence_system.max_persistence_crystals
+        for profile_name in touched_profiles:
+            self._crystallizer_cache.enforce_cache_retention(
+                profile_name, retention_cap
+            )
+
+    def _land(
+            self,
+            profile_name: str,
+            cached_items: List[Dict[str, object]],
+            stored_ids: Set[str],
+    ) -> Dict[str, object]:
+        """
+        Put what was read into the record, and remember where it's stored already.
+
+        Args:
+            profile_name:
+                Profile that it was read for.
+            cached_items:
+                What was read from the folder or from the database.
+            stored_ids:
+                The ids that this place is known to hold. Taken together with the
+                database, before asking it: when another one was attached
+                meanwhile, that one has a set of its own.
+
+        Returns:
+            Dict[str, object]:
+                {"profile_name", "inserted": [ids], "skipped_existing": [ids]}.
+
+        Raises:
+            KeyError/ValueError: If an item violates the crystal codec.
+        """
+        with self._lock:
+            summary = self._persistence_system.insert_cached_items(cached_items)
+            stored_ids.update(str(item["checkpoint_id"]) for item in cached_items)
+        summary["profile_name"] = profile_name
+        return summary
 
     def reload_checkpoint_from_cache(
             self,
@@ -161684,13 +161796,17 @@ class AssetManagementSystem(Cleanable):
                 If the asset system has been cleaned.
             KeyError:
                 If no cached item exists for `checkpoint_id`.
+            ValueError:
+                If its file is damaged, or its record version can't be read.
         """
         self.check_cleaned()
         with self._lock:
             cached_item = self._crystallizer_cache.load_cached_item(
                 checkpoint_id
             )
-            self._persistence_system.insert_cached_items([cached_item])
+            self._land(
+                str(cached_item.get("profile_name", "default")), [cached_item], self._written_ids
+            )
             return self._persistence_system.describe_checkpoint(
                 checkpoint_id
             )
@@ -161721,7 +161837,9 @@ class AssetManagementSystem(Cleanable):
         Purpose:
             "Import a world" the owner's way: a profile's cache folder IS
             its portable form - copy the folder, call this verb on the
-            receiving process, then load_checkpoint unfolds the chain.
+            receiving process, then load_checkpoint unfolds any of them.
+            A start needs only the newest one, and takes
+            `reload_newest_checkpoint` (0.2.8356, GitHub #512).
 
         Contract:
             - Insert-if-absent via the record's sink; re-running is
@@ -161758,20 +161876,159 @@ class AssetManagementSystem(Cleanable):
                     "some first (flush_checkpoint_to_cache) or copy the "
                     "profile's cache folder into place.".format(profile_name)
                 )
-            cached_items: List[Dict[str, object]] = []
-            for cached_id in cached_ids:
-                try:
-                    cached_items.append(self._crystallizer_cache.load_cached_item(cached_id))
-                except KeyError:
-                    continue
-            summary = self._persistence_system.insert_cached_items(
-                cached_items
-            )
+            cached_items = [item for item in map(self._read_file, cached_ids) if item is not None]
+            return self._land(profile_name, cached_items, self._written_ids)
+
+    def reload_newest_checkpoint(
+            self,
+            profile_name: str,
+            include_external: bool = True,
+    ) -> Dict[str, object]:
+        """
+        Reload what a load of the profile's newest checkpoint needs, and no more.
+
+        Purpose:
+            What a start needs (0.2.8356, GitHub #512). Each checkpoint holds the
+            whole world, so it reads one, the newest of the profile, from the
+            folder or from the database, wherever that one lies.
+
+        Contract:
+            - The newest is the one whose id is the newest. An id begins with the
+              millisecond in which it was made. Of several from one millisecond,
+              the time inside says which one was made last.
+            - One that lies in the folder and in the database is read from the
+              folder. One that comes from the database is also written into the
+              folder.
+            - When the newest one is a part that an older version has saved, it
+              needs those before it. Then this reads every checkpoint of the
+              profile, from the folder and from the database, as until 0.2.8355.
+            - When another program has just deleted the newest file, the one before
+              it counts. A damaged file raises, and doesn't fall back to an older
+              world without a word.
+
+        Args:
+            profile_name:
+                Profile whose newest checkpoint is wanted.
+            include_external:
+                Whether to look in the attached database, too. Without one, this
+                changes nothing.
+
+        Returns:
+            Dict[str, object]:
+                {"profile_name", "cache_reload", "remote_reload"}: what came from
+                the folder and from the database, each {"profile_name",
+                "inserted": [ids], "skipped_existing": [ids]}. The first is None
+                when the folder has nothing for the profile, and the second when no
+                database was asked.
+
+        Raises:
+            RuntimeError:
+                If the asset system has been cleaned, or the attached database has
+                no list or download handler.
+            ValueError:
+                If a file is damaged, a record version can't be read, or the
+                database lists an id that it can't return.
+            StorageFolderError:
+                If the system refuses to write what came from the database.
+        """
+        self.check_cleaned()
+        with self._lock:
+            manager = self._external_persistence_manager if include_external else None
+            uploaded_ids = self._uploaded_ids
+            local_ids = self._crystallizer_cache.list_cached_item_ids_for_profile(profile_name)
+        remote_ids = manager.list_checkpoint_ids(profile_name) if manager is not None else []
+        found = self._read_newest(profile_name, local_ids, remote_ids, manager)
+        from_cache: List[Dict[str, object]] = []
+        from_remote: List[Dict[str, object]] = []
+        if found is not None:
+            newest, lies_in_folder = found
+            (from_cache if lies_in_folder else from_remote).append(newest)
+            if not RecordVersion.holds_whole_world(newest):
+                from_cache = [item for item in map(self._read_file, local_ids) if item is not None]
+                from_remote = manager.download_profile(profile_name) if manager is not None else []
+        cache_reload = self._land(profile_name, from_cache, self._written_ids) if local_ids else None
+        remote_reload = self._land(profile_name, from_remote, uploaded_ids) if manager is not None else None
+        with self._lock:
+            self._write_items([item for item in from_remote if item["checkpoint_id"] not in local_ids])
         return {
             "profile_name": profile_name,
-            "inserted": list(summary["inserted"]),
-            "skipped_existing": list(summary["skipped_existing"]),
+            "cache_reload": cache_reload,
+            "remote_reload": remote_reload,
         }
+
+    def _read_newest(
+            self,
+            profile_name: str,
+            local_ids: List[str],
+            remote_ids: List[str],
+            manager: Optional[ExternalPersistenceManager],
+    ) -> Optional[Tuple[Dict[str, object], bool]]:
+        """
+        Read the newest of the listed checkpoints.
+
+        Contract:
+            - Reads one, and several only when their ids are from the same
+              millisecond. Goes on to the one before when a file is gone by now.
+            - Calls the database's handlers without holding a lock.
+
+        Args:
+            profile_name:
+                Profile that they were listed for.
+            local_ids:
+                What the folder has.
+            remote_ids:
+                What the database has.
+            manager:
+                The database, or None when `remote_ids` is empty.
+
+        Returns:
+            Optional[Tuple[Dict[str, object], bool]]:
+                The cached item, and whether it came from the folder. None when
+                there is no checkpoint.
+
+        Raises:
+            ValueError:
+                If a file is damaged, or the database can't return what it has
+                listed.
+        """
+        remaining = sorted(set(local_ids).union(remote_ids))
+        while remaining:
+            moment = remaining[-1][:self.ID_TIME_LENGTH]
+            candidates = [item_id for item_id in remaining if item_id.startswith(moment)]
+            remaining = remaining[:-len(candidates)]
+            found: List[Tuple[Dict[str, object], bool]] = []
+            for item_id in candidates:
+                item = self._read_file(item_id) if item_id in local_ids else None
+                lies_in_folder = item is not None
+                if item is None and manager is not None and item_id in remote_ids:
+                    item = manager.download_listed_checkpoint(profile_name, item_id)
+                if item is not None:
+                    found.append((item, lies_in_folder))
+            if found:
+                return max(found, key=lambda one: (str(one[0]["created_at"]), int(str(one[0]["checkpoint_number"]))))
+        return None
+
+    def _read_file(self, checkpoint_id: str) -> Optional[Dict[str, object]]:
+        """
+        Read one checkpoint that the folder has listed.
+
+        Args:
+            checkpoint_id:
+                One of the listed ids.
+
+        Returns:
+            Optional[Dict[str, object]]:
+                Its cached item, or None when another program that shares the
+                folder has deleted the file since.
+
+        Raises:
+            ValueError:
+                If the file is damaged.
+        """
+        try:
+            return self._crystallizer_cache.load_cached_item(checkpoint_id)
+        except KeyError:
+            return None
 
     # ------------------------------------------------------------------
     # Formation file custody (moved from PersistenceSystem, S3)
@@ -161917,6 +162174,8 @@ class AssetManagementSystem(Cleanable):
               in, freeze it - the reload-lane law).
             - Re-configuring replaces the previous manager (the old one
               cleans); attach BEFORE relying on upload-on-flush.
+            - What the previous one has got doesn't count for the new one: the next
+              `flush_checkpoint()` uploads every checkpoint of the ledger to it.
 
         Args:
             manager_configuration:
@@ -161938,6 +162197,7 @@ class AssetManagementSystem(Cleanable):
         with self._lock:
             previous = self._external_persistence_manager
             self._external_persistence_manager = manager
+            self._uploaded_ids = set()
         if previous is not None and not previous.cleaned:
             previous.cleanup()
 
@@ -161974,6 +162234,8 @@ class AssetManagementSystem(Cleanable):
             stored cached items (list + per-id download through the
             user's callables) and the record inserts them
             insert-if-absent - then load_checkpoint unfolds as usual.
+            Each one holds a whole world, so this can be a lot. A start
+            takes `reload_newest_checkpoint` (0.2.8356, GitHub #512).
 
         Args:
             profile_name:
@@ -161991,16 +162253,14 @@ class AssetManagementSystem(Cleanable):
         self.check_cleaned()
         with self._lock:
             manager = self._external_persistence_manager
+            uploaded_ids = self._uploaded_ids
         if manager is None:
             raise RuntimeError(
                 "No ExternalPersistenceManager is attached; call "
                 "configure_external_persistence_manager(...) with your "
                 "handler configuration first."
             )
-        cached_items = manager.download_profile(profile_name)
-        summary = self._persistence_system.insert_cached_items(cached_items)
-        summary["profile_name"] = profile_name
-        return summary
+        return self._land(profile_name, manager.download_profile(profile_name), uploaded_ids)
 
     def reload_formations_from_external(
             self,
@@ -162465,15 +162725,17 @@ END FILE: src/melder/crystallizer/asset_management/asset_management_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/asset_management/crystallizer_cache.py
-CONTENT SHA256: f27227e261fa30bf48bcb2bae9f135bf09e484e6f57d65d671dac6d01b5b73e6
+CONTENT SHA256: f9453e5cadd036b0e7986060a5c90ef92a3b1a273f54ac2c327f242e0f65686a
 SOURCE ENCODING: utf-8
 ================================================================================
+import gzip
 import json
 import os
 import sys
 import threading
+import zlib
 from pathlib import Path
-from typing import ClassVar, Dict, List, Optional
+from typing import ClassVar, Dict, Iterator, List, Optional
 
 from melder.utilities.custom_exceptions.storage_folder_error import StorageFolderError
 from melder.utilities.general_base.cleanable import Cleanable
@@ -162487,9 +162749,9 @@ class CrystallizerCache(Cleanable):
 
     Purpose:
         Provide the built-in disk layer beneath `AssetManagementSystem`:
-        checkpoint cached-items store as profile-scoped JSON files, while
-        user-named formations store beneath each profile's `__formations__`
-        directory. The optional external mesh is a separate, user-configured
+        checkpoint cached-items store as profile-scoped JSON files, packed with
+        gzip, while user-named formations store as plain JSON beneath each
+        profile's `__formations__` directory. The optional external mesh is a separate, user-configured
         durability layer and does not change these local file contracts.
 
     Contract:
@@ -162497,6 +162759,10 @@ class CrystallizerCache(Cleanable):
           folder for each profile, and never inside the installed package
           (0.2.8354, GitHub #488). Programs that share a profile share its
           folder and its limit.
+        - A checkpoint is `<id>.json.gz` (0.2.8356, GitHub #512). It holds a whole
+          world, and packed it takes about a tenth of the space. The plain
+          `<id>.json` that an older version has written is read, listed, counted
+          and deleted like a packed one, and nobody converts it.
         - Writes are ATOMIC (a tmp file of the writer's own + os.replace): a
           reader never sees a torn cached-item; re-storing an id overwrites its
           previous item, and of two writers of one name the last one wins.
@@ -162525,7 +162791,7 @@ class CrystallizerCache(Cleanable):
 
     Subsystem Context:
         The built-in disk layer of BYTES AT REST, beneath `AssetManagementSystem`: checkpoint
-        cached-items are profile-scoped JSON files and formations live under each profile's
+        cached-items are packed, profile-scoped JSON files and formations live under each profile's
         `__formations__` directory. The optional external mesh is a separate durability layer
         and does not change these local file contracts.
 
@@ -162548,6 +162814,11 @@ class CrystallizerCache(Cleanable):
     # that save one formation at the same time meet that, so the rename is tried again for about 300 ms there.
     RENAME_ATTEMPTS: ClassVar[int] = 8 if sys.platform == "win32" else 1
     RENAME_DELAY_SECONDS: ClassVar[float] = 0.01
+    # The two endings that a checkpoint file can have. The packed one is written, and looked for first.
+    PACKED_ENDING: ClassVar[str] = ".json.gz"
+    PLAIN_ENDING: ClassVar[str] = ".json"
+    # gzip's fastest level. The slower ones save little here, and a save waits for them.
+    PACKING_LEVEL: ClassVar[int] = 1
 
     __slots__ = Cleanable.__slots__ + [
         "_lock",
@@ -162621,9 +162892,9 @@ class CrystallizerCache(Cleanable):
         """
         return self._storage_folders.data_folder
 
-    def _write_whole(self, folder: Path, name: str, payload: Dict[str, object]) -> Path:
+    def _write_whole(self, folder: Path, file_name: str, content: bytes) -> Path:
         """
-        Write one JSON file, so that a reader sees the old one or the new one, and never half of it.
+        Write one file, so that a reader sees the old one or the new one, and never half of it.
 
         Contract:
             - Caller holds `self._lock`. Makes the folder when it's missing.
@@ -162637,8 +162908,8 @@ class CrystallizerCache(Cleanable):
 
         Args:
             folder: Where the file goes.
-            name: Its name, without the ending.
-            payload: What it holds, in plain values.
+            file_name: Its name, with the ending.
+            content: What it holds.
 
         Returns:
             Path: The finished file.
@@ -162646,12 +162917,11 @@ class CrystallizerCache(Cleanable):
         Raises:
             StorageFolderError: If the system refuses the folder, the file or the rename.
         """
-        finished = folder / "{0}.json".format(name)
-        unfinished = folder / "{0}.json.{1}.{2}.tmp".format(name, os.getpid(), threading.get_ident())
-        text = json.dumps(payload, sort_keys=True)
+        finished = folder / file_name
+        unfinished = folder / "{0}.{1}.{2}.tmp".format(file_name, os.getpid(), threading.get_ident())
         try:
             folder.mkdir(parents=True, exist_ok=True)
-            unfinished.write_text(text, encoding="utf-8")
+            unfinished.write_bytes(content)
             rename_when_free(
                 unfinished, finished, attempts=self.RENAME_ATTEMPTS, delay_seconds=self.RENAME_DELAY_SECONDS
             )
@@ -162678,12 +162948,16 @@ class CrystallizerCache(Cleanable):
             - Atomic (`_write_whole`): a concurrent reader sees the previous
               item or the new one, never a torn file.
             - Re-storing an id overwrites its previous cached-item.
+            - Writes `<id>.json.gz`. The keys keep their order, because a load
+              builds the units of a whole checkpoint in it (0.2.8356, GitHub #512).
+            - Reads the item and changes nothing in it.
 
         Args:
             checkpoint_id:
                 ULID identity of the sealed checkpoint.
             cached_item:
-                Payload produced by `PersistenceCrystal.to_cached_item()`.
+                Payload produced by `PersistenceCrystal.to_cached_item()` or
+                `to_item_for_writing()`.
 
         Returns:
             None.
@@ -162701,14 +162975,61 @@ class CrystallizerCache(Cleanable):
             raise ValueError(
                 "store_cached_item requires a non-empty checkpoint_id."
             )
+        content = gzip.compress(json.dumps(cached_item).encode("utf-8"), self.PACKING_LEVEL)
         with self._lock:
             # Profile-scoped layout (owner ruling): checkpoints live
             # under their profile's folder inside the cache root -
             # "make a profile name and put checkpoints under it".
             profile_name = str(cached_item.get("profile_name", "default"))
             self._write_whole(
-                self.resolve_cache_root_path() / profile_name, checkpoint_id, cached_item
+                self.resolve_cache_root_path() / profile_name, checkpoint_id + self.PACKED_ENDING, content
             )
+
+    def _checkpoint_files(self, folder: Path) -> Dict[str, List[Path]]:
+        """
+        Find the checkpoint files of one folder, packed and plain.
+
+        Contract:
+            - Caller holds `self._lock`. Opens no file, and leaves out unfinished
+              ones and everything in folders below.
+            - An id can have both files, when somebody has written the checkpoint of
+              an older version again. They count as one.
+
+        Args:
+            folder: A profile's folder, or the root itself for the oldest layout.
+
+        Returns:
+            Dict[str, List[Path]]: The files by checkpoint id, the packed one first.
+        """
+        found: Dict[str, List[Path]] = {}
+        for ending in (self.PACKED_ENDING, self.PLAIN_ENDING):
+            for path in folder.glob("*" + ending):
+                found.setdefault(path.name.removesuffix(ending), []).append(path)
+        return found
+
+    def _candidate_files(self, root: Path, checkpoint_id: str) -> Iterator[Path]:
+        """
+        Name the files in which one checkpoint can lie, in the order in which they count.
+
+        Contract:
+            - Profile-scoped layout: search the profile folders (the id is a ULID,
+              unique across profiles; the flat legacy path is also checked for
+              pre-layout caches). A packed file comes before a plain one.
+            - A file that it names can be gone by the time somebody opens it.
+
+        Args:
+            root: The folder that holds the profile folders.
+            checkpoint_id: The checkpoint that is wanted.
+
+        Yields:
+            Path: One file that is there, or was a moment ago.
+        """
+        for ending in (self.PACKED_ENDING, self.PLAIN_ENDING):
+            yield from root.glob("*/" + checkpoint_id + ending)
+        for ending in (self.PACKED_ENDING, self.PLAIN_ENDING):
+            legacy_path = root / (checkpoint_id + ending)
+            if legacy_path.exists():
+                yield legacy_path
 
     def enforce_cache_retention(
             self,
@@ -162732,6 +163053,8 @@ class CrystallizerCache(Cleanable):
               and people copy files into it and delete them.
             - Opens no file. One that nobody can read is as old as its name
               says, and can't stop this call.
+            - Counts checkpoints and not files: packed and plain ones together, and
+              an id that has both once (0.2.8356, GitHub #512).
             - Of two checkpoints from one millisecond, either goes first.
             - A file that another process has deleted meanwhile is no error. One
               that the system won't delete now stays for the next call: Windows
@@ -162770,13 +163093,15 @@ class CrystallizerCache(Cleanable):
             if not profile_directory.is_dir():
                 return []
 
+            files = self._checkpoint_files(profile_directory)
             removed: List[str] = []
-            for oldest in sorted(profile_directory.glob("*.json"))[:-max_cached_items]:
+            for oldest in sorted(files)[:-max_cached_items]:
                 try:
-                    oldest.unlink(missing_ok=True)
+                    for path in files[oldest]:
+                        path.unlink(missing_ok=True)
                 except PermissionError:
                     continue
-                removed.append(oldest.stem)
+                removed.append(oldest)
             return removed
 
     def load_cached_item(self, checkpoint_id: str) -> Dict[str, object]:
@@ -162786,6 +163111,7 @@ class CrystallizerCache(Cleanable):
         Contract:
             - A file that another program deletes between the search and the read
               counts as one that isn't there.
+            - Reads the packed file, and the plain one of an older version.
 
         Args:
             checkpoint_id:
@@ -162801,27 +163127,48 @@ class CrystallizerCache(Cleanable):
                 If the cache has been cleaned.
             KeyError:
                 If no cached item exists for `checkpoint_id`.
+            ValueError:
+                If its file is damaged. The error names the file.
         """
         self.check_cleaned()
         with self._lock:
             root = self.resolve_cache_root_path()
-            # Profile-scoped layout: search the profile folders (the id
-            # is a ULID, unique across profiles; the flat legacy path is
-            # also checked for pre-layout caches).
             if root.is_dir():
-                for candidate in (
-                        *root.glob("*/{0}.json".format(checkpoint_id)),
-                        root / "{0}.json".format(checkpoint_id),
-                ):
+                for candidate in self._candidate_files(root, checkpoint_id):
                     try:
-                        return json.loads(candidate.read_text(encoding="utf-8"))
+                        content = candidate.read_bytes()
                     except FileNotFoundError:
                         continue
+                    return self._unpacked(candidate, content)
             raise KeyError(
                 "No cached checkpoint item for id {0!r} under {1}. Flush "
                 "the checkpoint first (flush_checkpoint) or check "
                 "list_cached_item_ids().".format(checkpoint_id, str(root))
             )
+
+    def _unpacked(self, path: Path, content: bytes) -> Dict[str, object]:
+        """
+        Turn the content of a checkpoint file back into its cached item.
+
+        Args:
+            path: Where it came from. Its ending says whether it's packed.
+            content: What was read.
+
+        Returns:
+            Dict[str, object]: The cached item, not checked any further.
+
+        Raises:
+            ValueError: If the file is damaged. Packed files bring several kinds of
+                errors with them, and this names the file for all of them.
+        """
+        try:
+            text = gzip.decompress(content) if path.name.endswith(self.PACKED_ENDING) else content
+            return json.loads(text)
+        except (gzip.BadGzipFile, zlib.error, EOFError, ValueError) as error:
+            raise ValueError(
+                "The checkpoint file {0} is damaged and can't be read: {1}. Put a copy of it back, or delete it. A "
+                "start then takes the checkpoint before it.".format(path, error)
+            ) from error
 
     def delete_cached_item(self, checkpoint_id: str) -> str:
         """
@@ -162836,7 +163183,8 @@ class CrystallizerCache(Cleanable):
         Contract:
             - Mirrors load_cached_item's resolution exactly: the
               profile-scoped layout is searched first, then the flat
-              legacy path, so every readable item is deletable.
+              legacy path, so every readable item is deletable. An id that has a
+              packed and a plain file loses both.
             - The unlink is a plain file removal; the sealed ledger
               crystal (when still live) is untouched - cache eviction
               never rewrites in-process truth.
@@ -162855,14 +163203,11 @@ class CrystallizerCache(Cleanable):
         self.check_cleaned()
         with self._lock:
             root = self.resolve_cache_root_path()
-            if root.is_dir():
-                for candidate in root.glob("*/{0}.json".format(checkpoint_id)):
-                    candidate.unlink()
-                    return str(candidate)
-                legacy_path = root / "{0}.json".format(checkpoint_id)
-                if legacy_path.exists():
-                    legacy_path.unlink()
-                    return str(legacy_path)
+            files = list(self._candidate_files(root, checkpoint_id)) if root.is_dir() else []
+            for path in files:
+                path.unlink()
+            if files:
+                return str(files[0])
             raise KeyError(
                 "No cached checkpoint item for id {0!r} under {1}; "
                 "nothing was deleted. Check list_cached_item_ids().".format(
@@ -162889,10 +163234,11 @@ class CrystallizerCache(Cleanable):
             if not root.is_dir():
                 return []
             # Profile folders + the flat legacy layout both count.
-            return sorted(
-                {entry.stem for entry in root.glob("*/*.json")}
-                | {entry.stem for entry in root.glob("*.json")}
-            )
+            found = set(self._checkpoint_files(root))
+            for entry in root.iterdir():
+                if entry.is_dir():
+                    found.update(self._checkpoint_files(entry))
+            return sorted(found)
 
     def store_formation(
             self,
@@ -162952,7 +163298,9 @@ class CrystallizerCache(Cleanable):
                 / "__formations__"
             )
             return str(self._write_whole(
-                formation_directory, formation_name, formation_payload
+                formation_directory,
+                "{0}.json".format(formation_name),
+                json.dumps(formation_payload, sort_keys=True).encode("utf-8"),
             ))
 
     def load_formation(
@@ -163098,16 +163446,14 @@ class CrystallizerCache(Cleanable):
             profile_directory = self.resolve_cache_root_path() / profile_name
             if not profile_directory.is_dir():
                 return []
-            return sorted(
-                entry.stem for entry in profile_directory.glob("*.json")
-            )
+            return sorted(self._checkpoint_files(profile_directory))
 
 ================================================================================
 END FILE: src/melder/crystallizer/asset_management/crystallizer_cache.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/asset_management/external_persistence_manager.py
-CONTENT SHA256: f8728a8c58f356386402f632b80405a4ed0afc76fee7cde49105d4294b984bb2
+CONTENT SHA256: 127ac8948217a5aa422a90ab7dfe0941738052bca033fde5400e8eee18d4388b
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -163421,6 +163767,77 @@ class ExternalPersistenceManager(Cleanable):
         payload = handler(checkpoint_id)
         return dict(payload) if payload is not None else None
 
+    def list_checkpoint_ids(self, profile_name: str) -> List[str]:
+        """
+        Name every checkpoint that the remote holds for one profile.
+
+        Contract:
+            - Fetches none of them. A start asks this first, and then fetches only
+              the newest one (0.2.8356, GitHub #512).
+
+        Args:
+            profile_name:
+                Profile whose remote history is wanted.
+
+        Returns:
+            List[str]:
+                Ids in ULID (creation) order, possibly empty.
+
+        Raises:
+            RuntimeError: If cleaned, or no list handler is attached.
+        """
+        self.check_cleaned()
+        list_handler = self._configuration.list_handler
+        if list_handler is None:
+            # LEGACY BRIDGE: the generic listing lane serves checkpoint
+            # history when no dedicated handler exists.
+            if self._configuration.list_units_handler is not None:
+                return self.list_units("checkpoint", profile_name)
+            raise RuntimeError(
+                "ExternalPersistenceManager has no list handler attached; "
+                "attach one via with_list_handler(...) or "
+                "with_list_units_handler(...) before asking for a "
+                "profile's remote history."
+            )
+        return sorted(str(entry) for entry in list_handler(profile_name))
+
+    def download_listed_checkpoint(
+            self,
+            profile_name: str,
+            checkpoint_id: str,
+    ) -> Dict[str, object]:
+        """
+        Fetch one checkpoint item that the remote has listed.
+
+        Contract:
+            - An id the list reported but download returns None for raises
+              (the remote contradicted itself - refuse loudly).
+
+        Args:
+            profile_name:
+                Profile that it was listed for.
+            checkpoint_id:
+                One id from `list_checkpoint_ids`.
+
+        Returns:
+            Dict[str, object]:
+                Its cached-item payload.
+
+        Raises:
+            RuntimeError: If cleaned, or no download handler is attached.
+            ValueError: If the remote cannot return it.
+        """
+        payload = self.download_checkpoint(checkpoint_id)
+        if payload is None:
+            raise ValueError(
+                "Remote listed checkpoint {0!r} for profile {1!r} "
+                "but returned nothing for it - the remote store is "
+                "inconsistent; repair it before reloading.".format(
+                    checkpoint_id, profile_name
+                )
+            )
+        return payload
+
     def download_profile(
             self,
             profile_name: str,
@@ -163433,6 +163850,8 @@ class ExternalPersistenceManager(Cleanable):
             - Ids sort into ULID (creation) order before download; an id
               the list reported but download returns None for raises
               (the remote contradicted itself - refuse loudly).
+            - Each checkpoint holds a whole world, so this can be a lot. Whoever
+              needs only the newest one lists them first (0.2.8356, GitHub #512).
 
         Args:
             profile_name:
@@ -163447,36 +163866,10 @@ class ExternalPersistenceManager(Cleanable):
             ValueError: If the remote lists an id it cannot return.
         """
         self.check_cleaned()
-        list_handler = self._configuration.list_handler
-        if list_handler is None:
-            # LEGACY BRIDGE: the generic listing lane serves checkpoint
-            # history when no dedicated handler exists.
-            if self._configuration.list_units_handler is not None:
-                identifiers = self.list_units("checkpoint", profile_name)
-            else:
-                raise RuntimeError(
-                    "ExternalPersistenceManager has no list handler attached; "
-                    "attach one via with_list_handler(...) or "
-                    "with_list_units_handler(...) before asking for a "
-                    "profile's remote history."
-                )
-        else:
-            identifiers = sorted(
-                str(entry) for entry in list_handler(profile_name)
-            )
-        payloads: List[Dict[str, object]] = []
-        for checkpoint_id in identifiers:
-            payload = self.download_checkpoint(checkpoint_id)
-            if payload is None:
-                raise ValueError(
-                    "Remote listed checkpoint {0!r} for profile {1!r} "
-                    "but returned nothing for it - the remote store is "
-                    "inconsistent; repair it before reloading.".format(
-                        checkpoint_id, profile_name
-                    )
-                )
-            payloads.append(payload)
-        return payloads
+        return [
+            self.download_listed_checkpoint(profile_name, checkpoint_id)
+            for checkpoint_id in self.list_checkpoint_ids(profile_name)
+        ]
 
     @property
     def store_enabled(self) -> bool:
@@ -164683,7 +165076,7 @@ END FILE: src/melder/crystallizer/asset_management/external_persistence_manager_
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/asset_management/mesh_interface_contract.py
-CONTENT SHA256: 886d964f194bbc85dea8c2d425e6db39e1f6b4a4e33de4fd9c02fdaa82bb21b2
+CONTENT SHA256: 1c6d143f7ff2a830d1ea59e9ba580ba6ddc0c7e36dab64459f03b44ac1978bd8
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Dict, List, ClassVar
@@ -164724,6 +165117,12 @@ class MeshInterfaceContract:
           AssetManagementSystem.stream_emission (emission). If a
           producer's shape changes, this table changes in the same
           patch (twin-kind honesty law applied to the mesh).
+        - The checkpoint row is what this version writes (0.2.8356, GitHub
+          #512): the whole world under `captured_payloads`, as a plain dict that
+          isn't packed. A checkpoint that an older version has saved also
+          carries `sequence_range`, `journal_segment` and, since 5.2.0,
+          `line_id`. It keeps them, and its own `record_version`, when Melder
+          stores it again.
         - Emitting the contract is descriptive only. Melder never
           generates storage code (callables-first law): the "columns"
           row is the suggested identity model, not DDL.
@@ -164817,8 +165216,8 @@ class MeshInterfaceContract:
             "unit_id_semantics": "checkpoint ULID (lexicographic = age)",
             "keys": [
                 "record_version", "checkpoint_id", "profile_name",
-                "checkpoint_number", "line_id", "created_at", "description",
-                "sequence_range", "journal_segment", "captured_payloads",
+                "checkpoint_number", "created_at", "description",
+                "captured_payloads",
             ],
             "reader_gate": "RecordVersion.check_readable at from_cached_item",
         },
@@ -164908,7 +165307,7 @@ END FILE: src/melder/crystallizer/asset_management/mesh_interface_contract.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/configuration/crystallizer_configuration.py
-CONTENT SHA256: d0d69c5dfe337267e314a03f42a08e0edaa685ac2bb7c94a52b84853befc1975
+CONTENT SHA256: 770f8a32f137027dfc023b95437fe4863336c2fbdb6f2e71e7f21eb534d8af5b
 SOURCE ENCODING: utf-8
 ================================================================================
 from collections.abc import Sequence as SequenceABC
@@ -165373,9 +165772,12 @@ class CrystallizerConfiguration(Cleanable):
         Contract:
             - Default 100: when a new `PersistenceCrystal` would exceed
               the cap, the oldest ledger entry by exact insertion order drops
-              and cleans first. Local cache retention follows recorded
-              checkpoint numbers, avoiding ambiguous same-millisecond ULID
-              tails. External retention is a separate opt-in operation.
+              and cleans first. Local cache retention goes by the date in the
+              checkpoint's id, so of two from one millisecond either goes first
+              (0.2.8353, GitHub #508). External retention is a separate opt-in
+              operation.
+            - Each checkpoint holds the whole world, so the others still load when
+              one goes (0.2.8356, GitHub #512).
             - Must be a positive int when set explicitly.
 
         Returns:
@@ -176331,7 +176733,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/strategies/import_statement_s
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py
-CONTENT SHA256: 291422a0a82b41e298731af45f8db07571d72db2307d8c8077a41968fdc49e83
+CONTENT SHA256: 602cd49a168f740087fe5d0b957232545da6e51f17a6350c6d148842728dd5bd
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -176354,9 +176756,9 @@ class CrystallizerBootstrap(Cleanable):
     Purpose:
         Compose the restart sequence for a fresh process: activate the
         crystallizer under the selected profile, attach optional external assets,
-        recover local and remote history, verify the line of saves that the
-        profile's newest checkpoint belongs to, and load that checkpoint. A
-        process with no history is valid and starts an empty recording world.
+        read the profile's newest checkpoint from the folder or the database, and
+        load it. A process with no history is valid and starts an empty recording
+        world.
 
     Usage:
         Choose this object for process/pod restart orchestration. Use direct
@@ -176365,9 +176767,8 @@ class CrystallizerBootstrap(Cleanable):
         builder is single-use because it transfers configuration ownership and
         may create a live world.
 
-        Remote history is written back through the normal flush lane so the
-        local cache is repopulated. Consequently, attached write handlers must
-        tolerate idempotent re-storage of an existing checkpoint id.
+        A checkpoint that comes from the database is also written into the
+        folder. Nothing is sent back to the database (0.2.8356, GitHub #512).
 
     Contract:
         - Composes ONLY Crystallizer facades (the crystallizer owns its
@@ -176380,14 +176781,16 @@ class CrystallizerBootstrap(Cleanable):
           program that isn't alone names a profile of its own (`with_profile`),
           and one that can't build another program's world is refused
           (0.2.8354, GitHub #488).
-        - What the process records from then on goes into the same profile, in a
-          line of saves of its own.
-        - Remote-pulled checkpoints re-flush through the facade so the
-          local cache holds them; remote write handlers may therefore receive
-          the same checkpoint id again and must be upsert-safe.
-        - The chain verdict GATES the load: "broken" refuses loudly
-          (bootstrapping a wrong world is worse than not booting);
-          "truncated_prefix" boots and rides the report.
+        - What the process records from then on goes into the same profile. After
+          the start, only the checkpoint that it has loaded is in memory; an older
+          one is read with `Crystallizer.reload_cached_checkpoint(id)`.
+        - Each checkpoint holds the whole world, so the start reads one (0.2.8356,
+          GitHub #512). Only when the newest one was saved by an older version does
+          it read all of the profile, from the folder and from the database.
+        - The chain verdict GATES the load of such an older one: "broken" refuses
+          loudly (bootstrapping a wrong world is worse than not booting);
+          "truncated_prefix" boots and rides the report. A checkpoint that holds
+          the whole world is always "intact".
 
     Threading:
         Builder-thread confined; not shared.
@@ -176404,8 +176807,8 @@ class CrystallizerBootstrap(Cleanable):
 
     Subsystem Context:
         The pod-restart lane of THE UNFOLD: a single-use fluent builder that composes ONLY
-        `Crystallizer` facades in order - activate -> attach external assets -> reload local
-        cache -> pull remote history + re-flush -> chain-verify gate -> load newest checkpoint
+        `Crystallizer` facades in order - activate -> attach external assets -> reload the
+        newest checkpoint, from the folder or the remote -> chain-verify gate -> load it
         -> report. The crystallizer owns its internals; the bootstrap owns the ORDER.
 
     System Context:
@@ -176419,7 +176822,7 @@ class CrystallizerBootstrap(Cleanable):
 
     AGENT_PURPOSE:
         access: public. Fluent single-use pod-boot chain: activate, attach the external manager,
-        reload cache, pull remote, verify the chain, restore the newest checkpoint. Use this to
+        read the newest checkpoint from the folder or the remote, restore it. Use this to
         bring a fresh process back to a recorded world in one expression.
     """
 
@@ -176600,11 +177003,11 @@ class CrystallizerBootstrap(Cleanable):
 
     def with_pull_remote(self, enabled: bool) -> "CrystallizerBootstrap":
         """
-        Set whether bootstrap pulls remote history, and return `self`.
+        Set whether bootstrap looks for the newest checkpoint in the remote, too, and return `self`.
 
         Args:
             enabled:
-                False skips the remote pull even when a manager is
+                False skips the remote even when a manager is
                 attached (local-cache-only boot).
 
         Returns:
@@ -176704,19 +177107,20 @@ class CrystallizerBootstrap(Cleanable):
                make the selected profile the active one. A profile that this
                process doesn't know yet is created.
             2. Attach the external manager when configured.
-            3. Reload the profile's LOCAL cache (empty tolerated).
-            4. Pull the profile's REMOTE history when enabled and a
-               manager is attached; re-flush pulled ids so the local
-               cache holds them.
-            5. Pull the profile's REMOTE formations (mesh-aware boot;
+            3. Read the profile's newest checkpoint, from the LOCAL folder or, when
+               enabled and a manager is attached, from the REMOTE
+               (`Crystallizer.reload_newest_checkpoint`). One is enough, because it
+               holds the whole world; when an older version has saved it, all of the
+               profile are read. What came from the remote is written into the
+               folder.
+            4. Pull the profile's REMOTE formations (mesh-aware boot;
                default-on when the attached manager carries the generic
                fetch+list lanes - legacy-only managers skip silently;
                with_formation_reload(False) also skips) so slice
                restores work on the rebuilt pod.
-            6. Verify the line of saves that the profile's newest checkpoint
-               belongs to: "broken" REFUSES loudly; anything else rides the
-               report.
-            7. Load the checkpoint that this report names, the one that was made
+            5. Verify what the newest checkpoint needs: "broken" REFUSES loudly;
+               anything else rides the report.
+            6. Load the checkpoint that this report names, the one that was made
                last, and not the one that was read last (GitHub #511); a
                history-less process boots an empty world
                (`restored_checkpoint_id` is None).
@@ -176725,12 +177129,15 @@ class CrystallizerBootstrap(Cleanable):
             Dict[str, object]:
                 {"activated": True,
                  "profile_name": str,
-                 "cache_reload": summary | None,
-                 "remote_reload": summary | None,
-                 "formation_reload": summary | None,
-                 "chain_report": report | None,
-                 "restored_checkpoint_id": str | None,
-                 "restore_report": report | None}.
+                 "cache_reload": Optional[summary],
+                 "remote_reload": Optional[summary],
+                 "formation_reload": Optional[summary],
+                 "chain_report": Optional[report],
+                 "restored_checkpoint_id": Optional[str],
+                 "restore_report": Optional[report]}. The first summary names what was
+                read from the folder, and is None when it has nothing for the
+                profile. The second does the same for the remote, and is None when
+                it wasn't asked.
 
         Raises:
             RuntimeError:
@@ -176738,7 +177145,8 @@ class CrystallizerBootstrap(Cleanable):
                 folded admission finds blockers, or replay fails.
             ValueError/TypeError/KeyError:
                 Propagated from configuration activation, transport setup, or
-                selected profile/history operations.
+                selected profile/history operations. A damaged newest file raises a
+                ValueError that names it.
         """
         self.check_cleaned()
         self._require_unconsumed()
@@ -176759,24 +177167,11 @@ class CrystallizerBootstrap(Cleanable):
             crystallizer.configure_external_persistence_manager(
                 self._manager_configuration
             )
-        cache_reload: Optional[Dict[str, object]] = None
-        try:
-            cache_reload = crystallizer.reload_profile_from_cache(
-                self._profile_name
-            )
-        except KeyError:
-            # Fresh-ever pod: no local history is a legal boot state.
-            cache_reload = None
-        remote_reload: Optional[Dict[str, object]] = None
-        if self._manager_configuration is not None and self._pull_remote:
-            remote_reload = crystallizer.reload_profile_from_external(
-                self._profile_name
-            )
-            # "Store it if it needs to be done": remote-pulled ids land
-            # in the local cache too (the flush upload hook re-upserts
-            # them remotely; user handlers must be upsert-safe).
-            for checkpoint_id in list(remote_reload["inserted"]):
-                crystallizer.flush_checkpoint(checkpoint_id)
+        # Fresh-ever pod: no history anywhere is a legal boot state.
+        reloaded = crystallizer.reload_newest_checkpoint(
+            self._profile_name,
+            include_external=self._manager_configuration is not None and self._pull_remote,
+        )
         formation_reload: Optional[Dict[str, object]] = None
         if (
                 self._manager_configuration is not None
@@ -176823,8 +177218,8 @@ class CrystallizerBootstrap(Cleanable):
         return {
             "activated": True,
             "profile_name": self._profile_name,
-            "cache_reload": cache_reload,
-            "remote_reload": remote_reload,
+            "cache_reload": reloaded["cache_reload"],
+            "remote_reload": reloaded["remote_reload"],
             "formation_reload": formation_reload,
             "chain_report": chain_report,
             "restored_checkpoint_id": restored_checkpoint_id,
@@ -178181,7 +178576,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/graft_runner.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/load_admission.py
-CONTENT SHA256: 4387a61ca8702389b211dc27fe141ecef89dc48cba6f2c2c001f6a9020fe88ed
+CONTENT SHA256: 9bcbba1899840ed537e0d545028ceedf656d8127114e15df139e5eca172e11f7
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -178359,9 +178754,10 @@ class LoadAdmission(Cleanable):
         Build the declarative plan for one whole-world checkpoint load.
 
         Contract:
-            Detaches the target checkpoint's same-profile chain through the
-            record's public seam. The returned plan owns the detached windows
-            and preserves checkpoint creation order; no replay or preflight
+            Detaches what the target needs through the record's public seam: a
+            whole checkpoint alone, and for a part of an older version its
+            chain in creation order (0.2.8356, GitHub #512). The returned plan
+            owns the detached windows; no replay or preflight
             runs during planning.
 
         Args:
@@ -179174,7 +179570,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/load_plan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/restore_engine.py
-CONTENT SHA256: 8541f5cdacebc7a0451991830544299a1cb2f281a6e07ab3ba2d62dd109c4a46
+CONTENT SHA256: 954b60cca5cd3a09cb7e0cad69e2c579e6ad398c30e7bb2251c64c8de1306d46
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -179630,6 +180026,9 @@ class RestoreEngine(Cleanable):
         - Consumes DETACHED chain data only (replay_data dicts); never touches
           PersistenceSystem internals or holds its lock (replay re-enters the
           emit path, which must be free to record the rebuilt world).
+        - A checkpoint holds the whole world, so its chain has one window and no
+          tombstones (0.2.8356, GitHub #512). Longer chains, with tombstones,
+          come only from the parts that an older version has saved.
         - All-or-nothing: a stage failure tears down every unit this run
           built (reverse build order), then raises RuntimeError chaining the
           stage error.
@@ -182517,7 +182916,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystallizer.py
-CONTENT SHA256: f46f13bbcb232d8ebb2522fd2cb8dc9907b74775e903642b9462367f340a5984
+CONTENT SHA256: 589c3e59da11df455aca9853279bd54356bd65b4fdaea5c317d1a4355d652225
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -183266,10 +183665,9 @@ class Crystallizer(Cleanable):
             The recorder's policy is recorded truth, and EVERY snapshot
             must be self-describing (owner ruling): activation emits the
             twin first, and every checkpoint seal re-emits it so each
-            sealed window carries the policy alongside all the other
+            checkpoint carries the policy alongside all the other
             captured items - a single cached crystal then tells a booting
-            process exactly which recording policy made it, no chain fold
-            required.
+            process exactly which recording policy made it.
 
         Contract:
             - NO-OP while not activated (emit gates internally as well).
@@ -183277,14 +183675,14 @@ class Crystallizer(Cleanable):
               configurations legally leave optional keys unset, and the
               reload lane backfills-with-report on the way back in.
             - Replace-on-emit keeps exactly one live twin per profile;
-              per-seal re-emission costs one journal entry per window.
+              per-seal re-emission costs one small payload per checkpoint.
 
         Args:
             profile_name:
                 Profile the policy twin records into; None means the
                 active profile. A profile-scoped checkpoint passes its
-                explicit target so the twin lands in the sealed profile's
-                window instead of leaking into the active one (BUG-158).
+                explicit target so the twin lands in the sealed profile
+                instead of leaking into the active one (BUG-158).
 
         Returns:
             None.
@@ -183326,8 +183724,8 @@ class Crystallizer(Cleanable):
             The emit-driven ticker: every sink verb calls this after
             recording. When at least `checkpoint_interval_minutes` of wall
             time passed since the previous automatic checkpoint, the active
-            profile's delta window is sealed into a new PersistenceCrystal.
-            Activity-driven by design - a quiet world journals nothing and
+            profile's whole record is sealed into a new PersistenceCrystal.
+            Activity-driven by design - a quiet world emits nothing and
             therefore mints nothing; no background thread exists.
 
         Contract:
@@ -183341,6 +183739,8 @@ class Crystallizer(Cleanable):
               done its work already. The refusal is logged at WARNING, and the
               checkpoint stays in memory. Any other error propagates, also one
               of an external manager with strict uploads.
+            - One that is never written harms no other checkpoint, because each
+              holds the whole world (0.2.8356, GitHub #512).
 
         Returns:
             None.
@@ -183355,15 +183755,15 @@ class Crystallizer(Cleanable):
             ):
                 return
             self._last_automatic_checkpoint_monotonic = now
-        # Every snapshot is self-describing: the policy twin re-emits into
-        # this seal's window (owner ruling).
+        # Every snapshot is self-describing: the policy twin re-emits before
+        # each seal (owner ruling).
         self._emit_policy_twin()
         sealed_id = self._persistence_system.create_checkpoint(
             description="automatic cadence checkpoint",
         )
         if self._auto_flush_checkpoints:
             # Crash-safe lane: the cadence seal ships to the local cache
-            # immediately (one atomic JSON write per interval), then to
+            # immediately (one atomic file per interval), then to
             # the external manager when one is attached (the DB opt-in).
             # S3 decomposition: one asset verb runs both legs.
             try:
@@ -183745,8 +184145,8 @@ class Crystallizer(Cleanable):
         """Record one scope's retirement without evicting its shared Spellbook.
 
         Contract:
-            Inactive recording is a no-op. The persistence owner removes and
-            journals the id, then normal checkpoint cadence may seal the event.
+            Inactive recording is a no-op. The persistence owner removes the
+            id's record, then normal checkpoint cadence may seal a checkpoint.
             The facade never reaches back into the live Conduit.
         Args:
             conduit_id: Retired runtime identity, used only within the record.
@@ -184095,7 +184495,7 @@ class Crystallizer(Cleanable):
         Contract:
             - NO-OP while the crystallizer is not activated.
             - Tolerates missing custody (activity for a spell the record
-              never held is journaled without a crystal move).
+              never held is counted without a crystal move).
             - Addresses one custody key (0.2.8214): the spell id under
               process-wide ids (the frame is ignored), "<spell_id>@<frame>"
               under per-frame ids, so only that frame's copy moves.
@@ -184526,10 +184926,12 @@ class Crystallizer(Cleanable):
         Contract:
             - Checkpoint ids are ULIDs, while exact chronology comes from
               the ledger's insertion order (including same-millisecond seals).
-            - The crystallizer policy twin is emitted into the window before
-              sealing, so every checkpoint identifies the policy that made it.
-            - `PersistenceSystem` captures the current incremental window as
-              value-only twin custody and advances that profile's journal mark.
+            - The crystallizer policy twin is emitted before sealing, so every
+              checkpoint identifies the policy that made it.
+            - Each checkpoint holds the whole world that the profile has recorded
+              (0.2.8356, GitHub #512), so it can be loaded alone, whatever happens
+              to those before it. In memory, it shares what hasn't changed since
+              the one before. Until 0.2.8355, it held only what had changed.
             - Sealing updates the in-process ledger only. Use
               `flush_checkpoint()` to ship the sealed artifact to local cache
               and the optional external mesh.
@@ -184552,8 +184954,8 @@ class Crystallizer(Cleanable):
         """
         self.check_cleaned()
         self._require_activated()
-        # Every snapshot is self-describing: the policy twin re-emits into
-        # this seal's window (owner ruling), so a single cached crystal
+        # Every snapshot is self-describing: the policy twin re-emits before
+        # each seal (owner ruling), so a single cached crystal
         # carries the recording policy that made it.
         self._emit_policy_twin(profile_name)
         return self._persistence_system.create_checkpoint(
@@ -184572,6 +184974,9 @@ class Crystallizer(Cleanable):
               that shows up.
             - RECORD SIDE: delegates to the persistence system, which owns the ledger.
             - Describes one checkpoint by id without replaying or loading it.
+            - `whole` says that a load needs no other checkpoint. Only one that an
+              older version has saved is a part, and also has `line_id`,
+              `sequence_range` and `journal_entry_count` (0.2.8356, GitHub #512).
 
         Args:
             checkpoint_id:
@@ -184652,7 +185057,7 @@ class Crystallizer(Cleanable):
 
     def checkpoint_replay_data(self, checkpoint_id: str) -> dict[str, object]:
         """
-        Return one checkpoint's detached replay inputs (journal window +
+        Return one checkpoint's detached replay inputs (the units in replay order +
         captured payloads) - the restore engine's read surface.
 
         Contract:
@@ -184695,6 +185100,11 @@ class Crystallizer(Cleanable):
             - SEAL-THEN-SHIP, one verb covering both halves: the asset system pulls
               feedstock from the record, writes the cache, FIFO-caps it, and then runs
               the remote upload leg when a manager is attached.
+            - WITHOUT AN ID, IT TAKES WHAT ISN'T THERE YET (0.2.8356, GitHub #512): what
+              this process hasn't written, and what the attached database hasn't got from
+              it, such as an upload that failed before. Another database gets everything
+              once. A file that was deleted doesn't come back. With an id, that checkpoint
+              is written and sent, whether it's there or not.
             - THE REMOTE LEG IS LENIENT BY DEFAULT. Under the default posture an
               upload failure is logged and counted rather than raised, so a successful
               return does NOT prove the remote received anything - the local seal is
@@ -184702,15 +185112,17 @@ class Crystallizer(Cleanable):
             - The FIFO cap means an old cached checkpoint can be evicted as a side
               effect of this call. Programs that share a profile share the cap.
             - The files lie in `Aether().storage_folders.data_folder`, in a folder for
-              each profile (0.2.8354, GitHub #488).
+              each profile (0.2.8354, GitHub #488). Each is `<id>.json.gz`, a whole world
+              packed with gzip.
 
         Args:
             checkpoint_id:
-                One ledger ULID, or None to flush the whole ledger.
+                One ledger ULID, or None for everything in the ledger that isn't
+                stored yet.
 
         Returns:
             List[str]:
-                The flushed checkpoint ids.
+                The checkpoint ids that were written or sent now.
 
         Raises:
             RuntimeError:
@@ -184743,6 +185155,8 @@ class Crystallizer(Cleanable):
               any attached remote.
             - Reads from the LOCAL CACHE only; it does not consult any remote. A
               checkpoint that was recorded but never flushed is not reloadable here.
+            - After a start, only the checkpoint that it has loaded is in memory. This
+              reads an older one, which holds a whole world, too (0.2.8356, GitHub #512).
 
         Args:
             checkpoint_id:
@@ -184757,6 +185171,8 @@ class Crystallizer(Cleanable):
                 If the crystallizer has been cleaned or is not activated.
             KeyError:
                 If no cached item exists for `checkpoint_id`.
+            ValueError:
+                If its file is damaged, or its record version can't be read.
         """
         self.check_cleaned()
         self._require_activated()
@@ -184795,12 +185211,15 @@ class Crystallizer(Cleanable):
             profile_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
-        Report one profile's checkpoint-chain fold-safety (read-only).
+        Report whether one profile's newest checkpoint can be loaded (read-only).
 
         Purpose:
-            Answer BEFORE a restore whether the retained chain is safe to
-            fold: "intact", "truncated_prefix" (head history dropped), or
-            "broken" (number/window damage with evidence rows).
+            Answer BEFORE a restore which checkpoint is the newest, and whether
+            the ledger holds everything that a load of it needs. A whole one
+            needs nothing else, and is "intact" (0.2.8356, GitHub #512). For the
+            parts that an older version has saved, it says whether the retained
+            chain is safe to fold: "intact", "truncated_prefix" (head history
+            dropped), or "broken" (number/window damage with evidence rows).
 
         Contract:
             - REQUIRES AN ACTIVATED CRYSTALLIZER: it calls the activation guard before
@@ -184838,10 +185257,11 @@ class Crystallizer(Cleanable):
         Reload EVERY cached checkpoint of one profile into the ledger.
 
         Purpose:
-            Facade over PersistenceSystem.reload_profile_from_cache: a
+            Facade over AssetManagementSystem.reload_profile_from_cache: a
             profile's cache folder IS its portable form - copy the
-            folder, reload it here, then load_checkpoint unfolds the
-            chain.
+            folder, reload it here, then load_checkpoint unfolds any of
+            them. A start needs only the newest one
+            (`reload_newest_checkpoint`).
 
         Contract:
             - REQUIRES AN ACTIVATED CRYSTALLIZER: it calls the activation guard before
@@ -184869,6 +185289,63 @@ class Crystallizer(Cleanable):
         self._require_activated()
         return self._asset_management_system.reload_profile_from_cache(
             profile_name
+        )
+
+    def reload_newest_checkpoint(
+            self,
+            profile_name: str,
+            include_external: bool = True,
+    ) -> dict[str, object]:
+        """
+        Reload the newest checkpoint of one profile into the ledger, from the folder or the database.
+
+        Purpose:
+            What a start does before its load (`CrystallizerBootstrap`). Each
+            checkpoint holds the whole world, so one is enough (0.2.8356, GitHub
+            #512). `verify_checkpoint_chain` then names it, and `load_checkpoint`
+            unfolds it.
+
+        Contract:
+            - REQUIRES AN ACTIVATED CRYSTALLIZER: it calls the activation guard before
+              doing anything, so a configured-but-not-activated crystallizer raises
+              rather than silently no-opping. Recording is opt-in and this is where
+              that shows up.
+            - ASSET SIDE: delegates to the asset system, which owns cache files and
+              any attached remote.
+            - Reads one checkpoint, the newest, wherever it lies. One that comes from the
+              database is also written into the folder.
+            - When the newest one was saved by an older version, it holds only what had
+              changed. Then this reads every checkpoint of the profile, from both places.
+            - An older checkpoint is read with `reload_cached_checkpoint(id)`.
+
+        Args:
+            profile_name:
+                Profile whose newest checkpoint should reload.
+            include_external:
+                Whether to look in the attached database, too. Without one, this
+                changes nothing.
+
+        Returns:
+            Dict[str, object]:
+                {"profile_name", "cache_reload", "remote_reload"}: what came from the
+                folder and from the database, each {"profile_name", "inserted",
+                "skipped_existing"}. The first is None when the folder has nothing for the
+                profile, and the second when no database was asked.
+
+        Raises:
+            RuntimeError:
+                If crystallizer is cleaned or not yet active, or the attached
+                database has no list or download handler.
+            ValueError:
+                If a file is damaged, a record version can't be read, or the database
+                lists an id that it can't return.
+            StorageFolderError:
+                If the system refuses to write what came from the database.
+        """
+        self.check_cleaned()
+        self._require_activated()
+        return self._asset_management_system.reload_newest_checkpoint(
+            profile_name, include_external
         )
 
     def save_formation(
@@ -185104,12 +185581,13 @@ class Crystallizer(Cleanable):
 
         Purpose:
             Run the complete default `PersistenceAnalyzer` strategy set over
-            this checkpoint's captured window.
+            the world that this checkpoint holds.
 
         Contract:
-            This method analyzes the named checkpoint window only; it does not
-            fold the target's complete profile chain and does not replay any
-            runtime unit. `load_checkpoint()` owns chain detachment, folded
+            This method analyzes the named checkpoint only, and doesn't replay any
+            runtime unit. For a part that an older version has saved, that is what
+            had changed, because it doesn't fold the target's chain.
+            `load_checkpoint()` owns chain detachment, folded
             preflight, blocker refusal, and execution.
 
         Args:
@@ -185224,6 +185702,8 @@ class Crystallizer(Cleanable):
             stored cached items (list + per-id download through the
             user's callables) and the persistence system inserts them
             insert-if-absent - then load_checkpoint unfolds as usual.
+            Each one holds a whole world, so this can be a lot. A start
+            needs only the newest one (`reload_newest_checkpoint`).
 
         Contract:
             - REQUIRES AN ACTIVATED CRYSTALLIZER: it calls the activation guard before
@@ -185327,6 +185807,9 @@ class Crystallizer(Cleanable):
               "all profiles".
             - APPLIES A RETENTION POLICY REMOTELY, which can DELETE remote artifacts.
               This is a destructive maintenance operation, not a query.
+            - Each checkpoint that stays holds the whole world, so it still loads
+              (0.2.8356, GitHub #512). Only the parts that an older version has saved
+              need those before them.
 
         Args:
             profile_name:
@@ -185612,10 +186095,12 @@ class Crystallizer(Cleanable):
         Unfold one checkpoint's world into the live runtime (boot verb).
 
         Purpose:
-            Public seat of the restore engine: folds the target's profile
-            chain and replays it through the public runtime verbs in canon
-            order (all-or-nothing; shortfalls reported, never silently
-            under-built).
+            Public seat of the restore engine: replays the checkpoint's world
+            through the public runtime verbs in canon order (all-or-nothing;
+            shortfalls reported, never silently under-built). A checkpoint
+            needs no other one (0.2.8356, GitHub #512). Only a part that an
+            older version has saved is first folded with those before it in its
+            line.
 
         Contract:
             The owned loader builds a world-scoped `LoadPlan`, claims
@@ -189740,7 +190225,7 @@ END FILE: src/melder/crystallizer/crystals/spellbook_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/persistence_crystal.py
-CONTENT SHA256: 825bd877b9b237c6a90faf1a68e03c485f07792c595b774997f494389db285c0
+CONTENT SHA256: aa55a9d6bb06b626610fb4efb0fbc1a53782d61e75cad6257fd1fb277faf99df
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -189755,11 +190240,11 @@ from melder.crystallizer.persistence.record_version import RecordVersion
 
 class PersistenceCrystal(Cleanable):
     """
-    One sealed checkpoint: the snapshot artifact of a profile's segment.
+    One sealed checkpoint: the whole recorded world of one profile at one moment.
 
     Purpose:
-        Capture everything that happened in one profile since its previous
-        checkpoint, as fully detached plain-value payloads. A PersistenceCrystal
+        Hold everything that a profile's record held when it was sealed, as
+        fully detached plain-value payloads. A PersistenceCrystal
         maps to persistence the way a SpellCrystal maps to a spell: it is a
         manifest-style artifact that can be turned into a cached item and
         saved, and the in-memory instance can be wiped once cached because
@@ -189768,13 +190253,22 @@ class PersistenceCrystal(Cleanable):
     Contract:
         - Plain data from birth: no live twin references, no locks, no
           callables. Immune to later replace-on-emit cleanup by construction.
-        - Incremental at the world level (only identities journaled inside
-          the capture window appear); full objects at the twin level (each
-          payload is the complete final state of that unit in the window).
-        - Composing a world at checkpoint K = fold the chain 1..K of its line of
-          saves, later payloads winning per (kind, key). `line_id` names that line:
-          one run of one program under one profile. Checkpoints that another run
+        - Whole (0.2.8356, GitHub #512): every unit that was recorded at that
+          moment is in it with its complete state, and nothing that had been
+          removed. So a load needs no other checkpoint.
+        - Shared payloads: what hasn't changed between two checkpoints of one
+          run is the same object in both. Nobody changes a payload. Whoever
+          reads a checkpoint gets a copy, and only the code that writes it out
+          sees the shared ones (`to_item_for_writing`).
+        - A part (`whole` is False) comes only from a file or a database that
+          Melder 0.2.8355 or older has written. It holds the units journaled
+          since the checkpoint before it, and that journal window. Composing a
+          world from parts = fold the chain 1..K of its line of saves, later
+          payloads winning per (kind, key). `line_id` names that line: one run
+          of one program under one profile. Checkpoints that another run
           saved under the same profile aren't part of it (0.2.8354, GitHub #510).
+          A part stays one, and keeps its record version, when it's written out
+          again.
         - Immutable after construction.
 
     Threading:
@@ -189784,7 +190278,9 @@ class PersistenceCrystal(Cleanable):
         Owned by exactly one `PersistenceSystem` ledger entry. Cleanup wipes
         only the in-memory artifact and is terminal for that instance; a stored
         cached item can construct an equivalent new instance through
-        `from_cached_item()`.
+        `from_cached_item()`. The payloads are plain values with nothing to end:
+        cleanup lets go of them, and every other checkpoint that shares them
+        stays whole.
 
     Registration:
         MELDER KERNEL - guarded (internal manifest). A sealed snapshot
@@ -189793,10 +190289,10 @@ class PersistenceCrystal(Cleanable):
 
     Subsystem Context:
         The checkpoint artifact of THE RECORD: one sealed, fully-detached snapshot of a
-        profile's journal segment since its previous checkpoint, held in
-        `PersistenceSystem`'s ledger. `to_cached_item()` / `from_cached_item()` round-trip
-        it through `AssetManagementSystem`'s cache; folding the chain 1..K (later payloads
-        winning per (kind, key)) composes a world at checkpoint K.
+        profile's whole record, held in `PersistenceSystem`'s ledger. `to_cached_item()` /
+        `from_cached_item()` round-trip it through `AssetManagementSystem`'s cache. Only the
+        parts of an older version need a fold of the chain 1..K (later payloads winning per
+        (kind, key)) to compose a world at checkpoint K.
 
     System Context:
         Crystallizer layer of the boot order (position 2, after
@@ -189808,7 +190304,7 @@ class PersistenceCrystal(Cleanable):
     AGENT_ACCESS: internal
 
     AGENT_PURPOSE:
-        access: internal. One sealed checkpoint: the snapshot artifact of a profile's segment.
+        access: internal. One sealed checkpoint: the whole recorded world of a profile at one moment.
         Melder kernel machinery: read it to understand the runtime, do not drive it directly.
     """
 
@@ -189822,6 +190318,7 @@ class PersistenceCrystal(Cleanable):
         "_journal_segment",
         "_captured_payloads",
         "_sequence_range",
+        "_record_version",
     ]
 
     def __init__(
@@ -189830,18 +190327,21 @@ class PersistenceCrystal(Cleanable):
             profile_name: str,
             checkpoint_number: int,
             description: Optional[str],
-            journal_segment: List[Tuple[int, str, str]],
             captured_payloads: Dict[str, Dict[str, Dict[str, object]]],
-            sequence_range: Tuple[int, int],
+            journal_segment: Optional[List[Tuple[int, str, str]]] = None,
+            sequence_range: Optional[Tuple[int, int]] = None,
             created_at: Optional[str] = None,
             line_id: Optional[str] = None,
+            record_version: Optional[str] = None,
     ) -> None:
         """
-        Initialize one sealed checkpoint from a captured profile segment.
+        Initialize one sealed checkpoint from a profile's captured record.
 
         Contract:
-            Normalizes journal tuples, recursively detaches captured value payloads,
-            and stores no profile or twin reference. A missing `created_at`
+            Takes the payloads over without a copy, because checkpoints share
+            them (0.2.8356, GitHub #512), and stores no profile or twin
+            reference. Without a journal window it's a whole checkpoint; with
+            one, a part that an older version has saved. A missing `created_at`
             mints an ISO-8601 UTC timestamp; rehydration preserves the recorded
             timestamp supplied by the cached item.
 
@@ -189851,23 +190351,27 @@ class PersistenceCrystal(Cleanable):
             profile_name:
                 Profile this checkpoint was cut from.
             checkpoint_number:
-                Position in its line of saves (1-based).
+                How many checkpoints its run had sealed under this profile, with
+                this one (1-based).
             description:
                 Optional caller note.
-            journal_segment:
-                The (sequence, kind, key) journal entries inside the capture
-                window, in emission order.
             captured_payloads:
-                Detached twin payloads by kind -> key -> payload.
+                Twin payloads by kind -> key -> payload, in the order in which a
+                load builds them. Nobody may change them afterwards.
+            journal_segment:
+                Only for a part: the (sequence, kind, key) journal entries inside
+                its capture window, in emission order. None for a whole checkpoint.
             sequence_range:
-                (first_sequence, last_sequence) of the capture window.
+                Only for a part: (first_sequence, last_sequence) of its window.
             created_at:
                 ISO-8601 creation stamp; None mints now (UTC). Supplied only
                 by `from_cached_item` rehydration.
             line_id:
-                The line of saves that it belongs to. None only for one that
-                Melder 0.2.8353 or older has saved: those of a profile count as
+                Only for a part: the line of saves that it belongs to. None for one
+                that Melder 0.2.8353 or older has saved: those of a profile count as
                 one line, in the order of their numbers, as they did then.
+            record_version:
+                The version that wrote it. None for one that is sealed now.
 
         Returns:
             None.
@@ -189875,7 +190379,9 @@ class PersistenceCrystal(Cleanable):
         Raises:
             ValueError:
                 If `checkpoint_id` / `profile_name` is empty,
-                `checkpoint_number` < 1, or the journal segment is not
+                `checkpoint_number` < 1, only one of `journal_segment` and
+                `sequence_range` is given, the record version says that it holds
+                something else, or the journal segment is not
                 strictly increasing and within its declared window.
         """
         super().__init__()
@@ -189887,6 +190393,26 @@ class PersistenceCrystal(Cleanable):
             raise ValueError(
                 "checkpoint_number is 1-based; got {0}.".format(checkpoint_number)
             )
+        if (journal_segment is None) != (sequence_range is None):
+            raise ValueError(
+                "A checkpoint of an older version has a journal_segment and a "
+                "sequence_range, and a whole one has neither; got only one of them."
+            )
+        self._record_version: str = (
+            record_version if record_version is not None else RecordVersion.CURRENT
+        )
+        # Whoever reads it later goes by the version, so the two have to agree.
+        if RecordVersion.holds_whole_world(
+                {RecordVersion.KEY: self._record_version}
+        ) != (journal_segment is None):
+            raise ValueError(
+                "A checkpoint holds the whole world from record version {0}.0.0 on, and before "
+                "that a journal window; record version {1} came {2} a journal_segment.".format(
+                    RecordVersion.WHOLE_CHECKPOINT_MAJOR,
+                    self._record_version,
+                    "without" if journal_segment is None else "with",
+                )
+            )
         self._id: str = checkpoint_id
         self._profile_name: str = profile_name
         self._checkpoint_number: int = checkpoint_number
@@ -189897,45 +190423,17 @@ class PersistenceCrystal(Cleanable):
             else datetime.now(timezone.utc).isoformat()
         )
         self._description: Optional[str] = description
-        self._journal_segment: List[Tuple[int, str, str]] = [
-            (int(sequence), str(kind), str(key))
-            for sequence, kind, key in journal_segment
-        ]
-        # Payloads contain nested configuration and lineage values. Owning these
-        # copies is required for sealed history to survive caller-side mutation.
-        self._captured_payloads: Dict[str, Dict[str, Dict[str, object]]] = deepcopy(captured_payloads)
-        self._sequence_range: Tuple[int, int] = (
-            int(sequence_range[0]),
-            int(sequence_range[1]),
-        )
-        # Journal integrity (BUG-164): a non-empty capture window must
-        # carry strictly increasing, unique journal sequences that all
-        # fall inside the declared range. Rehydrating a reordered,
-        # duplicated, or out-of-range journal (an imported cached item is
-        # untrusted) would otherwise replay the wrong chronology while the
-        # chain verifier still called the run intact. Empty-window markers
-        # (no entries) are exempt: their inverted range carries no order.
-        first_sequence, last_sequence = self._sequence_range
-        previous_sequence: Optional[int] = None
-        for sequence, _kind, _key in self._journal_segment:
-            if (
-                    previous_sequence is not None
-                    and sequence <= previous_sequence
-            ):
-                raise ValueError(
-                    "journal_segment sequences must be strictly "
-                    "increasing; got {0} after {1}.".format(
-                        sequence, previous_sequence
-                    )
-                )
-            if sequence < first_sequence or sequence > last_sequence:
-                raise ValueError(
-                    "journal_segment sequence {0} falls outside the "
-                    "declared window [{1}, {2}].".format(
-                        sequence, first_sequence, last_sequence
-                    )
-                )
-            previous_sequence = sequence
+        # Taken over, not copied. The profile makes a payload as a copy of its
+        # own (`capture_whole`), and `from_cached_item` copies what it reads, so
+        # sealed history survives caller-side mutation of nested values.
+        self._captured_payloads: Dict[str, Dict[str, Dict[str, object]]] = captured_payloads
+        self._journal_segment: Optional[List[Tuple[int, str, str]]] = None
+        self._sequence_range: Optional[Tuple[int, int]] = None
+        if journal_segment is not None and sequence_range is not None:
+            self._sequence_range = (int(sequence_range[0]), int(sequence_range[1]))
+            self._journal_segment = PersistenceCrystal._checked_journal(
+                journal_segment, self._sequence_range
+            )
 
     def cleanup(self) -> None:
         """
@@ -189943,6 +190441,8 @@ class PersistenceCrystal(Cleanable):
 
         Contract:
             - Idempotent and terminal; deletes all metadata and replay data.
+            - Lets go of the payloads and changes none of them, because other
+              checkpoints and the profile may share them (0.2.8356, GitHub #512).
             - Does not delete a cached item or remote copy and does not mutate
               the source profile from which this checkpoint was captured.
             - Recovery means constructing a new instance through
@@ -189971,6 +190471,81 @@ class PersistenceCrystal(Cleanable):
         del self._journal_segment
         del self._captured_payloads
         del self._sequence_range
+        del self._record_version
+
+    @staticmethod
+    def _checked_journal(
+            journal_segment: List[Tuple[int, str, str]],
+            sequence_range: Tuple[int, int],
+    ) -> List[Tuple[int, str, str]]:
+        """
+        Return a part's journal entries as plain tuples, or refuse them.
+
+        Contract:
+            Journal integrity (BUG-164): a non-empty capture window must
+            carry strictly increasing, unique journal sequences that all
+            fall inside the declared range. Rehydrating a reordered,
+            duplicated, or out-of-range journal (an imported cached item is
+            untrusted) would otherwise replay the wrong chronology while the
+            chain verifier still called the run intact. Empty-window markers
+            (no entries) are exempt: their inverted range carries no order.
+
+        Args:
+            journal_segment:
+                The (sequence, kind, key) entries as they were read.
+            sequence_range:
+                (first_sequence, last_sequence) that the part declares.
+
+        Returns:
+            List[Tuple[int, str, str]]: The same entries, normalized.
+
+        Raises:
+            ValueError:
+                If a sequence repeats, goes backward, or lies outside the window.
+        """
+        entries = [
+            (int(sequence), str(kind), str(key))
+            for sequence, kind, key in journal_segment
+        ]
+        first_sequence, last_sequence = sequence_range
+        previous_sequence: Optional[int] = None
+        for sequence, _kind, _key in entries:
+            if (
+                    previous_sequence is not None
+                    and sequence <= previous_sequence
+            ):
+                raise ValueError(
+                    "journal_segment sequences must be strictly "
+                    "increasing; got {0} after {1}.".format(
+                        sequence, previous_sequence
+                    )
+                )
+            if sequence < first_sequence or sequence > last_sequence:
+                raise ValueError(
+                    "journal_segment sequence {0} falls outside the "
+                    "declared window [{1}, {2}].".format(
+                        sequence, first_sequence, last_sequence
+                    )
+                )
+            previous_sequence = sequence
+        return entries
+
+    @property
+    def whole(self) -> bool:
+        """
+        Return whether this checkpoint holds the whole world.
+
+        Contract:
+            - True for every checkpoint that 0.2.8356 or newer has sealed: a load
+              needs no other one (GitHub #512). False for a part, which an older
+              version has saved: a load also needs those before it in its line.
+
+        Returns:
+            bool:
+                True when it can be loaded alone.
+        """
+        self.check_cleaned()
+        return self._journal_segment is None
 
     @property
     def id(self) -> str:
@@ -189978,8 +190553,8 @@ class PersistenceCrystal(Cleanable):
         Return the checkpoint's ULID identity (lexicographic = chronological).
 
         Contract:
-            - ULID, so lexicographic order IS chronological; the chain folds
-              1..K in this order (later payloads win per (kind, key)).
+            - ULID, so lexicographic order IS chronological, down to the
+              millisecond.
 
         Returns:
             str:
@@ -189994,8 +190569,8 @@ class PersistenceCrystal(Cleanable):
         Return the profile this checkpoint was cut from.
 
         Contract:
-            - The source profile; a checkpoint composes only with others from
-              the same profile and the same line of saves.
+            - The source profile. A part composes only with others from the same
+              profile and the same line of saves.
 
         Returns:
             str:
@@ -190007,16 +190582,17 @@ class PersistenceCrystal(Cleanable):
     @property
     def checkpoint_number(self) -> int:
         """
-        Return the checkpoint's position in its line of saves (1-based).
+        Return how many checkpoints its run had sealed under this profile, with this one (1-based).
 
         Contract:
             - Counted by the profile that sealed it, so no two checkpoints of a
-              line share one, and the count goes on when older ones have dropped
-              out. Two lines of one profile both begin with 1.
+              run share one, and the count goes on when older ones have dropped
+              out. Two runs that save under one profile both begin with 1. For a
+              part, a run is its line of saves.
 
         Returns:
             int:
-                Position of this checkpoint in its line.
+                Position of this checkpoint in its run.
         """
         self.check_cleaned()
         return self._checkpoint_number
@@ -190024,10 +190600,11 @@ class PersistenceCrystal(Cleanable):
     @property
     def line_id(self) -> Optional[str]:
         """
-        Return the id of the line of saves that this checkpoint belongs to.
+        Return the id of the line of saves that this part belongs to.
 
         Contract:
-            - None only for one that Melder 0.2.8353 or older has saved.
+            - None for a whole checkpoint, which needs no line (0.2.8356, GitHub
+              #512), and for a part that Melder 0.2.8353 or older has saved.
 
         Returns:
             Optional[str]:
@@ -190070,7 +190647,7 @@ class PersistenceCrystal(Cleanable):
     @property
     def sequence_range(self) -> Tuple[int, int]:
         """
-        Return the (first, last) journal-sequence window this seal captured.
+        Return the (first, last) journal-sequence window that a part captured.
 
         Contract:
             - (first, last) window; the journal-integrity guard requires every
@@ -190079,8 +190656,18 @@ class PersistenceCrystal(Cleanable):
         Returns:
             Tuple[int, int]:
                 Capture window bounds.
+
+        Raises:
+            RuntimeError:
+                For a whole checkpoint, which has no window (0.2.8356, GitHub
+                #512). `whole` tells the two apart.
         """
         self.check_cleaned()
+        if self._sequence_range is None:
+            raise RuntimeError(
+                "Checkpoint {0!r} holds the whole world, so it has no journal window. "
+                "Ask `whole` first.".format(self._id)
+            )
         return self._sequence_range
 
     def describe(self) -> Dict[str, object]:
@@ -190088,9 +190675,11 @@ class PersistenceCrystal(Cleanable):
         Return the checkpoint's detached metadata summary (ledger view).
 
         Contract:
-            Exposes identity, capture bounds, and per-kind counts only. Replay
-            journals and twin payload bodies remain behind `replay_data()` or
-            `to_cached_item()`.
+            Exposes identity and per-kind counts only, and whether it holds the
+            whole world. A part also names its line, its capture bounds and how
+            many journal entries it has; a whole checkpoint has none of them
+            (0.2.8356, GitHub #512). Twin payload bodies remain behind
+            `replay_data()` or `to_cached_item()`.
 
         Returns:
             Dict[str, object]:
@@ -190098,35 +190687,42 @@ class PersistenceCrystal(Cleanable):
                 "captured" (this seal holds real detached payloads).
         """
         self.check_cleaned()
-        return {
+        description: Dict[str, object] = {
             "checkpoint_id": self._id,
             "profile_name": self._profile_name,
             "checkpoint_number": self._checkpoint_number,
-            "line_id": self._line_id,
             "created_at": self._created_at,
             "description": self._description,
-            "sequence_range": list(self._sequence_range),
-            "journal_entry_count": len(self._journal_segment),
+            "whole": self.whole,
             "captured_counts": {
                 kind: len(by_key)
                 for kind, by_key in self._captured_payloads.items()
             },
             "twin_custody": "captured",
         }
+        if self._journal_segment is not None and self._sequence_range is not None:
+            description["line_id"] = self._line_id
+            description["sequence_range"] = list(self._sequence_range)
+            description["journal_entry_count"] = len(self._journal_segment)
+        return description
 
     def replay_data(self) -> Dict[str, object]:
         """
         Return the checkpoint's detached replay inputs.
 
         Purpose:
-            The restore engine's read surface: the ordered journal window
-            (what happened, in sequence) plus the captured payloads (each
-            identity's final state within the window). describe() carries
+            The restore engine's read surface: the ordered journal plus the
+            captured payloads (each identity's state). describe() carries
             counts only; this carries the substance.
+
+        Contract:
+            - A whole checkpoint keeps no journal. This makes one that names each
+              unit once, in the order in which a load builds them.
+            - A part answers with its journal window: what happened, in sequence.
 
         Returns:
             Dict[str, object]:
-                {"journal": [[sequence, kind, key], ...] in window order,
+                {"journal": [[sequence, kind, key], ...] in replay order,
                  "payloads": {kind: {key: payload}}} - fully detached.
 
         Raises:
@@ -190134,10 +190730,15 @@ class PersistenceCrystal(Cleanable):
                 If the crystal has been cleaned (wiped).
         """
         self.check_cleaned()
+        if self._journal_segment is not None:
+            entries = self._journal_segment
+        else:
+            units = [(kind, key) for kind, by_key in self._captured_payloads.items() for key in by_key]
+            entries = [(number, kind, key) for number, (kind, key) in enumerate(units, start=1)]
         return {
             "journal": [
                 [sequence, kind, key]
-                for sequence, kind, key in self._journal_segment
+                for sequence, kind, key in entries
             ],
             "payloads": deepcopy(self._captured_payloads),
         }
@@ -190153,35 +190754,78 @@ class PersistenceCrystal(Cleanable):
 
         Returns:
             Dict[str, object]:
-                Full detached payload (metadata + journal segment + captured
-                twin payloads).
+                Full detached payload (metadata + captured twin payloads, and a
+                part's journal segment).
+        """
+        item = self.to_item_for_writing()
+        item["captured_payloads"] = deepcopy(self._captured_payloads)
+        return item
+
+    def to_item_for_writing(self) -> Dict[str, object]:
+        """
+        Return the cached-item form with the shared payloads in it, without a copy.
+
+        Purpose:
+            A checkpoint holds a whole world, and a copy of it costs more than
+            writing it (0.2.8356, GitHub #512). So the code that turns it into
+            text gets the payloads themselves.
+
+        Contract:
+            - Only for code that reads it and hands it to nobody. Whoever changes a
+              payload in it changes every checkpoint that shares it. Everybody
+              else takes `to_cached_item`.
+            - Stays valid after this crystal's cleanup, which only lets go of the
+              payloads.
+            - Carries the record version that wrote the checkpoint first: the
+              current one, or its own when it was read from an older file. So
+              storing it again converts nothing.
+
+        Returns:
+            Dict[str, object]:
+                Metadata, the shared payloads, and a part's line and journal.
+
+        Raises:
+            RuntimeError:
+                If the crystal has been cleaned (wiped).
         """
         self.check_cleaned()
-        # Record versioning (owner ruling 2026-07-12): the stamp rides
-        # every cached item; from_cached_item gates on the major.
-        return RecordVersion.stamp({
+        item: Dict[str, object] = {
+            # Record versioning (owner ruling 2026-07-12): the stamp rides
+            # every cached item; from_cached_item gates on the major.
+            RecordVersion.KEY: self._record_version,
             "checkpoint_id": self._id,
             "profile_name": self._profile_name,
             "checkpoint_number": self._checkpoint_number,
-            "line_id": self._line_id,
             "created_at": self._created_at,
             "description": self._description,
-            "sequence_range": list(self._sequence_range),
-            "journal_segment": [
+        }
+        if self._line_id is not None:
+            item["line_id"] = self._line_id
+        if self._journal_segment is not None and self._sequence_range is not None:
+            item["sequence_range"] = list(self._sequence_range)
+            item["journal_segment"] = [
                 [sequence, kind, key]
                 for sequence, kind, key in self._journal_segment
-            ],
-            "captured_payloads": deepcopy(self._captured_payloads),
-        })
+            ]
+        item["captured_payloads"] = self._captured_payloads
+        return item
 
     @classmethod
     def from_cached_item(cls, cached_item: Dict[str, object]) -> "PersistenceCrystal":
         """
         Rehydrate one PersistenceCrystal from its cached-item form.
 
+        Contract:
+            - Copies the payloads: a database handler may keep the item that it
+              has handed out, and change it.
+            - The version that wrote the item says what it holds: the whole world
+              from major 6 on, and a part before (0.2.8356, GitHub #512). A part
+              has to carry its journal window.
+
         Args:
             cached_item:
-                Payload previously produced by `to_cached_item`.
+                Payload previously produced by `to_cached_item`, by this version
+                or by an older one that it still reads.
 
         Returns:
             PersistenceCrystal:
@@ -190201,36 +190845,43 @@ class PersistenceCrystal(Cleanable):
                 cached_item.get("checkpoint_id")
             ),
         )
-        journal = [
-            (int(entry[0]), str(entry[1]), str(entry[2]))
-            for entry in cached_item["journal_segment"]
-        ]
-        sequence_range = cached_item["sequence_range"]
-        # Absent in records before 5.2, which Melder 0.2.8353 and older wrote.
+        journal: Optional[List[Tuple[int, str, str]]] = None
+        sequence_range: Optional[Tuple[int, int]] = None
+        if not RecordVersion.holds_whole_world(cached_item):
+            journal = [
+                (int(entry[0]), str(entry[1]), str(entry[2]))
+                for entry in cached_item["journal_segment"]
+            ]
+            bounds = cached_item["sequence_range"]
+            sequence_range = (int(bounds[0]), int(bounds[1]))
+        # Absent in records before 5.2, which Melder 0.2.8353 and older wrote,
+        # and in whole checkpoints.
         line_id = cached_item.get("line_id")
         return cls(
             checkpoint_id=str(cached_item["checkpoint_id"]),
             profile_name=str(cached_item["profile_name"]),
             checkpoint_number=int(cached_item["checkpoint_number"]),
             description=cached_item["description"],
+            captured_payloads=deepcopy(cached_item["captured_payloads"]),
             journal_segment=journal,
-            captured_payloads=cached_item["captured_payloads"],
-            sequence_range=(int(sequence_range[0]), int(sequence_range[1])),
+            sequence_range=sequence_range,
             created_at=str(cached_item["created_at"]),
             line_id=None if line_id is None else str(line_id),
+            record_version=RecordVersion.of(cached_item),
         )
 ================================================================================
 END FILE: src/melder/crystallizer/persistence/persistence_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/persistence_profile.py
-CONTENT SHA256: 0850e3985c9f32c5ebe1add1d269fc4086bf129ec4a1bb1d49033492ffded123
+CONTENT SHA256: 4a08bb7c492f64833d08e1d780658dbc8369b5c00fbac33a72c44d462b513a29
 SOURCE ENCODING: utf-8
 ================================================================================
 
 
 import threading
-from typing import Dict, List, Optional, Tuple
+from copy import deepcopy
+from typing import Dict, Iterator, List, Mapping, Optional, Tuple, Union
 
 from melder.crystallizer.crystals.aether_crystal import AetherCrystal
 from melder.crystallizer.crystals.aetheric_frame_crystal import AethericFrameCrystal
@@ -190253,7 +190904,24 @@ from melder.crystallizer.crystals.nexus_crystal import NexusCrystal
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 from melder.crystallizer.crystals.spellbook_crystal import SpellbookCrystal
 from melder.utilities.general_base.cleanable import Cleanable
-from melder.utilities.helpers.id_builder import IDBuilder
+
+# Every kind of twin that a profile records.
+RecordedTwin = Union[
+    AetherCrystal,
+    CrystallizerCrystal,
+    NexusCrystal,
+    MutationResearchCrystal,
+    AethericFrameCrystal,
+    SpellbookCrystal,
+    ConduitCrystal,
+    SpellIndexCrystal,
+    SpellCrystal,
+    ContractCrystal,
+    ClusterCrystal,
+]
+# What the last capture made of one unit: the twin that it read, the custody location that a spell had (None for the
+# other kinds), and the payload.
+CapturedUnit = Tuple[RecordedTwin, Optional[str], Dict[str, object]]
 
 
 class PersistenceProfile(Cleanable):
@@ -190286,13 +190954,16 @@ class PersistenceProfile(Cleanable):
           under process-wide ids, "<spell_id>@<frame>" under per-frame ids,
           so one spell id bound in several frames keeps one crystal per frame
           (0.2.8214).
-        - Emission sequence: every record is journaled with a monotonically
-          increasing sequence number; replay order derives from it.
-        - Line of saves (0.2.8354, GitHub #510): the checkpoints of one profile
-          continue each other as long as its journal goes on. `line_id` names
-          that line, and `checkpoint_count` numbers its checkpoints from 1. A new
-          line begins wherever the journal begins empty: with a new profile
-          object, so in every process, and after `clear()`.
+        - Emission sequence: a counter that goes up with every record and
+          removal. Nothing else is kept of them. Until 0.2.8355 a journal named
+          each one, and grew for as long as the program ran (GitHub #512).
+        - Whole captures (0.2.8356, GitHub #512): `capture_whole()` returns
+          everything that is recorded now, and nothing that was removed. The
+          payload of a unit is made once and handed out again until the unit is
+          recorded anew, so checkpoints share it. Payloads are plain values with
+          nothing to end, and nobody may change one.
+        - `checkpoint_count` numbers the checkpoints from 1, for each profile
+          object, so in every process anew, and again after `clear()`.
         - L3 rule (documented for the restore engine): spell crystals replay
           as binds before their spellbook's conduit twin; link edges last.
 
@@ -190304,8 +190975,9 @@ class PersistenceProfile(Cleanable):
     Lifecycle / Cleanup:
         Owned by exactly one `PersistenceSystem`; checkpoint crystals are
         detached snapshots and never own profiles. Cleanup releases every live
-        twin held by this profile, clears journal/state surfaces, and deletes
-        the profile lock last.
+        twin held by this profile, lets go of the captured payloads, which stay
+        whole for the checkpoints that share them, clears the state surfaces, and
+        deletes the profile lock last.
 
     Registration:
         MELDER KERNEL - guarded (internal manifest). Owned by
@@ -190316,12 +190988,12 @@ class PersistenceProfile(Cleanable):
         The per-profile content of THE RECORD: one recorded world's flat, level-mapped
         twin store, owned by `PersistenceSystem`. The ACTIVE profile is the live mirror
         (emissions land here, starting as "default"); named profiles are saved worlds
-        (bootstraps / kits). It journals every replace-on-emit record with a monotonic
-        sequence, and `PersistenceCrystal` seals its journal segments into the ledger.
+        (bootstraps / kits). `PersistenceCrystal` seals what it holds at one moment into the
+        ledger.
 
     System Context:
         Crystallizer layer of the boot order (position 2, after
-        Aether|AetherUtilitySystem). Replace-on-emit plus monotonic journaling is what
+        Aether|AetherUtilitySystem). Replace-on-emit into insertion-ordered maps is what
         makes a recorded world replayable in order; twins carry parent-reference edges in
         flat maps (never nested objects), mirroring the AethericFrame ownership hierarchy
         so the loader can rebuild the world top-down on restore.
@@ -190338,10 +191010,8 @@ class PersistenceProfile(Cleanable):
         "_profile_name",
         "_lock",
         "_emission_sequence",
-        "_emission_log",
-        "_last_checkpoint_sequence",
-        "_line_id",
         "_checkpoint_count",
+        "_captured_units",
         "_aether_crystal",
         "_crystallizer_crystal",
         "_nexus_crystal",
@@ -190363,8 +191033,8 @@ class PersistenceProfile(Cleanable):
         Initialize one empty profile store.
 
         Contract:
-            Starts with sequence and checkpoint marks at zero, a line of saves
-            of its own, empty level maps, and no singleton state observations.
+            Starts with the emission and checkpoint counters at zero, no captured
+            payload, empty level maps, and no singleton state observations.
             Construction creates no twin and performs no disk or remote
             operation.
 
@@ -190388,10 +191058,9 @@ class PersistenceProfile(Cleanable):
         self._profile_name: str = profile_name
         self._lock: threading.RLock = threading.RLock()
         self._emission_sequence: int = 0
-        self._emission_log: List[Tuple[int, str, str]] = []
-        self._last_checkpoint_sequence: int = 0
-        self._line_id: str = IDBuilder.create_id()
         self._checkpoint_count: int = 0
+        # What the last capture made, by kind and key. The twins are held only to tell whether a unit was recorded anew.
+        self._captured_units: Dict[Tuple[str, str], CapturedUnit] = {}
         self._aether_crystal: Optional[AetherCrystal] = None
         self._crystallizer_crystal: Optional[CrystallizerCrystal] = None
         self._nexus_crystal: Optional[NexusCrystal] = None
@@ -190418,8 +191087,8 @@ class PersistenceProfile(Cleanable):
 
         Contract:
             - Idempotent and terminal; cleans every currently held twin.
-            - Singleton slots, level maps, state switches, emission journal,
-              and checkpoint mark are then deleted; the lock is deleted last.
+            - Singleton slots, level maps, state switches, counters and captured
+              payloads are then deleted; the lock is deleted last.
             - Sealed `PersistenceCrystal` snapshots are not owned here and
               survive profile cleanup in the system ledger.
 
@@ -190444,10 +191113,8 @@ class PersistenceProfile(Cleanable):
             self._cleanup_all_twins()
         del self._profile_name
         del self._emission_sequence
-        del self._emission_log
-        del self._last_checkpoint_sequence
-        del self._line_id
         del self._checkpoint_count
+        del self._captured_units
         del self._aether_crystal
         del self._crystallizer_crystal
         del self._nexus_crystal
@@ -190487,7 +191154,8 @@ class PersistenceProfile(Cleanable):
 
         Contract:
             - Replace-on-emit; the displaced twin (if any) is cleaned.
-            - Journals (sequence, kind, key) for replay ordering.
+            - Counts the emission. The replay order is that of the level maps, in
+              which a twin that replaces another keeps its place.
             - Unknown twin types are a caller bug: raises TypeError with the
               received type named.
 
@@ -190512,7 +191180,6 @@ class PersistenceProfile(Cleanable):
                 if previous_aether is not None and not previous_aether.cleaned:
                     previous_aether.cleanup()
                 self._aether_crystal = twin
-                self._journal("aether", "root")
             elif isinstance(twin, CrystallizerCrystal):
                 # The recorder's own policy twin (self-emitted at
                 # crystallizer activation); root-singleton semantics.
@@ -190523,52 +191190,28 @@ class PersistenceProfile(Cleanable):
                 ):
                     previous_crystallizer.cleanup()
                 self._crystallizer_crystal = twin
-                self._journal("crystallizer", "root")
             elif isinstance(twin, NexusCrystal):
                 previous_nexus = self._nexus_crystal
                 if previous_nexus is not None and not previous_nexus.cleaned:
                     previous_nexus.cleanup()
                 self._nexus_crystal = twin
-                self._journal("nexus", "root")
             elif isinstance(twin, MutationResearchCrystal):
                 previous_mr = self._mutation_research_crystal
                 if previous_mr is not None and not previous_mr.cleaned:
                     previous_mr.cleanup()
                 self._mutation_research_crystal = twin
-                self._journal("mutation_research", "root")
             elif isinstance(twin, AethericFrameCrystal):
-                self._replace_mapped(
-                    self._frame_crystals_by_name, twin.frame_name, twin, "frame"
-                )
+                self._replace_mapped(self._frame_crystals_by_name, twin.frame_name, twin)
             elif isinstance(twin, SpellbookCrystal):
-                self._replace_mapped(
-                    self._spellbook_crystals_by_id, twin.spellbook_id, twin, "spellbook"
-                )
+                self._replace_mapped(self._spellbook_crystals_by_id, twin.spellbook_id, twin)
             elif isinstance(twin, ConduitCrystal):
-                self._replace_mapped(
-                    self._conduit_crystals_by_id, twin.conduit_id, twin, "conduit"
-                )
+                self._replace_mapped(self._conduit_crystals_by_id, twin.conduit_id, twin)
             elif isinstance(twin, SpellIndexCrystal):
-                self._replace_mapped(
-                    self._spell_index_crystals_by_index_id,
-                    twin.index_id,
-                    twin,
-                    "spell_index",
-                )
+                self._replace_mapped(self._spell_index_crystals_by_index_id, twin.index_id, twin)
             elif isinstance(twin, ContractCrystal):
-                self._replace_mapped(
-                    self._contract_crystals_by_contract_id,
-                    twin.contract_id,
-                    twin,
-                    "contract",
-                )
+                self._replace_mapped(self._contract_crystals_by_contract_id, twin.contract_id, twin)
             elif isinstance(twin, ClusterCrystal):
-                self._replace_mapped(
-                    self._cluster_crystals_by_cluster_id,
-                    twin.cluster_id,
-                    twin,
-                    "cluster",
-                )
+                self._replace_mapped(self._cluster_crystals_by_cluster_id, twin.cluster_id, twin)
             elif isinstance(twin, SpellCrystal):
                 self._record_spell_crystal_locked(twin, active=True)
             else:
@@ -190579,6 +191222,7 @@ class PersistenceProfile(Cleanable):
                         type(twin).__name__
                     )
                 )
+            self._count_emission()
 
     def record_spell_crystal(self, crystal: SpellCrystal, active: bool) -> None:
         """
@@ -190610,6 +191254,7 @@ class PersistenceProfile(Cleanable):
         self.check_cleaned()
         with self._lock:
             self._record_spell_crystal_locked(crystal, active=active)
+            self._count_emission()
 
     def record_spell_activity(self, custody_key: str, active: bool) -> None:
         """
@@ -190623,8 +191268,9 @@ class PersistenceProfile(Cleanable):
             - Addresses one custody key, so under per-frame ids only the named
               frame's copy moves (0.2.8214).
             - Tolerates missing custody (activity for a spell the record
-              never held): the activity is journaled either way so
-              checkpoints capture the transition truthfully.
+              never held): the flip is counted, and nothing moves.
+            - A spell that moves goes to the end of its new location. A
+              checkpoint says of every spell in which of the two it is.
 
         Args:
             custody_key:
@@ -190649,7 +191295,7 @@ class PersistenceProfile(Cleanable):
                 crystal = self._spell_crystals_by_spell_id.pop(custody_key, None)
                 if crystal is not None:
                     self._inactive_spell_crystals_by_spell_id[custody_key] = crystal
-            self._journal("spell_activity", custody_key)
+            self._count_emission()
 
     def remove_spell_crystal(self, custody_key: str) -> None:
         """
@@ -190664,7 +191310,7 @@ class PersistenceProfile(Cleanable):
         Contract:
             - Addresses one custody key, so under per-frame ids only the named
               frame's copy leaves (0.2.8214).
-            - Tolerates missing custody; journals "spell_removed" either way.
+            - Tolerates missing custody; counts the removal either way.
 
         Args:
             custody_key:
@@ -190686,14 +191332,14 @@ class PersistenceProfile(Cleanable):
                 crystal = location.pop(custody_key, None)
                 if crystal is not None and not crystal.cleaned:
                     crystal.cleanup()
-            self._journal("spell_removed", custody_key)
+            self._count_emission()
 
     def remove_conduit_crystal(self, conduit_id: str) -> None:
         """Retire one conduit record without evicting its shared Book or siblings.
 
         Contract:
-            Missing/already removed records are tolerated. Each call journals a
-            conduit_removed tombstone; sealed history stays immutable. Supporting
+            Missing/already removed records are tolerated, and each call is counted.
+            Sealed history stays immutable. Supporting
             ancestry is carried inside the removed twin and needs no separate sweep.
         Args:
             conduit_id: Record-local identity of the retired scope.
@@ -190702,14 +191348,14 @@ class PersistenceProfile(Cleanable):
         Raises:
             RuntimeError: The profile is cleaned.
         Threading:
-            Removal, displaced-twin cleanup and journaling share the profile lock.
+            Removal, displaced-twin cleanup and counting share the profile lock.
         """
         self.check_cleaned()
         with self._lock:
             twin = self._conduit_crystals_by_id.pop(conduit_id, None)
             if twin is not None and not twin.cleaned:
                 twin.cleanup()
-            self._journal("conduit_removed", conduit_id)
+            self._count_emission()
 
     def remove_spellbook_subtree(self, spellbook_id: str) -> None:
         """
@@ -190727,9 +191373,8 @@ class PersistenceProfile(Cleanable):
             - Sweep is by parent-edge match: ConduitCrystal.spellbook_id and
               SpellCrystal.spellbook_id equal to `spellbook_id`, across BOTH
               custody locations.
-            - Tolerates a book that never recorded (journals either way).
-            - Journals ONE "spellbook_removed" entry; checkpoint replay
-              applies the same match as a subtree tombstone.
+            - Tolerates a book that never recorded.
+            - Counts as one emission, however much leaves with the book.
 
         Args:
             spellbook_id:
@@ -190759,10 +191404,10 @@ class PersistenceProfile(Cleanable):
             gated cascade.
 
         Contract:
-            - Tolerates a frame that never recorded (journals either way).
+            - Tolerates a frame that never recorded.
             - Remaining books sweep through the same subtree eviction as
-              direct book death, journaling per book, then ONE
-              "frame_removed" entry seals the frame itself.
+              direct book death, which counts each book, and then the frame
+              itself counts once.
 
         Args:
             frame_name:
@@ -190800,7 +191445,7 @@ class PersistenceProfile(Cleanable):
                 crystal = self._cluster_crystals_by_cluster_id.pop(cluster_id)
                 if not crystal.cleaned:
                     crystal.cleanup()
-            self._journal("frame_removed", frame_name)
+            self._count_emission()
 
     def record_nexus_state(self, state: RecordedUnitState) -> None:
         """
@@ -190824,7 +191469,7 @@ class PersistenceProfile(Cleanable):
         self.check_cleaned()
         with self._lock:
             self._nexus_state = state
-            self._journal("nexus_state", state.name)
+            self._count_emission()
 
     def record_mutation_research_state(self, state: RecordedUnitState) -> None:
         """
@@ -190844,15 +191489,14 @@ class PersistenceProfile(Cleanable):
         self.check_cleaned()
         with self._lock:
             self._mutation_research_state = state
-            self._journal("mutation_research_state", state.name)
+            self._count_emission()
 
     def remove_spell_index_crystal(self, index_id: str) -> None:
         """
         Evict one destroyed index's membership twin from the record.
 
         Contract:
-            - Tolerates an index that never recorded (journals either way);
-              journals ONE "spell_index_removed" entry.
+            - Tolerates an index that never recorded; counts either way.
 
         Args:
             index_id:
@@ -190870,15 +191514,14 @@ class PersistenceProfile(Cleanable):
             twin = self._spell_index_crystals_by_index_id.pop(index_id, None)
             if twin is not None and not twin.cleaned:
                 twin.cleanup()
-            self._journal("spell_index_removed", index_id)
+            self._count_emission()
 
     def remove_contract_crystal(self, contract_id: str) -> None:
         """
         Evict one severed contract's relationship twin from the record.
 
         Contract:
-            - Tolerates a contract that never recorded (journals either
-              way); journals ONE "contract_removed" entry.
+            - Tolerates a contract that never recorded; counts either way.
 
         Args:
             contract_id:
@@ -190896,15 +191539,14 @@ class PersistenceProfile(Cleanable):
             twin = self._contract_crystals_by_contract_id.pop(contract_id, None)
             if twin is not None and not twin.cleaned:
                 twin.cleanup()
-            self._journal("contract_removed", contract_id)
+            self._count_emission()
 
     def remove_cluster_crystal(self, cluster_id: str) -> None:
         """
         Evict one deleted cluster's twin from the record.
 
         Contract:
-            - Tolerates a cluster that never recorded (journals either
-              way); journals ONE "cluster_removed" entry.
+            - Tolerates a cluster that never recorded; counts either way.
 
         Args:
             cluster_id:
@@ -190922,7 +191564,7 @@ class PersistenceProfile(Cleanable):
             twin = self._cluster_crystals_by_cluster_id.pop(cluster_id, None)
             if twin is not None and not twin.cleaned:
                 twin.cleanup()
-            self._journal("cluster_removed", cluster_id)
+            self._count_emission()
 
     def _remove_spellbook_subtree_locked(self, spellbook_id: str) -> None:
         """
@@ -190932,8 +191574,8 @@ class PersistenceProfile(Cleanable):
 
         Contract:
             - Caller holds `self._lock`.
-            - Journals the "spellbook_removed" entry itself so frame-level
-              sweeps produce the same replay events as direct book death.
+            - Counts the removal itself, so a frame-level sweep counts as much
+              as direct book death.
 
         Args:
             spellbook_id:
@@ -190994,16 +191636,16 @@ class PersistenceProfile(Cleanable):
                 crystal = location.pop(spell_id)
                 if not crystal.cleaned:
                     crystal.cleanup()
-        self._journal("spellbook_removed", spellbook_id)
+        self._count_emission()
 
     def _record_spell_crystal_locked(self, crystal: SpellCrystal, active: bool) -> None:
         """
         Record one crystal under the held lock (shared by record paths).
 
         Contract:
-            - Caller holds `self._lock`.
+            - Caller holds `self._lock`, and counts the emission.
             - Displaces + cleans any prior crystal under the same custody key
-              from both locations, and journals that key.
+              from both locations. The new one goes to the end of its location.
 
         Args:
             crystal:
@@ -191027,7 +191669,6 @@ class PersistenceProfile(Cleanable):
             else self._inactive_spell_crystals_by_spell_id
         )
         target[crystal.custody_key] = crystal
-        self._journal("spell_crystal", crystal.custody_key)
 
     def get_spell_crystal(
             self,
@@ -191340,8 +191981,9 @@ class PersistenceProfile(Cleanable):
         Contract:
             - The profile object itself stays live (reusable); only content
               resets. This is the profile-scoped form of `clear_bootstrap`.
-            - Emission journal and sequence reset with the content, so the next
-              checkpoint begins a new line of saves.
+            - The counters reset with the content, so the next checkpoint is
+              number 1 again. Checkpoints that were sealed before keep their
+              payloads.
 
         Returns:
             None.
@@ -191354,10 +191996,8 @@ class PersistenceProfile(Cleanable):
         with self._lock:
             self._cleanup_all_twins()
             self._emission_sequence = 0
-            self._emission_log = []
-            self._last_checkpoint_sequence = 0
-            self._line_id = IDBuilder.create_id()
             self._checkpoint_count = 0
+            self._captured_units = {}
             # State switches are recorded content too: a cleared profile
             # must not report a previous world's singleton lifecycle.
             self._nexus_state = None
@@ -191365,52 +192005,14 @@ class PersistenceProfile(Cleanable):
 
 
     @property
-    def last_checkpoint_sequence(self) -> int:
-        """
-        Return the emission sequence consumed by the most recent checkpoint.
-
-        Returns:
-            int:
-                Highest journal sequence already captured (0 = never
-                checkpointed since creation/clear).
-
-        Raises:
-            RuntimeError:
-                If the profile has been cleaned.
-        """
-        self.check_cleaned()
-        with self._lock:
-            return self._last_checkpoint_sequence
-
-    @property
-    def line_id(self) -> str:
-        """
-        Return the id of the line of saves that this profile writes now.
-
-        Contract:
-            - Every checkpoint sealed from this profile carries it, and a load
-              takes only checkpoints of one line. `clear()` begins a new one.
-
-        Returns:
-            str:
-                A ULID.
-
-        Raises:
-            RuntimeError:
-                If the profile has been cleaned.
-        """
-        self.check_cleaned()
-        with self._lock:
-            return self._line_id
-
-    @property
     def checkpoint_count(self) -> int:
         """
-        Return how many checkpoints this line of saves has.
+        Return how many checkpoints were sealed from this profile.
 
         Contract:
-            - Counts what was sealed, also what has left the memory or the folder
-              since. So the next checkpoint's number never repeats one.
+            - Counts since this object began, or since the last `clear()`. What has
+              left the memory or the folder meanwhile counts, too. So the next
+              checkpoint's number never repeats one.
 
         Returns:
             int:
@@ -191424,43 +192026,12 @@ class PersistenceProfile(Cleanable):
         with self._lock:
             return self._checkpoint_count
 
-    def capture_segment_since(
-            self,
-            sequence_mark: int,
-    ) -> Tuple[Dict[str, Dict[str, Dict[str, object]]], List[Tuple[int, str, str]], Tuple[int, int]]:
+    def count_checkpoint(self) -> None:
         """
-        Capture the incremental segment journaled after one sequence mark.
-
-        Purpose:
-            The checkpoint mechanic: collect every identity journaled after
-            `sequence_mark` and detach the CURRENT twin state of each into
-            plain-value payloads. Full objects, never diffs - at the twin
-            level each entry is the complete final state; incrementality is
-            at the world level (only identities that changed appear).
-
-        Contract:
-            - Payloads are fully detached (twin.describe() output); the
-              returned data is immune to later replace-on-emit cleanup.
-            - Identities journaled but since replaced capture their CURRENT
-              twin (the final state within the segment window).
-            - Does NOT advance the checkpoint mark; callers seal first, then
-              `mark_checkpoint(...)` on success.
-
-        Args:
-            sequence_mark:
-                Capture everything journaled with sequence > this value.
+        Count one more checkpoint, once it's sealed.
 
         Returns:
-            Tuple[
-                Dict[str, Dict[str, Dict[str, object]]],
-                List[Tuple[int, str, str]],
-                Tuple[int, int],
-            ]:
-                (payloads by kind -> key -> payload,
-                 journal entries in the segment,
-                 (first_sequence, last_sequence) of the capture window where
-                 first_sequence = sequence_mark + 1 and last_sequence = the
-                 profile's current emission sequence).
+            None.
 
         Raises:
             RuntimeError:
@@ -191468,107 +192039,104 @@ class PersistenceProfile(Cleanable):
         """
         self.check_cleaned()
         with self._lock:
-            segment_entries: List[Tuple[int, str, str]] = [
-                entry for entry in self._emission_log if entry[0] > sequence_mark
-            ]
-            payloads: Dict[str, Dict[str, Dict[str, object]]] = {}
-            for _sequence, kind, key in segment_entries:
-                if kind == "conduit_removed":
-                    payloads.setdefault(kind, {})[key] = {
-                        "conduit_id": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind == "frame_removed":
-                    payloads.setdefault(kind, {})[key] = {
-                        "frame_name": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind in ("nexus_state", "mutation_research_state"):
-                    # The journal key carries the flipped state; twin stays.
-                    payloads.setdefault(kind, {})[key] = {
-                        "state": key,
-                        "twin_present": (
-                            self._nexus_crystal is not None
-                            if kind == "nexus_state"
-                            else self._mutation_research_crystal is not None
-                        ),
-                    }
-                    continue
-                if kind == "cluster_removed":
-                    payloads.setdefault(kind, {})[key] = {
-                        "cluster_id": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind == "contract_removed":
-                    payloads.setdefault(kind, {})[key] = {
-                        "contract_id": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind == "spell_index_removed":
-                    payloads.setdefault(kind, {})[key] = {
-                        "index_id": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind == "spellbook_removed":
-                    # Subtree tombstone: replay applies the same
-                    # spellbook_id parent-edge match this eviction used.
-                    payloads.setdefault(kind, {})[key] = {
-                        "spellbook_id": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind == "spell_removed":
-                    # The key is the custody key; the crystal is gone, so the
-                    # spell id is read from the key (0.2.8214).
-                    payloads.setdefault(kind, {})[key] = {
-                        "spell_id": SpellCrystal.spell_id_of_custody_key(key),
-                        "custody_key": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind == "spell_activity":
-                    # Activity transitions have no twin object; capture the
-                    # CURRENT truth: which location holds custody now.
-                    payloads.setdefault(kind, {})[key] = {
-                        "spell_id": SpellCrystal.spell_id_of_custody_key(key),
-                        "custody_key": key,
-                        "active": key in self._spell_crystals_by_spell_id,
-                        "custody_present": (
-                            key in self._spell_crystals_by_spell_id
-                            or key in self._inactive_spell_crystals_by_spell_id
-                        ),
-                    }
-                    continue
-                if kind == "spell_crystal":
-                    # Capture-gap fix (restore_engine_2026_07_07): custody
-                    # that never flips emits no spell_activity entry, so the
-                    # window must carry WHICH location holds it now or the
-                    # restore engine cannot tell staged members from actives.
-                    crystal = self._resolve_twin(kind, key)
-                    if crystal is None or crystal.cleaned:
-                        continue
-                    custody_payload = crystal.describe()
-                    custody_payload["custody_location"] = (
-                        "active"
-                        if key in self._spell_crystals_by_spell_id
-                        else "inactive"
-                    )
-                    payloads.setdefault(kind, {})[key] = custody_payload
-                    continue
-                twin = self._resolve_twin(kind, key)
-                if twin is None or twin.cleaned:
-                    continue
-                payloads.setdefault(kind, {})[key] = twin.describe()
-            return (
-                payloads,
-                segment_entries,
-                (sequence_mark + 1, self._emission_sequence),
-            )
+            self._checkpoint_count += 1
+
+    def capture_whole(self) -> Dict[str, Dict[str, Dict[str, object]]]:
+        """
+        Capture everything that this profile holds now, as payloads by kind and key.
+
+        Purpose:
+            The checkpoint mechanic (0.2.8356, GitHub #512). A checkpoint that
+            holds the whole world can be loaded alone, so nothing that happens to
+            another one can harm it.
+
+        Contract:
+            - Every recorded unit with its complete state, and nothing that was
+              removed. A spell's payload says in `custody_location` whether it's
+              "active" or "inactive", and a state switch stands under its state's
+              name.
+            - A payload is made once, as a copy that shares nothing with the twin.
+              Until the unit is recorded anew, or a spell changes its location,
+              every capture hands out the same object. The maps around the payloads
+              are new each time.
+            - The caller changes no payload: earlier checkpoints hold it, too.
+            - Within a kind, the units come in the order of the record, which is
+              the order in which a load builds them.
+
+        Returns:
+            Dict[str, Dict[str, Dict[str, object]]]:
+                Kind -> key -> payload. A kind without a unit is missing.
+
+        Raises:
+            RuntimeError:
+                If the profile has been cleaned.
+
+        Threading:
+            Holds the profile lock, so an emission waits until the capture is
+            done. That takes about 1 ms for 1,000 spells of which few have
+            changed.
+        """
+        self.check_cleaned()
+        with self._lock:
+            captured: Dict[Tuple[str, str], CapturedUnit] = {}
+            world: Dict[str, Dict[str, Dict[str, object]]] = {}
+            for kind, key, twin, location in self._recorded_units():
+                known = self._captured_units.get((kind, key))
+                if known is None or known[0] is not twin or known[1] != location:
+                    payload = deepcopy(twin.describe())
+                    if location is not None:
+                        payload["custody_location"] = location
+                    known = (twin, location, payload)
+                captured[(kind, key)] = known
+                world.setdefault(kind, {})[key] = known[2]
+            # The payloads of units that are gone go with the old map.
+            self._captured_units = captured
+            for kind, state, root in (
+                    ("nexus_state", self._nexus_state, self._nexus_crystal),
+                    ("mutation_research_state", self._mutation_research_state, self._mutation_research_crystal),
+            ):
+                if state is not None:
+                    # The key carries the state; the twin stays when its unit is switched off or ended.
+                    world[kind] = {state.name: {"state": state.name, "twin_present": root is not None}}
+            return world
+
+    def _recorded_units(self) -> Iterator[Tuple[str, str, RecordedTwin, Optional[str]]]:
+        """
+        Step over every unit that is recorded now.
+
+        Contract:
+            - Caller holds `self._lock` until the last one, because this reads the
+              live maps.
+            - The singletons come first, under the key "root", then the level maps
+              from the frames to the clusters, each in its own order.
+
+        Yields:
+            Tuple[str, str, RecordedTwin, Optional[str]]:
+                Kind, key and twin, and for a spell its custody location, "active"
+                or "inactive".
+        """
+        roots: List[Tuple[str, Optional[RecordedTwin]]] = [
+            ("aether", self._aether_crystal),
+            ("crystallizer", self._crystallizer_crystal),
+            ("nexus", self._nexus_crystal),
+            ("mutation_research", self._mutation_research_crystal),
+        ]
+        for kind, root in roots:
+            if root is not None:
+                yield kind, "root", root, None
+        levels: List[Tuple[str, Optional[str], Mapping[str, RecordedTwin]]] = [
+            ("frame", None, self._frame_crystals_by_name),
+            ("spellbook", None, self._spellbook_crystals_by_id),
+            ("conduit", None, self._conduit_crystals_by_id),
+            ("spell_index", None, self._spell_index_crystals_by_index_id),
+            ("spell_crystal", "active", self._spell_crystals_by_spell_id),
+            ("spell_crystal", "inactive", self._inactive_spell_crystals_by_spell_id),
+            ("contract", None, self._contract_crystals_by_contract_id),
+            ("cluster", None, self._cluster_crystals_by_cluster_id),
+        ]
+        for kind, location, units in levels:
+            for key, twin in units.items():
+                yield kind, key, twin, location
 
     def capture_formation_slice(
             self,
@@ -191583,9 +192151,8 @@ class PersistenceProfile(Cleanable):
             (the conduit subtree, its required named/root ancestry, shared Book
             custody/indexes and touching contracts) or a frame
             formation (the frame posture + every book subtree on it +
-            its clusters). The slice is CURRENT-STATE payloads only - no
-            journal window - and restores through a manufactured
-            single-window chain.
+            its clusters). The slice is CURRENT-STATE payloads only and
+            restores through a manufactured single-window chain.
 
         Contract:
             - Exactly one scope argument must be supplied.
@@ -191758,93 +192325,19 @@ class PersistenceProfile(Cleanable):
                         selected.add(ancestor_id)
         return [conduit_id for conduit_id in self._conduit_crystals_by_id if conduit_id in selected]
 
-    def mark_checkpoint(self, sequence: int) -> None:
-        """
-        Advance the checkpoint mark after a successful seal, and count the checkpoint.
-
-        Args:
-            sequence:
-                Highest journal sequence the sealed checkpoint captured.
-
-        Returns:
-            None.
-
-        Raises:
-            RuntimeError:
-                If the profile has been cleaned.
-            ValueError:
-                If `sequence` would move the mark backward.
-        """
-        self.check_cleaned()
-        with self._lock:
-            if sequence < self._last_checkpoint_sequence:
-                raise ValueError(
-                    "mark_checkpoint cannot move backward: current mark is "
-                    "{0}, received {1}.".format(
-                        self._last_checkpoint_sequence, sequence
-                    )
-                )
-            self._last_checkpoint_sequence = sequence
-            self._checkpoint_count += 1
-
-    def _resolve_twin(self, kind: str, key: str):
-        """
-        Resolve one journaled identity to its current twin, if still held.
-
-        Contract:
-            - Caller holds `self._lock`.
-
-        Args:
-            kind:
-                Journal kind label.
-            key:
-                Identity key within the kind.
-
-        Returns:
-            The current twin for the identity, or None when the identity no
-            longer resolves (for example after clear()).
-        """
-        if kind == "aether":
-            return self._aether_crystal
-        if kind == "crystallizer":
-            return self._crystallizer_crystal
-        if kind == "nexus":
-            return self._nexus_crystal
-        if kind == "mutation_research":
-            return self._mutation_research_crystal
-        if kind == "frame":
-            return self._frame_crystals_by_name.get(key)
-        if kind == "spellbook":
-            return self._spellbook_crystals_by_id.get(key)
-        if kind == "conduit":
-            return self._conduit_crystals_by_id.get(key)
-        if kind == "spell_index":
-            return self._spell_index_crystals_by_index_id.get(key)
-        if kind == "contract":
-            return self._contract_crystals_by_contract_id.get(key)
-        if kind == "cluster":
-            return self._cluster_crystals_by_cluster_id.get(key)
-        if kind == "spell_crystal":
-            crystal = self._spell_crystals_by_spell_id.get(key)
-            if crystal is None:
-                crystal = self._inactive_spell_crystals_by_spell_id.get(key)
-            return crystal
-        return None
-
     def _replace_mapped(
             self,
             target_map: Dict[str, Cleanable],
             key: str,
             twin: Cleanable,
-            kind: str,
     ) -> None:
         """
         Replace one keyed twin in a level map under the held lock.
 
         Contract:
-            - Caller holds `self._lock`.
-            - The displaced twin (if any) is cleaned before replacement.
-            - Journals the emission.
+            - Caller holds `self._lock`, and counts the emission.
+            - The displaced twin (if any) is cleaned before replacement. The new
+              one takes its place in the map's order.
 
         Args:
             target_map:
@@ -191853,8 +192346,6 @@ class PersistenceProfile(Cleanable):
                 Identity key within the level.
             twin:
                 Replacement twin.
-            kind:
-                Journal kind label.
 
         Returns:
             None.
@@ -191863,23 +192354,18 @@ class PersistenceProfile(Cleanable):
         if previous is not None and not previous.cleaned:
             previous.cleanup()
         target_map[key] = twin
-        self._journal(kind, key)
 
-    def _journal(self, kind: str, key: str) -> None:
+    def _count_emission(self) -> None:
         """
-        Append one emission-journal entry under the held lock.
+        Count one emission or removal.
 
-        Args:
-            kind:
-                Twin kind label.
-            key:
-                Identity key recorded.
+        Contract:
+            - Caller holds `self._lock`.
 
         Returns:
             None.
         """
         self._emission_sequence += 1
-        self._emission_log.append((self._emission_sequence, kind, key))
 
     def _cleanup_all_twins(self) -> None:
         """
@@ -191928,7 +192414,7 @@ END FILE: src/melder/crystallizer/persistence/persistence_profile.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/persistence_system.py
-CONTENT SHA256: 8d91792ecf1875d164b63330938e7ef29c5bd76f348ed653c93614b7fcf7a22d
+CONTENT SHA256: a446baa59bd2a9926eb3025ae039d221cb5df3b9697360b8fb7cd661d253df82
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -191952,8 +192438,8 @@ class PersistenceSystem(Cleanable):
         The boring ledger (V3 ledger law): profiles (live recording
         surfaces; guaranteed "default" + named, ONE active selection that
         emissions route to) sit PARALLEL to the checkpoint ledger (N
-        PersistenceCrystal snapshots, each capturing what happened in its
-        profile since that profile's previous checkpoint). The ledger owns
+        PersistenceCrystal snapshots, each holding the whole world that its
+        profile had recorded at that moment). The ledger owns
         IN-PROCESS truth only - disk and DB custody (cache files, formation
         files, the ExternalPersistenceManager seam) live in
         AssetManagementSystem, which reads feedstock from this record and
@@ -191965,12 +192451,14 @@ class PersistenceSystem(Cleanable):
           Crystallizer emit path calls) targets it; creating a profile
           activates it by default; deleting the active falls back to
           "default".
-        - `create_checkpoint` performs REAL incremental capture: it seals the
-          profile's journal segment since the last checkpoint into a new
-          PersistenceCrystal (detached plain data), appends it to the
-          ledger, and advances the profile's checkpoint mark.
+        - `create_checkpoint` seals the profile's whole record into a new
+          PersistenceCrystal (detached plain data) and appends it to the
+          ledger, so each checkpoint can be loaded alone (0.2.8356, GitHub
+          #512). What hasn't changed since the checkpoint before is shared
+          between the two, and not copied.
         - The record never executes a load or constructs a restore engine.
-          It detaches value-only checkpoint chains for the loader, whose
+          It detaches a value-only checkpoint for the loader, and the chain
+          of parts for one that an older version has saved. The loader's
           admission pipeline owns folded preflight and runtime replay.
 
     Threading:
@@ -192273,7 +192761,7 @@ class PersistenceSystem(Cleanable):
         """Retire one conduit twin from the active profile through its record owner.
 
         Contract:
-            The profile owns removal/journaling; no Book or runtime object is touched.
+            The profile owns the removal; no Book or runtime object is touched.
         Args:
             conduit_id: Record-local identity of the retired scope.
         Returns:
@@ -192563,8 +193051,9 @@ class PersistenceSystem(Cleanable):
 
         Purpose:
             The generalized clear_bootstrap. Also resets the profile's
-            checkpoint mark (its next checkpoint captures from zero); ledger
-            crystals already sealed from it remain in the ledger untouched.
+            counters (its next checkpoint is number 1, and holds only what was
+            recorded since); ledger crystals already sealed from it remain in
+            the ledger untouched.
 
         Args:
             profile_name:
@@ -192648,15 +193137,15 @@ class PersistenceSystem(Cleanable):
     # NOTE (S3 decomposition): the cache lanes (flush_checkpoint_to_cache,
     # reload_checkpoint_from_cache, list_cached_checkpoint_ids,
     # reload_profile_from_cache) moved to AssetManagementSystem - the record
-    # now exposes FEEDSTOCK (cached_item_form/forms) and the INSERT SINK
+    # now exposes FEEDSTOCK (items_for_writing) and the INSERT SINK
     # (insert_cached_items) and never touches disk itself.
 
-    def cached_item_forms(
+    def items_for_writing(
             self,
             checkpoint_id: Optional[str] = None,
     ) -> List[Dict[str, object]]:
         """
-        Return cached-item forms for one or every ledger crystal.
+        Return cached-item forms for one or every ledger crystal, with the shared payloads in them.
 
         Purpose:
             Flush feedstock for the asset system: each payload already
@@ -192664,13 +193153,20 @@ class PersistenceSystem(Cleanable):
             side needs exactly one pull per flush (cache write AND remote
             upload reuse the same payloads).
 
+        Contract:
+            - Copies no payload, so it holds the record's lock only for a moment,
+              however big the worlds are (0.2.8356, GitHub #512). Until 0.2.8355
+              this was `cached_item_forms`, and copied them.
+            - Only for code that turns the items into text. Whoever hands one to
+              user code copies it first (`PersistenceCrystal.to_item_for_writing`).
+
         Args:
             checkpoint_id:
                 One ledger ULID, or None for EVERY ledger crystal.
 
         Returns:
             List[Dict[str, object]]:
-                Detached to_cached_item payloads.
+                One item for each checkpoint, in the ledger's order.
 
         Raises:
             RuntimeError:
@@ -192684,7 +193180,7 @@ class PersistenceSystem(Cleanable):
                 targets = [self._require_checkpoint(checkpoint_id)]
             else:
                 targets = list(self._checkpoint_crystals_by_id.values())
-            return [crystal.to_cached_item() for crystal in targets]
+            return [crystal.to_item_for_writing() for crystal in targets]
 
     @property
     def max_persistence_crystals(self) -> int:
@@ -192793,12 +193289,12 @@ class PersistenceSystem(Cleanable):
 
     def cached_item_form(self, checkpoint_id: str) -> Dict[str, object]:
         """
-        Return one ledger crystal's cached-item form (upload feedstock).
+        Return one ledger crystal's cached-item form, as a copy.
 
         Purpose:
-            The ExternalPersistenceManager (the crystallizer's sibling-
-            rank remote transport) uploads cached-item payloads; this
-            verb hands them out without exposing the ledger.
+            Whoever looks into a checkpoint, such as the preflight analysis,
+            gets an item of its own. This verb hands it out without exposing
+            the ledger or the payloads that checkpoints share.
 
         Args:
             checkpoint_id:
@@ -192900,21 +193396,22 @@ class PersistenceSystem(Cleanable):
             description: Optional[str] = None,
     ) -> str:
         """
-        Seal one profile's incremental segment into a new PersistenceCrystal.
+        Seal one profile's whole record into a new PersistenceCrystal.
 
         Purpose:
-            The checkpoint mechanic: capture everything journaled in the
-            profile since its previous checkpoint (detached plain data),
-            mint the time-ordered ULID identity, append the crystal to the
-            ledger, and advance the profile's checkpoint mark.
+            The checkpoint mechanic: capture everything that the profile holds
+            now (detached plain data), mint the time-ordered ULID identity,
+            append the crystal to the ledger, and count it.
 
         Contract:
-            - Incremental: the first checkpoint of a profile captures its
-              whole record; each later one captures the delta window.
-            - Carries the profile's `line_id`, and its number in that line from 1
-              (0.2.8354, GitHub #510). A load takes only checkpoints of one line.
-            - An empty window still seals (a marker checkpoint recording
-              that nothing changed); the window bounds say so honestly.
+            - Whole: each checkpoint holds the whole world, so a load needs no
+              other one, whatever happens to those before it (0.2.8356, GitHub
+              #512). Until 0.2.8355, each held only what had changed since the
+              one before.
+            - What hasn't changed since the checkpoint before is shared, and not
+              copied (`PersistenceProfile.capture_whole`).
+            - When nothing has changed, it seals all the same: a second
+              checkpoint of the same world.
 
         Args:
             profile_name:
@@ -192940,22 +193437,16 @@ class PersistenceSystem(Cleanable):
                 else self._active_profile_name
             )
             profile = self._require_profile(resolved_name)
-            mark = profile.last_checkpoint_sequence
-            payloads, entries, sequence_range = (
-                profile.capture_segment_since(mark)
-            )
+            world = profile.capture_whole()
             crystal = PersistenceCrystal(
                 checkpoint_id=IDBuilder.create_id(),
                 profile_name=resolved_name,
                 checkpoint_number=profile.checkpoint_count + 1,
                 description=description,
-                journal_segment=entries,
-                captured_payloads=payloads,
-                sequence_range=sequence_range,
-                line_id=profile.line_id,
+                captured_payloads=world,
             )
             self._checkpoint_crystals_by_id[crystal.id] = crystal
-            profile.mark_checkpoint(sequence_range[1])
+            profile.count_checkpoint()
             # FIFO dropout: dict insertion order IS creation order (exact
             # even when several crystals mint within one millisecond, where
             # ULID randomness is not lexicographically ordered); the ledger
@@ -192980,8 +193471,9 @@ class PersistenceSystem(Cleanable):
 
         Returns:
             Dict[str, object]:
-                Checkpoint metadata (time, checkpoint number, window,
-                capture counts, custody status).
+                Checkpoint metadata (time, checkpoint number, whether it holds
+                the whole world, capture counts, custody status). A part that an
+                older version has saved also names its line and its window.
 
         Raises:
             RuntimeError:
@@ -193033,7 +193525,7 @@ class PersistenceSystem(Cleanable):
 
         Returns:
             Dict[str, object]:
-                {"journal": ordered window entries, "payloads": captured
+                {"journal": the units in replay order, "payloads": captured
                 final states by kind and key} - fully detached.
 
         Raises:
@@ -193074,22 +193566,25 @@ class PersistenceSystem(Cleanable):
 
     def detach_profile_chain(self, checkpoint_id: str) -> Dict[str, object]:
         """
-        Assemble one checkpoint's detached profile chain (loader feedstock).
+        Assemble what a load of one checkpoint needs, detached (loader feedstock).
 
         Purpose:
-            Resolve the target's chain - every ledger crystal of the same
-            profile and the same line of saves up to and including the target,
-            in creation order - fully DETACHED under the subsystem lock so
-            the loader's engine can run OUTSIDE it (replay re-enters the
-            emit path, which must be free to record the rebuilt world).
+            A whole checkpoint is enough by itself (0.2.8356, GitHub #512). For a
+            part that an older version has saved, resolve its chain - every part
+            of the same profile and the same line of saves up to and including
+            the target, in creation order. Either is fully DETACHED under the
+            subsystem lock so the loader's engine can run OUTSIDE it (replay
+            re-enters the emit path, which must be free to record the rebuilt
+            world).
 
         Contract:
             - What another run or another program saved under the same profile
               stays out (0.2.8354, GitHub #510). Until 0.2.8353, only the
               numbers counted, which every run begins at 1, so a load mixed
               several worlds.
-            - Checkpoints of Melder 0.2.8353 and older carry no line. Those of a
-              profile count as one, as they did then.
+            - Parts of Melder 0.2.8353 and older carry no line. Those of a
+              profile count as one, as they did then. Whole checkpoints carry
+              none either, and are never part of a chain.
 
         Args:
             checkpoint_id:
@@ -193099,6 +193594,7 @@ class PersistenceSystem(Cleanable):
             Dict[str, object]:
                 {"profile_name": str, "checkpoint_ids": [ULIDs in
                 creation order], "chain": [detached replay_data windows]}.
+                One of each for a whole checkpoint.
 
         Raises:
             RuntimeError:
@@ -193110,17 +193606,11 @@ class PersistenceSystem(Cleanable):
         with self._lock:
             target = self._require_checkpoint(checkpoint_id)
             profile_name = target.profile_name
-            chain_crystals = [
+            chain_crystals = [target] if target.whole else [
                 crystal
-                for crystal in self._checkpoint_crystals_by_id.values()
-                if (
-                    not crystal.cleaned
-                    and crystal.profile_name == profile_name
-                    and crystal.line_id == target.line_id
-                    and crystal.checkpoint_number <= target.checkpoint_number
-                )
+                for crystal in self._line_of(target)
+                if crystal.checkpoint_number <= target.checkpoint_number
             ]
-            chain_crystals.sort(key=lambda crystal: crystal.checkpoint_number)
             return {
                 "profile_name": profile_name,
                 "checkpoint_ids": [
@@ -193136,26 +193626,31 @@ class PersistenceSystem(Cleanable):
             profile_name: Optional[str] = None,
     ) -> Dict[str, object]:
         """
-        Report the fold-safety of the profile's newest line of saves (read-only).
+        Report whether the profile's newest checkpoint can be loaded (read-only).
 
         Purpose:
-            The chain-integrity verb: before anyone folds a chain (the
-            restore engine trusts its shape), answer whether the retained
-            ledger run is contiguous - in checkpoint numbers AND in journal
-            windows - how much prefix history retention dropped, and whether
-            the run can still be folded back to the true world (restorable).
+            Name the newest checkpoint, and say whether the ledger holds
+            everything that a load of it needs. A whole checkpoint needs nothing
+            else (0.2.8356, GitHub #512). For the parts that an older version
+            has saved, this is the chain-integrity verb: before anyone folds a
+            chain (the restore engine trusts its shape), answer whether the
+            retained ledger run is contiguous - in checkpoint numbers AND in
+            journal windows - how much prefix history retention dropped, and
+            whether the run can still be folded back to the true world
+            (restorable).
 
         Contract:
             - Read-only: never mutates the ledger or any profile.
-            - Looks at the line that the profile's newest checkpoint belongs to,
-              and names that checkpoint in `last_checkpoint_id`. What other runs
-              have saved under the same profile neither helps nor breaks it
+            - Names the newest checkpoint in `last_checkpoint_id`. When that one is
+              whole, the verdict is "intact", and the counts are about it alone.
+            - When it's a part, looks at the line that it belongs to. What other
+              runs have saved under the same profile neither helps nor breaks it
               (0.2.8354, GitHub #510).
-            - Verdicts: "intact" (contiguous from checkpoint 1 with the
+            - Verdicts on a line: "intact" (contiguous from checkpoint 1 with the
               baseline retained), "truncated_prefix" (contiguous run whose
               head was dropped by retention), "broken" (number gap, duplicate
-              number, or non-contiguous windows). An empty ledger run reports
-              "empty".
+              number, or non-contiguous windows). A profile without any
+              checkpoint in the ledger reports "empty".
             - Restorability (BUG-159): only an "intact" chain is `restorable`.
               Once retention drops the prefix, the evicted baseline may have
               carried live state that no surviving incremental supersedes, and
@@ -193177,7 +193672,8 @@ class PersistenceSystem(Cleanable):
                  "last_checkpoint_number", "last_checkpoint_id",
                  "dropped_prefix_count", "breaks": [evidence rows],
                  "empty_windows": [ids], "restorable": bool, "verdict"} -
-                fully detached. The counts and numbers are those of the line.
+                fully detached. The counts and numbers are those of the line, or
+                of the one whole checkpoint.
 
         Raises:
             RuntimeError:
@@ -193194,80 +193690,81 @@ class PersistenceSystem(Cleanable):
             )
             self._require_profile(resolved_name)
             run = self._newest_line(resolved_name)
-            breaks: List[Dict[str, object]] = []
-            empty_windows: List[str] = []
-            if not run:
-                return {
-                    "profile_name": resolved_name,
-                    "ledger_count": 0,
-                    "first_checkpoint_number": None,
-                    "last_checkpoint_number": None,
-                    "last_checkpoint_id": None,
-                    "dropped_prefix_count": 0,
-                    "breaks": [],
-                    "empty_windows": [],
-                    "restorable": False,
-                    "verdict": "empty",
-                }
-            previous = None
-            for crystal in run:
-                first_sequence, last_sequence = crystal.sequence_range
-                if first_sequence == last_sequence + 1:
-                    empty_windows.append(crystal.id)
-                elif first_sequence > last_sequence + 1:
-                    breaks.append({
-                        "checkpoint_id": crystal.id,
-                        "kind": "inverted_window",
-                        "detail": "sequence_range {0} is not a legal "
-                                  "window".format(list(crystal.sequence_range)),
-                    })
-                if previous is not None:
-                    if crystal.checkpoint_number == previous.checkpoint_number:
-                        breaks.append({
-                            "checkpoint_id": crystal.id,
-                            "kind": "duplicate_checkpoint_number",
-                            "detail": "number {0} already held by {1}".format(
-                                crystal.checkpoint_number, previous.id
-                            ),
-                        })
-                    elif (
-                            crystal.checkpoint_number
-                            != previous.checkpoint_number + 1
-                    ):
-                        breaks.append({
-                            "checkpoint_id": crystal.id,
-                            "kind": "checkpoint_number_gap",
-                            "detail": "number jumps {0} -> {1}".format(
-                                previous.checkpoint_number,
-                                crystal.checkpoint_number,
-                            ),
-                        })
-                    expected_first = previous.sequence_range[1] + 1
-                    if crystal.sequence_range[0] != expected_first:
-                        breaks.append({
-                            "checkpoint_id": crystal.id,
-                            "kind": "window_discontinuity",
-                            "detail": "window starts at {0}; previous "
-                                      "window ended at {1}".format(
-                                          crystal.sequence_range[0],
-                                          previous.sequence_range[1],
-                                      ),
-                        })
-                previous = crystal
-            dropped_prefix = run[0].checkpoint_number - 1
-            # Until 0.2.8353, a fully dropped-out profile restarted numbering at
-            # 1 while the journal sequence kept climbing: in such a record, the
-            # first retained window's start position betrays the lost prefix
-            # even when the numbers look pristine.
-            prefix_history_lost = (
-                dropped_prefix > 0 or run[0].sequence_range[0] > 1
-            )
-            if breaks:
-                verdict = "broken"
-            elif prefix_history_lost:
-                verdict = "truncated_prefix"
-            else:
-                verdict = "intact"
+            report: Dict[str, object] = {
+                "profile_name": resolved_name,
+                "ledger_count": len(run),
+                "first_checkpoint_number": run[0].checkpoint_number if run else None,
+                "last_checkpoint_number": run[-1].checkpoint_number if run else None,
+                "last_checkpoint_id": run[-1].id if run else None,
+                "dropped_prefix_count": 0,
+                "breaks": [],
+                "empty_windows": [],
+                "restorable": False,
+                "verdict": "empty",
+            }
+            if run and run[-1].whole:
+                report["restorable"] = True
+                report["verdict"] = "intact"
+            elif run:
+                report.update(PersistenceSystem._judge_line(run))
+            return report
+
+    @staticmethod
+    def _judge_line(run: List[PersistenceCrystal]) -> Dict[str, object]:
+        """
+        Judge whether the retained parts of one line can still be folded into their world.
+
+        Contract:
+            - Looks at numbers and windows only, never at payloads.
+            - Fails closed: only a line that is complete from its first part on is
+              restorable.
+
+        Args:
+            run:
+                The parts of one line that the ledger holds, in the order of their
+                numbers. At least one.
+
+        Returns:
+            Dict[str, object]:
+                {"dropped_prefix_count", "breaks", "empty_windows",
+                 "restorable", "verdict"}, for the report of
+                `verify_checkpoint_chain`.
+        """
+        breaks: List[Dict[str, object]] = []
+        empty_windows: List[str] = []
+        previous: Optional[PersistenceCrystal] = None
+        for crystal in run:
+            first_sequence, last_sequence = crystal.sequence_range
+            if first_sequence == last_sequence + 1:
+                empty_windows.append(crystal.id)
+            elif first_sequence > last_sequence + 1:
+                breaks.append({
+                    "checkpoint_id": crystal.id,
+                    "kind": "inverted_window",
+                    "detail": "sequence_range {0} is not a legal "
+                              "window".format(list(crystal.sequence_range)),
+                })
+            if previous is not None:
+                breaks.extend(PersistenceSystem._breaks_between(previous, crystal))
+            previous = crystal
+        dropped_prefix = run[0].checkpoint_number - 1
+        # Until 0.2.8353, a fully dropped-out profile restarted numbering at
+        # 1 while the journal sequence kept climbing: in such a record, the
+        # first retained window's start position betrays the lost prefix
+        # even when the numbers look pristine.
+        prefix_history_lost = (
+            dropped_prefix > 0 or run[0].sequence_range[0] > 1
+        )
+        if breaks:
+            verdict = "broken"
+        elif prefix_history_lost:
+            verdict = "truncated_prefix"
+        else:
+            verdict = "intact"
+        return {
+            "dropped_prefix_count": dropped_prefix,
+            "breaks": breaks,
+            "empty_windows": empty_windows,
             # BUG-159 (Critical): a fold only reconstructs the true world when
             # the whole baseline chain survives. A truncated_prefix run is
             # structurally contiguous, but its dropped baseline may have held
@@ -193276,26 +193773,68 @@ class PersistenceSystem(Cleanable):
             # away. Fail closed: certify restorable ONLY for a fully intact
             # chain; retention truncation, breaks, and emptiness are all
             # unrestorable.
-            restorable = verdict == "intact"
-            return {
-                "profile_name": resolved_name,
-                "ledger_count": len(run),
-                "first_checkpoint_number": run[0].checkpoint_number,
-                "last_checkpoint_number": run[-1].checkpoint_number,
-                "last_checkpoint_id": run[-1].id,
-                "dropped_prefix_count": dropped_prefix,
-                "breaks": breaks,
-                "empty_windows": empty_windows,
-                "restorable": restorable,
-                "verdict": verdict,
-            }
+            "restorable": verdict == "intact",
+            "verdict": verdict,
+        }
+
+    @staticmethod
+    def _breaks_between(
+            previous: PersistenceCrystal,
+            crystal: PersistenceCrystal,
+    ) -> List[Dict[str, object]]:
+        """
+        Name what is wrong between two parts that follow each other in one line.
+
+        Args:
+            previous:
+                The part before.
+            crystal:
+                The part after it.
+
+        Returns:
+            List[Dict[str, object]]:
+                Evidence rows ({"checkpoint_id", "kind", "detail"}) for a repeated
+                number, a gap between the numbers, and a window that doesn't begin
+                where the one before ended. Empty when the two fit.
+        """
+        breaks: List[Dict[str, object]] = []
+        if crystal.checkpoint_number == previous.checkpoint_number:
+            breaks.append({
+                "checkpoint_id": crystal.id,
+                "kind": "duplicate_checkpoint_number",
+                "detail": "number {0} already held by {1}".format(
+                    crystal.checkpoint_number, previous.id
+                ),
+            })
+        elif crystal.checkpoint_number != previous.checkpoint_number + 1:
+            breaks.append({
+                "checkpoint_id": crystal.id,
+                "kind": "checkpoint_number_gap",
+                "detail": "number jumps {0} -> {1}".format(
+                    previous.checkpoint_number,
+                    crystal.checkpoint_number,
+                ),
+            })
+        if crystal.sequence_range[0] != previous.sequence_range[1] + 1:
+            breaks.append({
+                "checkpoint_id": crystal.id,
+                "kind": "window_discontinuity",
+                "detail": "window starts at {0}; previous "
+                          "window ended at {1}".format(
+                              crystal.sequence_range[0],
+                              previous.sequence_range[1],
+                          ),
+            })
+        return breaks
 
     def _newest_line(self, profile_name: str) -> List[PersistenceCrystal]:
         """
-        Return the retained checkpoints of the line that the profile's newest checkpoint belongs to.
+        Return what the ledger holds of the profile's newest checkpoint and those that it needs.
 
         Contract:
             - Caller holds `self._lock`.
+            - A whole checkpoint alone (0.2.8356, GitHub #512), or for a part, its
+              line.
             - The newest is the one that was made last, by the time that it
               carries, and then by its number. The order in which checkpoints came
               into memory says nothing: a restart reads older ones from a database
@@ -193307,8 +193846,8 @@ class PersistenceSystem(Cleanable):
 
         Returns:
             List[PersistenceCrystal]:
-                The line in the order of its numbers, so the newest checkpoint is
-                the last one. Empty when the profile has none.
+                In the order of their numbers, so the newest checkpoint is the last
+                one. Empty when the profile has none.
         """
         retained = [
             crystal
@@ -193318,7 +193857,35 @@ class PersistenceSystem(Cleanable):
         if not retained:
             return []
         newest = max(retained, key=lambda crystal: (crystal.created_at, crystal.checkpoint_number))
-        line = [crystal for crystal in retained if crystal.line_id == newest.line_id]
+        return [newest] if newest.whole else self._line_of(newest)
+
+    def _line_of(self, part: PersistenceCrystal) -> List[PersistenceCrystal]:
+        """
+        Return the retained parts of one part's line of saves.
+
+        Contract:
+            - Caller holds `self._lock`.
+            - A whole checkpoint never belongs to a line. It carries no `line_id`,
+              and neither do the parts of Melder 0.2.8353 and older, so the two have
+              to be told apart (0.2.8356, GitHub #512).
+
+        Args:
+            part:
+                A checkpoint that an older version has saved.
+
+        Returns:
+            List[PersistenceCrystal]:
+                All parts of the same profile and line, itself among them, in the
+                order of their numbers.
+        """
+        line = [
+            crystal
+            for crystal in self._checkpoint_crystals_by_id.values()
+            if not crystal.cleaned
+            and not crystal.whole
+            and crystal.profile_name == part.profile_name
+            and crystal.line_id == part.line_id
+        ]
         line.sort(key=lambda crystal: crystal.checkpoint_number)
         return line
 
@@ -193384,7 +193951,7 @@ END FILE: src/melder/crystallizer/persistence/persistence_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/record_version.py
-CONTENT SHA256: a39bba117e34ef8d94f68ad5d29660cf54d32d5165c00a9268226b8923e76b53
+CONTENT SHA256: e623e928cbad60ff8ed38157d58bf4ec12a8e3e02723e7dfed294908eda3a261
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -193496,8 +194063,15 @@ class RecordVersion:
     # Minor 5.2 (2026-12-28, #510) adds a checkpoint's `line_id`, the line of saves that it belongs to: a load takes
     # only checkpoints of one line. 5.1 readers ignore it, and 5.1 checkpoints without it count as one line for each
     # profile, in the order of their numbers, as they did before.
-    CURRENT: ClassVar[str] = "5.2.0"
+    # Major 6 (2026-12-29, #512) changes what a checkpoint holds: the whole world, and no longer only what has changed
+    # since the one before it. Its keys `line_id`, `sequence_range` and `journal_segment` go. An older loader has to
+    # refuse it: it would read two of them as parts of one world, and what was removed in between would come back.
+    # Checkpoints of major 5 are still read as the parts that they are, and written out again under their own version.
+    # Formations and index grafts carry the same number, so an older version refuses the new ones, too, although their
+    # shape hasn't changed.
+    CURRENT: ClassVar[str] = "6.0.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
+    WHOLE_CHECKPOINT_MAJOR: ClassVar[int] = 6
     KEY: ClassVar[str] = "record_version"
 
     @staticmethod
@@ -193561,6 +194135,27 @@ class RecordVersion:
         while len(numbers) < 3:
             numbers.append(0)
         return numbers[0], numbers[1], numbers[2]
+
+    @staticmethod
+    def holds_whole_world(cached_item: Dict[str, object]) -> bool:
+        """
+        Say whether a saved checkpoint holds the whole world, or only what had changed since the one before it.
+
+        Contract:
+            - Goes by the version that wrote it: whole from `WHOLE_CHECKPOINT_MAJOR` on (0.2.8356, GitHub #512).
+            - Doesn't say whether this code can read it. That is `check_readable`.
+
+        Args:
+            cached_item:
+                A checkpoint as it lies in the folder or in a database.
+
+        Returns:
+            bool: True when a load needs no other checkpoint.
+
+        Raises:
+            ValueError: If its version doesn't parse.
+        """
+        return RecordVersion.parse(RecordVersion.of(cached_item))[0] >= RecordVersion.WHOLE_CHECKPOINT_MAJOR
 
     @staticmethod
     def check_readable(

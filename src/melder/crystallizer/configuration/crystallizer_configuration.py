@@ -460,9 +460,12 @@ class CrystallizerConfiguration(Cleanable):
         Contract:
             - Default 100: when a new `PersistenceCrystal` would exceed
               the cap, the oldest ledger entry by exact insertion order drops
-              and cleans first. Local cache retention follows recorded
-              checkpoint numbers, avoiding ambiguous same-millisecond ULID
-              tails. External retention is a separate opt-in operation.
+              and cleans first. Local cache retention goes by the date in the
+              checkpoint's id, so of two from one millisecond either goes first
+              (0.2.8353, GitHub #508). External retention is a separate opt-in
+              operation.
+            - Each checkpoint holds the whole world, so the others still load when
+              one goes (0.2.8356, GitHub #512).
             - Must be a positive int when set explicitly.
 
         Returns:

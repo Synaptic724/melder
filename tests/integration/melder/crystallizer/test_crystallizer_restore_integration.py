@@ -736,9 +736,9 @@ def test_pod_bootstrap_rebuilds_the_world_from_the_remote(
     assert report["restore_report"]["status"] == "complete"
     assert report["restore_report"]["built_counts"]["spellbook"] == 1
     # The rebuilt pod re-recorded the same content-stable spell SHA, and
-    # the remote pull re-flushed the item into the fresh local cache.
+    # what came from the remote was written into the fresh local cache.
     assert Crystallizer().get_spell_crystal(spell_id).id == spell_id
-    assert (cache_root / "default" / (checkpoint_id + ".json")).is_file()
+    assert (cache_root / "default" / (checkpoint_id + ".json.gz")).is_file()
 
 
 def test_saved_conduit_formation_restores_directly_after_reboot(

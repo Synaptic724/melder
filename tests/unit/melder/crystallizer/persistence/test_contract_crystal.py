@@ -30,8 +30,8 @@ def test_dispatch_describe_and_detachment():
     Purpose:
         Verify record() routes contract twins and describe() detaches.
     Contract:
-        The twin lands in its level map (contract_count), journals kind
-        "contract", and mutating a described detail list never touches
+        The twin lands in its level map (contract_count), a capture holds it
+        under "contract", and mutating a described detail list never touches
         the twin.
     Returns:
         None.
@@ -49,8 +49,7 @@ def test_dispatch_describe_and_detachment():
     fresh = twin.describe()
     assert fresh["details_a"] == [{"spell_id": "sha-a", "permissions": "create"}]
     assert fresh["conduit_a_id"] == "conduit-a"
-    _payloads, entries, _rng = profile.capture_segment_since(0)
-    assert entries == [(1, "contract", "ct-1")]
+    assert profile.capture_whole() == {"contract": {"ct-1": fresh}}
 
 
 def test_replace_on_emit_keeps_one_snapshot_per_contract():
@@ -59,7 +58,7 @@ def test_replace_on_emit_keeps_one_snapshot_per_contract():
         Verify relationship snapshots replace by contract_id.
     Contract:
         A re-emitted contract displaces + cleans the previous snapshot;
-        the capture window reports the CURRENT detail view.
+        a capture reports the CURRENT detail view.
     Returns:
         None.
     Raises:
@@ -71,18 +70,16 @@ def test_replace_on_emit_keeps_one_snapshot_per_contract():
     profile.record(_contract(details_a=[{"spell_id": "sha-a"}]))
     assert first.cleaned is True
     assert profile.describe()["contract_count"] == 1
-    payloads, _entries, _rng = profile.capture_segment_since(0)
-    assert payloads["contract"]["ct-1"]["details_a"] == [{"spell_id": "sha-a"}]
+    assert profile.capture_whole()["contract"]["ct-1"]["details_a"] == [{"spell_id": "sha-a"}]
 
 
-def test_removal_evicts_and_captures_tombstone():
+def test_removal_evicts_the_contract() -> None:
     """
     Purpose:
         Verify contract severance leaves the record truthfully.
     Contract:
-        remove_contract_crystal cleans + evicts the twin, tolerates an
-        unrecorded contract, and captures the {"contract_id", "removed"}
-        tombstone.
+        remove_contract_crystal cleans + evicts the twin, so no capture holds
+        it any more, and tolerates an unrecorded contract.
     Returns:
         None.
     Raises:
@@ -95,13 +92,7 @@ def test_removal_evicts_and_captures_tombstone():
     assert twin.cleaned is True
     assert profile.describe()["contract_count"] == 0
     profile.remove_contract_crystal("ghost-ct")
-    payloads, _entries, _rng = profile.capture_segment_since(0)
-    assert payloads["contract_removed"]["ct-1"] == {
-        "contract_id": "ct-1", "removed": True,
-    }
-    assert payloads["contract_removed"]["ghost-ct"] == {
-        "contract_id": "ghost-ct", "removed": True,
-    }
+    assert profile.capture_whole() == {}
 
 
 def test_subtree_sweep_takes_contracts_touching_swept_conduits():

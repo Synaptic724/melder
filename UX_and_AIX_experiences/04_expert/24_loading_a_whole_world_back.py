@@ -41,7 +41,8 @@ GOAL: SEAL A WORLD, THEN UNFOLD IT AGAIN. Expert 01 taught the pod-boot
       Every `create_checkpoint` mints a new ULID and
       `list_checkpoint_ids()` returns them in exact ledger creation
       order. There is no "the checkpoint" - there is a history of them,
-      and an id is the whole handle.
+      and an id is the whole handle. Each one holds the WHOLE recorded
+      world, so any of them loads without the others.
 
       AND THE OPERATOR'S ONE-CALL VERSION
         md.CrystallizerBootstrap()
@@ -162,7 +163,7 @@ def main() -> None:
     print("  still no live object touched; that is the NEXT verb")
 
     # 5. THE BOOT VERB. Release the old runtime's name and binding claims first;
-    # the sealed checkpoint and its predecessor remain in the living recorder.
+    # the sealed checkpoint remains in the living recorder, and needs no other.
     conduit.permanent_cleanup()
     report = crystallizer.load_checkpoint(second_id)
     assert report["status"] == "complete"

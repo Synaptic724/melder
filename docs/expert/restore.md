@@ -15,9 +15,13 @@ Runtime identities are rebuilt; the translation information connects recorded an
 new identities. The separate research-record JSON lesson preserves the identity
 of the record it hydrates. Those are different contracts.
 
-Preflight can refuse an incomplete chain before construction. Preserve the full
-required profile chain when preparing a cold start; reloading a single checkpoint
-does not imply every predecessor has been reloaded.
+Preflight can refuse a load before anything is built, for example when a module can't
+be imported any more. The error names every reason.
+
+A load needs one checkpoint, because each one holds the whole recorded world. Only
+those that an older Melder has saved, up to 0.2.8355, hold what had changed, and load
+together with the ones before them. For these, reload the whole profile with
+`reload_profile_from_cache(...)`, or let `CrystallizerBootstrap` do it.
 
 ## Start again after a restart
 
@@ -32,9 +36,11 @@ report = md.CrystallizerBootstrap().with_profile("shop").bootstrap()
 - Name a profile when other programs save on the same computer. Without a name it's
   `default`, which all of them share. A start that meets the world of another program is
   refused when that program's classes aren't there.
-- Each run saves a line of checkpoints of its own. A load follows the line of the
-  checkpoint that you ask for, and leaves out what other runs saved beside it.
-  `verify_checkpoint_chain` reports on the line of the newest checkpoint.
+- It reads one checkpoint, the newest of the profile, and after the start only that one
+  is in memory. To go back to an older one, read it with `reload_cached_checkpoint(id)`,
+  and then load it.
+- A damaged file stops the start, and the error names it. Put a copy of it back, or
+  delete it. The next start then takes the checkpoint before it.
 - [Where Melder stores things](../reference/storage.md) names the folders, and how to
   move them.
 
@@ -53,8 +59,8 @@ mutable contents of previously created objects. A later `meld` creates fresh sta
 
 Released names disappear from later checkpoints while earlier sealed checkpoints
 retain their earlier structure. Formations rooted at a named lesser include its
-required ancestry and selected subtree. Record schema **3.0.0** makes older
-root-only readers refuse safely; valid older root-only records remain readable.
+required ancestry and selected subtree. The record format is **6.0.0**: Melder reads
+the formats from 5.0 on, and an older Melder can't load what this version saves.
 
 Quiesce ordinary lesser/SpellSpace creation, cleanup and lineage changes during
 live restore. Transaction load authority does not drain those pool cycles.
@@ -75,10 +81,11 @@ live restore. Transaction load authority does not drain those pool cycles.
 
 Expert 24 keeps the recorder alive and retires the original root before rebuilding it. Expert 27
 flushes, tears down the root, creates a new runtime, and reads the cache again.
-The latter deliberately reports an admission refusal if the bundle is incomplete.
+The latter reports a refusal when you run it as a script: its class lives in the script
+itself, and that can't be imported again.
 A script finishing successfully therefore does not, on its own, prove a complete
 world was restored. Read the reported status, built resources, and shortfalls.
 
 `CrystallizerBootstrap` packages the restart sequence into a one-shot operation:
 activate, attach configured storage, reload, verify, load, report. Its empty-history
-case differs from a broken chain. Use the pod-boot lesson for its complete setup.
+case differs from a damaged checkpoint, which stops the start. Use the pod-boot lesson for its complete setup.

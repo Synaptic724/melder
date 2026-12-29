@@ -14,35 +14,39 @@ GOAL: BOOTING A POD. Advanced 17-18 taught checkpoint and load as two
       the order encodes reasoning you would otherwise have to rediscover
       after a bad restart.
 
-      THE SEVEN STEPS
+      THE SIX STEPS
         1. Activate the crystallizer (the persistence system comes up
            with it).
         2. Attach the external manager, when one is configured.
-        3. Reload the profile's LOCAL cache. An empty cache is tolerated.
-        4. Pull the profile's REMOTE history when enabled AND a manager
-           is attached - then RE-FLUSH the pulled ids so the local cache
-           actually holds them.
-        5. Pull REMOTE FORMATIONS (mesh-aware boot). Default-on when the
+        3. Read the profile's NEWEST CHECKPOINT, from the LOCAL folder,
+           or from the REMOTE when that is enabled AND a manager is
+           attached. ONE IS ENOUGH: each holds the whole recorded world.
+           What came from the remote is written into the folder, too.
+           Finding none is tolerated.
+        4. Pull REMOTE FORMATIONS (mesh-aware boot). Default-on when the
            attached manager carries the generic fetch+list lanes;
            legacy-only managers skip SILENTLY.
-        6. Verify the chain. "broken" REFUSES loudly; anything else rides
-           the report.
-        7. Load the most recent checkpoint by EXACT LEDGER INSERTION
-           ORDER - not by timestamp.
+        5. Verify it. "broken" REFUSES loudly; anything else rides the
+           report.
+        6. Load it.
 
       WHY THE ORDER IS LOAD-BEARING
-      Local before remote (3 before 4) means a pod that cannot reach the
-      network still boots on what it has. The re-flush inside step 4 is
-      the part people miss: pulling remote history does not by itself put
-      it in the local cache, so a pod that pulled and then lost the
-      network would have come back empty. Verify (6) sits BEFORE load (7)
-      so a broken chain refuses instead of half-restoring a world. And
-      insertion order rather than timestamp in step 7 means two
-      checkpoints written in the same second still have one answer.
+      Step 3 asks both places BEFORE it reads anything, so a pod whose
+      folder is older than its remote does not boot an old world. Writing
+      it into the folder is the part people miss: a pod that pulled and
+      then lost the network would otherwise come back empty the next
+      time. And with_pull_remote(False) boots it from the folder alone.
+      Verify (5) sits BEFORE load (6) so damaged history refuses instead
+      of half-restoring a world.
+
+      WHAT CAN STILL BE "BROKEN". A checkpoint of today stands alone and
+      is always intact. An older melder saved only the changes, so for
+      such files a start reads ALL of the profile, and a gap between
+      them is what "broken" means.
 
       THE TWO REFUSAL SHAPES, BOTH DELIBERATE
-        BROKEN CHAIN     -> RuntimeError. Loud. There is no correct
-                            partial restore of a broken lineage.
+        DAMAGED HISTORY  -> an error that names it. Loud. There is no
+                            correct partial restore of it.
         NO HISTORY AT ALL-> boots an EMPTY WORLD, `restored_checkpoint_id`
                             is None. A first boot is not an error.
       That distinction is the whole difference between "nothing to
@@ -82,9 +86,10 @@ def main() -> None:
     assert boot.with_preflight_gate(True) is boot
     print("boot staged for profile 'expert-pod'")
 
-    # No external manager attached, no remote pull requested - so steps 2,
-    # 4 and 5 have nothing to do. This is the offline restart case, and it
-    # is the one that must work when everything else is on fire.
+    # No external manager attached, no remote pull requested - so steps 2
+    # and 4 have nothing to do, and step 3 looks into the folder alone.
+    # This is the offline restart case, and it is the one that must work
+    # when everything else is on fire.
     report = boot.bootstrap()
     assert isinstance(report, dict)
     print("bootstrap ran; report keys:", len(report))
@@ -119,8 +124,8 @@ def main() -> None:
         print("second bootstrap refused:", type(error).__name__)
 
     print()
-    print("the ORDER is the product - local before remote, verify before load")
-    print("broken chain REFUSES; no history at all boots empty. not the same.")
+    print("the ORDER is the product - find the newest, verify, then load")
+    print("damaged history REFUSES; no history boots empty. not the same.")
 
 
 if __name__ == "__main__":

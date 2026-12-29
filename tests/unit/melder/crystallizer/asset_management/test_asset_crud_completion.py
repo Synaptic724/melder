@@ -55,11 +55,14 @@ def test_contract_shape_rows_mirror_real_producers():
     Contract:
         Each kind's key inventory names record_version plus the keys its
         REAL producer emits (checkpoint = to_cached_item, formation =
-        capture_formation_record, emission = the tap envelope).
+        capture_formation_record, emission = the tap envelope). A checkpoint
+        has exactly the named keys, in this order.
     """
     shapes = MeshInterfaceContract.describe()["payload_shapes"]
-    assert "captured_payloads" in shapes["checkpoint"]["keys"]
-    assert "journal_segment" in shapes["checkpoint"]["keys"]
+    record = PersistenceSystem()
+    checkpoint = record.cached_item_form(record.create_checkpoint())
+    record.cleanup()
+    assert shapes["checkpoint"]["keys"] == list(checkpoint)
     assert "payloads" in shapes["formation"]["keys"]
     assert "scope" in shapes["formation"]["keys"]
     assert shapes["index_graft"]["keys"][1] == "graft_kind"
