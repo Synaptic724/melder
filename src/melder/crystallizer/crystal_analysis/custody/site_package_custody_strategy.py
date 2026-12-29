@@ -253,7 +253,8 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
               retention-only by law.
             - The answer is the one of `InstalledPackages.package_of`:
               the package whose files hold the module, in the version
-              of the load that is running. The spell_id of a class
+              of the load that is running, or in the installed one when
+              the module isn't loaded. The spell_id of a class
               counts the same one (GitHub #523). Until 0.2.8364 the
               first package under the module's first name was taken,
               so a class of `google.cloud.storage` named
@@ -270,9 +271,10 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
             module_name:
                 Canonical module name being walked.
             module_path:
-                Physical module path (unused; `InstalledPackages` knows
-                the file of a loaded module, and the path already
-                classified custody).
+                Physical module path. It says where a module lies that
+                isn't loaded (GitHub #537). For a loaded one,
+                `InstalledPackages` takes the file that it was loaded
+                from.
 
         Returns:
             Optional[Dict[str, object]]:
@@ -286,7 +288,7 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
         """
         self.check_cleaned()
         try:
-            package, _, version = self._installed_packages.package_of(module_name).partition("==")
+            package, _, version = self._installed_packages.package_of(module_name, module_path).partition("==")
         except (OSError, ValueError):
             # The package's own files: one that can't be opened, or whose bytes aren't text.
             return None

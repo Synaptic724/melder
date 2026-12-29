@@ -50,6 +50,19 @@ def test_a_module_names_its_own_package_and_not_the_first_one_under_that_name(
     strategy.cleanup()
 
 
+def test_a_module_that_is_not_loaded_names_its_own_package_too(site: MadeUpSite) -> None:
+    """A bind loads no module any more (GitHub #537), so the record hands over the file that it has found."""
+    strategy = SitePackageCustodyStrategy((site.folder.resolve(),))
+
+    payload = strategy.harvest_provenance(
+        module_name="cloudy.storage", module_path=(site.folder / "cloudy" / "storage" / "__init__.py").resolve(),
+    )
+
+    assert payload is not None
+    assert (payload["distribution_name"], payload["distribution_version"]) == ("cloudy-storage", "3.5")
+    strategy.cleanup()
+
+
 def test_two_modules_under_one_first_name_keep_their_answers_apart(site: MadeUpSite) -> None:
     """What was found for the first one isn't given to the second one, in either order, and not when asked again."""
     for module in ("cloudy.api_core", "cloudy.storage"):

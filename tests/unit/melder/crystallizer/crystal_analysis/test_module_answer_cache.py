@@ -13,7 +13,6 @@ Runs only on 3.14t (melder package root import chain).
 import gc
 import hashlib
 import importlib
-import importlib.util
 import os
 import pathlib
 import random
@@ -36,6 +35,7 @@ from melder.crystallizer.crystal_analysis.custody.synthetic_custody_strategy imp
     SyntheticCustodyStrategy,
 )
 from melder.crystallizer.crystal_analysis.module_answer_cache import ModuleAnswerCache
+from melder.crystallizer.crystal_analysis.module_finder import ModuleFinder
 from melder.crystallizer.crystal_analysis.physical_source_cache import (
     PhysicalSourceCache,
 )
@@ -242,12 +242,12 @@ def _watch_analysis_work(monkeypatch: pytest.MonkeyPatch) -> CallCounts:
         monkeypatch: The test's monkeypatch.
 
     Returns:
-        CallCounts: Counting `Path.resolve`, `importlib.util.find_spec` and the synthetic strategy's `matches`
+        CallCounts: Counting `Path.resolve`, `ModuleFinder.find` and the synthetic strategy's `matches`
             (the custody chain's first question).
     """
     calls = CallCounts(monkeypatch)
     calls.watch(pathlib.Path, "resolve")
-    calls.watch(importlib.util, "find_spec")
+    calls.watch(ModuleFinder, "find")
     calls.watch(SyntheticCustodyStrategy, "matches")
     return calls
 
@@ -263,7 +263,7 @@ def test_a_second_analysis_of_an_unchanged_world_resolves_matches_and_probes_not
     calls = _watch_analysis_work(monkeypatch)
     _described(answer_world)
     assert calls.counts["resolve"] > 0
-    assert calls.counts["find_spec"] > 0
+    assert calls.counts["find"] > 0
     assert calls.counts["matches"] > 0
     calls.reset()
 
@@ -656,7 +656,7 @@ def test_an_analyzer_with_its_own_fact_strategies_derives_every_module_again(
     )
     described = _described(answer_world, custom)
 
-    assert calls.counts["find_spec"] > 0
+    assert calls.counts["find"] > 0
     assert described["module_to_direct_dependencies"][AnswerWorld.CORE] == [
         AnswerWorld.HELPERS, AnswerWorld.PACKAGE, "os", "json",
     ]

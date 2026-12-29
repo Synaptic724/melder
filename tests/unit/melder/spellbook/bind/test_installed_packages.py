@@ -244,6 +244,55 @@ def test_a_module_that_comes_with_an_upgrade_counts_with_the_new_version(
     assert packages.package_of("made_up_shared.b") == "shared-b==1.0"
 
 
+def test_a_module_that_is_not_loaded_is_found_by_its_file(site: MadeUpSite, packages: InstalledPackages) -> None:
+    """Without the file, only the first part of its name says anything, and several packages share it (GitHub #537)."""
+    site.install("google-api-core", "1.0", {"google/api_core/__init__.py": EMPTY})
+    site.install("google-cloud-storage", "2.0", {"google/cloud/storage/__init__.py": EMPTY})
+    file = (site.folder / "google" / "cloud" / "storage" / "__init__.py").resolve()
+
+    assert packages.package_of("google.cloud.storage", file) == "google-cloud-storage==2.0"
+
+
+def test_an_answer_for_a_module_that_is_not_loaded_is_not_kept(site: MadeUpSite, packages: InstalledPackages) -> None:
+    """Its package can be upgraded at any time, and nothing here would notice that."""
+    site.install("made-up-tool", "1.0", {"made_up_tool/__init__.py": EMPTY})
+    file = (site.folder / "made_up_tool" / "__init__.py").resolve()
+    assert packages.package_of("made_up_tool", file) == "made_up_tool==1.0"
+
+    site.install("made-up-tool", "2.0", {"made_up_tool/__init__.py": EMPTY})
+
+    assert packages.package_of("made_up_tool", file) == "made_up_tool==2.0"
+
+
+def test_an_answer_for_a_module_that_is_not_loaded_does_not_stand_for_a_later_load(
+        site: MadeUpSite, packages: InstalledPackages,
+) -> None:
+    """The code of 2.0 runs in the end, so 2.0 counts, also after another upgrade."""
+    site.install("made-up-tool", "1.0", {"made_up_tool/__init__.py": EMPTY})
+    file = (site.folder / "made_up_tool" / "__init__.py").resolve()
+    assert packages.package_of("made_up_tool", file) == "made_up_tool==1.0"
+
+    site.install("made-up-tool", "2.0", {"made_up_tool/__init__.py": EMPTY})
+    site.load("made_up_tool")
+
+    assert packages.package_of("made_up_tool") == "made_up_tool==2.0"
+    site.install("made-up-tool", "3.0", {"made_up_tool/__init__.py": EMPTY})
+    assert packages.package_of("made_up_tool", file) == "made_up_tool==2.0"
+
+
+def test_for_a_loaded_module_the_file_that_it_was_loaded_from_counts(
+        site: MadeUpSite, packages: InstalledPackages,
+) -> None:
+    """The file that somebody hands over is only for a module that isn't loaded."""
+    site.install("shared-a", "1.0", {"made_up_shared/a.py": EMPTY})
+    site.install("shared-b", "2.0", {"made_up_shared/b.py": EMPTY})
+    site.load("made_up_shared.b")
+
+    other = (site.folder / "made_up_shared" / "a.py").resolve()
+
+    assert packages.package_of("made_up_shared.b", other) == "shared-b==2.0"
+
+
 def test_threads_that_ask_at_once_get_one_answer_from_one_search(
         site: MadeUpSite, packages: InstalledPackages, searches: List[int],
 ) -> None:

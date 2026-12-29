@@ -59,6 +59,8 @@ class InstalledPackages(Cleanable):
           is loaded already keeps the old version here, like its code. When it's loaded again, with `importlib.reload`
           or a new import, it's looked up again, so its new classes count with the new version (GitHub #526). What was
           read about a package counts as long as that version is installed.
+        - Whoever asks about a module that isn't loaded can say where its file is. Such an answer isn't kept, because
+          nothing would show that it's out of date (GitHub #537).
         - All installed packages are searched only when the one with the import's own name doesn't hold the module, and
           once for all. A first name that this search didn't find starts one more search, because its package may have
           been installed since. After that, it stays unknown.
@@ -140,16 +142,20 @@ class InstalledPackages(Cleanable):
             del self._names
         del self._lock
 
-    def package_of(self, module: str) -> str:
+    def package_of(self, module: str, file: Optional[pathlib.Path] = None) -> str:
         """
         Return the installed package that a module comes from.
 
         Contract:
-            The answer goes with the load of the module that it was made for. A module that was loaded again since then
-            has another `__spec__`, and is looked up again. When a module is no longer loaded, its last answer stays.
+            - The answer goes with the load of the module that it was made for. A module that was loaded again since
+              then has another `__spec__`, and is looked up again. When a module is no longer loaded, its last answer
+              stays.
+            - The answer for a module that hasn't been loaded names the version that is installed now. It isn't kept.
 
         Args:
-            module: The full name of an imported module, such as `google.cloud.storage.client`.
+            module: The full name of a module, such as `google.cloud.storage.client`.
+            file: Where a module lies that isn't loaded, resolved. Without it, only the first part of the name counts
+                for such a module. A loaded one knows its file itself.
 
         Returns:
             str: `<package>==<version>`, or `UNKNOWN` when no package has the first part of that name.
@@ -169,15 +175,18 @@ class InstalledPackages(Cleanable):
         if known is None or (spec is not None and known[1] is not spec):
             with self._lock:
                 self.check_cleaned()
-                known = self._answers[module] = (self._look_up(module), spec)
+                known = (self._look_up(module, file), spec)
+                if loaded is not None:
+                    self._answers[module] = known
         return known[0]
 
-    def _look_up(self, module: str) -> str:
+    def _look_up(self, module: str, file: Optional[pathlib.Path]) -> str:
         """
         Find the package of a module that nobody has asked for since it was loaded (the class Contract has the order).
 
         Args:
             module: The module's full name.
+            file: The resolved file of a module that isn't loaded, or None.
 
         Returns:
             str: `<package>==<version>`, or `UNKNOWN`.
@@ -186,7 +195,7 @@ class InstalledPackages(Cleanable):
             The caller holds the lock.
         """
         first_name = module.partition(".")[0]
-        file = self._file_of(module)
+        file = self._file_of(module) or file
         answers: List[str] = []
 
         own = self._package(first_name)

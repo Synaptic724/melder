@@ -6,14 +6,14 @@ Purpose:
     Crystallizer recording, each bind analyses its spell module's whole world.
     Before this cache every analysis resolved each module's path again (a
     `Path.resolve`, about 0.1-0.2 ms on Windows), matched its custody again (more
-    resolves and `Path.is_relative_to` root walks), re-ran the member-submodule
-    `find_spec` probe of every `from x import name` and resolved the policy roots
+    resolves and `Path.is_relative_to` root walks), looked up again whether the name
+    in every `from x import name` is a submodule and resolved the policy roots
     again, so a configure binding N spells over M modules paid N x M of each.
 
 Contract:
     - An answer is reused only while what it was derived from is unchanged: a
       module's path while the same module object (held weakly) has the same
-      `__file__`, or - for a module not imported, found by `find_spec` - while
+      `__file__`, or - for a module not imported, found by `ModuleFinder` - while
       `sys.path` is the same; a path's custody kind under the same policy roots; a
       loaded module's facts while its module object and import spec (`__spec__`,
       which `importlib.reload` replaces) and resolved path are unchanged, and a
@@ -66,7 +66,7 @@ ModuleReference = Optional[weakref.ref[Any]]
 SpecReference = Optional[weakref.ref[Any]]
 # (module reference, the object's `__file__` text or None, resolved path text or None,
 # the `sys.path` the answer was found on - kept only when there was no module object,
-# because then the answer came from `find_spec`, which searches `sys.path`)
+# because then the answer came from `ModuleFinder`, which searches `sys.path`)
 RememberedModulePath = Tuple[ModuleReference, Optional[str], Optional[str], Optional[Tuple[str, ...]]]
 # One physical module's walk facts: dependency candidates (after member probes),
 # from-import diagnostics, source sha256 (None for an empty source) and export
@@ -366,7 +366,7 @@ class ModuleAnswerCache:
         Contract:
             A hit requires the same module object (or none) and the same
             `__file__` text as when the path was kept. With no module object
-            the path came from `find_spec`, so a hit also requires the same
+            the path came from `ModuleFinder`, so a hit also requires the same
             `sys.path`.
 
         Args:

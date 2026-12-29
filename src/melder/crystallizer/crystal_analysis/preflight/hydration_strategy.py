@@ -1,5 +1,4 @@
 
-import importlib.util
 import sys
 from pathlib import PureWindowsPath
 from types import ModuleType
@@ -8,6 +7,7 @@ from typing import Dict, List, Optional
 from melder.crystallizer.crystal_analysis.crystal_analyzer import (
     CrystalAnalyzer,
 )
+from melder.crystallizer.crystal_analysis.module_finder import ModuleFinder
 from melder.crystallizer.crystal_analysis.preflight.persistence_analysis_strategy import (
     PersistenceAnalysisStrategy,
 )
@@ -30,8 +30,10 @@ class HydrationStrategy(PersistenceAnalysisStrategy):
           doesn't have), or another program has saved it.
         - "warning": the restore completes but this custody shortfalls
           (replay_required target kinds).
-        - Module probing uses importlib.util.find_spec (spec lookup
-          only; nothing imports during analysis).
+        - Whether a module is there, `ModuleFinder` says, and it loads
+          nothing. Until 0.2.8365, Python's `find_spec` was asked, which
+          ran the package of each module, also when the load was refused
+          after that (GitHub #537).
         - A class from the file that was started (`__main__`) isn't looked
           up that way, because Python can't (0.2.8362, GitHub #515). It
           rebuilds when a program with that file name runs, and has the
@@ -72,7 +74,7 @@ class HydrationStrategy(PersistenceAnalysisStrategy):
         failure mid-replay tears down every unit built so far in reverse
         order. Refusing early is therefore strictly cheaper than
         discovering an unimportable root halfway through.
-        The find_spec probe never imports, honouring the rule that a
+        The probe never imports, honouring the rule that a
         probe must not cause the effect it is checking for.
         The S2 downgrade encodes opt-in physical custody: an absent
         module whose source text was RETAINED drops from blocker to
@@ -148,11 +150,7 @@ class HydrationStrategy(PersistenceAnalysisStrategy):
             if module_name == "__main__":
                 started_file_classes[spell_id] = payload
                 continue
-            try:
-                spec = importlib.util.find_spec(module_name)
-            except (ImportError, ValueError):
-                spec = None
-            if spec is None:
+            if ModuleFinder.find(module_name) is None:
                 # S2 physical custody: retained source text downgrades
                 # the absent-module blocker - the engine's rebuild lane
                 # reconstructs it through the synthetic module path with

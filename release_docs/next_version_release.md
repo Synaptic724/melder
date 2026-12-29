@@ -1,4 +1,4 @@
-# Melder 0.2.8365
+# Melder 0.2.8366
 
 **Unreleased**
 
@@ -400,6 +400,33 @@ alphabet that shares the first part of the name.
 - What you saved before still loads, and keeps what it says.
 
 The first bind of such a class is faster, too: with 66 packages installed, it takes about 220 milliseconds less.
+
+## A bind loads none of your modules
+
+With the Crystallizer on, a bind writes down which modules a class needs, also those that it only imports in a method,
+or under `if TYPE_CHECKING:`. To find them, it asked Python, and Python loaded them. So a bind ran code that your
+program hadn't asked for (GitHub issue #537):
+
+```python
+class Report:
+    def render(self):
+        from shop.heavy import draw  # until now, binding Report ran shop/heavy.py
+
+        return draw()
+```
+
+- **A bind could end the program,** when that module is a script that calls `sys.exit()`.
+- **Two threads could wait for each other,** when one of them was loading that module, and the module binds a class
+  itself. After 30 seconds, the import failed.
+- **The check before a load** ran the package of every saved class, also when it then refused the load.
+
+Now Melder looks for the file itself, and runs nothing. A save records the same as before, and the spell_ids stay.
+
+**What to watch for:** a module that does something when it's loaded, such as signing itself in as a plugin, isn't
+loaded by a bind any more. Import it in your program, as you have to when nothing is recorded.
+
+One thing in the record is right now that was wrong. When a method says `import shop.pdf`, and `shop/pdf/__init__.py`
+says `from .page import Page`, the record named `shop.page`, which doesn't exist, and left out `shop.pdf.page`.
 
 ## A class that needs a spell space is refused with the reason, and only while it needs one
 
@@ -874,10 +901,10 @@ the limit. The README, the guide on registration and the operating sheet for age
 are checked, too (GitHub issues #459 and #461). The new internal `InstalledPackages` documents which package a module
 comes from, and belongs to the Aether (GitHub issues #463, #486 and #526).
 
-The internal-bind guard manifest holds 651 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The internal-bind guard manifest holds 652 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
-`StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, and the binding pipeline's
-`InstalledPackages` with its value `InstalledPackage` joined it.
+`StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
+`InstalledPackages` with its value `InstalledPackage`, and the Crystallizer's `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8365.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8366.
