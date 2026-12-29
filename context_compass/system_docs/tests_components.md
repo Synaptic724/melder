@@ -1745,8 +1745,9 @@ Protects (the counts are the tests that the runner collects):
   bind beside an automatic checkpoint, another program reading the oldest file, two writers of one formation.
 - `tests/integration/melder/crystallizer/test_restart_integration.py` (6): a program saves, ends and starts again. The
   database is a stand-in, and a new Aether stands for a new process.
-- `tests/integration/melder/storage/test_storage_integration.py` (8): real processes, each with its own home; nothing
-  is written into the installed package.
+- `tests/integration/melder/storage/test_storage_integration.py` (8): real processes, each with its own home but the two newest,
+  which set no `MELDER_HOME` and store where the system that runs them does; nothing is written into the installed
+  package.
 Open (no test):
 - the usual folders on a real macOS (not run).
 
@@ -2617,9 +2618,9 @@ Purpose:
 - validate descriptor/ACL/viewer and conduit/dev_ops slices with real objects
 Protects:
 - a failed ownership transfer gives everybody what they had, and the call leaves no helper behind (0.2.8355, GitHub
-  #475, #490): `test_conduit_component_failed_transfer_gives_shares_back.py` (11; the failure is forced
-  at the transfer's last step, commit fa66e1f7e). Open: no test fails it at an earlier step or with
-  `force_unshare=False`, and a borrower whose root is ending is shown with a stand-in only, not with two threads
+  #475, #490): `test_conduit_component_failed_transfer_gives_shares_back.py` (71: every step, before and
+  after its work, with each value of `force_unshare` and `move_creations`; 0.2.8369). A borrower whose root ends is
+  shown with two threads in `test_conduit_component_a_root_ends_during_a_transfer.py`
 - an error late in a teardown is logged, because a part that borrows a logger doesn't end it (0.2.8355, GitHub #493):
   `test_conduit_component_teardown_errors_reach_the_log.py` (2)
 - the descriptor manager keeping frame, conduit and spell records coherent; one ACL
