@@ -28,7 +28,7 @@ taken, the transfer raises before anything changes."
   them - OPEN FINDING, GitHub #403"
   after: a conduit that is ending drops nothing at the end of a link; its store closes them a moment later.
 - "a sever marks each side that borrowed (...) and there every SpellContract consumer, not only those of the copies
-  that left" after: see Unknowns of the ward's patch.
+  that left" after: it marks, and drops, only the consumers of what left with the link.
 - "A moved entry replaces what the target's store holds under that id, undisposed"
   after: a moved entry never replaces anything; a taken place refuses the transfer.
 - new: at the end of a frame, a borrower's root ends before its lender's; in a ring, one has to be first.

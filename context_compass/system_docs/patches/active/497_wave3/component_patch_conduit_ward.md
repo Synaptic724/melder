@@ -26,8 +26,15 @@ Unchanged.
   only those that it made. When a dependency can't be added, its entry goes again. A link that was there before stays,
   also the one to the lender itself.
 
+- "a sever marks each side that borrowed (...) and there every SpellContract consumer, not only those of the copies
+  that left" (`src_architecture.md`, and the same in this component)
+  after: a sever, and a remove-all, mark and drop only the consumers of what left with the link, active and parked, by
+  one list of addresses. A consumer of another lender is neither marked nor dropped (melder_1, 2026-12-29).
+- new: a failed pull takes back only what it added itself, shares as well as links. Today, a failed pull of a root that
+  was pulled before without its dependencies also takes the earlier share away (run by melder_1).
+
 ## Interface and failure modes
-No new call, no new error. A failed pull leaves the links as they were.
+No new call, no new error. A failed pull leaves the links and the earlier shares as they were.
 
 ## State, lifecycle, ordering
 A contract holds what was borrowed over it, as today; no new owner and no new lock.
@@ -40,5 +47,4 @@ Cases 1 to 3, 16 and 21 of the ward's draft as far as they concern these tickets
 the same moment. One existing test says the opposite of the failed pull and changes.
 
 ## Unknowns
-1. Does a sever still mark every SpellContract consumer of the Book for revalidation, or only those of what left? The
-   plan speaks of what is dropped.
+None. melder_1 answered on 2026-12-29: see the marks under Behavior.
