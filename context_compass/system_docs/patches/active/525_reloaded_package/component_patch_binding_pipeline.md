@@ -28,7 +28,8 @@ new.
 `InstalledPackages`' node in the source graph ("kept for each module").
 
 ## Validation
-Two tests that fail first: the answer names the new version after a reload, and the new class binds in another Spellbook.
+Two tests that fail first: the answer names the new version after a reload, and the new class binds in another
+Spellbook.
 
 ## Unknowns
 1. The old class, asked for again after the reload, gets the new version, as on 0.2.8362. Which load a class came from
