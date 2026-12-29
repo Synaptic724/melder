@@ -623,6 +623,15 @@ yet.*
 configured time, and raises when they stay, and a world that Nexus made for its rooms ends with its last room.
 `cluster.cleanup()` does all that `delete_cluster` does. Neither is refused. *Not built yet.*
 
+### D80. Recording loads no module
+
+2026-12-29, #537. For Crystallizer.
+
+Neither a bind nor the check before a load loads a module that the program hasn't loaded. Melder searches for a
+module itself, and runs nothing. A module that does something when it's loaded, such as signing itself in as a
+plugin, isn't loaded by a bind any more; the program imports it. *Not built yet.* Turned down: recording only
+what is loaded, and loading a module and taking it out again.
+
 ## Rooms
 
 ### D51. A room is a container of policies and features, and the user decides
