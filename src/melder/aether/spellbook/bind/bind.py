@@ -869,16 +869,6 @@ class Bind(Cleanable):
             # manifest, hashed apart, so one object is one spell: the duplicate-id refusals downstream
             # refuse a second registration of it.
             spell_id: str = self._spell_code_digest.spell_id(spell)
-            # The index keeps the binding of its first version - this one: the kind of spellframe and the
-            # address it gives - and every later version of it must be bound the same way
-            # (`SpellIndex.check_admits`, run before a version is staged or moved onto it).
-            spell_index = SpellIndex.for_binding(
-                spell_id,
-                spellframe=spellframe,
-                spell_name=str(spell_name),
-                binding_name=binding_name,
-            )
-
             # Check if this should be treated as an "existing creation"
             is_instance = isinstance(
                 binding_profile, (InstanceBindingProfile, OtherBindingProfile)
@@ -926,39 +916,56 @@ class Bind(Cleanable):
             # ------------------------------------------------------------------
             # 6. Construct the Spell object
             # ------------------------------------------------------------------
-            new_spell = Spell(
-                spell=spell,
-                spell_index=spell_index,
+            # The index is made only here, after every check that can refuse the bind, and it is ended when
+            # `Spell` itself refuses (0.2.8371, GitHub #500).
+            # The index keeps the binding of its first version - this one: the kind of spellframe and the
+            # address it gives - and every later version of it must be bound the same way
+            # (`SpellIndex.check_admits`, run before a version is staged or moved onto it).
+            spell_index = SpellIndex.for_binding(
+                spell_id,
                 spellframe=spellframe,
-                binding_name=binding_name,
                 spell_name=str(spell_name),
-                existence=existence,
-                spell_type=spell_type,
-                profile=provisional_general_profile,
-                spell_id=spell_id,
-                permissions=permissions,
-                aetheric_frame=aetheric_frame,
-                existing_object=spell if is_instance else None,
-                spellbook=self._spellbook,
-                disposal_method_names=resolved_disposal_method_names,
-                resolvable=resolvable,
-                spellframe_kind=spellframe_kind,
-                implemented_protocols=implemented_protocols,
-                managed_spell_mode=normalized_managed_mode,
-                managed_spell_limit=normalized_managed_limit,
-                managed_spell_timeout_seconds=normalized_managed_timeout,
-                managed_spell_reset_methods=normalized_managed_reset_methods,
-                managed_spell_baseline_idle=normalized_elastic_retention[0],
-                managed_spell_stretch_percent=normalized_elastic_retention[1],
-                managed_spell_settle_time_seconds=normalized_elastic_retention[2],
-                managed_spell_decay_percent_per_interval=normalized_elastic_retention[3],
-                managed_spell_decay_interval_seconds=normalized_elastic_retention[4],
-                # Owner ruling 2026-07-19: leftover bind kwargs flow into
-                # Spell's OWN kwargs channel (Spell.__init__ stores them as
-                # spell.metadata). Native params stay sovereign: a colliding
-                # key fails loudly from Spell's signature.
-                **kwargs,
+                binding_name=binding_name,
             )
+            constructed = False
+            try:
+                new_spell = Spell(
+                    spell=spell,
+                    spell_index=spell_index,
+                    spellframe=spellframe,
+                    binding_name=binding_name,
+                    spell_name=str(spell_name),
+                    existence=existence,
+                    spell_type=spell_type,
+                    profile=provisional_general_profile,
+                    spell_id=spell_id,
+                    permissions=permissions,
+                    aetheric_frame=aetheric_frame,
+                    existing_object=spell if is_instance else None,
+                    spellbook=self._spellbook,
+                    disposal_method_names=resolved_disposal_method_names,
+                    resolvable=resolvable,
+                    spellframe_kind=spellframe_kind,
+                    implemented_protocols=implemented_protocols,
+                    managed_spell_mode=normalized_managed_mode,
+                    managed_spell_limit=normalized_managed_limit,
+                    managed_spell_timeout_seconds=normalized_managed_timeout,
+                    managed_spell_reset_methods=normalized_managed_reset_methods,
+                    managed_spell_baseline_idle=normalized_elastic_retention[0],
+                    managed_spell_stretch_percent=normalized_elastic_retention[1],
+                    managed_spell_settle_time_seconds=normalized_elastic_retention[2],
+                    managed_spell_decay_percent_per_interval=normalized_elastic_retention[3],
+                    managed_spell_decay_interval_seconds=normalized_elastic_retention[4],
+                    # Owner ruling 2026-07-19: leftover bind kwargs flow into
+                    # Spell's OWN kwargs channel (Spell.__init__ stores them as
+                    # spell.metadata). Native params stay sovereign: a colliding
+                    # key fails loudly from Spell's signature.
+                    **kwargs,
+                )
+                constructed = True
+            finally:
+                if not constructed:
+                    spell_index.cleanup()
 
         # User callbacks may register hooks or bind recursively; do not hold the
         # construction lock while calling them. The captured tuples stay stable.

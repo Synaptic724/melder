@@ -1,5 +1,6 @@
 import threading
-from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple, ClassVar
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Set, Tuple, ClassVar
 
 if TYPE_CHECKING:
     from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
@@ -11,6 +12,7 @@ from melder.utilities.helpers.ulid_factory import new_ulid
 
 # Melder imports
 from melder.aether.conduit.conduit_cluster import ConduitCluster
+from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
 from melder.aether.aetheric_frame.dev_ops.devops_identity import DevopsIdentity
 from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
@@ -899,6 +901,38 @@ class ConduitCloud(Cleanable):
             del self._conduit_clusters[self._cluster_names_by_id.pop(cluster.id)]
             return True
 
+    @contextmanager
+    def _outside_clusters(self, conduit_id: str) -> Iterator[None]:
+        """
+        Internal
+        Keep a conduit that is in no cluster out of every cluster while the caller changes what forbids it.
+
+        Contract:
+            - Refuses a conduit that is in a cluster, or being admitted to one.
+            - Holds the Cloud lock while the caller runs, so no join of this conduit can start meanwhile.
+              Keep the block to the one write that needs it.
+
+        Args:
+            conduit_id (str): The conduit.
+
+        Threading:
+            Takes the Cloud lock for the whole block. The caller may hold the conduit's ward lock; nothing
+            that holds the Cloud lock takes a ward lock.
+
+        Raises:
+            RuntimeError: If the conduit is in a cluster.
+
+        Returns:
+            Iterator[None]: The context in which the caller writes.
+        """
+        with self._lock:
+            if conduit_id in self._pending_cluster_admissions or self.get_clusters_for_conduit(conduit_id):
+                raise RuntimeError(
+                    f"Conduit {conduit_id} is in a cluster, and a block_all conduit takes part in none. Remove "
+                    f"it from the cluster first."
+                )
+            yield
+
     def add_conduit_to_cluster(self, conduit: Conduit, cluster_name: str) -> None:
         """
         Add one conduit to one frame-local cluster.
@@ -946,6 +980,13 @@ class ConduitCloud(Cleanable):
         with self._lock:
             cluster = self._get_cluster(cluster_name)
             self._assert_normal_conduit(conduit)
+            # A `block_all` conduit takes part in no contract, so it joins no cluster (#422). Read under the
+            # Cloud lock, which `set_new_policy("block_all")` holds while it looks for a membership.
+            if conduit.policy is Policies.block_all:
+                raise RuntimeError(
+                    f"Conduit {conduit.id} has policy block_all, which takes part in no contract, so it joins "
+                    f"no cluster. Set another policy first."
+                )
             # Exclusive membership: reserve before releasing the Cloud lock so
             # competing adds cannot both observe an unclaimed conduit. The
             # reservation covers add_member's publication and recording callback.

@@ -16,6 +16,7 @@ from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
 from melder.aether.conduit.creations.creations import Creations
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
+from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request import (
     ChangeTransactionType,
 )
@@ -1356,10 +1357,10 @@ class ConduitCluster(Cleanable):
                         ChangeTransactionType.CLUSTER_LINK,
                         conduits=[peer, owner],
                     ):
-                        peer.add_spell_to_contract(
+                        peer._add_spell_to_contract(
                             spell=spell,
                             conduit=owner,
-                            permissions=spell.permissions,
+                            permissions=Permissions.for_lending(spell.permissions),
                             aetheric_frame=self._aetheric_frame_name,
                             reason=DetailReason.root,
                             root_spell_id=cluster_root_id,
@@ -1404,7 +1405,7 @@ class ConduitCluster(Cleanable):
                     ChangeTransactionType.CLUSTER_LINK,
                     conduits=[peer, owner],
                 ):
-                    peer.remove_root_from_contracts(
+                    peer._remove_root_from_contracts(
                         root_spell_id=cluster_root_id,
                         conduit=owner,
                         aetheric_frame=self._aetheric_frame_name,
@@ -1417,10 +1418,10 @@ class ConduitCluster(Cleanable):
                         ChangeTransactionType.CLUSTER_LINK,
                         conduits=[peer, owner],
                     ):
-                        peer.add_spell_to_contract(
+                        peer._add_spell_to_contract(
                             spell=spell,
                             conduit=owner,
-                            permissions=spell.permissions,
+                            permissions=Permissions.for_lending(spell.permissions),
                             aetheric_frame=self._aetheric_frame_name,
                             reason=DetailReason.manual,
                             root_spell_id=spell.spell_id,
@@ -1487,10 +1488,10 @@ class ConduitCluster(Cleanable):
                 with share_window:
                     if owner_id not in self.members or borrower._id not in self.members:
                         return
-                    borrower.add_spell_to_contract(
+                    borrower._add_spell_to_contract(
                         spell=spell,
                         conduit=owner,
-                        permissions=spell.permissions,
+                        permissions=Permissions.for_lending(spell.permissions),
                         aetheric_frame=self._aetheric_frame_name,
                         reason=DetailReason.root,
                         root_spell_id=cluster_root_id,

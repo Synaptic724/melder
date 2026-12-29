@@ -1701,7 +1701,7 @@ class TransferOfOwnership(Cleanable):
         """
         self.check_cleaned()
         try:
-            permissions = spell_obj.permissions
+            permissions = Permissions.for_lending(spell_obj.permissions)
         except AttributeError:
             permissions = Permissions.read
         if existed_before:
@@ -2556,7 +2556,7 @@ class TransferOfOwnership(Cleanable):
                                         spell=spell_obj,
                                         conduit=peer,
                                         conduit_id=peer._id,
-                                        permissions=spell_obj.permissions,
+                                        permissions=Permissions.for_lending(spell_obj.permissions),
                                         reason=DetailReason.manual,
                                         root_spell_id=spell_obj.spell_id,
                                         link_dependencies=True,

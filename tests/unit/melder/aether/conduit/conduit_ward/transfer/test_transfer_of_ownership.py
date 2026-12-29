@@ -3243,6 +3243,23 @@ def test_restore_contract_entry_adds_with_default_permissions() -> None:
     assert env.source_ward.add_calls[0]["root_spell_id"] == DEFAULT_SPELL_ID
 
 
+def test_restore_contract_entry_asks_create_for_a_blocked_spell() -> None:
+    """
+    Verify a share of a spell bound with `block` is given back by asking `create`.
+
+    Contract:
+    - Nobody can ask for `block`; a blocked spell is lent only by a `whitelist_all` conduit, which counts it
+      as `create` (GitHub #422).
+    """
+    env = build_environment()
+    spell_obj = SimpleNamespace(
+        spell_id=DEFAULT_SPELL_ID, spell_index=env.spell_index, permissions=Permissions.block,
+    )
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+    transfer._restore_contract_entry(env.source_ward, spell_obj, env.peer, existed_before=True)
+    assert env.source_ward.add_calls[0]["permissions"] is Permissions.create
+
+
 def test_restore_contract_entry_removes_when_not_existed() -> None:
     """
     Verify restore removes the spell when it did not exist originally.

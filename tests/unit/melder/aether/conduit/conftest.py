@@ -164,6 +164,7 @@ def spellbook_stub() -> MagicMock:
         disable_transfer_of_ownership=False,
         disable_conduit_cluster=False,
         disable_mutations=False,
+        disable_contract_mutation=False,
     )
     spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
     spellbook.bind = MagicMock()

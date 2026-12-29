@@ -788,7 +788,9 @@ class ConduitWard(Cleanable):
             RuntimeError: If the Conduit is cleaned.
             RuntimeError: If dynamic environment is not enabled.
             RuntimeError: If the Conduit is a lesser Conduit.
-            RuntimeError: If attempting to set to `block_all` or `whitelist_all` while contracts exist.
+            RuntimeError: If attempting to set to `block_all` while contracts exist, or while the Conduit is
+                in a cluster: a `block_all` conduit takes part in no contract, and nothing is cut unasked.
+                `whitelist_all` only opens more, so it can be set while contracts exist.
         """
         if not self._dynamic:
             self._logger.error(
@@ -809,15 +811,24 @@ class ConduitWard(Cleanable):
 
         with self._lock:
             new_policy = EnumHelpers.convert_enum_and_check(policy, Policies)
-            if (new_policy == Policies.block_all or new_policy == Policies.whitelist_all) and len(self._contracts) > 0:
-                self._logger.error(
-                    "set_new_policy: block/whitelist with existing contracts",
-                    method_name="_set_new_policy",
-                    owner_id=self._id, owner_display=self._display_name,
-                    mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
-                )
-                raise RuntimeError("Cannot set policy to 'block_all' or 'whitelist_all' when there are existing contracts.")
-            self._policy = new_policy
+            if new_policy == Policies.block_all:
+                if len(self._contracts) > 0:
+                    self._logger.error(
+                        "set_new_policy: block_all with existing contracts",
+                        method_name="_set_new_policy",
+                        owner_id=self._id, owner_display=self._display_name,
+                        mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
+                    )
+                    raise RuntimeError(
+                        "Cannot set policy to 'block_all' when there are existing contracts. Sever every "
+                        "link first."
+                    )
+                # A cluster lends over links, so a member leaves first. The Cloud holds its lock while it looks
+                # and the policy is written, so that no join comes in between.
+                with self._conduit_cloud._outside_clusters(self._conduit._id):
+                    self._policy = new_policy
+            else:
+                self._policy = new_policy
             self._logger.info(
                 f"set_new_policy -> {self._policy.name}",
                 method_name="_set_new_policy",
@@ -851,6 +862,7 @@ class ConduitWard(Cleanable):
             RuntimeError: If attempting to link to a conduit in a different frame.
             RuntimeError: If dynamic environment is not enabled.
             RuntimeError: If policy forbids initiating outbound links or target forbids inbound links.
+            RuntimeError: If either side has policy block_all, which takes part in no contract.
         """
         if target_conduit._conduit_state is ConduitState.lesser:
             self._logger.error(
@@ -966,6 +978,20 @@ class ConduitWard(Cleanable):
             target_id = target_conduit._id
             if self._find_contract(target_conduit):
                 return True
+            # A `block_all` conduit takes part in no contract (#422). Read under both ward locks, so that no
+            # `set_new_policy` comes between this and the publication.
+            for ward in (ward_a, ward_b):
+                if ward._policy == Policies.block_all:
+                    self._logger.error(
+                        "link: a side has policy block_all",
+                        method_name="_create_new_contract",
+                        owner_id=self._id, owner_display=self._display_name,
+                        mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
+                    )
+                    raise RuntimeError(
+                        f"Cannot link: conduit '{ward._conduit._name or ward._conduit._id}' has policy block_all, "
+                        f"which takes part in no contract."
+                    )
 
             spellbook_a = self._conduit._spellbook
             spellbook_b = ward_b._conduit._spellbook
@@ -1892,8 +1918,10 @@ class ConduitWard(Cleanable):
 
         Raises:
             RuntimeError: If the conduit policy prevents contracting (`block_all`).
-            RuntimeError: If the spell doesn't have the required permissions (`create`, `read`).
-            RuntimeError: If the spell is blocked (`Permissions.block`) and policy isn't `whitelist_all`.
+            RuntimeError: If the borrower asks for `block`, which nobody can ask for.
+            RuntimeError: If the policy isn't `whitelist_all` and the spell's own permission doesn't allow
+                what is asked (`create` needs `create`; `read` needs `read` or `create`; a blocked spell
+                allows neither). `whitelist_all` lends every spell for what is asked.
             RuntimeError: If the spell is not owned by the proposing conduit.
         """
         spell_permissions = self._get_spell_permissions(spell)
@@ -1905,7 +1933,20 @@ class ConduitWard(Cleanable):
                 mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
             )
             raise RuntimeError("Cannot contract spells when policy is set to block_all.")
-        if permissions == Permissions.create and spell_permissions != Permissions.create:
+        if permissions == Permissions.block:
+            self._logger.error(
+                "check_spell_if_eligible: block asked",
+                method_name="_check_spell_if_eligible",
+                owner_id=self._id, owner_display=self._display_name,
+                mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
+            )
+            raise RuntimeError(
+                "Cannot contract spells with block permissions: `block` is nothing that a borrow can ask for. "
+                "Ask for create or read."
+            )
+        # `whitelist_all` lends every spell for what the borrower asks, also one bound with `block` (#422).
+        whitelisted = conduit._conduit_ward._policy == Policies.whitelist_all
+        if not whitelisted and permissions == Permissions.create and spell_permissions != Permissions.create:
             self._logger.error(
                 "check_spell_if_eligible: create requested but spell not create",
                 method_name="_check_spell_if_eligible",
@@ -1915,7 +1956,11 @@ class ConduitWard(Cleanable):
             raise RuntimeError(
                 f"Spell '{spell.spell_name}' does not have create permissions, cannot contract with create permissions."
             )
-        if permissions == Permissions.read and spell_permissions not in (Permissions.read, Permissions.create):
+        if (
+                not whitelisted
+                and permissions == Permissions.read
+                and spell_permissions not in (Permissions.read, Permissions.create)
+        ):
             self._logger.error(
                 "check_spell_if_eligible: read requested but spell not read/create",
                 method_name="_check_spell_if_eligible",
@@ -1925,14 +1970,6 @@ class ConduitWard(Cleanable):
             raise RuntimeError(
                 f"Spell '{spell.spell_name}' does not have read permissions, cannot contract with read permissions."
             )
-        if spell_permissions == Permissions.block and conduit._conduit_ward._policy != Policies.whitelist_all:
-            self._logger.error(
-                "check_spell_if_eligible: spell blocked and not whitelist_all",
-                method_name="_check_spell_if_eligible",
-                owner_id=self._id, owner_display=self._display_name,
-                mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
-            )
-            raise RuntimeError("Cannot contract spells with block permissions.")
         if spell._owner_conduit_id != conduit._id:
             self._logger.error(
                 "check_spell_if_eligible: not owner",

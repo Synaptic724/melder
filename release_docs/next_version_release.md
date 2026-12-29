@@ -1,4 +1,4 @@
-# Melder 0.2.8370
+# Melder 0.2.8371
 
 **Unreleased**
 
@@ -622,6 +622,29 @@ member.meld(Desk)        # UnresolvedInputError. It went on handing out a desk w
 
 After a load from a checkpoint, what a cluster had lent still counts as lent by hand, so it stays (GitHub issue #548).
 
+## `block_all`, `whitelist_all` and `disable_contract_mutation` do what they say
+
+**Breaking change:** a `block_all` conduit takes part in no contract. It can't be linked to, link or join a cluster, and it can only be set on a conduit that has no link and is in no cluster. Nobody can ask to borrow with `block` any more.
+
+```python
+root.set_new_policy("block_all")        # RuntimeError while it has a link, or is in a cluster
+other.link(root)                        # RuntimeError: `root` takes part in no contract
+borrower.add_spell_to_contract(spell_id=spell_id, conduit=lender, permissions="block")   # RuntimeError
+```
+
+- **A `block_all` conduit still linked, was linked to, borrowed and joined clusters.** Only lending was refused (GitHub
+  issue #422).
+- **`whitelist_all` didn't lend a spell bound with `block`** to a borrower that asked for `create` or `read`. It lent it
+  to one that asked for `block`, which any borrower could, under `default` too. Now `whitelist_all` lends every spell for
+  what is asked, and it can be set while there are links (GitHub issue #422).
+- **`disable_contract_mutation` did nothing.** Now your calls that add or remove a contract raise on such a frame. Links
+  are still made and cut, clusters still lend and take back, and a conduit that ends still takes its contracts with it
+  (GitHub issue #482).
+- **A saved world** with a link, loan or cluster membership of a `block_all` conduit, or with a loan asked as `block`,
+  still loads. The load leaves each one out and names it in its report.
+- `inbound_only` and `outbound_only` say who may start a link, and nothing about what is lent. The guide on policies says
+  so now (GitHub issue #426).
+
 ## The error after `nexus.cleanup()` says what to do
 
 The Aether makes Nexus, and ends it. When somebody calls `nexus.cleanup()` on its own, no Spellbook can be built any
@@ -1068,4 +1091,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, and the Crystallizer's `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8370.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8371.

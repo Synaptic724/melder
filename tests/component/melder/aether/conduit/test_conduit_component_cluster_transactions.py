@@ -130,7 +130,7 @@ class _MembershipConduitStub:
         self.transaction_calls.append(transaction_type)
         yield self
 
-    def add_spell_to_contract(
+    def _add_spell_to_contract(
         self,
         *,
         spell: object,

@@ -7,6 +7,8 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union, TYPE_CHECKING, cast
 
+from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
+from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.crystallizer.crystal_analysis.conduit_hierarchy import ConduitHierarchy
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 
@@ -2924,6 +2926,14 @@ class RestoreEngine(Cleanable):
                 ),
             )
             return
+        # A `block_all` conduit takes part in no contract (#422). A load is all-or-nothing, so a link that an
+        # older version let through is left out and named, rather than failing the whole load.
+        if initiator.policy is Policies.block_all or target.policy is Policies.block_all:
+            self._report.add_shortfall(
+                "conduit", conduit_id,
+                "link_left_out_block_all: {0}".format(target_recorded_id),
+            )
+            return
         initiator.link(target)
         self._report.record_built("link")
         # S1 identity surface: translate the recorded contract ULID
@@ -3025,6 +3035,13 @@ class RestoreEngine(Cleanable):
                     ),
                 )
                 continue
+            if member.policy is Policies.block_all:
+                # A `block_all` conduit joins no cluster (#422); an older version could record one as a member.
+                self._report.add_shortfall(
+                    "cluster", cluster_id,
+                    "member_left_out_block_all: {0}".format(member_recorded_id),
+                )
+                continue
             cloud.add_conduit_to_cluster(member, str(cluster_name))
             self._report.record_built("cluster_member")
         if payload.get("leader_conduit_id") is not None:
@@ -3048,6 +3065,8 @@ class RestoreEngine(Cleanable):
         Stage 9 (LAST): re-grant recorded contract details.
 
         Contract:
+            - A contract of a `block_all` conduit, and a loan asked as `block`, are left out and named in the
+              report (0.2.8371, GitHub #422).
             - Detail spell_ids follow the recorded-to-live translation when a
               replayed bind returned another spell_id (its code moved since the
               record), within the granting conduit's Book (0.2.8214); unchanged
@@ -3059,7 +3078,8 @@ class RestoreEngine(Cleanable):
               under the owner per the ward eligibility check). Either way
               the PEER is the borrower, and the live re-grant verb is
               borrower-called naming the owner - so EVERY detail replays
-              as peer.add_spell_to_contract(conduit=owning_side) inside a
+              as peer._add_spell_to_contract(conduit=owning_side), Melder's own
+              call, which the frame's contract switch doesn't refuse, inside a
               borrower-opened link-transaction window.
             - Replayed details re-record as "received" regardless of the
               original label; the relationship is identical, the label
@@ -3114,6 +3134,10 @@ class RestoreEngine(Cleanable):
                 "endpoint_not_rebuilt",
             )
             return
+        if side_a.policy is Policies.block_all or side_b.policy is Policies.block_all:
+            # The link of a `block_all` conduit was left out, so there is nothing to lend over (#422).
+            self._report.add_shortfall("contract", contract_id, "contract_left_out_block_all")
+            return
         for granter, granter_key, details_key in (
                 (side_a, "conduit_a_id", "details_a"),
                 (side_b, "conduit_b_id", "details_b"),
@@ -3131,15 +3155,22 @@ class RestoreEngine(Cleanable):
                 borrower = side_b if granter is side_a else side_a
                 recorded_spell_id = str(detail.get("spell_id"))
                 live_spell_id = self._translate_spell(granter_book_id, recorded_spell_id)
+                permissions = str(detail.get("permissions", "create")).lower()
+                if permissions == Permissions.block.value:
+                    # Nobody can ask for `block` (#422); an older version could, so the loan is left out.
+                    self._report.add_shortfall(
+                        "contract", contract_id,
+                        "loan_asked_as_block_left_out: {0}".format(live_spell_id),
+                    )
+                    continue
                 with borrower.transaction(
                         "link", conduits=[borrower, granter]
                 ):
-                    borrower.add_spell_to_contract(
+                    # Melder's own call: `disable_contract_mutation` refuses the program's, not a load (#482).
+                    borrower._add_spell_to_contract(
                         spell_id=live_spell_id,
                         conduit=granter,
-                        permissions=str(
-                            detail.get("permissions", "create")
-                        ).lower(),
+                        permissions=permissions,
                     )
                 self._report.record_built("contract_detail")
         for subscriptions_key in ("index_details_a", "index_details_b"):

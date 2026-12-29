@@ -22,6 +22,7 @@ from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
     DevopsInformationRegistry,
 )
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
+from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request import (
     ChangeTransactionType,
 )
@@ -133,7 +134,7 @@ class _ConduitStub:
         if self._should_raise("with_deps", spell.spell_id):
             raise RuntimeError("simulated contract failure")
 
-    def add_spell_to_contract(
+    def _add_spell_to_contract(
             self,
             *,
             spell: Any,
@@ -159,7 +160,7 @@ class _ConduitStub:
         if self._should_raise("contract", spell.spell_id):
             raise RuntimeError("simulated contract failure")
 
-    def remove_root_from_contracts(
+    def _remove_root_from_contracts(
             self,
             *,
             root_spell_id: str,
@@ -1501,3 +1502,27 @@ def test_cleanup_raises_team_store_disposal_failures_after_finishing() -> None:
     assert healthy.closes == 1
     assert registry.get_clusters_for_conduit("conduit-1") == ()
 
+
+@pytest.mark.parametrize("way", ["add_and_share_spell", "remove_and_strip_spell", "share_to_borrower"])
+def test_the_cluster_asks_create_for_a_spell_bound_with_block(way: str) -> None:
+    """
+    Verify each way the cluster lends asks `create` for a blocked spell: nobody can ask for `block`, and only a
+    `whitelist_all` owner, which counts it as `create`, can lend it (GitHub #422).
+    """
+    spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster, permissions="block")
+    owner = _ConduitStub("owner-1", _SpellbookStub([spell]))
+    borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
+    frame = _FrameStub([owner, borrower], frame_name="frame-1")
+    cluster = _make_cluster("cluster", frame._conduits, frame.frame_name)
+    cluster.add_member(owner._id)
+    cluster.add_member(borrower._id)
+    cluster.add_shared_spell(owner._id, spell.spell_index)
+
+    if way == "add_and_share_spell":
+        cluster.add_and_share_spell(owner, spell, link_dependencies=True)
+    elif way == "remove_and_strip_spell":
+        cluster.remove_and_strip_spell(owner, spell)
+    else:
+        cluster.share_to_borrower(owner, borrower)
+
+    assert [call["permissions"] for call in borrower.contract_calls] == [Permissions.create]

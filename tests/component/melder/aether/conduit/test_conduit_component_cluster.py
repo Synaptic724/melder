@@ -118,7 +118,7 @@ class _ContractingConduitStub:
         """Return a no-op transaction mediator for cluster membership flows."""
         return _NoOpClusterMediator()
 
-    def add_spell_to_contract(
+    def _add_spell_to_contract(
         self,
         *,
         spell: object,
@@ -157,7 +157,7 @@ class _ContractingConduitStub:
             }
         )
 
-    def remove_root_from_contracts(
+    def _remove_root_from_contracts(
         self,
         *,
         root_spell_id: str,

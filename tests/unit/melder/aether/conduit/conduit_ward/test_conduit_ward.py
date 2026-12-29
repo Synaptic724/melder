@@ -1330,14 +1330,15 @@ def test_set_new_policy_accepts_str(ward):
 
     assert ward._policy == Policies.inbound_only
 
-def test_set_policy_whitelist_all_with_contracts_fails(ward):
+def test_set_policy_whitelist_all_with_contracts_is_accepted(ward):
     """
-    Verify whitelist_all cannot be set while contracts exist.
+    Verify whitelist_all can be set while contracts exist: it only opens more (GitHub #422).
     """
     ward._contracts["c1"] = MagicMock()
 
-    with pytest.raises(RuntimeError, match="Cannot set policy to 'block_all' or 'whitelist_all'"):
-        ward._set_new_policy(Policies.whitelist_all)
+    ward._set_new_policy(Policies.whitelist_all)
+
+    assert ward._policy == Policies.whitelist_all
 
 # ----------------------------------------------------------------------
 # 13. Link Queries and Contract Removal
@@ -1649,9 +1650,9 @@ def test_check_spell_eligible_rejects_block_permissions_without_whitelist(ward):
     with pytest.raises(RuntimeError, match="block permissions"):
         ward._check_spell_if_eligible(spell, ward._conduit, Permissions.block)
 
-def test_check_spell_eligible_allows_block_permissions_with_whitelist(ward):
+def test_check_spell_eligible_allows_a_blocked_spell_with_whitelist(ward):
     """
-    Verify block-permission spells are allowed when policy is whitelist_all.
+    Verify a spell bound with block is lent by a whitelist_all conduit, for create or read (GitHub #422).
     """
     ward._policy = Policies.whitelist_all
     spell = MagicMock(spec=Spell)
@@ -1659,7 +1660,8 @@ def test_check_spell_eligible_allows_block_permissions_with_whitelist(ward):
     spell.permissions = Permissions.block
     spell.spell_name = "BlockedSpell"
 
-    ward._check_spell_if_eligible(spell, ward._conduit, Permissions.block)
+    ward._check_spell_if_eligible(spell, ward._conduit, Permissions.create)
+    ward._check_spell_if_eligible(spell, ward._conduit, Permissions.read)
 
 def test_check_spell_eligible_rejects_read_permission_mismatch(ward):
     """

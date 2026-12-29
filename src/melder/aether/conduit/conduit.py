@@ -1785,6 +1785,32 @@ class Conduit(Cleanable):
             return True
         return frame_configuration.system_state is not SystemState.dynamic
 
+    def _refuse_disabled_contract_mutation(self) -> None:
+        """
+        Internal
+        Refuse one of the program's own contract calls when the frame disables contract mutation.
+
+        Contract:
+            - Reads the frame posture's `disable_contract_mutation`; a Book without a posture refuses nothing.
+            - Only the public contract calls ask it. Melder's own changes of contracts - a cluster's shares, a
+              load, the cleanup of a root or a spell, severing and ownership transfer - don't.
+
+        Raises:
+            RuntimeError: If the frame disables contract mutation.
+
+        Returns:
+            None.
+        """
+        frame_configuration = self._spellbook._aetheric_frame_configuration
+        if frame_configuration is not None and frame_configuration.disable_contract_mutation:
+            self._logger.error(
+                "Contract mutation is disabled on this frame", "_refuse_disabled_contract_mutation",
+            )
+            raise RuntimeError(
+                "[CONDUIT] This frame disables contract mutation (disable_contract_mutation=True), so a "
+                "contract can't be added or removed. Conjure the frame without that setting to change contracts."
+            )
+
     def _transaction_blocked_for_current_posture(
             self,
             transaction_name: Optional[Union[str, ChangeTransactionType]],
@@ -2939,6 +2965,8 @@ class Conduit(Cleanable):
 
         Raises:
             RuntimeError: If dynamic environment is not enabled.
+            RuntimeError: If `policy` is `block_all` and the conduit has a link or is in a cluster. Sever and
+                leave first: nothing is cut unasked. `whitelist_all` can be set while links exist.
             ValueError: If `policy` is a string that names no `Policies` member.
 
         Returns:
@@ -8173,8 +8201,56 @@ class Conduit(Cleanable):
             bool | None: True if the contract was created, False otherwise. None if an internal error occurs.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        return self._add_spell_to_contract(
+            spell=spell,
+            spell_id=spell_id,
+            conduit=conduit,
+            conduit_id=conduit_id,
+            permissions=permissions,
+            aetheric_frame=aetheric_frame,
+            reason=reason,
+            root_spell_id=root_spell_id,
+            link_dependencies=link_dependencies,
+        )
+
+    def _add_spell_to_contract(
+            self,
+            *,
+            spell: Optional[Spell] = None,
+            spell_id: Optional[str] = None,
+            conduit: Optional["Conduit"] = None,
+            conduit_id: Optional[str] = None,
+            permissions: str = "create",
+            aetheric_frame: str = "default",
+            reason: DetailReason = DetailReason.manual,
+            root_spell_id: Optional[str] = None,
+            link_dependencies: bool = False,
+    ) -> Optional[bool]:
+        """
+        Internal
+        Lend one spell over a link: what `add_spell_to_contract` does, without the frame's contract switch.
+
+        Contract:
+            - For Melder's own lending, a cluster's shares and a load, which `disable_contract_mutation`
+              doesn't refuse (0.2.8371, GitHub #482). The program's calls go through the public method.
+            - Everything else is as there: it joins the active link or cluster transaction, or opens one of
+              its own, records the contract and fires the created hook.
+
+        Args:
+            spell, spell_id, conduit, conduit_id, permissions, aetheric_frame, reason, root_spell_id,
+            link_dependencies: As for `add_spell_to_contract`.
+
+        Raises:
+            RuntimeError: As for `add_spell_to_contract`.
+
+        Returns:
+            Optional[bool]: As for `add_spell_to_contract`.
         """
         self._qualify_contracts()
         mediator = self._get_required_transaction_mediator()
@@ -8288,6 +8364,7 @@ class Conduit(Cleanable):
             bool: True if the index link was created.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If contract qualification fails (cleaned / not normal /
                 not dynamic), or -- when reusing an existing window -- no active
                 link transaction is present.
@@ -8296,6 +8373,7 @@ class Conduit(Cleanable):
             concurrent bind/link cannot deadlock the add.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
         mediator = self._get_required_transaction_mediator()
         reuse_active_transaction = mediator.get_active_request() is not None
         if reuse_active_transaction:
@@ -8377,6 +8455,7 @@ class Conduit(Cleanable):
             aetheric_frame: Frame override used to locate the target conduit.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If contract qualification fails (cleaned / not normal /
                 not dynamic), or -- when reusing an existing window -- no active
                 link transaction is present.
@@ -8389,6 +8468,7 @@ class Conduit(Cleanable):
             None.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
         mediator = self._get_required_transaction_mediator()
         reuse_active_transaction = mediator.get_active_request() is not None
         if reuse_active_transaction:
@@ -8466,10 +8546,12 @@ class Conduit(Cleanable):
             Dict: Dictionary of `spell_id` -> success boolean for each attempted contract.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
         self._require_link_transaction_for_contract(
             conduit=conduit,
             conduit_id=conduit_id,
@@ -8550,10 +8632,12 @@ class Conduit(Cleanable):
             bool | None: True if the spell was successfully removed from the contract, False otherwise. None if an internal error occurs.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
         self._require_link_transaction_for_contract(
             conduit=conduit,
             conduit_id=conduit_id,
@@ -8614,10 +8698,12 @@ class Conduit(Cleanable):
             dict: Dictionary of `spell_id` -> success boolean for each removal attempt.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
         self._require_link_transaction_for_contract(
             conduit=conduit,
             conduit_id=conduit_id,
@@ -8689,6 +8775,7 @@ class Conduit(Cleanable):
             Guarded via the contract-qualification path.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If no suitable link transaction is active.
 
         Returns:
@@ -8699,6 +8786,36 @@ class Conduit(Cleanable):
             root_spell_id:
                 The root spell whose contracted details should be untracked across
                 every peer contract this conduit participates in.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        return self._remove_root_from_contracts(
+            root_spell_id=root_spell_id,
+            conduit=conduit,
+            conduit_id=conduit_id,
+            aetheric_frame=aetheric_frame,
+        )
+
+    def _remove_root_from_contracts(self, *, root_spell_id: str, conduit: Optional["Conduit"] = None,
+                                   conduit_id: Optional[str] = None, aetheric_frame: str = "default") -> dict:
+        """
+        Internal
+        Take a root and its dependencies back out of contracts: what `remove_root_from_contracts` does,
+        without the frame's contract switch.
+
+        Contract:
+            - For Melder's own changes, a cluster taking back what it lent, which `disable_contract_mutation`
+              doesn't refuse (0.2.8371, GitHub #482).
+            - Needs an active link or cluster transaction, as the public method does.
+
+        Args:
+            root_spell_id, conduit, conduit_id, aetheric_frame: As for `remove_root_from_contracts`.
+
+        Raises:
+            RuntimeError: As for `remove_root_from_contracts`.
+
+        Returns:
+            dict: As for `remove_root_from_contracts`.
         """
         self._qualify_contracts()
         self._require_link_transaction_for_contract(

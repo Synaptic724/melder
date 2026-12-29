@@ -1,19 +1,39 @@
 # Read ward policy before changing it
 
 Prerequisite: [linking and permissions](../intermediate/permissions.md).
-`Conduit.policy` reports the current ward policy. The policy controls contract
-direction and how per-spell restrictions are applied.
+`Conduit.policy` reports the current ward policy. A policy says who may start a
+link, and what the conduit lends.
 
-The five modes are `default`, `whitelist_all`, `block_all`, `inbound_only`, and
-`outbound_only`. Use their names or enum members; an enum's integer `.value` is
-not its string name.
+| Policy | Starts a link | Is linked to | Borrows | Lends |
+| --- | --- | --- | --- | --- |
+| `default` | yes | yes | yes | by the spell's own permission |
+| `whitelist_all` | yes | yes | yes | every spell, for `create` or `read` |
+| `block_all` | no | no | no | nothing |
+| `inbound_only` | no | yes | yes | by the spell's own permission |
+| `outbound_only` | yes | no | yes | by the spell's own permission |
+
+Use the names or the enum members. `Policies` is a string enum, so `.value` is
+the name.
+
+`block` is a permission of a spell, not something that a borrower can ask for.
+Bind a spell with `block` to keep it in. Give a conduit `block_all` to keep it
+out of every contract: it then has no link and joins no cluster.
 
 ## Diagnose the refusal boundary
 
 The saved policy lesson checks three conditions: the frame must be dynamic, the
-conduit must be normal, and restrictive policy changes can be refused while
-contracts exist. A policy change does not silently tear down existing relationships.
+conduit must be normal, and `block_all` is refused while the conduit has a link
+or is in a cluster. A policy change does not silently tear down existing
+relationships. `whitelist_all` only opens more, so it can be set at any time.
 
 Read the current relationships, end the contracts deliberately if that is the
-intended application operation, then apply the policy. Use the existing
-[severing guide](../intermediate/ownership.md) for the relationship's lifecycle.
+intended application operation, leave the cluster, then apply the policy. Use
+the existing [severing guide](../intermediate/ownership.md) for the
+relationship's lifecycle.
+
+## Frames that refuse contract changes
+
+`configure_aether_frame(disable_contract_mutation=True)` makes a frame refuse
+your own calls that add or remove a contract. Links are still made and cut,
+clusters still lend and take back, and a conduit that ends still takes its
+contracts with it.

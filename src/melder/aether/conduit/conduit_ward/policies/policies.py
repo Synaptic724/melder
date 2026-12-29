@@ -9,35 +9,38 @@ class Policies(StrEnum):
     remain accepted by value, including in older enum pickle payloads.
 
     These policies primarily matter in dynamic mode, where wards are allowed to
-    form and sever contracts at runtime. They describe how permissive a ward is
-    about three different control surfaces:
+    form and sever contracts at runtime. They govern two things: who may start a
+    link, and what the ward lends.
 
-    - whether this conduit may initiate outbound grants
-    - whether it may accept inbound borrowed spells
-    - whether normal per-spell permission and whitelist checks are enforced or
-      bypassed
-
-    The policy is therefore broader than a simple visibility flag. It changes
-    whether contracts can be formed at all, whether direction is restricted,
-    and whether a spell marked as blocked can still become visible under an
-    explicit permissive mode.
+    | Policy | Starts a link | Is linked to | Borrows | Lends |
+    | --- | --- | --- | --- | --- |
+    | `default` | yes | yes | yes | by the spell's own permission |
+    | `whitelist_all` | yes | yes | yes | every spell, for create or read |
+    | `block_all` | no | no | no | nothing |
+    | `inbound_only` | no | yes | yes | by the spell's own permission |
+    | `outbound_only` | yes | no | yes | by the spell's own permission |
 
     Modes:
         - `default`:
-          normal contracting behavior. Outbound and inbound flows are both
-          allowed, but every spell still has to satisfy its own permission and
-          whitelist rules.
+          links both ways. Each spell is lent by its own permission, and a spell
+          bound with `block` is not lent at all.
         - `whitelist_all`:
-          expose local spells without requiring per-spell whitelist flags and
-          allow otherwise blocked entries to pass the normal ward gate.
+          links both ways, and every spell is lent for what the borrower asks,
+          `create` or `read`, also one bound with `block`. It only opens more, so it
+          can be set while links exist.
         - `block_all`:
-          reject dynamic contracting attempts from this ward surface entirely.
+          the conduit takes part in no contract: no link from either side and no
+          cluster. It can be set only on a conduit with no link and in no cluster.
         - `inbound_only`:
-          allow borrowed inbound contracts, but refuse attempts to initiate new
-          outbound contracts from this ward.
+          the conduit can't start a link; it can be linked to, and then lends and
+          borrows as under `default`.
         - `outbound_only`:
-          allow this ward to grant outward, but reject inbound borrowing
-          requests initiated by peers.
+          the conduit can't be linked to; it can start a link, and then lends and
+          borrows as under `default`.
+
+    `block` is a permission of a spell, never something a borrow can ask for.
+    To keep one spell in, bind it with `block`; to keep a conduit out of every
+    contract, give it `block_all`.
 
     Registration:
         MELDER KERNEL, USER-FACING as a value. Guarding and using are orthogonal here:
@@ -52,7 +55,8 @@ class Policies(StrEnum):
         spell once a contract exists). `ContractTypes` then labels each stored
         `Detail` by perspective and `DetailReason` records why it exists. A
         contract only grants when the ward policy admits the direction AND the
-        spell's own permission allows the capability.
+        spell's own permission allows the capability (under `whitelist_all`,
+        whatever the spell was bound with).
 
     System Context:
         Policy is only half-live: these modes "primarily matter in dynamic
@@ -61,7 +65,7 @@ class Policies(StrEnum):
         `sever_link(...)` raise outside dynamic mode - so in an automatic-mode
         world the other four values are unreachable rather than merely unused.
         `whitelist_all` is the one mode that can OVERRIDE a per-spell decision:
-        it lets a spell marked `Permissions.block` pass the ward gate. That
+        it lends every spell, also one marked `Permissions.block`. That
         makes it the widest authority in the conduit layer and the value to
         reach for last, not first.
 
@@ -70,7 +74,8 @@ class Policies(StrEnum):
     AGENT_PURPOSE:
         access: public. Ward contracting mode: default, whitelist_all, block_all, inbound_only,
         outbound_only. Pass to conjure(...). Only default is legal when dynamic=False.
-        whitelist_all is the one mode that can override a per-spell block.
+        whitelist_all is the one mode that can override a per-spell block; block_all takes part in no
+        contract; inbound_only and outbound_only only say who may start a link.
     """
     default = "default"
     whitelist_all = "whitelist_all"

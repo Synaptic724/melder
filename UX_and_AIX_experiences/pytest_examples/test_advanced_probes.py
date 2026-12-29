@@ -1109,18 +1109,18 @@ def test_probe_lesser_conduits_cannot_hold_a_policy():
 
 def test_probe_no_retroactive_lockdown_while_contracts_exist():
     """Lesson 16 refusal #3, and the one worth the lesson. Setting
-    block_all or whitelist_all WHILE CONTRACTS EXIST raises.
+    block_all WHILE CONTRACTS EXIST raises.
 
     Melder will not silently sever what you already granted, and it will
     not quietly leave the grants standing under a policy that says they
     should not exist. It refuses and makes you tear them down yourself -
     the never-substitute rule (08/13/14/17) applied to authority.
 
-    The directional modes stay available, because they do not invalidate
-    grants that already happened."""
+    whitelist_all and the directional modes stay available, because they do
+    not invalidate grants that already happened."""
     _, root = _dynamic_root("probe-ward-lock", "probe-lock-root")
 
-    # no contracts yet: the restrictive modes are fine
+    # no contracts yet: block_all is fine
     root.set_new_policy("block_all")
     root.set_new_policy("default")
 
@@ -1128,11 +1128,11 @@ def test_probe_no_retroactive_lockdown_while_contracts_exist():
         name="probe-lock-peer")
     assert root.link(peer) is True
 
-    for restrictive in ("block_all", "whitelist_all"):
-        with pytest.raises(RuntimeError, match="contracts"):
-            root.set_new_policy(restrictive)
+    with pytest.raises(RuntimeError, match="contracts"):
+        root.set_new_policy("block_all")
 
     # non-invalidating modes still allowed
+    root.set_new_policy("whitelist_all")
     root.set_new_policy("outbound_only")
     print("no-retroactive-lockdown pinned: refuses, never partially applies")
 

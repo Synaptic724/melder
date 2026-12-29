@@ -10227,8 +10227,9 @@ class Spellbook(Cleanable):
             - **Non-dynamic mode (dynamic=False)**: only `"default"` is allowed (linking disabled).
             - **Dynamic mode (dynamic=True and `system_state` is dynamic)**:
                 * `"default"`: normal per-spell rules.
-                * `"whitelist_all"` / `"block_all"`: override per-spell whitelist behaviour.
-                * `"inbound_only"` / `"outbound_only"`: directional link restrictions.
+                * `"whitelist_all"`: lend every spell for create or read, also one bound with `block`.
+                * `"block_all"`: take part in no contract - no link from either side and no cluster.
+                * `"inbound_only"` / `"outbound_only"`: say who may start a link; nothing else changes.
 
         Hook integration
         ----------------

@@ -3187,18 +3187,11 @@ def test_remove_root_from_contracts_logs_contract_sever_failure(
 
 
 def test_add_spell_to_contract_rejects_block_all_policy() -> None:
-    """Verify owner policy block_all rejects contracting. The eligibility check should raise."""
+    """Verify a conduit with block_all takes part in no contract: no link is made to lend over."""
     owner, borrower = _build_conduit_pair(owner_policy=Policies.block_all)
-    borrower._conduit_ward._create_new_contract(owner)
-    spell = _register_spell(owner, "spell-36", permissions=Permissions.create)
 
     with pytest.raises(RuntimeError, match="block_all"):
-        borrower._conduit_ward._add_spell_to_contract(
-            spell=spell,
-            spell_id=spell.spell_id,
-            conduit=owner,
-            permissions="create",
-        )
+        borrower._conduit_ward._create_new_contract(owner)
 
 
 def test_add_spell_to_contract_links_dependencies_when_flag_true(
