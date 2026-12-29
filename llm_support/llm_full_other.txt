@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 3523db82ec2852e4aec6e03ea78c163b6a71118a8dea5bddeafd30e257620827
+SOURCE FINGERPRINT: 5b53a9026ef06c57b76bf2aaa8d4e9189f5c59ac7889bb6b87cd4e468f945ae1
 FILE COUNT: 447
 
 ================================================================================
@@ -76488,7 +76488,7 @@ END FILE: docs/reference/releases.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/reference/storage.md
-CONTENT SHA256: e2b7e697debd0fa5c0ce7fbdf0df4e4f6489d375e45ee98070b99ef1e22e1472
+CONTENT SHA256: 426a4ad247dbc9f87a6ef2629b3f1172674fc44040f799b7314535b8fc546f4f
 SOURCE ENCODING: utf-8
 ================================================================================
 # Where Melder stores things
@@ -76581,7 +76581,8 @@ leaves both folders where they are.
 ## When a folder can't be written
 
 Melder goes on without its caches. `flush_checkpoint` and `save_formation` raise an
-`OSError` that names the folder. An automatic checkpoint that can't be written fails
+`OSError` that names the folder. On Windows, they first wait up to 3 seconds when
+another program has the file open. An automatic checkpoint that can't be written fails
 nothing. It writes a warning to Melder's log, which you only see when
 [logging](../advanced/logging.md) is switched on.
 
@@ -85898,10 +85899,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: a9341ac4bbba55f9cf0ff910f3d4628e99973930c422b75bb4c7374a0a46dd54
+CONTENT SHA256: ebe53775051a2aa2e7fe1b6c0e5e27bb3ee5f01698f350d5f988d4fc8b2bf3e4
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8368
+# Melder 0.2.8369
 
 **Unreleased**
 
@@ -86115,7 +86116,11 @@ borrower had. The borrower melds the same object as before.
 The incident `ownership_transfer_failed` is recorded in the Spellbook that owns the spell after the rollback. It used
 to go to the target's, where nothing was owed, and closed at once. After a complete rollback it closes with the next
 check that passes. After an incomplete one it stays open until the spell leaves its Spellbook, because a check that
-passes gives nobody back what is missing.
+passes gives nobody back what is missing. A borrower that has ended in the meantime is owed nothing. It used to count
+as one that is, so the incident could never close (GitHub issue #545).
+
+A transfer that takes its dependencies along with `include_dependencies=True` left them with the new owner when it
+failed at its last step, and nothing said so. Now they go back, too (GitHub issue #546).
 
 ## `cleanup_spell` takes a spell_id too
 
@@ -86181,6 +86186,10 @@ relied on one of the three things under "What is different now".
 - **`cleanup_spell`, a bind or a check** could fail while a linked root ended on another thread. The end of a root now
   lets the checks that are already running finish. They share the one second that it gives to running melds (GitHub
   issue #415).
+- **A transfer beside a root that ends** on another thread could fail with an internal error, such as
+  `RuntimeError: dictionary changed size during iteration`. Or another borrower kept its share with the old owner,
+  without a word, and its melds failed later. Now a transfer passes over the roots that end meanwhile.
+  `Aether().list_root_conduit_ids()` and `list_root_conduit_names()` could raise the same error (GitHub issue #545).
 - **Melds by distinct objects,** as in `conduit.meld(spell=Service())`, could fail on several threads with
   `RuntimeError: dictionary changed size during iteration` (GitHub issue #477).
 - **An interrupt,** such as Ctrl+C, left the change open in which it came. The next bind joined it, changes on other
@@ -86744,6 +86753,9 @@ longer opens every file at every save. With 100 checkpoints, finding the oldest 
 And two processes that save at the same time no longer fail with a `FileNotFoundError`, when both want to delete the
 same file.
 
+On Windows, a save now waits up to 3 seconds when another program has the file open, such as a second one that saves the
+same formation. It gave up after 0.3 seconds, which a busy machine could reach (GitHub issue #540).
+
 ## A load never builds over something that is there
 
 **Breaking change:** `Crystallizer.load_checkpoint` and `Crystallizer.restore_formation` look for everything that they
@@ -86920,7 +86932,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, and the Crystallizer's `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8368.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8369.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

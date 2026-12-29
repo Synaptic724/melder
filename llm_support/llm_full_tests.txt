@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 5f7a8810b13d7c278bcf470d451f15c5db615de93ce1ed8f4874b164343600ab
-FILE COUNT: 1342
+SOURCE FINGERPRINT: f5064d9f895c2550817c38e3f2d6204f2d8a55364d83689de07b990c146242cd
+FILE COUNT: 1347
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -3651,7 +3651,7 @@ END FILE: tests/_spell_identity_test_support.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/_threads_beside_changes_support.py
-CONTENT SHA256: b47e642ace63dd807468029a299030e57901183ff4c9d5c83c7c5cb054213bae
+CONTENT SHA256: 3c898080806b69284f98f6142ff5fdb29bf4d3182f1af3ab626208e2a01d5cfe
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -3660,10 +3660,13 @@ Shared helpers for tests in which melds, changes and ending conduits meet on sev
 Every wait has a limit, and `Threads` hands on what a thread raised. So a test that would hang fails instead, and an
 error in a thread doesn't get lost.
 """
+import sys
 import threading
 import time
 from types import TracebackType
 from typing import Any, Callable, ClassVar, Dict, List, Optional, Type
+
+import pytest
 
 from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
@@ -3873,6 +3876,48 @@ def wait_until(happened: Callable[[], bool], what: str, limit: float = 10.0) -> 
     while not happened():
         assert time.monotonic() < until, f"never happened: {what}"
         time.sleep(0.001)
+
+
+def ends_at(
+        monkeypatch: pytest.MonkeyPatch,
+        kind: type,
+        method: str,
+        caller: str,
+        ending: Conduit,
+        about: Optional[object] = None,
+) -> List[str]:
+    """
+    Let a root end on a thread of its own at the moment in which `caller` calls `method`, and hold that call meanwhile.
+
+    Contract:
+        - Happens once, at the first such call. The call goes on when the root has ended.
+        - An error of the ending root's thread is raised here, and so is one that never ends.
+
+    Args:
+        monkeypatch: Puts the real method back after the test.
+        kind: The class that has the method.
+        method: The method's name.
+        caller: The name of the function that has to be the one that calls it.
+        ending: The root that ends.
+        about: When it's given, only a call that has this object among its arguments counts.
+
+    Returns:
+        List[str]: Gets the root's name once it has ended. Empty when the moment never came.
+    """
+    original = getattr(kind, method)
+    ended: List[str] = []
+
+    def held(*arguments: Any, **options: Any) -> Any:
+        """The real method. Before the call that counts, the other root ends."""
+        counts = about is None or any(argument is about for argument in arguments)
+        if not ended and counts and sys._getframe(1).f_code.co_name == caller:
+            ended.append(str(ending.name))
+            with Threads() as threads:
+                threads.start(ending.cleanup)
+        return original(*arguments, **options)
+
+    monkeypatch.setattr(kind, method, held)
+    return ended
 ================================================================================
 END FILE: tests/_threads_beside_changes_support.py
 ================================================================================
@@ -8639,6 +8684,237 @@ def test_a_failing_wait_for_checks_does_not_stop_the_end_of_a_root(monkeypatch: 
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_root_ends_beside_linked_roots.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_root_ends_during_a_transfer.py
+CONTENT SHA256: ef15f1bd3c1a2c255b7ae7f452adf477b21ccfa23bc723413070eec2696fa4c9
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: another root ends on a second thread, in the middle of a transfer (GitHub #545).
+
+Until then, the transfer went through the owner's links and the frame's roots while they changed. So it could raise an
+internal error, or let another borrower keep its share with the old owner, without a word.
+
+The world: one dynamic frame with an owner of one spell, two borrowers and a target. The neighbor is linked to the
+owner and has borrowed nothing, and the stranger isn't linked at all. Each test holds the transfer at one point until
+the other root has ended on a thread of its own, so nothing here depends on luck.
+"""
+from typing import Dict, Iterator, List, Tuple
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident import Incident
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
+from melder.aether.conduit.conduit_ward.contract.contract import Contract
+from melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership import TransferOfOwnership
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from tests._threads_beside_changes_support import Threads, ends_at, reset_aether
+
+
+class Shared:
+    """The spell that is lent and transferred."""
+
+
+class World:
+    """An owner of one spell, its borrowers, a target, a linked neighbor and a stranger, each with a Book of its own."""
+
+    def __init__(self, frame: str, borrowers: Tuple[str, ...] = ("first", "second")) -> None:
+        """
+        Build the roots, and lend the spell to the borrowers.
+
+        Args:
+            frame: The frame's name.
+            borrowers: The names of those that borrow the spell.
+        """
+        self.frame: str = frame
+        self.roots: Dict[str, Conduit] = {}
+        book = self._book()
+        self.spell_id: str = book.bind(spell=Shared, existence="unique", permissions="create")
+        self.owner: Conduit = book.conjure(dynamic=True, name="owner")
+        # The neighbor's link comes first, so a walk over the owner's links meets it before the borrowers.
+        self.owner.link(self._root("neighbor"))
+        self.borrowers: Tuple[str, ...] = borrowers
+        for name in borrowers:
+            borrower = self._root(name)
+            self.owner.link(borrower)
+            borrower.add_spell_to_contract(spell_id=self.spell_id, conduit=self.owner)
+        self.target: Conduit = self._root("target")
+        self.owner.link(self.target)
+        self._root("stranger")
+        self.built: object = self.owner.meld("Shared")
+
+    def _book(self) -> Spellbook:
+        """
+        Make an empty Book whose configuration is final, as an active Crystallizer asks for.
+
+        Returns:
+            Spellbook: The Book.
+        """
+        return Spellbook(
+            aetheric_frame=self.frame, configuration=SpellbookConfiguration(self.frame).with_defaults().finalize(),
+        )
+
+    def _root(self, name: str) -> Conduit:
+        """
+        Conjure one more root, and remember it by its name.
+
+        Args:
+            name: The root's name.
+
+        Returns:
+            Conduit: The root.
+        """
+        self.roots[name] = self._book().conjure(dynamic=True, name=name)
+        return self.roots[name]
+
+    def transfer(self) -> None:
+        """Transfer the spell to the target, with the options that the call has by itself."""
+        self.owner.transfer_spell_ownership(spell=self.spell_id, target_conduit=self.target)
+
+    def incidents(self) -> List[Incident]:
+        """
+        List the incidents of failed transfers in this frame.
+
+        Returns:
+            List[Incident]: The incidents.
+        """
+        return Aether()._get_incident_manager(self.frame).list_incidents(kind="ownership_transfer_failed")
+
+    def has_moved(self) -> None:
+        """Check that the target has the spell with its object, and that nobody else can meld it any more."""
+        assert self.target.meld("Shared") is self.built
+        living = [self.owner] + [self.roots[name] for name in self.borrowers if not self.roots[name].cleaned]
+        for root in living:
+            with pytest.raises(KeyError, match="No spell found"):
+                root.meld("Shared")
+        assert self.incidents() == []
+
+
+@pytest.fixture(autouse=True)
+def fresh_world() -> Iterator[None]:
+    """Give each test an Aether of its own."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+@pytest.mark.parametrize("name", ["neighbor", "second"])
+def test_a_transfer_raised_because_a_root_ended_while_it_looked_for_the_borrowers(
+        name: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It raised "dictionary changed size during iteration", before anything had changed. Now it goes through."""
+    world = World("ends-while-it-looks")
+    ended = ends_at(monkeypatch, Contract, "_get_peer", "_enumerate_borrowers", world.roots[name])
+
+    world.transfer()
+
+    assert ended == [name]
+    world.has_moved()
+
+
+@pytest.mark.parametrize(("name", "borrowers"), [
+    ("neighbor", ("first",)), ("neighbor", ("first", "second")), ("second", ("first", "second")),
+])
+def test_a_borrower_kept_its_share_because_another_root_ended(
+        name: str, borrowers: Tuple[str, ...], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    The walk that takes the shares away broke off when a linked root ended, and the last borrower wasn't reached.
+
+    It went on melding the spell from the old owner, which didn't own it any more. Once the new owner had changed
+    something, those melds raised an internal error.
+    """
+    world = World("ends-while-it-takes", borrowers)
+    ended = ends_at(monkeypatch, Contract, "_check_if_exists", "_unshare_everywhere", world.roots[name])
+
+    world.transfer()
+
+    assert ended == [name]
+    world.has_moved()
+
+
+@pytest.mark.parametrize("name", ["neighbor", "second", "stranger"])
+def test_a_transfer_was_taken_back_because_a_root_ended_at_its_last_step(
+        name: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The last step looks at every root of the frame, also at one that isn't linked. An ended one has no Book."""
+    world = World("ends-at-the-last-step")
+    ended = ends_at(
+        monkeypatch, TransferOfOwnership, "_conduit_has_impacted_lineage", "_collect_impacted_conduit_ids",
+        world.roots[name], about=world.roots[name],
+    )
+
+    world.transfer()
+
+    assert ended == [name]
+    world.has_moved()
+
+
+def test_a_root_that_ends_right_before_the_marks_leaves_no_state_behind(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It was looked up as concerned, and it's gone when its mark is due. A mark would bring its state back for good."""
+    world = World("ends-before-the-marks")
+    neighbor = world.roots["neighbor"]
+    neighbor_id = neighbor.id
+    ended = ends_at(monkeypatch, TransferOfOwnership, "_gate_transfer_impacts", "execute", neighbor)
+
+    world.transfer()
+
+    assert ended == ["neighbor"]
+    world.has_moved()
+    states = world.target._spellbook._spell_system_states
+    assert states.get_conduit_resolution_state(neighbor_id) is None
+
+
+def test_a_transfer_that_had_gone_through_raised_while_it_wrote_its_records(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the Crystallizer on, the transfer records each link that is left, and one of them had just ended."""
+    Aether().crystallizer.activate(
+        CrystallizerConfiguration().with_defaults().with_auto_flush_checkpoints(False).activate()
+    )
+    world = World("ends-while-it-records")
+    neighbor = world.roots["neighbor"]
+    link = world.owner._conduit_ward._find_contract(neighbor)
+    ended = ends_at(monkeypatch, ConduitWard, "_emit_contract_record", "execute", neighbor, about=link)
+
+    world.transfer()
+
+    assert ended == ["neighbor"]
+    world.has_moved()
+
+
+def test_an_incident_stayed_open_for_a_borrower_that_had_ended(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    A transfer failed, and one of its borrowers had ended after its share was taken.
+
+    The undo counted that share as owed, and the incident could never close. Now nothing is owed to a root that is gone,
+    and the other borrower has its share again.
+    """
+    world = World("ends-before-the-undo")
+
+    def fail(self: TransferOfOwnership, **marks: object) -> None:
+        """End the first borrower on a thread of its own, and fail in place of the last step."""
+        with Threads() as threads:
+            threads.start(world.roots["first"].cleanup)
+        raise RuntimeError("forced: the last step fails")
+
+    monkeypatch.setattr(TransferOfOwnership, "_gate_transfer_impacts", fail)
+    with pytest.raises(RuntimeError, match="forced: the last step fails") as raised:
+        world.transfer()
+
+    assert getattr(raised.value, "__notes__", []) == [], "nothing is left to repair"
+    assert world.owner.meld("Shared") is world.built
+    assert world.roots["second"].meld("Shared") is world.built
+    [incident] = world.incidents()
+    assert incident.details["rollback_failures"] == [] and incident.details["left_in_target"] == []
+    world.owner.validate_resolution()
+    assert incident.status is IncidentStatus.resolved
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_root_ends_during_a_transfer.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_beside_own_objects.py
 CONTENT SHA256: 9dc9bfe9b1eaf7ad3340ff7bc28990d454ecc42f72c3556b56c46ee9eaa289f9
 SOURCE ENCODING: utf-8
@@ -9145,6 +9421,184 @@ def test_a_transfer_to_a_root_that_has_ended_is_refused() -> None:
     assert roots["old"].meld("Item") is not None
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_beside_own_objects.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_with_its_dependencies.py
+CONTENT SHA256: f5e914313c0009dfe852560b4e6b024f23ada446de9f50770f154ec6eabd7a49
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a transfer that takes the dependencies along (GitHub #546).
+
+Each dependency moves with a transfer of its own, and the undo of the outer one can't take that back. Until then, the
+transfer looked up who is concerned only after they had moved. That look goes over every root of the frame. When it
+failed, the spell went back to its old owner, its dependencies stayed with the new one, and nothing said so.
+"""
+from typing import Any, Iterator, List, Set
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership import TransferOfOwnership
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
+from tests._threads_beside_changes_support import Threads, ends_at, new_book, reset_aether
+
+
+class First:
+    """A dependency of `Both`."""
+
+
+class Second:
+    """The other dependency of `Both`."""
+
+
+class Both:
+    """The spell that is transferred."""
+
+    def __init__(self, first: First, second: Second) -> None:
+        """
+        Keep the two injected parts.
+
+        Args:
+            first: The first dependency.
+            second: The second dependency.
+        """
+        self.first = first
+        self.second = second
+
+
+class World:
+    """An owner of `Both` and its two dependencies, a target that is linked to it, and a root that isn't."""
+
+    def __init__(self, frame: str, existence: str = "many") -> None:
+        """
+        Build the roots.
+
+        Args:
+            frame: The frame's name.
+            existence: How long the objects of all three classes live.
+        """
+        book = new_book(frame)
+        for cls in (First, Second, Both):
+            self.spell_id: str = book.bind(spell=cls, existence=existence, permissions="create")
+        self.owner: Conduit = book.conjure(dynamic=True, name="owner")
+        self.target: Conduit = new_book(frame).conjure(dynamic=True, name="target")
+        self.stranger: Conduit = new_book(frame).conjure(dynamic=True, name="stranger")
+        self.owner.link(self.target)
+        self.owner.meld("Both")
+
+    def transfer(self) -> None:
+        """Transfer `Both` to the target, together with what it depends on."""
+        self.owner.transfer_spell_ownership(
+            spell=self.spell_id, target_conduit=self.target, include_dependencies=True,
+        )
+
+
+def spells_of(conduit: Conduit) -> List[str]:
+    """
+    Name the spells that a root owns.
+
+    Args:
+        conduit: The root.
+
+    Returns:
+        List[str]: The classes' names, sorted.
+    """
+    return sorted(spell.spell.__name__ for spell in conduit._spellbook._spells.values())
+
+
+@pytest.fixture(autouse=True)
+def fresh_world() -> Iterator[None]:
+    """Give each test an Aether of its own."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def test_a_failed_transfer_left_the_dependencies_with_the_new_owner(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The look at who is concerned fails, so all three are with the old owner, which builds them as before."""
+    world = World("goes-back-with-its-dependencies")
+    look = TransferOfOwnership._collect_impacted_conduit_ids
+
+    def fail(self: TransferOfOwnership, **found: Any) -> Set[str]:
+        """Fail for the transfer of `Both`, and look as always for those of its dependencies."""
+        if self.include_dependencies:
+            raise RuntimeError("forced: nobody can say who is concerned")
+        return look(self, **found)
+
+    monkeypatch.setattr(TransferOfOwnership, "_collect_impacted_conduit_ids", fail)
+    with pytest.raises(RuntimeError, match="forced: nobody can say who is concerned") as raised:
+        world.transfer()
+
+    assert spells_of(world.owner) == ["Both", "First", "Second"]
+    assert spells_of(world.target) == []
+    assert getattr(raised.value, "__notes__", []) == [], "nothing is left to repair"
+    assert isinstance(world.owner.meld("Both"), Both)
+
+
+def test_a_root_that_ended_at_the_last_step_left_the_dependencies_with_the_new_owner(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """This is how a program met it (GitHub #545). Now the transfer goes through, and all three have moved."""
+    world = World("moves-with-its-dependencies")
+    stranger = world.stranger
+    ended = ends_at(
+        monkeypatch, TransferOfOwnership, "_conduit_has_impacted_lineage", "_collect_impacted_conduit_ids", stranger,
+        about=stranger,
+    )
+
+    world.transfer()
+
+    assert ended == ["stranger"]
+    assert spells_of(world.owner) == []
+    assert spells_of(world.target) == ["Both", "First", "Second"]
+    assert isinstance(world.target.meld("Both"), Both)
+
+
+@pytest.mark.parametrize("existence", ["many", "unique"])
+@pytest.mark.parametrize("moved_before", [0, 1, 2])
+def test_a_meld_beside_the_moving_dependencies_leaves_nothing_behind(
+        moved_before: int, existence: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    A second thread melds the spell at the new owner while its dependencies move.
+
+    The guide says to hold such a meld back, and it can raise for a dependency that hasn't come yet. Once the transfer
+    is through, the new owner builds the spell all the same, without a check of the whole Spellbook.
+    """
+    world = World("meld-beside-the-move", existence)
+    move = TransferOfOwnership.execute
+    moved: List[object] = []
+
+    def early() -> None:
+        """Meld at the new owner. It may lack a dependency, and nothing else may go wrong."""
+        try:
+            world.target.meld("Both")
+        except UnresolvedInputError:
+            pass
+
+    def execute(self: TransferOfOwnership) -> None:
+        """Move as always. Before or after one of the dependencies, the other thread melds."""
+        if self.include_dependencies:
+            move(self)
+            return
+        if len(moved) == moved_before:
+            with Threads() as threads:
+                threads.start(early)
+        move(self)
+        moved.append(self.spell)
+        if len(moved) == moved_before == 2:
+            with Threads() as threads:
+                threads.start(early)
+
+    monkeypatch.setattr(TransferOfOwnership, "execute", execute)
+    world.transfer()
+
+    assert len(moved) == 2
+    assert isinstance(world.target.meld("Both"), Both)
+    assert isinstance(world.target.meld("Both"), Both), "and it stays that way"
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_with_its_dependencies.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_value_handed_down_is_supplied.py
@@ -14614,7 +15068,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_ensure_bo
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_gives_shares_back.py
-CONTENT SHA256: 7ee4550af3fb9647c60b8cba8397a5cdedaaa29d2b06e8a28753563781b71e1c
+CONTENT SHA256: 5ada9f32f11278d0d5bea892b202f5bac0fd0c90ea252bf78d764bb1041f656b
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -14627,8 +15081,8 @@ link as well, and nothing made it again. And the undo registered the spell witho
 target's Book: the incident went there, nothing was owed there, and it closed at once.
 
 The worlds: one dynamic frame with an owner that has one spell, a borrower and a target, each a root with its own
-Book. The transfers here fail at their last step (`TransferOfOwnership._gate_transfer_impacts` raises), when
-everything has moved already.
+Book. Most transfers here fail at their last step (`TransferOfOwnership._gate_transfer_impacts` raises), when
+everything has moved already. The last test goes through all the steps (GitHub #514).
 """
 from typing import Iterator, List, NamedTuple, Optional, Tuple
 
@@ -14953,6 +15407,60 @@ def test_a_failed_transfer_cleans_up_its_helpers_too(
 
     assert len(helpers) == 2
     assert all(helper.cleaned for helper in helpers)
+
+
+def _steps() -> List[Tuple[str, bool, bool]]:
+    """
+    List the steps of a transfer, for each way in which it can be called.
+
+    Returns:
+        List[Tuple[str, bool, bool]]: The method that is the step, and the call's `force_unshare` and `move_creations`.
+    """
+    steps: List[Tuple[str, bool, bool]] = []
+    for force_unshare in (True, False):
+        for move_creations in (True, False):
+            names = ["_mark_lineage_disabled", "_flip_registry_and_spellbooks", "_migrate_inactive_members"]
+            names.append("_move_creations" if move_creations else "_teardown_creations")
+            names.extend(["_unshare_target_conduit_contract", "_unshare_everywhere"] if force_unshare
+                         else ["_repoint_borrowers"])
+            names.extend(["_find_concerned_conduits", "_gate_transfer_impacts"])
+            steps.extend((name, force_unshare, move_creations) for name in names)
+    return steps
+
+
+@pytest.mark.parametrize("has_run", [False, True], ids=["before", "after"])
+@pytest.mark.parametrize(("step", "force_unshare", "move_creations"), _steps())
+def test_a_transfer_that_fails_at_any_step_leaves_everybody_with_what_they_had(
+        step: str, force_unshare: bool, move_creations: bool, has_run: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The step fails before it has done anything, or right after its work. The owner, the share and the object stay."""
+    world = World("failed-transfer-any-step")
+    world.owner.link(world.borrower)
+    world.owner.link(world.target)
+    world.borrower.add_spell_to_contract(spell_id=world.spell_id, conduit=world.owner, permissions="read")
+    built = world.owner.meld(world.name)
+    before = world.share_of(world.borrower)
+    original = getattr(TransferOfOwnership, step)
+
+    def fail(self: TransferOfOwnership, *arguments: object, **options: object) -> None:
+        """Fail in place of the step, or as its last act."""
+        if has_run:
+            original(self, *arguments, **options)
+        raise RuntimeError("forced: this step fails")
+
+    monkeypatch.setattr(TransferOfOwnership, step, fail)
+    with pytest.raises(RuntimeError, match="forced: this step fails") as raised:
+        world.owner.transfer_spell_ownership(
+            spell=world.spell_id, target_conduit=world.target, force_unshare=force_unshare,
+            move_creations=move_creations,
+        )
+
+    assert getattr(raised.value, "__notes__", []) == [], "nothing is left to repair"
+    assert before is not None and world.share_of(world.borrower) == before
+    assert world.owner.meld(world.name) is built
+    assert world.borrower.meld(world.name) is built
+    with pytest.raises(KeyError, match="No spell found"):
+        world.target.meld(world.name)
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_gives_shares_back.py
 ================================================================================
@@ -45857,6 +46365,148 @@ def test_component_dev_ops_close_and_wait_conduit_lineage_terminally_closes_all_
 END FILE: tests/component/melder/aether/dev_ops/test_dev_ops_manager_component.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/test_aether_component_a_deleted_cache_folder.py
+CONTENT SHA256: f587d56fa207d5d3a8809893912a26e1cfde17cee59f0900c2e344f85eff69a9
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: the cache folder is deleted while a program runs (promised by GitHub #488, tested by GitHub #513).
+
+`StorageFolders` says that anything in the cache folder may be deleted at any time. A program that runs goes on, and the
+next save makes the folder again.
+"""
+import shutil
+import time
+from pathlib import Path
+from typing import Iterator, List
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_configuration import AetherConfiguration
+from melder.aether.conduit.conduit import Conduit
+from tests._threads_beside_changes_support import Threads, make_class, new_book
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path: Path) -> Iterator[Path]:
+    """Give each test an Aether of its own, which stores everything in a new folder."""
+    Aether().cleanup()
+    Aether().activate(AetherConfiguration().with_defaults().with_melder_home(tmp_path).activate())
+    yield tmp_path
+    Aether().cleanup()
+
+
+def conjured(frame: str) -> Conduit:
+    """
+    Conjure a dynamic root whose build plans are saved.
+
+    Args:
+        frame: The frame's name, which is also the name of its one class.
+
+    Returns:
+        Conduit: The root.
+    """
+    book = new_book(frame)
+    book.configure_aether_frame(
+        system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=True,
+    )
+    book.bind(spell=make_class(frame), existence="many")
+    return book.conjure(dynamic=True, name="root")
+
+
+def saved_plans(home: Path) -> List[str]:
+    """
+    Name the files with saved build plans.
+
+    Args:
+        home: Where everything is stored.
+
+    Returns:
+        List[str]: Their names, sorted.
+    """
+    return sorted(path.name for path in (home / "cache").rglob("*.meldercache"))
+
+
+@pytest.mark.parametrize("levels", [0, 1, 2], ids=["of this copy", "of this version", "the whole cache"])
+def test_a_deleted_cache_folder_is_made_again_by_the_next_save(home: Path, levels: int) -> None:
+    """What is built already goes on without it. The next class that is bound late brings the folder back."""
+    root = conjured("Early")
+    root.meld("Early")
+    assert saved_plans(home) == ["Early__root.meldercache"]
+    folder = [Aether().storage_folders.cache_folder, *Aether().storage_folders.cache_folder.parents][levels]
+    assert folder.is_relative_to(home / "cache")
+
+    shutil.rmtree(folder)
+    assert type(root.meld("Early")).__name__ == "Early"
+    assert saved_plans(home) == []
+
+    root.bind(spell=make_class("Late"), existence="many")
+    assert type(root.meld("Late")).__name__ == "Late"
+    assert saved_plans(home) == ["Early__root.meldercache"]
+
+
+def test_another_world_starts_after_the_cache_folder_was_deleted(home: Path) -> None:
+    """Its first save makes the folder again. The world from before doesn't notice."""
+    first = conjured("First")
+    first.meld("First")
+    shutil.rmtree(home / "cache")
+
+    second = conjured("Second")
+
+    assert type(second.meld("Second")).__name__ == "Second"
+    assert type(first.meld("First")).__name__ == "First"
+    assert saved_plans(home) == ["Second__root.meldercache"]
+
+
+def test_a_root_ends_without_its_cache_folder(home: Path) -> None:
+    """There is nothing to save any more, and nothing to complain about."""
+    root = conjured("Ending")
+    root.meld("Ending")
+    shutil.rmtree(home / "cache")
+
+    root.cleanup()
+
+    assert root.cleaned
+    assert saved_plans(home) == []
+
+
+def test_binds_and_melds_go_on_while_another_thread_deletes_the_cache(home: Path) -> None:
+    """Three threads bind and meld one new class after the other, and each first meld saves. None of them fails."""
+    roots = [conjured(f"Team{number}") for number in range(3)]
+    working: List[int] = [0, 1, 2]
+    deleted: List[float] = []
+
+    def work(number: int) -> None:
+        """Bind and meld new classes in one world, until the folder has been deleted often enough."""
+        turn = 0
+        try:
+            while len(deleted) < 40:
+                turn += 1
+                name = f"Team{number}Class{turn}"
+                roots[number].bind(spell=make_class(name), existence="many")
+                assert type(roots[number].meld(name)).__name__ == name
+        finally:
+            working.remove(number)
+
+    def delete() -> None:
+        """Delete the folder whenever it's there, for as long as somebody works."""
+        while working:
+            if (home / "cache").exists():
+                shutil.rmtree(home / "cache", ignore_errors=True)
+                deleted.append(time.monotonic())
+            time.sleep(0.001)
+
+    with Threads() as threads:
+        threads.start(delete, "deletes")
+        for number in range(3):
+            threads.start(lambda number=number: work(number), f"team {number}")
+
+    assert len(deleted) >= 40
+================================================================================
+END FILE: tests/component/melder/aether/test_aether_component_a_deleted_cache_folder.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/test_aether_component_a_new_world_after_cleanup.py
 CONTENT SHA256: d078130afd900e0f5ca2d6c0118bc3968cf7a1dfac552ae31c1a7e642d8cc9e1
 SOURCE ENCODING: utf-8
@@ -47431,6 +48081,53 @@ def test_component_concurrent_binds_across_frames_admit_exactly_one() -> None:
     assert len(refused) == thread_count - 1
 ================================================================================
 END FILE: tests/component/melder/aether/test_aether_component_process_wide_spell_id_regime.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/test_aether_component_roots_that_come_and_go.py
+CONTENT SHA256: c0b256cec7df7d028068a083e61234b419a8c65e8435a23faa77cc3ceacc4552
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: the roots of a frame are listed while another thread conjures some and ends them (GitHub #545).
+"""
+from typing import Iterator
+
+import pytest
+
+from melder.aether.aether import Aether
+from tests._threads_beside_changes_support import Threads, new_book, reset_aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_world() -> Iterator[None]:
+    """Give each test an Aether of its own."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def test_listing_the_roots_raised_while_another_thread_conjured_and_ended_some() -> None:
+    """
+    It raised "dictionary changed size during iteration", dozens of times within these 300 roots.
+
+    Now each answer is a whole one: the root that stays is always in it.
+    """
+    stays = new_book("roots").conjure(dynamic=True, name="stays")
+
+    def come_and_go() -> None:
+        """Conjure 300 roots, and end each one at once."""
+        for number in range(300):
+            new_book("roots").conjure(dynamic=True, name=f"guest {number}").cleanup()
+
+    with Threads() as threads:
+        guests = threads.start(come_and_go)
+        while guests.is_alive():
+            assert stays.id in Aether().list_root_conduit_ids("roots")
+            assert "stays" in Aether().list_root_conduit_names("roots")
+
+    assert Aether().list_root_conduit_ids("roots") == (stays.id,)
+================================================================================
+END FILE: tests/component/melder/aether/test_aether_component_roots_that_come_and_go.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/test_aether_hosted_subsystem_accessors_component.py
@@ -174791,6 +175488,111 @@ def test_another_database_gets_everything_once(tmp_path: Path) -> None:
 END FILE: tests/integration/melder/crystallizer/test_whole_checkpoints_integration.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_windows_held_formation_integration.py
+CONTENT SHA256: cf6c324b32f29a1bfcf1a8906863dd41a34409ea7071f4694ae8e5f60cf3f733
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Windows only: a formation is saved while another program has its file open (GitHub #540).
+
+Windows refuses to put a new file in the place of one that somebody has open, such as a second program that saves or
+reads it, or a virus scanner. A save tries again, and until then it gave up after 0.28 seconds. On a busy machine, a
+program can be paused for longer than that while it has the file.
+
+Nothing is made up here: the file is held with Python's `open()`, and Windows itself refuses. When the file is let go
+depends on the number of refusals, and not on the time.
+"""
+import json
+import sys
+from pathlib import Path
+from typing import Iterator, List
+
+import pytest
+
+from melder.crystallizer.asset_management.crystallizer_cache import CrystallizerCache
+from melder.utilities.custom_exceptions.storage_folder_error import StorageFolderError
+from melder.utilities.storage import rename_when_free as rename_module
+from melder.utilities.storage.storage_folders import StorageFolders
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(sys.platform != "win32", reason="Windows only: no other system refuses such a rename."),
+]
+
+
+class HeldFormation:
+    """
+    A saved formation whose file is held open, and a clock that counts the pauses of a save without waiting.
+
+    Contract:
+        - `pauses` has how long the save wanted to wait before each further try.
+        - The file is let go after `lets_go_after` pauses, and at the end of the test.
+    """
+
+    def __init__(self, home: Path, lets_go_after: int) -> None:
+        """
+        Save the formation once, and open its file.
+
+        Args:
+            home: The folder that stands for the home of everything Melder stores.
+            lets_go_after: After how many refusals the file is closed.
+        """
+        self.cache: CrystallizerCache = CrystallizerCache(StorageFolders(home))
+        self.cache.store_formation("default", "nightly", {"turn": 0})
+        self.file: Path = home / "data" / "default" / "__formations__" / "nightly.json"
+        self.pauses: List[float] = []
+        self._lets_go_after: int = lets_go_after
+        self._handle = self.file.open("rb")
+
+    def cleanup(self) -> None:
+        """Let the file go, also when it's gone already, and end the cache."""
+        self._handle.close()
+        self.cache.cleanup()
+
+    def sleep(self, seconds: float) -> None:
+        """
+        Stand in for `time.sleep` in a save: count the pause, and let the file go when it's time.
+
+        Args:
+            seconds: How long the save wants to wait.
+        """
+        self.pauses.append(seconds)
+        if len(self.pauses) == self._lets_go_after:
+            self._handle.close()
+
+
+@pytest.fixture
+def held(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[HeldFormation]:
+    """Hold a formation for the number of refusals that the test asks for, and let go of everything afterward."""
+    formation = HeldFormation(tmp_path, lets_go_after=request.param)
+    monkeypatch.setattr(rename_module.time, "sleep", formation.sleep)
+    yield formation
+    formation.cleanup()
+
+
+@pytest.mark.parametrize("held", [1, 8, 20], indirect=True)
+def test_a_save_gave_up_while_another_program_had_the_file_for_a_moment(held: HeldFormation) -> None:
+    """It takes the old one's place as soon as the file is free. Until 0.2.8369, the eighth refusal was final."""
+    held.cache.store_formation("default", "nightly", {"turn": 1})
+
+    assert json.loads(held.file.read_text(encoding="utf-8"))["turn"] == 1
+    assert [path.name for path in held.file.parent.iterdir()] == ["nightly.json"], "no unfinished file is left"
+
+
+@pytest.mark.parametrize("held", [10_000], indirect=True)
+def test_a_save_that_stays_refused_raises_after_three_seconds(held: HeldFormation) -> None:
+    """The error names the folder and the way out. The old formation is whole, and no unfinished file is left."""
+    with pytest.raises(StorageFolderError, match="MELDER_HOME") as refused:
+        held.cache.store_formation("default", "nightly", {"turn": 1})
+
+    assert sum(held.pauses) == pytest.approx(3.0)
+    assert str(held.file.parent) in str(refused.value)
+    assert json.loads(held.file.read_text(encoding="utf-8"))["turn"] == 0
+    assert [path.name for path in held.file.parent.iterdir()] == ["nightly.json"]
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_windows_held_formation_integration.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/integration/melder/live_sim/bootstrap.py
 CONTENT SHA256: 6486f2b2bbc5fbf2c6c846c07a881715ea97938d2c923d106b1d3b54ba2f3ba0
 SOURCE ENCODING: utf-8
@@ -207791,19 +208593,20 @@ END FILE: tests/integration/melder/spellbook/test_spellmap_consumer_waits_for_it
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/storage/test_storage_integration.py
-CONTENT SHA256: 6799e09082daed45883b3655b1ee88102c798acab9ea1f0eae554c0061688308
+CONTENT SHA256: b1900f026e7d124cbd3bcba48dfdc2c96032c011f434d312899b04c0671cd3f5
 SOURCE ENCODING: utf-8
 ================================================================================
 """
 Real processes, and the folders that they write into (0.2.8354, GitHub #488 and #506).
 
-Each program here is a process of its own, with a `MELDER_HOME` that only it and its siblings use.
+Each program here is a process of its own, with a `MELDER_HOME` that only it and its siblings use. One has none, and
+stores where programs store on the system that runs this test (GitHub #513).
 """
 import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import List, Set
+from typing import Dict, List, Optional, Set
 
 import pytest
 
@@ -207834,20 +208637,26 @@ except OSError as error:
 '''
 
 
-def _start(code: str, home: str, folder: Path, *flags: str) -> subprocess.Popen:
+def _start(code: str, home: Optional[str], folder: Path, *flags: str, **variables: str) -> subprocess.Popen:
     """
     Start one program.
 
     Args:
         code: What it does.
-        home: The `MELDER_HOME` that it gets.
+        home: The `MELDER_HOME` that it gets. None for a program without one.
         folder: The folder that it runs in.
         flags: More flags for Python.
+        variables: More environment variables, which count in place of the real ones.
 
     Returns:
         subprocess.Popen: The running program.
     """
-    surroundings = dict(os.environ, MELDER_HOME=home, PYTHONPATH=str(Path(melder.__file__).resolve().parents[1]))
+    surroundings = dict(os.environ, PYTHONPATH=str(Path(melder.__file__).resolve().parents[1]))
+    for name in ("MELDER_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
+        surroundings.pop(name, None)
+    if home is not None:
+        surroundings["MELDER_HOME"] = home
+    surroundings.update(variables)
     return subprocess.Popen(
         [sys.executable, "-B", *flags, "-c", code], cwd=folder, env=surroundings,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -207938,6 +208747,40 @@ def test_the_package_ships_no_folder_for_its_caches(name: str) -> None:
     folder = Path(melder.__file__).resolve().parent / name
 
     assert not list(folder.glob("*.py"))
+
+
+@pytest.mark.parametrize("xdg", [False, True], ids=["plain", "with the XDG variables"])
+def test_a_program_without_a_home_stores_where_this_system_does(xdg: bool, tmp_path: Path) -> None:
+    """
+    The user of this program has a new and empty folder. Afterward, everything lies where programs store on this system.
+
+    The unit tests only pretend to be on another system. This one runs the real thing, on whichever system it runs.
+    """
+    user = tmp_path / "user"
+    user.mkdir()
+    variables: Dict[str, str] = {
+        "HOME": str(user), "USERPROFILE": str(user), "LOCALAPPDATA": str(user / "AppData" / "Local"),
+    }
+    if xdg:
+        variables.update(XDG_CACHE_HOME=str(user / "my_cache"), XDG_DATA_HOME=str(user / "my_data"))
+    if sys.platform == "win32":
+        cache, data = user / "AppData/Local/melder/Cache", user / "AppData/Local/melder/Data"
+    elif sys.platform == "darwin":
+        cache, data = user / "Library/Caches/melder", user / "Library/Application Support/melder"
+    elif xdg:
+        cache, data = user / "my_cache/melder", user / "my_data/melder"
+    else:
+        cache, data = user / ".cache/melder", user / ".local/share/melder"
+
+    printed, _ = _finish(_start(PROGRAM, None, tmp_path, **variables))
+
+    assert printed.strip() == "saved"
+    files = [path for path in user.rglob("*") if path.is_file()]
+    assert [path for path in files if not path.is_relative_to(cache) and not path.is_relative_to(data)] == []
+    assert data / "default" / "__formations__" / "nightly.json" in files
+    assert {path.relative_to(cache).parts[0] for path in files if path.is_relative_to(cache)} == {
+        "melder-{0}".format(melder.__version__)
+    }
 ================================================================================
 END FILE: tests/integration/melder/storage/test_storage_integration.py
 ================================================================================
@@ -222552,7 +223395,7 @@ END FILE: tests/unit/melder/aether/aetheric_mediator/test_transaction_type_stren
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/contract/test_contract.py
-CONTENT SHA256: ab8b9e764f01671c52579e6affbb19150a5955bd246bbf5bc590d05bf3594766
+CONTENT SHA256: d4715488a9c4e33c1bcc1db115a369c3832d659be4f67e11afb4c2e39e774ef6
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 import pytest
@@ -223493,6 +224336,46 @@ def test_grant_spells_to_ward_raises_for_missing_spell_id(contract, mock_conduit
         contract._grant(mock_conduit_ward_a, ["spell_2"], Permissions.read)
 
 
+@pytest.mark.parametrize("side", ["a", "b"])
+def test_a_contract_says_whether_one_side_lends_a_spell(
+        contract: Contract, sample_detail_a: MagicMock, sample_detail_b: MagicMock, side: str,
+) -> None:
+    """
+    Purpose:
+        Ensure `_shares_unless_cleaned` looks at what both sides lend.
+    Contract:
+        True for a spell that either ward lends, and False for one that nobody lends.
+    Args:
+        contract: Contract fixture under test.
+        sample_detail_a: What ward A lends.
+        sample_detail_b: What ward B lends.
+        side: The ward that lends.
+    Returns:
+        None.
+    """
+    ward, detail = (contract._ward_a, sample_detail_a) if side == "a" else (contract._ward_b, sample_detail_b)
+    contract._add(ward, detail)
+
+    assert contract._shares_unless_cleaned(detail.spell_id) is True
+    assert contract._shares_unless_cleaned("nobody lends this") is False
+
+
+def test_a_contract_that_has_ended_lends_nothing(contract: Contract, sample_detail_a: MagicMock) -> None:
+    """
+    Purpose:
+        Ensure a walk that reaches a contract after its end gets an answer (GitHub #545).
+    Contract:
+        `_shares_unless_cleaned` answers False, and doesn't raise.
+    Args:
+        contract: Contract fixture under test.
+        sample_detail_a: What ward A lent.
+    Returns:
+        None.
+    """
+    contract._add(contract._ward_a, sample_detail_a)
+    contract.cleanup()
+
+    assert contract._shares_unless_cleaned("spell_a_id") is False
 ================================================================================
 END FILE: tests/unit/melder/aether/conduit/conduit_ward/contract/test_contract.py
 ================================================================================
@@ -228033,7 +228916,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward_contracts.py
-CONTENT SHA256: 60637f858208f65ddc83e8321396c7f3da8061c2bee9f454a5c2b9700405ce6a
+CONTENT SHA256: 998c72a1d42eae70a965aa77fb01eb1eef1871c090eeec8c588112ed31e56c20
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 from __future__ import annotations
@@ -231395,6 +232278,35 @@ def test_get_spell_in_contracts_returns_none_when_no_contracts(
 
     assert borrower._conduit_ward._get_spell_in_contracts("spell-44") is None
 
+
+@pytest.mark.parametrize("ended", [False, True])
+def test_the_record_of_a_contract_is_written_only_while_it_lives(ended: bool) -> None:
+    """
+    Purpose:
+        Ensure that nobody records a contract whose root has ended on another thread (GitHub #545).
+    Contract:
+        - A living contract's snapshot is emitted, and the contract's lock is free by then.
+        - For an ended one, nothing is taken and nothing is emitted.
+    """
+    contract = Contract(MagicMock(), MagicMock())
+    lock = contract._lock
+    free: list[bool] = []
+
+    def emit(crystal: object) -> None:
+        """Note whether another thread could take the contract's lock now."""
+        other = threading.Thread(target=lambda: free.append(lock.acquire(blocking=False)))
+        other.start()
+        other.join()
+
+    crystallizer = MagicMock(activated=True)
+    crystallizer.emit.side_effect = emit
+    if ended:
+        contract.cleanup()
+
+    ConduitWard._emit_contract_record(SimpleNamespace(_conduit=SimpleNamespace(_crystallizer=crystallizer)), contract)
+
+    assert crystallizer.create_contract_crystal.called is not ended
+    assert free == ([] if ended else [True])
 ================================================================================
 END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward_contracts.py
 ================================================================================
@@ -232230,7 +233142,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_permission_policy_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership.py
-CONTENT SHA256: 1218307b0307ee7c8567ef1fd02577fa87d6fce3b96bda2dfa67acb02e11a909
+CONTENT SHA256: 22e6974411d7ce30d34a0d18dacf53be33e125474e5116a13cf5b0bd73e81d3f
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -232779,6 +233691,7 @@ class FakeCluster:
         """
         Initialize the shared spell registry.
         """
+        self.id: str = "cluster-id"
         self.members: Set[str] = set()
         self.shared_spells: Dict[str, set[SpellIndex]] = {}
 
@@ -233427,6 +234340,7 @@ class FakeConduit:
         )
         self._lock = threading.RLock()
         self._logger = FakeLogger()
+        self._cleaned: bool = False
 
     def get_conduit_cloud(self) -> FakeConduitCloud:
         """
@@ -233524,6 +234438,17 @@ class FakeContract:
         if ward is self._ward_b:
             return spell_id in self._details_b
         return False
+
+    def _shares_unless_cleaned(self, spell_id: str) -> bool:
+        """
+        Say whether one side lends the spell. This stand-in never ends.
+
+        Args:
+            spell_id: Spell id to find.
+        Returns:
+            True when either ward's details have it.
+        """
+        return spell_id in self._details_a or spell_id in self._details_b
 
     def _get_detail_map(self, ward: FakeConduitWard) -> Dict[str, SimpleNamespace]:
         """
@@ -234591,6 +235516,8 @@ def test_gate_transfer_impacts_marks_root_and_impacted_conduits_dirty() -> None:
     Verify impact gating marks the moved lineage and every impacted conduit.
 
     Contract:
+    - The look at who is concerned sets none of these marks. It runs while the transfer can still be taken back
+      (GitHub #546).
     - The transferred lineage is marked structurally changed.
     - Contracted peers, cluster members, and lineage holders are marked dirty.
     """
@@ -234636,10 +235563,14 @@ def test_gate_transfer_impacts_marks_root_and_impacted_conduits_dirty() -> None:
         spell=env.spell,
     )
 
-    transfer._gate_transfer_impacts(
+    concerned = transfer._find_concerned_conduits(
         spell_obj=env.spell,
         summary={"borrowers": [{"type": "cluster", "cluster": "cluster-1"}]},
     )
+    assert concerned == {SOURCE_ID, TARGET_ID, PEER_ID, "holder"}
+    assert env.states_system.mark_calls == [] and env.states_system.conduit_dirty_calls == []
+
+    transfer._gate_transfer_impacts(spell_obj=env.spell, conduit_ids=concerned)
 
     assert env.states_system.mark_calls == [
         {
@@ -237588,12 +238519,76 @@ def test_repoint_borrowers_ignores_cluster_borrower() -> None:
     assert env.target_ward.add_calls == []
 
 
+def test_nobody_is_concerned_by_a_spell_without_states() -> None:
+    """
+    Verify the look at who is concerned raises for a spell that has lost its SpellSystemStates.
+
+    Contract:
+    - RuntimeError names what is missing. The transfer can still be taken back at that point (GitHub #546).
+    """
+    env = build_environment()
+    env.spell._spell_system_states = None
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    with pytest.raises(RuntimeError, match="missing SpellSystemStates"):
+        transfer._find_concerned_conduits(spell_obj=env.spell, summary={})
+
+
+def test_a_borrower_whose_root_is_ending_is_listed_without_its_id() -> None:
+    """
+    Verify the look for borrowers beside a borrower's teardown (GitHub #545).
+
+    Contract:
+    - The contract still lends the spell, but the borrower's ward has let go of its conduit already.
+    - The borrower is listed all the same, with None as its id, and nothing is raised.
+    """
+    env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
+    env.contract._peer_a = env.contract._peer_b = SimpleNamespace(_conduit=None)
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    [borrower] = transfer._enumerate_borrowers(env.spell.spell_id)
+    assert borrower == {"type": "contract", "contract_id": env.contract._id, "borrower_conduit_id": None}
+
+
+@pytest.mark.parametrize("ended", ["the borrower", "the owner"])
+def test_a_share_is_not_given_back_when_one_of_the_two_roots_has_ended(ended: str) -> None:
+    """
+    Verify the undo of a share beside a root that is ending or has ended (GitHub #545).
+
+    Contract:
+    - No ward is asked for anything, and nothing is raised, so `_rollback` has nothing to report.
+    """
+    env = build_environment()
+    (env.peer if ended == "the borrower" else env.source)._cleaned = True
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+
+    transfer._restore_contract_entry_with_fallback(
+        primary_ward=env.target_ward,
+        fallback_ward=env.source_ward,
+        primary_peer=env.source,
+        fallback_peer=env.peer,
+        spell_obj=env.spell,
+        share=build_share(),
+    )
+
+    assert env.target_ward.link_calls == env.target_ward.add_calls == []
+    assert env.source_ward.link_calls == env.source_ward.add_calls == []
 ================================================================================
 END FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_contracts.py
-CONTENT SHA256: 946ba2a8fc34c6b2c5b46eb33438ecb3281d471249b07930a8d475fd8ff0299a
+CONTENT SHA256: ddc76e7d58d65c1c456bdb4f8772f96420544c29b3e9888644e9dad236ed3d80
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -238067,6 +239062,7 @@ class FakeCluster:
         """
         Initialize an empty shared-spell registry.
         """
+        self.id: str = "cluster-id"
         self.members: Set[str] = set()
         self.shared_spells: Dict[str, set[SpellIndex]] = {}
 
@@ -238701,6 +239697,7 @@ class FakeConduit:
         )
         self._lock = threading.RLock()
         self._logger = FakeLogger()
+        self._cleaned: bool = False
 
     def get_conduit_cloud(self) -> FakeConduitCloud:
         """
@@ -238794,6 +239791,17 @@ class FakeContract:
         if ward is self._ward_b:
             return spell_id in self._details_b
         return False
+
+    def _shares_unless_cleaned(self, spell_id: str) -> bool:
+        """
+        Say whether one side lends the spell. This stand-in never ends.
+
+        Args:
+            spell_id: Spell id to find.
+        Returns:
+            True when either ward's details have it.
+        """
+        return spell_id in self._details_a or spell_id in self._details_b
 
     def _get_detail_map(self, ward: FakeConduitWard) -> Dict[str, SimpleNamespace]:
         """
@@ -283941,14 +284949,17 @@ END FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states.py
-CONTENT SHA256: 3d6653ace325fba9ce2bc4e9dd95d83c69dd54e037efcd9e785fb8d310360474
+CONTENT SHA256: ed89867dc4e0bf42b08f5a34ecdb57969cc7e7f0c73c752d1df5c8b1c86b1a29
 SOURCE ENCODING: utf-8
 ================================================================================
+import threading
+
 import pytest
 from unittest.mock import MagicMock, call
 from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
     DevopsInformationRegistry,
 )
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state import ConduitResolutionState
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import SpellSystemStates
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state import SpellSystemState
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
@@ -285094,6 +286105,37 @@ def test_unregister_index_missing_state_clears_stale_spell_id_mapping(
     assert removed_state is None
     assert states_manager.get_by_spell_id(index.selected_spell_id) is None
 
+
+def test_a_mark_met_the_state_of_a_conduit_that_had_just_ended(
+    states_manager: SpellSystemStates,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    One thread marks a conduit, and another ends that conduit's state in the same moment (GitHub #545).
+
+    Contract:
+        - The mark is set under the lock that the end needs, so it never reaches an ended state. It did, and raised.
+        - The state ends right after it.
+    """
+    state = states_manager.get_or_create_conduit_resolution_state("conduit-1")
+    ending = threading.Thread(target=states_manager.drop_conduit_resolution_state, args=("conduit-1",))
+    mark = ConduitResolutionState.mark_dirty
+    had_ended: list[bool] = []
+
+    def held(self: ConduitResolutionState, change_reason: SpellStateChangeReason) -> None:
+        """Give the other thread time to end the state, and then mark it."""
+        ending.start()
+        ending.join(timeout=0.2)
+        had_ended.append(self.cleaned)
+        mark(self, change_reason=change_reason)
+
+    monkeypatch.setattr(ConduitResolutionState, "mark_dirty", held)
+    states_manager.mark_conduit_dirty("conduit-1", change_reason=SpellStateChangeReason.structure_changed)
+    ending.join(timeout=10)
+
+    assert had_ended == [False]
+    assert state.cleaned is True
+    assert states_manager.get_conduit_resolution_state("conduit-1") is None
 ================================================================================
 END FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states.py
 ================================================================================
