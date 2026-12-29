@@ -582,6 +582,18 @@ more than its limit one time. When those come back, the surplus is closed, and t
 yet.* Turned down: a comparison on each give-back, for its cost; it would also have refused some second
 give-backs.
 
+### D76. A program of one file starts again from what it saved
+
+2026-12-29, #515. For Crystallizer.
+
+A program of one file is known by the name of its file. A class from that file is built again when a program of
+the name runs and the class is there; where there is no file, the class name alone counts. Otherwise the load
+names both programs and builds nothing. When the file is also at the path that it was saved from, a class that
+is gone is left out and named, and the rest loads; when none of the classes is there, nothing loads. A worker
+process counts as the program that started it. The first part is built in Melder 0.2.8362; the rule for a class
+that is gone isn't built yet. Turned down: the class name alone, the whole path as what names a program, and
+leaving the rest out wherever the file lies.
+
 ## Rooms
 
 ### D51. A room is a container of policies and features, and the user decides
