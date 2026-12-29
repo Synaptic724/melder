@@ -1319,13 +1319,14 @@ Protects:
   a free address for the incoming spell whatever spell was expected, moves one the expected spell holds - the
   reverse map with it - refuses one any other spell holds, returning the holder and leaving both maps as they
   were, and repointing an address to its holder changes nothing; a notch moves its index's address this way
-- a store's slots by binding (0.2.8274; `test_creations_store_slots.py`, 11 tests, 13 cases, a bare store and
+- a store's slots by binding (0.2.8274; `test_creations_store_slots.py`, 15 tests, 17 cases, a bare store and
   spell stand-ins): every writer - both `add_creation` branches, `register_slot`, `register_many` and
   `add_many_creations` - files its key on its spell_id's shelf once, in first-filing order, with its shape; the
   count adds a `many` slot's length and one for any other slot holding a value; a whole purge retires every slot
   of the spell, newest-filed first, each with its own disposal record, and reads each slot's recorded shape
   whatever existence asks; a single purge finds its object in any slot of the spell; extract returns every slot
-  with its key and restore files each row under it, the target's shelf dropped undisposed first; a row with no
+  with its key and restore files each row under it, replacing nothing on the target's shelf and adding nothing when it
+  is refused (0.2.8358); `taken_places`, `take_out_arrived` and `let_go_of_spell_creations`; a row with no
   key restores under the bare spell_id, and a key without ':' is its own shelf; the shelves outlive `clear_all`
   and the pool reset and go with cleanup; eight threads filing keys at once leave each key on its shelf once
 - a slot given back undisposed (0.2.8316-0.2.8327, #330): `test_creations_forget_slot.py` is removed with
@@ -1771,6 +1772,28 @@ Protects (the counts are the tests that the runner collects):
 Open (no test):
 - a constructor that binds or links while another thread's notch waits for its meld (it still waits 30 s, GitHub #516),
   and Linux and macOS (not run).
+
+### Subcomponent: Links, Transfers And Ending Roots Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover what goes when a link or a conduit ends, which links stay, what a transfer moves and refuses, and the order in
+  which a frame ends its roots (GitHub #403, #404, #405, #414, #458, #468, #478; wave 3 of #497). Read at commit
+  845c64300. Shared helpers: `tests/_linked_roots_support.py`.
+Protects (the counts are the tests that the runner collects):
+- `tests/component/melder/aether/conduit/test_conduit_component_what_the_end_of_a_link_drops.py` (15): an ending
+  borrower closes what it built on borrowed things; the end of one link leaves another lender's consumers alone; what a
+  lender's end drops from a borrower that goes on stays unclosed.
+- `tests/component/melder/aether/conduit/test_conduit_component_a_managed_consumer_keeps_its_pool.py` (11): a managed
+  consumer of a SpellContract can be leased after every change of a contract.
+- `tests/component/melder/aether/conduit/test_conduit_component_links_after_a_release_or_a_failed_pull.py` (7): a
+  release ends only emptied links; a failed pull leaves earlier links and shares.
+- `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_beside_own_objects.py` (20): the new
+  owner's own objects stay, a taken place refuses, a failed move is taken back, a `dict` moves, and a child, the owner
+  itself or an ended root is refused as target.
+- `tests/component/melder/aether/test_component_a_frame_ends_borrowers_first.py` (10): borrowers end before lenders,
+  also in a ring.
+Open (no test):
+- Linux and macOS, and CI (not run).
 
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
@@ -6774,6 +6797,12 @@ graph TD
 
 ## Information Sources
 - `tests/_threads_beside_changes_support.py`
+- `tests/_linked_roots_support.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_what_the_end_of_a_link_drops.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_managed_consumer_keeps_its_pool.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_links_after_a_release_or_a_failed_pull.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_beside_own_objects.py`
+- `tests/component/melder/aether/test_component_a_frame_ends_borrowers_first.py`
 - `tests/component/melder/aether/conduit/test_conduit_component_changes_beside_running_melds.py`
 - `tests/component/melder/aether/conduit/test_conduit_component_a_root_ends_beside_linked_roots.py`
 - `tests/component/melder/aether/conduit/test_conduit_component_interrupted_transactions_end.py`

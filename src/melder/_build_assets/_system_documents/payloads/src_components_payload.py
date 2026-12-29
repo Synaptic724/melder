@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16567
-CONTENT_SHA256 = '1c5ce761b64ae49e6d87abff614b213b0888d5077a01f79b772a2a3219bceb7e'
+LINE_COUNT = 16592
+CONTENT_SHA256 = 'e5d32a88fdda9e1271847d1221fc395db4802909e45bbdb51e2fa93bf3c9e1a6'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -2882,7 +2882,9 @@ Concurrency/Threading:
   - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1110, 1657
   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:921, 1095 (remeasured 2026-12-06 at 0.2.8322)
 - Teardown holds the frame lock throughout: `cleanup` takes it, sets `_cleaned` and runs
-  `_cleanup_data_structures`, which cleans each conduit (`permanent_cleanup`, reaching its ward) before clearing the
+  `_cleanup_data_structures`, which cleans each conduit (`permanent_cleanup`, reaching its ward), a borrower before
+  its lender (`_roots_borrowers_first`, 0.2.8358, GitHub #403, read from each ward's `_get_borrowing_conduits`; in a
+  ring of borrowers one has to be first, and each is still closed), before clearing the
   registries, and then detaches from Aether (frame -> Aether). Corrected 2026-10-11: this said the frame did not hold
   its lock while cleaning its conduits. `cleanup` keeps `_lock` (0.2.8231), a documented post-cleanup field like
   Spell's, so the probes below and the re-checks in `has_spell` and `spells_in_index` can take it on a frame another
@@ -2936,9 +2938,10 @@ Observability:
 - THREE log calls in the whole module, all routed through `self._aether._logger` after a `None` guard, because the
   frame has no logger of its own - during early boot the Aether logger may not exist yet. A `warning`: a conflicting
   `AethericFrameConfiguration` for an already-configured frame is IGNORED rather than rejected, and the warning
-  reports the existing posture alongside the attempted one so the discarded intent is recoverable. Two `error`s with
-  `exc_info`: a conduit raised during frame teardown ("Error cleaning conduit during frame teardown"), or the
-  conduit cloud did ("Error cleaning the conduit cloud during frame teardown").
+  reports the existing posture alongside the attempted one so the discarded intent is recoverable. Three `error`s with
+  `exc_info`: a conduit raised during frame teardown ("Error cleaning conduit during frame teardown"), the conduit
+  cloud did ("Error cleaning the conduit cloud during frame teardown"), or a conduit could not say who borrows from
+  it ("Error reading who borrows from a conduit during frame teardown"; its borrowers aren't followed from it).
 - Everything else is exceptions. A frame that is misbehaving without raising
   will produce no log output at all; do not read silence as health.
   EVIDENCE:
@@ -5495,9 +5498,8 @@ Lifecycle/Cleanup:
     then the Book.
   - A second call returns. After the end, `enter_spellspace()` and the contract calls fail with AttributeError
     (#436).
-  - Not kept today: the ward ends before the store, so a consumer that takes a `SpellContract` is not disposed
-    (#403); only failures of the facade, ward, spaces and store are raised, others are logged or abort the rest; a
-    pooled child can get itself as its own child (#480).
+  - Not kept today: only failures of the facade, ward, spaces and store are raised, others are logged or abort the rest;
+    a pooled child can get itself as its own child (#480).
 - Root cleanup (and a lesser's permanent cleanup) fires hooks, tears down Meld, ConduitWard, SpellSpaces
   and Creations, and raises the collected disposal failures last (0.2.8203); the ward lets go of the
   logger that it borrows (0.2.8355; until then it ended it). A root first
@@ -5751,14 +5753,23 @@ while an index link (`_add_index_to_contract`) follows the lineage to every new 
 grant's docstring said lookups resolve to each new version, which only an index link does (corrected 2026-10-16), and
 `_emit_index_notch`'s docstring names both conduit fan-outs. Every change these make to a borrower's active copy ends
 in the borrower Book's contracted-map mutators, which mark the copy's SpellContract consumers for revalidation (rule
-2; see Spellbook Core). `_invalidate_contract_consumers` keeps marking and extracting on grant, uncontract, sever and
-remove-all, and its registry mark now walks on to what depends on the consumers. A grant and an uncontract name the
-copy's key; a sever (on each side that borrowed) and a remove-all (on the side that asked) name none, so they reach
-every SpellContract consumer of that Book, whichever lender it borrows from. What it extracts leaves the store together
-with its disposal record, so nothing disposes it; for a contract change that is meant (the owner, 2026-10-14; D48 in
-system_docs/design/decisions/INDEX.md). A root's own end severs its links before it empties its store, so its
-SpellContract consumers aren't disposed there either: OPEN FINDING, GitHub #403. `_get_spell_contract_keys`'s comment
+2; see Spellbook Core).
+`_invalidate_contract_consumers(contract_keys)` marks and lets go on grant, uncontract, sever and remove-all, and
+its registry mark walks on to what depends on the consumers. Each of them names the keys of what was borrowed, or
+isn't any more (0.2.8358, GitHub #405): a sever (on each side that borrowed) and a remove-all (on the side that asked)
+take them from `Spellbook._keys_borrowed_from`, active and parked, so a consumer of another lender is neither marked
+nor let go of. It lets go through `Creations.let_go_of_spell_creations`: the object leaves the store with its disposal
+record, so nothing disposes it, and that is meant (the owner, 2026-10-14; D48 in system_docs/design/decisions/INDEX.md).
+It does nothing while its conduit is ending, or its whole frame, so the store closes those objects a moment later
+(GitHub #403). A failure is logged. `_get_spell_contract_keys`'s comment
 names the Phase 8 analyzer's signature read it mirrors, since Meld's copy is gone.
+
+Links that a release or a failed pull ends (0.2.8358, GitHub #414): `_remove_root_from_contracts` severs only a
+contract that it has taken the last share from, so an empty link that it took nothing from stays. A pull with its
+dependencies notes the links there were and the shares that it adds (`_share_for_root`, `_link_spell_dependencies`);
+when a dependency can't be contracted, it takes back exactly those shares and only the empty links that it made, so an
+earlier share and an earlier link stay, also the one to the lender itself. A borrower that has nothing left from a
+lender is no longer registered as borrowing from it.
 EVIDENCE: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._add_spell_to_contract`,
 `ConduitWard._emit_index_notch`, `ConduitWard._get_spell_contract_keys` and
 `src/melder/aether/conduit/conduit.py:Conduit._activate_borrowed_spell`.
@@ -5804,8 +5815,8 @@ Lifecycle/Cleanup:
   - Who calls it: only the Conduit, from its lesser and its normal teardown.
   - Order: sever the links, end the children, leave the parent's registry, empty the maps, end the identity, delete
     the fields, logger last. A second call returns.
-  - Not kept today: the links end before the conduit's store does (#403; swapping the two steps inside the ward
-    changes nothing, ending the store first does); a sever that fails leaves the peer a contract that is not ended.
+  - The links end before the conduit's store does, and an ending side lets go of nothing at their end (0.2.8358,
+    GitHub #403). Not kept today: a sever that fails leaves the peer a contract that is not ended.
 - Cleanup is ORDERED AND BEST-EFFORT, and the order is the point. Under the
   ward lock, with the standard double-checked `_cleaned` guard: sever peer
   contract links FIRST (which updates the Spellbook's maps, so the peer stops
@@ -6036,14 +6047,18 @@ other slot that holds a value that is not None. `purge` takes the asking definit
 every live slot with its record and counts each by its recorded shape; a single purge takes the supplied object from
 the first slot that holds it by identity. Each detached record is disposed with `_dispose_entry` after the locks,
 and every failure joins one ExceptionGroup. `extract_spell_creations` returns the whole shelf in first-filing order,
-each object row with its `"key"` (a singleton slot holding a dict is left in place, as before);
-`restore_spell_creations` drops every slot on the target's shelf and the bare spell id key, undisposed, then files
-each row under `row.get("key", spell_id)`. So a class bound again under another binding files under another key: its
-meld builds anew and its objects are disposed with its own methods, while the removed definition's objects keep
-their slot until the store ends or a purge retires them (the owner's rule of 2026-10-14: nothing is disposed because
-a definition was removed); bound again the same way, it meets its slot (2026-10-03). Slots of the shelf's other
-bindings detach without their build lock - only a removed definition builds them - so an old build still in flight
-publishes after the purge and stays, like any later registration. No new lock or lock-order edge.
+each object row with its `"key"`; an object that is a `dict` leaves
+like any other (0.2.8358, GitHub #468). `restore_spell_creations` files each row under `row.get("key", spell_id)` and
+replaces nothing (GitHub #458, D71): a `many` joins the ones there, and a singleton whose place another object has
+raises before anything has changed. `taken_places(spell_id)` answers which singleton places are filled,
+`take_out_arrived(spell_id, rows)` takes out only what a restore had brought, and `let_go_of_spell_creations(spell_id)`
+drops a spell's objects with their disposal records, undisposed, and keeps its managed pool, which lets go of its idle
+objects (`ManagedSpellQuantity.let_go_of_idle`, GitHub #404). So a class bound again under another binding files under
+another key: its meld builds anew and its objects are disposed with its own methods, while the removed definition's
+objects keep their slot until the store ends or a purge retires them (the owner's rule of 2026-10-14: nothing is
+disposed because a definition was removed); bound again the same way, it meets its slot (2026-10-03). Slots of the
+shelf's other bindings detach without their build lock - only a removed definition builds them - so an old build still
+in flight publishes after the purge and stays, like any later registration. No new lock or lock-order edge.
 EVIDENCE: `src/melder/aether/conduit/creations/creations.py:Creations._note_slot`, `Creations.add_creation`,
 `Creations.register_slot`, `Creations.register_many`, `Creations._append_many_locked`,
 `Creations.count_spell_creations`, `Creations.purge`, `Creations._detach_purge_entries`,
@@ -6236,7 +6251,7 @@ Lifecycle/Cleanup:
     AttributeError.
   - Not kept today: "newest" means by when a store key was first built, so after a purge, an override, a notch or a
     transfer a dependency can end first (#470); Ctrl+C in a disposal method leaves the rest open; a pooled object
-    released twice is closed twice (#476); a transfer drops the new owner's own `many` objects (#458); disposal
+    released twice is closed twice (#476); disposal
     names for an existing object are not run (#460).
 - Cleanup detaches both registries and the pools first, disposes through
   `_disposable_creations`, then drops the live field surface.
@@ -6455,8 +6470,10 @@ Lifecycle/Cleanup:
   `bind_inactive` before it - a post-conjure bind or bind_inactive, an ownership transfer's stamps) and lives in the root store's `_managed_quantities` until the store gives it up: an extract (a transfer's
   move or no-move) unregisters it, a restore installs it in another store, `discard_managed_quantity` removes one a
   failed transfer's stamp composed, and the store's cleanup cleans it before the disposable registry. When the managed
-  class is itself a SpellContract consumer, a pull, an uncontract, a clear or a sever that marks it extracts its pool
-  as well, and later melds of that class fail: OPEN FINDING, GitHub #404.
+  class is itself a SpellContract consumer, a change of what was borrowed keeps its pool (0.2.8358, GitHub #404):
+  `let_go_of_idle` drops the idle objects, undisposed, and frees their places; the children recorded with them are
+  closed with the pool. An object that somebody holds comes back into the pool as always, since Melder doesn't record
+  who holds one (D43), and the next such change lets go of it.
 - The registry is built last by `Aether.__init__` and cleaned by `Aether.cleanup` right after the frames; its
   cleanup publishes empty maps as tombstones and resets the singleton bookkeeping; `_reset_singleton_for_tests()`
   clears it for a fresh world.
@@ -10618,22 +10635,29 @@ Contract/Interface:
   illegal operation ... you cannot link between frames either"): the public verb, the only caller of
   `ConduitWard._transfer_spell_ownership`, checks in order a live normal root (`check_cleaned`, "Only normal conduits
   can transfer spell ownership."), the frame posture ("[CONDUIT] Ownership transfer is disabled for the current frame
-  posture."), dynamic mode ("Ownership transfer requires dynamic mode.") and then that the target conduit's
-  `_aetheric_frame_name` equals its own, as `ConduitWard._link` does for a peer; a target in another frame raises
+  posture."), dynamic mode ("Ownership transfer requires dynamic mode.") and then the target
+  (`Conduit._refuse_transfer_target`, 0.2.8358): that it isn't cleaned, that it is a root (GitHub #478), that it isn't
+  the source itself (until then accepted, and it took the spell out of its Spellbook), and that its
+  `_aetheric_frame_name` equals the source's, as `ConduitWard._link` does for a peer; a target in another frame raises
   RuntimeError "Cannot transfer spell ownership across different AethericFrames: <source> != <target>. ..." with the
   remedy (bind the spell in a Spellbook of that frame), logged at ERROR. Every check runs before the
   `TRANSFER_OWNERSHIP` transaction and `_build_transfer_transaction_metadata`'s read-only preflight, so a refusal
   starts nothing and the source still melds the spell. Through 0.2.8279 a cross-frame transfer ran, leaving the target
   Book two active spells at one address (DUPLICATE_SPELL_NAME on meld), the source frame's claim naming the moved
   spell and the address unclaimed in the target frame, where a later bind registered a second active spell. The frame
-  names are fixed at construction, so the check takes no lock. A cleaned target conduit fails earlier, with
-  AttributeError on `_aetheric_frame_name` (on `_spellbook` before 0.2.8280; measured both ways).
+  names are fixed at construction, so the check takes no lock. A cleaned target conduit gets Melder's own
+  error (an AttributeError until 0.2.8357).
 - `move_creations=True`: `_move_creations` extracts every index member's entries from the source root's store and
   restores them into the target's - a `unique` stays one object, and a holder's row carries the holder alone, its
-  `many` objects staying in the store that recorded them (0.2.8267) - replacing, undisposed, whatever the target held
-  under that id. `False`: `_teardown_creations` takes the active member's entries out of the source store and keeps
-  them only for the transfer's rollback; parked members' entries stay. Lineage instances are skipped either way.
-  Nothing is disposed.
+  `many` objects staying in the store that recorded them (0.2.8267) - replacing nothing (0.2.8358, GitHub #458,
+  D71): the target's `many` objects stay beside the arriving ones. Before the transaction, `refuse_taken_places` looks
+  for every version of the spell, and with `include_dependencies` for each dependency that comes along, whether both
+  stores have an object for one singleton place (a lineage's is skipped); then it raises, naming the version and the
+  ways out, and nothing has changed. An error while the objects move comes out and the transfer is taken back (until
+  0.2.8357 it was passed over); a place taken by a meld after that look raises there the same way, and the way back
+  takes only what had arrived out of the target (`Creations.take_out_arrived`). `False`: `_teardown_creations` takes the
+  active member's entries out of the source store and keeps them only for the transfer's rollback; parked members'
+  entries stay. Lineage instances are skipped either way. Nothing is disposed.
 - Stewardship, not a working setup (0.2.8240): dependency spells stay with the source unless `include_dependencies`
   transfers each direct dependency the source owns with the same options; once the source tears down, the target
   purges what it does not want, binds what it needs (`UnresolvedInputError` names each missing input) and melds its
@@ -12772,7 +12796,8 @@ are new; steps 3-7 were 1-5.)
    different AethericFrames: ..."), all before the `TRANSFER_OWNERSHIP` transaction opens; then
    `_build_transfer_transaction_metadata` resolves the handle - a spell_id resolves to the spell its index has active
    here, `Conduit._resolve_transfer_spell`: `get_spell_by_spell_id`, then `get_spell_by_index_id` of that member's
-   index (0.2.8253) - and runs the read-only preflight for the transaction's footprint.
+   index (0.2.8253) - and runs the read-only preflight for the transaction's footprint, then refuses a taken place
+   (`refuse_taken_places`, 0.2.8358).
 2. `TransferOfOwnership.preflight()` enumerates borrowers/deps/creations.
 3. `TransferOfOwnership.execute()`:
    - Marks lineage disabled (transfer_in_progress).

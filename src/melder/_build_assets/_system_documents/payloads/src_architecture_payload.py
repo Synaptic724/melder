@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7486
-CONTENT_SHA256 = '7be7a6dbb79f433181f0f658ec9ee91dbc24b4567517efab79a44b43ccd81190'
+LINE_COUNT = 7484
+CONTENT_SHA256 = 'a27d71c3b9f5d20002ee824d241af9641ac70e9898fdca0298b160cab16cae72'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1205,13 +1205,14 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - A borrowed copy arrives or becomes active again (grant, link, a lender's notch): in the borrower's Book, waiting,
      then the SpellContract consumers of the copy's key and everything downstream of those. No incident.
    - A borrowed copy is parked or leaves (a lender's notch, uncontract, clear, sever): the SpellContract consumers of
-     its key and everything downstream of those. A sever marks every SpellContract consumer of the Book that borrowed,
-     also those of another lender's copies, and a clear does so in the Book of the conduit that asked. No waiting, no
-     incident.
+     its key and everything downstream of those. A sever marks, in each Book that borrowed, only the consumers of what
+     left with the link, and a clear does the same in the Book of the conduit that asked (0.2.8358, GitHub #405). No
+     waiting, no incident.
    - A pull, an uncontract, a clear and a sever do more than mark: they take the stored objects of the SpellContract
      consumers they mark out of the borrowing conduit's own store, so the next meld of a `unique` consumer builds a new
-     object, or is refused when nothing provides its contract any more. The disposal record goes with the object, so
-     Melder never runs its disposal methods. That is meant: what a contract change drops isn't disposed, and whoever
+     object, or is refused when nothing provides its contract any more. A managed consumer keeps its pool, and a
+     conduit that is ending, or whose frame is, takes nothing out (0.2.8358). The disposal record goes with the object,
+     so Melder never runs its disposal methods. That is meant: what a contract change drops isn't disposed, and whoever
      works in the world cleans it up (the owner, 2026-10-14; D48 in system_docs/design/decisions/INDEX.md). Objects
      further downstream stay stored, and can still hold the dropped one. A lender's notch only marks.
    - Ownership transfer: own; downstream by the edges; waiting in the SOURCE Book, the one its commit names
@@ -1245,12 +1246,6 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      UnresolvedInputError although the provider can be melded there, until `validate_resolution()` runs; a contract or
      link that ends leaves a refused borrower refused; and what was melded while its dependency was refused stays
      invalid afterward.
-   - #403 (run at 34566a98d): a SpellContract consumer in the store of a root that borrows isn't disposed when that
-     root ends, because a root severs its links before it empties its store (Sequence: Cleanup, step 1). An ordinary
-     consumer, which takes the borrowed class by its type, is disposed, and so is an object made in a child conduit.
-   - #404 (run at 34566a98d): a managed SpellContract consumer loses its whole pool where another one loses its object.
-     Bound before the pull that it needs, it can't be melded after it; bound later, it can't after any sever of its
-     root. The lease raises "has no pool to lease from", and `validate_resolution()` doesn't bring the pool back.
    EVIDENCE:
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1182-1375 (the downstream
      walk), src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1970-2031 (waiting) and
@@ -1259,9 +1254,6 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      (`_default_dirty_marker`, the mark of every commit)
    - src/melder/aether/spellbook/spellbook.py:5967-6155 (`_dispose_spell`) and
      src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:800-837 (`_gate_transfer_impacts`)
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2783-2841 (`_invalidate_contract_consumers`), called by the
-     sever at src/melder/aether/conduit/conduit_ward/conduit_ward.py:1233-1248 (`_remove_contract`), and at a root's end
-     by src/melder/aether/conduit/conduit_ward/conduit_ward.py:1493-1539 (`_sever_all_linked_conduits`)
    - src/melder/aether/conduit/conduit.py:7406-7493 (`validate_resolution`) and
      src/melder/aether/conduit/conduit.py:7627-7769 (`_validate_pending`, `_pending_validation_targets`)
 
@@ -1307,10 +1299,12 @@ changes after conjure, and before conjure no consumer is marked, because conjure
 ### Sequence: Transfer Spell Ownership
 1. `Conduit.transfer_spell_ownership(...)` checks, before anything starts and each with a RuntimeError: the conduit is
    not cleaned and is a normal root, the frame posture allows ownership transfer, the world is dynamic, and the
-   target conduit is in this conduit's aetheric frame (0.2.8280: "Cannot transfer spell ownership across different
-   AethericFrames: <source> != <target>. ...", as `link` refuses a cross-frame peer). Only then does it open the
-   `TRANSFER_OWNERSHIP` transaction, whose metadata (`_build_transfer_transaction_metadata`) runs the read-only
-   preflight below, and hand the move to `ConduitWard._transfer_spell_ownership`.
+   target is a live root other than the source (0.2.8358, #478) in this conduit's aetheric frame (0.2.8280: "Cannot
+   transfer spell ownership across different AethericFrames: <source> != <target>. ...", as `link` refuses a
+   cross-frame peer). Only then does it open the `TRANSFER_OWNERSHIP` transaction, whose metadata
+   (`_build_transfer_transaction_metadata`) runs the read-only preflight below and refuses a place that an arriving
+   object needs and the target's own object has (0.2.8358, D71), and hand the move to
+   `ConduitWard._transfer_spell_ownership`.
 2. `TransferOfOwnership.preflight()` captures borrowers, deps, creations.
 3. `TransferOfOwnership.execute()`:
    - Marks lineage disabled (transfer_in_progress) and flips registries under lock.
@@ -1321,7 +1315,8 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      member into the target's store - a holder alone: the `many` objects built for it stay in the store that
      recorded them (0.2.8267) - and a managed version's pool with its idle objects and count; with `False` takes
      the active member's instances (its pool among them) out of the source store, neither moved nor disposed.
-     Lineage instances stay where they were resolved. A transfer disposes nothing.
+     Lineage instances stay where they were resolved. A transfer disposes nothing, and no arriving object replaces
+     one of the target's own (0.2.8358): a place taken meanwhile fails the transfer, which is taken back.
    - Unshares or repoints contracts/clusters.
    - Optionally transfers or dirties dependencies.
    - Marks lineage dirty/gated for revalidation.
@@ -1716,8 +1711,9 @@ what it owns while it can still report a failure, and only then loses the abilit
 to report.
 
 1. `Conduit.cleanup()` on a root, and `permanent_cleanup()` on a lesser, fire hooks and tear down
-   Meld, ConduitWard (the lesser lineage, and the links: a root severs each of them here, which takes its SpellContract
-   consumers out of its store before step 7 could dispose them - OPEN FINDING, GitHub #403), SpellSpaces and
+   Meld, ConduitWard (the lesser lineage, and the links: a root severs each of them here; an ending side lets go of
+   nothing at that, so step 7 closes its SpellContract consumers, 0.2.8358; at the end of a frame a borrower's root
+   ends before its lender's), SpellSpaces and
    Creations, clear hooks, logger last, and
    then raise the collected disposal failures as one ExceptionGroup (0.2.8203). A root first closes every creation
    gate it owns - its own, its lessers' and its Book's indexes' - so a meld that arrives afterwards is refused, and
@@ -3248,8 +3244,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   marks nothing. Every path that changes an active copy ends in those five: a grant and its dependency copies, an
   index link and its members, a lender's notch on its linked peers and on its index-link receivers, a member's
   removal, an index destroy, an uncontract, a remove-all, a root's dependency fallout and an ownership transfer; a
-  sever marks each side that borrowed through `ConduitWard._invalidate_contract_consumers`, and there every
-  SpellContract consumer, not only those of the copies that left. A version grant's copy is active
+  sever marks each side that borrowed through `ConduitWard._invalidate_contract_consumers`, and there only the
+  consumers of what left with the link (0.2.8358, #405). A version grant's copy is active
   exactly while its version is the lineage's active member: a notch away parks it on every linked peer, and a notch to
   it - back, or to a version granted while parked - makes it active again (`Conduit._activate_borrowed_spell`, after
   the deactivate fan-out and before the index emission; D3). A notch also marks everything downstream of the notched
@@ -3470,7 +3466,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `TransferOfOwnership._move_creations` extracts every index member's entries from the source root's store and
   restores them into the target's - a `unique` stays one object; a holder's row carries the holder alone (0.2.8267) -
   while `move_creations=False` (`_teardown_creations`) takes the active member's entries out and keeps them only for
-  the transfer's rollback. A moved entry replaces what the target's store holds under that id, undisposed; lineage
+  the transfer's rollback. A moved entry replaces nothing (0.2.8358, #458, D71): the target's
+  `many` objects stay, and a taken place is refused before the transaction; lineage
   instances stay where they were resolved; spellspace and cluster instances are not in a conduit store. No step of a
   transfer disposes anything, and it hands over stewardship, not a working setup: the spells the transferred one
   depends on stay with the source unless `include_dependencies` moves the direct ones, so once the source tears down
@@ -5419,7 +5416,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: `src/melder/aether/conduit/meld/contracts/spell_contract.py:SpellContract.__init__`.
 - Ownership transfer raises RuntimeError when dynamic mode is disabled (same posture gate as linking, severing and
   upgrade), and when the target conduit is in another aetheric frame (0.2.8280, the cross-frame transfer entry above),
-  as linking does.
+  as linking does. Since 0.2.8358 also when the target is a child conduit or the source itself, and when a place that
+  an arriving object needs is taken (D71).
   EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.transfer_spell_ownership`.
 
 ## Promoted Patch Decisions (re-absorbed 2026-08-02)

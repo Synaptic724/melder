@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "ebab3fe28bcbf0e9fcfabe5f58ead61b9a7b529d779f93d7c32112d595680bd9",
+ "source_sha256": "272dcd4a36f2ba86e235a56b43ffdef9853efe8ef09e0c0a722020abfcfe10ad",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -118,11 +118,11 @@
     "validate_resolution"
    ],
    "shape": {
-    "method_count": 151,
+    "method_count": 152,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "91793f50cbbd0678f3ba50a1de8b467740d9e465bcc8ca0ceb2118060e41c634",
+   "span_sha256": "2b18b837be13e63103ff85f6fc17cd9efbfd84574848f1a4fdb91368518ec036",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -172,7 +172,8 @@
     "cleanup_spell waits, ten seconds at most, for checks already running in the frame before the spell is taken apart (0.2.8351)",
     "cleans up the Scan that its scan makes, also when the scan fails (0.2.8355, GitHub #489)",
     "refuses at once a change that would wait for its own meld (notch_spell, upgrade_to_normal, a new Spellbook for it) and ends its transactions after any BaseException (0.2.8357, GitHub #473, #483)",
-    "a root's teardown lets earlier checks end within its one second, and a conduit that ends for good ends the spell spaces that other threads hold (0.2.8357, GitHub #415, #474)"
+    "a root's teardown lets earlier checks end within its one second, and a conduit that ends for good ends the spell spaces that other threads hold (0.2.8357, GitHub #415, #474)",
+    "refuses a transfer target that has ended, is a child conduit, is this conduit itself or stands in another frame (_refuse_transfer_target, 0.2.8358, GitHub #478)"
    ],
    "owns_state": [
     "_meld",
@@ -190,7 +191,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "91793f50cbbd0678f3ba50a1de8b467740d9e465bcc8ca0ceb2118060e41c634"
+   "semantics_authored_against": "2b18b837be13e63103ff85f6fc17cd9efbfd84574848f1a4fdb91368518ec036"
   }
  },
  "edges_out": [

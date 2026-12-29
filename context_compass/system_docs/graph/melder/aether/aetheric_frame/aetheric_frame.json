@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/aetheric_frame.py",
- "source_sha256": "de981b024b3e9fe026a46d4dbfd56e9cb5dd6844e811871c0b08ed57e270439f",
+ "source_sha256": "90103edd306aa3acf5abb3fab79d178f8f9072bae1a2a70215ea1483b10be5d8",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.aetheric_frame": {
@@ -56,11 +56,11 @@
     "update_lookup"
    ],
    "shape": {
-    "method_count": 31,
+    "method_count": 33,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "06fe1ef0ff20df6a7f21012bf322d7ad107382976a18bbcc45589c2c4bfdff00",
+   "span_sha256": "cc113570bb3d362b49d6adb2dc59b61af853b8ba7d0f36b2dc4bb72a14e173dd",
    "role": "Per-frame runtime container.",
    "responsibilities": [
     "stores frame-local conduits and registries",
@@ -75,7 +75,8 @@
     "reads each conjured Book's live id set in one call, so a bind into that Book cannot tear the read (0.2.8231)",
     "fronts its LookupContainer for the Books' binding-signature claims (claim_lookup, update_lookup, the releases, get_lookup), including repoint_lookup, the compare-and-set a notch moves its index's address with (2026-10-25)",
     "keeps a root's spell-registry entry - its SpellIndex set - from conjure (register_conduit_spells) to the root's teardown (unregister_conduit_spells, whatever the set holds); register_spell_index and unregister_spell_index change one index (#343, 0.2.8318); since 0.2.8327 it keeps no link to the Book's spell ids",
-    "owns the frame's RunningChecks, the count of checks running in the frame, and ends it after its conduits (0.2.8351)"
+    "owns the frame's RunningChecks, the count of checks running in the frame, and ends it after its conduits (0.2.8351)",
+    "ends its roots with each borrower before its lender, so what a borrower built is closed while what it uses is open; in a ring one has to be first; a conduit that can't say who borrows from it is logged (_roots_borrowers_first, 0.2.8358, GitHub #403)"
    ],
    "owns_state": [
     "_conduits",
@@ -94,7 +95,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "06fe1ef0ff20df6a7f21012bf322d7ad107382976a18bbcc45589c2c4bfdff00"
+   "semantics_authored_against": "cc113570bb3d362b49d6adb2dc59b61af853b8ba7d0f36b2dc4bb72a14e173dd"
   }
  },
  "edges_out": [
@@ -184,6 +185,7 @@
   "threading": "threading",
   "TracebackType": "types.TracebackType",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "List": "typing.List",
   "Optional": "typing.Optional",
   "Set": "typing.Set",
   "Dict": "typing.Dict",
