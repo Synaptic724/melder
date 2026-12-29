@@ -37,7 +37,8 @@
     hiding the class of a spell, or one of its members, doesn't touch the code, and the texts of these policies say
     so. The first lines of a class and the path of its file count as code, and so does the text of its methods.
   - A room gets the code of the spell that it asked for. The whole file is only for a room from which nothing is
-    hidden, because a hidden spell can stand in the same file.
+    hidden, because a hidden spell can stand in the same file. A spell of a world that the room isn't linked to
+    counts as hidden from it (*proposed*, #419).
   - A room reads one set of rules for each world: the one that its Rift has chosen, or "default" (D45). A change
     takes hold at once in every room that reads that set. When it names none, it changes "default". *Not kept
     today:* #427. Built in 0.2.8367 (#423).
