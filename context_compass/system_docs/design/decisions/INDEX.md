@@ -647,6 +647,15 @@ An installed package that can't be read stops no bind. A warning names it, and a
 unknown version, so its id changes once the package is installed again. *Not built yet.* Turned down: an error
 that names the broken package.
 
+### D83. A SpellContract without a provider is a missing input like any other
+
+2026-12-29, #532. For SpellCompiler, Meld, Spellbook.
+
+A `SpellContract` without a provider is a missing input like any other: the `override` of a meld can hand its
+value over, also on the class itself. The contract is answered by the Spellbook of the class that is melded.
+While nothing fills it, a meld that needs it raises before anything is built, and names the class, the parameter
+and the contract. It takes the place of the gate of 2026-10-16, which refused the class itself. *Not built yet.*
+
 ## Rooms
 
 ### D51. A room is a container of policies and features, and the user decides
