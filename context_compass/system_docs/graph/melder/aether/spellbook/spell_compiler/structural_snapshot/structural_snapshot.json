@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py",
- "source_sha256": "04f0484aafac0f5dc83537e138bf62609d3312f391033d18c036c596737941f3",
+ "source_sha256": "db98bc2586989ffcffbdb0b6f00bc92bbb6814cbdd2bb012a256d8d72ac52d02",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot": {
@@ -45,7 +45,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "8388b4427c603dacac0e9a1afa5a62acc55d4a2b819aec8381a6e8fdba642f98",
+   "span_sha256": "3998812dd60c3755cf7f97d5c665819d486a1740b68d85324facd0fb0525c035",
    "include": true,
    "role": "Slot-only static helper that captures each owned spell's phase 3-4 results as marshal-safe value rows and, on a full structural hit, replays them instead of running the structural phases.",
    "responsibilities": [
@@ -59,7 +59,7 @@
    "phases": [
     "validation"
    ],
-   "semantics_authored_against": "8388b4427c603dacac0e9a1afa5a62acc55d4a2b819aec8381a6e8fdba642f98"
+   "semantics_authored_against": "3998812dd60c3755cf7f97d5c665819d486a1740b68d85324facd0fb0525c035"
   }
  },
  "edges_out": [],

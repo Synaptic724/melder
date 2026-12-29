@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/acl/builder/frame_acl_builder.py",
- "source_sha256": "04ab4cd5bafc5a90c9d618cfd32d02319f97438f9844f57cfc1e8a16da621f82",
+ "source_sha256": "46e2b5dad77a501fc7dfc61de6893ca3facd90154a83fd9f001312606b500d25",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.acl.builder.frame_acl_builder": {
@@ -41,11 +41,11 @@
     "set_profile_name"
    ],
    "shape": {
-    "method_count": 18,
+    "method_count": 20,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9687a4cede340bbabcf3dafea96a426d7fc3f3fe588a70aeeff9683039ef888d",
+   "span_sha256": "cfe3d7a53032eb9f6bd0ecaac681d53f5c94653fb8f7d1d86ccece93bc3c0862",
    "role": "Frame-local mutable ACL authoring surface.",
    "responsibilities": [
     "owns one family-scoped ACL draft session for a frame",
@@ -62,7 +62,7 @@
     "refresh",
     "cleanup"
    ],
-   "semantics_authored_against": "9687a4cede340bbabcf3dafea96a426d7fc3f3fe588a70aeeff9683039ef888d"
+   "semantics_authored_against": "cfe3d7a53032eb9f6bd0ecaac681d53f5c94653fb8f7d1d86ccece93bc3c0862"
   }
  },
  "edges_out": [
@@ -100,13 +100,13 @@
   },
   {
    "from": "melder.nexus.acl.builder.frame_acl_builder.FrameACLBuilder",
-   "to_label": "TypeError",
+   "to_label": "RuntimeError",
    "relation": "creates",
    "confidence": "candidate"
   },
   {
    "from": "melder.nexus.acl.builder.frame_acl_builder.FrameACLBuilder",
-   "to_label": "RuntimeError",
+   "to_label": "TypeError",
    "relation": "creates",
    "confidence": "candidate"
   },

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/validation/strategies/required_holes_strategy.py",
- "source_sha256": "3ad8c6f8fa1144dbed0f52cbd6923fdb6ac982954c18cfef4541c9d9733586c7",
+ "source_sha256": "a221d3f0ffadfe553713e54b9a68c4ed7a8fa97c52e9dac6a15d8f63f59c2f60",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.validation.strategies.required_holes_strategy": {
@@ -39,7 +39,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "3f43aeee88d8bfab7d6dd18a67f2d63df120d41747567d538d754091729d33d4",
+   "span_sha256": "8cddf0e9b8f77971505f7523273e99583045d16fa4fc236dd14a33ca6ec7bae6",
    "include": true,
    "role": "Reports caller-required parameters that Melder DI will never satisfy - advisory, because the caller may still supply them at invocation.",
    "responsibilities": [
@@ -52,7 +52,7 @@
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "3f43aeee88d8bfab7d6dd18a67f2d63df120d41747567d538d754091729d33d4"
+   "semantics_authored_against": "8cddf0e9b8f77971505f7523273e99583045d16fa4fc236dd14a33ca6ec7bae6"
   }
  },
  "edges_out": [

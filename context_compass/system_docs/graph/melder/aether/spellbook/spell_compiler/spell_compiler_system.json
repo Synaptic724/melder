@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py",
- "source_sha256": "c42cdaa960b220c224150eb581f771290eab547f1e4668fdeb18bdaa6d20e4b3",
+ "source_sha256": "b05034fdc52630a59346fe7a39b3530056dcb1d047af5c8ae147fa23da98a158",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.spell_compiler_system": {
@@ -54,7 +54,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "5b38a0974a36c46fe8df8a1579fffcdf79d284fa0250bd873b98d6b4dd937613",
+   "span_sha256": "edb30d0aced1372b56e25a070a7c5e2738be81f9efc77f1ebc63a92bfe76bd16",
    "role": "Compiler-owned orchestration facade over spell compilation phases.",
    "responsibilities": [
     "owns one instantiated SpellCompiler and SpellValidationSystem collaborator pair",
@@ -71,7 +71,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "5b38a0974a36c46fe8df8a1579fffcdf79d284fa0250bd873b98d6b4dd937613"
+   "semantics_authored_against": "edb30d0aced1372b56e25a070a7c5e2738be81f9efc77f1ebc63a92bfe76bd16"
   }
  },
  "edges_out": [

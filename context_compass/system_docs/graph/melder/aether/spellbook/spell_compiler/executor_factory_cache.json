@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/executor_factory_cache.py",
- "source_sha256": "b57e17a9d49ea5f122826e8518e49a3c69bcbc099006edd6fa5a262d68b922df",
+ "source_sha256": "fd8654b1559f277d0a6a64d16db15a475a872380355178832b049a16a6cea3db",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.executor_factory_cache": {

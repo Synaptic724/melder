@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/nexus.py",
- "source_sha256": "75bc1a626e3381d4a4d179d8df78f6663afa6e12bd76e4dc5f210fc09285d647",
+ "source_sha256": "e6b23144363c3aa10237b55a392aa97389ca17d621f2db1232e03545f0d41942",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.nexus": {
@@ -30,7 +30,7 @@
    "label": "Nexus",
    "kind": "class",
    "file": "src/melder/nexus/nexus.py",
-   "lineno": 64,
+   "lineno": 70,
    "bases": [
     "Cleanable"
    ],
@@ -93,11 +93,11 @@
     "set_rift_gate_entry_mode"
    ],
    "shape": {
-    "method_count": 99,
+    "method_count": 102,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "96e4fab9725b434ff5a9408b337926e5364a2ad1837c88af7985cdea0debdcf6",
+   "span_sha256": "67dd3f2fa8742e9c69efada6b4dc0f79e37c6e9db96e7730f3dfebe60ee33897",
    "role": "Public AR root.",
    "responsibilities": [
     "creates and registers live Rift instances",
@@ -109,7 +109,8 @@
     "keeps its installed policy while active: configure, and activate with another configuration, refuse until deactivate",
     "reserves and gives back target-frame budget slots for Rift attaches under its class-level lock",
     "removes a Rift by first draining its gate with its lock released - newcomers refused, the threads inside waited for up to projection_refresh_gate_timeout_seconds, the caller's own ticket not counted, a timeout raising and leaving the Rift registered with its gate closed - then marking it cleaned and taking its attached frames in one step inside its locked registry phase, decrementing exactly those frames, and tearing it down after releasing its lock",
-    "drains every Rift's gate under one shared deadline before its own cleanup, logging a WARNING and cleaning up anyway for threads that outstay it"
+    "drains every Rift's gate under one shared deadline before its own cleanup, logging a WARNING and cleaning up anyway for threads that outstay it",
+    "ends a registered Rift in one step that remove_rift and Rift.cleanup share (_end_rift, 0.2.8367, GitHub #495)"
    ],
    "owns_state": [
     "_rifts_by_id",
@@ -126,7 +127,7 @@
     "refresh",
     "cleanup"
    ],
-   "semantics_authored_against": "96e4fab9725b434ff5a9408b337926e5364a2ad1837c88af7985cdea0debdcf6"
+   "semantics_authored_against": "67dd3f2fa8742e9c69efada6b4dc0f79e37c6e9db96e7730f3dfebe60ee33897"
   }
  },
  "edges_out": [
@@ -251,8 +252,10 @@
  "imports": {
   "threading": "threading",
   "time": "time",
+  "partial": "functools.partial",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Any": "typing.Any",
+  "Callable": "typing.Callable",
   "ClassVar": "typing.ClassVar",
   "Dict": "typing.Dict",
   "List": "typing.List",
@@ -260,6 +263,7 @@
   "Optional": "typing.Optional",
   "Sequence": "typing.Sequence",
   "Tuple": "typing.Tuple",
+  "TypeVar": "typing.TypeVar",
   "Union": "typing.Union",
   "RecordedUnitState": "melder.crystallizer.crystals.recorded_unit_state.RecordedUnitState",
   "FrameACLCompiler": "melder.nexus.acl.frame_acl_compiler.FrameACLCompiler",

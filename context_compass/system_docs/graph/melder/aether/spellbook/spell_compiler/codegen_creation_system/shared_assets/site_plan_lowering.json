@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py",
- "source_sha256": "d3f869611b5eca352caa3f004dd50f985e181752217d0f55c14ea0e4dafe251b",
+ "source_sha256": "cb42d48558feff32002a43f22d31cdf135e50261d29e868e58c22b518f33eab4",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.site_plan_lowering": {
@@ -87,7 +87,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "91b92a04fe4a2509dd3e18a42c02fd027ca1d3d2e425bb3cd7fab79a69c94bf3",
+   "span_sha256": "632388f092848d37604b602f9fbe6f5ef16748321b2665b23cb36c593f248198",
    "include": true,
    "role": "Cold-path helpers emitted plans call: generic construction with supplied values, the plans' refusals and the managed lease returns.",
    "responsibilities": [
@@ -102,14 +102,14 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "91b92a04fe4a2509dd3e18a42c02fd027ca1d3d2e425bb3cd7fab79a69c94bf3"
+   "semantics_authored_against": "632388f092848d37604b602f9fbe6f5ef16748321b2665b23cb36c593f248198"
   },
   "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.site_plan_lowering.SitePlanLowering": {
    "id": "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.site_plan_lowering.SitePlanLowering",
    "label": "SitePlanLowering",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py",
-   "lineno": 574,
+   "lineno": 575,
    "bases": [],
    "markers": [],
    "public_methods": [
@@ -123,7 +123,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "3ce6e27c1510f0226c628335b64f9e500979d21d04499e6c64c7a094903db35b",
+   "span_sha256": "519bf2f83077a6561fd7561d2183bd28f89622e096de5713b2ffca62719a187a",
    "include": true,
    "role": "Builds the site graph from steps, computes a key set's demand and emits one plan's source.",
    "responsibilities": [
@@ -137,14 +137,14 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "3ce6e27c1510f0226c628335b64f9e500979d21d04499e6c64c7a094903db35b"
+   "semantics_authored_against": "519bf2f83077a6561fd7561d2183bd28f89622e096de5713b2ffca62719a187a"
   },
   "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.site_plan_lowering.SitePlanEmission": {
    "id": "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.site_plan_lowering.SitePlanEmission",
    "label": "SitePlanEmission",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py",
-   "lineno": 861,
+   "lineno": 865,
    "bases": [
     "Cleanable"
    ],
@@ -158,7 +158,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f6bc51e54bd14c22e80bb7a21b2ca7083c637bdabb00293e01705539e5c6b620",
+   "span_sha256": "ce8ff00f8759f6d6c5953b2319121af37a0ef311965654a02e9861b8c9af73ea",
    "include": true,
    "role": "Per-plan emission state: places steps at top level or inside shared-site misses and renders the plan source.",
    "responsibilities": [
@@ -172,7 +172,8 @@
     "registers every disposal-bearing many site through many_store (the spellspace store, else the conduit store), at the plan top and inside a shared site's miss alike; a function that registers one emits the store selection (_many_store_prologue): the plan at its top, a miss after its unresolved-input check. A many built under a leasing site goes to that pool instead",
     "emits managed sites: a leasing site (no winning key on its own parameters) has its own miss and, unless it is the root, exactly one consumer; its lease - an inline pop of a plan-constant pool on an automatic owner, else a per-creation pool read whose miss raises the named missing-pool error - is emitted in its consumer's lease group; the miss checks unresolved inputs, reserves, builds the children and the object inside a try whose handler abandons, then adopts the disposal-bearing many children; a fresh site (a winning key on its own parameters) is built like a many step, never pooled and never registered for disposal",
     "puts every lease of a consumer back when its construction region raises (_return_leases) and returns a lost cold race's unused leases (_return_unused_leases); a plan with no leasing step binds none of the three lease helpers",
-    "binds each slotted and many site's sid{i} to its Spell's store key (<spell_id>:<binding_hash>) and publishes a no-disposal slotted miss through c{i}.register_slot(sid{i}, v{i}), so a plan reads, guards and files only its own binding's slot; a leasing managed site's sid{i} stays the spell id for its pool read (0.2.8274)"
+    "binds each slotted and many site's sid{i} to its Spell's store key (<spell_id>:<binding_hash>) and publishes a no-disposal slotted miss through c{i}.register_slot(sid{i}, v{i}), so a plan reads, guards and files only its own binding's slot; a leasing managed site's sid{i} stays the spell id for its pool read (0.2.8274)",
+    "an open SpellContract counts as a missing input of the plan, a parent's handed-down value as supplied (0.2.8367, GitHub #532, #536)"
    ],
    "owns_state": [
     "_lines",
@@ -198,7 +199,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "f6bc51e54bd14c22e80bb7a21b2ca7083c637bdabb00293e01705539e5c6b620"
+   "semantics_authored_against": "ce8ff00f8759f6d6c5953b2319121af37a0ef311965654a02e9861b8c9af73ea"
   }
  },
  "edges_out": [

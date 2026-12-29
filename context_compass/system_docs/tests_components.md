@@ -1817,6 +1817,33 @@ Protects (the counts are the tests that the runner collects):
 Open (no test):
 - Linux and macOS, and CI (not run).
 
+### Subcomponent: Rooms, Clusters, Research And Open Contracts Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover wave 5 of #497 (0.2.8367). Shared helpers: `tests/_open_contracts_support.py` and `tests/_rooms_support.py`.
+Protects (the counts are the tests that the runner collects):
+- `tests/component/melder/aether/conduit/test_conduit_component_an_open_contract_is_a_missing_input.py` (60):
+  an open SpellContract raises before anything is built (#532).
+- `tests/component/melder/aether/conduit/test_conduit_component_a_value_handed_down_is_supplied.py` (18):
+  a parent's override supplies it (#536).
+- `tests/component/melder/aether/conduit/test_conduit_component_a_check_that_fails_marks_what_stands_on_it.py` (9):
+  a broken check marks what is built on it (#535).
+- `tests/component/melder/spellbook/test_spellbook_component_an_open_contract_after_a_restart.py` (2):
+  the same from the cache.
+- `tests/component/melder/aether/conduit/test_conduit_component_ending_a_cluster.py` (21): a cluster ends itself (#494).
+- `tests/component/melder/aether/test_rift_component_cleanup_ends_the_whole_room.py` (29):
+  a room's end by either call (#495).
+- `tests/component/melder/aether/test_rift_component_rules_reach_every_room.py` (14): rooms read "default" (#423).
+- `tests/component/melder/aether/test_rift_component_a_rule_change_that_fails.py` (18): a failed rule change (#424).
+- `tests/component/melder/aether/test_aether_component_ends_the_caches_of_the_process.py` (4):
+  the plan caches end with the Aether (#492).
+- `tests/component/melder/spellbook/test_spellbook_component_a_bind_that_research_refuses.py` (11):
+  a refused record (#402).
+- `tests/unit/melder/mutation_research/test_mutation_research_refuses_at_the_call_that_errs.py` (8):
+  research refuses at the call (#402).
+Open (no test):
+- Linux and macOS, and hosted CI (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
@@ -3996,8 +4023,8 @@ Key Files (C1):
    - tests/unit/melder/aether/test_frame_link_contract_profiles.py:406-470
    - tests/unit/melder/aether/test_frame_link_runtime_contracts.py:73-96 (the link's teardown, `_lock` with it;
      the link's `_LockReadHook` at 12-115 and D1 test at 364-384 were removed 2026-11-08)
-   - src/melder/nexus/rift/frame_link/frame_link_contract.py:124-162
-   - src/melder/nexus/rift/frame_link/frame_link_contract.py:188-276
+   - src/melder/nexus/rift/frame_link/frame_link_contract.py:125-163
+   - src/melder/nexus/rift/frame_link/frame_link_contract.py:189-277
    - src/melder/nexus/rift/frame_link/frame_link.py:132-168 (it read 129-165)
 
 ### Flow: Rift Attach And Refresh Race Stand-Ins
@@ -4025,10 +4052,10 @@ Key Files (C1):
    - tests/component/melder/aether/test_rift_component_concurrent_attach_and_refresh.py:42-98
    - tests/component/melder/aether/test_rift_component_concurrent_attach_and_refresh.py:101-164
    - tests/component/melder/aether/test_rift_component_concurrent_attach_and_refresh.py:167-271
-   - src/melder/nexus/rift/rift.py:617-776 (remapped 2026-11-09 at 0.2.8301, the door and its untagged body
+   - src/melder/nexus/rift/rift.py:677-832 (remapped 2026-11-09 at 0.2.8301, the door and its untagged body
      `_create_frame_link`; it read 559-678, and 456-572 before 0.2.8292)
-   - src/melder/nexus/rift/rift.py:884-952 (it read 786-854, and 680-748 before 0.2.8292)
-   - src/melder/nexus/nexus.py:3751-3809 (it read 3499-3557, and 3477-3535 before 0.2.8292)
+   - src/melder/nexus/rift/rift.py:901-969 (it read 786-854, and 680-748 before 0.2.8292)
+   - src/melder/nexus/nexus.py:3882-3940 (it read 3499-3557, and 3477-3535 before 0.2.8292)
 
 ### Flow: Rift Agents And Teardown Handshakes
 1. the autouse `_isolated_runtime` fixture resets the utility system, Nexus and Aether and binds a fresh Aether to
@@ -4081,8 +4108,8 @@ Key Files (C1):
      residual, the public-door ordering)
    - src/melder/nexus/rift/rift_space/workstation.py:619-761
    - src/melder/nexus/rift/rift_space/rift_space.py:277-342
-   - src/melder/nexus/rift/rift.py:297-443
-   - src/melder/nexus/nexus.py:1365-1537
+   - src/melder/nexus/rift/rift.py:303-503
+   - src/melder/nexus/nexus.py:1372-1591
 
 ### Flow: Rift Gate Drain Handshakes
 1. the autouse `_isolated_runtime` fixture resets the singletons around each test; `_build_world` conjures the
@@ -4117,7 +4144,7 @@ Key Files (C1):
    - tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py:411-621 (the fixture,
      `_build_world`, `_copy_of_the_current_acl`, `_nested_call`, the read pause, `_remove_while_an_agent_is_inside`)
    - tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py:624-1348 (the 13 tests)
-   - src/melder/nexus/nexus.py:313-480, :1365-1537
+   - src/melder/nexus/nexus.py:319-487, :1372-1591
    - src/melder/nexus/rift/rift_gate/rift_gate.py:316-628
 
 ### Flow: Cleanup Recheck Handshake
@@ -4143,7 +4170,7 @@ Key Files (C1):
    - tests/unit/melder/aether/test_frame_link_contract_profiles.py:380-403
    - tests/unit/melder/aether/test_frame_link_runtime_contracts.py:227-256 (it read 332-361)
    - tests/unit/melder/aether/dev_ops/change_control_manager/test_conflict_manager.py:34-60
-   - src/melder/nexus/rift/frame_link/frame_link_contract.py:124-162 (it read 111-138 before GitHub #271)
+   - src/melder/nexus/rift/frame_link/frame_link_contract.py:125-163 (it read 111-138 before GitHub #271)
 
 ### Flow: Managed Pool Stress Under Eight Threads
 1. each test builds one `ManagedSpellQuantity` over a Spell stub (the mode, the limit, the timeout, a `reset`
@@ -4538,9 +4565,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/integration/melder/aether/rift/codegen_rift_json_testbench_support.py`
   start_line: 1
-  end_line: 443
-  loc: 443
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 437
+  loc: 437
+  verified_at: 2026-12-29T19:41:11Z
 - path: `tests/integration/melder/live_sim/bootstrap.py`
   start_line: 1
   end_line: 375
@@ -4875,9 +4902,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     cleanup (#331, 0.2.8306).
 - path: `tests/unit/melder/mutation_research/test_mutation_research_root.py`
   start_line: 1
-  end_line: 994
-  loc: 994
-  verified_at: 2026-10-19T00:01:11Z
+  end_line: 1000
+  loc: 1000
+  verified_at: 2026-12-29T19:41:11Z
   note: Remeasured (it had drifted).
 - path: `tests/unit/melder/mutation_research/test_mutation_research_root_matrix.py`
   start_line: 1
@@ -4886,9 +4913,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/spellbook/test_spellbook.py`
   start_line: 1
-  end_line: 5868
-  loc: 5868
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 5885
+  loc: 5885
+  verified_at: 2026-12-29T19:41:11Z
   note: remeasured 2026-11-08 (it read 5605): the lanes of 0.2.8276 onward added cases this map does not
     describe yet. Since 0.2.8335 (#372; it read 5668) three tests cover the bind-window record and the flag's
     two writers, and since 0.2.8336 (C14 of #209; it read 5801) two cover a reactivated copy's announcement
@@ -5248,9 +5275,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
 
 - path: `tests/unit/melder/spellbook/spell_compiler/shared_assets/test_site_plan_lowering.py`
   start_line: 1
-  end_line: 1473
-  loc: 1473
-  verified_at: 2026-10-25T13:29:00Z
+  end_line: 1543
+  loc: 1543
+  verified_at: 2026-12-29T19:41:11Z
 - path: `tests/component/melder/spellbook/test_spellbook_component_override_key_set_plans.py`
   start_line: 1
   end_line: 476
@@ -5423,9 +5450,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/utilities/custom_exceptions/test_spellbook_validation_error.py`
   start_line: 1
-  end_line: 404
-  loc: 404
-  verified_at: 2026-10-16T17:07:35Z
+  end_line: 380
+  loc: 380
+  verified_at: 2026-12-29T19:41:11Z
   note: the conjure validation report; a gating warning shown as a spell's reason (0.2.8250).
 - path: `tests/unit/melder/utilities/helpers/test_signature_reflection.py`
   start_line: 1
@@ -5667,9 +5694,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/integration/melder/live_sim/test_live_sim_dynamic.py`
   start_line: 1
-  end_line: 82
-  loc: 82
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 112
+  loc: 112
+  verified_at: 2026-12-29T19:41:11Z
 
 - path: `tests/unit/melder/spellbook/spell_compiler/shared_assets/test_site_plan_door_held_root.py`
   start_line: 1
@@ -5787,9 +5814,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: RiskManager's Book flag ignores flagged lineages, on a real registry (0.2.8247).
 - path: `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependent_walk.py`
   start_line: 1
-  end_line: 389
-  loc: 389
-  verified_at: 2026-12-16T17:59:22Z
+  end_line: 490
+  loc: 490
+  verified_at: 2026-12-29T19:41:11Z
   note: the registry's downstream walk, a binding key per lineage, the contract mark walking
     on (0.2.8250). Since 0.2.8337 (C4 of #209; it read 388) its tests read the marks on the lineage states.
 - path: `tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py`
@@ -5944,9 +5971,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     (0.2.8254).
 - path: `tests/integration/melder/conduit/test_conduit_integration_notch_revalidation.py`
   start_line: 1
-  end_line: 904
-  loc: 904
-  verified_at: 2026-12-17T13:28:08Z
+  end_line: 905
+  loc: 905
+  verified_at: 2026-12-29T19:41:11Z
   note: contract consumers and dependents following notches, grants and uncontracts; the
     meld-vs-notch race as a non-strict xfail (0.2.8250). Rewritten for S1 and S2 (0.2.8257-0.2.8258).
     Rewritten for one binding per index (0.2.8273). Remeasured 2026-11-08 (it read 778): the race test carries
@@ -6213,9 +6240,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     kept byte for byte when nothing is (0.2.8281).
 - path: `tests/unit/melder/utilities/custom_exceptions/test_unresolved_input_error.py`
   start_line: 1
-  end_line: 190
-  loc: 190
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 247
+  loc: 247
+  verified_at: 2026-12-29T19:41:11Z
   note: UnresolvedInputError names where a class bound only under a frame or a name is, found live in the pool;
     "nothing registered provides it" only when nothing does (0.2.8281); a SpellMap parameter is named by its
     SpellMap (0.2.8303).
@@ -6704,9 +6731,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: the meld gate's incidents in a real dynamic frame, the warm path untouched (0.2.8335, #372; 6 tests).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_validate_resolution_incidents.py`
   start_line: 1
-  end_line: 249
-  loc: 249
-  verified_at: 2026-12-17T13:28:08Z
+  end_line: 246
+  loc: 246
+  verified_at: 2026-12-29T19:41:11Z
   note: `validate_resolution()`'s incidents in a real dynamic frame (0.2.8335, #372; 4 tests).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_validate_pending.py`
   start_line: 1
@@ -6850,6 +6877,19 @@ graph TD
 - `tests/_threads_beside_changes_support.py`
 - `tests/_linked_roots_support.py`
 - `tests/_made_up_packages_support.py`
+- `tests/_open_contracts_support.py`
+- `tests/_rooms_support.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_an_open_contract_is_a_missing_input.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_value_handed_down_is_supplied.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_check_that_fails_marks_what_stands_on_it.py`
+- `tests/component/melder/spellbook/test_spellbook_component_an_open_contract_after_a_restart.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_ending_a_cluster.py`
+- `tests/component/melder/aether/test_rift_component_cleanup_ends_the_whole_room.py`
+- `tests/component/melder/aether/test_rift_component_rules_reach_every_room.py`
+- `tests/component/melder/aether/test_rift_component_a_rule_change_that_fails.py`
+- `tests/component/melder/aether/test_aether_component_ends_the_caches_of_the_process.py`
+- `tests/component/melder/spellbook/test_spellbook_component_a_bind_that_research_refuses.py`
+- `tests/unit/melder/mutation_research/test_mutation_research_refuses_at_the_call_that_errs.py`
 - `tests/unit/melder/spellbook/bind/test_installed_packages.py`
 - `tests/component/melder/spellbook/test_spellbook_component_one_package_lookup_for_all_books.py`
 - `tests/component/melder/spellbook/test_spellbook_component_parent_protocols.py`

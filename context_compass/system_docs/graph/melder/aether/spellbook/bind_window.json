@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/bind_window.py",
- "source_sha256": "9bcc47368f2bb2f71346cfb891d4d6aa6237636a96b305987a0cf2c28946b42c",
+ "source_sha256": "63ddc678d2dd9f3b1eb57d336638c71df13166e3a4ee517408c68a96afe94a70",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.bind_window": {
@@ -27,22 +27,25 @@
    "public_methods": [
     "cleanup",
     "late_bind_spell_ids",
+    "note_unrecorded",
     "record_late_bind",
     "stage",
     "staged_spells",
+    "unrecorded_binds",
     "window_id"
    ],
    "shape": {
-    "method_count": 6,
+    "method_count": 8,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "0d798e6a41d35090366be05f01198a6b1911f11c79e379eeb84cc81c37eaebe5",
+   "span_sha256": "da64c2684572d810f4b8d494ad83828abc1bd2b0e24179cb27e7800cc53ddff9",
    "role": "Record of one bind window of a Spellbook: what one root bind session staged and late-bound.",
    "responsibilities": [
     "names its window by the root bind session's request id (window_id), the key the Book files it under and the change id its incidents carry",
     "records, in bind order, the spells the window staged (stage; borrowed, never cleaned here) and the spell ids it late-bound after conjure (record_late_bind), so the window's end compiles exactly its late binds and clears exactly its marks",
-    "is touched only by its owner thread and returns detached tuples; cleanup is idempotent and deletes its three fields (0.2.8335, C16 of #209)"
+    "is touched only by its owner thread and returns detached tuples; cleanup is idempotent and deletes its three fields (0.2.8335, C16 of #209)",
+    "keeps a refused research record until the outermost end, which raises one error naming each (0.2.8367, GitHub #402)"
    ],
    "owns_state": [
     "_window_id",
@@ -53,7 +56,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "0d798e6a41d35090366be05f01198a6b1911f11c79e379eeb84cc81c37eaebe5"
+   "semantics_authored_against": "da64c2684572d810f4b8d494ad83828abc1bd2b0e24179cb27e7800cc53ddff9"
   }
  },
  "edges_out": [

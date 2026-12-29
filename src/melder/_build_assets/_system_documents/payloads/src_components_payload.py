@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16717
-CONTENT_SHA256 = 'd853fa6020fcc6f66ace8356ba12156e78db26673a300f73132037f872d7564c'
+LINE_COUNT = 16745
+CONTENT_SHA256 = '49c28a4f320197ff705a4bf7a7215409517f7f975f9008abfd3db6bc580c951c'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -195,7 +195,7 @@ Each item must include:
     raise AttributeError for a field the cleanup deleted, and `metadata` can return the map it already cleared. L6:
     `FrameLink.cleanup` clears `_metadata` before it deletes the identity fields, so a `clone` whose reads land
     between the two returns a live clone with empty metadata and no error. Evidence:
-    `src/melder/nexus/rift/frame_link/frame_link_contract.py:164-186`,
+    `src/melder/nexus/rift/frame_link/frame_link_contract.py:165-187`,
     `src/melder/nexus/rift/frame_link/frame_link.py:132-168` (cleanup) and `:206-256` (the reads and `clone`).
   - R2: `Rift.get_selected_contract_names` and `Rift.get_frame_link_contract` check `_cleaned` and then read the
     contract registry without the Rift lock, which the Rift's teardown clears and then deletes after `_mark_cleaned`,
@@ -206,8 +206,8 @@ Each item must include:
     Nexus lock. `get_frame_link_contract` is an agent door that holds a gate ticket (0.2.8301), so a removal waits for
     it or refuses it; `get_selected_contract_names` stays untagged because Nexus calls it while it builds a refresh's
     sets with the gate disabled, and the refresh holds no ticket a removal would wait for, so this race stays open
-    through the refresh. Evidence: `src/melder/nexus/rift/rift.py:297-443`, `:520-615`;
-    `src/melder/nexus/nexus.py:1365-1472`, `:2717-2778`.
+    through the refresh. Evidence: `src/melder/nexus/rift/rift.py:303-503`, `:580-675`;
+    `src/melder/nexus/nexus.py:1372-1429`, `:2784-2845`.
   - R4's early window: an attach reserves its budget slot (`Nexus._reserve_target_frame`, which must not be called
     under a Rift lock) without the Rift lock, so a removal that lands before the reservation meets the attach's
     unlocked reads of the Rift's fields (AttributeError once the teardown ran), as R2's reads do. The public
@@ -215,29 +215,29 @@ Each item must include:
     has published and refreshed, and one already closing the gate refuses it at once
     (`test_attach_through_create_frame_link_holds_a_removal_started_inside_it_until_it_finished`); the window stays
     for the untagged `_create_frame_link` and for a teardown that does not wait. Evidence:
-    `src/melder/nexus/rift/rift.py:617-776`, `:360-390`; `src/melder/nexus/nexus.py:1444-1468`, `:3751-3809`,
-    `:3826-3866` (the ref counts); `src/melder/nexus/rift/command_system/command_system.py:1253-1269`.
+    `src/melder/nexus/rift/rift.py:677-832`, `:419-449`; `src/melder/nexus/nexus.py:1497-1519`, `:3882-3940`,
+    `:3957-3997` (the ref counts); `src/melder/nexus/rift/command_system/command_system.py:1253-1269`.
   - R5's early window: a removal before Nexus builds a refresh's sets meets `refresh_runtime_projections`' unlocked
     reads of `_nexus` and `_id` - AttributeError once the cleanup ran, or ValueError "Rift with id '<id>' was not
     found." from `Nexus._get_required_rift` once only the registry phase ran - the same class as R2. The refresh is
     untagged - Nexus drives it with the gate disabled - so a removal's drain does not wait for it. Evidence:
-    `src/melder/nexus/rift/rift.py:838-952`; `src/melder/nexus/nexus.py:1444-1468`, `:2717-2778`, `:3678-3698`.
+    `src/melder/nexus/rift/rift.py:855-969`; `src/melder/nexus/nexus.py:1497-1519`, `:2784-2845`, `:3809-3829`.
   - A teardown that does not wait: every agent door holds the calling thread's `RiftGate` ticket, and `remove_rift`
     and `Nexus.cleanup` drain the gate before they tear a Rift down (0.2.8301), but a teardown that runs with threads
-    still inside - `Nexus.cleanup` past its deadline, which logs a WARNING and cleans anyway, or a direct
-    `Rift.cleanup`, which drains nothing - still meets them: AttributeError for a deleted field or lock, or a room
+    still inside - `Nexus.cleanup` past its deadline, which logs a WARNING and cleans anyway, or, until
+    0.2.8366, a direct `Rift.cleanup` - still meets them: AttributeError for a deleted field or lock, or a room
     child's cleaned RuntimeError, and a door's release racing that teardown can itself raise AttributeError (the
     gate's bookkeeping, or the room's hook state, deleted mid-release); `Workstation.cleanup_target`'s unlocked
     `_cleaned` check before its lock is one such case, as its docstring says. Evidence:
-    `src/melder/nexus/rift/rift_gate/rift_gate.py:192-235`, `:431-468`; `src/melder/nexus/nexus.py:313-480`,
-    `:1365-1537`; `src/melder/nexus/rift/rift_space/workstation.py:189-235`, `:687-694`;
-    `src/melder/nexus/rift/rift.py:297-443`.
+    `src/melder/nexus/rift/rift_gate/rift_gate.py:192-235`, `:431-468`; `src/melder/nexus/nexus.py:319-487`,
+    `:1372-1591`; `src/melder/nexus/rift/rift_space/workstation.py:189-235`, `:687-694`;
+    `src/melder/nexus/rift/rift.py:303-503`.
   - Open, GitHub #284 (read from the code and pinned by no test): an ACL change made from inside a door of the same
     Rift waits on its own ticket. An agent inside a call of Rift R - a command, a workstation target, a viewer read -
     that changes the ACL of a frame R has attached starts the refresh on its own thread: Nexus disables R's gate and
     waits until it holds no ticket (`_wait_until_rift_gate_is_idle`, which counts the caller's own), so the refresh
     times out after `projection_refresh_gate_timeout_seconds`, raises RuntimeError "Timeout waiting for Rift gate
-    '<id>' to drain." and reopens the gate without refreshing. Evidence: `src/melder/nexus/nexus.py:2913-3019`.
+    '<id>' to drain." and reopens the gate without refreshing. Evidence: `src/melder/nexus/nexus.py:2980-3094`.
   - Open, GitHub #285 (read from the code): the room's action hooks misfire with concurrent agents.
     `RiftSpace._entered_action_hook_scope` counts its nesting depth per room and category, not per thread, so a
     second agent's command entering while another's runs is not top-level (its pre-hooks do not fire), and the post
@@ -250,7 +250,7 @@ Each item must include:
     refreshes every projection set of its Rift from inside the gate without waiting for other threads' reads; a
     read that meets a replaced projection raises that projection's cleaned RuntimeError, changed nothing, and reads
     the new one on retry (the owner, 2026-11-08). Evidence: `src/melder/nexus/rift/frame_viewer/frame_viewer.py:73-93`;
-    `src/melder/nexus/rift/rift.py:673-776`, `:884-952`.
+    `src/melder/nexus/rift/rift.py:735-832`, `:901-969`.
   - Open, a question for the owner - what still serializes a room's agents: the engine's own locks
     (`CodegenSystem.execute_codegen_request` holds the engine lock for the whole request, `CodegenExecutor.execute`
     its own across the `exec`) take one script at a time, `materialize_codegen` executes its module under the
@@ -266,8 +266,8 @@ Each item must include:
     `Rift.create_frame_link` reserves under the Nexus lock (`Nexus._reserve_target_frame`) - C3's shape with the
     Nexus lock in the Rift lock's place. The cleanup first drains every gate with no Nexus lock held (0.2.8301), and
     an attach holds a ticket through the `create_frame_link` door, so the attach finishes before the teardown; the
-    shape needs an attach still inside past the drain deadline. Evidence: `src/melder/nexus/nexus.py:313-480`,
-    `:3751-3781`; `src/melder/nexus/rift/command_system/command_system.py:1253-1269`.
+    shape needs an attach still inside past the drain deadline. Evidence: `src/melder/nexus/nexus.py:319-487`,
+    `:3882-3912`; `src/melder/nexus/rift/command_system/command_system.py:1253-1269`.
   Why it matters: a reader holding a frame link or a Rift sees an undocumented AttributeError (or a misleading
   ValueError, or empty metadata) instead of the cleaned RuntimeError, and a room's agents still take turns on the
   engine and the locked commands. Where to investigate: the evidence above, with a test per item that overtakes the
@@ -527,7 +527,7 @@ Observability:
   There is no info/debug narration of the happy path; absence of log output is
   the normal state, not a sign that nothing ran.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:8855-8861 (`Spellbook._initialize_configuration`, the
+  - src/melder/aether/spellbook/spellbook.py:8967-8973 (`Spellbook._initialize_configuration`, the
     configuration-mismatch branch; corrected 2026-12-16 at 0.2.8336 - it pointed into another method's docstring)
 
 Extension Points:
@@ -837,7 +837,9 @@ mutators of a Book's ACTIVE contracted (borrowed) copies - `_add_contracted_spel
 the maps and, once the Book lock is released, call `_mark_contract_dependents_dirty({key})` (the clear: the key of
 every active copy it dropped, `_make_spell_key` as `_add_contracted_spell` files them). The helper is a no-op for no
 keys; otherwise one `SpellSystemStates.mark_contract_dependents_dirty(spellbook_id=..., contract_keys=...)` call,
-which gates the Book's consumers of those keys (`contract_unvalidated`) and walks on to what depends on them;
+which gates the Book's consumers of those keys (`contract_unvalidated`) and walks on to what depends on them, then one
+`mark_dependents_on_borrowed_consumers` call for what the Book builds on consumers that it has borrowed (0.2.8367,
+GitHub #532);
 RuntimeError when the registry is missing, and a registry failure is logged and re-raised after the map change,
 which stays published (the policy of `_mark_collection_dependents_dirty`). A parked copy's change
 (`_add_inactive_contracted_spell`, the parked branch of `_remove_contracted_spell`) and any change before conjure
@@ -897,11 +899,11 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:1964-2075 (`Spellbook._reacti
 `tests/unit/melder/spellbook/test_spellbook.py` (`test_reactivating_a_parked_copy_announces_the_keys_its_add_announced`,
 `test_reactivating_a_parked_copy_announces_nothing_before_conjure`) and
 `tests/component/melder/aether/conduit/test_conduit_component_reactivated_grant_wakes_refused_consumer.py`; the
-park's reach: src/melder/aether/conduit/conduit.py:6278-6530 (`Conduit.notch_spell`) and :7229-7257
-(`Conduit._undo_borrower_fan_out`), src/melder/aether/spellbook/spellbook.py:4617-4865 (`Spellbook._apply_notch`,
-the D2 seed at :4795), src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py:1670-1705 and
+park's reach: src/melder/aether/conduit/conduit.py:6278-6534 (`Conduit.notch_spell`) and :7233-7261
+(`Conduit._undo_borrower_fan_out`), src/melder/aether/spellbook/spellbook.py:4627-4875 (`Spellbook._apply_notch`,
+the D2 seed at :4805), src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py:1670-1705 and
 src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:963-1043
-(`SpellSystemStates.update_dependencies`) and :1182-1234 (`mark_dependents_for_revalidation`).
+(`SpellSystemStates.update_dependencies`) and :1182-1235 (`mark_dependents_for_revalidation`).
 
 ### Spellbook Core: parked versions wired at conjure
 
@@ -1191,12 +1193,12 @@ Native registration capability foundation (2026-09-19):
   `mediator.start_transaction(...)` itself and calling in here inside the
   held window.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:4401, 4617 (`_notch_spell` -> `_apply_notch`)
-  - src/melder/aether/spellbook/spellbook.py:5443, 5481 (`_add_to_spell_index` -> `_apply_add_to_index`)
-  - src/melder/aether/spellbook/spellbook.py:5762, 5796 (`_remove_from_spell_index` -> `_apply_remove_from_index`)
-  - src/melder/aether/spellbook/spellbook.py:4528-4530 (states the Conduit admits it; these four lines corrected
+  - src/melder/aether/spellbook/spellbook.py:4403, 4627 (`_notch_spell` -> `_apply_notch`)
+  - src/melder/aether/spellbook/spellbook.py:5453, 5491 (`_add_to_spell_index` -> `_apply_add_to_index`)
+  - src/melder/aether/spellbook/spellbook.py:5772, 5806 (`_remove_from_spell_index` -> `_apply_remove_from_index`)
+  - src/melder/aether/spellbook/spellbook.py:4532-4534 (states the Conduit admits it; these four lines corrected
     2026-12-14 at 0.2.8334: they cited about ten lines into each method's docstring, and this one the no-op return)
-  - src/melder/aether/conduit/conduit.py:6434, 6830, 6938 (notch/add/remove
+  - src/melder/aether/conduit/conduit.py:6437, 6834, 6942 (notch/add/remove
     acquire `_get_required_transaction_mediator()`; remeasured 2026-12-15 at 0.2.8335)
 - Run phase pipelines before conjure.
 - Conjure exactly one Conduit per Spellbook instance.
@@ -1231,9 +1233,9 @@ Native registration capability foundation (2026-09-19):
   retired.
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.bind`, `Spellbook.end_transaction`,
   `Spellbook._finish_bind_window`, `Spellbook._compile_committed_late_binds`, `Spellbook._late_bind_broken_line` and
-  `Spellbook._end_bind_window`; src/melder/aether/spellbook/spellbook.py:8310-8325 (the late bind),
-  src/melder/aether/spellbook/spellbook.py:6762-6954 (the window's end and compile) and
-  src/melder/aether/spellbook/spellbook.py:7038-7098 (`_record_late_bind_incidents`).
+  `Spellbook._end_bind_window`; src/melder/aether/spellbook/spellbook.py:8424-8439 (the late bind),
+  src/melder/aether/spellbook/spellbook.py:6777-6982 (the window's end and compile) and
+  src/melder/aether/spellbook/spellbook.py:7066-7126 (`_record_late_bind_incidents`).
 - Hold one record per bind window (0.2.8335, closes C16 of GitHub #209): `begin_transaction("bind")` keeps the
   session `start_transaction` returns and, when this thread had no bind session for the Book, files a new
   `BindWindow` under the session's request id in `_bind_windows` (under the Book lock); a nested bind joins the outer
@@ -1242,13 +1244,13 @@ Native registration capability foundation (2026-09-19):
   its staged keys onto the session for the commit's dirty marker. An untyped `end_transaction()` whose innermost
   session (`mediator.get_active_session()`) is the Book's bind session ends the window as `end_transaction("bind")`
   does - the Conduit's untyped end routes there too - and any other untyped end ends the innermost request as before.
-  EVIDENCE: src/melder/aether/spellbook/spellbook.py:6379-6398, src/melder/aether/spellbook/spellbook.py:6500-6566,
-  src/melder/aether/spellbook/spellbook.py:6664-6729, src/melder/aether/spellbook/spellbook.py:7343-7428 and
-  src/melder/aether/spellbook/bind_window.py:8-197.
+  EVIDENCE: src/melder/aether/spellbook/spellbook.py:6389-6408, src/melder/aether/spellbook/spellbook.py:6512-6578,
+  src/melder/aether/spellbook/spellbook.py:6679-6744, src/melder/aether/spellbook/spellbook.py:7371-7456 and
+  src/melder/aether/spellbook/bind_window.py:8-242.
 - Store the flag the RiskManager computes (0.2.8335): `_set_spellbook_validation_required(required)` is one plain
   store of `bool(required)` - no lock, no callback, no read of window state - called only by the RiskManager, under
   its lock; after construction (True) the Book never writes or computes the flag. The meld doors read it lock-free.
-  EVIDENCE: src/melder/aether/spellbook/spellbook.py:9016-9047.
+  EVIDENCE: src/melder/aether/spellbook/spellbook.py:9128-9159.
 - Reach the frame's RiskManager directly (0.2.8344, GitHub #209): the four helpers that register and drop the root
   conduit and its spells (`_register_conduit_with_risk_manager`, `_unregister_conduit_from_risk_manager`,
   `_register_spell_with_risk_manager`, `_unregister_spell_with_risk_manager`) read
@@ -1259,8 +1261,8 @@ Native registration capability foundation (2026-09-19):
   tears its conduits, and with them their Books,
   down before its DevOps. Until 0.2.8344 `_get_risk_manager` (typed `Optional[Any]`) returned None on any lookup
   error, and the helpers logged a RiskManager failure and went on.
-  EVIDENCE: src/melder/aether/spellbook/spellbook.py:8992-9014 and
-  src/melder/aether/spellbook/spellbook.py:9048-9168.
+  EVIDENCE: src/melder/aether/spellbook/spellbook.py:9104-9126 and
+  src/melder/aether/spellbook/spellbook.py:9160-9280.
 - Record a notch's incident (0.2.8335): `_notch_spell(..., change_id)` takes the NOTCH request id as a required
   keyword, checked before anything moves; `_apply_notch` returns the set its downstream marking returned; once the
   notch stands - after the guarded section and the journal, inside the held window, before the Conduit's commit -
@@ -1274,12 +1276,12 @@ Native registration capability foundation (2026-09-19):
   which its next direct meld or devops_validate_pending in a Nexus capability or codegen room runs." (0.2.8339,
   GitHub #380, when the capability room gained the command; at 0.2.8338 they ended "... in a Nexus codegen room
   runs.", and they named `Conduit.validate_pending()` before).
-  EVIDENCE: src/melder/aether/spellbook/spellbook.py:4527-4615, src/melder/aether/spellbook/spellbook.py:5181-5239,
-  src/melder/aether/spellbook/spellbook.py:7099-7308, src/melder/aether/spellbook/spellbook.py:5117-5146
-  (`_notch_pending_summary`) and src/melder/aether/spellbook/spellbook.py:7014-7036 (`_late_bind_passed_summary`).
+  EVIDENCE: src/melder/aether/spellbook/spellbook.py:4531-4625, src/melder/aether/spellbook/spellbook.py:5191-5249,
+  src/melder/aether/spellbook/spellbook.py:7127-7336, src/melder/aether/spellbook/spellbook.py:5127-5156
+  (`_notch_pending_summary`) and src/melder/aether/spellbook/spellbook.py:7042-7064 (`_late_bind_passed_summary`).
 - Conjure is unchanged by 0.2.8335 in both modes: a broken spell raises SpellbookValidationError and no conduit is
   made, so no incident opens at conjure; `Spellbook.conjure`'s and `SpellbookCreationSystem.conjure`'s Raises now
-  name it. EVIDENCE: src/melder/aether/spellbook/spellbook.py:10058 and
+  name it. EVIDENCE: src/melder/aether/spellbook/spellbook.py:10170 and
   src/melder/aether/spellbook/spellbook_creation_system.py:223-229.
 
 ### Spellbook Core: concurrency and threading
@@ -1321,9 +1323,9 @@ Native registration capability foundation (2026-09-19):
     for that spell's lock, until the phase barrier ends it (known, not fixed;
     src_architecture, Failure Modes).
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:10526-10547 (`_run_structural_phases`; the caller-held-lock
-    precondition is stated at :10537; remeasured 2026-12-16 at 0.2.8336)
-  - src/melder/aether/spellbook/spellbook_creation_system.py:2171 (the only
+  - src/melder/aether/spellbook/spellbook.py:10638-10659 (`_run_structural_phases`; the caller-held-lock
+    precondition is stated at :10649; remeasured 2026-12-16 at 0.2.8336)
+  - src/melder/aether/spellbook/spellbook_creation_system.py:2212 (the only
     `_phase_run_lock` acquisition, reached from that path)
 - `_run_structural_phases` documents a CALLER-HELD precondition rather than
   taking a lock itself: the caller must hold the Spellbook lock for
@@ -1332,7 +1334,7 @@ Native registration capability foundation (2026-09-19):
   EVIDENCE:
   - src/melder/aether/spellbook/spellbook.py:324 (`_phase_run_lock` created; corrected 2026-12-16 at 0.2.8336 - it
     read 320, a comment line)
-  - src/melder/aether/spellbook/spellbook_creation_system.py:2143-2171
+  - src/melder/aether/spellbook/spellbook_creation_system.py:2184-2212
     (`_run_scheduler_with_phases` - the only acquisition, with its rationale)
   - src/melder/aether/spellbook/spellbook.py:1348-1358 (the cache-emit flag re-checked and cleared under `_lock`,
     and set again under it when the save raises; remeasured 2026-12-15 at 0.2.8335)
@@ -1497,11 +1499,11 @@ Native registration capability foundation (2026-09-19):
   the notch window.
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell`, `Spellbook._check_notched_version`,
   `Spellbook._notch_broken_line`, `Spellbook._revert_refused_notch` and `Spellbook._revert_refused_activation`;
-  src/melder/aether/spellbook/spellbook.py:4401-4615 (`_notch_spell`),
-  src/melder/aether/spellbook/spellbook.py:5015-5054 (`_check_notched_version`),
-  src/melder/aether/spellbook/spellbook.py:5057-5088 (`_notch_broken_line`),
+  src/melder/aether/spellbook/spellbook.py:4403-4625 (`_notch_spell`),
+  src/melder/aether/spellbook/spellbook.py:5025-5064 (`_check_notched_version`),
+  src/melder/aether/spellbook/spellbook.py:5067-5098 (`_notch_broken_line`),
   src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py:794-845 (Phases 1-4 only) and
-  src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_4.py:153-162 (a broken spell's lineage `invalid`).
+  src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_4.py:151-160 (a broken spell's lineage `invalid`).
 - A disposed version leaves every contract first (0.2.8261;
   STORY-2026-10-17-parked_cleanup_leaves_borrower_copies): on a conjured Book every `cleanup_spell` releases the
   version from every contract of its root conduit before `_dispose_spell` invalidates or disposes it (Conduit
@@ -1704,10 +1706,10 @@ Native registration capability foundation (2026-09-19):
   separating a spell that is the SOLE member of its source index (use
   `cleanup_spell` to dispose it instead).
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:4617-4865 (`_apply_notch`)
-  - src/melder/aether/spellbook/spellbook.py:4867-4949 (`_refuse_unparked_incoming`)
-  - src/melder/aether/spellbook/spellbook.py:5481-5598 (`_apply_add_to_index`)
-  - src/melder/aether/spellbook/spellbook.py:5796-5925 (`_apply_remove_from_index`; these four ranges corrected
+  - src/melder/aether/spellbook/spellbook.py:4627-4875 (`_apply_notch`)
+  - src/melder/aether/spellbook/spellbook.py:4877-4959 (`_refuse_unparked_incoming`)
+  - src/melder/aether/spellbook/spellbook.py:5491-5608 (`_apply_add_to_index`)
+  - src/melder/aether/spellbook/spellbook.py:5806-5935 (`_apply_remove_from_index`; these four ranges corrected
     2026-12-14 at 0.2.8334: each began about ten lines into its method's docstring and ended past the method)
 - A late bind whose Phases 1-4 fail (0.2.8328, #362) raises SpellbookValidationError from the call that bound it,
   its first line "'<Name>' (spell_id <id>) is bound but broken: its structural check failed after its bind committed
@@ -2045,7 +2047,7 @@ Outputs:
   EVIDENCE:
   - src/melder/aether/spellbook/bind/bind.py:489-652 (`bind`, decorator,
     `_bind_logic -> Spell`; remeasured 2026-12-06 at 0.2.8322)
-  - src/melder/aether/spellbook/spellbook.py:8354-8375 (`Spellbook.bind
+  - src/melder/aether/spellbook/spellbook.py:8468-8489 (`Spellbook.bind
     -> str`; remeasured 2026-12-16 at 0.2.8336)
   - src/melder/aether/spellbook/bind/bind.py:66-110 (`assert_allowed`)
 
@@ -2500,9 +2502,9 @@ claim waits for the load, up to the plane's 30 s limit, then raises the plane's 
 id) on whatever thread runs it, so concurrent births share their claims (Failure Modes below); a nested birth's
 claim belongs to its session's identity instead. The birth's `Identity` is cleaned on every path, a refused `begin`
 included (since 0.2.8341; Failure Modes below).
-EVIDENCE: src/melder/aether/aether.py:1309-1401 (`Aether._ensure_frame`), :1403-1448 (`_ensure_frame_locked`),
-:1450-1478 (`_existing_frame_locked`), :1480-1518 (`_frame_creation_is_already_admitted`), :1520-1582
-(`_frame_creation_transaction`), :1584-1661 (`_create_frame`) and :1663-1701 (`_create_frame_locked`);
+EVIDENCE: src/melder/aether/aether.py:1321-1413 (`Aether._ensure_frame`), :1415-1460 (`_ensure_frame_locked`),
+:1462-1490 (`_existing_frame_locked`), :1492-1530 (`_frame_creation_is_already_admitted`), :1532-1594
+(`_frame_creation_transaction`), :1596-1673 (`_create_frame`) and :1675-1713 (`_create_frame_locked`);
 src/melder/aether/aetheric_mediator/mediator.py:847-886 (`Mediator.get_active_session`) and :517-533
 (`Mediator.begin`'s choice of the session a call joins); src/melder/utilities/synchronization/load_gate.py:485-518
 (`LoadGate.admits_calling_thread`).
@@ -2617,8 +2619,8 @@ Concurrency/Threading:
   `_frame_creation_is_already_admitted` reads the plane (`Mediator.get_active_session()`, the calling thread's
   sessions only, since 0.2.8341), then the LoadGate (under the gate's own lock), without the Aether lock. A nested
   birth (0.2.8341) never waits at all: its claims are granted or refused at once under the plane's admission lock.
-  EVIDENCE: src/melder/aether/aether.py:1364-1401 and :1645-1661 (the doors), :1429-1448 and :1684-1701 (the locked
-  halves) and :1511-1518 (the admitted check); src/melder/aether/aetheric_mediator/claim_table.py:426-485
+  EVIDENCE: src/melder/aether/aether.py:1376-1413 and :1657-1673 (the doors), :1441-1460 and :1696-1713 (the locked
+  halves) and :1523-1530 (the admitted check); src/melder/aether/aetheric_mediator/claim_table.py:426-485
   (`ClaimTable.try_extend`, which never waits).
 
 Invariants/Guarantees:
@@ -2646,7 +2648,7 @@ Invariants/Guarantees:
   hold that inserts it, after its plane admission - `_ensure_frame_locked` returns the frame another thread made
   meanwhile, `_create_frame_locked` raises ValueError - so a name is inserted at most once. A lookup of a live frame
   through `_ensure_frame` takes no plane claim and never waits on the plane.
-  EVIDENCE: src/melder/aether/aether.py:1364-1367 (the claim-free lookup), :1437-1441 and :1685-1688 (the
+  EVIDENCE: src/melder/aether/aether.py:1376-1379 (the claim-free lookup), :1449-1453 and :1697-1700 (the
   re-checks).
 - Regime in force (0.2.8213): `process_wide_unique_spell_ids` answers without a lock - the sealed value once any
   frame exists, before that the installed configuration's value (the one the next first frame seals), else
@@ -2685,7 +2687,7 @@ Failure Modes:
   `_ensure_frame` took, and whether that mattered during a checkpoint load was UNKNOWN; probed on 0.2.8339, it did -
   a Nexus frame created during a load froze Nexus's posture on a recorded frame (src_architecture, Failure Modes) -
   and since 0.2.8340 its birth takes the claim (the entries below).
-  EVIDENCE: src/melder/aether/aether.py:1584-1701 (`Aether._create_frame` and `Aether._create_frame_locked`),
+  EVIDENCE: src/melder/aether/aether.py:1596-1713 (`Aether._create_frame` and `Aether._create_frame_locked`),
   `tests/unit/melder/aether/test_aether.py` (`test_create_frame_seals_an_installed_per_frame_regime_on_the_first_frame`,
   `test_create_frame_installs_and_freezes_the_defaults_when_nothing_is_configured`,
   `test_create_frame_seals_only_the_first_frame`) and
@@ -2702,14 +2704,14 @@ Failure Modes:
   EXCLUSIVE no live family holds a frame scope - `begin` raises RuntimeError at once ("nested FRAME_CREATE by
   aether:<id> (aether:frame_create) inside request <id> was refused: refused [scope_contended]: frame:<name> held x
   by <holder> (requested x)") and creates nothing.
-  EVIDENCE: src/melder/aether/aether.py:1520-1582 (`Aether._frame_creation_transaction`) and :1584-1701,
+  EVIDENCE: src/melder/aether/aether.py:1532-1594 (`Aether._frame_creation_transaction`) and :1596-1713,
   src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:144-168 (the nested refusal), and
   `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py`.
 - Fixed at 0.2.8341 (GitHub #382; the first side finding of #209 note 7875804514): a birth the plane refused - its
   `begin` raising after the plane's wait - left its frame-creation `Identity` uncleaned, because `begin` sat before
   the `try` whose `finally` cleans it (since 2026-08-03). `begin` now runs inside that `try`, so the identity is
   cleaned on every path.
-  EVIDENCE: src/melder/aether/aether.py:1558-1582 (`Aether._frame_creation_transaction`) and
+  EVIDENCE: src/melder/aether/aether.py:1570-1594 (`Aether._frame_creation_transaction`) and
   `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py`
   (`test_a_refused_birth_still_cleans_its_frame_creation_identity`).
 - Known, not fixed (0.2.8340, GitHub #209 note 7874824768): every FRAME_CREATE claims under Aether's one identity on
@@ -2719,7 +2721,7 @@ Failure Modes:
   decision of 2026-12-19 keeps the frame-creation identity as it is (note 7875102239); src_architecture, Failure
   Modes, the shared frame-birth claims entry, has the mechanism and the measurement. A birth nested under a plane
   session (since 0.2.8341) claims under that session's identity instead, so it shares nothing with Aether's.
-  EVIDENCE: src/melder/aether/aether.py:1520-1582 and
+  EVIDENCE: src/melder/aether/aether.py:1532-1594 and
   src/melder/aether/aetheric_mediator/claim_table.py:573-607 (`ClaimTable.release_holder`).
 - TypeError for invalid input types (e.g., non-string frame names, including every conduit lookup's frame).
 - ValueError from `get_frame` when no live frame has the name ("Aetheric frame '<name>' does not exist.", then
@@ -2738,14 +2740,18 @@ Observability:
   after the lock block. A partially torn-down singleton is therefore
   distinguishable from one that never started.
   EVIDENCE:
-  - src/melder/aether/aether.py:369-381 (the error log, the re-raise and the reset in `finally`)
-  - src/melder/aether/aether.py:383-384 (logger teardown after the lock block)
+  - src/melder/aether/aether.py:376-388 (the error log, the re-raise and the reset in `finally`)
+  - src/melder/aether/aether.py:395-396 (logger teardown after the lock block)
 
 Extension Points:
 - Additional per-frame behaviours and registries, reached through the frame
   rather than the singleton. The singleton itself is deliberately closed: it is
   constructed at package import before any user code runs, so an extension seam
   here would execute during import of `melder` itself.
+
+Since 0.2.8367 (GitHub #492) the end of `Aether.cleanup` releases the two process-wide caches of compiled plans
+(`clear_executor_code_cache`, `clear_executor_factory_cache`) and the cache behind
+`SpellInputUtils.normalize_frame_key`, which held classes of the program, on every path (D64).
 
 Key Files (C1):
 - `src/melder/aether/aether.py`
@@ -3620,22 +3626,14 @@ Failure Modes:
 - KeyError for an unknown set, lane, snapshot, comparison strategy or undeclared version, and when the Crystallizer has
   no crystal of a version whose source is asked for. ValueError for undeclared parents or members, and when a version
   is compared with a composition. A candidate that doesn't parse is answered with `parse_error`, and not raised.
-- OPEN FINDING (GitHub #402, run at 34566a98d): a refused record stops binds. `Spellbook.bind` records after it has put
-  the spell into the Book's maps, and before the frame hears of it. When the record raises, the bind raises, but the
-  spell stays: it melds by its name, while the frame's index registration, the Nexus record and the post hooks don't
-  run, and the change record says "aborted". `bind_inactive` raises after its version has joined the index, and a notch
-  to a version without a record raises: the lender's switch stands, the borrowers are moved back, and their melds fail
-  until a notch back and forth. A `cleanup_spell` and a new bind make the half-bound spell whole. Two ways lead there,
-  and each stops every later bind of something new, in every Book and on every thread:
-  1. Staged parents of which one isn't declared, or is a composition: `stage_ancestry` and
-     `synthesize_candidate(stage_ancestry=True)` don't check it (ValueError, "Parent identity ..."). A parent bound
-     before `activate()` is such a case. The parents stay staged until `clear_staged_ancestry()`, or until the parent
-     is declared.
-  2. The lane "default" joined into another one: `archive` refuses that lane, `join` doesn't, with `force=True` or when
-     "default" is anchored at the other lane's tip (RuntimeError, "Lane 'default' ... is joined"). In a codegen room,
-     `research_join` can do it, and no room command takes it back. `restore_network` to a snapshot from before does.
-  `deactivate()` ends both. The docstring of `record_world_entry` says that the runtime never fails on research
-  bookkeeping.
+- A refused record (0.2.8367, GitHub #402): `stage_ancestry` raises ValueError for a parent that isn't declared or is a
+  composition, `synthesize_candidate(stage_ancestry=True)` asks before it composes, and `ResearchSet.join` raises
+  RuntimeError for the lane "default" as the source. When research refuses the record of a `bind` or `bind_inactive`,
+  the bind goes to its end (frame, Nexus, post hooks, commit, the check of late binds); the refusal is kept in the
+  `BindWindow`, and at the outermost end one RuntimeError names every bind without a record. A failed check of the
+  window raises its SpellbookValidationError with that as a note; an aborted window raises its own error and logs the
+  refusal. A notch whose record is refused stands: the borrowers have followed, its incident is recorded, it commits,
+  and then the call raises. Crystallizer, Nexus and the frame keep their places and errors (question 1 of #398).
 
 Observability:
 - No logger of its own. The journal says what was done, by whom and why, as far as the caller gave it
@@ -3667,16 +3665,16 @@ Key Files (C1):
 
 EVIDENCE:
 - src/melder/mutation_research/mutation_research.py:646-788 (`activate`, `_registry_is_untouched`,
-  `_hydrate_from_record`), src/melder/mutation_research/mutation_research.py:1161-1371 (`stage_ancestry`,
-  `record_world_entry`, `record_promotion`) and src/melder/mutation_research/mutation_research.py:3530-3566
+  `_hydrate_from_record`), src/melder/mutation_research/mutation_research.py:1161-1376 (`stage_ancestry`,
+  `record_world_entry`, `record_promotion`) and src/melder/mutation_research/mutation_research.py:3539-3575
   (`_current_compositions`)
-- src/melder/mutation_research/research_set/research_set.py:1735-1877 (`record_world_entry`),
-  src/melder/mutation_research/research_set/research_set.py:2186-2304 (`_join_locked`) and
-  src/melder/mutation_research/research_set/research_set.py:2477-2596 (`restore_network`)
-- src/melder/aether/spellbook/spellbook.py:7980-8041 (`_record_research_world_entry`, `_record_research_promotion`),
-  their callers at src/melder/aether/spellbook/spellbook.py:8425-8439 (`bind`),
-  src/melder/aether/spellbook/spellbook.py:7964-7970 (`bind_inactive`) and
-  src/melder/aether/spellbook/spellbook.py:4597-4603 (`_notch_spell`), and
+- src/melder/mutation_research/research_set/research_set.py:1779-1906 (`record_world_entry`),
+  src/melder/mutation_research/research_set/research_set.py:2224-2342 (`_join_locked`) and
+  src/melder/mutation_research/research_set/research_set.py:2515-2634 (`restore_network`)
+- src/melder/aether/spellbook/spellbook.py:8018-8117 (`_record_research_world_entry`, `_record_research_promotion`),
+  their callers at src/melder/aether/spellbook/spellbook.py:8539-8551 (`bind`),
+  src/melder/aether/spellbook/spellbook.py:8004-8008 (`bind_inactive`) and
+  src/melder/aether/spellbook/spellbook.py:4601-4609 (`_notch_spell`), and
   src/melder/crystallizer/crystal_loader_system/restore_engine.py:1778-1881 (`_replay_mutation_research`)
 
 The verbs in full stand in the subcomponents "MutationResearch Root (ResearchSet Registry)" and "MutationResearch
@@ -3797,9 +3795,14 @@ Lifecycle/Cleanup:
   - Only borrows: Nexus. Live objects a room hands out keep working after it ends, except in the frame modes
     `single` and `one_per_workspace`, where closing the room ends its own world.
   - Who calls it: `Nexus.remove_rift` and `Nexus.cleanup`, after draining the gate. A second call returns.
-  - Not kept today: a room doesn't end when a linked world ends (#312); a direct `rift.cleanup()` leaves the Rift
-    registered, so `remove_rift` refuses it and rule changes on a shared frame fail (run); `CodegenSystem` ends only
+  - Not kept today: a room doesn't end when a linked world ends (#312); `CodegenSystem` ends only
     its monitor; a failing child stops the teardown, which can't be resumed.
+  - Since 0.2.8367 (GitHub #495) `Rift.cleanup()` and `Nexus.remove_rift` go through one step of Nexus
+    (`Nexus._end_rift`): drain the gate, take the Rift off the registry with its name, gate and frame counts, mark it,
+    end the frames that Nexus made and nobody uses, clean its state. So a direct cleanup waits for the threads inside,
+    a timeout leaves the room registered with its gate closed (either call can be repeated), and it works while Nexus
+    is deactivated (`nexus_frame_manager.py` no longer asks for the Rift ids of an active Nexus). A Rift that was never
+    registered cleans itself; `Nexus.cleanup` cleans its Rifts as before.
 - `Nexus` is singleton, boot-hosted by `Aether`, and may remain inert until
   configured/enabled.
 - `Rift` cleanup clears the owned space, config snapshot, `RiftGate`,
@@ -3821,8 +3824,8 @@ Lifecycle/Cleanup:
   itself after the Nexus lock. A cleanup that overlaps a running one returns at once, before that teardown finishes.
   EVIDENCE (remapped 2026-11-09 at 0.2.8301; they read 78-106 and 278-424 at 0.2.8292, and 78-96 and 268-321
   before):
-  - `src/melder/nexus/rift/rift.py:79-125`
-  - `src/melder/nexus/rift/rift.py:297-443`
+  - `src/melder/nexus/rift/rift.py:79-126`
+  - `src/melder/nexus/rift/rift.py:303-503`
 - `Nexus.remove_rift` and `Nexus.cleanup` drain the Rift gate before any teardown (0.2.8301, GitHub #274, step 3).
   `remove_rift` resolves the Rift, its gate and the drain bounds (`_get_rift_gate_drain_bounds`:
   `projection_refresh_gate_timeout_seconds` and `_poll_interval_seconds`) under the Nexus lock - a Rift cleaned
@@ -3836,7 +3839,7 @@ Lifecycle/Cleanup:
   first: it snapshots every Rift's gate under the Nexus lock, closes them all (`RiftGate.close_terminally`), then
   waits for each with what remains of ONE deadline, logging a WARNING per Rift whose threads outstay it and
   cleaning that Rift anyway with them inside.
-  EVIDENCE: `src/melder/nexus/nexus.py:313-480`, `:1365-1537`, `:2867-2911`;
+  EVIDENCE: `src/melder/nexus/nexus.py:319-487`, `:1372-1591`, `:2934-2978`;
   `src/melder/nexus/rift/rift_gate/rift_gate.py:506-628`.
 - `RiftSpace` cleanup clears room-local state and its event system: since 0.2.8291 (GitHub #274, W4 and W6) it marks
   the room cleaned under the room lock and then, after releasing it, cleans its viewer, command system,
@@ -3861,7 +3864,7 @@ Lifecycle/Cleanup:
   and then deletes `_lock` last, under the owner's rule to fully clear every object (chat 2026-11-08); nothing in
   Melder cleans a link. That is `Cleanable`'s default, which its docstring now states with the kept-lock exception
   (corrected 2026-11-08: this said both classes keep the lock).
-  EVIDENCE: `src/melder/nexus/rift/frame_link/frame_link_contract.py:124-162`,
+  EVIDENCE: `src/melder/nexus/rift/frame_link/frame_link_contract.py:125-163`,
   `src/melder/nexus/rift/frame_link/frame_link.py:132-168` and
   `src/melder/utilities/general_base/cleanable.py:38-52`.
 
@@ -3907,9 +3910,9 @@ Concurrency/Threading:
   EVIDENCE:
   - `src/melder/nexus/rift/rift_gate/rift_gate.py:46-65` (`_RiftGateHolder`), `:68-145` (the class docstring),
     `:316-468` (`admit_ticket`, `register_ticket`, `unregister_ticket`), `:506-628` (the drains)
-  - `src/melder/nexus/rift/rift.py:79-125` (the class Threading), `:520-583` (`get_frame_link_contract`,
-    `_get_frame_link_contract`), `:617-776` (`create_frame_link`, `_create_frame_link`), `:1110-1139`
-    (`get_frame_viewer`), `:1310-1462` (the Nexus-frame doors, the two listings, `_entered_door`)
+  - `src/melder/nexus/rift/rift.py:79-126` (the class Threading), `:580-643` (`get_frame_link_contract`,
+    `_get_frame_link_contract`), `:677-832` (`create_frame_link`, `_create_frame_link`), `:1127-1156`
+    (`get_frame_viewer`), `:1327-1479` (the Nexus-frame doors, the two listings, `_entered_door`)
   - `src/melder/nexus/rift/frame_viewer/frame_viewer.py:6669-6716` (`_entered_view_action`)
 - `RiftSpace` owns an `RLock` and uses it for grouped room mutation and cleanup - since 0.2.8291 only to mark
   itself cleaned: its children are cleaned after the lock is released, because agent paths take a child's lock and
@@ -3928,14 +3931,14 @@ Concurrency/Threading:
   the deletion raises AttributeError, cleaning one link from two threads being the caller's mistake. Its
   properties and `clone` take no lock (Unknowns: the unlocked reads, L6).
   EVIDENCE:
-  - `src/melder/nexus/rift/frame_link/frame_link_contract.py:35-46`, `:188-281`
+  - `src/melder/nexus/rift/frame_link/frame_link_contract.py:35-46`, `:189-282`
   - `src/melder/nexus/rift/frame_link/frame_link.py:30-42`, `:206-256`
-  - `src/melder/nexus/rift/rift.py:520-776`, `:884-952` (remapped 2026-11-09 at 0.2.8301; they read 501-678 and
+  - `src/melder/nexus/rift/rift.py:580-832`, `:901-969` (remapped 2026-11-09 at 0.2.8301; they read 501-678 and
     786-854 at 0.2.8292, 398-572 and 680-748 before, and 389-527 before 0.2.8289)
-  - `src/melder/nexus/rift/rift.py:297-443` (`cleanup`, the two marks, `_clean_owned_state`; it read 278-424)
-  - `src/melder/nexus/nexus.py:137` (the class-level `_lock`; it read 135)
-  - `src/melder/nexus/nexus.py:1365-1472` (`remove_rift`; it read 1266-1334)
-  - `src/melder/nexus/nexus.py:3751-3809` (`_reserve_target_frame`, `_release_target_frame`; it read 3499-3557, and
+  - `src/melder/nexus/rift/rift.py:303-503` (`cleanup`, the two marks, `_clean_owned_state`; it read 278-424)
+  - `src/melder/nexus/nexus.py:143` (the class-level `_lock`; it read 135)
+  - `src/melder/nexus/nexus.py:1372-1429` (`remove_rift`; it read 1266-1334)
+  - `src/melder/nexus/nexus.py:3882-3940` (`_reserve_target_frame`, `_release_target_frame`; it read 3499-3557, and
     3477-3535 before)
   - `src/melder/nexus/rift/rift_space/rift_space.py:277-342`, `:344-432`, `:623-923` (its cleanup; the hook
     registration doors and `_entered_door`; the room-lock entries of agent paths, which read 741-850; the cleanup
@@ -3968,20 +3971,20 @@ Invariants/Guarantees:
   accepted into the frame contract or the viewer path.
 - `Rift.create_frame_link(...)` attaches a frame once (0.2.8289, GitHub #274): another attach of the same frame,
   concurrent or later, keeps the published `FrameLinkContract` and the frame's single target-frame budget count.
-  EVIDENCE: `src/melder/nexus/rift/rift.py:617-776` (remapped 2026-11-09 at 0.2.8301, the door and its untagged body
+  EVIDENCE: `src/melder/nexus/rift/rift.py:677-832` (remapped 2026-11-09 at 0.2.8301, the door and its untagged body
   `_create_frame_link`; it read 559-678, and 456-572 before 0.2.8292).
 - `Rift.create_frame_link(...)` is public (0.2.8292; it was marked Internal while the class docstring pointed agents
   at it): agents attach with it directly or through `CommandSystem.link_frame`, and may call it in parallel.
 - A removal decrements the target-frame budget for exactly the frames attached when `Nexus.remove_rift` marks the
   Rift; an attach that publishes after the mark keeps no count (0.2.8291).
-  EVIDENCE: `src/melder/nexus/rift/rift.py:360-390`, `:617-776` and `src/melder/nexus/nexus.py:1365-1472` (remapped
+  EVIDENCE: `src/melder/nexus/rift/rift.py:419-449`, `:677-832` and `src/melder/nexus/nexus.py:1372-1429` (remapped
   2026-11-09 at 0.2.8301; they read 341-371, 559-678 and 1266-1334).
 - A Rift is torn down by `Nexus.remove_rift` or `Nexus.cleanup` only after the threads inside its agent doors have
   left (0.2.8301, GitHub #274, step 3), except the caller's own thread, which is never waited for, and threads that
-  outstay `Nexus.cleanup`'s one deadline; a removal that runs out of time removes nothing. A direct `Rift.cleanup`
-  drains nothing. A thread inside a Rift always passes that Rift's gate again, so nested calls never park behind
-  an ACL refresh or a removal waiting for that same thread.
-  EVIDENCE: `src/melder/nexus/nexus.py:313-480`, `:1365-1537`; `src/melder/nexus/rift/rift_gate/rift_gate.py:316-382`,
+  outstay `Nexus.cleanup`'s one deadline; a removal that runs out of time removes nothing. Since 0.2.8367 a direct
+  `Rift.cleanup` drains as a removal does. A thread inside a Rift always passes that Rift's gate again, so nested calls
+  never park behind an ACL refresh or a removal waiting for that same thread.
+  EVIDENCE: `src/melder/nexus/nexus.py:319-487`, `:1372-1591`; `src/melder/nexus/rift/rift_gate/rift_gate.py:316-382`,
   `:538-591`; `tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py`.
 - `Nexus` does not build live viewers.
 - `RiftSpace` does not manage projection state directly.
@@ -4065,7 +4068,7 @@ Failure Modes:
   returns. A second `FrameLink.cleanup()` that loads `_lock` after the first deleted it still raises
   AttributeError, by the owner's decision (Lifecycle/Cleanup) (corrected 2026-11-08: this said the same of
   `FrameLink`).
-  EVIDENCE: `src/melder/nexus/rift/frame_link/frame_link_contract.py:188-281` and
+  EVIDENCE: `src/melder/nexus/rift/frame_link/frame_link_contract.py:189-282` and
   `tests/unit/melder/aether/test_frame_link_contract_profiles.py`
   (`test_frame_link_contract_locked_read_racing_cleanup_raises_cleaned_error_not_attribute_error`).
 - RuntimeError "Rift has already been cleaned. " from `Rift.create_frame_link(...)` when a removal overtook it
@@ -4080,8 +4083,8 @@ Failure Modes:
   `_create_frame_link`, by removing its own Rift, or under a teardown that does not wait.
   EVIDENCE (the rift.py ranges remapped 2026-11-09 at 0.2.8301; they read 559-678 and 740-854 at 0.2.8292, and
   456-572 and 634-748 before):
-  - `src/melder/nexus/rift/rift.py:617-776`
-  - `src/melder/nexus/rift/rift.py:838-952`
+  - `src/melder/nexus/rift/rift.py:677-832`
+  - `src/melder/nexus/rift/rift.py:855-969`
   - `tests/component/melder/aether/test_rift_component_concurrent_attach_and_refresh.py`
   - `tests/component/melder/aether/test_rift_component_agents_and_teardown_do_not_deadlock.py`
     (`test_attach_landing_inside_rift_removal_leaves_no_budget_count`, driven through `_create_frame_link` since
@@ -4094,12 +4097,12 @@ Failure Modes:
   `projection_refresh_gate_enabled` on waits for it; the error remains for a frame link's refresh, which replaces
   every projection set of the Rift from inside the gate, and for an ACL refresh with the gate off.
   EVIDENCE: `src/melder/nexus/rift/frame_viewer/frame_viewer.py:73-93` (it read 73-82),
-  `src/melder/nexus/rift/rift.py:884-952` (it read 786-854) and `src/melder/utilities/general_base/cleanable.py:140-155`.
+  `src/melder/nexus/rift/rift.py:901-969` (it read 786-854) and `src/melder/utilities/general_base/cleanable.py:140-155`.
 - AttributeError for a field the teardown deleted, or a room child's cleaned RuntimeError, from an agent call that
   passed its checks before `Nexus.remove_rift` marked the Rift; nothing tells the agent the Rift is being removed
   (open; Unknowns, an agent racing a removal) (corrected 2026-11-09: fixed in 0.2.8301 - a removal now drains the
   gate first - but for a teardown that runs with threads still inside, a `Nexus.cleanup` past its drain deadline
-  or a direct `Rift.cleanup`, whose race with a door's own release can still raise AttributeError).
+  or, until 0.2.8366, a direct `Rift.cleanup`, whose race with a door's own release can still raise AttributeError).
 - RuntimeError "RiftGate is closed." from any agent door - a workstation call, a viewer read, a command, a hook
   registration, a Rift agent method - while a removal or a cleanup is draining or tearing the Rift down, raised at
   once, before any hook runs; RuntimeError "RiftGate entry is disabled." from a newcomer while an ACL refresh holds
@@ -4116,14 +4119,14 @@ Failure Modes:
   RuntimeError, "Timeout waiting for rift tickets to drain.", with `threads_inside`). `Nexus.cleanup` raises
   nothing for it: it logs a WARNING per Rift and cleans up anyway. `remove_rift` of a Rift cleaned outside Nexus now
   raises the cleaned RuntimeError before anything is drained or popped (its id-registry entry was lost before).
-  EVIDENCE: `src/melder/nexus/nexus.py:400-480`, `:1365-1537`, `:1793-1841`;
+  EVIDENCE: `src/melder/nexus/nexus.py:407-487`, `:1372-1591`, `:1847-1895`;
   `tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py`
   (`test_rift_removal_times_out_on_an_agent_that_stays_inside_and_keeps_the_rift_with_its_gate_closed`,
   `test_nexus_cleanup_gives_up_on_agents_that_stay_inside_after_one_shared_timeout_and_logs_it`).
 - RuntimeError "Timeout waiting for Rift gate '<id>' to drain." from an ACL refresh started from inside a door of
   a Rift that has the changed frame attached: the refresh waits for every ticket, the caller's own included, so it
   times out and reopens the gate unrefreshed (open; Unknowns, GitHub #284).
-  EVIDENCE: `src/melder/nexus/nexus.py:2913-3019`.
+  EVIDENCE: `src/melder/nexus/nexus.py:2980-3094`.
 
 Observability:
 - `Nexus` and `Rift` log lifecycle events through the provider-based
@@ -4704,6 +4707,15 @@ Codegen generation namespace (0.2.8272):
   `src/melder/nexus/acl/validator/frame_acl_validator.py:FrameACLValidator._validate_materialize_module_rule_conditions`
   and `src/melder/nexus/acl/builder/frame_acl_codegen_builder.py:FrameACLCodegenBuilder.allow_materialize_module_roots`.
 
+Which set a room reads, and a failed commit (0.2.8367, GitHub #423, #424): `Rift.create_frame_link` copies nothing;
+`FrameLinkContract` selects "default" in all three families, so a change without a name reaches every open and new room,
+`insert_head_frame_acl_configuration` too. A set named like its frame is refused (ValueError, until a Rift can choose
+its set, #427); an unknown set's KeyError names the sets there are and says that rooms read "default". The first version
+of a chain has no predecessor. A commit that fails once its rules are in use leaves the builder without an active change
+and the rules in use; one that validation refuses keeps its draft. A failed refresh raises RuntimeError, chained: the
+rules have changed, every new room gets them, open rooms can still have the old ones, and
+`refresh_runtime_projections()` is the way out. A room that ended meanwhile (Nexus doesn't hold it) is left out.
+
 Responsibilities:
 - `FrameDescriptorManager` owns `frame_name -> FrameDescriptor`.
 - Refresh frame posture and frame-handle cache before passive publication.
@@ -4753,7 +4765,7 @@ Failure Modes:
   RuntimeError "Timeout waiting for Rift gate '<id>' to drain." after `projection_refresh_gate_timeout_seconds` and
   reopens the gates unrefreshed (read from the code; open, Unknowns, GitHub #284). An agent inside a Rift that the
   refresh drains from another thread passes the disabled gate by re-entry, so its nested calls finish (0.2.8301).
-  EVIDENCE: `src/melder/nexus/nexus.py:2913-3032` (`_wait_until_rift_gate_is_idle`,
+  EVIDENCE: `src/melder/nexus/nexus.py:2980-3163` (`_wait_until_rift_gate_is_idle`,
   `_refresh_rift_projection_sets_for_frames`, `_on_frame_acl_changed`).
 
 Observability:
@@ -4871,8 +4883,8 @@ Lifecycle/Cleanup:
   methods ran, it returns without clearing (0.2.8290), except that a teardown landing just before it retakes the
   lock raises AttributeError (Unknowns, an agent racing a removal). Since 0.2.8301 it holds the Rift gate across
   the cleanup methods, so a removal waits for it: the workstation is cleaned meanwhile only by the calling thread's
-  own removal of its Rift, or by a teardown that does not wait for it (a `Nexus.cleanup` past its drain deadline, a
-  direct `Rift.cleanup`), and only the latter can land just before the lock.
+  own removal of its Rift, or by a teardown that does not wait for it (a `Nexus.cleanup` past its drain deadline), or,
+  until 0.2.8366, a direct `Rift.cleanup`, which alone could land just before the lock.
 - The workstation borrows the room's `RiftGate` (`rift_gate=`, 0.2.8301) and drops the reference at cleanup
   without cleaning the gate, which the Rift owns; a standalone workstation, built with none, runs its methods
   ungated.
@@ -5075,7 +5087,7 @@ Failure Modes:
 - An agent call racing a room teardown can still raise AttributeError rather than the cleaned error - for example
   `cleanup_target` when the workstation is cleaned between its unlocked `_cleaned` check and its lock (Unknowns, an
   agent racing a removal) (corrected 2026-11-09: since 0.2.8301 only a teardown that does not wait for the call -
-  a `Nexus.cleanup` past its drain deadline, a direct `Rift.cleanup` - can race it).
+  a `Nexus.cleanup` past its drain deadline, and until 0.2.8366 a direct `Rift.cleanup` - can race it).
 - A bad by-name call is refused, not raised (0.2.8314): `run_command` answers `accepted` False with `reason`
   `command_not_supported` and `supported_commands` for a name outside the list, or `command_arguments_invalid` with
   `missing_arguments` and `unknown_arguments` for arguments that do not bind, its `message` naming the command, the
@@ -5145,13 +5157,13 @@ request id to `Spellbook._notch_spell` as `change_id`, and puts the caller's `ch
 metadata as its str value, the `why` of the notch's change record. `cleanup_spell` writes its own change record
 (`op-` id, type `cleanup_spell`, `committed` or `failed`) once its target resolved, through the frame
 ChangeControlManager's `record_change` read before the disposal.
-EVIDENCE: src/melder/aether/conduit/conduit.py:7766-7813 (`_list_incidents`),
-src/melder/aether/conduit/conduit.py:7815-7961 (`_validate_pending`, `_pending_validation_targets`),
+EVIDENCE: src/melder/aether/conduit/conduit.py:7770-7817 (`_list_incidents`),
+src/melder/aether/conduit/conduit.py:7819-7965 (`_validate_pending`, `_pending_validation_targets`),
 src/melder/aether/conduit/conduit.py:171-176 (the class's agent note naming the room commands),
-src/melder/aether/conduit/conduit.py:7591-7681 (`validate_resolution`'s P7,
+src/melder/aether/conduit/conduit.py:7595-7685 (`validate_resolution`'s P7,
 `_record_broken_spells`), src/melder/aether/conduit/conduit.py:3906-3923 (the untyped end),
-src/melder/aether/conduit/conduit.py:6443, 6475, 6515 (the notch's metadata, session and change id) and
-src/melder/aether/conduit/conduit.py:6965-7161 (`cleanup_spell`'s record, `_record_cleanup_change`).
+src/melder/aether/conduit/conduit.py:6446, 6478, 6518 (the notch's metadata, session and change id) and
+src/melder/aether/conduit/conduit.py:6969-7165 (`cleanup_spell`'s record, `_record_cleanup_change`).
 
 The agents' way into the spell-cleanup route (2026-11-30, 0.2.8318; TASK-2026-11-23-frame_link_and_staged_gate,
 GitHub #343, items C1-C3 of #209; the owner's decisions of 2026-11-30; patch spell_cleanup_route_2026_11_30):
@@ -5252,7 +5264,8 @@ moved to it. With `validate` True the Book checks the version every time, fresh;
 the call never raises for a broken version, whose first meld - or `validate_resolution()` - checks it. An error the
 Book raises - a failed fan-out, a check that could not run, the seam's refusals - takes the `except` as before:
 `_undo_borrower_fan_out` when the fan-out had started, `end_transaction(success=False)`, and the error propagates.
-The research record's error takes the same path after the Book has kept the switch (OPEN FINDING, GitHub #402).
+Since 0.2.8367 (GitHub #402) a refused research record no longer takes that path: the notch stands, commits, and then
+the call raises.
 Otherwise the transaction ends committed (`end_transaction(success=True)`), then `check_error` is raised when there
 is one, so the caller meets the error with the notch standing; the call returns the Spell it resolved, as `spell` or
 `spell_id` named it (the Book's result until 0.2.8333). The docstring's contract, Args and Raises say a broken
@@ -5260,7 +5273,7 @@ version stays active and broken, that its melds raise the error too, that a notc
 replaced and what `validate` does; its note that the borrowers move after the window is corrected (inside it since
 design 2, 0.2.8275).
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`
-(src/melder/aether/conduit/conduit.py:6425-6429, 6499-6530),
+(src/melder/aether/conduit/conduit.py:6428-6432, 6502-6534),
 `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell` and
 `tests/unit/melder/aether/conduit/test_conduit_notch_target.py` (`test_notch_passes_validate_through`,
 `test_notch_refuses_a_validate_that_is_not_a_bool`,
@@ -6642,10 +6655,10 @@ codegen room's alone at 0.2.8338, the capability room's too since 0.2.8339 - and
 blueprint of its own, whose spell-level verdict a consumer's pass stamped valid, so the gate runs no pass and the
 root-level verdict its notch gated is never published again). No gate decision changes, meld never reads an incident,
 and the warm path writes nothing.
-EVIDENCE: src/melder/aether/conduit/meld/meld.py:1089-1129 (P3), src/melder/aether/conduit/meld/meld.py:1206-1219
-(the deferred lane), src/melder/aether/conduit/meld/meld.py:1262-1295 (`_raise_unless_resolution_valid`),
-src/melder/aether/conduit/meld/meld.py:1417-1494 (P5 in the gate), src/melder/aether/conduit/meld/meld.py:1837-1917
-(P4) and src/melder/aether/conduit/meld/meld.py:1919-2304 (`_run_reported_target_pass`, `_run_full_target_pass`,
+EVIDENCE: src/melder/aether/conduit/meld/meld.py:1092-1132 (P3), src/melder/aether/conduit/meld/meld.py:1209-1222
+(the deferred lane), src/melder/aether/conduit/meld/meld.py:1265-1298 (`_raise_unless_resolution_valid`),
+src/melder/aether/conduit/meld/meld.py:1420-1497 (P5 in the gate), src/melder/aether/conduit/meld/meld.py:1840-1920
+(P4) and src/melder/aether/conduit/meld/meld.py:1922-2307 (`_run_reported_target_pass`, `_run_full_target_pass`,
 `_report_broken_spell`, `_record_broken_spell`, `_broken_spell_texts`, `_restates_broken_dependency`,
 `_recorded_diagnostics`).
 Both structural reruns, P3 and P4, run as registered checks of the frame, so no spell they walk is taken apart under
@@ -6715,25 +6728,26 @@ SpellContract scan is retired - `_check_contracts_and_force_revalidation` and Me
 are gone, with the `annotationlib.Format` and `SpellContract` imports (the Phase 8 analyzer and the Phase 9 processor
 keep their own signature reads). A contract consumer is rechecked by the gate's structural branch when a change of
 its provider has marked it `gated` + `contract_unvalidated`: Phase 4's presence check, then `structure_changed` gates
-its verdict so 5-11 rebuild once; a lost provider leaves it `gated` and the branch raises
-`SpellbookValidationError([spell])`, which names the contract (D1-B). `_ensure_lineage_resolvable` first runs the
-catch-up when `_may_compile(spell)` says the spell will compile at this meld - False for a `resolution_required`
-spell, whose deferred lane runs its own catch-up first; True for an unregistered, `unknown` or `gated` lineage and
-for a `valid` one whose effective verdict (`_get_resolution_validity`) is `unknown` or `gated`; False otherwise, so
-a valid spell with a valid verdict pays two state reads and nothing more - and `_ensure_runtime_resolution_ready`
-runs it for a flagged spell before its own window. `_refresh_stale_dependencies(spell)` walks depth first from the
-spell's recorded topology through `_iter_planned_dependencies` (every socket's `target_spell_ids` and, for a
-SPELL_CONTRACT socket, the provider the compiling Book's active contracted maps hold for its key - the lookup map
-through a one-call snapshot, then the index, then the copy - each taken to its lineage's current version by
-`_current_in_pool` and skipped when the Book's pool lacks it), visits each spell once and refreshes a dependency only
-when `_is_stale` (registered and `gated` or `unknown`). `_refresh_dependency_structure` enters the dependency's
-rebuild window, then its lock, re-checks staleness and runs phases 1-4 with the dependency's own Book (a borrowed
-provider is refreshed by its lender's Book); a broken result pins it `invalid` and raises
-`SpellbookValidationError([dependency])`, as does one still not `valid`; a valid existing creation or
-non-resolvable definition is left as it is, and any other gets `resolution_complete=False`,
-`resolution_required=True`, its CreationContext cleaned (which moves its door epoch) and its Phase 5+ artifacts
-cleared, `requires_spellspace_request` with them (0.2.8363), so its next own meld runs its full target pass. The walk
-holds no lock; a refresh holds one dependency's window and lock; the melded spell's own window and lock come after.
+its verdict so 5-11 rebuild once; since 0.2.8367 (GitHub #532) a lost provider is a
+warning, the lineage becomes `valid`, and its plan raises UnresolvedInputError when a meld needs the value (until then
+it stayed `gated` and the branch raised SpellbookValidationError naming the contract). `_ensure_lineage_resolvable`
+first runs the catch-up when `_may_compile(spell)` says the spell will compile at this meld - False for a
+`resolution_required` spell, whose deferred lane runs its own catch-up first; True for an unregistered, `unknown` or
+`gated` lineage and for a `valid` one whose effective verdict (`_get_resolution_validity`) is `unknown` or `gated`;
+False otherwise, so a valid spell with a valid verdict pays two state reads and nothing more - and
+`_ensure_runtime_resolution_ready` runs it for a flagged spell before its own window.
+`_refresh_stale_dependencies(spell)` walks depth first from the spell's recorded topology through
+`_iter_planned_dependencies` (every socket's `target_spell_ids` and, for a SPELL_CONTRACT socket, the provider the
+compiling Book's active contracted maps hold for its key - the lookup map through a one-call snapshot, then the index,
+then the copy - each taken to its lineage's current version by `_current_in_pool` and skipped when the Book's pool lacks
+it), visits each spell once and refreshes a dependency only when `_is_stale` (registered and `gated` or `unknown`).
+`_refresh_dependency_structure` enters the dependency's rebuild window, then its lock, re-checks staleness and runs
+phases 1-4 with the dependency's own Book (a borrowed provider is refreshed by its lender's Book); a broken result pins
+it `invalid` and raises `SpellbookValidationError([dependency])`, as does one still not `valid`; a valid existing
+creation or non-resolvable definition is left as it is, and any other gets `resolution_complete=False`,
+`resolution_required=True`, its CreationContext cleaned (which moves its door epoch) and its Phase 5+ artifacts cleared,
+`requires_spellspace_request` with them (0.2.8363), so its next own meld runs its full target pass. The walk holds no
+lock; a refresh holds one dependency's window and lock; the melded spell's own window and lock come after.
 EVIDENCE: `src/melder/aether/conduit/meld/meld.py:Meld._ensure_lineage_resolvable`, `Meld._may_compile`,
 `Meld._is_stale`, `Meld._refresh_stale_dependencies`, `Meld._iter_planned_dependencies`, `Meld._current_in_pool`,
 `Meld._refresh_dependency_structure` and `Meld._ensure_runtime_resolution_ready`.
@@ -6846,9 +6860,12 @@ Unresolved inputs (2026-09-26):
   Optional/Union with None unwrapped, a ForwardRef or quoted string as its written name, a class as its
   `__qualname__`. The socket's lowercased frame key is only the fallback. A parameter whose default is a
   SpellMap (an UNRESOLVED_INPUT since 0.2.8303) is named by that SpellMap as written instead
-  (`UnresolvedInputError._spellmap_address_name`, shared with the Phase 4 warning), and the text asks for a
+  (`UnresolvedInputError._address_name`, named `_spellmap_address_name` until 0.2.8366, shared with the Phase 4
+  warning), and the text asks for a
   spell at that address.
 - OVERRIDE_REQUIRED inputs keep their existing errors when omitted.
+- Since 0.2.8367 (GitHub #532, #536) `for_unsupplied(spell, names, melded)` also names an open SpellContract
+  (SPELL_CONTRACT without a dependency) and takes a value handed down by a parent's override as supplied.
 
 Shared context rebuild windows (2026-09-26):
 - Scope: dynamic spells. `Spell._configure_creation_context_factory` resolves the spell-index CreationGate
@@ -7044,7 +7061,7 @@ Concurrency/Threading:
 - The Meld instance `RLock` does NOT serialise resolution. It guards cleanup, lazy SpellCompilerSystem creation,
   hook-map changes and, since 0.2.8357, writing to the input-resolution cache (`_remember_resolution`, GitHub #477); a
   lookup that is in the cache takes no lock, and two melds on one conduit run concurrently.
-  EVIDENCE: src/melder/aether/conduit/meld/meld.py:299 (the RLock, in `__init__`) and its `with self._lock` sites:
+  EVIDENCE: src/melder/aether/conduit/meld/meld.py:301 (the RLock, in `__init__`) and its `with self._lock` sites:
   400 (`cleanup`), 914 (`_remember_resolution`), 2404 (`_get_spell_compiler_system`), 2433 (`hooks_modified`), 2488
   (`_reset_pooled_meld_hooks`), 2549 (`register_meld_hooks`) and 2602 (`set_meld_hooks`); remeasured 2026-12-29 at
   0.2.8357.
@@ -7163,7 +7180,7 @@ Observability:
   no spell object, shared hooks changed through a lesser). Reading only the message loses that split.
   EVIDENCE:
   - src/melder/aether/conduit/meld/meld.py:23-26
-  - src/melder/aether/conduit/meld/meld.py:1376-1384 (`Meld._gated_validation_required`: the dirty-root refusal)
+  - src/melder/aether/conduit/meld/meld.py:1379-1387 (`Meld._gated_validation_required`: the dirty-root refusal)
 
 Extension Points:
 - Hook maps from `SpellbookConfiguration`, resolved per spellbook id. A hook
@@ -7346,20 +7363,14 @@ Contract presence recheck and the lost-provider report (2026-10-16, 0.2.8250; D1
 `ContractProviderPresenceStrategy` is now also the recheck a marked consumer's next meld runs, so it builds its
 pass-cached provider map from one-call snapshots of the Book's contracted maps (`list(...values())`,
 `list(...items())`): a recheck can run while the provider change that marked it is still writing them under the Book
-lock. Its SPELL_CONTRACT_MISSING_PROVIDER warning, the one Phase 4 gates a lineage on, names the contract and the
+lock. Its SPELL_CONTRACT_MISSING_PROVIDER warning, which gated a lineage until 0.2.8366, names the contract and the
 remedy - "Spell 'Consumer' parameter 'service' has no provider for its SpellContract (frame_key='iservice',
 binding_key='svc'): no active spell with that frame and binding name is contracted to this Spellbook. Contract one
 from a linked conduit (add_index_to_contract, or add_spell_to_contract for one version) and meld again." - with code,
-severity and details unchanged. `SpellbookValidationError.GATING_WARNING_CODES` is
-`frozenset({"SPELL_CONTRACT_MISSING_PROVIDER"})`, pinned by a unit test to the codes `CompilerPhase4.run` gates on:
-`_spell_errors` returns a spell's errors, its gating warnings in issue order and the count of its other warnings;
-`_compose` lists a spell's gating warnings as its reasons ("  - <message> [CODE]", never `[internal]`) when it
-shows no error and counts them with the hidden warnings when it does, and shows a block when it has errors or gating
-warnings, or when no diagnostics were handed in, where a spell with neither still reads "No validation error was
-recorded". The first line and the type are unchanged.
-EVIDENCE: `src/melder/aether/spellbook/spell_compiler/validation/strategies/contract_provider_presence_strategy.py:ContractProviderPresenceStrategy.validate`,
-`src/melder/utilities/custom_exceptions/spellbook_validation_error.py:SpellbookValidationError._spell_errors` and
-`SpellbookValidationError._compose`.
+severity and details unchanged.
+Since 0.2.8367 (GitHub #532) the warning gates nothing, has other words, and
+`SpellbookValidationError.GATING_WARNING_CODES` is gone: an open contract is a missing input of the plan, raised as
+UnresolvedInputError.
 
 Managed sites (2026-10-15, 0.2.8241 and 0.2.8245): `Existence.managed_spell_quantity` maps to route family "managed"
 in `SpellArtifactProcessor._build_model_shell`, and Phase 6 `ScopeOrderingStrategy` ranks it 0 with `unique` (a managed
@@ -7923,7 +7934,9 @@ Site-plan runtime for normal and override melds (2026-09-26, override design v2)
   rule cannot place) construct through the family's generic helper.
 - Unresolved inputs are decided before construction: a context raises `UnresolvedInputError.for_unsupplied` for
   the first site it would build whose UNRESOLVED_INPUT parameters have no winning key, before constructing
-  anything in it; solo roots check their call target the same way. OVERRIDE_REQUIRED sockets are unchanged.
+  anything in it; solo roots check their call target the same way. An open SpellContract counts as such a parameter, and
+  a value handed down with a SpellMap or SpellContract override counts as supplied (0.2.8367, GitHub #532, #536).
+  OVERRIDE_REQUIRED sockets are unchanged.
 - Manifests are version 4 (no overrides section).
 - EVIDENCE:
   - `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_override_runtime.py:SitePlanOverrideRuntime`
@@ -8131,7 +8144,7 @@ Dirty terminology guardrail for this pipeline:
     (`run_phase_change_control_local`)
   - `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py:1752`
     (`is_root_dirty`; corrected 2026-12-14 at 0.2.8334: on 0.2.8333's tree it cited a line of another method)
-  - `src/melder/aether/conduit/meld/meld.py:1343` (`_gated_validation_required`)
+  - `src/melder/aether/conduit/meld/meld.py:1346` (`_gated_validation_required`)
 
 PhaseScheduler coordinates these phases using persistent worker threads and a fresh cancellation
 event per run; broken spells trigger SpellbookValidationError. Local Phase-5/6 registration defers
@@ -8204,8 +8217,8 @@ Responsibilities:
   `owner_spellbook_id(index_id)`, the Book a lineage was registered with as owner, or None. Every verdict
   retirement is reported to the RiskManager with its lineage, under the registry lock. EVIDENCE:
   src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:649-687,
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1236-1375 and
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1697-1751.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1237-1427 and
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1749-1803.
 - IncidentManager keeps the incidents of a dynamic frame (0.2.8335; src_architecture, Sequence: Incident
   Lifecycle): opens, refreshes or converts in place the one unresolved `spell_broken`, `impacted_by_dependency` or
   `validation_required` incident per (Book, lineage) (`open_broken_spell_incident` with the root's dependents, each on
@@ -8760,10 +8773,10 @@ STATUS - READ BEFORE ANYTHING ELSE:
   families had none either.)
 - EVIDENCE:
   - src/melder/aether/aether.py:18-20
-  - src/melder/aether/aether.py:239-252
-  - src/melder/aether/aether.py:847-881
-  - src/melder/aether/aether.py:1309-1401 (`_ensure_frame`) and :1584-1661 (`_create_frame`)
-  - src/melder/aether/aether.py:1480-1582 (`_frame_creation_is_already_admitted`, `_frame_creation_transaction`)
+  - src/melder/aether/aether.py:242-255
+  - src/melder/aether/aether.py:859-893
+  - src/melder/aether/aether.py:1321-1413 (`_ensure_frame`) and :1596-1673 (`_create_frame`)
+  - src/melder/aether/aether.py:1492-1594 (`_frame_creation_is_already_admitted`, `_frame_creation_transaction`)
   - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:296-366 (`_held_plane_claim`), :410-413
     and :502-508 (the two verbs' claims)
   - src/melder/aether/aetheric_mediator/mediator.py:462-533 (`Mediator.begin`'s nested path) and
@@ -9046,8 +9059,8 @@ it, and since 0.2.8340 a crystallizer load holds `CHECKPOINT_LOAD` or
 subsystem edges, repair) has no live submitters yet; until 0.2.8340 the loads
 had none either.
 EVIDENCE:
-- src/melder/aether/aether.py:239-252
-- src/melder/aether/aether.py:1480-1582
+- src/melder/aether/aether.py:242-255
+- src/melder/aether/aether.py:1492-1594
 - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:296-366
 
 Purpose:
@@ -10063,16 +10076,16 @@ Contract/Interface:
 - `Conduit.notch_spell(spell_index=, spell_id= | spell=, validate=True)` refuses a `validate` that is not a bool
   (TypeError, 0.2.8334), resolves and checks its target
   (`_resolve_notch_target`, `_owned_notch_target`: owned by the Book, a member of the index passed; 0.2.8249),
-  opens the `notch` transaction at `src/melder/aether/conduit/conduit.py:6475`, checks the target again inside
+  opens the `notch` transaction at `src/melder/aether/conduit/conduit.py:6478`, checks the target again inside
   the window, then calls `Spellbook._notch_spell(..., validate=validate)`, which delegates the member-store switch
   to the seam `_apply_notch(...)` and then checks the version (when `validate` is True); after the commit it raises
   the report of a failed check (0.2.8334, C15 of GitHub #209).
 - `Conduit.add_to_spell_index(spell_id= | spell=, target_index=)` resolves a spell_id to the spell the Book owns
   (`_resolve_spell_to_move`; 0.2.8249), opens `add_to_index` at
-  `src/melder/aether/conduit/conduit.py:6850`, then calls `Spellbook._add_to_spell_index(...)`, which
+  `src/melder/aether/conduit/conduit.py:6854`, then calls `Spellbook._add_to_spell_index(...)`, which
   delegates the move-in to `_apply_add_to_index(...)`.
 - `Conduit.remove_from_spell_index(spell_id= | spell=, source_index=)` resolves it the same way, opens
-  `remove_from_index` at `src/melder/aether/conduit/conduit.py:6949`, then calls
+  `remove_from_index` at `src/melder/aether/conduit/conduit.py:6953`, then calls
   `Spellbook._remove_from_spell_index(...)`, which delegates the split to
   `_apply_remove_from_index(...)`.
   THE SPLIT OF OWNERSHIP IS THE POINT: the Conduit admits the transaction
@@ -10082,16 +10095,16 @@ Contract/Interface:
   THE ADD AND REMOVE DOCSTRINGS WERE WRONG UNTIL 0.2.8249. Both said "Delegates to
   the owning Spellbook, WHICH ADMITS the [...] change-control transaction", while
   both methods call `mediator.start_transaction(...)` a few lines further down;
-  `src/melder/aether/spellbook/spellbook.py:4528-4530` states it correctly (corrected 2026-12-14: this cited the
+  `src/melder/aether/spellbook/spellbook.py:4532-4534` states it correctly (corrected 2026-12-14: this cited the
   no-op return).
   `notch_spell`'s docstring said the same. Since 0.2.8249 all three say the conduit
   admits the transaction (raised on TASK-2026-08-02-stale-source-docstrings).
   EVIDENCE:
-  - src/melder/aether/conduit/conduit.py:6278, 6752, 6874 (public verbs; the conduit.py numbers in this
+  - src/melder/aether/conduit/conduit.py:6278, 6756, 6878 (public verbs; the conduit.py numbers in this
     entry remeasured 2026-12-15 at 0.2.8335)
-  - src/melder/aether/conduit/conduit.py:6532, 6571, 6626, 6677, 6713 (`_resolve_notch_target`,
+  - src/melder/aether/conduit/conduit.py:6536, 6575, 6630, 6681, 6717 (`_resolve_notch_target`,
     `_owned_notch_target`, `_check_spell_argument`, `_owned_spell_by_id`, `_resolve_spell_to_move`)
-  - src/melder/aether/spellbook/spellbook.py:4617, 5481, 5796 (applied seams; corrected 2026-12-14 at 0.2.8334:
+  - src/melder/aether/spellbook/spellbook.py:4627, 5491, 5806 (applied seams; corrected 2026-12-14 at 0.2.8334:
     these cited about ten lines into each seam's docstring; remeasured 2026-12-16 at 0.2.8336)
 Data Structures:
 - Transaction metadata carrying spellbook/conduit ids, binding key, member id,
@@ -10165,13 +10178,12 @@ Behavior:
   seam back toward the outgoing version and restores what the check and the seam changed
   (`_revert_refused_notch`) before it raises; the research journal entry moved from `_apply_notch` to
   `_notch_spell`, written only once the notch stands. A notch either stands or leaves the index as it was, except when
-  that record raises (GitHub #402) (`src_architecture`, Operational Invariants). SUPERSEDED at 0.2.8334 (C15 of
-  GitHub #209): a check that finds
-  the version broken keeps the switch - the version stays active and broken, the borrowers follow it, the
-  promotion is journaled and `_notch_spell` returns the report (`_notch_broken_line` first), which
-  `Conduit.notch_spell` raises after the commit; the reversal runs only when the window aborts, the borrower
-  fan-out failing or the check failing to run. The check runs for every notch with `validate` True, fresh, and for
-  none with `validate=False`. Compiling never undoes a notch (`src_architecture`, Operational Invariants, the notch
+  that record raises (until 0.2.8366, GitHub #402) (`src_architecture`, Operational Invariants). SUPERSEDED at 0.2.8334
+  (C15 of GitHub #209): a check that finds the version broken keeps the switch - the version stays active and broken,
+  the borrowers follow it, the promotion is journaled and `_notch_spell` returns the report (`_notch_broken_line`
+  first), which `Conduit.notch_spell` raises after the commit; the reversal runs only when the window aborts, the
+  borrower fan-out failing or the check failing to run. The check runs for every notch with `validate` True, fresh, and
+  for none with `validate=False`. Compiling never undoes a notch (`src_architecture`, Operational Invariants, the notch
   entry).
 - The index moves' spell (0.2.8249): exactly one of `spell_id` and `spell` (`_check_spell_argument`); a spell_id
   resolves through `_owned_spell_by_id` (`_get_owned_spell`), and one the Book does not own is refused before the
@@ -10876,10 +10888,14 @@ Cleanup:
 - Cleanup is required (D57, D64). What the code does, compared on GitHub #485 (source 0.2.8346):
   - Owns and ends: its team store, its DevOps identity and its member set. Only borrows the registry and the
     members' facades.
-  - Who calls it: `ConduitCloud.delete_cluster` (which unelects the leader first) and the cloud at the frame's end.
+  - Who calls it: `ConduitCloud.delete_cluster` and the cloud at the frame's end. Since 0.2.8367 (GitHub #494)
+    `ConduitCluster.cleanup()` does the whole end: it unelects the leader, which drains the members, leaves both maps of
+    the cloud, then ends its state and store; `delete_cluster` checks the posture, looks it up and calls it. A refused
+    unelect, such as from inside a meld, leaves everything as it was. Only one thread ends a cluster: another
+    `cleanup()` or `delete_cluster` returns at once meanwhile, and `elect_leader` on an ending cluster raises. At the
+    end of a frame there is no unelect: the members are gone.
   - Order: its fields go before its store. A second call returns; later calls refuse.
-  - Not kept today: deleting a cluster leaves what it has lent with the members (run; no ticket); calling
-    `cleanup()` on the cluster itself leaves members bound to the ended store.
+  - Not kept today: deleting a cluster leaves what it has lent with the members (run; no ticket).
 Key Files (C1):
 - `src/melder/aether/conduit/conduit_cluster.py`
 
@@ -11103,7 +11119,7 @@ Concurrency/Threading:
   - src/melder/mutation_research/research_set/research_set.py:235-241 (the constructor's last step)
   - src/melder/mutation_research/mutation_research.py:904 (emitter called under emission alone)
   - src/melder/mutation_research/mutation_research.py:1003-1004 (same order on the load path)
-  - src/melder/mutation_research/mutation_research.py:3980 (`_emission_lock` re-entered)
+  - src/melder/mutation_research/mutation_research.py:3989 (`_emission_lock` re-entered)
 Key Files (C1):
 - `src/melder/mutation_research/mutation_research.py`
 - `src/melder/mutation_research/mutation_configuration.py`
@@ -11138,7 +11154,7 @@ Contract/Interface:
   EVIDENCE:
   - src/melder/mutation_research/research_set/research_lane.py:608-899 (`_add_node`, `_detach_nodes`, `_set_anchor`,
     `clear_anchor`, `_mark_joined`, `_mark_archived`)
-  - src/melder/mutation_research/research_set/research_set.py:2036-2098 (`detach`)
+  - src/melder/mutation_research/research_set/research_set.py:2065-2127 (`detach`)
 - Lane TYPE vocabulary (2026-07-11): the `LaneType` enum
   (development/experiment/production/test) - names stay freeform, the type
   is the policy word; freeform lanes default `experiment`, the guaranteed
@@ -11534,7 +11550,7 @@ Contract/Interface:
   no longer held. `RiskManager.register_spell` still recomputes risk from the live verdict on a rebind, and a
   borrower's copy that a notch makes active is registered for the same reason (0.2.8333, C9 of GitHub #209;
   Component: Spellbook Core (Binding and Conjure)). EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1637-1751
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1689-1803
   (`forget_spell_resolution_verdicts`, `_forget_resolution_verdicts_locked`).
 - `register_index(spell_index, owner_spellbook_id=None, *, resolvable=None)` also records the selected version's
   capability as `SpellState.non_resolvable` before it gates: False sets the flag, True clears it, None keeps it only
@@ -11575,7 +11591,7 @@ Contract/Interface:
   recorded, None for an empty, unknown or ownerless index. Both run under the registry lock and raise RuntimeError
   after cleanup. EVIDENCE:
   src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:649-687 and
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1236-1375.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1237-1427.
 - `adjacency_rows() -> List[Tuple[str, Set[str], Optional[SpellLocalTopology]]]` and
   `local_topologies_by_spell_id() -> Dict[str, SpellLocalTopology]` (0.2.8345, GitHub #209) are the public reads of
   every lineage and every topology, each taken under the registry lock with `check_cleaned` before and under it.
@@ -11586,7 +11602,7 @@ Contract/Interface:
   copies, not the lineages' live sets (which a lineage's cleanup clears), and the occurrence-graph analyzer reads
   the map (Component: SpellCompiler and Validation Pipeline, Phase 8); until then both took the registry's
   private lock and maps, and the builder each state's private fields. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2266-2332 and
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2372-2438 and
   src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_builder.py:31-102.
 Scope:
 - Per-frame structural state with per-conduit resolution state keyed by conduit_id. EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:__init__ + get_or_create_conduit_resolution_state.
@@ -11602,7 +11618,7 @@ Data Structures:
   design (the owner's decision of 2026-12-20, GitHub #209): cleaning it could hand such a reader an object whose
   fields are gone, and the notch revert registers back the very object it saved
   (`Spellbook._revert_refused_notch`). `cleanup()` cleans every topology still in the map. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2117-2190.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2223-2296.
 Concurrency/Threading:
 - RLock. Verdict retirement runs under the registry lock and takes each conduit state's own lock (no callback),
   then reports the lineage to the RiskManager, which takes only its own lock and announces nothing, so the orders
@@ -11618,13 +11634,17 @@ Concurrency/Threading:
   raise a child's failing cleanup or RiskManager attach - a failing child stops `cleanup` there, the registry
   already marked cleaned, as a failing `SpellSystemState` cleanup always did - where until then each wrapped its
   children in `except Exception: pass`. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:249-335, :1573-1610 and
-  :1612-1635.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:249-335, :1625-1662 and
+  :1664-1687.
 - Its nine dict fields are typed as the dicts `__init__` builds, and no method tests them for None (0.2.8344,
   GitHub #209): they exist until `cleanup` deletes them, so a read after cleanup raises AttributeError, as the
   removed tests did; a method that calls `check_cleaned()` raises RuntimeError first. EVIDENCE:
   src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:174-244 and
   src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:249-335.
+Since 0.2.8367 (GitHub #532): `mark_dependents_on_borrowed_consumers(spellbook_id, contract_keys, visible_spell_ids)`
+marks what a Book builds on consumers that it has borrowed; the walk (`_walk_dependents_locked`) stays inside the
+spell_ids that the Book sees, so many borrowers of one class don't make each other slower.
+
 Key Files (C1):
 - `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
 
@@ -11857,6 +11877,9 @@ Data Structures:
   `FrameACLContainer`.
 Concurrency/Threading:
 - Manager instance `RLock`.
+Since 0.2.8367 a set named like its frame is refused and an unknown set is named beside the sets there are (Component:
+Nexus Descriptor And ACL Managers, GitHub #423).
+
 Key Files (C1):
 - `src/melder/nexus/frame_acl_manager.py`
 
@@ -11884,6 +11907,9 @@ Concurrency/Threading:
   state even though several fluent surfaces layer above it.
 - Cleanup is idempotent and closes any still-open draft.
   EVIDENCE: src/melder/nexus/acl/builder/frame_acl_builder.py:67-70, 93-99, 137
+Since 0.2.8367 a commit that fails after its rules are in use keeps no draft (`discard_change()` can't end rules in
+use), and the failed refresh says so (GitHub #424).
+
 Key Files (C1):
 - `src/melder/nexus/acl/builder/frame_acl_builder.py`
 
@@ -11924,7 +11950,7 @@ Concurrency/Threading:
 - Since 0.2.8301 the doors above hold the Rift gate, so `Nexus.remove_rift` and `Nexus.cleanup`, which drain it
   before any teardown, wait for them; R2 stays open through `get_selected_contract_names`, which the refresh Nexus
   drives reads untagged.
-  EVIDENCE: `src/melder/nexus/rift/rift.py:297-443`, `:520-776`, `:884-952`, `:1436-1462`;
+  EVIDENCE: `src/melder/nexus/rift/rift.py:303-503`, `:580-832`, `:901-969`, `:1453-1479`;
   `src/melder/nexus/rift/rift_space/rift_space.py:277-342` (remapped 2026-11-09 at 0.2.8301; at 0.2.8292 they read
   rift.py 278-424, 501-678 and 786-854 and rift_space.py 268-333; the rift.py ranges read 268-321, 398-572 and
   680-748 before, and 261-312 and 389-527 before 0.2.8289).
@@ -12258,7 +12284,7 @@ These flows describe concrete method sequences for core behaviors.
    (`_collapse_configuration_on_first_frame`), re-checks and returns a frame made meanwhile, else constructs and
    inserts; `_create_frame_locked(name)` re-checks (ValueError if made meanwhile), seals, constructs and inserts.
    Either sets the default pointer for "default".
-EVIDENCE: src/melder/aether/aether.py:1309-1701, src/melder/aether/aetheric_mediator/mediator.py:847-886 and
+EVIDENCE: src/melder/aether/aether.py:1321-1713, src/melder/aether/aetheric_mediator/mediator.py:847-886 and
 src/melder/utilities/synchronization/load_gate.py:485-518.
 
 ### Flow: Crystallizer Load Span -> Plane Claim -> LoadGate -> Replay -> Release
@@ -12281,7 +12307,7 @@ src/melder/utilities/synchronization/load_gate.py:485-518.
    which is then re-raised - releasing every claim of the loader's identity, the nested births' included; at depth 1
    (a nested load) the outer session is left as it was.
 EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:296-534 and
-src/melder/aether/aether.py:1703-1839 (`acquire_load_authority`, `release_load_authority`, `enroll_load_worker`).
+src/melder/aether/aether.py:1715-1851 (`acquire_load_authority`, `release_load_authority`, `enroll_load_worker`).
 
 ### Flow: Aetheric Mediator Nested Begin -> NestedTransactionJoiner -> Claims Extended
 0.2.8341 (GitHub #382; patch aetheric_mediator_nested_transactions_2026_12_19). Each step names its frame-level
@@ -12411,14 +12437,10 @@ are new; steps 3-7 were 1-5.)
    then the viewer, command system, workstation, event system and memory system - then the configuration
    snapshot, the gate (its tickets cleared, so a thread still inside releases quietly), the metadata, the
    projection sets, the frame-link contracts and the logger; every Rift field but `_lock` is deleted.
-7. `Rift.cleanup()` called directly runs `_mark_cleaned()` - the Rift lock, once - and the same
-   `_clean_owned_state()`, draining nothing; a second call returns at once, even while the first is still tearing
-   down. Neither touches Nexus's registries or budget counts. `Nexus.cleanup` drains every Rift's gate under one
-   deadline (`_drain_rift_gates_before_cleanup`) before it calls each Rift's `cleanup()` under the Nexus lock.
-   EVIDENCE: `src/melder/nexus/nexus.py:313-480`, `:1365-1537`, `:2867-2911`,
-   `src/melder/nexus/rift/rift_gate/rift_gate.py:506-628`, `src/melder/nexus/rift/rift.py:297-443`, `:617-776` and
-   `src/melder/nexus/rift/rift_space/rift_space.py:277-342` (0.2.8291 and 0.2.8301, GitHub #274; remapped 2026-11-09,
-   they read nexus.py 1266-1334, rift.py 278-424 and 559-678, and rift_space.py 268-333).
+7. `Rift.cleanup()` of a registered Rift goes into the same step (`Nexus._end_rift`, 0.2.8367, GitHub #495), so it
+   drains, unregisters and counts down as `remove_rift` does; a second call returns. A Rift that was never registered
+   cleans itself. `Nexus.cleanup` drains every Rift's gate under one deadline (`_drain_rift_gates_before_cleanup`)
+   before it calls each Rift's `cleanup()` under the Nexus lock.
 
 ### Flow: Codegen Room Init -> Attach Internal Engine
 1. `CodegenRiftSpace.__init__(...)` delegates base room setup to `RiftSpace`.
@@ -12437,28 +12459,28 @@ are new; steps 3-7 were 1-5.)
    advances or changes current selection.
 2. The frame ACL container emits a frame-level ACL change callback.
 3. `FrameACLManager` forwards that through
-   `Nexus._on_frame_acl_changed(frame_name)` (`src/melder/nexus/nexus.py:3021`),
+   `Nexus._on_frame_acl_changed(frame_name)` (`src/melder/nexus/nexus.py:3152`),
    the single entry point for the whole fan-out below.
 4. `Nexus` finds impacted Rifts by checking whether the changed frame is
    present in each Rift's assigned frame-contract set.
 5. By default, `NexusConfiguration` enables RiftGate-controlled refresh:
    - disable the impacted Rift gates (`Nexus.disable_rift_gate(rift_id)`,
-     `src/melder/nexus/nexus.py:1761`)
+     `src/melder/nexus/nexus.py:1815`)
    - wait for in-flight tickets to drain (`Nexus._wait_until_rift_gate_is_idle`): since 0.2.8301 every agent door
      holds one - viewer reads included - and a thread already inside passes the disabled gate by re-entry, so its
      nested calls finish and it leaves; the wait counts every ticket, so a change made from inside a door of an
      impacted Rift waits on its own and times out (Unknowns, GitHub #284)
    - delegate the single-frame callback into the batch refresh primitive
      `Nexus._refresh_rift_projection_sets_for_frames(...)`
-     (`src/melder/nexus/nexus.py:2946`) - the single-frame path and the batch
+     (`src/melder/nexus/nexus.py:3013`) - the single-frame path and the batch
      path share this ONE primitive rather than each carrying its own refresh
    - refresh each impacted Rift once for its changed-frame subset via
      `Rift.refresh_runtime_projections(...)`
-     (`src/melder/nexus/rift/rift.py:838`)
+     (`src/melder/nexus/rift/rift.py:855`)
     - apply the refreshed projection state to the durable room viewer and
       room-owned command assets
    - reopen the impacted Rift gates (`Nexus.enable_rift_gate(rift_id)`,
-     `src/melder/nexus/nexus.py:1729`)
+     `src/melder/nexus/nexus.py:1783`)
    The same config owns the drain timeout and poll interval, which also bound the drains of `Nexus.remove_rift` and
    `Nexus.cleanup` (`Nexus._get_rift_gate_drain_bounds`, 0.2.8301). (The line citations in this flow were remapped
    2026-11-09 at 0.2.8301; they read nexus.py 2769, 1558, 2681 and 1526 and rift.py 740 at 0.2.8292, and nexus.py
@@ -12973,14 +12995,18 @@ are new; steps 3-7 were 1-5.)
    `Conduit._undo_borrower_fan_out(spell_index, outgoing_id, spell.spell_id)` after the
    revert (its own failure is a RuntimeError naming the index, a Melder bug), then
    `end_transaction(success=False)` (`on_end` reopens the gates), and the raise propagates. A raise from the research
-   record in step 4 is the exception: the revert doesn't run for it, so the lender stays on the new version while the
-   borrowers are moved back (OPEN FINDING, GitHub #402; src_architecture, Sequence: SpellIndex Mutation Entry).
+   record in step 4 doesn't revert (0.2.8367, GitHub #402): the notch stands, the borrowers have followed, it commits,
+   and then the call raises (src_architecture, Sequence: SpellIndex Mutation Entry).
+Since 0.2.8367 a missing provider of a SpellContract no longer fails step 8: the plan raises UnresolvedInputError when a
+meld needs the value (GitHub #532).
+Since 0.2.8367 an open SpellContract takes this flow too, and an override that fills it is allowed on every class
+(GitHub #532, #536).
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`, `Conduit._undo_borrower_fan_out`,
 `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell`, `Spellbook._notch_broken_line` and
-`Spellbook._reactivate_contracted_spell`; src/melder/aether/spellbook/spellbook.py:4565-4615 and
-src/melder/aether/conduit/conduit.py:6499-6530 (0.2.8334; remeasured 2026-12-16 at 0.2.8336);
-src/melder/aether/spellbook/spellbook.py:5181-5239 (`_record_notch_incident`) and
-src/melder/aether/conduit/conduit.py:6443, 6475, 6515 (0.2.8335).
+`Spellbook._reactivate_contracted_spell`; src/melder/aether/spellbook/spellbook.py:4569-4625 and
+src/melder/aether/conduit/conduit.py:6502-6534 (0.2.8334; remeasured 2026-12-16 at 0.2.8336);
+src/melder/aether/spellbook/spellbook.py:5191-5249 (`_record_notch_incident`) and
+src/melder/aether/conduit/conduit.py:6446, 6478, 6518 (0.2.8335).
 
 ### Flow: Conduit Index Moves by spell_id -> Spellbook Seams
 1. `Conduit.add_to_spell_index(spell_id=..., target_index=...)` or `Conduit.remove_from_spell_index(spell_id=...,
@@ -13039,7 +13065,7 @@ src/melder/aether/conduit/conduit.py:6443, 6475, 6515 (0.2.8335).
    Spell's cleanup), the destroyed index id or None, no why, the outcome, `time.time()` - whatever the disposal
    raised; a record-write failure propagates after the disposal.
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.cleanup_spell`, `Conduit._resolve_spell_to_move`,
-`Conduit._record_cleanup_change` (src/melder/aether/conduit/conduit.py:7120-7227, 0.2.8335),
+`Conduit._record_cleanup_change` (src/melder/aether/conduit/conduit.py:7124-7231, 0.2.8335),
 `src/melder/aether/spellbook/spellbook.py:Spellbook._dispose_spell`, `Spellbook._destroy_spell_index`,
 `Spellbook._refuse_spell_cleanup_where_bind_is_refused` and
 `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._emit_spell_disposed`.
@@ -13088,8 +13114,8 @@ EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_man
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:520-635,
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1156-1263,
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1380-1424,
-src/melder/aether/spellbook/spellbook.py:7038-7308, src/melder/aether/conduit/meld/meld.py:2017-2195,
-src/melder/aether/conduit/conduit.py:7683-7813,
+src/melder/aether/spellbook/spellbook.py:7066-7336, src/melder/aether/conduit/meld/meld.py:2020-2198,
+src/melder/aether/conduit/conduit.py:7687-7817,
 src/melder/nexus/rift/command_system/command_system.py:1289-1349 (`devops_list_incidents`) and
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:174-212 (`list_incidents`).
 
@@ -13123,7 +13149,7 @@ and a capability and codegen room command since 0.2.8339 (GitHub #380, the owner
    settle the lineage (the Incident flow, steps 6-7).
 EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:1351-1417 (`devops_validate_pending`),
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:214-257 (`validate_pending`),
-src/melder/aether/conduit/conduit.py:7815-7961 and src/melder/aether/conduit/meld/meld.py:1919-2015.
+src/melder/aether/conduit/conduit.py:7819-7965 and src/melder/aether/conduit/meld/meld.py:1922-2018.
 
 ### Flow: Root Transaction End -> ChangeRecord
 0.2.8335 (GitHub #372).
@@ -13343,20 +13369,20 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-06T12:28:20Z
 - path: `src/melder/aether/spellbook/spellbook.py`
   start_line: 1
-  end_line: 10747
-  loc: 10747
-  verified_at: 2026-12-29T15:02:36Z
+  end_line: 10859
+  loc: 10859
+  verified_at: 2026-12-29T19:41:11Z
   note: remeasured for 0.2.8344, which removed `_get_risk_manager`; it read 10511.
 - path: `src/melder/aether/spellbook/bind_window.py`
   start_line: 1
-  end_line: 197
-  loc: 197
-  verified_at: 2026-12-15T22:47:30Z
+  end_line: 242
+  loc: 242
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/aether/spellbook/spellbook_creation_system.py`
   start_line: 1
-  end_line: 3564
-  loc: 3564
-  verified_at: 2026-12-29T14:00:46Z
+  end_line: 3605
+  loc: 3605
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/aether/spellbook/spellbinder.py`
   start_line: 1
   end_line: 949
@@ -13416,9 +13442,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/aether/conduit/meld/contracts/spell_contract.py`
   start_line: 1
-  end_line: 351
-  loc: 351
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 355
+  loc: 355
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/parameter_di_shape.py`
   start_line: 1
   end_line: 96
@@ -13436,9 +13462,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-11-02T12:02:57Z
 - path: `src/melder/aether/aether.py`
   start_line: 1
-  end_line: 3175
-  loc: 3175
-  verified_at: 2026-12-29T15:02:36Z
+  end_line: 3187
+  loc: 3187
+  verified_at: 2026-12-29T19:41:11Z
   note: remeasured for 0.2.8342 (GitHub #209), where its always-present fields lost their guards; it read 3109.
 - path: `src/melder/crystallizer/crystallizer.py`
   start_line: 1
@@ -13447,9 +13473,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-29T17:35:10Z
 - path: `src/melder/mutation_research/mutation_research.py`
   start_line: 1
-  end_line: 4040
-  loc: 4040
-  verified_at: 2026-11-17T12:29:52Z
+  end_line: 4049
+  loc: 4049
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/aether/aetheric_frame/aetheric_frame.py`
   start_line: 1
   end_line: 1322
@@ -13468,15 +13494,15 @@ description of the file; what changed in a file is recorded in git and the relea
   note: frame posture; `frozen` reports settlement (0.2.8208).
 - path: `src/melder/aether/aetheric_frame/conduit_cloud.py`
   start_line: 1
-  end_line: 1126
-  loc: 1126
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 1152
+  loc: 1152
+  verified_at: 2026-12-29T19:41:11Z
   note: pending-id reservations make cluster admission exclusive; recording and sharing hold no Cloud lock.
 - path: `src/melder/aether/conduit/conduit_cluster.py`
   start_line: 1
-  end_line: 1521
-  loc: 1521
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 1598
+  loc: 1598
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/crystallizer/configuration/crystallizer_configuration.py`
   start_line: 1
   end_line: 1100
@@ -13514,9 +13540,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-29T14:13:50Z
 - path: `src/melder/nexus/nexus.py`
   start_line: 1
-  end_line: 3891
-  loc: 3891
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 4022
+  loc: 4022
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/nexus/frame_descriptor_manager.py`
   start_line: 1
   end_line: 871
@@ -13529,9 +13555,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/nexus/nexus_frame_manager.py`
   start_line: 1
-  end_line: 1183
-  loc: 1183
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 1206
+  loc: 1206
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/nexus/nexus_frame_builder.py`
   start_line: 1
   end_line: 268
@@ -13539,9 +13565,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/nexus/rift/frame_link/frame_link_contract.py`
   start_line: 1
-  end_line: 302
-  loc: 302
-  verified_at: 2026-11-08T15:30:59Z
+  end_line: 301
+  loc: 301
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/nexus/rift/frame_link/frame_link.py`
   start_line: 1
   end_line: 256
@@ -13584,9 +13610,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/nexus/rift/rift.py`
   start_line: 1
-  end_line: 1491
-  loc: 1491
-  verified_at: 2026-11-09T11:20:47Z
+  end_line: 1508
+  loc: 1508
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/nexus/rift/frame_viewer/static_frame_viewer.py`
   start_line: 1
   end_line: 355
@@ -13674,9 +13700,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-24T11:21:14Z
 - path: `src/melder/nexus/acl/builder/frame_acl_builder.py`
   start_line: 1
-  end_line: 773
-  loc: 773
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 837
+  loc: 837
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/nexus/rift/codegen_system/codegen_transaction_context.py`
   start_line: 1
   end_line: 293
@@ -13744,9 +13770,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-11-01T23:32:00Z
 - path: `src/melder/aether/conduit/conduit.py`
   start_line: 1
-  end_line: 9166
-  loc: 9166
-  verified_at: 2026-12-29T15:02:36Z
+  end_line: 9170
+  loc: 9170
+  verified_at: 2026-12-29T19:41:11Z
   note: remeasured for 0.2.8344, which defined `end_transaction`'s `success`; it read 8968.
 - path: `src/melder/utilities/synchronization/creation_gate.py`
   start_line: 1
@@ -13831,9 +13857,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-29T14:13:50Z
 - path: `src/melder/aether/conduit/meld/meld.py`
   start_line: 1
-  end_line: 3263
-  loc: 3263
-  verified_at: 2026-12-29T15:02:36Z
+  end_line: 3266
+  loc: 3266
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/aether/conduit/meld/conduit_meld.py`
   start_line: 1
   end_line: 1160
@@ -13851,9 +13877,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-29T14:13:50Z
 - path: `src/melder/utilities/custom_exceptions/unresolved_input_error.py`
   start_line: 1
-  end_line: 552
-  loc: 552
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 620
+  loc: 620
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py`
   start_line: 1
   end_line: 1815
@@ -13903,9 +13929,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
   start_line: 1
-  end_line: 2508
-  loc: 2508
-  verified_at: 2026-12-20T21:51:13Z
+  end_line: 2614
+  loc: 2614
+  verified_at: 2026-12-29T19:41:11Z
   note: remeasured for 0.2.8345, which added its two public reads and the topology ownership docs; it read 2398.
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py`
   start_line: 1
@@ -14201,9 +14227,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/spellbook/spell_compiler/validation/strategies/contract_provider_presence_strategy.py`
   start_line: 1
-  end_line: 264
-  loc: 264
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 266
+  loc: 266
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/aether/spellbook/spell_compiler/blueprints/root_resolution_blueprint.py`
   start_line: 1
   end_line: 198
@@ -14272,9 +14298,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/mutation_research/research_set/research_set.py`
   start_line: 1
-  end_line: 2808
-  loc: 2808
-  verified_at: 2026-11-17T12:29:52Z
+  end_line: 2846
+  loc: 2846
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/mutation_research/research_set/research_lane.py`
   start_line: 1
   end_line: 1103
@@ -14406,14 +14432,14 @@ Modules of `src/melder/nexus/acl/`:
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/nexus/acl/frame_acl_configuration_chain.py`
   start_line: 1
-  end_line: 483
-  loc: 483
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 489
+  loc: 489
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/nexus/acl/frame_acl_container.py`
   start_line: 1
-  end_line: 1340
-  loc: 1340
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 1407
+  loc: 1407
+  verified_at: 2026-12-29T19:41:11Z
 
 
 - path: `src/melder/_build_assets/_bind_guard/_builder.py`
@@ -14519,9 +14545,9 @@ Modules of `src/melder/nexus/acl/`:
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py`
   start_line: 1
-  end_line: 2116
-  loc: 2116
-  verified_at: 2026-10-25T12:58:00Z
+  end_line: 2146
+  loc: 2146
+  verified_at: 2026-12-29T19:41:11Z
 - path: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_override_runtime.py`
   start_line: 1
   end_line: 405
@@ -14594,17 +14620,17 @@ Modules of `src/melder/nexus/acl/`:
   note: `BindingProfileStrategy`: binding profiles from user objects (Spell Examination Profiles).
 - path: `src/melder/utilities/custom_exceptions/spellbook_validation_error.py`
   start_line: 1
-  end_line: 547
-  loc: 547
-  verified_at: 2026-12-14T21:39:03Z
+  end_line: 516
+  loc: 516
+  verified_at: 2026-12-29T19:41:11Z
   note: `SpellbookValidationError`: names the spells conjure cannot build (SpellCompiler); a gating Phase-4
     warning is a spell's reason (0.2.8250); a one-line `preface` goes before the report (0.2.8262) - a broken
     notch's and a broken late bind's (docstrings corrected at 0.2.8334; it read 541).
 - path: `src/melder/utilities/helpers/general_helpers.py`
   start_line: 1
-  end_line: 502
-  loc: 502
-  verified_at: 2026-11-01T13:44:23Z
+  end_line: 505
+  loc: 505
+  verified_at: 2026-12-29T19:41:11Z
   note: `EnumHelpers` and `SpellInputUtils` (spell-key normalization) (Spell Validation Strategies).
 - path: `src/melder/utilities/helpers/signature_reflection.py`
   start_line: 1
@@ -15240,7 +15266,7 @@ owns, and cleans the plane and frame creation submits `FRAME_CREATE`
 through it; since 0.2.8340 a frame birth only, and the crystallizer's load
 verbs submit `CHECKPOINT_LOAD` and `FORMATION_LOAD`; since 0.2.8341 a call
 can nest under an open session on its thread; see
-`src/melder/aether/aether.py:239-252`, `:1369-1401` and `:1520-1582`, and
+`src/melder/aether/aether.py:242-255`, `:1381-1413` and `:1532-1594`, and
 `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:296-366`.
 The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1312` and `:1428-1477` at 0.2.8340.)
 
@@ -15977,8 +16003,8 @@ payloads are byte-compatible supersets (the "admission" key is additive).
 
 #### Lazy frames + the Aether LoadGate (owner substrate rulings)
 - `import melder` creates ZERO AethericFrames: the first Spellbook births the frame it names via `_ensure_frame`
-  (`src/melder/aether/aether.py:1309` - AETHER owns this, not Spellbook; get-or-create is the INTENDED semantic); a
-  collapsed configuration falls back to "default" via `_ensure_default_frame` (`src/melder/aether/aether.py:432`),
+  (`src/melder/aether/aether.py:1321` - AETHER owns this, not Spellbook; get-or-create is the INTENDED semantic); a
+  collapsed configuration falls back to "default" via `_ensure_default_frame` (`src/melder/aether/aether.py:444`),
   which lazily CREATES (recreate-after-individual-clean matches named-frame semantics; `_ensure_frame`'s existing
   branch repairs a drifted default pointer - since 0.2.8340 `_existing_frame_locked`, which `_ensure_frame`'s
   claim-free lookup and its post-admission re-check share). check_cleaned still refuses torn-down singletons.
@@ -16126,7 +16152,7 @@ payloads are byte-compatible supersets (the "admission" key is additive).
 #### Public cloud seams (access-spelling law; zero behavior change)
 - `AethericFrame.conduit_cloud` (check_cleaned property, `src/melder/aether/aetheric_frame/aetheric_frame.py:582`) +
   `ConduitCloud.has_cluster_name(name)` (lock-guarded membership read mirroring `has_conduit_name`,
-  `src/melder/aether/aetheric_frame/conduit_cloud.py:748`). Every crystallizer reader goes through them: engine
+  `src/melder/aether/aetheric_frame/conduit_cloud.py:749`). Every crystallizer reader goes through them: engine
   cluster-replay + conjure skip lanes, `LoadCollisions._find_names` (conduit and cluster checks); no private cloud read
   remains crystallizer-side. LAW: cross-package cloud access is public-verb-only.
 
@@ -16160,7 +16186,7 @@ payloads are byte-compatible supersets (the "admission" key is additive).
 - Restore: crystal_loader_system/graft_runner.py - GraftRunner
   (single-use, Cleanable): RecordVersion gate + graft_kind refusal ->
   unconjured-host refusal (public `Spellbook.conduit` accessor,
-  `src/melder/aether/spellbook/spellbook.py:10105`, remeasured 2026-12-16) -> per-member overlap rule via
+  `src/melder/aether/spellbook/spellbook.py:10217`, remeasured 2026-12-16) -> per-member overlap rule via
   `host_frame.find_index_for_spell`
   (`src/melder/aether/aetheric_frame/aetheric_frame.py:982`; resident member
   REFUSES by default;
@@ -16245,6 +16271,8 @@ class lookup, class bound only under a spellframe or a binding name (0.2.8281):
 Phase 3 -> UNRESOLVED_INPUT socket + hidden_spell_ids / hidden_frame_keys (watched too)
         -> Phase 4 HIDDEN_PROVIDER error -> spell broken: conjure, late bind, every meld refused (override or not)
 later framed/named bind, notch, link or grant of the class -> type key announced -> next meld refused
+
+SpellContract with no provider (0.2.8367) -> a SPELL_CONTRACT socket without a dependency -> the same missing input
 ```
 
 ```mermaid

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spellbook.py",
- "source_sha256": "36823ea5562906854da6a937422be03bfe61926b297e3bf96301d5a563994764",
+ "source_sha256": "499a5779739aa2d972f22bc068bb9b929cfbafb0283d0c5d3a591af4d1f4b763",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spellbook": {
@@ -59,11 +59,11 @@
     "transaction"
    ],
    "shape": {
-    "method_count": 181,
+    "method_count": 182,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "10a10599108a52871479d5463162962900fa3a49248306bb4d0b1bb058fea7d6",
+   "span_sha256": "50950e2cc080acfd7bc3540610caa08450528a346d413c5a8ee35675ff488611",
    "role": "Public binding, validation, and conjure surface.",
    "responsibilities": [
     "binds and scans spells into local and contracted lookup surfaces",
@@ -123,7 +123,8 @@
     "keeps its build plans in the Aether's StorageFolders cache folder, in the folder that the frame's system_cache_root_path names (0.2.8354, GitHub #488)",
     "refuses in bind_inactive what bind refuses (_refuse_unbindable_target) and a world that isn't dynamic, before a transaction opens or a hook runs (0.2.8355, GitHub #472), and cleans a scan's helper up when the scan ends (#489)",
     "ends a bind window after any BaseException, so an interrupt leaves none open (0.2.8357, GitHub #483)",
-    "names the addresses that it borrows from one lender, active and parked (_keys_borrowed_from), which the ward reads when a link ends (0.2.8358, GitHub #405)"
+    "names the addresses that it borrows from one lender, active and parked (_keys_borrowed_from), which the ward reads when a link ends (0.2.8358, GitHub #405)",
+    "on a provider change marks its own consumers and what it builds on borrowed ones (0.2.8367, GitHub #532)"
    ],
    "owns_state": [
     "_bind",
@@ -143,7 +144,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "10a10599108a52871479d5463162962900fa3a49248306bb4d0b1bb058fea7d6"
+   "semantics_authored_against": "50950e2cc080acfd7bc3540610caa08450528a346d413c5a8ee35675ff488611"
   }
  },
  "edges_out": [

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/nexus_frame_manager.py",
- "source_sha256": "5f703a58a642a15bae758999aa4d4e8c393ac4f494e5e1afb775e6906d041f33",
+ "source_sha256": "f799ef9890235a71a9016e9c3f63d7113f2b089e2352527b889ea0dba0a68bf5",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.nexus_frame_manager": {
@@ -49,11 +49,11 @@
     "remove"
    ],
    "shape": {
-    "method_count": 31,
+    "method_count": 32,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "ee49f748a9886212ac504d16f7e2f6aa82d9829718b663530b3a3a5bf3aea8b4",
+   "span_sha256": "9ea27632e5c22621cb1b2a3922b6e515f6f16c55021901dcb89ee123592ec404",
    "role": "Nexus-owned manager for authored managed frames.",
    "responsibilities": [
     "stores authored Nexus-frame configurations by frame name",
@@ -75,7 +75,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "ee49f748a9886212ac504d16f7e2f6aa82d9829718b663530b3a3a5bf3aea8b4"
+   "semantics_authored_against": "9ea27632e5c22621cb1b2a3922b6e515f6f16c55021901dcb89ee123592ec404"
   }
  },
  "edges_out": [

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aether.py",
- "source_sha256": "8c5bb8449c3dc4b9c1d107837344c18d86825bddd78eb904299f4200070e9b06",
+ "source_sha256": "f8d32e3e6a2db48471b38a3e293ee134012716a50a1927392722dcab8233f44e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aether": {
@@ -29,7 +29,7 @@
    "label": "Aether",
    "kind": "class",
    "file": "src/melder/aether/aether.py",
-   "lineno": 52,
+   "lineno": 55,
    "bases": [
     "Cleanable"
    ],
@@ -78,7 +78,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f6598a0ab7c07c2894f0054952537a859f74933d976c61d00b35236ba335b153",
+   "span_sha256": "5c86c98141693fafdfceb8bf99b0b64d691d8e525bd8935169a8463860af0344",
    "role": "Global Melder substrate root.",
    "responsibilities": [
     "owns frames and frame registries",
@@ -98,7 +98,8 @@
     "activate() validates the configuration and applies its logger settings to AetherUtilitySystem",
     "detaches a frame that cleaned itself (_detach_cleaned_frame) and tells Nexus through check_for_aetheric_frame",
     "owns the one StorageFolders, built before everything else and lent to the Crystallizer and every Spellbook (storage_folders); configure and activate take over the configuration's melder_home and refuse another home while a frame exists; creating a frame raises ValueError when MELDER_HOME holds a relative path (0.2.8354, GitHub #488)",
-    "owns the InstalledPackages that every Spellbook and load borrows, made right after the spell-id registry and cleaned right after it (0.2.8363, GitHub #486)"
+    "owns the InstalledPackages that every Spellbook and load borrows, made right after the spell-id registry and cleaned right after it (0.2.8363, GitHub #486)",
+    "releases the compiled-plan caches and normalize_frame_key's cache at the end of cleanup, on every path (0.2.8367, GitHub #492)"
    ],
    "owns_state": [
     "_aetheric_frames",
@@ -120,7 +121,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "f6598a0ab7c07c2894f0054952537a859f74933d976c61d00b35236ba335b153"
+   "semantics_authored_against": "5c86c98141693fafdfceb8bf99b0b64d691d8e525bd8935169a8463860af0344"
   }
  },
  "edges_out": [
@@ -266,10 +267,13 @@
   "ReleaseManagedSpell": "melder.aether.conduit.creations.release_managed_spell.ReleaseManagedSpell",
   "InstalledPackages": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
   "SpellIndex": "melder.aether.spellbook.bind.spell_index.SpellIndex",
+  "clear_executor_code_cache": "melder.aether.spellbook.spell_compiler.executor_code_cache.clear_executor_code_cache",
+  "clear_executor_factory_cache": "melder.aether.spellbook.spell_compiler.executor_factory_cache.clear_executor_factory_cache",
   "Crystallizer": "melder.crystallizer.crystallizer.Crystallizer",
   "MutationResearch": "melder.mutation_research.mutation_research.MutationResearch",
   "Nexus": "melder.nexus.nexus.Nexus",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
+  "SpellInputUtils": "melder.utilities.helpers.general_helpers.SpellInputUtils",
   "InitHelpers": "melder.utilities.helpers.init_helpers.InitHelpers",
   "new_ulid": "melder.utilities.helpers.ulid_factory.new_ulid",
   "IChannelLogger": "melder.utilities.interfaces.ichannellogger.IChannelLogger",

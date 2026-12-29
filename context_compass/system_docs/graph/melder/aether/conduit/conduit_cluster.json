@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_cluster.py",
- "source_sha256": "ccc2b299fbed992a41bd98b2cb9cc7cc2a8781652643cbd31550fa1fb82abe37",
+ "source_sha256": "3f572396bd1aca51be6f5a93bec03d3e166b656c74c3f9ed49994258d9c69bfc",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_cluster": {
@@ -62,11 +62,11 @@
     "unelect_leader"
    ],
    "shape": {
-    "method_count": 33,
+    "method_count": 34,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "aac023eb2d2aacde7810cc43b8cdac9dae0dd7a976e886d0a19c99af9ea225b7",
+   "span_sha256": "856775e87649155ba71c67c9ad66d31888e70926475c5b63d4c5e5f9b52a9844",
    "role": "Cluster-local conduit membership and shared-root manager.",
    "responsibilities": [
     "tracks conduit membership by cluster",
@@ -79,7 +79,8 @@
     "a share or unshare that fails for one spell or peer is swallowed and the pass goes on",
     "cleanup, and so ConduitCloud.delete_cluster, removes no contract between former members",
     "emits a ClusterCrystal on membership, share and leader changes, and records its removal, when the Crystallizer is activated",
-    "refuses unelect_leader from inside a meld of a member at once, with nothing changed (0.2.8357, GitHub #473)"
+    "refuses unelect_leader from inside a meld of a member at once, with nothing changed (0.2.8357, GitHub #473)",
+    "cleanup() is the whole end: unelects the leader, leaves the cloud's maps, ends its state and store; a refused unelect leaves all as it was; one thread ends it, and elect_leader on an ending cluster raises (0.2.8367, GitHub #494)"
    ],
    "owns_state": [
     "members",
@@ -95,7 +96,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "aac023eb2d2aacde7810cc43b8cdac9dae0dd7a976e886d0a19c99af9ea225b7"
+   "semantics_authored_against": "856775e87649155ba71c67c9ad66d31888e70926475c5b63d4c5e5f9b52a9844"
   }
  },
  "edges_out": [
@@ -155,6 +156,7 @@
   "threading": "threading",
   "nullcontext": "contextlib.nullcontext",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "Callable": "typing.Callable",
   "Dict": "typing.Dict",
   "Set": "typing.Set",
   "Optional": "typing.Optional",

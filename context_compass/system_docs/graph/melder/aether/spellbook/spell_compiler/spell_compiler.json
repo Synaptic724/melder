@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/spell_compiler.py",
- "source_sha256": "77b874beeeb8d5387c4717895ae9eb933e05744f1dd26d15f97c71bfb571ad9c",
+ "source_sha256": "317503e129228f73b005804eb41d68e9af7f470893057e2adbe0d2cc102ed808",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.spell_compiler": {
@@ -46,7 +46,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2dca09b297671d11ce3409eaf75f7f2bdae6a33fb4bd9e07be3d2c73cdc36189",
+   "span_sha256": "fbd5154012f1bc2357e8eea9c7e1f883ea67a19db2550cc108099b97eb69750a",
    "role": "Compiler facade that owns one instance of each phase surface and no spell state.",
    "responsibilities": [
     "owns one instance of each phase surface, CompilerPhase1 to CompilerPhase11, for its lifetime",
@@ -72,7 +72,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "2dca09b297671d11ce3409eaf75f7f2bdae6a33fb4bd9e07be3d2c73cdc36189"
+   "semantics_authored_against": "fbd5154012f1bc2357e8eea9c7e1f883ea67a19db2550cc108099b97eb69750a"
   }
  },
  "edges_out": [

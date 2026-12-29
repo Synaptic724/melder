@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py",
- "source_sha256": "da93f0fcc49187329f05216cdf39f7216a72f81054c2a8eb136be4b44451668a",
+ "source_sha256": "bca3df2c2dd0f43bcf6c232ebd521da73076ed3907a3f61e3887d62c843920f4",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states": {
@@ -52,6 +52,7 @@
     "mark_conduit_dirty",
     "mark_contract_dependents_dirty",
     "mark_dependents_for_revalidation",
+    "mark_dependents_on_borrowed_consumers",
     "mark_structural_change",
     "non_resolvable_index_ids",
     "owner_spellbook_id",
@@ -65,11 +66,11 @@
     "update_dependencies"
    ],
    "shape": {
-    "method_count": 50,
+    "method_count": 52,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2c7d13be44b95d08a7117b9aa17a0e24b6d5e78d0d46dba86eeb14bd22d2308d",
+   "span_sha256": "80d4724d81f1e11217a4aa5a46f6121f08a25ec923c29b35ad785cdcf6050685",
    "role": "Per-frame lineage and resolution state registry.",
    "responsibilities": [
     "owns lineage state by index id and spell id",
@@ -88,7 +89,8 @@
     "answers the downstream walk read-only (dependents_of: reverse edges and contract consumers in every Book, seeds excluded, indexes with no state left out, nothing marked), sharing one traversal with the marking walk (_walk_dependents_locked), and the owner Book a lineage was registered with (owner_spellbook_id), for the incident producers (0.2.8335)",
     "swallows no child's error: cleanup, set_risk_manager and drop_conduit_resolution_state raise a child's failing cleanup or RiskManager attach; cleanup marks the registry cleaned first, so a failed teardown is not run again (0.2.8343)",
     "answers two public reads under its lock - adjacency_rows(): each lineage's current spell id, a copy of its direct dependencies and its topology; local_topologies_by_spell_id(): a copy of the topology map - for the adjacency builder and the occurrence-graph analyzer (0.2.8345)",
-    "owns its topology map entries, not the topologies: readers share a topology and read it with no lock, so one it replaces or drops is left to them, never cleaned; cleanup cleans what the map still holds (0.2.8345)"
+    "owns its topology map entries, not the topologies: readers share a topology and read it with no lock, so one it replaces or drops is left to them, never cleaned; cleanup cleans what the map still holds (0.2.8345)",
+    "marks what a Book builds on consumers that it has borrowed, inside the spell_ids it sees (mark_dependents_on_borrowed_consumers, 0.2.8367, GitHub #532)"
    ],
    "owns_state": [
     "_states_by_index_id",
@@ -110,7 +112,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "2c7d13be44b95d08a7117b9aa17a0e24b6d5e78d0d46dba86eeb14bd22d2308d"
+   "semantics_authored_against": "80d4724d81f1e11217a4aa5a46f6121f08a25ec923c29b35ad785cdcf6050685"
   }
  },
  "edges_out": [
@@ -164,6 +166,7 @@
   "threading": "threading",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Callable": "typing.Callable",
+  "Container": "typing.Container",
   "Dict": "typing.Dict",
   "Iterable": "typing.Iterable",
   "Iterator": "typing.Iterator",

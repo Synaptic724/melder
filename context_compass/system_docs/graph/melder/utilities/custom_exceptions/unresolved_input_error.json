@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/custom_exceptions/unresolved_input_error.py",
- "source_sha256": "3016d8939a42def6a825fe695b8050f3c7b1ed695c462b810defcb31f3679da8",
+ "source_sha256": "6b0486ca6ea6c79c79bc8f77e97cdd3a1742b2f84e3b32f671448e3ac8487fb2",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.custom_exceptions.unresolved_input_error": {
@@ -26,7 +26,7 @@
    "label": "UnresolvedInputError",
    "kind": "class",
    "file": "src/melder/utilities/custom_exceptions/unresolved_input_error.py",
-   "lineno": 19,
+   "lineno": 20,
    "bases": [
     "MeldExecutionError"
    ],
@@ -36,11 +36,11 @@
     "for_unsupplied"
    ],
    "shape": {
-    "method_count": 9,
+    "method_count": 10,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "bf8d2287ad47b64035ed97b5e10fc8bf3435913c4db7cc6190306ee7701d1f36",
+   "span_sha256": "ef36a1a44e506b785ee154316d37a89aa9ede966dc6f04f75a0e70827b4ce815",
    "include": true,
    "role": "MeldExecutionError subclass for an UNRESOLVED_INPUT socket the constructing call did not supply.",
    "responsibilities": [
@@ -60,7 +60,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "bf8d2287ad47b64035ed97b5e10fc8bf3435913c4db7cc6190306ee7701d1f36"
+   "semantics_authored_against": "ef36a1a44e506b785ee154316d37a89aa9ede966dc6f04f75a0e70827b4ce815"
   }
  },
  "edges_out": [
@@ -98,6 +98,8 @@
   "List": "typing.List",
   "Optional": "typing.Optional",
   "Tuple": "typing.Tuple",
+  "Union": "typing.Union",
+  "SpellContract": "melder.aether.conduit.meld.contracts.spell_contract.SpellContract",
   "SpellMap": "melder.aether.conduit.meld.contracts.spell_map.SpellMap",
   "SocketKind": "melder.aether.spellbook.spell_compiler.dag.socket_kind.SocketKind",
   "CompilerPhase3": "melder.aether.spellbook.spell_compiler.phases.compiler_phase_3.CompilerPhase3",
