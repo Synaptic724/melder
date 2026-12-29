@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: f5064d9f895c2550817c38e3f2d6204f2d8a55364d83689de07b990c146242cd
-FILE COUNT: 1347
+SOURCE FINGERPRINT: a15ce6f01bddbf9c8e4ddbe89f3402e8e5c9517c7dcd74a4477dfd1ccb6af03a
+FILE COUNT: 1349
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -1447,7 +1447,7 @@ END FILE: tests/_frame_posture_test_support.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/_linked_roots_support.py
-CONTENT SHA256: b8fbd64ca6abe541124e7d55124d49c54964d13a2ebf90d3eb30be4dfd351327
+CONTENT SHA256: d3e24f8e59d6f55f69f53559d0d0159ac66196d6a2282fd9722b2dff81c4f523
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -1497,6 +1497,28 @@ class Closings:
             List[str]: Their classes, in the order of closing.
         """
         return [type(closed).__name__ for closed in self.objects]
+
+
+class WardStandIn:
+    """
+    Stands in for a conduit's ward in tests of a cluster alone, and writes down what the conduit was to give back.
+
+    Contract:
+        - `given_back` has the mark of each call, in its order.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing given back."""
+        self.given_back: List[str] = []
+
+    def _give_back_shares(self, mark: str) -> None:
+        """
+        Write one mark down.
+
+        Args:
+            mark: What the root ids begin with of everything that goes back.
+        """
+        self.given_back.append(mark)
 
 
 class World:
@@ -8002,6 +8024,642 @@ def test_a_borrowers_class_above_the_broken_one_is_refused_until_the_owners_chec
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_check_that_fails_marks_what_stands_on_it.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_takes_back_what_it_lent.py
+CONTENT SHA256: 95a3a05a9357d6a83e0ebbf759923819b5258d8e81099583e09df79d9dc4355b
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component tests: whoever leaves a cluster gives back everything that the cluster has lent it, and everybody does when
+the cluster ends (GitHub #527, melder 0.2.8370).
+
+Until 0.2.8369, a cluster that ended took nothing back. Its members went on melding what its shared spells need, and
+got their own objects with a closed one inside. A leave took back the active versions only, and only from the link
+between the two. And it cut that link, so that a conduit that came back was served nothing, without a word.
+"""
+import threading
+from collections.abc import Iterator
+from typing import Any, Callable, Dict, List, Optional
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_cluster import ConduitCluster
+from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
+from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
+from tests._linked_roots_support import World, names_of_links, pull, spell_id_of
+from tests._threads_beside_changes_support import Threads, ends_at, reset_aether
+
+
+class Config:
+    """What `Bus` needs."""
+
+
+class Bus:
+    """What the cluster shares."""
+
+    def __init__(self, config: Config) -> None:
+        """
+        Start open.
+
+        Args:
+            config: Filled in by Melder.
+        """
+        self.config = config
+        self.open: bool = True
+
+    def close(self) -> None:
+        """Write down that this object is closed."""
+        self.open = False
+
+
+class Desk:
+    """An object of a conduit's own that is built with the shared one."""
+
+    def __init__(self, bus: Any = SpellContract(spell=Bus)) -> None:
+        """
+        Keep the shared object.
+
+        Args:
+            bus: Filled in by Melder, once somebody lends it.
+        """
+        self.bus = bus
+        self.open: bool = True
+
+    def close(self) -> None:
+        """Write down that this object is closed."""
+        self.open = False
+
+
+class Lamp:
+    """Another thing that a member owns and shares."""
+
+
+class Spare:
+    """Something that is lent by hand."""
+
+
+def lent(lender: Conduit, borrower: Conduit) -> List[str]:
+    """
+    Name what one root lends to another one.
+
+    Args:
+        lender: Who owns it.
+        borrower: Who has it on loan.
+
+    Returns:
+        List[str]: The spell_ids, also those of parked versions. Empty when the two aren't linked.
+    """
+    if str(borrower.name) not in names_of_links(lender):
+        return []
+    return sorted(str(spell["spell_id"]) for spell in lender._describe_contract(borrower.id)["spells"])
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Give each test an Aether of its own, and leave a fresh one behind."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+class Team:
+    """
+    A world with a cluster "team" of three linked roots.
+
+    Contract:
+        - `lead` owns `Config`, and `Bus` for the cluster. `member` owns `Desk`, and `Lamp` for the cluster. `third`
+          owns nothing.
+        - `lead` leads, unless `elect` is off.
+        - `depot=True` gives `Config` to a fourth root, which isn't in the cluster. `lead` borrows it.
+    """
+
+    def __init__(self, elect: bool = True, depot: bool = False) -> None:
+        """
+        Make the roots and link them. `gather()` makes the cluster.
+
+        Args:
+            elect: Whether `gather()` elects `lead`.
+            depot: Whether a root outside of the cluster owns `Config`.
+        """
+        self.world: World = World("team-world")
+        self.elect: bool = elect
+        config = {"spell": Config, "existence": "unique", "permissions": "create"}
+        bus = {"spell": Bus, "existence": "unique_per_conduit_cluster", "permissions": "create"}
+        self.depot: Optional[Conduit] = self.world.root("depot", config) if depot else None
+        self.lead: Conduit = self.world.root("lead", *([bus] if depot else [config, bus]))
+        if self.depot is not None:
+            pull(self.lead, self.depot, "Config")
+            self.lead.validate_resolution()
+        self.member: Conduit = self.world.root(
+            "member",
+            {"spell": Desk, "existence": "unique_per_conduit"},
+            {"spell": Lamp, "existence": "unique_per_conduit_cluster", "permissions": "create"},
+        )
+        self.third: Conduit = self.world.root("third")
+        self.lead.link(self.member)
+        self.lead.link(self.third)
+        self.member.link(self.third)
+        self.cloud: ConduitCloud = self.lead.get_conduit_cloud()
+
+    def gather(self) -> ConduitCluster:
+        """
+        Make the cluster, and let everybody join.
+
+        Returns:
+            ConduitCluster: The new cluster.
+        """
+        self.cloud.create_cluster("team")
+        for conduit in (self.lead, self.member, self.third):
+            self.cloud.add_conduit_to_cluster(conduit, "team")
+        cluster = self.cloud.get_cluster("team")
+        if self.elect:
+            cluster.elect_leader(self.lead.id)
+        return cluster
+
+    def part(self, way: str) -> None:
+        """
+        Take `member` out of the cluster.
+
+        Args:
+            way: "leave" lets it leave by itself. "cleanup" and "delete_cluster" end the cluster.
+        """
+        if way == "leave":
+            self.cloud.remove_conduit_from_cluster(self.member, "team")
+        elif way == "cleanup":
+            self.cloud.get_cluster("team").cleanup()
+        else:
+            self.cloud.delete_cluster("team")
+
+    def meet_again(self, way: str) -> None:
+        """
+        Bring `member` back into a cluster of that name.
+
+        Args:
+            way: How it had left: `part()` has the words.
+        """
+        if way == "leave":
+            self.cloud.add_conduit_to_cluster(self.member, "team")
+        else:
+            self.gather()
+
+
+@pytest.mark.parametrize("elect", [True, False], ids=["with a leader", "without a leader"])
+@pytest.mark.parametrize("way", ["leave", "cleanup", "delete_cluster"])
+def test_what_a_shared_spell_needs_goes_back_with_it(way: str, elect: bool) -> None:
+    """Neither can be melded any more. Whoever owns them keeps them, and so does the other direction."""
+    team = Team(elect=elect)
+    team.gather()
+    config = team.member.meld(Config)
+    assert config is team.lead.meld(Config)
+
+    team.part(way)
+
+    for shared in (Config, Bus):
+        with pytest.raises(KeyError, match="No spell found"):
+            team.member.meld(shared)
+    assert lent(team.lead, team.member) == lent(team.member, team.lead) == []
+    assert team.lead.meld(Config) is config
+
+
+@pytest.mark.parametrize("way", ["cleanup", "delete_cluster"])
+def test_nobody_keeps_anything_of_an_ended_cluster(way: str) -> None:
+    """It goes for every member, and for what each of them has shared."""
+    team = Team()
+    team.gather()
+
+    team.part(way)
+
+    roots = (team.lead, team.member, team.third)
+    assert [lent(lender, borrower) for lender in roots for borrower in roots if lender is not borrower] == [[]] * 6
+
+
+def test_the_others_keep_what_they_share_when_one_leaves() -> None:
+    """Only what the leaver has lent, or was lent, goes back."""
+    team = Team()
+    team.gather()
+    bus = team.third.meld(Bus)
+    assert lent(team.member, team.third) == [spell_id_of(team.member, "Lamp")]
+
+    team.part("leave")
+
+    assert team.third.meld(Bus) is bus
+    assert team.third.meld(Config) is team.lead.meld(Config)
+    assert lent(team.member, team.third) == []
+
+
+@pytest.mark.parametrize("way", ["leave", "cleanup", "delete_cluster"])
+def test_an_object_that_was_built_with_the_shared_one_isnt_handed_out_again(way: str) -> None:
+    """The next meld names what is missing. Back in a cluster, it builds a new one, with an open `Bus`."""
+    team = Team()
+    team.gather()
+    desk = team.member.meld(Desk)
+    assert desk.bus is team.lead.meld(Bus)
+
+    team.part(way)
+
+    with pytest.raises(UnresolvedInputError, match="bus"):
+        team.member.meld(Desk)
+    team.meet_again(way)
+    another = team.member.meld(Desk)
+    assert another is not desk
+    assert another.bus is team.lead.meld(Bus)
+    assert another.bus.open
+
+
+@pytest.mark.parametrize("way", ["leave", "cleanup", "delete_cluster"])
+def test_an_older_version_goes_back_as_well(way: str) -> None:
+    """The cluster has lent the first version. After a notch, it's parked with the borrower, and still lent."""
+    team = Team()
+    team.gather()
+    first = spell_id_of(team.lead, "Bus")
+    index = team.lead.get_spell_by_spell_id(first).spell_index
+    newer = type("Bus", (), {"__module__": __name__, "__qualname__": "Bus", "__init__": Bus.__init__, "version": 2})
+    second = team.lead.bind_inactive(
+        spell=newer, spell_index=index, existence="unique_per_conduit_cluster", permissions="create"
+    )
+    team.lead.notch_spell(spell_index=index, spell_id=second)
+    assert first in lent(team.lead, team.member)
+
+    team.part(way)
+    team.lead.notch_spell(spell_index=index, spell_id=first)
+
+    assert lent(team.lead, team.member) == []
+    for shared in (Config, Bus):
+        with pytest.raises(KeyError, match="No spell found"):
+            team.member.meld(shared)
+
+
+@pytest.mark.parametrize("way", ["leave", "cleanup", "delete_cluster"])
+def test_what_a_conduit_outside_of_the_cluster_lends_along_goes_back(way: str) -> None:
+    """The join had linked the two for it. That link ends, because nobody else has asked for it."""
+    team = Team(depot=True)
+    team.gather()
+    assert team.member.meld(Config) is team.depot.meld(Config)
+    assert names_of_links(team.member) == ["depot", "lead", "third"]
+
+    team.part(way)
+
+    with pytest.raises(KeyError, match="No spell found"):
+        team.member.meld(Config)
+    assert names_of_links(team.member) == ["lead", "third"]
+    assert names_of_links(team.lead) == ["depot", "member", "third"]
+
+
+@pytest.mark.parametrize("linked", ["before", "afterward"])
+@pytest.mark.parametrize("way", ["leave", "delete_cluster"])
+def test_a_link_that_somebody_has_made_stays(way: str, linked: str) -> None:
+    """Also when the cluster has used it, or had made it first."""
+    team = Team(depot=True)
+    if linked == "before":
+        team.member.link(team.depot)
+    team.gather()
+    if linked == "afterward":
+        team.member.link(team.depot)
+
+    team.part(way)
+
+    assert names_of_links(team.member) == ["depot", "lead", "third"]
+    assert lent(team.depot, team.member) == []
+
+
+def test_a_link_that_the_cluster_made_stays_while_something_else_is_lent_over_it() -> None:
+    """Somebody has pulled a second spell over it."""
+    team = Team(depot=True)
+    team.gather()
+    spare = team.depot.bind(spell=Spare, existence="unique", permissions="create")
+    team.member.add_spell_to_contract(spell_id=spare, conduit=team.depot)
+
+    team.part("delete_cluster")
+
+    assert names_of_links(team.member) == ["depot", "lead", "third"]
+    assert lent(team.depot, team.member) == [spare]
+
+
+@pytest.mark.parametrize("way", ["leave", "cleanup", "delete_cluster"])
+def test_a_conduit_that_comes_back_is_served_again(way: str) -> None:
+    """The links between the members stay, so nobody has to link them anew."""
+    team = Team()
+    team.gather()
+
+    team.part(way)
+    assert names_of_links(team.member) == ["lead", "third"]
+    team.meet_again(way)
+
+    assert team.member.meld(Bus) is team.lead.meld(Bus)
+    assert team.member.meld(Config) is team.lead.meld(Config)
+
+
+@pytest.mark.parametrize("pulled", ["before", "afterward"])
+@pytest.mark.parametrize("way", ["leave", "cleanup", "delete_cluster"])
+def test_what_was_lent_by_hand_stays(way: str, pulled: str) -> None:
+    """Also when the cluster has lent the same, whoever was first."""
+    team = Team()
+    if pulled == "before":
+        pull(team.member, team.lead, "Config")
+    team.gather()
+    if pulled == "afterward":
+        pull(team.member, team.lead, "Config")
+
+    team.part(way)
+
+    assert team.member.meld(Config) is team.lead.meld(Config)
+    with pytest.raises(KeyError, match="No spell found"):
+        team.member.meld(Bus)
+
+
+@pytest.mark.parametrize("way", ["leave", "delete_cluster"])
+def test_what_was_lent_for_both_goes_back_with_the_second_one(way: str) -> None:
+    """Once the cluster has let go, only the pull by hand holds the shares. They end with it."""
+    team = Team()
+    team.gather()
+    bus, config = spell_id_of(team.lead, "Bus"), spell_id_of(team.lead, "Config")
+    pull(team.member, team.lead, "Bus", link_dependencies=True)
+
+    team.part(way)
+    assert lent(team.lead, team.member) == sorted([bus, config])
+    with team.member.transaction("link", conduits=[team.member, team.lead]):
+        team.member.remove_root_from_contracts(root_spell_id=bus, conduit=team.lead)
+
+    assert lent(team.lead, team.member) == []
+
+
+@pytest.mark.parametrize("way", ["leave", "delete_cluster"])
+def test_a_conduit_that_borrows_nothing_any_more_isnt_kept_as_a_borrower(way: str) -> None:
+    """A notch and a transfer look there for the conduits that they have to hold."""
+    team = Team()
+    team.gather()
+    registry = Aether()._get_change_control_manager("team-world").devops_information_registry()
+    assert set(registry.list_borrowers_for_provider(team.lead.id)) == {team.member.id, team.third.id}
+
+    team.part(way)
+
+    still = {team.third.id} if way == "leave" else set()
+    assert set(registry.list_borrowers_for_provider(team.lead.id)) == still
+    assert registry.list_borrowers_for_provider(team.member.id) == ()
+
+
+def test_one_share_that_cant_be_dropped_doesnt_stop_the_others(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fault is logged. Its entry goes with the others, and so does the empty link that the cluster had made."""
+    team = Team(depot=True)
+    team.gather()
+    bus = spell_id_of(team.lead, "Bus")
+    drop = Spellbook._remove_contracted_spell
+    refused: List[str] = []
+
+    def refuse_the_bus(self: Spellbook, spell_id: str, conduit_id: str) -> None:
+        """Fail for `Bus`, after it's gone, and drop everything else."""
+        drop(self, spell_id, conduit_id)
+        if spell_id == bus:
+            refused.append(spell_id)
+            raise RuntimeError("the mark failed")
+
+    monkeypatch.setattr(Spellbook, "_remove_contracted_spell", refuse_the_bus)
+
+    team.part("delete_cluster")
+
+    assert refused == [bus, bus]
+    assert lent(team.lead, team.member) == lent(team.lead, team.third) == lent(team.member, team.lead) == []
+    assert names_of_links(team.member) == ["lead", "third"]
+    assert team.cloud.list_cluster_names() == ()
+
+
+def test_an_empty_link_that_cant_be_ended_doesnt_stop_the_others(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The cluster ends all the same, and the link stays with nothing lent over it."""
+    team = Team(depot=True)
+    team.gather()
+
+    def refuse(self: ConduitWard, target_conduit: Conduit) -> bool:
+        """Fail to end any link."""
+        raise RuntimeError("the link can't be ended")
+
+    monkeypatch.setattr(ConduitWard, "_remove_contract", refuse)
+
+    team.part("delete_cluster")
+
+    assert names_of_links(team.member) == ["depot", "lead", "third"]
+    assert names_of_links(team.third) == ["depot", "lead", "member"]
+    assert lent(team.depot, team.member) == lent(team.depot, team.third) == lent(team.lead, team.member) == []
+    assert team.cloud.list_cluster_names() == ()
+
+
+def test_a_conduit_outside_of_the_cluster_can_end_meanwhile(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It takes its links along. The members give back the rest, and the cluster ends."""
+    team = Team(depot=True)
+    team.gather()
+    ended = ends_at(monkeypatch, ConduitWard, "_give_back_over_link", "_give_back_shares", team.depot)
+
+    team.part("delete_cluster")
+
+    assert ended == ["depot"]
+    assert team.cloud.list_cluster_names() == ()
+    assert names_of_links(team.member) == ["lead", "third"]
+    assert lent(team.lead, team.member) == lent(team.lead, team.third) == lent(team.member, team.lead) == []
+
+
+def test_an_end_that_isnt_admitted_changes_nothing() -> None:
+    """Another change holds a member for too long. The cluster goes on, and can be ended once that one is through."""
+    team = Team(elect=False)
+    cluster = team.gather()
+    team.lead._get_required_transaction_mediator().configure(max_transaction_wait_time_in_seconds=0.2)
+    held, tried = threading.Event(), threading.Event()
+
+    def hold() -> None:
+        """Keep `member` in a change until the end was tried."""
+        with team.member.transaction("link", conduits=[team.member, team.third]):
+            held.set()
+            assert tried.wait(10)
+
+    with Threads() as threads:
+        threads.start(hold, "the other change")
+        assert held.wait(10)
+        try:
+            with pytest.raises(RuntimeError, match="Timed out waiting for blocked scopes"):
+                cluster.cleanup()
+        finally:
+            tried.set()
+
+    assert team.cloud.list_cluster_names() == ("team",)
+    assert cluster.get_members() == {team.lead.id, team.member.id, team.third.id}
+    assert team.member.meld(Config) is team.lead.meld(Config)
+
+    cluster.cleanup()
+
+    assert team.cloud.list_cluster_names() == ()
+    assert lent(team.lead, team.member) == []
+
+
+def test_a_cluster_without_a_leader_can_be_ended_from_inside_a_meld() -> None:
+    """No meld has to be waited for then, so the one that is running doesn't hold it up."""
+    team = Team(elect=False)
+    cluster = team.gather()
+
+    class Caretaker:
+        """Ends the cluster while it's being built."""
+
+        def __init__(self) -> None:
+            """End it."""
+            cluster.cleanup()
+
+    team.member.bind(spell=Caretaker, existence="many")
+
+    team.member.meld(Caretaker)
+
+    assert cluster.cleaned
+    assert lent(team.lead, team.member) == lent(team.member, team.lead) == []
+
+
+def test_a_root_that_ends_still_closes_its_own_objects() -> None:
+    """It leaves its cluster first. What it had built with the shared object is closed with it, as before."""
+    team = Team()
+    team.gather()
+    desk = team.member.meld(Desk)
+
+    team.member.cleanup()
+
+    assert not desk.open
+    assert desk.bus.open
+
+
+def test_a_share_that_was_on_its_way_doesnt_reach_a_conduit_that_has_left(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A refresh has looked up what to share. Before it lends it, the conduit leaves on another thread."""
+    team = Team()
+    cluster = team.gather()
+    root_id_of = ConduitCluster._cluster_root_id
+    left: List[str] = []
+
+    def leave_first(self: ConduitCluster, owner_id: str, spell_id: str) -> str:
+        """Let `member` leave, before the first spell is lent to it."""
+        if not left and owner_id == team.lead.id:
+            left.append("member")
+            with Threads() as threads:
+                threads.start(lambda: team.part("leave"), "the leave")
+        return root_id_of(self, owner_id, spell_id)
+
+    monkeypatch.setattr(ConduitCluster, "_cluster_root_id", leave_first)
+
+    cluster.refresh_member_shares(team.member)
+
+    assert left == ["member"]
+    assert lent(team.lead, team.member) == lent(team.member, team.lead) == []
+
+
+def test_a_share_that_was_on_its_way_doesnt_outlive_the_cluster(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A refresh has looked up what to share. Before it lends it, the cluster takes it all back on another thread."""
+    team = Team(elect=False)
+    cluster = team.gather()
+    registry = cluster._devops_information_registry
+    root_id_of, end = ConduitCluster._cluster_root_id, ConduitCluster._end_owned_state
+    taken_back, shared = threading.Event(), threading.Event()
+    members: List[Any] = []
+
+    def wait_for_the_share(self: ConduitCluster) -> None:
+        """Hold the end, once everything is taken back, until the refresh is through."""
+        members.extend([self.get_members(), registry.get_conduits_for_cluster(self.id)])
+        taken_back.set()
+        assert shared.wait(10)
+        end(self)
+
+    with Threads() as threads:
+
+        def end_first(self: ConduitCluster, owner_id: str, spell_id: str) -> str:
+            """Let the cluster take everything back, before the first spell is lent."""
+            if not taken_back.is_set():
+                threads.start(cluster.cleanup, "the end")
+                assert taken_back.wait(10)
+            return root_id_of(self, owner_id, spell_id)
+
+        monkeypatch.setattr(ConduitCluster, "_cluster_root_id", end_first)
+        monkeypatch.setattr(ConduitCluster, "_end_owned_state", wait_for_the_share)
+        try:
+            cluster.refresh_member_shares(team.lead)
+        finally:
+            shared.set()
+
+    assert members == [set(), ()]
+    assert cluster.cleaned
+    assert lent(team.lead, team.member) == lent(team.lead, team.third) == lent(team.member, team.lead) == []
+
+
+def test_a_conduit_that_joins_right_before_the_end_gives_back_as_well(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The end has looked up the members, and waits for its turn. Then it looks again who they are."""
+    team = Team(elect=False)
+    cluster = team.gather()
+    late = team.world.root("late")
+    late.link(team.lead)
+    mediator = type(team.lead._get_required_transaction_mediator())
+    begin = mediator.start_transaction
+    joined: List[str] = []
+
+    def join_first(self: Any, **asked: Any) -> Any:
+        """Let `late` join before the end has its turn."""
+        if not joined and (asked.get("metadata") or {}).get("origin_surface") == "conduit_cluster.cleanup":
+            joined.append("late")
+            team.cloud.add_conduit_to_cluster(late, "team")
+            assert late.meld(Config) is team.lead.meld(Config)
+        return begin(self, **asked)
+
+    monkeypatch.setattr(mediator, "start_transaction", join_first)
+
+    cluster.cleanup()
+
+    assert joined == ["late"]
+    assert lent(team.lead, late) == lent(team.member, late) == []
+    with pytest.raises(KeyError, match="No spell found"):
+        late.meld(Config)
+
+
+@pytest.mark.parametrize("beside", ["a leave", "a join", "a refresh", "a meld", "the end of a member"])
+def test_nothing_stays_lent_when_a_cluster_ends_beside_another_change(beside: str) -> None:
+    """
+    The end goes through, whatever happens on the other thread at that moment, and nothing of the cluster is left.
+
+    What the other thread hears isn't looked at here: its cluster may be gone in the middle of its call (GitHub #549).
+    """
+    for _ in range(12):
+        reset_aether()
+        team = Team()
+        cluster = team.gather()
+        if beside == "a join":
+            team.part("leave")
+        others: Dict[str, Callable[[], Any]] = {
+            "a leave": lambda: team.part("leave"),
+            "a join": lambda: team.meet_again("leave"),
+            "a refresh": lambda: team.cloud.refresh_cluster_shares_for_conduit(team.lead),
+            "a meld": lambda: team.third.meld(Config),
+            "the end of a member": team.third.cleanup,
+        }
+        start = threading.Barrier(2)
+
+        def change() -> None:
+            """Wait for the end to begin, and make the other change."""
+            start.wait(10)
+            try:
+                others[beside]()
+            except (AttributeError, KeyError, RuntimeError, ValueError):
+                return
+
+        def end() -> None:
+            """Wait for the other thread, and end the cluster."""
+            start.wait(10)
+            cluster.cleanup()
+
+        with Threads() as threads:
+            threads.start(change, beside)
+            threads.start(end, "the end")
+
+        assert cluster.cleaned
+        assert team.cloud.list_cluster_names() == ()
+        still_there = [root for root in (team.lead, team.member, team.third) if not root.cleaned]
+        pairs = [(lender, borrower) for lender in still_there for borrower in still_there if lender is not borrower]
+        assert not any(lent(lender, borrower) for lender, borrower in pairs)
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_takes_back_what_it_lent.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_managed_consumer_keeps_its_pool.py
 CONTENT SHA256: 82ba2bb8f8bb4d52c525787935b6cb87a534ae997b24e32f797d59fb450ac773
 SOURCE ENCODING: utf-8
@@ -12448,7 +13106,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster.py
-CONTENT SHA256: 62320477734f7137221236a64525a151999e461509c876f2bec8d393b668ccf8
+CONTENT SHA256: 066f5ec97a35fb535557755960ef5653ec41770c14ec0142f17453fbb7166af4
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -12478,6 +13136,7 @@ from melder.aether.spellbook.configuration.spellbook_configuration import (
 from tests._frame_posture_test_support import (
     apply_dynamic_defaults_for_spellbook_configuration,
 )
+from tests._linked_roots_support import WardStandIn
 from tests.mocks.spellbook.core_classes import BasicConfig
 from tests.mocks.spellbook.core_classes import BasicService
 
@@ -12563,6 +13222,7 @@ class _ContractingConduitStub:
         self._conduit_state = ConduitState.normal
         self.contract_calls: list[dict[str, object]] = []
         self.remove_root_calls: list[dict[str, object]] = []
+        self._conduit_ward = WardStandIn()
         self._cluster_creations = ClusterCreations()
 
     def _get_required_transaction_mediator(self) -> _NoOpClusterMediator:
@@ -12820,6 +13480,8 @@ def test_component_cluster_share_to_borrower_contracts_real_spell() -> None:
     )
     spell = _get_spell_by_version_id(spellbook, spell_id)
     assert spell is not None
+    cluster.add_member(owner._id)
+    cluster.add_member(borrower._id)
     cluster.add_shared_spell(owner._id, spell.spell_index)
 
     cluster.share_to_borrower(owner, borrower)
@@ -13103,10 +13765,10 @@ def test_component_cluster_refresh_member_shares_replays_owner_roots_to_existing
 def test_component_cluster_handle_leave_strips_roots_in_both_directions() -> None:
     """
     Purpose:
-        Validate handle_leave removes shared roots in both ownership directions.
+        Validate handle_leave takes back what was lent in both ownership directions.
     Contract:
-        - Remaining peers remove roots owned by the leaver.
-        - The leaver removes roots owned by remaining peers.
+        - Remaining peers give back what the leaver's spells have brought them.
+        - The leaver gives back what the spells of the remaining peers have brought it.
     Returns:
         None.
     Raises:
@@ -13139,20 +13801,8 @@ def test_component_cluster_handle_leave_strips_roots_in_both_directions() -> Non
 
     cluster.handle_leave(owner)
 
-    assert peer.remove_root_calls == [
-        {
-            "root_spell_id": cluster._cluster_root_id(owner._id, owner_spell.spell_id),
-            "conduit": owner,
-            "aetheric_frame": "frame-owner",
-        }
-    ]
-    assert owner.remove_root_calls == [
-        {
-            "root_spell_id": cluster._cluster_root_id(peer._id, peer_spell.spell_id),
-            "conduit": peer,
-            "aetheric_frame": "frame-owner",
-        }
-    ]
+    assert peer._conduit_ward.given_back == [cluster._mark(owner._id)]
+    assert owner._conduit_ward.given_back == [cluster._mark(peer._id)]
 
 
 def test_component_cluster_add_and_share_spell_uses_cluster_policy_when_override_missing() -> None:
@@ -13378,7 +14028,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster.p
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster_transactions.py
-CONTENT SHA256: 1594c01b001ca8425971a6e8a75c26eba74554838b94fb9b941d4db73b9eb474
+CONTENT SHA256: db98af53486a2cfe5d499bd8e71600c4e416791af6632eaf1b940ea85731b53b
 SOURCE ENCODING: utf-8
 ================================================================================
 from contextlib import contextmanager
@@ -13400,6 +14050,7 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_req
 )
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spellbook import Spellbook
+from tests._linked_roots_support import WardStandIn
 from tests.mocks.spellbook.core_classes import BasicConfig, BasicService
 
 
@@ -13473,7 +14124,8 @@ class _MembershipConduitStub:
     Purpose:
         Satisfy everything `ConduitCluster.handle_join` / `handle_leave` and the
         share helpers touch: identity + state, a shared recording mediator, a
-        recording `transaction()` context manager, and recording contract calls.
+        recording `transaction()` context manager, recording contract calls, and a
+        ward that writes down what goes back.
     """
 
     def __init__(
@@ -13492,7 +14144,7 @@ class _MembershipConduitStub:
         self._mediator = mediator
         self.transaction_calls: List[Union[ChangeTransactionType, str]] = []
         self.contract_calls: List[Dict[str, object]] = []
-        self.remove_root_calls: List[Dict[str, object]] = []
+        self._conduit_ward = WardStandIn()
         self._cluster_creations = ClusterCreations()
 
     def _get_required_transaction_mediator(self) -> _RecordingMediator:
@@ -13526,16 +14178,6 @@ class _MembershipConduitStub:
         self.contract_calls.append(
             {"spell": spell, "conduit": conduit, "root_spell_id": root_spell_id}
         )
-
-    def remove_root_from_contracts(
-        self,
-        *,
-        root_spell_id: str,
-        conduit: object,
-        aetheric_frame: str,
-    ) -> None:
-        """Record a removal (unshare) call."""
-        self.remove_root_calls.append({"root_spell_id": root_spell_id, "conduit": conduit})
 
 
 def _make_spellbook() -> Spellbook:
@@ -13789,6 +14431,7 @@ def _seed_owner_with_cluster_spell() -> Tuple[_MembershipConduitStub, _Membershi
     )
     borrower = _MembershipConduitStub(conduit_id="borrower-1", spellbook=_make_spellbook(), mediator=mediator)
     cluster = _cluster_with((owner, borrower))
+    cluster.members.update({"owner-1", "borrower-1"})
     cluster.add_shared_spell("owner-1", _spell_index_for(owner_spellbook, spell_id))
     return owner, borrower, cluster
 
@@ -13849,10 +14492,10 @@ def test_remove_shared_from_borrower_open_transaction_false_skips_inner_cluster_
     """
     owner, borrower, cluster = _seed_owner_with_cluster_spell()
 
-    cluster.remove_shared_from_borrower(owner, borrower, "default", open_transaction=False)
+    cluster.remove_shared_from_borrower(owner, borrower, open_transaction=False)
 
     assert borrower.transaction_calls == []
-    assert len(borrower.remove_root_calls) == 1
+    assert borrower._conduit_ward.given_back == [cluster._mark("owner-1")]
 
 
 def test_remove_shared_from_borrower_default_opens_cluster_link() -> None:
@@ -13868,10 +14511,10 @@ def test_remove_shared_from_borrower_default_opens_cluster_link() -> None:
     """
     owner, borrower, cluster = _seed_owner_with_cluster_spell()
 
-    cluster.remove_shared_from_borrower(owner, borrower, "default")
+    cluster.remove_shared_from_borrower(owner, borrower)
 
     assert borrower.transaction_calls == [ChangeTransactionType.CLUSTER_LINK]
-    assert len(borrower.remove_root_calls) == 1
+    assert borrower._conduit_ward.given_back == [cluster._mark("owner-1")]
 
 
 # ---------------------------------------------------------------------------
@@ -14004,7 +14647,7 @@ def test_handle_leave_tears_down_shares_in_both_directions_without_nested_transa
         the member's from the leaver, all under the held CLUSTER_LEAVE seal with NO
         nested cluster_link.
     Contract:
-        - Both the leaver and the remaining member receive a removal call.
+        - Both the leaver and the remaining member give back what the other one's spells have brought.
         - Neither conduit opens its own cluster_link transaction.
     Returns:
         None.
@@ -14021,10 +14664,47 @@ def test_handle_leave_tears_down_shares_in_both_directions_without_nested_transa
 
     cluster.handle_leave(leaver)
 
-    assert len(member.remove_root_calls) == 1
-    assert len(leaver.remove_root_calls) == 1
+    assert member._conduit_ward.given_back == [cluster._mark("l-1")]
+    assert leaver._conduit_ward.given_back == [cluster._mark("m-a")]
     assert member.transaction_calls == []
     assert leaver.transaction_calls == []
+
+
+def test_the_end_of_a_cluster_is_one_cluster_leave_over_every_member() -> None:
+    """
+    Purpose:
+        Verify `cleanup()` lets every member give back in one held change (GitHub #527).
+    Contract:
+        - One CLUSTER_LEAVE names every member, says where it comes from, and commits.
+        - Each member gives back whatever carries the cluster's mark, without a nested cluster_link.
+        - Without a member that is still there, no transaction is opened.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the end takes several changes, or leaves a member out.
+    """
+    mediator = _RecordingMediator()
+    first = _stub_with_cluster_spell("m-a", mediator)
+    second = _stub_with_cluster_spell("m-b", mediator, BasicConfig)
+    cluster = _cluster_with((first, second))
+    cluster.members.update({"m-a", "m-b", "has-ended"})
+    cluster_id, mark = cluster.id, cluster._mark()
+
+    cluster.cleanup()
+    alone = _cluster_with(())
+    alone.members.add("has-ended")
+    alone.cleanup()
+
+    assert [call["transaction_type"] for call in mediator.start_calls] == [ChangeTransactionType.CLUSTER_LEAVE]
+    assert mediator.start_calls[0]["metadata"] == {
+        "origin_surface": "conduit_cluster.cleanup",
+        "cluster_id": cluster_id,
+        "conduit_ids": ("has-ended", "m-a", "m-b"),
+    }
+    assert mediator.end_calls == [{"expected_type": ChangeTransactionType.CLUSTER_LEAVE, "success": True}]
+    assert first._conduit_ward.given_back == second._conduit_ward.given_back == [mark]
+    assert first.transaction_calls == second.transaction_calls == []
+    assert cluster.cleaned and alone.cleaned
 
 
 def test_handle_join_is_leaderless_and_does_not_require_an_elected_leader() -> None:
@@ -14586,7 +15266,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_creations
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_ending_a_cluster.py
-CONTENT SHA256: 75b0219175caa03285286d40394786c0d50bebb07bb5311e3d673459e41d2d06
+CONTENT SHA256: 46d1ac9763a457cc32fe7ad35c357a96c3f3ddc15be91c019fed1408ad3f8e68
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -14698,7 +15378,11 @@ class Team:
 @WAYS
 @pytest.mark.parametrize("elect", [True, False], ids=["with a leader", "without a leader"])
 def test_an_ended_cluster_lets_go_of_its_members_and_its_name(way: str, elect: bool) -> None:
-    """Its object is closed, no member is tied to it any more, and the same roots can make a new "team" at once."""
+    """
+    Its object is closed, no member is tied to it any more, and the same roots can make a new "team" at once.
+
+    Since 0.2.8370, `Shared` goes back with it, so the member doesn't find it any more (GitHub #527).
+    """
     team = Team(f"let-go-{way}-{elect}", elect=elect)
     first = team.lead.meld("Shared") if elect else None
     assert first is None or team.member.meld("Shared") is first
@@ -14709,8 +15393,10 @@ def test_an_ended_cluster_lets_go_of_its_members_and_its_name(way: str, elect: b
     assert team.cloud.list_cluster_names() == ()
     for conduit in (team.lead, team.member):
         assert team.cloud.get_clusters_for_conduit(conduit.id) == []
-        with pytest.raises(RuntimeError, match="no elected cluster leader"):
-            conduit.meld("Shared")
+    with pytest.raises(RuntimeError, match="no elected cluster leader"):
+        team.lead.meld("Shared")
+    with pytest.raises(KeyError, match="No spell found"):
+        team.member.meld("Shared")
     team.gather("team")
     second = team.lead.meld("Shared")
     assert team.member.meld("Shared") is second
@@ -14893,7 +15579,7 @@ def test_an_election_that_comes_during_the_end_is_refused(monkeypatch: pytest.Mo
     team.cluster.cleanup()
 
     with pytest.raises(RuntimeError, match="no elected cluster leader"):
-        team.member.meld("Shared")
+        team.lead.meld("Shared")
     team.gather("team")
     assert team.member.meld("Shared") is team.lead.meld("Shared")
 
@@ -33171,6 +33857,373 @@ def test_component_spellspace_live_creation_probe_counts_space_held_many() -> No
         conduit.permanent_cleanup()
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_spellspace_creations.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_star_keys_of_an_override.py
+CONTENT SHA256: 56c76c8d17338c662bb0ac17f991ab9eeb59f599471277140851a051b0f3606b
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component tests: a key with a star in an `override` reaches the parameter that it names, also on a class that needs
+nothing from Melder (GitHub #542, melder 0.2.8370).
+
+Until 0.2.8369, such a class got the key as it stood. `override={"**title": "final"}` raised "unexpected keyword
+argument '**title'", and a constructor with `**more` got a value that was called `**title`. As soon as the class had a
+dependency, the same key worked.
+"""
+import marshal
+from collections.abc import Iterator
+from typing import Any, Dict, List, Tuple, Union
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
+from melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache import (
+    build_package,
+    load_creation_context_lazy,
+)
+from melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.override_key_resolver import (
+    OverrideKeyResolution,
+    OverrideKeyResolver,
+)
+from melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.site_plan_override_runtime import (
+    SitePlanOverrideRuntime,
+)
+from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
+from tests._linked_roots_support import World
+from tests._threads_beside_changes_support import new_book, reset_aether
+
+
+class Ink:
+    """What `Letter` needs, so that Melder builds `Letter` the long way."""
+
+
+class Author:
+    """A class that nobody binds."""
+
+
+class Report:
+    """A class that needs nothing from Melder."""
+
+    def __init__(self, title: Any = "draft", pages: int = 1) -> None:
+        """
+        Keep the values.
+
+        Args:
+            title: Whatever a test hands in.
+            pages: The same.
+        """
+        self.title = title
+        self.pages = pages
+
+
+class Letter:
+    """`Report` with one dependency."""
+
+    def __init__(self, ink: Ink, title: Any = "draft", pages: int = 1) -> None:
+        """
+        Keep the values.
+
+        Args:
+            ink: Filled in by Melder.
+            title: Whatever a test hands in.
+            pages: The same.
+        """
+        self.ink = ink
+        self.title = title
+        self.pages = pages
+
+
+class Signed:
+    """A class whose only parameter has a type that nobody provides."""
+
+    def __init__(self, author: Author) -> None:
+        """
+        Keep the value.
+
+        Args:
+            author: Whatever a test hands in.
+        """
+        self.author = author
+
+
+class Commissioned:
+    """A class whose only parameter waits for something that nobody lends."""
+
+    def __init__(self, author: Any = SpellContract(spell=Author)) -> None:
+        """
+        Keep the value.
+
+        Args:
+            author: Whatever a test hands in.
+        """
+        self.author = author
+
+
+class Collage:
+    """A class that takes any other name as well."""
+
+    def __init__(self, title: Any = "draft", **more: Any) -> None:
+        """
+        Keep the values.
+
+        Args:
+            title: Whatever a test hands in.
+            **more: Whatever else a test hands in.
+        """
+        self.title = title
+        self.more = more
+
+
+def write_report(title: Any = "draft") -> Report:
+    """
+    Make a report, for the case that a function is bound.
+
+    Args:
+        title: Whatever a test hands in.
+
+    Returns:
+        Report: The new report.
+    """
+    return Report(title)
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Give each test an Aether of its own, and leave a fresh one behind."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def conjure(*classes: type, existence: str = "many", dynamic: bool = True) -> Conduit:
+    """
+    Bind classes in a new world, and conjure its root.
+
+    Args:
+        *classes: What to bind.
+        existence: How long their objects live.
+        dynamic: Which kind of world it is.
+
+    Returns:
+        Conduit: The root.
+    """
+    book = new_book("star-keys")
+    for bound in classes:
+        book.bind(spell=bound, existence=existence)
+    return book.conjure(dynamic=dynamic, name="root")
+
+
+def outcome(root: Conduit, asked: type, payload: Dict[str, Any]) -> Union[Tuple[Any, int], str]:
+    """
+    Meld a class with an override, and say what came out.
+
+    Args:
+        root: Who melds.
+        asked: `Report` or `Letter`.
+        payload: The override.
+
+    Returns:
+        Union[Tuple[Any, int], str]: The title and the pages, or the cause of the error.
+    """
+    try:
+        made = root.meld(asked, override=payload)
+    except MeldExecutionError as failed:
+        return str(failed.inner)
+    return made.title, made.pages
+
+
+@pytest.mark.parametrize("dynamic", [True, False], ids=["dynamic", "automatic"])
+@pytest.mark.parametrize("key", ["**title", "*title"])
+@pytest.mark.parametrize(
+    "existence", ["many", "unique", "unique_per_conduit", "unique_per_conduit_lineage", "unique_per_spell_space"]
+)
+def test_a_star_key_reaches_a_class_without_dependencies(existence: str, key: str, dynamic: bool) -> None:
+    """The value arrives, whatever the lifetime, and in both kinds of worlds."""
+    root = conjure(Report, existence=existence, dynamic=dynamic)
+
+    with root.enter_spellspace() as space:
+        melds = space if existence == "unique_per_spell_space" else root
+        made = melds.meld(Report, override={key: "final"})
+
+    assert (made.title, made.pages) == ("final", 1)
+
+
+def test_a_star_key_reaches_an_object_that_a_cluster_shares() -> None:
+    """The one lifetime that needs more than a root."""
+    world = World("star-keys-cluster")
+    root = world.root("lead", {"spell": Report, "existence": "unique_per_conduit_cluster", "permissions": "create"})
+    cloud = root.get_conduit_cloud()
+    cloud.create_cluster("team")
+    cloud.add_conduit_to_cluster(root, "team")
+    cloud.get_cluster("team").elect_leader(root.id)
+
+    assert root.meld(Report, override={"**title": "final"}).title == "final"
+
+
+@pytest.mark.parametrize(
+    "payload, expected",
+    [
+        ({"title": "final"}, ("final", 1)),
+        ({"**title": "final"}, ("final", 1)),
+        ({"*title": "final"}, ("final", 1)),
+        ({" ** title ": "final"}, ("final", 1)),
+        ({"**title": "final", "**pages": 3}, ("final", 3)),
+        ({"**title": "final", "pages": 3}, ("final", 3)),
+        ({"**title": "by star", "title": "by name"}, ("by name", 1)),
+        ({"title": "by name", "**title": "by star"}, ("by name", 1)),
+        ({"**title": "by two", "*title": "by one"}, ("by one", 1)),
+        ({"*title": "by one", "**title": "by two"}, ("by one", 1)),
+        ({"**nothing": 1}, "No sockets found for broadcast override '**nothing'."),
+        ({"*nothing": 1}, "No sockets found for unique override '*nothing'."),
+        ({"title": "final", "**nothing": 1}, "No sockets found for broadcast override '**nothing'."),
+        ({"**": 1}, "Broadcast override key '**' is missing a parameter name."),
+        ({"*": 1}, "Unique override key '*' is missing a parameter name."),
+    ],
+    ids=lambda value: " ".join(value) if isinstance(value, dict) else "",
+)
+def test_a_star_key_means_the_same_with_and_without_a_dependency(
+        payload: Dict[str, Any],
+        expected: Union[Tuple[Any, int], str],
+) -> None:
+    """One set of rules: what counts more, and what an unknown name says, don't hang on what else the class takes."""
+    root = conjure(Ink, Report, Letter)
+
+    assert outcome(root, Letter, payload) == expected
+    assert outcome(root, Report, payload) == expected
+
+
+def test_a_value_by_position_counts_more_than_a_star_key() -> None:
+    """As with a dependency: the list names the parameter by its place, and the star only by chance."""
+    root = conjure(Ink, Report, Letter)
+
+    letter = root.meld(Letter, override={"__args__": [Ink(), "by place"], "**title": "by star", "**pages": 3})
+    report = root.meld(Report, override={"__args__": ["by place"], "**title": "by star", "**pages": 3})
+
+    assert (letter.title, letter.pages) == ("by place", 3)
+    assert (report.title, report.pages) == ("by place", 3)
+
+
+def test_values_by_position_have_to_be_a_list_or_a_tuple() -> None:
+    """Also beside a star key. The error says what is wrong with them."""
+    root = conjure(Report)
+
+    assert root.meld(Report, override={"__args__": ("by place",), "**pages": 3}).pages == 3
+    for payload in ({"__args__": "by place"}, {"__args__": "by place", "**pages": 3}):
+        with pytest.raises(RuntimeError, match="__args__ override must be a list or tuple"):
+            root.meld(Report, override=payload)
+
+
+@pytest.mark.parametrize("asked", [Signed, Commissioned])
+def test_a_star_key_supplies_what_nobody_provides(asked: type) -> None:
+    """Until 0.2.8369, the class still said that `author` was missing. Without the key, it does."""
+    root = conjure(asked)
+    author = Author()
+
+    assert root.meld(asked, override={"**author": author}).author is author
+    assert root.meld(asked, override={"*author": author}).author is author
+    with pytest.raises(UnresolvedInputError, match="author"):
+        root.meld(asked)
+
+
+def test_a_constructor_that_takes_any_name_gets_no_starred_one() -> None:
+    """A plain name goes into `**more`, as before. One with a star has to name a parameter."""
+    root = conjure(Collage)
+
+    assert root.meld(Collage, override={"colour": "red"}).more == {"colour": "red"}
+    made = root.meld(Collage, override={"**title": "final", "colour": "red"})
+    assert (made.title, made.more) == ("final", {"colour": "red"})
+    with pytest.raises(MeldExecutionError) as refused:
+        root.meld(Collage, override={"**colour": "red"})
+    assert str(refused.value.inner) == "No sockets found for broadcast override '**colour'."
+
+
+def test_a_star_key_reaches_a_function() -> None:
+    """A function that is bound has parameters like a constructor."""
+    book = new_book("star-keys")
+    book.bind(spell=write_report, existence="unique")
+    root = book.conjure(dynamic=True, name="root")
+
+    assert root.meld(write_report, override={"**title": "final"}).title == "final"
+
+
+def test_a_star_key_reaches_a_class_whose_plan_comes_from_the_cache() -> None:
+    """A program that starts again builds from the saved plan, and reads the key there, too."""
+    root = conjure(Report)
+    spell = next(iter(root._spellbook._spells.values()))
+    package = marshal.loads(marshal.dumps(build_package(spell)))
+    spell._cleanup_creation_context()
+    load_creation_context_lazy(spell, package, publish=True)
+
+    assert root.meld(Report, override={"**title": "final"}).title == "final"
+
+
+def test_the_same_keys_are_read_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The next meld with them only looks up what they mean. A key that can't be read is read again."""
+    root = conjure(Report)
+    resolve = OverrideKeyResolver.resolve
+    read: List[Tuple[str, ...]] = []
+
+    def counted(site_graph: Any, keys: Tuple[str, ...], positional_arity: int = 0) -> OverrideKeyResolution:
+        """Write down what is read, and read it."""
+        read.append(keys)
+        return resolve(site_graph, keys, positional_arity)
+
+    monkeypatch.setattr(OverrideKeyResolver, "resolve", counted)
+
+    titles = [root.meld(Report, override={"**title": title}).title for title in ("one", "two", "three")]
+    for _ in range(2):
+        with pytest.raises(MeldExecutionError):
+            root.meld(Report, override={"**nothing": 1})
+
+    assert titles == ["one", "two", "three"]
+    assert read == [("**title",), ("**nothing",), ("**nothing",)]
+
+
+def test_the_same_keys_with_more_values_by_position_are_read_again() -> None:
+    """What a star key gets depends on how many values the list has."""
+    root = conjure(Report)
+
+    assert root.meld(Report, override={"__args__": [], "**title": "by star"}).title == "by star"
+    assert root.meld(Report, override={"__args__": ["by place"], "**title": "by star"}).title == "by place"
+    assert root.meld(Report, override={"__args__": [], "**title": "by star"}).title == "by star"
+
+
+def test_star_keys_go_on_working_when_too_many_sets_were_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only so many sets of keys are remembered. Any further one is read each time, and means the same."""
+    root = conjure(Collage)
+    resolve = OverrideKeyResolver.resolve
+    read: List[Tuple[str, ...]] = []
+
+    def counted(site_graph: Any, keys: Tuple[str, ...], positional_arity: int = 0) -> OverrideKeyResolution:
+        """Write down what is read, and read it."""
+        read.append(keys)
+        return resolve(site_graph, keys, positional_arity)
+
+    monkeypatch.setattr(OverrideKeyResolver, "resolve", counted)
+    turns = SitePlanOverrideRuntime.MAX_PLANS + 5
+
+    for turn in [*range(turns), *range(turns)]:
+        made = root.meld(Collage, override={"**title": turn, f"extra_{turn}": turn})
+        assert (made.title, made.more) == (turn, {f"extra_{turn}": turn})
+
+    assert len(read) == turns + 5
+
+
+def test_the_callers_override_stays_as_it_is() -> None:
+    """The same dict can be handed in again."""
+    root = conjure(Report)
+    payload = {"**title": "final", "pages": 3}
+
+    first = root.meld(Report, override=payload)
+    second = root.meld(Report, override=payload)
+
+    assert payload == {"**title": "final", "pages": 3}
+    assert (first.title, first.pages) == (second.title, second.pages) == ("final", 3)
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_star_keys_of_an_override.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_store_slots_by_binding.py
@@ -165480,7 +166533,7 @@ END FILE: tests/integration/melder/crystallizer/test_crystallizer_record_lanes_i
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_crystallizer_restore_integration.py
-CONTENT SHA256: 662e62883c7f7d4ea5c4981614644747f28056c41d0af4a90b4d28eca2f4c487
+CONTENT SHA256: 584fe4df4001266ffe2f2965221ff1bee43384712c8caddf2adc338e746c21d2
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -168115,6 +169168,50 @@ def test_cluster_world_parallel_restore_rebuilds_membership(cache_root):
     assert report["plan"]["level_count"] >= 3
     assert report["built_counts"].get("cluster", 0) == 1
     assert report["built_counts"].get("cluster_member", 0) == 2
+
+
+def test_what_a_deleted_cluster_had_lent_isnt_in_the_saved_world(cache_root):
+    """
+    Purpose:
+        A checkpoint that is made after a cluster was deleted has nothing left of what the cluster had lent
+        (GitHub #527).
+    Contract:
+        The loaded world has the link that the owner of both conduits had made, and lends nothing over it. Until
+        0.2.8369, the deletion left the shares, so the checkpoint kept them, and the load lent them anew.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the loaded world still lends the shared spell.
+    """
+    crystallizer = _activate_crystallizer()
+    owner_book = _dynamic_book()
+    shared_id = owner_book.bind(
+        spell=RestoreAlpha,
+        existence=Existence.unique_per_conduit_cluster,
+        permissions="create",
+    )
+    owner = owner_book.conjure(dynamic=True, name="alpha")
+    member = _dynamic_book().conjure(dynamic=True, name="beta")
+    owner.link(member)
+    cloud = Aether()._aetheric_frames["default"].conduit_cloud
+    cloud.create_cluster("workers")
+    cloud.add_conduit_to_cluster(owner, "workers")
+    cloud.add_conduit_to_cluster(member, "workers")
+    assert member.get_spell_in_contracts(shared_id) is not None
+    cloud.delete_cluster("workers")
+    checkpoint_id = crystallizer.create_checkpoint()
+    crystallizer.flush_checkpoint(checkpoint_id)
+
+    rebooted = _fresh_boot()
+    rebooted.reload_cached_checkpoint(checkpoint_id)
+    report = rebooted.load_checkpoint(checkpoint_id)
+
+    assert report["status"] == "complete"
+    assert "cluster" not in report["built_counts"]
+    assert "contract_detail" not in report["built_counts"]
+    loaded = Aether()._aetheric_frames["default"].conduit_cloud
+    assert loaded.get_conduit("beta").get_spell_in_contracts(shared_id) is None
+    assert loaded.get_conduit("beta")._conduit_ward._find_contract(loaded.get_conduit("alpha")) is not None
 
 
 def test_staged_member_world_restores_identically_on_both_drivers(
@@ -257217,7 +258314,7 @@ END FILE: tests/unit/melder/aether/conduit/test_conduit_change_records.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/test_conduit_cluster.py
-CONTENT SHA256: f860dc7c035b4bbe1da06fa61ab1e71a4655e7507859c2e9926d6edd595ab96a
+CONTENT SHA256: d1f9a63bc580ba4df489f5775ef7786604d9dc54d3af0ce15613e6f249b70b28
 SOURCE ENCODING: utf-8
 ================================================================================
 """tests/aether/conduit/test_conduit_cluster.py
@@ -257249,6 +258346,7 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_req
 )
 from melder.aether.spellbook.bind.spell_index import SpellIndex
 from melder.aether.spellbook.existence.existence import Existence
+from tests._linked_roots_support import WardStandIn
 
 
 class _SpellStub:
@@ -257323,6 +258421,7 @@ class _ConduitStub:
         self.contract_with_deps_calls: list[dict[str, Any]] = []
         self.contract_calls: list[dict[str, Any]] = []
         self.remove_root_calls: list[dict[str, Any]] = []
+        self._conduit_ward = WardStandIn()
         self._cluster_creations = ClusterCreations()
 
     def _get_required_transaction_mediator(self) -> _NoOpClusterMediator:
@@ -257612,13 +258711,8 @@ def test_handle_leave_removes_peer_owned_roots_from_leaver() -> None:
 
     cluster.handle_leave(conduit_b)
 
-    assert {
-        "root_spell_id": cluster._cluster_root_id(conduit_a._id, spell_a.spell_id),
-        "conduit": conduit_a,
-        "aetheric_frame": "frame-x",
-    } in (
-        conduit_b.remove_root_calls
-    )
+    assert conduit_b._conduit_ward.given_back == [cluster._mark(conduit_a._id)]
+    assert conduit_a._conduit_ward.given_back == [cluster._mark(conduit_b._id)]
     assert cluster.get_members() == {"conduit-a"}
 
 
@@ -257743,6 +258837,8 @@ def test_share_to_borrower_uses_non_deps_when_disabled() -> None:
     spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
     owner = _ConduitStub("owner-1", _SpellbookStub([spell]), aetheric_frame="frame-a")
     borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
+    cluster.add_member(owner._id)
+    cluster.add_member(borrower._id)
     cluster.add_shared_spell(owner._id, spell.spell_index)
 
     cluster.share_to_borrower(owner, borrower)
@@ -257758,6 +258854,23 @@ def test_share_to_borrower_uses_non_deps_when_disabled() -> None:
             "link_dependencies": False,
         }
     ]
+
+
+@pytest.mark.parametrize("gone", ["owner-1", "borrower-1"])
+def test_share_to_borrower_lends_nothing_when_one_of_them_is_no_member_any_more(gone: str) -> None:
+    """It looks inside its own change, because either may have left while the share waited (GitHub #527)."""
+    cluster = _make_cluster("cluster")
+    spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
+    owner = _ConduitStub("owner-1", _SpellbookStub([spell]))
+    borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
+    cluster.add_member(owner._id)
+    cluster.add_member(borrower._id)
+    cluster.add_shared_spell(owner._id, spell.spell_index)
+    cluster.members.discard(gone)
+
+    cluster.share_to_borrower(owner, borrower)
+
+    assert borrower.contract_calls == []
 
 
 def test_share_to_borrower_rejects_non_normal_owner() -> None:
@@ -257787,6 +258900,8 @@ def test_share_to_borrower_continues_after_exception() -> None:
         _SpellbookStub([]),
         raise_on={"contract": {spell_one.spell_id}},
     )
+    cluster.add_member(owner._id)
+    cluster.add_member(borrower._id)
     cluster.add_shared_spell(owner._id, spell_one.spell_index)
     cluster.add_shared_spell(owner._id, spell_two.spell_index)
 
@@ -257798,17 +258913,17 @@ def test_share_to_borrower_continues_after_exception() -> None:
     }
 
 
-def test_remove_shared_from_borrower_skips_missing_spell() -> None:
-    """Verify remove_shared_from_borrower ignores unresolved SpellIndex entries."""
+def test_remove_shared_from_borrower_goes_by_the_mark_when_the_spell_is_gone() -> None:
+    """What the owner shares now doesn't matter. Until 0.2.8369, what had changed since stayed lent (GitHub #527)."""
     cluster = _make_cluster("cluster")
     owner = _ConduitStub("owner-1", _SpellbookStub([]))
     borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
-    missing_index = SpellIndex("missing")
-    cluster.add_shared_spell(owner._id, missing_index)
+    cluster.add_shared_spell(owner._id, SpellIndex("missing"))
 
-    cluster.remove_shared_from_borrower(owner, borrower, aetheric_frame="frame-x")
+    cluster.remove_shared_from_borrower(owner, borrower)
 
-    assert borrower.remove_root_calls == []
+    assert borrower._conduit_ward.given_back == ["cluster:cluster:owner-1:"]
+    assert owner._conduit_ward.given_back == []
 
 
 def test_set_auto_link_dependencies_coerces_bool(cluster: ConduitCluster) -> None:
@@ -258123,11 +259238,7 @@ def test_handle_leave_removes_leaver_owned_roots_from_peers() -> None:
     cluster.handle_join(conduit_b)
     cluster.handle_leave(conduit_a)
 
-    assert {
-        "root_spell_id": cluster._cluster_root_id(conduit_a._id, spell_a.spell_id),
-        "conduit": conduit_a,
-        "aetheric_frame": "frame-x",
-    } in conduit_b.remove_root_calls
+    assert conduit_b._conduit_ward.given_back == [cluster._mark(conduit_a._id)]
 
 
 def test_handle_leave_skips_missing_peer() -> None:
@@ -258328,6 +259439,8 @@ def test_share_to_borrower_uses_default_frame_when_owner_missing_attr() -> None:
     spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
     owner = _ConduitNoFrameStub("owner-1", _SpellbookStub([spell]))
     borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
+    cluster.add_member(owner._id)
+    cluster.add_member(borrower._id)
     cluster.add_shared_spell(owner._id, spell.spell_index)
 
     cluster.share_to_borrower(owner, borrower)
@@ -258335,45 +259448,27 @@ def test_share_to_borrower_uses_default_frame_when_owner_missing_attr() -> None:
     assert borrower.contract_calls[0]["aetheric_frame"] == "default"
 
 
-def test_remove_shared_from_borrower_continues_after_exception() -> None:
-    """Verify remove_shared_from_borrower continues after a removal error."""
+def test_remove_shared_from_borrower_rejects_a_borrower_that_is_no_normal_conduit() -> None:
+    """Only roots are members, so a child conduit has nothing to give back."""
     cluster = _make_cluster("cluster")
-    spell_one = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
-    spell_two = _SpellStub("spell-2", Existence.unique_per_conduit_cluster)
-    owner = _ConduitStub("owner-1", _SpellbookStub([spell_one, spell_two]))
-    borrower = _ConduitStub(
-        "borrower-1",
-        _SpellbookStub([]),
-        raise_on={"remove": {spell_one.spell_id}},
-    )
-    cluster.add_shared_spell(owner._id, spell_one.spell_index)
-    cluster.add_shared_spell(owner._id, spell_two.spell_index)
+    owner = _ConduitStub("owner-1", _SpellbookStub([]))
+    borrower = _ConduitStub("borrower-1", _SpellbookStub([]), conduit_state=ConduitState.lesser)
 
-    cluster.remove_shared_from_borrower(owner, borrower)
+    with pytest.raises(RuntimeError, match="normal conduit"):
+        cluster.remove_shared_from_borrower(owner, borrower)
 
-    assert {call["root_spell_id"] for call in borrower.remove_root_calls} == {
-        cluster._cluster_root_id(owner._id, spell_one.spell_id),
-        cluster._cluster_root_id(owner._id, spell_two.spell_id),
-    }
+    assert borrower._conduit_ward.given_back == []
 
 
-def test_remove_shared_from_borrower_uses_normal_borrower() -> None:
-    """Verify remove_shared_from_borrower operates on a normal borrower conduit."""
-    cluster = _make_cluster("cluster")
-    spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
-    owner = _ConduitStub("owner-1", _SpellbookStub([spell]))
-    borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
-    cluster.add_shared_spell(owner._id, spell.spell_index)
+def test_what_a_cluster_lends_begins_with_its_mark() -> None:
+    """A leave and the cluster's end find by the mark what a join has lent."""
+    cluster = _make_cluster("team")
 
-    cluster.remove_shared_from_borrower(owner, borrower)
-
-    assert borrower.remove_root_calls == [
-        {
-            "root_spell_id": cluster._cluster_root_id(owner._id, spell.spell_id),
-            "conduit": owner,
-            "aetheric_frame": "default",
-        }
-    ]
+    assert cluster._cluster_root_id("owner-1", "spell-1") == "cluster:team:owner-1:spell-1"
+    assert cluster._cluster_root_id("owner-1", "spell-1").startswith(cluster._mark("owner-1"))
+    assert cluster._mark("owner-1").startswith(cluster._mark())
+    assert not cluster._cluster_root_id("owner-1", "spell-1").startswith(cluster._mark("owner-2"))
+    assert not _make_cluster("team2")._cluster_root_id("owner-1", "spell-1").startswith(cluster._mark())
 
 
 # ----------------------------------------------------------------------
@@ -374689,7 +375784,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/support/compiler_test_suppo
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/test_codegen_creation_compilers_core.py
-CONTENT SHA256: 7d0891f0c4c5259d0c005be1c0007df3028d6b608b06742e105533bedf11e60a
+CONTENT SHA256: d6dae6591eae47de11be94b3cde16a33d5f4d80d76494f21a27e3904f6b99e01
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests for direct codegen_creation compiler entrypoints and helpers."""
@@ -374893,6 +375988,35 @@ def test_solo_overrides_compiler_emits_compiled_code_and_preserves_override_beha
         (("solo-over", result), {})
     ]
     assert caller_creations.add_many_calls == []
+
+
+def test_solo_overrides_executor_calls_without_arguments_when_there_is_no_payload() -> None:
+    """No payload means that the class is built as it stands."""
+    executor = solo_overrides_compiler_module.compile_solo_overrides_codegen_creation_executor(
+        spell=_make_spell("solo-plain"),
+        solo_emit_key="many",
+    )
+
+    assert executor(_meld_for(_make_recording_creations()), None) == "value:solo-plain"
+    assert executor(_meld_for(_make_recording_creations()), {}) == "value:solo-plain"
+
+
+def test_solo_overrides_compiler_says_when_the_emitted_source_is_broken(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A fault in the emitted source is Melder's own, and names the lane's compiler."""
+
+    def refuse(*, source: str, source_name: str) -> None:
+        """Fail like `compile` does for text that isn't Python."""
+        raise SyntaxError("invalid syntax")
+
+    monkeypatch.setattr(solo_overrides_compiler_module, "get_or_compile_executor_code", refuse)
+
+    with pytest.raises(RuntimeError, match="Solo overrides codegen executor generation failed") as failed:
+        solo_overrides_compiler_module.compile_solo_overrides_codegen_creation_executor(
+            spell=_make_spell("solo-broken"),
+            solo_emit_key="many",
+        )
+
+    assert isinstance(failed.value.__cause__, SyntaxError)
 
 
 def _make_no_overrides_step_row(spell_id: str) -> dict[str, object]:
