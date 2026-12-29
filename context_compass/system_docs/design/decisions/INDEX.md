@@ -389,8 +389,18 @@ borrowers come along in the same step, and each checks the new version itself, a
 2026-12-29, #458. For ConduitWard, Creations. It replaces a sentence of D16.
 
 When an arriving object needs a place that is already taken, the transfer raises before anything changes. A
-`many` needs no place, so the new owner's own ones stay, and end with its conduit (D11). *Not built yet.*
+`many` needs no place, so the new owner's own ones stay, and end with its conduit (D11). Built in Melder 0.2.8358.
 Turned down: the arriving object takes the place, and the other one is never closed.
+
+### D72. A managed pool that was left behind is ended when its spell comes back
+
+2026-12-29, #458 and #497. For ConduitWard, Creations. An exception to D16 and D71.
+
+A managed pool that was left behind at a transfer, and that nobody can lease from any more, is ended when the
+spell comes back: its idle objects are closed, and the arriving pool takes its place. An object that is still
+lent out then belongs to whoever has it, and giving it back at the end of its `with` block raises an error that
+says so. The reason: a transfer moves the pool, which builds the objects, and an object that somebody has out is
+a thing of its own. Built in Melder 0.2.8358.
 
 ## Marks and checks
 

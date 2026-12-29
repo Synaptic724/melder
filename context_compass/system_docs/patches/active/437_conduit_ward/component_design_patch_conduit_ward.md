@@ -44,16 +44,18 @@
     cleans them up (D48). Only the store of the borrower itself is touched. Its child conduits keep theirs (D48),
     and so do its spell spaces and its cluster (*recovered*). An index link does the same when it begins and when it
     ends (*proposed*). *Not kept today* (canvas 8).
-  - They drop no other object than those (*proposed*). *Not kept today:* a sever, and the end of a lender, also drop
-    an object whose class takes something through another link (#405). Taking back a parked version does the same
-    (canvas 10). A managed spell that takes something through a `SpellContract` loses its pool, too (#404).
+  - They drop no other object than those: the end of a link, whether by a sever, by the end of its lender or by
+    taking back a version, drops only what was borrowed through that link (the owner, 2026-12-29, #405). A
+    managed spell keeps its pool (#404).
   - A borrower never gets more than the spell's own permission, except under `whitelist_all` (*published*). `block`
     is nothing that somebody can ask for, so a pull that asks for it is refused (*proposed*). *Not kept today:*
     #422, and under `default` too, for a spell whose own permission is `create` or `read` (run, #437). An index link
     lends no version whose own permission is too small (*proposed*). While such a version is active, the borrower
     has nothing in its place, and the error says why. *Not kept today* (canvas 2).
-  - When a conduit ends, letting go of its links takes nothing out of its store before it has been disposed (D11).
-    *Not kept today:* #403.
+  - When a conduit ends, letting go of its links takes nothing out of its store before it has been disposed
+    (D11). At the end of a frame, a borrower ends before its lender, so each consumer is closed while what it
+    uses is still open. In a ring of borrowers, one of them ends after what it uses (the owner, 2026-12-29,
+    #403).
   - A child conduit stands in its parent's list for as long as it's in use (*recovered*, #354). When a parent ends,
     all its children end, and all their failures are raised together (*published*). *Not kept today* by the call
     that ends only the children: their failures stand in the log (canvas 11).
@@ -68,7 +70,7 @@
   that it holds, and to end what it owns. **Used:** its conduit calls it, as the conduit itself ends. A second
   cleanup does nothing. It holds the links, the contracts and the list of children of its conduit. At the end,
   the children end first. A conduit that is ending, or whose frame is ending, takes nothing out of its store
-  when a link of it ends (*proposed*). *Not kept today:* #403 (run by melder_design_eng, #485).
+  when a link of it ends (*proposed*).
 
   | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
   | --- | --- | --- | --- |
@@ -77,11 +79,9 @@
   | A share in a link: which spell, with which permission | The link | One for all, with its own lock | When it's taken back, or with the link |
   | A borrowed spell | The lender's Book | See Binding Pipeline | The borrower only lets go of it |
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #403, #404, #405, #414 (canvas 5), #415, #422 and #426. melder_design_eng
-  found more on 2026-12-25 (#437): a lookup of borrowed spells that doesn't take the ward's lock, and a pull
-  with dependencies that follows only what a class takes by its type. #403 comes from the end of a conduit's own
-  links, which takes objects out of the store before they're closed (run by melder_design_eng, #485; the line
-  above on an ending conduit repairs it). Without a ticket yet: canvas 1, 2, 4, 8, 10 and 11.
+- **State:** Built. Known differences: #415, #422 and #426. melder_design_eng found more on 2026-12-25 (#437): a
+  lookup of borrowed spells that doesn't take the ward's lock, and a pull with dependencies that follows only
+  what a class takes by its type. Without a ticket yet: canvas 1, 2, 4, 8, 10 and 11.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
@@ -239,9 +239,7 @@ spell. With an *index link*, it asks for all versions, and follows the lender fr
       mark says that the first policy has been set, and its text promises an error for a second one, but nobody
       reads the mark. And three notes about work to be done stand at the top of the module. One of them asks for
       what #422 is about.
-- **Known faults that start here:** #403, the end of a conduit takes objects out of its store before they have been
-  closed. #404, a pull or the end of a link takes away the pool of a managed spell. #405, the end of a link also
-  drops objects that borrow over another link.
+- **Known faults that started here,** repaired in 0.2.8358: #403, #404 and #405.
 
 ### `Contract`
 
@@ -356,10 +354,10 @@ For **"every borrower hears of a change at its lender"** (*proposed*):
 
 For **"after a failed pull, nothing has changed"** (*recovered*, not kept today):
 
-16. The borrower has a link to A and one to B, and nothing is lent over the one to A. It pulls a spell from B with
-    its dependencies, and it holds one of those already, with another permission. The call is refused. Both links
-    are still there, and nothing new is lent. *Today*, the link to A is gone (#414, run by melder_design_eng on
-    2026-12-25). With a blocked dependency, the call is refused before anything has changed, as it should be.
+16. The borrower has a link to A and one to B, and nothing is lent over the one to A. It pulls a spell from B
+    with its dependencies, and it holds one of those already, with another permission. The call is refused. Both
+    links are still there, and nothing new is lent. As today since 0.2.8358 (#414). With a blocked dependency,
+    the call is refused before anything has changed, as it should be.
 17. One version of an index was pulled with `read`. The borrower links the whole index with `create`. The call is
     refused. The version that was pulled is still lent, and nothing else of the index is. *Today*, a part of the
     index stays lent.

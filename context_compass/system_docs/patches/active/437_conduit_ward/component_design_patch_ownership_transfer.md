@@ -12,25 +12,29 @@
 ## The entry, for a part that has none
 
 - **Job:** Hands a spell over to another root conduit of the same world, which owns it from then on. It doesn't
-  repair what the spell needs in its new place. *Not kept today:* a transfer to a child conduit is accepted, and
-  leaves the spell where no meld finds it (#478).
+  repair what the spell needs in its new place. A transfer's target has to be a root, and anything else is
+  refused (the owner, 2026-12-29, #478).
 - **Promises:**
   - The spell moves with all its versions, and keeps its id (*published*). Nobody else can take that id in between
     (*recovered*, #361).
-  - The stored objects move along, so a `unique` stays one object (*published*, D16). *Not kept today* when somebody
-    melds it at the new owner meanwhile (#410), and for a `dict` (#468). An object of a lineage stays with its
-    lineage (*published*).
+  - The stored objects move along, so a `unique` stays one object (*published*, D16). *Not kept today* when
+    somebody melds it at the new owner meanwhile (#410). An object of a lineage stays with its lineage
+    (*published*).
   - When an arriving object needs a place that is taken, the transfer raises before anything changes (the owner,
     2026-12-29, D71). When the place is taken only while the spell moves, the transfer fails and takes back what
-    it did. *Not kept today:* #458.
+    it did. One exception (D72): a managed pool that was left behind at a transfer, and that nobody can lease
+    from any more, is ended when the spell comes back; its idle objects are closed, and the arriving pool takes
+    its place. An object that is still lent out then belongs to whoever has it, and giving it back at the end of
+    its `with` block raises an error that says so.
   - When the caller leaves the objects behind, Melder doesn't know them any more, and the new owner builds its own
     (*published*, D16).
   - What the spell depends on stays with the old owner, unless the caller takes it along (*published*, D16). So the
     new owner can start out broken, and it repairs that itself.
   - After a failed transfer, everything is as it was. What couldn't be taken back stands in the error and in an
     incident (D16).
-  - The call says what it has done: who has lost the spell, and what couldn't be moved (*proposed*). *Not kept
-    today:* it gives back its plan (canvas 18 and 19).
+  - The call says what it has done: who has lost the spell, and what couldn't be moved (*proposed*). A
+    dependency whose place is taken while the spells move stays with the old owner, and the call doesn't name it
+    (run by melder_1, #497). *Not kept today:* it gives back its plan (canvas 18 and 19).
 - **What people see:** While it runs, a meld of the spell is refused, and the error says that it's being transferred
   (*proposed*). *Not kept today:* the error says that the check of the spell has failed, and names no reason.
   Afterward, the old owner can't meld it any more (*published*). A transfer disposes nothing (*published*). One into
@@ -65,8 +69,7 @@
   | The objects that move with it (D16) | The new owner's store | See Creations | When that scope ends |
 - **How we'll know:** `component_design_patch_conduit_ward.md`, cases 4 to 6 and 23 to 28. And by the case under
   "Its checks".
-- **State:** Built. Known differences: #210, #410, #458, #468 and #478. Without a ticket yet: canvas 16 to 20
-  and 22. By reading, a real transfer isn't cleaned up (the table under "Cleanup").
+- **State:** Built. Known differences: #210 and #410. Without a ticket yet: canvas 16 to 20 and 22.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).

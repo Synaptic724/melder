@@ -18,9 +18,8 @@
   object, a new one, a refusal, or a wait.
 - **Promises:**
   - When a scope ends, every object in its store gets its disposal methods, each once and in their order
-    (*published*, D11). What its class takes, and from whom, makes no difference. The idle objects of a pool count,
-    too. *Not kept today:* #403, and #404 for the idle object of a managed class that takes something through a
-    `SpellContract` (run by melder_design_eng on 2026-12-25, #438).
+    (*published*, D11). What its class takes, and from whom, makes no difference. The idle objects of a pool
+    count, too.
   - The newest object ends first, so nothing is closed before the objects that were built on it (*published*, the
     owner's decision of 2026-08-01). *Not kept today* in five cases (canvas 3, #470).
   - When a disposal method fails, the others still run, and all the failures are raised together once the scope has
@@ -56,10 +55,8 @@
   - A `unique` of any kind has one object in its store at most, however many threads ask at the same moment.
   - Four things take an object out of a store: the end of its scope, a purge, a transfer (D16), and a contract
     change while the conduit goes on (D48). Nothing else does.
-  - When the scope itself ends, no object leaves the store before its disposal methods have run. *Not kept today:*
-    #403.
-  - A transfer and a contract change treat every object alike, whatever its type is (*proposed*). *Not kept today*
-    for a `dict` (canvas 1, #468).
+  - When the scope itself ends, no object leaves the store before its disposal methods have run.
+  - A transfer and a contract change treat every object alike, whatever its type is (*proposed*).
   - Building one object, or closing it, holds up no other one (*recovered*).
   - With `limited_quantity` and `queue`, no more objects are alive than the limit allows. An object that was built
     with an `override` doesn't count (the owner's decision of 2026-10-16), and when somebody lowers the limit, those
@@ -84,9 +81,8 @@
   | A pool of managed objects | The store of its root | One for all. Taking one that's ready, and giving one back, need no lock | With the store: its objects end, and the pool lets go of its spell. It lets go of its other references too (#491) |
   | A lease on a managed object | Whoever took it | One thread | When it's given back, it lets go of the object and the pool |
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #403, #404, #468 (canvas 1), #469 (canvas 2), #470 (canvas 3), #458 (canvas
-  5) and #459 (canvas 10). Canvas 4 has no ticket yet. Not built yet: D54 (#460). By reading, a managed pool keeps
-  references after its cleanup (the table under "Cleanup").
+- **State:** Built. Known differences: #469 (canvas 2), #470 (canvas 3) and #459 (canvas 10). Canvas 4 has no
+  ticket yet. Not built yet: D54 (#460).
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
@@ -141,13 +137,14 @@ one of those points, as the canvas `canvases/creations.md` numbers them.
   - People who use Melder, through `purge`, `has_live_creation` and `describe_live_creation_status`, and through
     what the README promises in "Teardown Is Part of Registration".
 - **What looks odd:**
-  1. **An object that is a `dict` stays where it is.** That is what a function may return, or a class that is built
-     on `dict`. A transfer moves all other objects of a spell (D16). This one stays with the old owner, and the new
-     one builds a second. After a contract change, it isn't let go either, so the next meld hands it out again. The
-     check behind it comes from the time when a spell space kept its objects in the store of its conduit, in a
-     `dict`. That ended on 2026-05-30, and only the check stayed. *Run by melder_0 on 2026-12-25 (#457).* It reaches
-     further than read: a bound class that is built on `dict` gets a second object at the new owner, too, and each
-     of the two is closed at the end of its own owner. The ticket is #468.
+  1. **An object that is a `dict` stays where it is.** That is what a function may return, or a class that is
+     built on `dict`. A transfer moves all other objects of a spell (D16). This one stays with the old owner,
+     and the new one builds a second. After a contract change, it isn't let go either, so the next meld hands it
+     out again. The check behind it comes from the time when a spell space kept its objects in the store of its
+     conduit, in a `dict`. That ended on 2026-05-30, and only the check stayed. *Run by melder_0 on 2026-12-25
+     (#457).* It reaches further than read: a bound class that is built on `dict` gets a second object at the
+     new owner, too, and each of the two is closed at the end of its own owner. The ticket is #468. *Repaired in
+     0.2.8358.*
   2. **A `unique` function that returns `None` is called again.** For the store, nothing is there. The next meld
      calls the function once more. When it takes nothing from Melder, that meld then fails with "Key ... already
      exists in creations". When it does take something, it's called at every meld, and nothing says so. No decision
@@ -180,9 +177,7 @@ one of those points, as the canvas `canvases/creations.md` numbers them.
   7. **How to end an object is written twice,** here and in `ManagedSpellQuantity`: each method once, in its order,
      also after a failure. The reason is in the code: the two modules would otherwise need each other. Both say the
      same today.
-- **Known faults that reach this object, and start in others:** #403, an object that takes something through a
-  `SpellContract` is taken out before the scope ends, and isn't closed. #404, a managed spell of that kind loses its
-  pool. In both, ConduitWard takes them out, and the store does as it's told.
+- **Known faults that reached this object, and started in others,** repaired in 0.2.8358: #403 and #404.
 
 ### `ConduitCreations`
 
@@ -296,9 +291,9 @@ method. Nobody severs anything:
    `close` has run once.
 7. The object was made in a child conduit. As today: it's closed when the child ends.
 8. The world has no links. Everything is as it is today.
-9. The borrower has two lenders, and one class for each. The first lender ends, and then the borrower. The object
-   that was built on the first lender isn't closed. That is meant (D48). The class that borrows from the second
-   lender still gives the same object in between, and that one is closed at the borrower's end (*proposed*, #405).
+9. The borrower has two lenders, and one class for each. The first lender ends, and then the borrower. The
+   object that was built on the first lender isn't closed. That is meant (D48). The class that borrows from the
+   second lender still gives the same object in between, and that one is closed at the borrower's end (#405).
    *Today*, that object is dropped, too.
 
 What stands as *today* in 14, 15 and 17 was run by melder_0 and melder_design_eng on 2026-12-25 (#457, #438).

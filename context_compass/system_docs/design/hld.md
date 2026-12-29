@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 28, of 2026-12-29.
+**Signed off:** Not yet. This is a draft. It's draft 29, of 2026-12-29.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 28. Not signed off |
+| Status | Draft 29. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -343,8 +343,7 @@ half-built world that agents repair. That work was closed unfinished on 2026-10-
 world (melder_0's answer on #398):
 
 - *Nothing has changed* after a failed link or its end, a pull or its removal, a transfer, an upgrade, or a
-  load. When a transfer can't take something back, it says what. By reading, there is one exception: a failed
-  pull with dependencies can end empty links (canvas of ConduitWard, 5).
+  load. When a transfer can't take something back, it says what.
 - *The change stands, by decision,* after a bind or a notch whose check failed (D13, D14). When something goes wrong
   in a window of several binds, in a scan, or in the caller's own hook after a bind, it raises, and what was bound
   stays. The program stops there, and the user corrects it (the owner, 2026-12-25).
@@ -426,11 +425,8 @@ it has what it knows and what it decides.
    skipped. A wrong parent that somebody has staged in MutationResearch then stops every bind of something new in
    the process. And when the research record of a notch fails, lender and borrower can't meld any more (#402).
 10. `unrestricted_module_mutations`, a setting of MutationResearch, is required, and nothing reads it.
-11. When a conduit ends, an object whose class takes something through a `SpellContract` isn't disposed, and no
-    error says so. D11 and the README promise that it is (#403). A sever, and the end of a lender, also drop objects
-    that borrow through another link (#405).
-12. A managed spell that takes something through a `SpellContract` loses its pool after a pull or the end of a link,
-    and can't be melded any more (#404).
+11. Repaired in 0.2.8358 (#403, #405).
+12. Repaired in 0.2.8358 (#404).
 13. A class annotation is matched by the class's name alone. So an object of another class can arrive, and nothing
     raises (#408). By D53, it has to raise. The README promises "only the spell of that class".
 14. When a `unique` is transferred while somebody melds it, a second object can appear, and nobody ever closes it.
@@ -452,11 +448,10 @@ it has what it knows and what it decides.
     the README says that a static room can change nothing. It creates and links nothing, but it can use live
     objects, and that is meant (D52, #428). The docs promise that a room learns what is withheld by its name, and
     never what's inside.
-21. Four promises about stored objects aren't kept in rare cases (canvas of Creations, 1 to 4, and #468 to #470). A
-    `dict` doesn't move along when its spell gets another owner. A `unique` function that returns `None` is called
-    again. After a purge, an `override`, a notch, a new plugin or a transfer, a dependency can be closed before the
-    object that was built on it (run on 2026-12-25, #457 and #438). And an object that is finished late can lie in a
-    scope that somebody else uses by then.
+21. Three promises about stored objects aren't kept in rare cases (canvas of Creations, 2 to 4, and #469 and
+    #470). A `unique` function that returns `None` is called again. After a purge, an `override`, a notch, a new
+    plugin or a transfer, a dependency can be closed before the object that was built on it (run on 2026-12-25,
+    #457 and #438). And an object that is finished late can lie in a scope that somebody else uses by then.
 22. What a borrower gets isn't always what the texts say (canvas of ConduitWard, 1, 2 and 10). With `read`, it can
     build like with `create`. An index link can lend a version that was bound with `block`. And after a notch at the
     lender, the calls that look at contracts answer wrongly about a version that was pulled before.
@@ -593,3 +588,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   docs (D70, #512).
 - 2026-12-29, draft 28, melder_architect: the owner decided that a transfer refuses when an arriving object's
   place is taken (D71, #458), which replaces a sentence of D16.
+- 2026-12-29, draft 29, melder_architect: wave 3 is built (0.2.8358). Items 11 and 12 are repaired, and a
+  managed pool that is left behind is an exception (D72).
