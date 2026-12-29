@@ -180,7 +180,7 @@ class StructuralSnapshot:
         return requirements
 
     @staticmethod
-    def structural_key(spell: "Spell") -> Optional[Dict[str, Any]]:
+    def structural_key(spell: Spell) -> Optional[Dict[str, Any]]:
         """
         Build the per-spell key of a structural payload.
 
@@ -213,7 +213,7 @@ class StructuralSnapshot:
         }
 
     @staticmethod
-    def _world_entry(spell: "Spell") -> str:
+    def _world_entry(spell: Spell) -> str:
         """
         Internal
 
@@ -240,7 +240,7 @@ class StructuralSnapshot:
         return entry if requirements is None else f"{entry}={requirements.meaning}"
 
     @staticmethod
-    def world_stamp(spellbook: "Spellbook") -> str:
+    def world_stamp(spellbook: Spellbook) -> str:
         """
         Digest the world inputs that a plan of this Book is made from.
 

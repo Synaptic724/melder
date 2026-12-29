@@ -2704,13 +2704,13 @@
     },
     "src": {
       "bundle": {
-        "bytes": 12790498,
-        "lines": 311836,
+        "bytes": 12790598,
+        "lines": 311837,
         "path": "llm_support/llm_full_src.txt",
-        "sha256": "43d6c88b939507df8a5bb279a6c37d250002d0558f7ddbc209fd016686476c9d"
+        "sha256": "e1870c46bfe95052332053068e482e728036845cad8b863158827127f8d763b9"
       },
-      "content_bytes": 12426818,
-      "content_lines": 307022,
+      "content_bytes": 12426918,
+      "content_lines": 307023,
       "file_count": 601,
       "files": {
         "src/melder/__architecture__.py": {
@@ -4358,9 +4358,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements.py": {
-          "content_bytes": 11686,
-          "content_lines": 334,
-          "content_sha256": "d6f5bba815fb9fcac19b0dab8679215280982274f30ff7c1d0247096c9836a6d",
+          "content_bytes": 11792,
+          "content_lines": 335,
+          "content_sha256": "278d187d1e4006d32943f93bff2ea0a84edc86cebc73207032ec95e8936e0eb1",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements_finder.py": {
@@ -4370,9 +4370,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py": {
-          "content_bytes": 33241,
+          "content_bytes": 33235,
           "content_lines": 736,
-          "content_sha256": "d176077c0dac621ec98e6c591d60639621bd75789073240733471483816d3f9a",
+          "content_sha256": "04f0484aafac0f5dc83537e138bf62609d3312f391033d18c036c596737941f3",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/symbolic_graph/spell_symbolic_dependency.py": {
@@ -6324,9 +6324,9 @@
         "bytes": 117575,
         "lines": 623,
         "path": "llm_support/llm_full_src_index.md",
-        "sha256": "4fe272a8e967170b892ffdd6e6ec3fc9344bc7fe8005a62d12ed9d30584bd99a"
+        "sha256": "37dde1556fb536b8a0c9db513fe90f4d3d08081f06ecbb6ef41cb1349d6cc372"
       },
-      "source_fingerprint": "6baef06d8e22b36b107d699dade5ae7565a0d84b0d345d12af2de98f1f9d0df1"
+      "source_fingerprint": "cb94fb692d9b546e8d5ab8a51add6151cd162c7d340c38610fca79c499cad1c5"
     },
     "tests": {
       "bundle": {

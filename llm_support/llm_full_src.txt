@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 6baef06d8e22b36b107d699dade5ae7565a0d84b0d345d12af2de98f1f9d0df1
+SOURCE FINGERPRINT: cb94fb692d9b546e8d5ab8a51add6151cd162c7d340c38610fca79c499cad1c5
 FILE COUNT: 601
 
 ================================================================================
@@ -133271,7 +133271,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/s
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements.py
-CONTENT SHA256: d6f5bba815fb9fcac19b0dab8679215280982274f30ff7c1d0247096c9836a6d
+CONTENT SHA256: 278d187d1e4006d32943f93bff2ea0a84edc86cebc73207032ec95e8936e0eb1
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -133355,7 +133355,7 @@ class SpellRequirements(Cleanable):
             existence: Existence,
             spellframe: Any,
             binding_name: Optional[str],
-            parameters: Optional[List["SpellParameterRequirement"]] = None,
+            parameters: Optional[List[SpellParameterRequirement]] = None,
     ) -> None:
         """
         Initialize one phase-1 requirements artifact for a spell.
@@ -133388,7 +133388,7 @@ class SpellRequirements(Cleanable):
         self._existence: Existence = existence
         self._spellframe: Any = spellframe
         self._binding_name: Optional[str] = binding_name
-        self._parameters: List["SpellParameterRequirement"] = (
+        self._parameters: List[SpellParameterRequirement] = (
             parameters if parameters is not None else []
         )
         # None until `meaning` is read for the first time.
@@ -133403,7 +133403,8 @@ class SpellRequirements(Cleanable):
         Deterministically tear down this requirements artifact.
 
         This will cascade cleanup to all contained
-        :class:`SpellParameterRequirement` instances.
+        :class:`SpellParameterRequirement` instances. An error in one of them is
+        dropped, so that the others still get cleaned. A second call does nothing.
         """
         if self._cleaned:
             return
@@ -134954,7 +134955,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/s
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py
-CONTENT SHA256: d176077c0dac621ec98e6c591d60639621bd75789073240733471483816d3f9a
+CONTENT SHA256: 04f0484aafac0f5dc83537e138bf62609d3312f391033d18c036c596737941f3
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
@@ -135139,7 +135140,7 @@ class StructuralSnapshot:
         return requirements
 
     @staticmethod
-    def structural_key(spell: "Spell") -> Optional[Dict[str, Any]]:
+    def structural_key(spell: Spell) -> Optional[Dict[str, Any]]:
         """
         Build the per-spell key of a structural payload.
 
@@ -135172,7 +135173,7 @@ class StructuralSnapshot:
         }
 
     @staticmethod
-    def _world_entry(spell: "Spell") -> str:
+    def _world_entry(spell: Spell) -> str:
         """
         Internal
 
@@ -135199,7 +135200,7 @@ class StructuralSnapshot:
         return entry if requirements is None else f"{entry}={requirements.meaning}"
 
     @staticmethod
-    def world_stamp(spellbook: "Spellbook") -> str:
+    def world_stamp(spellbook: Spellbook) -> str:
         """
         Digest the world inputs that a plan of this Book is made from.
 

@@ -79,7 +79,7 @@ class SpellRequirements(Cleanable):
             existence: Existence,
             spellframe: Any,
             binding_name: Optional[str],
-            parameters: Optional[List["SpellParameterRequirement"]] = None,
+            parameters: Optional[List[SpellParameterRequirement]] = None,
     ) -> None:
         """
         Initialize one phase-1 requirements artifact for a spell.
@@ -112,7 +112,7 @@ class SpellRequirements(Cleanable):
         self._existence: Existence = existence
         self._spellframe: Any = spellframe
         self._binding_name: Optional[str] = binding_name
-        self._parameters: List["SpellParameterRequirement"] = (
+        self._parameters: List[SpellParameterRequirement] = (
             parameters if parameters is not None else []
         )
         # None until `meaning` is read for the first time.
@@ -127,7 +127,8 @@ class SpellRequirements(Cleanable):
         Deterministically tear down this requirements artifact.
 
         This will cascade cleanup to all contained
-        :class:`SpellParameterRequirement` instances.
+        :class:`SpellParameterRequirement` instances. An error in one of them is
+        dropped, so that the others still get cleaned. A second call does nothing.
         """
         if self._cleaned:
             return
