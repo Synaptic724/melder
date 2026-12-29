@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 7841cfa2d2dde3a258f8cfcb831b9b71a6f35636216ef32fe0b54ab0425c77e6
+SOURCE FINGERPRINT: 96abae6b9316d8971d33b5d51cc00ebbb1e6d3245a812513866f006600f23897
 FILE COUNT: 603
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 40045d29f4b2c1a02d03554e628e2751b85a4ff8ac82e05cbecbfb8cd84682d5
+CONTENT SHA256: 59156838205a7e430c651ee9b589886484e696312430e2e2f4b4282b0529381d
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8370"
+__version__ = "0.2.8371"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -12145,11 +12145,12 @@ END FILE: src/melder/aether/aetheric_frame/aetheric_frame_configuration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/conduit_cloud.py
-CONTENT SHA256: 51b99362dab058a7afa0553d44ba0a209544bc8144ac95d8c2ff886be5584beb
+CONTENT SHA256: 650098bd771659f9fe4e1cfd32f00cc216d7b17c7489a8784383a61891a5e9ed
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
-from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple, ClassVar
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Set, Tuple, ClassVar
 
 if TYPE_CHECKING:
     from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
@@ -12161,6 +12162,7 @@ from melder.utilities.helpers.ulid_factory import new_ulid
 
 # Melder imports
 from melder.aether.conduit.conduit_cluster import ConduitCluster
+from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
 from melder.aether.aetheric_frame.dev_ops.devops_identity import DevopsIdentity
 from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
@@ -13049,6 +13051,38 @@ class ConduitCloud(Cleanable):
             del self._conduit_clusters[self._cluster_names_by_id.pop(cluster.id)]
             return True
 
+    @contextmanager
+    def _outside_clusters(self, conduit_id: str) -> Iterator[None]:
+        """
+        Internal
+        Keep a conduit that is in no cluster out of every cluster while the caller changes what forbids it.
+
+        Contract:
+            - Refuses a conduit that is in a cluster, or being admitted to one.
+            - Holds the Cloud lock while the caller runs, so no join of this conduit can start meanwhile.
+              Keep the block to the one write that needs it.
+
+        Args:
+            conduit_id (str): The conduit.
+
+        Threading:
+            Takes the Cloud lock for the whole block. The caller may hold the conduit's ward lock; nothing
+            that holds the Cloud lock takes a ward lock.
+
+        Raises:
+            RuntimeError: If the conduit is in a cluster.
+
+        Returns:
+            Iterator[None]: The context in which the caller writes.
+        """
+        with self._lock:
+            if conduit_id in self._pending_cluster_admissions or self.get_clusters_for_conduit(conduit_id):
+                raise RuntimeError(
+                    f"Conduit {conduit_id} is in a cluster, and a block_all conduit takes part in none. Remove "
+                    f"it from the cluster first."
+                )
+            yield
+
     def add_conduit_to_cluster(self, conduit: Conduit, cluster_name: str) -> None:
         """
         Add one conduit to one frame-local cluster.
@@ -13096,6 +13130,13 @@ class ConduitCloud(Cleanable):
         with self._lock:
             cluster = self._get_cluster(cluster_name)
             self._assert_normal_conduit(conduit)
+            # A `block_all` conduit takes part in no contract, so it joins no cluster (#422). Read under the
+            # Cloud lock, which `set_new_policy("block_all")` holds while it looks for a membership.
+            if conduit.policy is Policies.block_all:
+                raise RuntimeError(
+                    f"Conduit {conduit.id} has policy block_all, which takes part in no contract, so it joins "
+                    f"no cluster. Set another policy first."
+                )
             # Exclusive membership: reserve before releasing the Cloud lock so
             # competing adds cannot both observe an unclaimed conduit. The
             # reservation covers add_member's publication and recording callback.
@@ -49031,7 +49072,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 7972cc99e7010a85217673d6a94e305b75a6a8a7dc0b6d67e3958c3dbac3195b
+CONTENT SHA256: 23352c78dd239d6ef02769aa51afb412eed1be373f944e05d14764ccd200dbee
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -50821,6 +50862,32 @@ class Conduit(Cleanable):
             return True
         return frame_configuration.system_state is not SystemState.dynamic
 
+    def _refuse_disabled_contract_mutation(self) -> None:
+        """
+        Internal
+        Refuse one of the program's own contract calls when the frame disables contract mutation.
+
+        Contract:
+            - Reads the frame posture's `disable_contract_mutation`; a Book without a posture refuses nothing.
+            - Only the public contract calls ask it. Melder's own changes of contracts - a cluster's shares, a
+              load, the cleanup of a root or a spell, severing and ownership transfer - don't.
+
+        Raises:
+            RuntimeError: If the frame disables contract mutation.
+
+        Returns:
+            None.
+        """
+        frame_configuration = self._spellbook._aetheric_frame_configuration
+        if frame_configuration is not None and frame_configuration.disable_contract_mutation:
+            self._logger.error(
+                "Contract mutation is disabled on this frame", "_refuse_disabled_contract_mutation",
+            )
+            raise RuntimeError(
+                "[CONDUIT] This frame disables contract mutation (disable_contract_mutation=True), so a "
+                "contract can't be added or removed. Conjure the frame without that setting to change contracts."
+            )
+
     def _transaction_blocked_for_current_posture(
             self,
             transaction_name: Optional[Union[str, ChangeTransactionType]],
@@ -51975,6 +52042,8 @@ class Conduit(Cleanable):
 
         Raises:
             RuntimeError: If dynamic environment is not enabled.
+            RuntimeError: If `policy` is `block_all` and the conduit has a link or is in a cluster. Sever and
+                leave first: nothing is cut unasked. `whitelist_all` can be set while links exist.
             ValueError: If `policy` is a string that names no `Policies` member.
 
         Returns:
@@ -57209,8 +57278,56 @@ class Conduit(Cleanable):
             bool | None: True if the contract was created, False otherwise. None if an internal error occurs.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        return self._add_spell_to_contract(
+            spell=spell,
+            spell_id=spell_id,
+            conduit=conduit,
+            conduit_id=conduit_id,
+            permissions=permissions,
+            aetheric_frame=aetheric_frame,
+            reason=reason,
+            root_spell_id=root_spell_id,
+            link_dependencies=link_dependencies,
+        )
+
+    def _add_spell_to_contract(
+            self,
+            *,
+            spell: Optional[Spell] = None,
+            spell_id: Optional[str] = None,
+            conduit: Optional["Conduit"] = None,
+            conduit_id: Optional[str] = None,
+            permissions: str = "create",
+            aetheric_frame: str = "default",
+            reason: DetailReason = DetailReason.manual,
+            root_spell_id: Optional[str] = None,
+            link_dependencies: bool = False,
+    ) -> Optional[bool]:
+        """
+        Internal
+        Lend one spell over a link: what `add_spell_to_contract` does, without the frame's contract switch.
+
+        Contract:
+            - For Melder's own lending, a cluster's shares and a load, which `disable_contract_mutation`
+              doesn't refuse (0.2.8371, GitHub #482). The program's calls go through the public method.
+            - Everything else is as there: it joins the active link or cluster transaction, or opens one of
+              its own, records the contract and fires the created hook.
+
+        Args:
+            spell, spell_id, conduit, conduit_id, permissions, aetheric_frame, reason, root_spell_id,
+            link_dependencies: As for `add_spell_to_contract`.
+
+        Raises:
+            RuntimeError: As for `add_spell_to_contract`.
+
+        Returns:
+            Optional[bool]: As for `add_spell_to_contract`.
         """
         self._qualify_contracts()
         mediator = self._get_required_transaction_mediator()
@@ -57324,6 +57441,7 @@ class Conduit(Cleanable):
             bool: True if the index link was created.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If contract qualification fails (cleaned / not normal /
                 not dynamic), or -- when reusing an existing window -- no active
                 link transaction is present.
@@ -57332,6 +57450,7 @@ class Conduit(Cleanable):
             concurrent bind/link cannot deadlock the add.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
         mediator = self._get_required_transaction_mediator()
         reuse_active_transaction = mediator.get_active_request() is not None
         if reuse_active_transaction:
@@ -57413,6 +57532,7 @@ class Conduit(Cleanable):
             aetheric_frame: Frame override used to locate the target conduit.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If contract qualification fails (cleaned / not normal /
                 not dynamic), or -- when reusing an existing window -- no active
                 link transaction is present.
@@ -57425,6 +57545,7 @@ class Conduit(Cleanable):
             None.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
         mediator = self._get_required_transaction_mediator()
         reuse_active_transaction = mediator.get_active_request() is not None
         if reuse_active_transaction:
@@ -57502,10 +57623,12 @@ class Conduit(Cleanable):
             Dict: Dictionary of `spell_id` -> success boolean for each attempted contract.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
         self._require_link_transaction_for_contract(
             conduit=conduit,
             conduit_id=conduit_id,
@@ -57586,10 +57709,12 @@ class Conduit(Cleanable):
             bool | None: True if the spell was successfully removed from the contract, False otherwise. None if an internal error occurs.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
         self._require_link_transaction_for_contract(
             conduit=conduit,
             conduit_id=conduit_id,
@@ -57650,10 +57775,12 @@ class Conduit(Cleanable):
             dict: Dictionary of `spell_id` -> success boolean for each removal attempt.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
         self._require_link_transaction_for_contract(
             conduit=conduit,
             conduit_id=conduit_id,
@@ -57725,6 +57852,7 @@ class Conduit(Cleanable):
             Guarded via the contract-qualification path.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If no suitable link transaction is active.
 
         Returns:
@@ -57735,6 +57863,36 @@ class Conduit(Cleanable):
             root_spell_id:
                 The root spell whose contracted details should be untracked across
                 every peer contract this conduit participates in.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        return self._remove_root_from_contracts(
+            root_spell_id=root_spell_id,
+            conduit=conduit,
+            conduit_id=conduit_id,
+            aetheric_frame=aetheric_frame,
+        )
+
+    def _remove_root_from_contracts(self, *, root_spell_id: str, conduit: Optional["Conduit"] = None,
+                                   conduit_id: Optional[str] = None, aetheric_frame: str = "default") -> dict:
+        """
+        Internal
+        Take a root and its dependencies back out of contracts: what `remove_root_from_contracts` does,
+        without the frame's contract switch.
+
+        Contract:
+            - For Melder's own changes, a cluster taking back what it lent, which `disable_contract_mutation`
+              doesn't refuse (0.2.8371, GitHub #482).
+            - Needs an active link or cluster transaction, as the public method does.
+
+        Args:
+            root_spell_id, conduit, conduit_id, aetheric_frame: As for `remove_root_from_contracts`.
+
+        Raises:
+            RuntimeError: As for `remove_root_from_contracts`.
+
+        Returns:
+            dict: As for `remove_root_from_contracts`.
         """
         self._qualify_contracts()
         self._require_link_transaction_for_contract(
@@ -58209,7 +58367,7 @@ END FILE: src/melder/aether/conduit/conduit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_cluster.py
-CONTENT SHA256: 50f18ffd81922a5cf49db0c77b44e40f5a122b64fa5503fc98a14074f4eceb64
+CONTENT SHA256: 1fd03dd11b1ad8883a1110a896f5741038808f8da79d703b28be9f2360abf33b
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -58230,6 +58388,7 @@ from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
 from melder.aether.conduit.creations.creations import Creations
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
+from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request import (
     ChangeTransactionType,
 )
@@ -59570,10 +59729,10 @@ class ConduitCluster(Cleanable):
                         ChangeTransactionType.CLUSTER_LINK,
                         conduits=[peer, owner],
                     ):
-                        peer.add_spell_to_contract(
+                        peer._add_spell_to_contract(
                             spell=spell,
                             conduit=owner,
-                            permissions=spell.permissions,
+                            permissions=Permissions.for_lending(spell.permissions),
                             aetheric_frame=self._aetheric_frame_name,
                             reason=DetailReason.root,
                             root_spell_id=cluster_root_id,
@@ -59618,7 +59777,7 @@ class ConduitCluster(Cleanable):
                     ChangeTransactionType.CLUSTER_LINK,
                     conduits=[peer, owner],
                 ):
-                    peer.remove_root_from_contracts(
+                    peer._remove_root_from_contracts(
                         root_spell_id=cluster_root_id,
                         conduit=owner,
                         aetheric_frame=self._aetheric_frame_name,
@@ -59631,10 +59790,10 @@ class ConduitCluster(Cleanable):
                         ChangeTransactionType.CLUSTER_LINK,
                         conduits=[peer, owner],
                     ):
-                        peer.add_spell_to_contract(
+                        peer._add_spell_to_contract(
                             spell=spell,
                             conduit=owner,
-                            permissions=spell.permissions,
+                            permissions=Permissions.for_lending(spell.permissions),
                             aetheric_frame=self._aetheric_frame_name,
                             reason=DetailReason.manual,
                             root_spell_id=spell.spell_id,
@@ -59701,10 +59860,10 @@ class ConduitCluster(Cleanable):
                 with share_window:
                     if owner_id not in self.members or borrower._id not in self.members:
                         return
-                    borrower.add_spell_to_contract(
+                    borrower._add_spell_to_contract(
                         spell=spell,
                         conduit=owner,
-                        permissions=spell.permissions,
+                        permissions=Permissions.for_lending(spell.permissions),
                         aetheric_frame=self._aetheric_frame_name,
                         reason=DetailReason.root,
                         root_spell_id=cluster_root_id,
@@ -60196,7 +60355,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: 2f50bee305245e1c6ded071c4a61fce8c3cb6e3253a7aec6e06d2ccade907dc6
+CONTENT SHA256: d03b903e8aca760d1b52e3f47b3b1743fa98a6c58593dd2cd9cea5a3b09e44f2
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -60989,7 +61148,9 @@ class ConduitWard(Cleanable):
             RuntimeError: If the Conduit is cleaned.
             RuntimeError: If dynamic environment is not enabled.
             RuntimeError: If the Conduit is a lesser Conduit.
-            RuntimeError: If attempting to set to `block_all` or `whitelist_all` while contracts exist.
+            RuntimeError: If attempting to set to `block_all` while contracts exist, or while the Conduit is
+                in a cluster: a `block_all` conduit takes part in no contract, and nothing is cut unasked.
+                `whitelist_all` only opens more, so it can be set while contracts exist.
         """
         if not self._dynamic:
             self._logger.error(
@@ -61010,15 +61171,24 @@ class ConduitWard(Cleanable):
 
         with self._lock:
             new_policy = EnumHelpers.convert_enum_and_check(policy, Policies)
-            if (new_policy == Policies.block_all or new_policy == Policies.whitelist_all) and len(self._contracts) > 0:
-                self._logger.error(
-                    "set_new_policy: block/whitelist with existing contracts",
-                    method_name="_set_new_policy",
-                    owner_id=self._id, owner_display=self._display_name,
-                    mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
-                )
-                raise RuntimeError("Cannot set policy to 'block_all' or 'whitelist_all' when there are existing contracts.")
-            self._policy = new_policy
+            if new_policy == Policies.block_all:
+                if len(self._contracts) > 0:
+                    self._logger.error(
+                        "set_new_policy: block_all with existing contracts",
+                        method_name="_set_new_policy",
+                        owner_id=self._id, owner_display=self._display_name,
+                        mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
+                    )
+                    raise RuntimeError(
+                        "Cannot set policy to 'block_all' when there are existing contracts. Sever every "
+                        "link first."
+                    )
+                # A cluster lends over links, so a member leaves first. The Cloud holds its lock while it looks
+                # and the policy is written, so that no join comes in between.
+                with self._conduit_cloud._outside_clusters(self._conduit._id):
+                    self._policy = new_policy
+            else:
+                self._policy = new_policy
             self._logger.info(
                 f"set_new_policy -> {self._policy.name}",
                 method_name="_set_new_policy",
@@ -61052,6 +61222,7 @@ class ConduitWard(Cleanable):
             RuntimeError: If attempting to link to a conduit in a different frame.
             RuntimeError: If dynamic environment is not enabled.
             RuntimeError: If policy forbids initiating outbound links or target forbids inbound links.
+            RuntimeError: If either side has policy block_all, which takes part in no contract.
         """
         if target_conduit._conduit_state is ConduitState.lesser:
             self._logger.error(
@@ -61167,6 +61338,20 @@ class ConduitWard(Cleanable):
             target_id = target_conduit._id
             if self._find_contract(target_conduit):
                 return True
+            # A `block_all` conduit takes part in no contract (#422). Read under both ward locks, so that no
+            # `set_new_policy` comes between this and the publication.
+            for ward in (ward_a, ward_b):
+                if ward._policy == Policies.block_all:
+                    self._logger.error(
+                        "link: a side has policy block_all",
+                        method_name="_create_new_contract",
+                        owner_id=self._id, owner_display=self._display_name,
+                        mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
+                    )
+                    raise RuntimeError(
+                        f"Cannot link: conduit '{ward._conduit._name or ward._conduit._id}' has policy block_all, "
+                        f"which takes part in no contract."
+                    )
 
             spellbook_a = self._conduit._spellbook
             spellbook_b = ward_b._conduit._spellbook
@@ -62093,8 +62278,10 @@ class ConduitWard(Cleanable):
 
         Raises:
             RuntimeError: If the conduit policy prevents contracting (`block_all`).
-            RuntimeError: If the spell doesn't have the required permissions (`create`, `read`).
-            RuntimeError: If the spell is blocked (`Permissions.block`) and policy isn't `whitelist_all`.
+            RuntimeError: If the borrower asks for `block`, which nobody can ask for.
+            RuntimeError: If the policy isn't `whitelist_all` and the spell's own permission doesn't allow
+                what is asked (`create` needs `create`; `read` needs `read` or `create`; a blocked spell
+                allows neither). `whitelist_all` lends every spell for what is asked.
             RuntimeError: If the spell is not owned by the proposing conduit.
         """
         spell_permissions = self._get_spell_permissions(spell)
@@ -62106,7 +62293,20 @@ class ConduitWard(Cleanable):
                 mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
             )
             raise RuntimeError("Cannot contract spells when policy is set to block_all.")
-        if permissions == Permissions.create and spell_permissions != Permissions.create:
+        if permissions == Permissions.block:
+            self._logger.error(
+                "check_spell_if_eligible: block asked",
+                method_name="_check_spell_if_eligible",
+                owner_id=self._id, owner_display=self._display_name,
+                mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
+            )
+            raise RuntimeError(
+                "Cannot contract spells with block permissions: `block` is nothing that a borrow can ask for. "
+                "Ask for create or read."
+            )
+        # `whitelist_all` lends every spell for what the borrower asks, also one bound with `block` (#422).
+        whitelisted = conduit._conduit_ward._policy == Policies.whitelist_all
+        if not whitelisted and permissions == Permissions.create and spell_permissions != Permissions.create:
             self._logger.error(
                 "check_spell_if_eligible: create requested but spell not create",
                 method_name="_check_spell_if_eligible",
@@ -62116,7 +62316,11 @@ class ConduitWard(Cleanable):
             raise RuntimeError(
                 f"Spell '{spell.spell_name}' does not have create permissions, cannot contract with create permissions."
             )
-        if permissions == Permissions.read and spell_permissions not in (Permissions.read, Permissions.create):
+        if (
+                not whitelisted
+                and permissions == Permissions.read
+                and spell_permissions not in (Permissions.read, Permissions.create)
+        ):
             self._logger.error(
                 "check_spell_if_eligible: read requested but spell not read/create",
                 method_name="_check_spell_if_eligible",
@@ -62126,14 +62330,6 @@ class ConduitWard(Cleanable):
             raise RuntimeError(
                 f"Spell '{spell.spell_name}' does not have read permissions, cannot contract with read permissions."
             )
-        if spell_permissions == Permissions.block and conduit._conduit_ward._policy != Policies.whitelist_all:
-            self._logger.error(
-                "check_spell_if_eligible: spell blocked and not whitelist_all",
-                method_name="_check_spell_if_eligible",
-                owner_id=self._id, owner_display=self._display_name,
-                mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
-            )
-            raise RuntimeError("Cannot contract spells with block permissions.")
         if spell._owner_conduit_id != conduit._id:
             self._logger.error(
                 "check_spell_if_eligible: not owner",
@@ -65810,11 +66006,11 @@ END FILE: src/melder/aether/conduit/conduit_ward/contract/details.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/permissions/permissions.py
-CONTENT SHA256: 39e60004918ae276aaa2db004bec33bb3166269c4e79fcb28404f7969d460e04
+CONTENT SHA256: de9e93adbe36b68a9b5eef8bef58d7376c0eccb34ae4ffa2cae068dd7ae337da
 SOURCE ENCODING: utf-8
 ================================================================================
 from enum import StrEnum
-from typing import Optional
+from typing import Optional, Union
 
 class Permissions(StrEnum):
     """
@@ -65828,8 +66024,9 @@ class Permissions(StrEnum):
       that spell
 
     The members describe how much downstream behavior they permit, and the
-    ward logic deliberately never escalates a contracted spell beyond the
-    spell's own local permission. Values are exact member-name strings; the
+    ward logic never escalates a contracted spell beyond the spell's own
+    local permission, except under `Policies.whitelist_all`, which lends every
+    spell for what the borrower asks. Values are exact member-name strings; the
     historical numeric values 1-3 remain readable by value and in old pickles.
 
     - `read`:
@@ -65844,7 +66041,8 @@ class Permissions(StrEnum):
     - `block`:
       the spell should not be contractable in normal flows. The ward treats
       this as a hard stop unless a broader override policy such as
-      `Policies.whitelist_all` explicitly allows exposure.
+      `Policies.whitelist_all` explicitly allows exposure. It is a value of a
+      spell only: a borrow can't ask for `block` (0.2.8371, GitHub #422).
 
     Registration:
         MELDER KERNEL, USER-FACING as a value. A user passes `Permissions.create` into
@@ -65855,7 +66053,8 @@ class Permissions(StrEnum):
         (the ward-level directional gate). The non-escalation rule stated above
         is the load-bearing invariant: a contracted spell is never granted
         MORE than the spell's own local permission, so a peer can only ever
-        receive a capability the owner already holds. `ContractTypes` labels
+        receive a capability the owner already holds - unless the owner's
+        conduit is `whitelist_all`, which lends what is asked. `ContractTypes` labels
         which side of the relationship a `Detail` was written from, and
         `DetailReason` records whether the entry was a root grant or a
         transitive dependency pull.
@@ -65875,11 +66074,32 @@ class Permissions(StrEnum):
     AGENT_PURPOSE:
         access: public. Capability ceiling for a spell: read (resolve/inspect only), create
         (creation-capable, implies read), block (hard stop). Pass to Spellbook.bind(...). A
-        contract never grants more than the spell's own permission.
+        contract never grants more than the spell's own permission, except from a whitelist_all conduit.
     """
     read = "read"   # Allows read/resolve access only.
     create = "create" # Allows creation-capable use and implies read.
     block = "block"  # Blocks sharing/contracting in normal flows.
+
+    @staticmethod
+    def for_lending(own: Union[str, Permissions]) -> Permissions:
+        """
+        Name the permission that Melder asks for when it lends a spell by itself.
+
+        A cluster's shares and a transfer's re-lends ask for the spell's own permission. A spell bound with
+        `block` is lent only by a `whitelist_all` conduit, which counts it as `create`, so `create` is asked
+        for it; under every other policy the ward refuses it, whatever is asked.
+
+        Args:
+            own: The spell's own permission, a member or its value.
+
+        Returns:
+            Permissions: `create` for a blocked spell, else the spell's own.
+
+        Raises:
+            ValueError: If `own` names no permission.
+        """
+        permissions = Permissions(own)
+        return Permissions.create if permissions is Permissions.block else permissions
 
     @classmethod
     def _missing_(cls, value: object) -> Optional[Permissions]:
@@ -65904,7 +66124,7 @@ END FILE: src/melder/aether/conduit/conduit_ward/permissions/permissions.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/policies/policies.py
-CONTENT SHA256: a92242d283747964f64a90c53990faf734b9777dd46737f099db5d9fc532497b
+CONTENT SHA256: bf0a4227ac96d9767b9aa5cde77151bc37f81971e57c3fa59d1d75852b8f79e9
 SOURCE ENCODING: utf-8
 ================================================================================
 from enum import StrEnum
@@ -65918,35 +66138,38 @@ class Policies(StrEnum):
     remain accepted by value, including in older enum pickle payloads.
 
     These policies primarily matter in dynamic mode, where wards are allowed to
-    form and sever contracts at runtime. They describe how permissive a ward is
-    about three different control surfaces:
+    form and sever contracts at runtime. They govern two things: who may start a
+    link, and what the ward lends.
 
-    - whether this conduit may initiate outbound grants
-    - whether it may accept inbound borrowed spells
-    - whether normal per-spell permission and whitelist checks are enforced or
-      bypassed
-
-    The policy is therefore broader than a simple visibility flag. It changes
-    whether contracts can be formed at all, whether direction is restricted,
-    and whether a spell marked as blocked can still become visible under an
-    explicit permissive mode.
+    | Policy | Starts a link | Is linked to | Borrows | Lends |
+    | --- | --- | --- | --- | --- |
+    | `default` | yes | yes | yes | by the spell's own permission |
+    | `whitelist_all` | yes | yes | yes | every spell, for create or read |
+    | `block_all` | no | no | no | nothing |
+    | `inbound_only` | no | yes | yes | by the spell's own permission |
+    | `outbound_only` | yes | no | yes | by the spell's own permission |
 
     Modes:
         - `default`:
-          normal contracting behavior. Outbound and inbound flows are both
-          allowed, but every spell still has to satisfy its own permission and
-          whitelist rules.
+          links both ways. Each spell is lent by its own permission, and a spell
+          bound with `block` is not lent at all.
         - `whitelist_all`:
-          expose local spells without requiring per-spell whitelist flags and
-          allow otherwise blocked entries to pass the normal ward gate.
+          links both ways, and every spell is lent for what the borrower asks,
+          `create` or `read`, also one bound with `block`. It only opens more, so it
+          can be set while links exist.
         - `block_all`:
-          reject dynamic contracting attempts from this ward surface entirely.
+          the conduit takes part in no contract: no link from either side and no
+          cluster. It can be set only on a conduit with no link and in no cluster.
         - `inbound_only`:
-          allow borrowed inbound contracts, but refuse attempts to initiate new
-          outbound contracts from this ward.
+          the conduit can't start a link; it can be linked to, and then lends and
+          borrows as under `default`.
         - `outbound_only`:
-          allow this ward to grant outward, but reject inbound borrowing
-          requests initiated by peers.
+          the conduit can't be linked to; it can start a link, and then lends and
+          borrows as under `default`.
+
+    `block` is a permission of a spell, never something a borrow can ask for.
+    To keep one spell in, bind it with `block`; to keep a conduit out of every
+    contract, give it `block_all`.
 
     Registration:
         MELDER KERNEL, USER-FACING as a value. Guarding and using are orthogonal here:
@@ -65961,7 +66184,8 @@ class Policies(StrEnum):
         spell once a contract exists). `ContractTypes` then labels each stored
         `Detail` by perspective and `DetailReason` records why it exists. A
         contract only grants when the ward policy admits the direction AND the
-        spell's own permission allows the capability.
+        spell's own permission allows the capability (under `whitelist_all`,
+        whatever the spell was bound with).
 
     System Context:
         Policy is only half-live: these modes "primarily matter in dynamic
@@ -65970,7 +66194,7 @@ class Policies(StrEnum):
         `sever_link(...)` raise outside dynamic mode - so in an automatic-mode
         world the other four values are unreachable rather than merely unused.
         `whitelist_all` is the one mode that can OVERRIDE a per-spell decision:
-        it lets a spell marked `Permissions.block` pass the ward gate. That
+        it lends every spell, also one marked `Permissions.block`. That
         makes it the widest authority in the conduit layer and the value to
         reach for last, not first.
 
@@ -65979,7 +66203,8 @@ class Policies(StrEnum):
     AGENT_PURPOSE:
         access: public. Ward contracting mode: default, whitelist_all, block_all, inbound_only,
         outbound_only. Pass to conjure(...). Only default is legal when dynamic=False.
-        whitelist_all is the one mode that can override a per-spell block.
+        whitelist_all is the one mode that can override a per-spell block; block_all takes part in no
+        contract; inbound_only and outbound_only only say who may start a link.
     """
     default = "default"
     whitelist_all = "whitelist_all"
@@ -66012,7 +66237,7 @@ END FILE: src/melder/aether/conduit/conduit_ward/policies/policies.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
-CONTENT SHA256: 94ce4ac9c39a4165fa380f2ab1c0c4046ed357dfc8c7e93db1b8f3f564504e15
+CONTENT SHA256: 4349d100ccc2eaca9d2c5fc1e29b9004a0efbc3fde351d1e0ec5e97773ac4064
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -67718,7 +67943,7 @@ class TransferOfOwnership(Cleanable):
         """
         self.check_cleaned()
         try:
-            permissions = spell_obj.permissions
+            permissions = Permissions.for_lending(spell_obj.permissions)
         except AttributeError:
             permissions = Permissions.read
         if existed_before:
@@ -68573,7 +68798,7 @@ class TransferOfOwnership(Cleanable):
                                         spell=spell_obj,
                                         conduit=peer,
                                         conduit_id=peer._id,
-                                        permissions=spell_obj.permissions,
+                                        permissions=Permissions.for_lending(spell_obj.permissions),
                                         reason=DetailReason.manual,
                                         root_spell_id=spell_obj.spell_id,
                                         link_dependencies=True,
@@ -82846,7 +83071,7 @@ END FILE: src/melder/aether/conduit/spell_space/spell_space_thread_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/bind.py
-CONTENT SHA256: 58a761b8267400b3a9cc12afd61cfd81855a7e267d9c552d27d38ea90f1c20b8
+CONTENT SHA256: d46499329766737f5decea0676815d9ce76dbf2f6db1c1a6e9db54c9053a0275
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -83720,16 +83945,6 @@ class Bind(Cleanable):
             # manifest, hashed apart, so one object is one spell: the duplicate-id refusals downstream
             # refuse a second registration of it.
             spell_id: str = self._spell_code_digest.spell_id(spell)
-            # The index keeps the binding of its first version - this one: the kind of spellframe and the
-            # address it gives - and every later version of it must be bound the same way
-            # (`SpellIndex.check_admits`, run before a version is staged or moved onto it).
-            spell_index = SpellIndex.for_binding(
-                spell_id,
-                spellframe=spellframe,
-                spell_name=str(spell_name),
-                binding_name=binding_name,
-            )
-
             # Check if this should be treated as an "existing creation"
             is_instance = isinstance(
                 binding_profile, (InstanceBindingProfile, OtherBindingProfile)
@@ -83777,39 +83992,56 @@ class Bind(Cleanable):
             # ------------------------------------------------------------------
             # 6. Construct the Spell object
             # ------------------------------------------------------------------
-            new_spell = Spell(
-                spell=spell,
-                spell_index=spell_index,
+            # The index is made only here, after every check that can refuse the bind, and it is ended when
+            # `Spell` itself refuses (0.2.8371, GitHub #500).
+            # The index keeps the binding of its first version - this one: the kind of spellframe and the
+            # address it gives - and every later version of it must be bound the same way
+            # (`SpellIndex.check_admits`, run before a version is staged or moved onto it).
+            spell_index = SpellIndex.for_binding(
+                spell_id,
                 spellframe=spellframe,
-                binding_name=binding_name,
                 spell_name=str(spell_name),
-                existence=existence,
-                spell_type=spell_type,
-                profile=provisional_general_profile,
-                spell_id=spell_id,
-                permissions=permissions,
-                aetheric_frame=aetheric_frame,
-                existing_object=spell if is_instance else None,
-                spellbook=self._spellbook,
-                disposal_method_names=resolved_disposal_method_names,
-                resolvable=resolvable,
-                spellframe_kind=spellframe_kind,
-                implemented_protocols=implemented_protocols,
-                managed_spell_mode=normalized_managed_mode,
-                managed_spell_limit=normalized_managed_limit,
-                managed_spell_timeout_seconds=normalized_managed_timeout,
-                managed_spell_reset_methods=normalized_managed_reset_methods,
-                managed_spell_baseline_idle=normalized_elastic_retention[0],
-                managed_spell_stretch_percent=normalized_elastic_retention[1],
-                managed_spell_settle_time_seconds=normalized_elastic_retention[2],
-                managed_spell_decay_percent_per_interval=normalized_elastic_retention[3],
-                managed_spell_decay_interval_seconds=normalized_elastic_retention[4],
-                # Owner ruling 2026-07-19: leftover bind kwargs flow into
-                # Spell's OWN kwargs channel (Spell.__init__ stores them as
-                # spell.metadata). Native params stay sovereign: a colliding
-                # key fails loudly from Spell's signature.
-                **kwargs,
+                binding_name=binding_name,
             )
+            constructed = False
+            try:
+                new_spell = Spell(
+                    spell=spell,
+                    spell_index=spell_index,
+                    spellframe=spellframe,
+                    binding_name=binding_name,
+                    spell_name=str(spell_name),
+                    existence=existence,
+                    spell_type=spell_type,
+                    profile=provisional_general_profile,
+                    spell_id=spell_id,
+                    permissions=permissions,
+                    aetheric_frame=aetheric_frame,
+                    existing_object=spell if is_instance else None,
+                    spellbook=self._spellbook,
+                    disposal_method_names=resolved_disposal_method_names,
+                    resolvable=resolvable,
+                    spellframe_kind=spellframe_kind,
+                    implemented_protocols=implemented_protocols,
+                    managed_spell_mode=normalized_managed_mode,
+                    managed_spell_limit=normalized_managed_limit,
+                    managed_spell_timeout_seconds=normalized_managed_timeout,
+                    managed_spell_reset_methods=normalized_managed_reset_methods,
+                    managed_spell_baseline_idle=normalized_elastic_retention[0],
+                    managed_spell_stretch_percent=normalized_elastic_retention[1],
+                    managed_spell_settle_time_seconds=normalized_elastic_retention[2],
+                    managed_spell_decay_percent_per_interval=normalized_elastic_retention[3],
+                    managed_spell_decay_interval_seconds=normalized_elastic_retention[4],
+                    # Owner ruling 2026-07-19: leftover bind kwargs flow into
+                    # Spell's OWN kwargs channel (Spell.__init__ stores them as
+                    # spell.metadata). Native params stay sovereign: a colliding
+                    # key fails loudly from Spell's signature.
+                    **kwargs,
+                )
+                constructed = True
+            finally:
+                if not constructed:
+                    spell_index.cleanup()
 
         # User callbacks may register hooks or bind recursively; do not hold the
         # construction lock while calling them. The captured tuples stay stable.
@@ -149009,7 +149241,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: 499a5779739aa2d972f22bc068bb9b929cfbafb0283d0c5d3a591af4d1f4b763
+CONTENT SHA256: d89b79a742c26c76d0f482f3ba215e89b10524eda35ec5f46086e901fe232cbf
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -159241,8 +159473,9 @@ class Spellbook(Cleanable):
             - **Non-dynamic mode (dynamic=False)**: only `"default"` is allowed (linking disabled).
             - **Dynamic mode (dynamic=True and `system_state` is dynamic)**:
                 * `"default"`: normal per-spell rules.
-                * `"whitelist_all"` / `"block_all"`: override per-spell whitelist behaviour.
-                * `"inbound_only"` / `"outbound_only"`: directional link restrictions.
+                * `"whitelist_all"`: lend every spell for create or read, also one bound with `block`.
+                * `"block_all"`: take part in no contract - no link from either side and no cluster.
+                * `"inbound_only"` / `"outbound_only"`: say who may start a link; nothing else changes.
 
         Hook integration
         ----------------
@@ -182748,7 +182981,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/load_plan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/restore_engine.py
-CONTENT SHA256: 66fc0a348d6dd4fdf9c519c90fa8a3569e5a29e7eb0ffc889ee4713f816239fc
+CONTENT SHA256: 4babd3f6bc523ebebbf33d151d421aceb0a2a78d170f3643e7dc2dc402e2a21d
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -182760,6 +182993,8 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union, TYPE_CHECKING, cast
 
+from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
+from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.crystallizer.crystal_analysis.conduit_hierarchy import ConduitHierarchy
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 
@@ -185677,6 +185912,14 @@ class RestoreEngine(Cleanable):
                 ),
             )
             return
+        # A `block_all` conduit takes part in no contract (#422). A load is all-or-nothing, so a link that an
+        # older version let through is left out and named, rather than failing the whole load.
+        if initiator.policy is Policies.block_all or target.policy is Policies.block_all:
+            self._report.add_shortfall(
+                "conduit", conduit_id,
+                "link_left_out_block_all: {0}".format(target_recorded_id),
+            )
+            return
         initiator.link(target)
         self._report.record_built("link")
         # S1 identity surface: translate the recorded contract ULID
@@ -185778,6 +186021,13 @@ class RestoreEngine(Cleanable):
                     ),
                 )
                 continue
+            if member.policy is Policies.block_all:
+                # A `block_all` conduit joins no cluster (#422); an older version could record one as a member.
+                self._report.add_shortfall(
+                    "cluster", cluster_id,
+                    "member_left_out_block_all: {0}".format(member_recorded_id),
+                )
+                continue
             cloud.add_conduit_to_cluster(member, str(cluster_name))
             self._report.record_built("cluster_member")
         if payload.get("leader_conduit_id") is not None:
@@ -185801,6 +186051,8 @@ class RestoreEngine(Cleanable):
         Stage 9 (LAST): re-grant recorded contract details.
 
         Contract:
+            - A contract of a `block_all` conduit, and a loan asked as `block`, are left out and named in the
+              report (0.2.8371, GitHub #422).
             - Detail spell_ids follow the recorded-to-live translation when a
               replayed bind returned another spell_id (its code moved since the
               record), within the granting conduit's Book (0.2.8214); unchanged
@@ -185812,7 +186064,8 @@ class RestoreEngine(Cleanable):
               under the owner per the ward eligibility check). Either way
               the PEER is the borrower, and the live re-grant verb is
               borrower-called naming the owner - so EVERY detail replays
-              as peer.add_spell_to_contract(conduit=owning_side) inside a
+              as peer._add_spell_to_contract(conduit=owning_side), Melder's own
+              call, which the frame's contract switch doesn't refuse, inside a
               borrower-opened link-transaction window.
             - Replayed details re-record as "received" regardless of the
               original label; the relationship is identical, the label
@@ -185867,6 +186120,10 @@ class RestoreEngine(Cleanable):
                 "endpoint_not_rebuilt",
             )
             return
+        if side_a.policy is Policies.block_all or side_b.policy is Policies.block_all:
+            # The link of a `block_all` conduit was left out, so there is nothing to lend over (#422).
+            self._report.add_shortfall("contract", contract_id, "contract_left_out_block_all")
+            return
         for granter, granter_key, details_key in (
                 (side_a, "conduit_a_id", "details_a"),
                 (side_b, "conduit_b_id", "details_b"),
@@ -185884,15 +186141,22 @@ class RestoreEngine(Cleanable):
                 borrower = side_b if granter is side_a else side_a
                 recorded_spell_id = str(detail.get("spell_id"))
                 live_spell_id = self._translate_spell(granter_book_id, recorded_spell_id)
+                permissions = str(detail.get("permissions", "create")).lower()
+                if permissions == Permissions.block.value:
+                    # Nobody can ask for `block` (#422); an older version could, so the loan is left out.
+                    self._report.add_shortfall(
+                        "contract", contract_id,
+                        "loan_asked_as_block_left_out: {0}".format(live_spell_id),
+                    )
+                    continue
                 with borrower.transaction(
                         "link", conduits=[borrower, granter]
                 ):
-                    borrower.add_spell_to_contract(
+                    # Melder's own call: `disable_contract_mutation` refuses the program's, not a load (#482).
+                    borrower._add_spell_to_contract(
                         spell_id=live_spell_id,
                         conduit=granter,
-                        permissions=str(
-                            detail.get("permissions", "create")
-                        ).lower(),
+                        permissions=permissions,
                     )
                 self._report.record_built("contract_detail")
         for subscriptions_key in ("index_details_a", "index_details_b"):

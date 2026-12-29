@@ -19,8 +19,8 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8370"
-SOURCE_SHA256 = "86699dbcbb6bbfa02316bbf9496de4528ce746ccffd3288b30e54b9cd3435149"
+BUILT_FOR_VERSION = "0.2.8371"
+SOURCE_SHA256 = "63da9e4d1db3c7acf3bf414b78a3dcef5dd88f24decfe693e901f792f1c213fa"
 MARKED_COUNT = 491
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
@@ -139,8 +139,8 @@ AGENT_METADATA = {
     ('melder.aether.conduit.conduit_ward.contract.detail_reason', 'DetailReason'): ('internal', 'access: internal. Why one `Detail` entry exists inside a contract. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.conduit.conduit_ward.contract.details', 'Detail'): ('internal', 'access: internal. Spell-level permission entry stored inside a Contract. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.conduit.conduit_ward.contract.details', 'IndexDetail'): ('internal', 'access: internal. Index-level contract entry stored inside a Contract. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
-    ('melder.aether.conduit.conduit_ward.permissions.permissions', 'Permissions'): ('public', "access: public. Capability ceiling for a spell: read (resolve/inspect only), create (creation-capable, implies read), block (hard stop). Pass to Spellbook.bind(...). A contract never grants more than the spell's own permission."),
-    ('melder.aether.conduit.conduit_ward.policies.policies', 'Policies'): ('public', 'access: public. Ward contracting mode: default, whitelist_all, block_all, inbound_only, outbound_only. Pass to conjure(...). Only default is legal when dynamic=False. whitelist_all is the one mode that can override a per-spell block.'),
+    ('melder.aether.conduit.conduit_ward.permissions.permissions', 'Permissions'): ('public', "access: public. Capability ceiling for a spell: read (resolve/inspect only), create (creation-capable, implies read), block (hard stop). Pass to Spellbook.bind(...). A contract never grants more than the spell's own permission, except from a whitelist_all conduit."),
+    ('melder.aether.conduit.conduit_ward.policies.policies', 'Policies'): ('public', 'access: public. Ward contracting mode: default, whitelist_all, block_all, inbound_only, outbound_only. Pass to conjure(...). Only default is legal when dynamic=False. whitelist_all is the one mode that can override a per-spell block; block_all takes part in no contract; inbound_only and outbound_only only say who may start a link.'),
     ('melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership', 'TransferOfOwnership'): ('internal', "access: internal. Control-plane helper that migrates a spell's SpellIndex between conduit owners. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
     ('melder.aether.conduit.creations.cluster_creations', 'ClusterCreations'): ('internal', "access: internal. Facade over a cluster's team store, active while the cluster has an elected leader. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
     ('melder.aether.conduit.creations.conduit_creations', 'ConduitCreations'): ('internal', 'access: internal. Conduit-owned live creation registry. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
