@@ -81,13 +81,13 @@
     so that they work like a notch. It was never switched on.
 - **Used by, and uses:** Used by Spellbook, and by everything that holds a spell. Uses Spellbook, SpellCompiler,
   which reads what a constructor asks for, Meld, Creations and DevOps Control Plane.
-- **Threads** (D62, D63): any thread may bind, scan or ask for an id, at any moment. The binds of one Book are made
-  one at a time. Hooks run outside that step, because a hook may bind something itself (the owner, 2026-09-21 and
-  2026-09-22). Two threads that bind the same thing at once get one spell and one refusal, and the refused bind is
-  rolled back (the owner, 2026-12-28). Within one Book, the second bind waits for the first. Binds of different
-  Books don't wait for each other: a check on the spell's id and address refuses the second one. The owner doesn't
-  think that they need to be made one at a time, and wants to go over it on a ticket (2026-12-28). *Not kept today*
-  in full beside a cleanup on another thread (#391).
+- **Threads** (D62, D63): any thread may bind, scan or ask for an id, at any moment. The binds of one Book are
+  made one at a time. Hooks run outside that step, because a hook may bind something itself (the owner,
+  2026-09-21 and 2026-09-22). Two threads that bind the same thing at once get one spell and one refusal, and
+  the refused bind is rolled back (the owner, 2026-12-28). Within one Book, the second bind waits for the first.
+  Binds of different Books don't wait for each other: a check on the spell's id and address refuses the second
+  one. The owner doesn't think that they need to be made one at a time, and wants to go over it on a ticket
+  (2026-12-28).
 - **Cleanup, one of its responsibilities** (required in everything, D57 and D64): each thing releases every
   reference that it holds, and ends what it owns. **Used:** its one owner calls it, at the moment in the table. A
   second cleanup does nothing, and nothing uses the thing afterward.
@@ -98,7 +98,7 @@
   | The id service, and what it remembers | The binder | One caller at a time, under the binder's lock. The call that only asks for an id makes its own | With the binder. *Not kept today:* what it remembers stays until the Book ends, and not until the conjure (#409) |
   | A spell | The Spellbook (D12) | One for all. Its lock guards later settings and its cleanup | When it's cleaned up (D15), or when its Book ends. It lets go of the class or object, which it never disposes, and of its hooks, its settings and what was built for it |
   | The index of a spell | The Spellbook | One for all. It has its own lock. Which version is active is read without it | When its last version goes, or when its Book ends. It lets go of its list of versions. Its id and its address, which are plain text, stay |
-  | A scan | The call that runs it | One thread. Each call makes its own | When the call returns. *Not kept today* (by reading): nothing calls its cleanup |
+  | A scan | The call that runs it | One thread. Each call makes its own | When the call returns. Its cleanup runs when the scan ends, also when it fails (#489) |
 
   What a refused bind had made, it releases itself, before the error reaches the caller (the owner, 2026-12-28).
   *Not kept today* when one of the first checks refuses: the version list that was just made is never cleaned up,
@@ -106,10 +106,10 @@
   one bind ends with that bind (the owner, 2026-12-28, #409). A borrower of a spell only lets go of it: that is
   ConduitWard's.
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #409, #411, #462, #463, #464, #465, #471 (case 16) and #472 (canvas 4).
-  Without a ticket yet: canvas 9, the data inside an object (canvas 7), `remove_from_spell_index` (D56), and the
-  cleanup of a scan (under "Cleanup"). Beside other threads: #391. Not built yet: D54 (#460), the inherited members
-  of a Protocol (#461), and a call that changes how something is bound (#241, parked).
+- **State:** Built. Known differences: #409, #411, #462, #463, #464, #465 and #471 (case 16). Without a ticket
+  yet: canvas 9, the data inside an object (canvas 7), `remove_from_spell_index` (D56). Not built yet: D54
+  (#460), the inherited members of a Protocol (#461), and a call that changes how something is bound (#241,
+  parked).
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
@@ -171,10 +171,10 @@ which settings.
      `__init__`. The README says that only the Protocol's own members count. On 2026-12-25, the owner decided that
      those it inherits count, too. It isn't built yet (#461). *From reading.*
   4. **`bind_inactive` skips the checks that `bind` makes on what is bound.** Without a spell, `Bind.bind` gives
-     back a decorator. The public `bind` refuses a missing spell before that, and `bind_inactive` doesn't: it fails
-     with an internal `AttributeError`, and leaves nothing behind. It also parks a number or a text as a version,
-     which `bind` refuses. *Run by melder_design_eng on 2026-12-25 (#441, #472).* Corrected on that day: it said
-     before that this way in can't be reached.
+     back a decorator. The public `bind` refuses a missing spell before that, and `bind_inactive` doesn't: it
+     fails with an internal `AttributeError`, and leaves nothing behind. It also parks a number or a text as a
+     version, which `bind` refuses. *Run by melder_design_eng on 2026-12-25 (#441, #472).* Corrected on that
+     day: it said before that this way in can't be reached. *Repaired in 0.2.8355 (#472).*
 
 ### `SpellCodeDigest`
 

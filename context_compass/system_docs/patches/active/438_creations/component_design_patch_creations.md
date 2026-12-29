@@ -81,7 +81,7 @@
   | --- | --- | --- | --- |
   | A store: the objects of one scope | The conduit, spell space or cluster that it belongs to | One for all, with its own lock | When its scope ends: the pools first, then the objects, newest first |
   | The objects in it | The store (D11) | They're the user's own | Each gets its disposal methods once, and the store lets go of it |
-  | A pool of managed objects | The store of its root | One for all. Taking one that's ready, and giving one back, need no lock | With the store: its objects end, and the pool lets go of its spell. *Not kept today* (by reading): its other references stay until the pool itself is dropped |
+  | A pool of managed objects | The store of its root | One for all. Taking one that's ready, and giving one back, need no lock | With the store: its objects end, and the pool lets go of its spell. It lets go of its other references too (#491) |
   | A lease on a managed object | Whoever took it | One thread | When it's given back, it lets go of the object and the pool |
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #403, #404, #468 (canvas 1), #469 (canvas 2), #470 (canvas 3), #458 (canvas

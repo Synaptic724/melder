@@ -25,7 +25,7 @@
   - What the spell depends on stays with the old owner, unless the caller takes it along (*published*, D16). So the
     new owner can start out broken, and it repairs that itself.
   - After a failed transfer, everything is as it was. What couldn't be taken back stands in the error and in an
-    incident (D16). *Not kept today* for what the borrowers had (canvas 20, #475).
+    incident (D16).
   - The call says what it has done: who has lost the spell, and what couldn't be moved (*proposed*). *Not kept
     today:* it gives back its plan (canvas 18 and 19).
 - **What people see:** While it runs, a meld of the spell is refused, and the error says that it's being transferred
@@ -57,12 +57,12 @@
 
   | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
   | --- | --- | --- | --- |
-  | The transfer itself, with its checks and the steps to take it back | The call that made it | One thread | When the call returns. *Not kept today* (by reading): nothing calls its cleanup on a real transfer, or on the ones it makes for dependencies. Only the look ahead that finds what a transfer touches does |
+  | The transfer itself, with its checks and the steps to take it back | The call that made it | One thread | When the call returns. Its cleanup runs before the call returns, also when it fails, and so does that of each dependency's transfer (#490) |
   | The spell that moves | The new owner's Book, from the moment it moves | See Binding Pipeline | The old owner lets go of it |
   | The objects that move with it (D16) | The new owner's store | See Creations | When that scope ends |
 - **How we'll know:** `component_design_patch_conduit_ward.md`, cases 4 to 6 and 23 to 28. And by the case under
   "Its checks".
-- **State:** Built. Known differences: #210, #410, #458, #468, #475 and #478. Without a ticket yet: canvas 16 to 20
+- **State:** Built. Known differences: #210, #410, #458, #468 and #478. Without a ticket yet: canvas 16 to 20
   and 22. By reading, a real transfer isn't cleaned up (the table under "Cleanup").
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
@@ -130,11 +130,11 @@ one of those points, as the canvas `canvases/conduit_ward.md` numbers them.
   19. **Two things that go wrong inside are passed over.** An object that can't be put into the new owner's store is
       gone from both. And with `include_dependencies=True`, a dependency that can't be moved stays behind, and the
       call returns as if all of it had worked. *From reading.*
-  20. **A failed transfer doesn't give back what the borrowers had.** A borrower doesn't get the spell back at all.
-      The step that gives it back runs before the spell is back with its old owner, and fails. The incident is
-      closed at once, although its text says that the rollback is incomplete. *Run by melder_design_eng on
+  20. **A failed transfer doesn't give back what the borrowers had.** A borrower doesn't get the spell back at
+      all. The step that gives it back runs before the spell is back with its old owner, and fails. The incident
+      is closed at once, although its text says that the rollback is incomplete. *Run by melder_design_eng on
       2026-12-25 (#437, #475).* Corrected on that day: it said that a borrower gets the spell back with another
-      permission.
+      permission. *Repaired in 0.2.8355 (#475).*
   21. **A second incident after a transfer comes only without a revalidator.** It says "Ownership transfer completed
       but no revalidator is registered". The compiler registers one for each conduit, so it doesn't come after a
       failed transfer. *Run by melder_design_eng on 2026-12-25 (#437).* Corrected on that day: it said that this

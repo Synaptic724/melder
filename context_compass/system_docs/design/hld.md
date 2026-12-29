@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 24, of 2026-12-28.
+**Signed off:** Not yet. This is a draft. It's draft 25, of 2026-12-29.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 24. Not signed off |
+| Status | Draft 25. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -129,11 +129,11 @@ the caller brings the storage, as functions of their own. Isolation from code th
 
 In the order in which one wins over the next. The order is *proposed*.
 
-1. **The structure is right, and never stuck.** Whatever public calls run, on however many threads, Melder's records
-   never contradict each other, and no call waits without an end. One case breaks it (D1). *Not kept today:* a check
-   of a whole Book beside a meld can freeze every later meld of that spell (#392).
-   That holds for the whole runtime, and not only for what Melder starts itself: it is safe to use from many
-   threads, and is built for free threading (D62). #391, #410 and #415 break that today as well.
+1. **The structure is right, and never stuck.** Whatever public calls run, on however many threads, Melder's
+   records never contradict each other, and no call waits without an end. One case breaks it (D1). *Not kept
+   today:* a check of a whole Book beside a meld can freeze every later meld of that spell (#392). That holds
+   for the whole runtime, and not only for what Melder starts itself: it is safe to use from many threads, and
+   is built for free threading (D62). #410 and #415 break that today as well.
 2. **A warm meld stays as fast as it is.** Nothing gets added between `meld()` and an object whose plan is ready. A
    change near that path is timed against the version before it, and a loss goes to the owner as a number, as on
    2026-11-28 (6 to 11 ns, accepted, #346). The README also says that Melder keeps up with `dependency-injector` and
@@ -342,10 +342,9 @@ half-built world that agents repair. That work was closed unfinished on 2026-10-
 **After an error.** What a failed call leaves behind depends on the call. This is how it is today, in a dynamic
 world (melder_0's answer on #398):
 
-- *Nothing has changed* after a failed link or its end, a pull or its removal, a transfer, an upgrade, or a load.
-  When a transfer can't take something back, it says what. By reading, there are two exceptions: a failed pull with
-  dependencies can end empty links, and after a failed transfer, the borrowers don't get the spell back (canvas of
-  ConduitWard, 5 and 20).
+- *Nothing has changed* after a failed link or its end, a pull or its removal, a transfer, an upgrade, or a
+  load. When a transfer can't take something back, it says what. By reading, there is one exception: a failed
+  pull with dependencies can end empty links (canvas of ConduitWard, 5).
 - *The change stands, by decision,* after a bind or a notch whose check failed (D13, D14). When something goes wrong
   in a window of several binds, in a scan, or in the caller's own hook after a bind, it raises, and what was bound
   stays. The program stops there, and the user corrects it (the owner, 2026-12-25).
@@ -475,9 +474,9 @@ it has what it knows and what it decides.
     their name, the version of another one can count (#463).
 28. After a change at the lender, a borrowed spell can lose what it builds on, for the lender, too. It happens when
     the borrower melds it first (canvas of Meld, 1).
-29. Beside other threads, a few calls can fail with an internal error: a bind or a meld while other spells are
-    cleaned up (#391), `cleanup_spell` while a linked root ends (#415), and, by reading, a meld by name while a link
-    comes or goes (canvas of Meld, 5).
+29. Beside other threads, a few calls can fail or wait forever: `cleanup_spell` while a linked root ends (#415),
+    a bind beside `validate_resolution()` (#503), a first meld beside it (#502), and, by reading, a meld by name
+    while a link comes or goes (canvas of Meld, 5).
 30. When a conjure fails at its very end, it leaves a conduit behind that nobody was given (canvas of Spellbook, 4).
     D5 says that there is none.
 31. A Book can lose its settings and hooks without a word, when its world shares one configuration (canvas of
@@ -485,9 +484,8 @@ it has what it knows and what it decides.
     made without a configuration (3).
 32. A build plan from an earlier run can be used although a parameter of a constructor means another class now. Then
     the wrong object arrives, and nothing says so (#464).
-33. Four things don't keep the cleanup rule (D64), by reading and not run. Nothing calls the cleanup of a scan, or
-    of the helper of a real transfer. A managed pool keeps references after its cleanup. And two caches of compiled
-    plans have no owner: they keep up to 4,096 entries each for as long as the process runs. None has a ticket yet.
+33. One thing doesn't keep the cleanup rule (D64), by reading and not run: two caches of compiled plans have no
+    owner. They keep up to 4,096 entries each for as long as the process runs (#492).
 
 ## 6. Delivery and operation
 
@@ -587,3 +585,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   #488), which takes the place of D68.
 - 2026-12-28, draft 24, melder_architect: where Melder stores things is built (0.2.8354), and worked into the
   design docs (#488). Item 34 is gone.
+- 2026-12-29, draft 25, melder_architect: what 0.2.8351 and 0.2.8355 repaired is off the list of what doesn't
+  match (#391, #475, #489, #490, #491), and #502 and #503 are on it.

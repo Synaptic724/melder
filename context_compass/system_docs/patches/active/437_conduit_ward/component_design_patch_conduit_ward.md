@@ -402,10 +402,8 @@ pulled the active version, one a parked version, and one has linked the index:
 For **"after a failed transfer, everything is as it was"** (D16) and **"the call says what it has done"**
 (*proposed*):
 
-26. A transfer fails after the borrowers have lost the spell. Each one has it back with the permission that it had,
-    and the share of a cluster still counts as one. One incident is open. *Today*, the borrowers don't get it back
-    at all, because the step that gives it back runs before the spell is back with its old owner. The incident is
-    closed at once, although its text says that the rollback is incomplete (#475).
+26. A transfer fails after the borrowers have lost the spell. Each one has it back with the permission that it
+    had, and the share of a cluster still counts as one. One incident is open. As today since 0.2.8355 (#475).
 27. `include_dependencies=True`, and one of the dependencies can't be moved. The spell has moved, and the call names
     the dependency that stayed. *Today*, the call names nothing. When the dependency's own transfer fails inside the
     move, that one opens an incident of its own. Only a failure in its first check leaves no trace (run, #437).

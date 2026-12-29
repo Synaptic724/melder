@@ -48,11 +48,10 @@
   - A Book ends with its root, and all its spells end with it: the active ones, and every parked version (the
     owner, 2026-12-25). Whether it can end before it is kept for later, below (canvas 1).
 - **What people see:** A call that isn't allowed here is refused with its reason, before anything has changed
-  (*recovered*). *Not kept today* by `configure_aether_frame` (canvas 3), and by `bind_inactive` on the Book in
-  an automatic world. It runs the caller's hooks and claims an id before it refuses, and then gives the id back
-  (run, #440). How a lookup that finds nothing answers is kept for later, below: today four of the seven give
-  back nothing. Three raise (canvas 6). When a Book takes over the settings that its world shares, it says so,
-  and leaves alone what somebody else holds (*proposed*). *Not kept today* (canvas 2).
+  (*recovered*). *Not kept today* by `configure_aether_frame` (canvas 3). How a lookup that finds nothing
+  answers is kept for later, below: today four of the seven give back nothing. Three raise (canvas 6). When a
+  Book takes over the settings that its world shares, it says so, and leaves alone what somebody else holds
+  (*proposed*). *Not kept today* (canvas 2).
 - **Always holds:**
   - The id, the address, the index and the mark for "active" never say different things about a spell (D1). *Not
     kept today* when somebody calls an index directly (canvas of the Binding Pipeline, 12).
@@ -90,12 +89,12 @@
   | Its settings | The Book, unless its world shares one set | One for all | Ended with the Book. Shared ones are only let go of |
   | Its cache of plans | The Book | One for all | Ended with the Book |
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #294 and #402. Without a ticket
-  yet: canvas 1 to 4, 6, 7, 9 and 11. #388 may be the one for canvas 1. melder_design_eng found four more on
-  2026-12-25 (#440): the broken part of a cache (#484), `bind_inactive` on the Book, the Book's own bind hooks after
-  conjure, and conjure hooks that run while the Book is locked. Three tests pin the lookups that raise today (canvas
-  6), and change with them. What a bind tells the others, and what happens when one of them fails, is question 1 on
-  #398.
+- **State:** Built. Known differences: #294 and #402. Without a ticket yet: canvas 1 to 4, 6, 7, 9 and 11. #388
+  may be the one for canvas 1. melder_design_eng found four more on 2026-12-25 (#440): the broken part of a
+  cache (#484), `bind_inactive` on the Book (repaired in 0.2.8355, #472), the Book's own bind hooks after
+  conjure, and conjure hooks that run while the Book is locked. Three tests pin the lookups that raise today
+  (canvas 6), and change with them. What a bind tells the others, and what happens when one of them fails, is
+  question 1 on #398.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
