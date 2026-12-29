@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `20a32d992c66b22ce0dd7acf7336202ddc52b9e046af90f218a7a1f0d2bab675`
+- source_sha256: `e8483a28aa8ebf244f5e020a12b06d33d5475f44e69dc02c6fb846349022180c`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `af2b3d8a4b7694b9a68b375c831e6f6abab3517d599fb0a3a89ceb82569608eb`
+- source_sha256: `3835863ee2221ef90380c9c3d004cfa4eead267bcee11b86f922a0e82550bae8`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `8be2277ffaeb7e81e209c07fa706d4ab230b0e1fcc0a0cbabd456eef9edeb4e5`
+- source_sha256: `166cd856d556240b87e53de63dd545eb01e5f315abfbf6792d2d17300fcfb7ca`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `4c802be20bddde0dc9a5d9135149add558d96eb9e4f9ddd3ffaaa620f221764c`
+- source_sha256: `7b3a5a12afe1657bb2727637fe0111406ccdbe84d5dc69203597d8732feb4732`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `41feb4a8fd92025a6448529aac34d9789c37e23cbc1f15c93ea7af1ebeba2879`
+- source_sha256: `55d65c517c883491a805a06ce970e19dde4571e212b55a979b0911b2eca90f61`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `de8223f783a804dc069dc94261030bca51a4e26592c6d2e1fc14da81d98659bd`
+- source_sha256: `379a86b1278c0e79d1cdffd19d27a38f57b0079232c6594458b1428aba93c073`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `35b25d81a5c25225846dd327bae136a6b862171a16019f44af918359a8d32384`
+- source_sha256: `73710c88651b7b7ed66789039268606ec4fd5be3e98e57db5b5bb55e906289a1`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `121d212c2ed5513b1e484879aa8f0f6d09d8503332f34784ba5c04ac57825dd2`
+- source_sha256: `c1f2ef67e65b30a01a572e8c3235e537b9bd1a0cda0da96c9c483e437a290cb5`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `0d0034f4239b6566f9628d12cb54a5523e82c940d175b98902deffd748e733b6`
+- source_sha256: `b569824088606ba07006d85f8d01a51bbf6a08bac6adf764b9085474bdae2aea`
 - nodes: 1
 
 ### Nodes
@@ -6609,7 +6609,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/installed_packages.py
 
-- source_sha256: `797e5f3e35d853c051f9a950ce5cf08da01c6a4d16db130e4b249b556f51b12a`
+- source_sha256: `b3de1a2a2d63aa252c179fa8d58ca815dbd3913f2b15f937b36d499061a6ab02`
 - nodes: 3
 
 ### Nodes
@@ -6625,7 +6625,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `InstalledPackage` (record)
 
 - id: `melder.aether.spellbook.bind.installed_packages.InstalledPackage`
-- defined at: `src/melder/aether/spellbook/bind/installed_packages.py:15`
+- defined at: `src/melder/aether/spellbook/bind/installed_packages.py:17`
 - markers: `NamedTuple`
 - role: What is known about one installed package.
 - responsibilities:
@@ -6634,7 +6634,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `InstalledPackages` (class)
 
 - id: `melder.aether.spellbook.bind.installed_packages.InstalledPackages`
-- defined at: `src/melder/aether/spellbook/bind/installed_packages.py:42`
+- defined at: `src/melder/aether/spellbook/bind/installed_packages.py:47`
 - extends: `Cleanable`
 - role: Which installed package holds each module; one for the whole program, owned by the Aether.
 - responsibilities:
@@ -6642,6 +6642,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - searches the installed packages once and looks an unknown module up anew; two threads may ask at once
   - does not digest or name anything (SpellCodeDigest)
   - answers for a module that isn't loaded by the file it is handed, and keeps no such answer (package_of(module, file), 0.2.8366, GitHub #537)
+  - searches the installed packages itself, leaves out one it can't read and writes one warning for it outside its lock; a standard-library module is answered at once, and a package is read once until another folder describes it (0.2.8368, GitHub #538)
 - owns_state: `_answers`, `_packages`, `_names`, `_lock`
 - public methods: `cleanup`, `package_of`
 
@@ -6650,13 +6651,17 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.bind.installed_packages.InstalledPackages` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
+| `melder.aether.spellbook.bind.installed_packages.InstalledPackages` | uses | `melder.utilities.helpers.init_helpers.InitHelpers` | many_to_one | runtime | authored |
 
-### Edge candidates (3, unconfirmed)
+- `melder.aether.spellbook.bind.installed_packages.InstalledPackages` -> `melder.utilities.helpers.init_helpers.InitHelpers`: It asks InitHelpers for the program's logger to write the warning about a package it can't read (0.2.8368).
+
+### Edge candidates (4, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.aether.spellbook.bind.installed_packages.InstalledPackages` creates `Lock`
 - `melder.aether.spellbook.bind.installed_packages.InstalledPackages` creates `InstalledPackage`
+- `melder.aether.spellbook.bind.installed_packages.InstalledPackages` creates `ValueError`
 - `melder.aether.spellbook.bind.installed_packages.InstalledPackages` creates `Path`
 
 <!-- END FILE: src/melder/aether/spellbook/bind/installed_packages.py -->
@@ -17043,7 +17048,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/configuration/crystallizer_configuration.py
 
-- source_sha256: `770f8a32f137027dfc023b95437fe4863336c2fbdb6f2e71e7f21eb534d8af5b`
+- source_sha256: `2d591ffe68e74988c8db5250fe363e3e3a484047a836748402622a602f337ae4`
 - nodes: 2
 
 ### Nodes
@@ -17184,7 +17189,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/crystal_analysis_result.py
 
-- source_sha256: `e59fc076e52b81acb37d4092a521a90d01f7a754270b321ef05b3ef96638fe4e`
+- source_sha256: `163de9853ca512390f30dfabb6fe4f6785874ac51dc9e7e60d6fd52d15045ff6`
 - nodes: 2
 
 ### Nodes
@@ -17235,7 +17240,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/crystal_analyzer.py
 
-- source_sha256: `5fe43887a414afebf98f10a96c7ece7992c5823e5c99ca53746b68930253eacc`
+- source_sha256: `4673eeed59bd53b0282bfd6f73737e86eba24b5a6bb94c2f3533294751f90d88`
 - nodes: 2
 
 ### Nodes
@@ -17276,6 +17281,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - own its strategy instances and clean them children-first; the shared syntax memo and ModuleAnswerCache survive instance cleanup
   - hands the Aether's InstalledPackages, which it never keeps or ends, to the default custody chain's site-package strategy (0.2.8365, GitHub #523)
   - resolves a module's path through ModuleFinder, loading nothing; a package that isn't loaded counts as its own for relative imports (_derive_current_package, 0.2.8366, GitHub #537)
+  - records, for each installed leaf that the user's modules import, the package and its version (_record_package, 0.2.8368, GitHub #530)
 - owns_state: `_custody_strategies`, `_fact_strategies`, `_retain_user_sources`, `_site_package_dependency_descent`, `_uses_default_fact_strategies`, `_pass_module_paths`, `_pass_custody`, `_answer_policy_key`, `_custody_by_kind`, `_pass_edges`, `_pass_file_guards`, `_pass_world_keepable`
 - phases: `bind`, `runtime`, `cleanup`
 - public methods: `analyze_payload`, `analyze_spell_root`, `cleanup`, `resolve_environment_root_paths`, `resolve_file_extension`, `resolve_module_path`, `resolve_site_package_root_paths`, `resolve_user_root_paths`
@@ -17360,7 +17366,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py
 
-- source_sha256: `3677e30a2a6626e69ff422cd41e45e25307d80494a6988884d3c4ac137272a24`
+- source_sha256: `5682670f89ffa4fa2d35cc8411084810c97b344bc073d1737476cbd516c0bbfb`
 - nodes: 2
 
 ### Nodes
@@ -17564,7 +17570,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/module_answer_cache.py
 
-- source_sha256: `3592cf9a0e33ae90a98cf33d7bbb6774bf231953315ed5fa26c06c9d907c8b9e`
+- source_sha256: `0f7d7d2d1e9315895dfed7f1a1ec3739bf1f10db3c845109df34a212cd1d184c`
 - nodes: 2
 
 ### Nodes
@@ -17583,7 +17589,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ModuleAnswerCache` (class)
 
 - id: `melder.crystallizer.crystal_analysis.module_answer_cache.ModuleAnswerCache`
-- defined at: `src/melder/crystallizer/crystal_analysis/module_answer_cache.py:107`
+- defined at: `src/melder/crystallizer/crystal_analysis/module_answer_cache.py:108`
 - role: Class-hosted cache of the answers a CrystalAnalyzer would otherwise recompute for every bind: module paths, custody kinds, physical facts and policy roots.
 - responsibilities:
   - serve a module's resolved path only for the same module object (weak reference) and __file__, or, with no module object, the same sys.path

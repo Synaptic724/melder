@@ -1802,7 +1802,7 @@ Purpose:
 - cover what wave 4 of #497 changed (GitHub #413, #459, #461, #463, #471, #480, #484, #486; 0.2.8363). Read at commit
   91312668f. Made-up packages live in a site-packages folder of the tests' own (`tests/_made_up_packages_support.py`).
 Protects (the counts are the tests that the runner collects):
-- `tests/unit/melder/spellbook/bind/test_installed_packages.py` (19): which package holds a module, asked by eight
+- `tests/unit/melder/spellbook/bind/test_installed_packages.py` (48): which package holds a module, asked by eight
   threads at once, and a digest ending what it made itself and never what it borrowed.
 - `tests/component/melder/spellbook/test_spellbook_component_one_package_lookup_for_all_books.py` (6): one search for all
   Books, the end with the Aether, and a module loaded again after an upgrade (0.2.8364).
@@ -1926,11 +1926,14 @@ Protects:
   `ModuleFinder` against Python's own search, `test_module_finder.py` tests its rules one by one, and
   `test_recording_loads_no_module_integration.py` binds classes in a program that hasn't loaded its modules and holds
   the record against the one with everything loaded (helper `tests/_made_up_programs_support.py`)
+- a saved class names each installed package that its modules import (0.2.8368, GitHub #530):
+  `test_saved_class_names_the_packages_it_uses_integration.py` (8)
 Key Files (C1):
 - `tests/unit/melder/crystallizer/test_crystallizer.py`
 - `tests/unit/melder/crystallizer/test_crystallizer_configuration.py`
 - `tests/unit/melder/crystallizer/test_spell_crystal.py`
 - `tests/integration/melder/crystallizer/test_saved_class_names_its_package_integration.py` (0.2.8365)
+- `tests/integration/melder/crystallizer/test_saved_class_names_the_packages_it_uses_integration.py` (0.2.8368)
 - `tests/unit/melder/crystallizer/crystal_analysis/test_module_finder.py` (0.2.8366)
 - `tests/component/melder/crystallizer/test_module_finder_component.py` (0.2.8366)
 - `tests/integration/melder/crystallizer/test_recording_loads_no_module_integration.py` (0.2.8366)
@@ -5322,9 +5325,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: what moves a spell_id and what does not (0.2.8257).
 - path: `tests/unit/melder/spellbook/bind/test_spell_code_digest_libraries.py`
   start_line: 1
-  end_line: 119
-  loc: 119
-  verified_at: 2026-10-18T23:13:06Z
+  end_line: 126
+  loc: 126
+  verified_at: 2026-12-29T19:45:30Z
   note: installed third-party code named by distribution version (0.2.8257).
 - path: `tests/unit/melder/spellbook/bind/test_binding_manifest.py`
   start_line: 1

@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7526
-CONTENT_SHA256 = 'afb11fc268edb60d05f73fba1143607f14271eb732009b8865dc6d2ed2961a8d'
+CONTENT_SHA256 = '980297995731d3baa3c8df088fd7e12a33717d6054d1d4dbc78e43dc7b21653e'
 
 TEXT = """# Src Architecture (C4)
 
@@ -5890,9 +5890,9 @@ Spellbook and binding:
   note: binding pipeline.
 - path: `src/melder/aether/spellbook/bind/installed_packages.py`
   start_line: 1
-  end_line: 306
-  loc: 306
-  verified_at: 2026-12-29T18:35:26Z
+  end_line: 461
+  loc: 461
+  verified_at: 2026-12-29T19:45:30Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
   end_line: 1293
@@ -5964,9 +5964,9 @@ Configuration and hooks:
   note: fluent builder for Aether root configuration.
 - path: `src/melder/crystallizer/configuration/crystallizer_configuration.py`
   start_line: 1
-  end_line: 1100
-  loc: 1100
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 1101
+  loc: 1101
+  verified_at: 2026-12-29T19:45:30Z
   note: crystallizer root configuration surface.
 - path: `src/melder/crystallizer/configuration/crystallizer_configuration_builder.py`
   start_line: 1

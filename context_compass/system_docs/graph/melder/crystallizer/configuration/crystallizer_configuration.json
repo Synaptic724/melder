@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/configuration/crystallizer_configuration.py",
- "source_sha256": "770f8a32f137027dfc023b95437fe4863336c2fbdb6f2e71e7f21eb534d8af5b",
+ "source_sha256": "2d591ffe68e74988c8db5250fe363e3e3a484047a836748402622a602f337ae4",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.configuration.crystallizer_configuration": {
@@ -67,7 +67,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f1f421f641cf4339e30ee0e8847b61f727a59069cc25d82dddbc9672376bfcbe",
+   "span_sha256": "f18026b2df1c9ce04a63b90689a090e632f01ed9cdd88b12a1f9344222107e72",
    "role": "Mutable-to-frozen configuration surface for the crystallizer root.",
    "responsibilities": [
     "stores crystallizer-wide policy inputs before root activation",
@@ -84,7 +84,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "f1f421f641cf4339e30ee0e8847b61f727a59069cc25d82dddbc9672376bfcbe"
+   "semantics_authored_against": "f18026b2df1c9ce04a63b90689a090e632f01ed9cdd88b12a1f9344222107e72"
   }
  },
  "edges_out": [

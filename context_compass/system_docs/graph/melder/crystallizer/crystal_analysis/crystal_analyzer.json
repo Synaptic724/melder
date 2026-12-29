@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_analysis/crystal_analyzer.py",
- "source_sha256": "5fe43887a414afebf98f10a96c7ece7992c5823e5c99ca53746b68930253eacc",
+ "source_sha256": "4673eeed59bd53b0282bfd6f73737e86eba24b5a6bb94c2f3533294751f90d88",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_analysis.crystal_analyzer": {
@@ -53,11 +53,11 @@
     "resolve_user_root_paths"
    ],
    "shape": {
-    "method_count": 33,
+    "method_count": 34,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "1389858989f4a743f5d9e839422143dbe5a2073a009f82102455a8635e609a75",
+   "span_sha256": "21c26dd99f96ddbda362040516844dbadeb6e868da57b21684014bc72c86dc0f",
    "include": true,
    "role": "Single-use composer of custody and fact strategies that produces one CrystalAnalysisResult per module world.",
    "responsibilities": [
@@ -73,7 +73,8 @@
     "drive ONE ast.walk per module and dispatch every node to the fact strategies",
     "own its strategy instances and clean them children-first; the shared syntax memo and ModuleAnswerCache survive instance cleanup",
     "hands the Aether's InstalledPackages, which it never keeps or ends, to the default custody chain's site-package strategy (0.2.8365, GitHub #523)",
-    "resolves a module's path through ModuleFinder, loading nothing; a package that isn't loaded counts as its own for relative imports (_derive_current_package, 0.2.8366, GitHub #537)"
+    "resolves a module's path through ModuleFinder, loading nothing; a package that isn't loaded counts as its own for relative imports (_derive_current_package, 0.2.8366, GitHub #537)",
+    "records, for each installed leaf that the user's modules import, the package and its version (_record_package, 0.2.8368, GitHub #530)"
    ],
    "owns_state": [
     "_custody_strategies",
@@ -94,7 +95,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "1389858989f4a743f5d9e839422143dbe5a2073a009f82102455a8635e609a75"
+   "semantics_authored_against": "21c26dd99f96ddbda362040516844dbadeb6e868da57b21684014bc72c86dc0f"
   }
  },
  "edges_out": [

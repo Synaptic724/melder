@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_analysis/module_answer_cache.py",
- "source_sha256": "3592cf9a0e33ae90a98cf33d7bbb6774bf231953315ed5fa26c06c9d907c8b9e",
+ "source_sha256": "0f7d7d2d1e9315895dfed7f1a1ec3739bf1f10db3c845109df34a212cd1d184c",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_analysis.module_answer_cache": {
@@ -29,7 +29,7 @@
    "label": "ModuleAnswerCache",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_analysis/module_answer_cache.py",
-   "lineno": 107,
+   "lineno": 108,
    "bases": [],
    "markers": [],
    "public_methods": [
@@ -52,7 +52,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "8de86ccd61e6803241e3cc9118c1b60d14876f307db570dc59298545df7aecd8",
+   "span_sha256": "52730abfbe31b9e526442c5dfea9184a43d0d80c71923a79a3d775dd1dd95724",
    "include": true,
    "role": "Class-hosted cache of the answers a CrystalAnalyzer would otherwise recompute for every bind: module paths, custody kinds, physical facts and policy roots.",
    "responsibilities": [
@@ -79,7 +79,7 @@
     "bind",
     "runtime"
    ],
-   "semantics_authored_against": "8de86ccd61e6803241e3cc9118c1b60d14876f307db570dc59298545df7aecd8"
+   "semantics_authored_against": "52730abfbe31b9e526442c5dfea9184a43d0d80c71923a79a3d775dd1dd95724"
   }
  },
  "edges_out": [],

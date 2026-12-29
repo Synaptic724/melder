@@ -5871,9 +5871,9 @@ Spellbook and binding:
   note: binding pipeline.
 - path: `src/melder/aether/spellbook/bind/installed_packages.py`
   start_line: 1
-  end_line: 306
-  loc: 306
-  verified_at: 2026-12-29T18:35:26Z
+  end_line: 461
+  loc: 461
+  verified_at: 2026-12-29T19:45:30Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
   end_line: 1293
@@ -5945,9 +5945,9 @@ Configuration and hooks:
   note: fluent builder for Aether root configuration.
 - path: `src/melder/crystallizer/configuration/crystallizer_configuration.py`
   start_line: 1
-  end_line: 1100
-  loc: 1100
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 1101
+  loc: 1101
+  verified_at: 2026-12-29T19:45:30Z
   note: crystallizer root configuration surface.
 - path: `src/melder/crystallizer/configuration/crystallizer_configuration_builder.py`
   start_line: 1
