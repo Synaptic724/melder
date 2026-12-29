@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4043151,
-        "lines": 87327,
+        "bytes": 4046312,
+        "lines": 87368,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "3c14b48daae015a0b54771e19f16429b36fa0f9c9461062d8c55598e470717b4"
+        "sha256": "dcf51fa508dcaa81aa72aef69e02539caf6d667ac460b43348f5299f31719b4c"
       },
-      "content_bytes": 3793696,
-      "content_lines": 83745,
+      "content_bytes": 3796857,
+      "content_lines": 83786,
       "file_count": 447,
       "files": {
         ".gitattributes": {
@@ -2664,9 +2664,9 @@
           "source_encoding": "utf-8"
         },
         "release_docs/next_version_release.md": {
-          "content_bytes": 46899,
-          "content_lines": 626,
-          "content_sha256": "e0c9ea5e634403937fe607b938e60c6a8506dfb18ef40e52909237ff487f61cf",
+          "content_bytes": 50060,
+          "content_lines": 667,
+          "content_sha256": "caa70e1b916f7e51a05560baebefcccba932e5dc3d4d4c895722a32fc5ddeadd",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2698,19 +2698,19 @@
         "bytes": 75467,
         "lines": 469,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "82a9a063efb2f20922a41ae816d0426baa36c7033366c1ad33ff58fe5beaf7ee"
+        "sha256": "c901051ad123d9c9c5ada20869f56ce75b32693729870f9247a58085149ef8ad"
       },
-      "source_fingerprint": "0d4e369c1382d40909f35bd91e31a4dfc691e85663a8f25dd6ebe5b02a27224d"
+      "source_fingerprint": "fd765775ecf98d0ce931a0c015940318303266c44275ad662f317b2f8bdd8cc5"
     },
     "src": {
       "bundle": {
-        "bytes": 12691608,
-        "lines": 309852,
+        "bytes": 12727737,
+        "lines": 310544,
         "path": "llm_support/llm_full_src.txt",
-        "sha256": "c94ea2de94aacb5b1741a46bf0f9637fc0e877b84edd0551f27b1516ebd47185"
+        "sha256": "a7442dd55a66714c102b409b007adfdb8c32ccfc68ea889e901052de3395a184"
       },
-      "content_bytes": 12328508,
-      "content_lines": 305046,
+      "content_bytes": 12364637,
+      "content_lines": 305738,
       "file_count": 600,
       "files": {
         "src/melder/__architecture__.py": {
@@ -2764,7 +2764,7 @@
         "src/melder/__version__.py": {
           "content_bytes": 316,
           "content_lines": 12,
-          "content_sha256": "85cc3a4ef97c00e48813bdba38d9fdf90bb75ac252aeb9ef7d13516403cbdf5a",
+          "content_sha256": "eafc65be6daa79a294ae226d145675d1efeaec8b33eff35badb3c4d7d54296b4",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_agent_documentation/_builder.py": {
@@ -2894,9 +2894,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/add_to_index_transaction_strategy.py": {
-          "content_bytes": 12036,
-          "content_lines": 275,
-          "content_sha256": "76f7b5928581aa2f9e4c52182ba3abef64a381156022bde9b1d43d006b09a1fd",
+          "content_bytes": 11944,
+          "content_lines": 273,
+          "content_sha256": "99ef07a94da84db2d950340b313c47b25bc943916aba0e77ab11bb7fdb1ccbe6",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/bind_transaction_strategy.py": {
@@ -2942,15 +2942,15 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py": {
-          "content_bytes": 16141,
-          "content_lines": 332,
-          "content_sha256": "729d2c39cf77d9f3ee5390a4a172ade8c4e76fbeaf29c46a3797b4c2ed5c7cb5",
+          "content_bytes": 16523,
+          "content_lines": 336,
+          "content_sha256": "ad7057ea0145da1a3735f02787719a277ea6637f9035756e6675fc24d2fcbaad",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/remove_from_index_transaction_strategy.py": {
-          "content_bytes": 11455,
-          "content_lines": 260,
-          "content_sha256": "0ae1afc595888cb95685c756fffbab237ebff2e4294f4d009fa9a34f16f929b0",
+          "content_bytes": 11363,
+          "content_lines": 258,
+          "content_sha256": "67b3db68de7dad218efb2ca9c68e73a8736122ff9f3f9e184b2f86534812d47b",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/remove_spell_or_index_from_contract_transaction_strategy.py": {
@@ -2972,15 +2972,15 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/transfer_ownership_transaction_strategy.py": {
-          "content_bytes": 13653,
-          "content_lines": 330,
-          "content_sha256": "f1c6643f0b5b9928d2af2b514535e860242c47ba5210f6ed602a8e03ebbd5db9",
+          "content_bytes": 13561,
+          "content_lines": 328,
+          "content_sha256": "be549066befbde56524a2f6393e1937f5abdbb1e737c983e3e5d1ad48bd39f7c",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/unelect_conduit_cluster_leader_transaction_strategy.py": {
-          "content_bytes": 9912,
-          "content_lines": 218,
-          "content_sha256": "35ccff2a4ebb8cfc67dace241d131db9cc5b6e53abd0979f29d0d51fc4eefc84",
+          "content_bytes": 9842,
+          "content_lines": 216,
+          "content_sha256": "04820512db1b0333e6547b239c2363aed7011268d8fec18fc10489850095cf0b",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/unlink_transaction_strategy.py": {
@@ -2996,9 +2996,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py": {
-          "content_bytes": 66852,
-          "content_lines": 1615,
-          "content_sha256": "5086d10000f7feaf408d2dce9367cacceafa5b1524155e392f548e840c85614f",
+          "content_bytes": 68137,
+          "content_lines": 1640,
+          "content_sha256": "f56141b5c97a97dbf5a4d6e56c22fd8079fd86224cf24663554fb4684354fd20",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_session.py": {
@@ -3014,9 +3014,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/conduit_lineage_gate_ops.py": {
-          "content_bytes": 11117,
-          "content_lines": 306,
-          "content_sha256": "3d33923465e767b06b8a1a6f0b73fa1cb7ae16ff6c240781993715fc4e492de8",
+          "content_bytes": 12734,
+          "content_lines": 338,
+          "content_sha256": "4e1f2874f2e822be548376e8b63ba2df8375ec33329fb29d7a1546d8cff99c68",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/aetheric_frame/dev_ops/dev_ops_manager.py": {
@@ -3320,15 +3320,15 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/conduit.py": {
-          "content_bytes": 417619,
-          "content_lines": 8987,
-          "content_sha256": "90771e44f25ef0497eac370efbc1b8c237f800ece9101f36d871b3c28ad7f38e",
+          "content_bytes": 424322,
+          "content_lines": 9093,
+          "content_sha256": "ebab3fe28bcbf0e9fcfabe5f58ead61b9a7b529d779f93d7c32112d595680bd9",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/conduit_cluster.py": {
-          "content_bytes": 64246,
-          "content_lines": 1516,
-          "content_sha256": "6d4b80a86d49a4437d9fd51329539048cf07026e23c7999aaaf7016b061acaa8",
+          "content_bytes": 64638,
+          "content_lines": 1521,
+          "content_sha256": "ccc2b299fbed992a41bd98b2cb9cc7cc2a8781652643cbd31550fa1fb82abe37",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/conduit_pool.py": {
@@ -3344,9 +3344,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/conduit_ward/conduit_ward.py": {
-          "content_bytes": 187260,
-          "content_lines": 4105,
-          "content_sha256": "4095f48d5ba6c8ae568be2529b0253a0cebfcb01693407aa70e9c8d915abb908",
+          "content_bytes": 189835,
+          "content_lines": 4145,
+          "content_sha256": "aa9e33d20fbcc7ae0e0ecbb9a6a07b46d82036839bca397d652e5efa778a28e6",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/conduit_ward/contract/contract.py": {
@@ -3428,9 +3428,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/meld/conduit_meld.py": {
-          "content_bytes": 57018,
-          "content_lines": 1143,
-          "content_sha256": "54793ced63a7e363994810e00ab925eef0653216e744a6ccf7917c38e3e2188f",
+          "content_bytes": 56496,
+          "content_lines": 1133,
+          "content_sha256": "30ec019bf21256b923379a0125bff79e180b6e879ece13833c11105fe1e6b7ca",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/meld/contracts/spell_contract.py": {
@@ -3446,9 +3446,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/meld/creation_context/creation_context.py": {
-          "content_bytes": 13418,
-          "content_lines": 310,
-          "content_sha256": "23633afe6926d2630c4d9e943beca4cafb68c85666947e5e876a36192da32eb8",
+          "content_bytes": 13706,
+          "content_lines": 314,
+          "content_sha256": "35af689b283f8595c687a083d1d2e2757f552a0439aae85792aca462a9cc4992",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/meld/creation_context/creation_context_builder.py": {
@@ -3464,33 +3464,33 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py": {
-          "content_bytes": 8101,
-          "content_lines": 184,
-          "content_sha256": "69550981be88a8a862246385554d00055e5131697868953837d5494b79cd7e0a",
+          "content_bytes": 8327,
+          "content_lines": 188,
+          "content_sha256": "56a222f2884908594f34340007037bcee767d1c10582f9229254bc87e8ee73eb",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/meld/meld.py": {
-          "content_bytes": 154598,
-          "content_lines": 3232,
-          "content_sha256": "b62ff1734743ee828d0fdc94ec11b738ec84ab96e416f4691d389b83af0891a0",
+          "content_bytes": 156173,
+          "content_lines": 3265,
+          "content_sha256": "a1c2cef05196af5b762a090276b5a5905095fbde507e87af2c082ecc8971bc56",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/meld/spellspace_meld.py": {
-          "content_bytes": 53091,
-          "content_lines": 1069,
-          "content_sha256": "842c11f12b80f1447521e593606ec751d190bc4362ede54bc6755d73fb746967",
+          "content_bytes": 52569,
+          "content_lines": 1059,
+          "content_sha256": "ec9144fd6f921c4f892eb7b0cd783b1d3f592c27e1ece3d57b2b541dc6791aad",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/spell_space/spell_space.py": {
-          "content_bytes": 41990,
-          "content_lines": 883,
-          "content_sha256": "f2f1c5b5ee31713c215aa383d66a39b704b57e8b9e1e268d5a2bcf4a7b71bde8",
+          "content_bytes": 48383,
+          "content_lines": 996,
+          "content_sha256": "91b9d928c2c5857831baf45d7f89dbb5788bc0f48cdc880992b0afc6e6173cba",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/spell_space/spell_space_pool.py": {
-          "content_bytes": 12458,
-          "content_lines": 307,
-          "content_sha256": "b60b5f871e1b8140e51acd14dee8c1d953aa423f29f22b4a43902ee032406e73",
+          "content_bytes": 14564,
+          "content_lines": 363,
+          "content_sha256": "4775fe72c081f102c4380993e40d6f94ec54cc21953e69f31fe950a0dbbc554c",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/spell_space/spell_space_thread_state.py": {
@@ -4724,9 +4724,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spellbook.py": {
-          "content_bytes": 531235,
-          "content_lines": 10703,
-          "content_sha256": "588fac5eafcbc38ce5e9211a7efaf4f0b7363fd826a3d1b930fd1d160c3393ab",
+          "content_bytes": 531987,
+          "content_lines": 10711,
+          "content_sha256": "0fdeb572088aaca40c90130413e4632e6f75ec6135834caffa11091f48e3a7a6",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spellbook_creation_system.py": {
@@ -6248,15 +6248,15 @@
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/synchronization/creation_gate.py": {
-          "content_bytes": 23656,
-          "content_lines": 643,
-          "content_sha256": "1077852fb12bd122bdaaaa1109cad90dc4eac8fd0e82313a66cad8e49cc5a2c1",
+          "content_bytes": 31738,
+          "content_lines": 804,
+          "content_sha256": "c2b503a37402908c69c75f17971b1e967b57880355a788460ee6cc2f6f2479b6",
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/synchronization/creation_gate_controller.py": {
-          "content_bytes": 38813,
-          "content_lines": 1185,
-          "content_sha256": "d53db1c6d1e8a0d28e0b260d67ce8b9b56e6bd7c3be24bb04fa600dec9afea04",
+          "content_bytes": 43956,
+          "content_lines": 1314,
+          "content_sha256": "5991f66ffa78a9f529c56fba3288f7ef55938a5666e31b639d4df73bacb838b2",
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/synchronization/fast_switch.py": {
@@ -6318,20 +6318,20 @@
         "bytes": 117391,
         "lines": 622,
         "path": "llm_support/llm_full_src_index.md",
-        "sha256": "c6b037ab0eccca8e94f6b09cbdabe3b27fab29076f060a82fcff4acd038125c6"
+        "sha256": "07dd44988a0616d4667821ccfdacc33a28f063b986dc118a2766399b8e24f9e9"
       },
-      "source_fingerprint": "cbf0240f07af7a94f73cfad18c5c190cb49d7166c03e77bfa1578b3cada32373"
+      "source_fingerprint": "5403ccbe2b0413b935b742350f7d5bbafc05b4db050061aaf1da5831bcb4c998"
     },
     "tests": {
       "bundle": {
-        "bytes": 16090126,
-        "lines": 427178,
+        "bytes": 16184941,
+        "lines": 429572,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "8359cb5a7e5ee9f29e995b505e3f8fe8583ff7c4f8fe6bb0250ce9a484621b1a"
+        "sha256": "e0f51618eb2fc10cff316d0c03227399161d177f87507eb9550802efd1ce298d"
       },
-      "content_bytes": 15298144,
-      "content_lines": 416796,
-      "file_count": 1297,
+      "content_bytes": 15388587,
+      "content_lines": 419134,
+      "file_count": 1304,
       "files": {
         "tests/_annotation_audit_support.py": {
           "content_bytes": 29598,
@@ -6381,6 +6381,12 @@
           "content_sha256": "15a6422cb2c4cf9199607d8f0c7596e7eb87dd7720de234baa4dc9e785440850",
           "source_encoding": "utf-8"
         },
+        "tests/_threads_beside_changes_support.py": {
+          "content_bytes": 7349,
+          "content_lines": 219,
+          "content_sha256": "b47e642ace63dd807468029a299030e57901183ff4c9d5c83c7c5cb054213bae",
+          "source_encoding": "utf-8"
+        },
         "tests/component/INFO.MD": {
           "content_bytes": 669,
           "content_lines": 17,
@@ -6423,6 +6429,12 @@
           "content_sha256": "26c75ac77187f4491e8948f61e2bf85409d57a52408394398851c136975d2355",
           "source_encoding": "utf-8"
         },
+        "tests/component/melder/aether/conduit/test_conduit_component_a_root_ends_beside_linked_roots.py": {
+          "content_bytes": 12755,
+          "content_lines": 355,
+          "content_sha256": "196f6eebd7314e55f54f83a44cef830af5fb523d610afea2401c0cd4f2232dad",
+          "source_encoding": "utf-8"
+        },
         "tests/component/melder/aether/conduit/test_conduit_component_annotation_address_matching.py": {
           "content_bytes": 4301,
           "content_lines": 111,
@@ -6433,6 +6445,12 @@
           "content_bytes": 7801,
           "content_lines": 175,
           "content_sha256": "edf54d3a5a60a405749859baab164b71f0c8bfc5e5af12c7b12eb84153f065ba",
+          "source_encoding": "utf-8"
+        },
+        "tests/component/melder/aether/conduit/test_conduit_component_changes_beside_running_melds.py": {
+          "content_bytes": 19468,
+          "content_lines": 460,
+          "content_sha256": "601bf77b1fad61ddd682e0b318b1dd5e133905558462435891bd770028dceb23",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_conduit_component_cleanup_frame_truth.py": {
@@ -6519,6 +6537,12 @@
           "content_sha256": "e74e6991974f18b64fe68f5249d5eb00bc6b906a7a565abc51ad2a31fcc269f8",
           "source_encoding": "utf-8"
         },
+        "tests/component/melder/aether/conduit/test_conduit_component_interrupted_transactions_end.py": {
+          "content_bytes": 9820,
+          "content_lines": 235,
+          "content_sha256": "fb8b3663f744b615f7a99cd6e3ca82f1d6a6f83ab5909512b97531b44a453624",
+          "source_encoding": "utf-8"
+        },
         "tests/component/melder/aether/conduit/test_conduit_component_lazy_instance_results.py": {
           "content_bytes": 4109,
           "content_lines": 104,
@@ -6577,6 +6601,12 @@
           "content_bytes": 22751,
           "content_lines": 561,
           "content_sha256": "435d66d231716cb4a868a1be20ef54e98c77bfb43f1e09012b9ce2d1ba910e52",
+          "source_encoding": "utf-8"
+        },
+        "tests/component/melder/aether/conduit/test_conduit_component_meld_cache_with_several_threads.py": {
+          "content_bytes": 6015,
+          "content_lines": 171,
+          "content_sha256": "8a38de9679eae69f20097f2cd62b334a9cfe07db48f7c7c8c5363c83bf1e882a",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_conduit_component_meld_gate_incidents.py": {
@@ -6691,6 +6721,12 @@
           "content_bytes": 24900,
           "content_lines": 716,
           "content_sha256": "05c3df2080fc2751681da723834c98c6e7840aff38a7179be748f7343d2e750e",
+          "source_encoding": "utf-8"
+        },
+        "tests/component/melder/aether/conduit/test_conduit_component_spaces_of_other_threads_end_with_their_conduit.py": {
+          "content_bytes": 13817,
+          "content_lines": 368,
+          "content_sha256": "200ebbd703c61a2326a23108c679d1ec0f18883df128ad2973917f7ab45d52c7",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_conduit_component_spell_contracts.py": {
@@ -6832,9 +6868,9 @@
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_shared_context_rebuild_publication.py": {
-          "content_bytes": 12495,
-          "content_lines": 301,
-          "content_sha256": "8c857be7438bb19b66c3e5f34a81e3261aeb0fdc1f21a8643d316b78a61b6b0c",
+          "content_bytes": 13697,
+          "content_lines": 334,
+          "content_sha256": "4fd184916343a025527472e8e2713dcc2afc6104874215232a238131ea115361",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_spellspace_component_lease_release.py": {
@@ -7660,9 +7696,9 @@
           "source_encoding": "utf-8"
         },
         "tests/component/melder/spellbook/test_spellbook_conjure_existing_conduit.py": {
-          "content_bytes": 20270,
-          "content_lines": 459,
-          "content_sha256": "2b87ae3feac342ddc30076837e27ce515a1f596255f1e182baa67dcee7151b8b",
+          "content_bytes": 21086,
+          "content_lines": 478,
+          "content_sha256": "e85920914a219dbb9ce03d4164d2d654ec43061a309c32588f55b73ef63b3e71",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/spellbook/test_type_checking_annotation_introspection.py": {
@@ -10702,9 +10738,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward.py": {
-          "content_bytes": 91770,
-          "content_lines": 2685,
-          "content_sha256": "9758d73d59b143c18e846b08492f5702feba53f5ee29d567e759210b02107c4c",
+          "content_bytes": 94484,
+          "content_lines": 2759,
+          "content_sha256": "a2524972dacb22e16fa274b1ec6ba6998b2cea37ec5ed1447a177227c0dcf365",
           "source_encoding": "utf-8-bom"
         },
         "tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward_contracts.py": {
@@ -10930,9 +10966,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/conduit/meld/test_meld_gate.py": {
-          "content_bytes": 4785,
+          "content_bytes": 4849,
           "content_lines": 169,
-          "content_sha256": "cfe4ff2cfdaec596e3a3388e91eafd73aacafb4f7848a6b82e639736aa9629a6",
+          "content_sha256": "ac8d3b12a326dea8be89568d544a611cb53d6646750a7204708c9934dd3f9e87",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/conduit/meld/test_meld_gate_controller.py": {
@@ -10948,9 +10984,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/conduit/spell_space/test_spell_space.py": {
-          "content_bytes": 13754,
-          "content_lines": 402,
-          "content_sha256": "b1d1f8be68b73a4dad6b4d0cf1882b5891234034e924836d02d27eab6f49e0e4",
+          "content_bytes": 13820,
+          "content_lines": 403,
+          "content_sha256": "21e01e866768f4e70e9f4613bf4ef4695e57d4e27ef61c36ab64e1009ecf2891",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/conduit/spell_space/test_spell_space_pool.py": {
@@ -11158,9 +11194,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/dev_ops/change_control_manager/test_index_and_leader_transaction_strategies_expansion.py": {
-          "content_bytes": 26127,
-          "content_lines": 707,
-          "content_sha256": "77b83a92d3874e9e02148d423aa15d1ed573b2c535c87bd9e0b053a8c76725f6",
+          "content_bytes": 27745,
+          "content_lines": 739,
+          "content_sha256": "8b91b331fb5b33310c0b1813ab09faa044b3e443336f34fbf15a9cee5d8f3d84",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/dev_ops/change_control_manager/test_index_linked_conduit_sealing.py": {
@@ -11236,9 +11272,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/dev_ops/change_control_manager/test_transaction_strategy_builder_and_strategies.py": {
-          "content_bytes": 45170,
+          "content_bytes": 45198,
           "content_lines": 1199,
-          "content_sha256": "e554deb8909226913f7aa4ca79393a2c2caa56836b0187a7ad42d3ae6ccd2373",
+          "content_sha256": "ee7fb9b2efc2bfe30ba12c733482ca0b3900a067f2231019d67cdf415b683eec",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/dev_ops/change_control_manager/test_transfer_ownership_transaction_strategy.py": {
@@ -14020,15 +14056,21 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/utilities/synchronization/test_creation_gate.py": {
-          "content_bytes": 17969,
-          "content_lines": 579,
-          "content_sha256": "c4d084cb2920a648d3a5be84e4d0c22d5167c9260d4d65bbe706b10738deffce",
+          "content_bytes": 18425,
+          "content_lines": 589,
+          "content_sha256": "30f5da80ca47588e4ac74a0e4b1462b46823251d4f4e31232d85411276a9bab7",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py": {
-          "content_bytes": 24554,
-          "content_lines": 749,
-          "content_sha256": "f31abc12126e0cddd8f68bb95c025f131c54333a919b6b3fe8f2e5c37ad58c02",
+          "content_bytes": 24960,
+          "content_lines": 752,
+          "content_sha256": "8fd876b4f8c25490465866859bb04abf1e06958117f73ee20f6d1917235d500b",
+          "source_encoding": "utf-8"
+        },
+        "tests/unit/melder/utilities/synchronization/test_creation_gate_threads_inside.py": {
+          "content_bytes": 13849,
+          "content_lines": 358,
+          "content_sha256": "8fc594a024a44f7f40fe41ced7aba77a5681436545b4535a615bd1c9a73d9bc1",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/utilities/synchronization/test_fast_switch.py": {
@@ -14117,12 +14159,12 @@
         }
       },
       "index": {
-        "bytes": 255771,
-        "lines": 1319,
+        "bytes": 257208,
+        "lines": 1326,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "2876f1a72f8854e377ba1d68e74ceeed405ef9d6fb869178da99477e4e7026a1"
+        "sha256": "cfa1394dacbc981ad5ee5b7f33938aea92cc5fa9e016fb2bc552693aae8e8fa5"
       },
-      "source_fingerprint": "8a52fa891d50ee93028dffa25233b86ec1cb93ff2d97a7226a32db041108e485"
+      "source_fingerprint": "4f2fd419f9ec05f7b98e078a9641f431b06458b6195f9ac486fcdf44ea1f422f"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

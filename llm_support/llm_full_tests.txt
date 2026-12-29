@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 8a52fa891d50ee93028dffa25233b86ec1cb93ff2d97a7226a32db041108e485
-FILE COUNT: 1297
+SOURCE FINGERPRINT: 4f2fd419f9ec05f7b98e078a9641f431b06458b6195f9ac486fcdf44ea1f422f
+FILE COUNT: 1304
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -2843,6 +2843,233 @@ def version_of(cls: type, **values: Any) -> type:
     return type(cls.__name__, (cls,), namespace)
 ================================================================================
 END FILE: tests/_spell_identity_test_support.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/_threads_beside_changes_support.py
+CONTENT SHA256: b47e642ace63dd807468029a299030e57901183ff4c9d5c83c7c5cb054213bae
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Shared helpers for tests in which melds, changes and ending conduits meet on several threads (wave 2 of #497).
+
+Every wait has a limit, and `Threads` hands on what a thread raised. So a test that would hang fails instead, and an
+error in a thread doesn't get lost.
+"""
+import threading
+import time
+from types import TracebackType
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Type
+
+from melder.aether.aether import Aether
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.bind.spell_index import SpellIndex
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.spellbook import Spellbook
+
+
+def reset_aether() -> None:
+    """Make a fresh Aether and rebind it on Spellbook and Conduit."""
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+def make_class(name: str, **values: Any) -> type:
+    """
+    Make a class of its own for one test.
+
+    Args:
+        name: Its name, which is also what a meld by name asks for.
+        **values: Its attributes. Two classes that differ in one of them are two versions of the same spell.
+
+    Returns:
+        type: The new class.
+    """
+    return type(name, (), {"__module__": __name__, "__qualname__": name, **values})
+
+
+def new_book(frame: str, disposal: Optional[List[str]] = None) -> Spellbook:
+    """
+    Make an empty Book in a frame.
+
+    Args:
+        frame: The frame's name.
+        disposal: The names of the methods that end an object, if the test needs one.
+
+    Returns:
+        Spellbook: The Book, not conjured yet.
+    """
+    configuration = SpellbookConfiguration(frame)
+    if disposal is not None:
+        configuration = configuration.with_disposal_method_names(disposal)
+    return Spellbook(aetheric_frame=frame, configuration=configuration.with_defaults())
+
+
+class TwoVersions:
+    """
+    A dynamic root whose Book has one spell, `Dep`, in two versions, and `Other`, which never changes.
+
+    Contract:
+        - Version 1 is active, and version 2 is parked. `notch()` makes version 2 active.
+        - Everything can be read by other Books that link to it.
+    """
+
+    def __init__(self, frame: str, existence: str = "unique") -> None:
+        """
+        Bind, conjure, and park the second version.
+
+        Args:
+            frame: The frame's name.
+            existence: How long an object of `Dep` lives.
+        """
+        self.frame: str = frame
+        self.book: Spellbook = new_book(frame)
+        self.first: str = self.book.bind(
+            spell=make_class("Dep", version=1), existence=existence, permissions="create"
+        )
+        self.book.bind(spell=make_class("Other"), existence="unique", permissions="create")
+        self.root: Conduit = self.book.conjure(dynamic=True, name="root")
+        self.index: SpellIndex = self.root.get_spell_by_spell_id(self.first).spell_index
+        self.second: str = self.root.bind_inactive(
+            spell=make_class("Dep", version=2), spell_index=self.index, existence=existence, permissions="create"
+        )
+
+    def notch(self, **options: Any) -> None:
+        """
+        Make version 2 the active one.
+
+        Args:
+            **options: Handed on to `notch_spell`.
+        """
+        self.root.notch_spell(spell_index=self.index, spell_id=self.second, **options)
+
+    def borrower(self, name: str) -> Conduit:
+        """
+        Conjure another root in the same frame, which borrows the whole index.
+
+        Args:
+            name: The new root's name.
+
+        Returns:
+            Conduit: The borrower.
+        """
+        borrower = new_book(self.frame).conjure(dynamic=True, name=name)
+        borrower.link(self.root)
+        borrower.add_index_to_contract(index=self.index, conduit=self.root, permissions="create")
+        return borrower
+
+
+class Threads:
+    """
+    Threads of one test that have to end with it.
+
+    Contract:
+        - `start(job)` runs a job on a thread of its own, and `join()` waits until all of them have ended.
+        - What a job raised is in `errors`, under its name. `join()` raises the first one, unless the test has taken it
+          out with `take_error()`.
+        - As a context manager, it joins at the end of the block.
+    """
+
+    LIMIT_SECONDS: ClassVar[float] = 20.0
+
+    def __init__(self) -> None:
+        """Start with no thread."""
+        self._threads: List[threading.Thread] = []
+        self.errors: Dict[str, BaseException] = {}
+
+    def __enter__(self) -> Threads:
+        """Return the threads."""
+        return self
+
+    def __exit__(
+            self,
+            exc_type: Optional[Type[BaseException]],
+            exc_value: Optional[BaseException],
+            traceback: Optional[TracebackType],
+    ) -> None:
+        """
+        Wait for the threads, but let an error of the block go first.
+
+        Args:
+            exc_type: The type of the block's error, if it raised one.
+            exc_value: That error.
+            traceback: Where it was raised.
+        """
+        if exc_type is None:
+            self.join()
+
+    def start(self, job: Callable[[], object], name: str = "thread") -> threading.Thread:
+        """
+        Run a job on a thread of its own.
+
+        Args:
+            job: What to run.
+            name: The thread's name, under which its error is kept.
+
+        Returns:
+            threading.Thread: The started thread.
+        """
+
+        def _run() -> None:
+            """Run the job, and keep what it raises."""
+            try:
+                job()
+            except BaseException as error:
+                self.errors[name] = error
+
+        thread = threading.Thread(target=_run, name=name, daemon=True)
+        self._threads.append(thread)
+        thread.start()
+        return thread
+
+    def take_error(self, name: str) -> Optional[BaseException]:
+        """
+        Return what a thread raised, and don't count it as a failure any more.
+
+        Args:
+            name: The thread's name.
+
+        Returns:
+            Optional[BaseException]: Its error, or None.
+        """
+        return self.errors.pop(name, None)
+
+    def join(self) -> None:
+        """
+        Wait until every thread has ended, and raise the first error that is left.
+
+        Raises:
+            AssertionError: When a thread is still running after `LIMIT_SECONDS`.
+            BaseException: What a thread raised.
+        """
+        until = time.monotonic() + self.LIMIT_SECONDS
+        for thread in self._threads:
+            thread.join(max(0.0, until - time.monotonic()))
+        hanging = [thread.name for thread in self._threads if thread.is_alive()]
+        assert not hanging, f"still running after {self.LIMIT_SECONDS} s: {hanging}"
+        for error in self.errors.values():
+            raise error
+
+
+def wait_until(happened: Callable[[], bool], what: str, limit: float = 10.0) -> None:
+    """
+    Wait until something has happened.
+
+    Args:
+        happened: Tells whether it has.
+        what: What it is, for the message.
+        limit: The longest wait, in seconds.
+
+    Raises:
+        AssertionError: When it hasn't happened in time.
+    """
+    until = time.monotonic() + limit
+    while not happened():
+        assert time.monotonic() < until, f"never happened: {what}"
+        time.sleep(0.001)
+================================================================================
+END FILE: tests/_threads_beside_changes_support.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/INFO.MD
@@ -6626,6 +6853,369 @@ def test_a_nested_call_whose_extension_raises_puts_the_outer_depth_back(
 END FILE: tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_nested_transactions_component.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_root_ends_beside_linked_roots.py
+CONTENT SHA256: 196f6eebd7314e55f54f83a44cef830af5fb523d610afea2401c0cd4f2232dad
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a root that ends beside the roots that it is linked with (wave 2 of #497; #415, 0.2.8357).
+
+Until 0.2.8356, the end of a root ended its links without the lock of the other side, and took its spells apart while a
+borrower's check could still be reading them. So `cleanup_spell` or a bind of another root failed, although nothing was
+wrong there. Now each link ends under the locks of both sides, and the end of a root lets earlier checks end first,
+within the one second that it gives to running melds already.
+
+Each test forces the order.
+"""
+import logging
+import threading
+import time
+from typing import Callable, Dict, Hashable, ItemsView, Iterator, List, ValuesView
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
+from melder.aether.conduit.conduit_ward.contract.contract import Contract
+from melder.aether.spellbook.spell import Spell
+from melder.utilities.helpers.init_helpers import InitHelpers
+from tests._threads_beside_changes_support import Threads, make_class, new_book, reset_aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+class _TellsAfterTheFirst(Dict[str, Contract]):
+    """
+    A ward's contracts, which tell when a walk over their values has got the first one.
+
+    Contract:
+        - `values()` walks the live dict, and calls `reached` between the first contract and the second.
+        - Everything else is the dict's own.
+    """
+
+    def __init__(self, source: Dict[str, Contract], reached: Callable[[], None]) -> None:
+        """
+        Take over what `source` holds.
+
+        Args:
+            source: The ward's own contracts.
+            reached: Called on the walking thread, once a walk has got its first contract.
+        """
+        super().__init__(source)
+        self._reached = reached
+
+    def values(self) -> Iterator[Contract]:
+        """Return a walk over the live values that tells after the first one."""
+        return self._walk()
+
+    def _walk(self) -> Iterator[Contract]:
+        """
+        Go through the live values.
+
+        Yields:
+            Contract: Each contract.
+        """
+        walk = iter(dict.values(self))
+        for number, contract in enumerate(walk):
+            if number == 1:
+                self._reached()
+            yield contract
+
+
+class _TellsWhenCopied(Dict[Hashable, Spell]):
+    """
+    One of a Book's maps, which tells when somebody has copied it.
+
+    Contract:
+        - `copy()`, `items()` and `values()` answer from a copy, and call `copied` once that copy is made.
+        - Everything else is the dict's own.
+    """
+
+    def __init__(self, source: Dict[Hashable, Spell], copied: Callable[[], None]) -> None:
+        """
+        Take over what `source` holds.
+
+        Args:
+            source: The Book's own map.
+            copied: Called after each copy, on the thread that made it.
+        """
+        super().__init__(source)
+        self._copied = copied
+
+    def copy(self) -> Dict[Hashable, Spell]:
+        """Return a plain copy, and tell."""
+        taken = dict(dict.items(self))
+        self._copied()
+        return taken
+
+    def items(self) -> ItemsView[Hashable, Spell]:
+        """Return the items of a copy, and tell."""
+        return self.copy().items()
+
+    def values(self) -> ValuesView[Spell]:
+        """Return the values of a copy, and tell."""
+        return self.copy().values()
+
+
+def test_cleanup_spell_works_while_a_linked_root_ends() -> None:
+    """The root ends in the middle of the walk that takes the spell out of every contract."""
+    book = new_book("cleanup-beside-an-end")
+    gone = book.bind(spell=make_class("Gone"), existence="unique", permissions="create")
+    lender = book.conjure(dynamic=True, name="lender")
+    borrowers = [new_book("cleanup-beside-an-end").conjure(dynamic=True, name=f"b{number}") for number in range(3)]
+    for borrower in borrowers:
+        borrower.link(lender)
+    threads = Threads()
+    started: List[threading.Thread] = []
+
+    def _let_one_end() -> None:
+        """Let the last borrower end, once, and give it time to get as far as it can."""
+        if not started:
+            started.append(threads.start(borrowers[-1].cleanup, "ends"))
+            started[0].join(0.3)
+
+    ward = lender._conduit_ward
+    ward._contracts = _TellsAfterTheFirst(ward._contracts, _let_one_end)
+    lender.cleanup_spell(spell_id=gone)
+    threads.join()
+
+    assert started, "the walk has to have been interrupted, or this shows nothing"
+    assert borrowers[-1].cleaned
+    with pytest.raises(KeyError):
+        lender.meld("Gone")
+    assert {contract._get_peer(ward)._conduit for contract in dict.values(ward._contracts)} == set(borrowers[:-1])
+
+
+def _lender_ends_at(moment: int, call: str) -> bool:
+    """
+    Let a lender's root end at one moment of a borrower's bind or check.
+
+    Args:
+        moment: After which copy of the borrower's maps, counted from 0, the lender ends.
+        call: `bind` or `check`.
+
+    Returns:
+        bool: True when the lender ended there. False when the call made fewer copies than that.
+
+    Raises:
+        Exception: What the borrower's call raised.
+    """
+    frame = f"lender-ends-{call}-{moment}"
+    threads = Threads()
+    started: List[threading.Thread] = []
+    copies: List[None] = []
+    armed: List[bool] = []
+
+    def _copied() -> None:
+        """Count the copies of the borrower's call, and let the lender end at the right one."""
+        if not armed or threading.current_thread() in started:
+            return
+        copies.append(None)
+        if len(copies) - 1 == moment:
+            started.append(threads.start(lender.cleanup, "ends"))
+            started[0].join(0.2)
+
+    lender_book = new_book(frame)
+    lent = [
+        lender_book.bind(
+            spell=make_class(f"Lent{number}", frame=frame), existence="unique", permissions="create"
+        )
+        for number in range(3)
+    ]
+    lender = lender_book.conjure(dynamic=True, name="lender")
+    book = new_book(frame)
+    book.get_configuration().set_property("phase_scheduler_workers_per_spellbook", 1)
+    book._spell_id_pool = _TellsWhenCopied(book._spell_id_pool, _copied)
+    book._spells = _TellsWhenCopied(book._spells, _copied)
+    book._contracted_spells_by_id = _TellsWhenCopied(book._contracted_spells_by_id, _copied)
+    borrower = book.conjure(dynamic=True, name="borrower")
+    borrower.link(lender)
+    for spell_id in lent:
+        borrower.add_spell_to_contract(spell_id=spell_id, conduit=lender)
+    armed.append(True)
+    try:
+        if call == "bind":
+            borrower.bind(spell=make_class("Late", frame=frame), existence="unique")
+        else:
+            borrower.validate_resolution()
+    finally:
+        armed.clear()
+        threads.join()
+    return bool(started)
+
+
+@pytest.mark.parametrize("call", ["bind", "check"])
+def test_a_borrowers_call_works_at_whatever_moment_its_lender_ends(call: str) -> None:
+    """The lender's end waits until the check has ended that has already copied the lent spells."""
+    moment = 0
+    while _lender_ends_at(moment, call):
+        moment += 1
+    assert moment > 0, "the lender has to have ended at least once in the middle of the call"
+
+
+def test_linked_roots_that_end_at_the_same_moment_both_end(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both have read their links before either ends one. Each needs both locks, and neither holds its own meanwhile."""
+    first = new_book("both-end").conjure(dynamic=True, name="first")
+    second = new_book("both-end").conjure(dynamic=True, name="second")
+    first.link(second)
+    both_have_read = threading.Barrier(2, timeout=10)
+    find = ConduitWard._remove_contract
+    met: List[bool] = []
+
+    def _meet(self: ConduitWard, target_conduit: Conduit) -> bool:
+        """Say that this side has come to end the link."""
+        met.append(True)
+        return find(self, target_conduit)
+
+    read = ConduitWard._sever_all_linked_conduits
+
+    def _read_together(self: ConduitWard) -> object:
+        """Let both sides begin at the same moment."""
+        if self._contracts:
+            both_have_read.wait()
+        return read(self)
+
+    monkeypatch.setattr(ConduitWard, "_remove_contract", _meet)
+    monkeypatch.setattr(ConduitWard, "_sever_all_linked_conduits", _read_together)
+    with Threads() as threads:
+        threads.start(first.cleanup, "first")
+        threads.start(second.cleanup, "second")
+
+    assert first.cleaned and second.cleaned
+    assert met == [True], "the link ends once"
+
+
+def test_the_end_of_a_root_gives_a_check_and_a_meld_that_hang_one_second_together() -> None:
+    """The limit is the one that melds had already. The check gets what the meld has left of it."""
+    book = new_book("one-second")
+    let_go = threading.Event()
+    inside = threading.Event()
+
+    class Slow:
+        """Its constructor waits for the test."""
+
+        def __init__(self) -> None:
+            """Say that it runs, and wait."""
+            inside.set()
+            let_go.wait(10)
+
+    book.bind(spell=Slow, existence="many")
+    root = book.conjure(dynamic=True, name="root")
+    checks = root._aetheric_frame._running_checks
+    checking = threading.Event()
+
+    def _check() -> None:
+        """Count as a check until the test ends it."""
+        with checks.registered():
+            checking.set()
+            let_go.wait(10)
+
+    threads = Threads()
+    threads.start(_check, "check")
+    threads.start(lambda: root.meld("Slow"), "meld")
+    assert inside.wait(10) and checking.wait(10)
+
+    started = time.monotonic()
+    root.cleanup()
+    took = time.monotonic() - started
+    let_go.set()
+    threads.take_error("meld")  # a meld that outstays the end of its root fails when it leaves, as before
+    for thread in threads._threads:
+        thread.join(10)
+
+    assert 0.9 < took < 1.8
+
+
+def test_a_check_that_outstays_the_end_of_a_root_is_logged() -> None:
+    """The end goes on after its second, and says so."""
+    texts: List[str] = []
+
+    class _Lines(logging.Handler):
+        """Keeps the text of every record."""
+
+        def emit(self, record: logging.LogRecord) -> None:
+            """
+            Keep one record's text.
+
+            Args:
+                record: The logged record.
+            """
+            texts.append(record.getMessage())
+
+    logger = logging.getLogger("melder-check-outstays")
+    handler = _Lines()
+    logger.setLevel(logging.DEBUG)
+    logger.addHandler(handler)
+    root = new_book("outstays").conjure(dynamic=True, name="root")
+    root._logger = InitHelpers.resolve_safe_logger(logger)
+    checks = root._aetheric_frame._running_checks
+    checking, let_go = threading.Event(), threading.Event()
+
+    def _check() -> None:
+        """Count as a check until the test ends it."""
+        with checks.registered():
+            checking.set()
+            let_go.wait(10)
+
+    with Threads() as threads:
+        threads.start(_check)
+        assert checking.wait(10)
+        root.cleanup()
+        let_go.set()
+    logger.removeHandler(handler)
+
+    assert root.cleaned
+    assert any("with a check still running" in text for text in texts)
+
+
+def test_a_root_that_ends_inside_its_own_threads_check_does_not_wait_for_it() -> None:
+    """A thread can't wait for itself, so its own check doesn't count."""
+    root = new_book("own-check").conjure(dynamic=True, name="root")
+    with root._aetheric_frame._running_checks.registered():
+        started = time.monotonic()
+        root.cleanup()
+        assert time.monotonic() - started < 0.9
+
+
+def test_a_root_still_ends_when_its_frame_has_ended_its_count_of_checks() -> None:
+    """When the frame is cleaned up itself, nothing is left to wait for."""
+    root = new_book("frame-first").conjure(dynamic=True, name="root")
+    root._aetheric_frame._running_checks.cleanup()
+    root.cleanup()
+    assert root.cleaned
+
+
+def test_a_failing_wait_for_checks_does_not_stop_the_end_of_a_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The step is best effort, like the others of a teardown."""
+    root = new_book("wait-fails").conjure(dynamic=True, name="root")
+    book = root._spellbook
+
+    def _fail(*, until: float) -> bool:
+        """Fail in place of the wait."""
+        raise RuntimeError("forced: the wait fails")
+
+    checks = root._aetheric_frame._running_checks
+
+    class _Failing:
+        """A count of checks whose wait fails."""
+
+        cleaned = False
+        wait_for_earlier = staticmethod(_fail)
+        cleanup = staticmethod(checks.cleanup)
+
+    monkeypatch.setattr(root._aetheric_frame, "_running_checks", _Failing())
+    root.cleanup()
+    assert root.cleaned and book.cleaned
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_root_ends_beside_linked_roots.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_annotation_address_matching.py
 CONTENT SHA256: dc39a7f5c2c238e2698e908eb144bdacec5f15bf1207b2ab7715767c048bda58
 SOURCE ENCODING: utf-8
@@ -6926,6 +7516,474 @@ def test_the_lenders_own_meld_of_the_notched_version_is_unchanged() -> None:
     world.cleanup()
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_borrower_melds_lender_notched_version.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_changes_beside_running_melds.py
+CONTENT SHA256: 601bf77b1fad61ddd682e0b318b1dd5e133905558462435891bd770028dceb23
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a change of a version beside running melds, ending borrowers and constructors (wave 2 of #497; #473, #479
+and #481, 0.2.8357).
+
+A notch closes the creation gates of its own conduit and of every linked one, waits until the melds inside have left,
+makes the switch, and opens the gates again. Until 0.2.8356:
+
+- A borrower that ended in between made the notch fail, or kept the gates of the others closed for good (#479).
+- A meld in a spell space never told the gate that it was there, and failed beside a notch (#481).
+- A constructor that asked for a notch waited 30 seconds for its own meld. One that only melded beside another
+  thread's notch stood still with it, just as long (#473).
+
+Each test forces the order: one side is held until the other one has got to the point in question.
+"""
+import threading
+import time
+from typing import Any, Callable, ClassVar, Dict, Iterator, List, Tuple
+
+import pytest
+
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.notch_transaction_strategy import (
+    NotchTransactionStrategy,
+)
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.meld.meld import Meld
+from melder.aether.spellbook.spell import Spell
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.synchronization.creation_gate import CreationGate
+from melder.utilities.synchronization.creation_gate_controller import CreationGateController
+from tests._threads_beside_changes_support import Threads, TwoVersions, make_class, new_book, reset_aether, wait_until
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+# --- #479: a borrower's root ends during a notch ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("moment", ["start", "end"])
+def test_a_notch_works_and_every_other_gate_opens_when_a_borrower_ends_meanwhile(
+        moment: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The borrower ends right after the notch has read which gates there are: when it closes them, or opens them."""
+    world = TwoVersions(f"ends-at-the-{moment}")
+    borrowers = [world.borrower(f"borrower-{number}") for number in range(3)]
+    # The one whose gate comes first, so that the others would be the ones that stay closed.
+    ending = min(borrowers, key=lambda borrower: borrower.id)
+    ending_id = ending.id
+    read = CreationGateController.get_conduit_lineage_gates
+    armed: List[bool] = []
+
+    def _read_and_end(self: CreationGateController, root_conduit_id: str) -> Dict[str, CreationGate]:
+        """Read the gates as always, and then let the borrower end, once, on another thread."""
+        gates = read(self, root_conduit_id)
+        if root_conduit_id == ending_id and armed and gates:
+            armed.clear()
+            ends = threading.Thread(target=ending.cleanup, daemon=True)
+            ends.start()
+            ends.join(10)
+            assert not ends.is_alive()
+        return gates
+
+    switch = Spellbook._notch_spell
+
+    def _switch(self: Spellbook, **values: Any) -> Any:
+        """Make the switch, and from here on the next read is the one that opens the gates."""
+        result = switch(self, **values)
+        if moment == "end":
+            armed.append(True)
+        return result
+
+    close_the_gates = NotchTransactionStrategy.on_start
+
+    def _start(**values: Any) -> None:
+        """Close the gates, and let the next read be the one for that."""
+        if moment == "start":
+            armed.append(True)
+        close_the_gates(**values)
+
+    monkeypatch.setattr(CreationGateController, "get_conduit_lineage_gates", _read_and_end)
+    monkeypatch.setattr(Spellbook, "_notch_spell", _switch)
+    monkeypatch.setattr(NotchTransactionStrategy, "on_start", staticmethod(_start))
+
+    world.notch()
+
+    assert ending.cleaned, "the borrower has to have ended during the notch, or this shows nothing"
+    others = [world.root, *(borrower for borrower in borrowers if borrower is not ending)]
+    assert [conduit._creation_gate.enabled for conduit in others] == [True, True, True]
+    assert [conduit.meld("Dep").version for conduit in others] == [2, 2, 2]
+
+
+# --- #481: a meld in a spell space beside a notch ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("asks", ["by name", "by index id"])
+def test_a_meld_in_a_spell_space_and_a_notch_beside_it_both_work(asks: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The notch comes while the space's meld checks its spell. It waits for the meld."""
+    world = TwoVersions("space-beside-a-notch", existence="many")
+    world.notch(validate=False)  # so that the next meld owes the check
+    checking, go_on = threading.Event(), threading.Event()
+    check = Meld._ensure_resolution_resolvable
+
+    def _held_check(self: Meld, spell: Spell) -> Any:
+        """Hold the first check until the test lets it go on."""
+        if not checking.is_set():
+            checking.set()
+            assert go_on.wait(10)
+        return check(self, spell)
+
+    monkeypatch.setattr(Meld, "_ensure_resolution_resolvable", _held_check)
+    melded: List[int] = []
+
+    def _meld() -> None:
+        """Meld once in a space."""
+        with world.root.enter_spellspace() as space:
+            made = space.meld("Dep") if asks == "by name" else space.meld(spell_index_id=world.index.id)
+            melded.append(made.version)
+
+    with Threads() as threads:
+        threads.start(_meld, "meld")
+        assert checking.wait(10)
+        notch = threads.start(
+            lambda: world.root.notch_spell(spell_index=world.index, spell_id=world.first), "notch"
+        )
+        wait_until(lambda: not world.root._creation_gate.enabled, "the notch closes the gates")
+        notch.join(0.05)
+        assert notch.is_alive(), "the notch has to wait for the meld in the space"
+        go_on.set()
+
+    assert melded == [2]
+    with world.root.enter_spellspace() as space:
+        assert space.meld("Dep").version == 1
+    world.notch()
+    assert world.root.meld("Dep").version == 2, "both versions still work"
+
+
+def test_a_meld_in_a_spell_space_waits_until_the_notch_is_through() -> None:
+    """While a change holds the gates closed, a meld in a space waits, as one through the conduit does."""
+    world = TwoVersions("space-waits")
+    world.root._creation_gate.close()
+    melded: List[int] = []
+
+    def _meld() -> None:
+        """Meld once in a space."""
+        with world.root.enter_spellspace() as space:
+            melded.append(space.meld("Dep").version)
+
+    with Threads() as threads:
+        meld = threads.start(_meld)
+        meld.join(0.1)
+        assert melded == []
+        world.root._creation_gate.open()
+
+    assert melded == [1]
+    assert not world.root._creation_gate.has_active_tickets()
+
+
+@pytest.mark.parametrize("asks", ["by id", "by id with an override", "by name", "by class", "by index id"])
+def test_every_way_to_meld_in_a_dynamic_space_holds_a_ticket_and_gives_it_back(asks: str) -> None:
+    """While the constructor runs, a notch would wait for it, whichever way the space was asked."""
+    world = TwoVersions("every-way")
+    gate = world.root._creation_gate
+
+    class Counted:
+        """Notes whether its meld is inside the gate."""
+
+        def __init__(self, number: int = 1) -> None:
+            """
+            Look at the gate.
+
+            Args:
+                number: Something to override.
+            """
+            self.number = number
+            self.inside = gate.has_active_tickets()
+
+    spell_id = world.root.bind(spell=Counted, existence="many")
+    index_id = world.root.get_spell_by_spell_id(spell_id).spell_index.id
+    with world.root.enter_spellspace() as space:
+        made = {
+            "by id": lambda: space.meld(spell_id=spell_id),
+            "by id with an override": lambda: space.meld(spell_id=spell_id, override={"number": 2}),
+            "by name": lambda: space.meld("Counted"),
+            "by class": lambda: space.meld(spell=Counted),
+            "by index id": lambda: space.meld(spell_index_id=index_id),
+        }[asks]()
+
+    assert made.inside is True
+    assert made.number == (2 if "override" in asks else 1)
+    assert not gate.has_active_tickets()
+
+
+def test_a_failed_meld_in_a_spell_space_leaves_no_ticket_behind() -> None:
+    """A ticket that stays would make every later notch wait 30 seconds and fail."""
+    world = TwoVersions("space-fails")
+    with world.root.enter_spellspace() as space:
+        with pytest.raises(KeyError):
+            space.meld("Unknown")
+        with pytest.raises(KeyError):
+            space.meld(spell_index_id="unknown")
+
+    assert not world.root._creation_gate.has_active_tickets()
+    world.notch()
+
+
+# --- #473: a constructor that melds, or makes a change ----------------------------------------------------------------
+
+class _Entry:
+    """
+    A class whose constructor runs a test's step in the middle of its own meld.
+
+    Contract:
+        - `inside` is set once a constructor runs, and `step` is what it does then.
+        - `REFUSED` is what a change says that would have to wait for this meld.
+    """
+
+    REFUSED: ClassVar[str] = "can't be made from inside a meld"
+    inside: threading.Event = threading.Event()
+    step: Callable[[], object] = staticmethod(lambda: None)
+
+    def __init__(self) -> None:
+        """Say that the constructor runs, and do the step."""
+        type(self).inside.set()
+        self.result = type(self).step()
+
+
+def _entry(step: Callable[[], object]) -> type:
+    """
+    Make a class whose constructor does `step`.
+
+    Args:
+        step: What it does.
+
+    Returns:
+        type: The class, with an event of its own.
+    """
+    return type("Entry", (_Entry,), {"__module__": __name__, "inside": threading.Event(), "step": staticmethod(step)})
+
+
+def _in_a_space(conduit: Conduit) -> object:
+    """
+    Meld `Entry` in a new space of a conduit.
+
+    Args:
+        conduit: The conduit.
+
+    Returns:
+        object: What was melded.
+    """
+    with conduit.enter_spellspace() as space:
+        return space.meld("Entry")
+
+
+@pytest.mark.parametrize("way", [
+    "the same conduit", "a scope, then its root", "a root, then its scope", "a borrower, then its lender",
+    "a space, then its conduit", "a conduit, then a space",
+])
+def test_a_constructor_that_melds_goes_on_while_another_threads_notch_waits_for_it(way: str) -> None:
+    """The constructor's meld gets in, the outer meld ends, and the notch goes through. Before, all three hung."""
+    world = TwoVersions("constructor-melds")
+    root, scope = world.root, world.root.create_lesser_conduit(name="scope")
+    borrower = world.borrower("borrower")
+
+    def _other_in_a_space() -> object:
+        """Meld `Other` in a new space of the root."""
+        with root.enter_spellspace() as space:
+            return space.meld("Other")
+
+    outer, inner = {
+        "the same conduit": (lambda: root.meld("Entry"), lambda: root.meld("Other")),
+        "a scope, then its root": (lambda: scope.meld("Entry"), lambda: root.meld("Other")),
+        "a root, then its scope": (lambda: root.meld("Entry"), lambda: scope.meld("Other")),
+        "a borrower, then its lender": (lambda: borrower.meld("Entry"), lambda: root.meld("Other")),
+        "a space, then its conduit": (lambda: _in_a_space(root), lambda: root.meld("Other")),
+        "a conduit, then a space": (lambda: root.meld("Entry"), _other_in_a_space),
+    }[way]
+
+    def _meld_beside_the_notch() -> object:
+        """Meld once more, as soon as the notch has closed the gates."""
+        wait_until(
+            lambda: not all(conduit._creation_gate.enabled for conduit in (root, scope, borrower)),
+            "the notch closes the gates",
+        )
+        time.sleep(0.05)  # the others follow the first one at once
+        return inner()
+
+    entry = _entry(_meld_beside_the_notch)
+    (borrower if way == "a borrower, then its lender" else root).bind(spell=entry, existence="many")
+    made: List[Any] = []
+    with Threads() as threads:
+        threads.start(lambda: made.append(outer()), "meld")
+        assert entry.inside.wait(10)
+        threads.start(world.notch, "notch")
+
+    assert type(made[0].result).__name__ == "Other"
+    assert [conduit.meld("Dep").version for conduit in (root, scope, borrower)] == [2, 2, 2]
+
+
+def test_a_thread_that_is_not_inside_still_waits_for_the_notch(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the thread inside gets in again. Another one waits until the notch has switched, and gets version 2."""
+    world = TwoVersions("others-wait")
+    entry = _entry(lambda: wait_until(lambda: not world.root._creation_gate.enabled, "the notch closes the gate"))
+    world.root.bind(spell=entry, existence="many")
+    switch = Spellbook._notch_spell
+    order: List[str] = []
+
+    def _slow_switch(self: Spellbook, **values: Any) -> Any:
+        """Give the waiting meld time to get in, if it could."""
+        time.sleep(0.1)
+        order.append("switched")
+        return switch(self, **values)
+
+    monkeypatch.setattr(Spellbook, "_notch_spell", _slow_switch)
+
+    def _meld_from_outside() -> None:
+        """Come to the gate once it's closed."""
+        wait_until(lambda: not world.root._creation_gate.enabled, "the notch closes the gate")
+        order.append(f"melded version {world.root.meld('Dep').version}")
+
+    with Threads() as threads:
+        threads.start(lambda: world.root.meld("Entry"), "inside")
+        assert entry.inside.wait(10)
+        threads.start(_meld_from_outside, "outside")
+        threads.start(world.notch, "notch")
+
+    assert order == ["switched", "melded version 2"]
+
+
+def _notch(world: TwoVersions) -> Tuple[Conduit, Callable[[], object]]:
+    """Return the root, and a notch of its spell."""
+    return world.root, world.notch
+
+
+def _upgrade(world: TwoVersions) -> Tuple[Conduit, Callable[[], object]]:
+    """Return a scope of the root, and its upgrade."""
+    scope = world.root.create_lesser_conduit(name="scope")
+    return scope, lambda: scope.upgrade_to_normal(name="upgraded")
+
+
+def _unelect(world: TwoVersions) -> Tuple[Conduit, Callable[[], object]]:
+    """Return the root, and the end of its term as the leader of a cluster."""
+    cloud = world.root._aetheric_frame._conduit_cloud
+    cloud.create_cluster("team")
+    cloud.add_conduit_to_cluster(world.root, "team")
+    cluster = cloud.get_cluster("team")
+    cluster.elect_leader(world.root.id)
+    return world.root, cluster.unelect_leader
+
+
+@pytest.mark.parametrize("change", [_notch, _upgrade, _unelect])
+def test_a_change_that_would_wait_for_its_own_meld_is_refused_at_once(
+        change: Callable[[TwoVersions], Tuple[Conduit, Callable[[], object]]],
+) -> None:
+    """The error says why, nothing stays closed or claimed, and the same change works once the meld is over."""
+    world = TwoVersions("refused")
+    conduit, make_the_change = change(world)
+    refusals: List[str] = []
+    seconds: List[float] = []
+
+    def _try() -> None:
+        """Ask for the change from inside the constructor."""
+        started = time.monotonic()
+        with pytest.raises(RuntimeError) as refusal:
+            make_the_change()
+        seconds.append(time.monotonic() - started)
+        refusals.append(str(refusal.value))
+
+    world.root.bind(spell=_entry(_try), existence="many")
+    conduit.meld("Entry")
+
+    assert len(refusals) == 1 and _Entry.REFUSED in refusals[0]
+    assert seconds[0] < 5, "until 0.2.8356 this took 30 seconds"
+    assert world.root._creation_gate.enabled
+    make_the_change()
+
+
+def test_a_constructor_that_notches_beside_another_threads_notch_is_refused_at_once() -> None:
+    """The other notch holds the claims and waits for this meld, so waiting for those claims would be a circle."""
+    world = TwoVersions("both-notch")
+
+    def _notch_too() -> str:
+        """Ask for the notch once the other thread's notch waits."""
+        wait_until(lambda: not world.root._creation_gate.enabled, "the other notch closes the gate")
+        with pytest.raises(RuntimeError, match=_Entry.REFUSED):
+            world.notch()
+        return "refused"
+
+    entry = _entry(_notch_too)
+    world.root.bind(spell=entry, existence="many")
+    made: List[Any] = []
+    with Threads() as threads:
+        threads.start(lambda: made.append(world.root.meld("Entry")), "meld")
+        assert entry.inside.wait(10)
+        threads.start(world.notch, "notch")
+
+    assert made[0].result == "refused"
+    assert world.root.meld("Dep").version == 2
+
+
+def test_the_changes_that_wait_for_no_meld_still_work_in_a_constructor() -> None:
+    """A late bind, a new version, a cleanup and a link go on as before."""
+    world = TwoVersions("still-works")
+    peer = new_book(world.frame).conjure(dynamic=True, name="peer")
+    gone = world.root.bind(spell=make_class("Gone"), existence="unique")
+
+    def _change_things() -> None:
+        """Make four changes from inside the constructor."""
+        world.root.bind(spell=make_class("Late"), existence="unique")
+        world.root.bind_inactive(spell=make_class("Dep", version=3), spell_index=world.index, existence="unique")
+        world.root.cleanup_spell(spell_id=gone)
+        world.root.link(peer)
+
+    world.root.bind(spell=_entry(_change_things), existence="many")
+    world.root.meld("Entry")
+
+    assert type(world.root.meld("Late")).__name__ == "Late"
+    with pytest.raises(KeyError):
+        world.root.meld("Gone")
+
+
+def test_a_batch_of_owed_checks_waits_at_the_gate_before_each_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each check of `_validate_pending` has a ticket of its own. So a notch that waits comes between two of them."""
+    world = TwoVersions("owed-checks")
+    other = world.root.bind(spell=make_class("Second", version=1), existence="unique")
+    other_index = world.root.get_spell_by_spell_id(other).spell_index
+    other_two = world.root.bind_inactive(
+        spell=make_class("Second", version=2), spell_index=other_index, existence="unique"
+    )
+    world.root.notch_spell(spell_index=world.index, spell_id=world.second, validate=False)
+    world.root.notch_spell(spell_index=other_index, spell_id=other_two, validate=False)
+    full_pass, switch = Meld._run_full_target_pass, Spellbook._notch_spell
+    first_check = threading.Event()
+    order: List[str] = []
+
+    def _check(self: Meld, spell: Spell) -> Any:
+        """Hold the first check until the notch waits for it, and note each one."""
+        if not first_check.is_set():
+            first_check.set()
+            wait_until(lambda: not world.root._creation_gate.enabled, "the notch closes the gate")
+        order.append("check")
+        return full_pass(self, spell)
+
+    def _switch(self: Spellbook, **values: Any) -> Any:
+        """Give the second check time to get in, if it could, and note the switch."""
+        time.sleep(0.1)
+        order.append("switch")
+        return switch(self, **values)
+
+    monkeypatch.setattr(Meld, "_run_full_target_pass", _check)
+    monkeypatch.setattr(Spellbook, "_notch_spell", _switch)
+    with Threads() as threads:
+        threads.start(lambda: world.root._validate_pending(None), "checks")
+        assert first_check.wait(10)
+        threads.start(
+            lambda: world.root.notch_spell(spell_index=world.index, spell_id=world.first, validate=False), "notch"
+        )
+
+    assert order == ["check", "switch", "check"]
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_changes_beside_running_melds.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_frame_truth.py
@@ -14025,6 +15083,249 @@ def test_input_registry_is_deleted_with_the_meld_door() -> None:
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_input_fast_door.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_interrupted_transactions_end.py
+CONTENT SHA256: fb8b3663f744b615f7a99cd6e3ca82f1d6a6f83ab5909512b97531b44a453624
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a change that an interrupt leaves has ended, like one that any error leaves (wave 2 of #497; #483, 0.2.8357).
+
+An interrupt, such as the KeyboardInterrupt of a Ctrl+C, isn't an `Exception`. Until 0.2.8356 it left the transaction
+open: the next bind joined a window that nobody would close, every other thread's change waited 30 seconds and was
+refused, and after a Ctrl+C in the wait of a notch, the creation gates stayed closed for good.
+"""
+import time
+from typing import Any, Callable, Dict, Iterator, List, Tuple
+
+import pytest
+
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_session import (
+    TransactionSession,
+)
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.synchronization import creation_gate, creation_gate_controller
+from tests._threads_beside_changes_support import Threads, TwoVersions, make_class, new_book, reset_aether
+
+Change = Callable[[], object]
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def _interrupt(*arguments: Any, **values: Any) -> None:
+    """
+    Raise what a Ctrl+C raises, in place of a step.
+
+    Args:
+        *arguments: What the step would have got.
+        **values: What the step would have got by name.
+    """
+    raise KeyboardInterrupt("forced")
+
+
+def _works_on_another_thread(change: Change) -> None:
+    """
+    Make a change on a thread that knows nothing of the interrupted one, and see that it isn't kept waiting.
+
+    Args:
+        change: The change.
+
+    Raises:
+        BaseException: What the change raised.
+    """
+    started = time.monotonic()
+    with Threads() as threads:
+        threads.start(change, "another thread's change")
+    assert time.monotonic() - started < 10, "until 0.2.8356 it waited 30 seconds and was refused"
+
+
+def test_an_interrupted_bind_window_ends_and_the_next_bind_opens_one_of_its_own() -> None:
+    """The interrupt goes on, what was bound stays bound, and other threads can meld it."""
+    book = new_book("bind-window")
+    root = book.conjure(dynamic=True, name="root")
+    with pytest.raises(KeyboardInterrupt):
+        with book.transaction("bind"):
+            late = book.bind(spell=make_class("Late"), existence="unique")
+            raise KeyboardInterrupt()
+
+    assert not book._binding_transaction_is_active()
+    _works_on_another_thread(lambda: root.meld(spell_id=late))
+    book.bind(spell=make_class("Next"), existence="unique")
+    assert not book._binding_transaction_is_active(), "the next bind has opened and closed its own window"
+    _works_on_another_thread(lambda: root.meld("Next"))
+
+
+def test_an_interrupted_transaction_of_a_conduit_ends() -> None:
+    """Another thread can link the same conduits at once."""
+    first = new_book("link-window").conjure(dynamic=True, name="first")
+    second = new_book("link-window").conjure(dynamic=True, name="second")
+    with pytest.raises(KeyboardInterrupt):
+        with first.transaction("link", conduits=[first, second]):
+            raise KeyboardInterrupt()
+
+    _works_on_another_thread(lambda: first.link(second))
+
+
+def _direct_calls(world: TwoVersions) -> Dict[str, Tuple[type, str, Change]]:
+    """
+    Return the direct calls of a conduit that run in a transaction of their own.
+
+    Args:
+        world: The world that they change.
+
+    Returns:
+        Dict[str, Tuple[type, str, Change]]: For each call, the class and the name of the step inside it, and the call.
+    """
+    root = world.root
+    borrower = new_book(world.frame).conjure(dynamic=True, name="borrower")
+    borrower.link(root)
+    lent = root.bind(spell=make_class("Lent"), existence="unique", permissions="create")
+    # A third version, split off into an index of its own, so that it can be added again.
+    split_off = root.bind_inactive(
+        spell=make_class("Dep", version=3), spell_index=world.index, existence="unique", permissions="create"
+    )
+    root.remove_from_spell_index(spell_id=split_off, source_index=world.index)
+    spell_values = {"spell_id": lent, "conduit": root}
+    index_values = {"index": world.index, "conduit": root}
+    return {
+        "notch_spell": (Spellbook, "_notch_spell", world.notch),
+        "add_to_spell_index": (
+            Spellbook, "_add_to_spell_index",
+            lambda: root.add_to_spell_index(spell_id=split_off, target_index=world.index),
+        ),
+        "remove_from_spell_index": (
+            Spellbook, "_remove_from_spell_index",
+            lambda: root.remove_from_spell_index(spell_id=world.second, source_index=world.index),
+        ),
+        "add_spell_to_contract": (
+            ConduitWard, "_add_spell_to_contract", lambda: borrower.add_spell_to_contract(**spell_values),
+        ),
+        "add_index_to_contract": (
+            ConduitWard, "_add_index_to_contract", lambda: borrower.add_index_to_contract(**index_values),
+        ),
+    }
+
+
+@pytest.mark.parametrize("call", [
+    "notch_spell", "add_to_spell_index", "remove_from_spell_index", "add_spell_to_contract", "add_index_to_contract",
+])
+def test_an_interrupted_direct_call_ends_its_transaction(call: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The interrupt goes on, and another thread makes the same change at once."""
+    world = TwoVersions("direct-calls")
+    owner, step, change = _direct_calls(world)[call]
+    with monkeypatch.context() as patched:
+        patched.setattr(owner, step, _interrupt)
+        with pytest.raises(KeyboardInterrupt, match="forced"):
+            change()
+
+    assert world.root._creation_gate.enabled
+    _works_on_another_thread(change)
+
+
+def test_an_interrupted_removal_of_an_index_from_a_contract_ends_its_transaction(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The index is still lent, and another thread can take it out at once."""
+    world = TwoVersions("remove-index")
+    borrower = world.borrower("borrower")
+
+    def _remove() -> None:
+        """Take the index out of the contract."""
+        borrower.remove_index_from_contract(index_id=world.index.id, conduit=world.root)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(ConduitWard, "_remove_index_from_contract", _interrupt)
+        with pytest.raises(KeyboardInterrupt, match="forced"):
+            _remove()
+
+    assert borrower.meld("Dep").version == 1
+    _works_on_another_thread(_remove)
+
+
+def test_an_interrupt_after_the_switch_undoes_the_notch(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The first version is active again, for the root and for the borrower that had followed already."""
+    world = TwoVersions("after-the-switch")
+    borrower = world.borrower("borrower")
+    move = ConduitWard._emit_index_notch
+    moves: List[str] = []
+
+    def _move_and_interrupt(self: ConduitWard, *arguments: Any) -> None:
+        """Let the borrowers follow, and interrupt the notch the first time."""
+        move(self, *arguments)
+        moves.append("moved")
+        if len(moves) == 1:
+            raise KeyboardInterrupt("forced")
+
+    monkeypatch.setattr(ConduitWard, "_emit_index_notch", _move_and_interrupt)
+    with pytest.raises(KeyboardInterrupt, match="forced"):
+        world.notch()
+
+    assert world.index.selected_spell_id == world.first
+    assert [conduit.meld("Dep").version for conduit in (world.root, borrower)] == [1, 1]
+    _works_on_another_thread(world.notch)
+    assert [conduit.meld("Dep").version for conduit in (world.root, borrower)] == [2, 2]
+
+
+def test_an_interrupt_while_a_notch_waits_for_a_running_meld_opens_the_gates_again(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """That wait is where a Ctrl+C is most likely to come. Every gate is open again, and nothing is claimed."""
+    world = TwoVersions("while-it-waits")
+    borrower = world.borrower("borrower")
+
+    class _Clock:
+        """The clock of the gates, whose sleep is the moment of the interrupt."""
+
+        monotonic = staticmethod(time.monotonic)
+        sleep = staticmethod(_interrupt)
+
+    borrower._creation_gate.admit_ticket()
+    with monkeypatch.context() as patched:
+        patched.setattr(creation_gate, "time", _Clock)
+        patched.setattr(creation_gate_controller, "time", _Clock)
+        with pytest.raises(KeyboardInterrupt, match="forced"):
+            world.notch()
+    borrower._creation_gate.unregister_ticket()
+
+    assert [conduit._creation_gate.enabled for conduit in (world.root, borrower)] == [True, True]
+    assert [conduit.meld("Dep").version for conduit in (world.root, borrower)] == [1, 1]
+    _works_on_another_thread(world.notch)
+
+
+def test_an_interrupted_commit_gives_its_claims_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The interrupt comes while the change commits. The next change isn't kept waiting for its claims."""
+    world = TwoVersions("while-it-commits")
+    with monkeypatch.context() as patched:
+        patched.setattr(TransactionSession, "run_commit_pipeline", _interrupt)
+        with pytest.raises(KeyboardInterrupt, match="forced"):
+            world.notch()
+
+    assert world.root._creation_gate.enabled
+    _works_on_another_thread(
+        lambda: world.root.notch_spell(spell_index=world.index, spell_id=world.first)
+    )
+    assert world.root.meld("Dep").version == 1
+
+
+def test_an_ordinary_error_still_ends_a_transaction_and_goes_on() -> None:
+    """What was right before stays right."""
+    book = new_book("ordinary-error")
+    root: Conduit = book.conjure(dynamic=True, name="root")
+    with pytest.raises(ValueError, match="mine"):
+        with root.transaction("bind"):
+            raise ValueError("mine")
+    assert not book._binding_transaction_is_active()
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_interrupted_transactions_end.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_lazy_instance_results.py
 CONTENT SHA256: f46a6cdaf1301b61049516b06da0f5bfeb7fad5f553bdd142ecc7c4df3bd3316
 SOURCE ENCODING: utf-8
@@ -17393,6 +18694,185 @@ def test_index_map_is_emptied_with_the_books_spells_at_teardown() -> None:
         book._spell_indexes_by_id
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_meld_by_spell_index_id.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_meld_cache_with_several_threads.py
+CONTENT SHA256: 8a38de9679eae69f20097f2cd62b334a9cfe07db48f7c7c8c5363c83bf1e882a
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: melds by distinct objects on several threads, past the limit of the lookup cache (wave 2 of #497; #477,
+0.2.8357).
+
+A Meld remembers which spell an input led to, up to a limit. Until 0.2.8357, a thread that made room there could meet
+another one that was just writing. The meld failed with "dictionary changed size during iteration", and the cache grew
+past its limit.
+"""
+import threading
+from typing import Any, Callable, Dict, Iterator, List
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from tests._threads_beside_changes_support import Threads, new_book, reset_aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+class Service:
+    """Bound once. Each meld names it with another object of the class, which the cache takes for a new input."""
+
+
+class _TellsWhenItLooksForTheOldest(Dict[Any, str]):
+    """
+    A lookup cache that lets another thread act while somebody looks for its oldest entry.
+
+    Contract:
+        - A walk over it calls `meanwhile` between its beginning and its first entry.
+        - A write calls `before_write` first. That is where a thread has made room, and hasn't written yet.
+        - Everything else is the dict's own.
+    """
+
+    def __init__(self, meanwhile: Callable[[], None], before_write: Callable[[], None]) -> None:
+        """
+        Start empty.
+
+        Args:
+            meanwhile: Called on the thread that looks.
+            before_write: Called on the thread that writes.
+        """
+        super().__init__()
+        self._meanwhile = meanwhile
+        self._before_write = before_write
+
+    def __setitem__(self, key: Any, value: str) -> None:
+        """
+        Store an entry, and say so before it.
+
+        Args:
+            key: The input.
+            value: The spell that it led to.
+        """
+        self._before_write()
+        super().__setitem__(key, value)
+
+    def __iter__(self) -> Iterator[Any]:
+        """Return a walk that lets the other thread act first."""
+        walk = super().__iter__()
+        self._meanwhile()
+        return walk
+
+
+def _doors(root: Conduit) -> Dict[str, Callable[[], object]]:
+    """
+    Return the four doors that remember a lookup, each with an input that it doesn't know yet.
+
+    Args:
+        root: The conduit.
+
+    Returns:
+        Dict[str, Callable[[], object]]: A meld through each door.
+    """
+
+    def _in_a_space(probe: bool) -> object:
+        """Meld, or only look, in a new space."""
+        with root.enter_spellspace() as space:
+            if probe:
+                return space._meld.meld_existing_spell(spell=Service())
+            return space.meld(spell=Service())
+
+    return {
+        "conduit": lambda: root.meld(spell=Service()),
+        "conduit, existing": lambda: root.meld_existing_spell(spell=Service()),
+        "space": lambda: _in_a_space(False),
+        "space, existing": lambda: _in_a_space(True),
+    }
+
+
+@pytest.mark.parametrize("door", ["conduit", "conduit, existing"])
+def test_a_meld_makes_room_in_the_cache_while_another_thread_writes(door: str) -> None:
+    """Between the look for the oldest entry and its removal, the other thread has made room and hasn't written yet."""
+    book = new_book("cache-beside-a-write")
+    book.bind(spell=Service, existence="unique")
+    root = book.conjure(dynamic=True, name="root")
+    root.meld("Service")
+    meld = _doors(root)[door]
+    threads = Threads()
+    started: List[threading.Thread] = []
+    about_to_write, looked = threading.Event(), threading.Event()
+
+    def _let_another_make_room() -> None:
+        """Let another thread meld once, and give it time to get to its write, if it can."""
+        if not started:
+            started.append(threads.start(meld))
+            about_to_write.wait(0.3)
+
+    def _hold_the_other() -> None:
+        """Hold the other thread for a moment, right before its write. It may hold the lock by then."""
+        if threading.current_thread() in started:
+            about_to_write.set()
+            looked.wait(0.3)
+
+    cache = _TellsWhenItLooksForTheOldest(_let_another_make_room, _hold_the_other)
+    root._meld._input_resolution_cache = cache
+    root._meld._max_resolution_cache_size = 3
+    try:
+        for _ in range(5):
+            meld()
+    finally:
+        looked.set()
+    threads.join()
+
+    assert started, "the cache has to have been full, or this shows nothing"
+    assert len(cache) == 3
+
+
+@pytest.mark.parametrize("door", ["conduit", "conduit, existing", "space", "space, existing"])
+def test_melds_by_distinct_objects_on_eight_threads_all_work_and_keep_the_limit(door: str) -> None:
+    """Every meld gets the one object, and the cache never keeps more than it should."""
+    book = new_book("cache-of-eight")
+    book.bind(spell=Service, existence="unique")
+    root = book.conjure(dynamic=False, name="root")
+    expected = root.meld("Service")
+    root._meld._max_resolution_cache_size = 16
+    meld = _doors(root)[door]
+    wrong: List[object] = []
+
+    def _work() -> None:
+        """Meld many times, each time by a new object."""
+        for _ in range(200):
+            made = meld()
+            if made is not expected:
+                wrong.append(made)
+
+    with Threads() as threads:
+        for number in range(8):
+            threads.start(_work, f"worker-{number}")
+
+    assert wrong == []
+    assert len(root._meld._input_resolution_cache) <= 16
+
+
+def test_a_lookup_that_is_in_the_cache_takes_no_lock() -> None:
+    """Another thread holds the Meld's lock, and the same input still melds at once."""
+    book = new_book("cache-hit")
+    book.bind(spell=Service, existence="unique")
+    root = book.conjure(dynamic=True, name="root")
+    named = Service()
+    first = root.meld(spell=named)
+    melded: List[object] = []
+    with root._meld._lock:
+        with Threads() as threads:
+            threads.start(lambda: melded.append(root.meld(spell=named)))
+    assert melded == [first]
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_meld_cache_with_several_threads.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_meld_gate_incidents.py
@@ -26360,6 +27840,382 @@ def test_component_specialization_deopt_epoch_bump_keeps_semantics() -> None:
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_singleton_specialization.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_spaces_of_other_threads_end_with_their_conduit.py
+CONTENT SHA256: 200ebbd703c61a2326a23108c679d1ec0f18883df128ad2973917f7ab45d52c7
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a conduit that ends for good ends the spell spaces that other threads hold (wave 2 of #497; #474, 0.2.8357).
+
+Until 0.2.8356 the end of a conduit knew only the spaces of its own thread and those made by `create_spellspace()`. The
+objects in the others were closed when their thread left the block, long after the conduit, and a meld in between
+failed with an internal AttributeError.
+
+What the owner decided on 2026-12-29: a conduit that ends for good closes the spell spaces that other threads hold, and
+a later use raises. Those of a child that goes back to its pool end when their thread leaves them.
+"""
+import threading
+from typing import Any, Callable, ClassVar, Iterator, List
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.spell_space.spell_space import SpellSpace
+from melder.utilities.custom_exceptions.spell_space_scope_error import SpellSpaceScopeError
+from tests._threads_beside_changes_support import Threads, new_book, reset_aether, wait_until
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    PerSpace.closed.clear()
+    PerSpace.on_dispose = staticmethod(lambda: None)
+    yield
+    reset_aether()
+
+
+class PerSpace:
+    """
+    One object for each space.
+
+    Contract:
+        - `closed` holds every object that was closed, once for each time.
+        - `on_dispose` is what a test wants to happen while one is being closed.
+    """
+
+    closed: ClassVar[List[PerSpace]] = []
+    on_dispose: ClassVar[Callable[[], None]] = staticmethod(lambda: None)
+
+    def dispose(self) -> None:
+        """Note that this object was closed."""
+        type(self).closed.append(self)
+        type(self).on_dispose()
+
+
+class Plain:
+    """A new object at each meld, with nothing to close."""
+
+
+class Request:
+    """
+    A thread that works in a spell space of a conduit, step by step.
+
+    Contract:
+        - Opens the space and melds `PerSpace` in it, and then waits for `go_on()`.
+        - Then runs `then(space)`, if there is one, and leaves the block.
+    """
+
+    def __init__(self, conduit: Conduit, threads: Threads, name: str = "request") -> None:
+        """
+        Open the space on a thread of its own, and wait until it's in use.
+
+        Args:
+            conduit: The conduit whose space it is.
+            threads: The test's threads.
+            name: The thread's name.
+        """
+        self._conduit = conduit
+        self._opened, self._go_on = threading.Event(), threading.Event()
+        self.then: Callable[[SpellSpace], object] = lambda space: None
+        self.space: SpellSpace
+        self.melded: PerSpace
+        self.thread: threading.Thread = threads.start(self._run, name)
+        assert self._opened.wait(10)
+
+    def _run(self) -> None:
+        """Work in the space."""
+        with self._conduit.enter_spellspace() as space:
+            self.space = space
+            self.melded = space.meld("PerSpace")
+            self._opened.set()
+            assert self._go_on.wait(10)
+            self.then(space)
+
+    def go_on(self) -> None:
+        """Let the thread do its step and leave the space, and wait for that."""
+        self._go_on.set()
+        self.thread.join(10)
+        assert not self.thread.is_alive()
+
+
+def _root(frame: str, dynamic: bool = True) -> Conduit:
+    """
+    Conjure a root that knows `PerSpace` and `Plain`.
+
+    Args:
+        frame: The frame's name.
+        dynamic: Whether its world can change while it runs.
+
+    Returns:
+        Conduit: The root.
+    """
+    book = new_book(frame, disposal=["dispose"])
+    book.bind(spell=PerSpace, existence="unique_per_spell_space", permissions="create")
+    book.bind(spell=Plain, existence="many", permissions="create")
+    return book.conjure(dynamic=dynamic, name="root")
+
+
+@pytest.mark.parametrize("dynamic", [True, False])
+def test_the_objects_of_another_threads_space_are_closed_when_the_conduit_has_ended(dynamic: bool) -> None:
+    """They're closed when `cleanup()` returns, once, and the thread leaves its block without an error."""
+    root = _root("closed-in-time", dynamic)
+    with Threads() as threads:
+        requests = [Request(root, threads, f"request-{number}") for number in range(3)]
+        root.cleanup()
+        assert set(PerSpace.closed) == {request.melded for request in requests}
+        for request in requests:
+            request.go_on()
+
+    assert len(PerSpace.closed) == 3, "each is closed once"
+    assert all(request.space.cleaned for request in requests)
+
+
+@pytest.mark.parametrize("dynamic", [True, False])
+@pytest.mark.parametrize("use", [
+    lambda space: space.meld("PerSpace"),
+    lambda space: space.meld(spell=Plain),
+    lambda space: space.meld(spell_id="0" * 64),
+    lambda space: space.meld(spell_index_id="unknown"),
+    lambda space: space.purge("PerSpace"),
+], ids=["by name", "by class", "by id", "by index id", "purge"])
+def test_a_later_use_of_the_space_says_that_it_has_ended(use: Callable[[SpellSpace], object], dynamic: bool) -> None:
+    """Whatever the thread asks for, it hears that the space has ended and why, and not an internal error."""
+    root = _root("later-use", dynamic)
+    heard: List[str] = []
+
+    def _use(space: SpellSpace) -> None:
+        """Use the space after its conduit has ended."""
+        with pytest.raises(SpellSpaceScopeError) as refusal:
+            use(space)
+        heard.append(str(refusal.value))
+
+    with Threads() as threads:
+        request = Request(root, threads)
+        request.then = _use
+        root.cleanup()
+        request.go_on()
+
+    assert len(heard) == 1 and "has ended, because the conduit that it belongs to was cleaned up" in heard[0]
+
+
+def test_nested_spaces_of_another_thread_all_end() -> None:
+    """The inner and the outer space are both closed, and both blocks can be left."""
+    root = _root("nested")
+    opened, go_on = threading.Event(), threading.Event()
+    melded: List[Any] = []
+
+    def _nested() -> None:
+        """Open two spaces, one in the other."""
+        with root.enter_spellspace() as outer:
+            melded.append(outer.meld("PerSpace"))
+            with root.enter_spellspace() as inner:
+                melded.append(inner.meld("PerSpace"))
+                opened.set()
+                assert go_on.wait(10)
+
+    with Threads() as threads:
+        threads.start(_nested)
+        assert opened.wait(10)
+        root.cleanup()
+        assert set(PerSpace.closed) == set(melded)
+        go_on.set()
+
+    assert len(PerSpace.closed) == 2
+
+
+def test_the_spaces_of_the_ending_thread_and_the_manual_ones_end_as_before() -> None:
+    """The conduit ends its own thread's space and one made by `create_spellspace()`, each once."""
+    root = _root("own-and-manual")
+    manual = root.create_spellspace()
+    objects = {manual.meld("PerSpace")}
+    with root.enter_spellspace() as space:
+        objects.add(space.meld("PerSpace"))
+        root.cleanup()
+        assert set(PerSpace.closed) == objects
+
+    assert len(PerSpace.closed) == 2
+    assert manual.cleaned
+
+
+def test_a_scope_that_ends_for_good_ends_them_and_its_root_goes_on() -> None:
+    """A child that is torn down for good ends its spaces. The spaces of the root are left alone."""
+    root = _root("scope-for-good")
+    scope = root.create_lesser_conduit(name="scope")
+    with Threads() as threads:
+        in_scope, in_root = Request(scope, threads, "scope"), Request(root, threads, "root")
+        in_root.then = lambda space: space.meld("Plain")
+        scope.permanent_cleanup()
+        assert PerSpace.closed == [in_scope.melded]
+        in_scope.go_on()
+        in_root.go_on()
+
+    assert PerSpace.closed == [in_scope.melded, in_root.melded]
+
+
+def test_a_scope_that_goes_back_to_its_pool_leaves_them_to_their_thread() -> None:
+    """Its objects are closed when the thread leaves the block, and until then the space still melds."""
+    root = _root("scope-to-its-pool")
+    scope = root.create_lesser_conduit()
+    with Threads() as threads:
+        request = Request(scope, threads)
+        request.then = lambda space: space.meld("Plain")
+        scope.cleanup()
+        assert PerSpace.closed == []
+        request.go_on()
+
+    assert PerSpace.closed == [request.melded]
+
+
+def test_a_thread_that_leaves_its_space_while_the_conduit_closes_it_closes_nothing_twice() -> None:
+    """The conduit is in the middle of closing the object when the thread leaves. The thread waits, and finishes."""
+    root = _root("leaves-meanwhile")
+    closing, go_on = threading.Event(), threading.Event()
+
+    def _hold() -> None:
+        """Hold the conduit while it closes the object."""
+        closing.set()
+        assert go_on.wait(10)
+
+    with Threads() as threads:
+        request = Request(root, threads)
+        PerSpace.on_dispose = staticmethod(_hold)
+        end = threads.start(root.cleanup, "end")
+        assert closing.wait(10)
+        request._go_on.set()
+        request.thread.join(0.1)
+        go_on.set()
+        end.join(10)
+        request.thread.join(10)
+
+    assert PerSpace.closed == [request.melded]
+    assert request.space.cleaned and root.cleaned
+
+
+def test_an_object_that_was_being_built_when_the_conduit_ended_is_closed_too() -> None:
+    """A scope that ends for good doesn't wait for the meld. Its object is closed when the thread leaves the space."""
+    building, go_on = threading.Event(), threading.Event()
+
+    class SlowPerSpace(PerSpace):
+        """Its constructor waits for the test."""
+
+        def __init__(self) -> None:
+            """Say that it runs, and wait."""
+            building.set()
+            assert go_on.wait(10)
+
+    book = new_book("still-building", disposal=["dispose"])
+    book.bind(spell=SlowPerSpace, existence="unique_per_spell_space")
+    scope = book.conjure(dynamic=False, name="root").create_lesser_conduit(name="scope")
+
+    def _build() -> None:
+        """Meld the slow object in a space."""
+        with scope.enter_spellspace() as space:
+            space.meld("SlowPerSpace")
+
+    with Threads() as threads:
+        threads.start(_build)
+        assert building.wait(10)
+        scope.permanent_cleanup()
+        assert PerSpace.closed == []
+        go_on.set()
+
+    assert len(PerSpace.closed) == 1
+
+
+def _leaves(group: BaseException) -> List[BaseException]:
+    """
+    Return the errors at the ends of an exception group.
+
+    Args:
+        group: A group, or a single error.
+
+    Returns:
+        List[BaseException]: The errors in it that aren't groups.
+    """
+    if not isinstance(group, BaseExceptionGroup):
+        return [group]
+    return [leaf for inner in group.exceptions for leaf in _leaves(inner)]
+
+
+def test_an_object_that_fails_to_close_is_reported_by_the_conduits_cleanup() -> None:
+    """The error of another thread's space comes out of `cleanup()`, and everything has ended all the same."""
+    root = _root("fails-to-close")
+
+    def _fail() -> None:
+        """Fail while the object is being closed."""
+        raise ValueError("forced: can't close")
+
+    with Threads() as threads:
+        requests = [Request(root, threads, f"request-{number}") for number in range(2)]
+        PerSpace.on_dispose = staticmethod(_fail)
+        with pytest.raises(ExceptionGroup) as failures:
+            root.cleanup()
+        for request in requests:
+            request.go_on()
+
+    assert len(PerSpace.closed) == 2 and root.cleaned
+    assert len(_leaves(failures.value)) == 2
+    assert all("can't close" in str(error.__cause__) for error in _leaves(failures.value))
+
+
+def test_a_space_that_cannot_be_ended_does_not_keep_the_conduit_from_ending(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The step is best effort: an error of Melder's own is logged, and the end of the conduit goes on."""
+    root = _root("cannot-be-ended")
+    ends = SpellSpace.end_with_conduit
+    tried: List[SpellSpace] = []
+
+    def _fail_once(self: SpellSpace) -> None:
+        """Fail for the first space, and end the others."""
+        tried.append(self)
+        if len(tried) == 1:
+            raise RuntimeError("forced: this space can't be ended")
+        ends(self)
+
+    monkeypatch.setattr(SpellSpace, "end_with_conduit", _fail_once)
+    with Threads() as threads:
+        requests = [Request(root, threads, f"request-{number}") for number in range(2)]
+        root.cleanup()
+        assert root.cleaned and len(PerSpace.closed) == 1
+        for request in requests:
+            request.go_on()
+
+    assert len(tried) == 2
+
+
+def test_ending_a_space_twice_closes_its_objects_once() -> None:
+    """Its thread and its conduit can come to it at the same time, and the second one finds nothing to do."""
+    root = _root("twice")
+    with Threads() as threads:
+        request = Request(root, threads)
+        request.space.end_with_conduit()
+        request.space.end_with_conduit()
+        assert PerSpace.closed == [request.melded]
+        request.go_on()
+
+    request.space.end_with_conduit()
+    assert PerSpace.closed == [request.melded]
+
+
+def test_the_pool_remembers_a_space_only_until_it_is_destroyed() -> None:
+    """A burst of spaces isn't remembered for good. What the pool keeps for the next use is all that stays."""
+    root = _root("remembered")
+    pool = root._spellspace_pool
+    pool._baseline_idle = pool._max_idle = 2  # it keeps two, and destroys the rest when they come back
+    with Threads() as threads:
+        requests = [Request(root, threads, f"request-{number}") for number in range(5)]
+        assert {request.space for request in requests} <= set(pool.spaces_in_use())
+        for request in requests:
+            request.go_on()
+        wait_until(lambda: pool.spaces_in_use() == [], "every space is back")
+
+    assert len(pool._made) == pool.idle_count == 2
+    root.cleanup()
+    assert pool.spaces_in_use() == [] and pool._made == set()
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_spaces_of_other_threads_end_with_their_conduit.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_spell_contracts.py
 CONTENT SHA256: 860d51a907779503d6b1ae58941f21fdda442db7931544d09c933bb7ca7b5281
 SOURCE ENCODING: utf-8
@@ -34578,7 +36434,7 @@ END FILE: tests/component/melder/aether/conduit/test_runtime_hook_controls.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_shared_context_rebuild_publication.py
-CONTENT SHA256: 8c857be7438bb19b66c3e5f34a81e3261aeb0fdc1f21a8643d316b78a61b6b0c
+CONTENT SHA256: 4fd184916343a025527472e8e2713dcc2afc6104874215232a238131ea115361
 SOURCE ENCODING: utf-8
 ================================================================================
 """Controlled real-meld regressions for shared context rebuild publication."""
@@ -34594,6 +36450,9 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state
     SpellSystemStates,
 )
 from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.meld.creation_context.creation_context_rebuild import (
+    CreationContextRebuild,
+)
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell import Spell
@@ -34882,6 +36741,36 @@ def test_peer_rebuild_waits_for_owner_meld_already_executing(
         release.set()
         reader.join(10.0)
         writer.join(10.0)
+
+
+def test_a_rebuild_of_a_spell_whose_gate_has_ended_gives_the_gates_lock_back() -> None:
+    """The gate keeps its lock after its end (0.2.8357). A window that finds it ended must not go on holding it."""
+    book = Spellbook(
+        aetheric_frame="ended-gate", configuration=SpellbookConfiguration("ended-gate").with_defaults()
+    )
+    spell_id = book.bind(spell=BasicService, existence=Existence.unique)
+    root = book.conjure(dynamic=True, name="ended-gate-root")
+    spell = root.get_spell_by_spell_id(spell_id)
+    gate = spell._creation_gate
+    gate.cleanup()
+
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
+        with CreationContextRebuild((spell,)):
+            pytest.fail("the window opened on a gate that has ended")
+
+    free: list[bool] = []
+
+    def _try() -> None:
+        """Try the lock, and give it back."""
+        taken = gate._lock.acquire(blocking=False)
+        if taken:
+            gate._lock.release()
+        free.append(taken)
+
+    worker = Thread(target=_try)
+    worker.start()
+    worker.join(10)
+    assert free == [True]
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_shared_context_rebuild_publication.py
 ================================================================================
@@ -86425,7 +88314,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_unresolved_i
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_conjure_existing_conduit.py
-CONTENT SHA256: 2b87ae3feac342ddc30076837e27ce515a1f596255f1e182baa67dcee7151b8b
+CONTENT SHA256: e85920914a219dbb9ce03d4164d2d654ec43061a309c32588f55b73ef63b3e71
 SOURCE ENCODING: utf-8
 ================================================================================
 """Direct contracts for the private Book-owned existing-conduit conjure route."""
@@ -86601,6 +88490,25 @@ def test_existing_conjure_retains_target_and_store_with_an_empty_new_book(
     with pytest.raises(KeyError):
         target.meld(spell_id=existing_case.old_id)
     assert existing_case.root.meld(spell_id=existing_case.old_id) is not existing_case.retained
+
+
+def test_existing_conjure_from_inside_a_meld_of_the_target_is_refused_at_once(
+    existing_case: ExistingConjureCase,
+) -> None:
+    """It would wait for that meld for 30 seconds and then fail (GitHub #473). After the meld, it works."""
+    target = existing_case.prepare_target()
+    gate = target._creation_gate
+    gate.admit_ticket()
+    entered_gate = gate  # the note that a door makes once it was let in
+    try:
+        with pytest.raises(RuntimeError, match="can't be made from inside a meld"):
+            existing_case.book._conjure_existing_conduit(target, name="adopted")
+    finally:
+        entered_gate.unregister_ticket()
+        del entered_gate
+
+    assert gate.enabled and not gate.has_active_tickets()
+    assert existing_case.book._conjure_existing_conduit(target, name="adopted") is target
 
 
 def test_existing_conjure_runs_new_definitions_under_the_supplied_id(
@@ -214931,7 +216839,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/contract/test_policies.p
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward.py
-CONTENT SHA256: 9758d73d59b143c18e846b08492f5702feba53f5ee29d567e759210b02107c4c
+CONTENT SHA256: a2524972dacb22e16fa274b1ec6ba6998b2cea37ec5ed1447a177227c0dcf365
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 import pytest
@@ -215125,7 +217033,7 @@ def test_cleanup_clears_state(ward):
 
 def test_cleanup_noops_when_marked_cleaned_inside_lock(ward) -> None:
     """
-    Verify cleanup re-checks cleaned state after entering the lock.
+    Verify cleanup re-checks cleaned state after entering the lock. The links have ended before that.
     """
     class LockThatMarksCleaned:
         """Context manager that flips the ward to cleaned once the lock is entered."""
@@ -215142,14 +217050,88 @@ def test_cleanup_noops_when_marked_cleaned_inside_lock(ward) -> None:
 
     ward._lock = LockThatMarksCleaned(ward)
 
-    with patch.object(ConduitWard, "_clean_up_links") as mock_links, patch.object(
+    with patch.object(ConduitWard, "_clean_up_links", return_value=set()) as mock_links, patch.object(
         ConduitWard,
         "_clean_up_lesser_conduits_links",
     ) as mock_lesser:
         ward.cleanup()
 
-    mock_links.assert_not_called()
+    mock_links.assert_called_once()
     mock_lesser.assert_not_called()
+
+def test_cleanup_severs_a_link_that_arrives_while_it_severs_the_others(ward) -> None:
+    """
+    Verify the end of a ward goes round once more for a link that wasn't there at its first look (GitHub #415).
+    """
+    first, _ = _make_conduit_with_ward("conduit-first")
+    late, late_ward = _make_conduit_with_ward("conduit-late")
+    for conduit in (ward._conduit, first, late):
+        conduit._spellbook = MagicMock()
+    ward._create_new_contract(first)
+    remove = ConduitWard._remove_contract
+    removed: list[str] = []
+
+    def _remove_and_link(self: ConduitWard, target_conduit: Any) -> bool:
+        """Sever the link, and let another one arrive after the first."""
+        result = remove(self, target_conduit)
+        removed.append(target_conduit._id)
+        if len(removed) == 1:
+            self._create_new_contract(late)
+        return result
+
+    with patch.object(ConduitWard, "_remove_contract", _remove_and_link):
+        ward.cleanup()
+
+    assert removed == ["conduit-first", "conduit-late"]
+    assert ward.cleaned
+    assert late_ward._contracts == {}
+
+
+def test_cleanup_ends_although_a_link_cannot_be_severed(ward) -> None:
+    """
+    Verify a link that fails is tried once, and doesn't keep the ward's end going round for good.
+    """
+    target, _ = _make_conduit_with_ward("conduit-a")
+    ward._conduit._spellbook = MagicMock()
+    target._spellbook = MagicMock()
+    ward._create_new_contract(target)
+
+    with patch.object(ConduitWard, "_remove_contract", side_effect=RuntimeError("boom")) as mock_remove:
+        ward.cleanup()
+
+    mock_remove.assert_called_once()
+    assert ward.cleaned
+
+
+def test_a_link_is_severed_under_the_locks_of_both_wards(ward) -> None:
+    """
+    Verify nobody can walk either side's contracts while the end of a ward takes a link out (GitHub #415).
+    """
+    target, target_ward = _make_conduit_with_ward("conduit-a")
+    ward._create_new_contract(target)
+    free: list[bool] = []
+
+    def _look(self: ConduitWard, target_conduit: Any) -> bool:
+        """Ask on another thread whether the two locks are free."""
+
+        def _try(lock: Any) -> None:
+            """Try one lock, and give it back."""
+            taken = lock.acquire(blocking=False)
+            if taken:
+                lock.release()
+            free.append(taken)
+
+        for lock in (self._lock, target_conduit._conduit_ward._lock):
+            thread = threading.Thread(target=_try, args=(lock,))
+            thread.start()
+            thread.join(10)
+        return True
+
+    with patch.object(ConduitWard, "_remove_contract", _look):
+        ward._sever_all_linked_conduits()
+
+    assert free == [False, False]
+
 
 def test_cleanup_all_lesser_conduits_logs_child_cleanup_error(ward) -> None:
     """
@@ -242991,7 +244973,7 @@ END FILE: tests/unit/melder/aether/conduit/meld/test_meld_doors_managed_spell_qu
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/meld/test_meld_gate.py
-CONTENT SHA256: cfe4ff2cfdaec596e3a3388e91eafd73aacafb4f7848a6b82e639736aa9629a6
+CONTENT SHA256: ac8d3b12a326dea8be89568d544a611cb53d6646750a7204708c9934dd3f9e87
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -243159,9 +245141,9 @@ def test_creation_gate_cleanup_marks_closed_and_blocks_ops() -> None:
     assert not hasattr(gate, "_event")
     assert not hasattr(gate, "_tickets")
 
-    with pytest.raises(AttributeError):
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
         gate.open()
-    with pytest.raises(AttributeError):
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
         gate.close()
 ================================================================================
 END FILE: tests/unit/melder/aether/conduit/meld/test_meld_gate.py
@@ -244347,7 +246329,7 @@ END FILE: tests/unit/melder/aether/conduit/meld/test_meld_incident_producers.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/spell_space/test_spell_space.py
-CONTENT SHA256: b1d1f8be68b73a4dad6b4d0cf1882b5891234034e924836d02d27eab6f49e0e4
+CONTENT SHA256: 21e01e866768f4e70e9f4613bf4ef4695e57d4e27ef61c36ab64e1009ecf2891
 SOURCE ENCODING: utf-8
 ================================================================================
 """tests/aether/conduit/spell_space/test_spell_space.py
@@ -244418,7 +246400,8 @@ class _SpellSpaceMeldDelegateStub:
     """Minimal owned meld stub that records `SpellSpace.meld(...)` delegation."""
 
     def __init__(self, *, meld_result: Any = None) -> None:
-        """Initialize the stub with an optional meld result."""
+        """Initialize the stub with an optional meld result, for an automatic world."""
+        self._dynamic_environment = False
         self._meld_result = meld_result
         self._meld_calls: list[dict[str, Any]] = []
 
@@ -260467,10 +262450,10 @@ END FILE: tests/unit/melder/aether/dev_ops/change_control_manager/test_embargo_m
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/change_control_manager/test_index_and_leader_transaction_strategies_expansion.py
-CONTENT SHA256: 77b83a92d3874e9e02148d423aa15d1ed573b2c535c87bd9e0b053a8c76725f6
+CONTENT SHA256: 8b91b331fb5b33310c0b1813ab09faa044b3e443336f34fbf15a9cee5d8f3d84
 SOURCE ENCODING: utf-8
 ================================================================================
-from typing import List, Tuple
+from typing import Iterable, List, Tuple, Type
 
 import pytest
 
@@ -260482,6 +262465,12 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_man
 )
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.remove_from_index_transaction_strategy import (
     RemoveFromIndexTransactionStrategy,
+)
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transaction_strategy import (
+    TransactionStrategy,
+)
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transfer_ownership_transaction_strategy import (
+    TransferOwnershipTransactionStrategy,
 )
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.elect_conduit_cluster_leader_transaction_strategy import (
     ElectConduitClusterLeaderTransactionStrategy,
@@ -260551,9 +262540,9 @@ class _RecordingGateOps:
         """Record a terminal drain-to-zero request for one root lineage."""
         self.closed.append(root_id)
 
-    def quiesce_conduit_lineage(self, root_id: str) -> None:
-        """Record a park-mode freeze+drain request for one root lineage."""
-        self.quiesced.append(root_id)
+    def quiesce_conduit_lineages(self, root_ids: Iterable[str]) -> None:
+        """Record a park-mode freeze+drain request for the root lineages of one change."""
+        self.quiesced.extend(root_ids)
 
     def enable_conduit_lineage(self, root_id: str) -> None:
         """Record a reopen request for one root lineage."""
@@ -260698,7 +262687,7 @@ def test_notch_on_start_quiesces_every_planned_lineage_park_mode() -> None:
         Verify the notch freeze quiesces (park-mode, never terminal) every
         plan-derived lineage through the DevOps gate facade.
     Contract:
-        - on_start calls quiesce_conduit_lineage once per planned root id.
+        - on_start hands every planned root id to quiesce_conduit_lineages.
         - The terminal drain verb is never used by the notch freeze.
     Returns:
         None.
@@ -260721,6 +262710,32 @@ def test_notch_on_start_quiesces_every_planned_lineage_park_mode() -> None:
     assert gate_ops.quiesced == ["conduit-1", "conduit-2"]
     assert gate_ops.closed == []
     assert gate_ops.enabled == []
+
+
+@pytest.mark.parametrize("strategy", [
+    AddToIndexTransactionStrategy, RemoveFromIndexTransactionStrategy, TransferOwnershipTransactionStrategy,
+])
+def test_the_other_moves_freeze_and_reopen_every_planned_lineage(strategy: Type[TransactionStrategy]) -> None:
+    """
+    Purpose:
+        Verify that a move which is handed the gate facade freezes all its lineages in one call, as a notch does, and
+        opens each of them again.
+    Contract:
+        - on_start hands every planned root id to quiesce_conduit_lineages, and on_end opens the same ones.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If a lineage is left out, or stays closed.
+    """
+    _, registry = _manager_and_registry()
+    identity = _spellbook_identity("spellbook-1", "notch")
+    gate_ops = _RecordingGateOps()
+    metadata = {"conduit_lineage_gate_ops": gate_ops, "quiesce_root_conduit_ids": ("conduit-1", "conduit-2")}
+
+    strategy.on_start(devops_information_registry=registry, identity=identity, metadata=metadata)
+    assert gate_ops.quiesced == ["conduit-1", "conduit-2"]
+    strategy.on_end(devops_information_registry=registry, identity=identity, metadata=metadata)
+    assert gate_ops.enabled == ["conduit-1", "conduit-2"]
 
 
 def test_notch_on_end_reopens_every_planned_lineage() -> None:
@@ -266105,7 +268120,7 @@ END FILE: tests/unit/melder/aether/dev_ops/change_control_manager/test_transacti
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/change_control_manager/test_transaction_strategy_builder_and_strategies.py
-CONTENT SHA256: e554deb8909226913f7aa4ca79393a2c2caa56836b0187a7ad42d3ae6ccd2373
+CONTENT SHA256: ee7fb9b2efc2bfe30ba12c733482ca0b3900a067f2231019d67cdf415b683eec
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Any, Dict, Iterable, Optional, Set, Tuple
@@ -267121,9 +269136,9 @@ class _RecordingGateOps:
         """Record a terminal drain request for one root lineage."""
         self.closed.append(root_id)
 
-    def quiesce_conduit_lineage(self, root_id: str) -> None:
-        """Record a park-mode freeze+drain request for one root lineage."""
-        self.quiesced.append(root_id)
+    def quiesce_conduit_lineages(self, root_ids: Iterable[str]) -> None:
+        """Record a park-mode freeze+drain request for the root lineages of one change."""
+        self.quiesced.extend(root_ids)
 
     def enable_conduit_lineage(self, root_id: str) -> None:
         """Record a reopen request for one root lineage."""
@@ -421128,7 +423143,7 @@ END FILE: tests/unit/melder/utilities/synchronization/test_counter_switch_cleanu
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/synchronization/test_creation_gate.py
-CONTENT SHA256: c4d084cb2920a648d3a5be84e4d0c22d5167c9260d4d65bbe706b10738deffce
+CONTENT SHA256: 30f5da80ca47588e4ac74a0e4b1462b46823251d4f4e31232d85411276a9bab7
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -421283,8 +423298,7 @@ def test_creation_gate_cleanup_idempotent() -> None:
     gate.register_ticket()
     gate.cleanup()
     gate.cleanup()
-    assert gate._cleaned is True
-    assert not hasattr(gate, "_lock")
+    assert gate.cleaned is True
 
 
 def test_creation_gate_cleanup_returns_when_marked_clean_inside_lock() -> None:
@@ -421311,14 +423325,11 @@ def test_creation_gate_cleanup_returns_when_marked_clean_inside_lock() -> None:
 @pytest.mark.parametrize(
     "method_name,args",
     [
-        ("open", ()),
-        ("close", ()),
         ("wait", ()),
         ("register_ticket", ()),
         ("unregister_ticket", ()),
         ("has_active_tickets", ()),
         ("active_ticket_count", ()),
-        ("close_and_wait_until_free", ()),
     ],
 )
 def test_creation_gate_methods_raise_after_cleanup(
@@ -421334,6 +423345,20 @@ def test_creation_gate_methods_raise_after_cleanup(
     method: Callable[..., object] = getattr(gate, method_name)
     with pytest.raises(AttributeError):
         method(*args)
+
+
+@pytest.mark.parametrize("method_name", ["open", "close", "close_and_drain", "close_and_wait_until_free"])
+def test_opening_or_closing_a_gate_that_has_ended_says_that_it_has_ended(method_name: str) -> None:
+    """
+    Purpose:
+        A change may have read the gate a moment before it ended. It has to hear that, and not meet a missing field
+        (0.2.8357, GitHub #479).
+    """
+    gate = CreationGate()
+    gate.cleanup()
+    method: Callable[[], object] = getattr(gate, method_name)
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
+        method()
 
 
 def test_creation_gate_close_and_wait_until_free_blocks_until_drain() -> None:
@@ -421715,7 +423740,7 @@ END FILE: tests/unit/melder/utilities/synchronization/test_creation_gate.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py
-CONTENT SHA256: f31abc12126e0cddd8f68bb95c025f131c54333a919b6b3fe8f2e5c37ad58c02
+CONTENT SHA256: 8fd876b4f8c25490465866859bb04abf1e06958117f73ee20f6d1917235d500b
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -421769,9 +423794,9 @@ def test_creation_gate_controller_cleanup_cleans_registered_gates() -> None:
 
     assert conduit_gate.cleaned is True
     assert index_gate.cleaned is True
-    with pytest.raises(AttributeError):
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
         conduit_gate.open()
-    with pytest.raises(AttributeError):
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
         index_gate.open()
 
 
@@ -422310,16 +424335,16 @@ def test_disable_all_closes_both_registries() -> None:
     assert lg.enabled is False
 
 
-def test_close_and_drain_conduit_lineage_freezes_every_gate_park_mode() -> None:
+def test_close_and_drain_conduit_lineages_freezes_every_gate_park_mode() -> None:
     """
     Purpose:
         Verify the park-mode lineage freeze (the notch transaction's
-        exclusivity primitive) disables every gate under one root WITHOUT
+        exclusivity primitive) disables every gate under the given roots WITHOUT
         terminal closure, so a later reopen fully restores admission.
     Contract:
         - Every lineage gate ends enabled=False and is_closed()=False.
-        - Gates outside the lineage are untouched.
-        - An unknown root is a no-op.
+        - Gates outside the lineages are untouched.
+        - An unknown or empty root is a no-op, and one that is named twice counts once.
     """
     controller = CreationGateController()
     root_gate = controller.create_conduit_gate("root-1")
@@ -422328,8 +424353,8 @@ def test_close_and_drain_conduit_lineage_freezes_every_gate_park_mode() -> None:
     )
     other_gate = controller.create_conduit_gate("root-2")
 
-    controller.close_and_drain_conduit_lineage(
-        "root-1", timeout=0.5, interval=0.01
+    controller.close_and_drain_conduit_lineages(
+        ("root-1", "unknown-root", "", "root-1"), timeout=0.5, interval=0.01
     )
 
     assert root_gate.enabled is False
@@ -422338,9 +424363,10 @@ def test_close_and_drain_conduit_lineage_freezes_every_gate_park_mode() -> None:
     assert child_gate.is_closed() is False
     assert other_gate.enabled is True
 
-    controller.close_and_drain_conduit_lineage(
-        "unknown-root", timeout=0.1, interval=0.01
-    )
+    controller.open_conduit_lineage("root-1")
+    assert root_gate.enabled is True and child_gate.enabled is True
+    controller.close_and_drain_conduit_lineages((), timeout=0.1, interval=0.01)
+    controller.open_conduit_lineage("unknown-root")
 
 
 def test_close_for_teardown_closes_the_lineage_and_the_given_index_gates_only() -> None:
@@ -422448,7 +424474,9 @@ def test_close_for_teardown_goes_ahead_at_its_deadline_and_reports_what_is_still
         ("disable_all", ()),
         ("close_and_wait_until_conduit_free", ("c1",)),
         ("close_and_wait_until_conduit_lineage_free", ("root-1",)),
-        ("close_and_drain_conduit_lineage", ("root-1",)),
+        ("close_and_drain_conduit_lineages", (("root-1",),)),
+        ("open_conduit_lineage", ("root-1",)),
+        ("refuse_calling_thread_inside", (("root-1",),)),
         ("close_and_wait_until_spell_index_free", ("i1",)),
         ("close_for_teardown", ("root-1", ())),
     ],
@@ -422469,6 +424497,372 @@ def test_creation_gate_controller_methods_raise_after_cleanup(
 
 ================================================================================
 END FILE: tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/utilities/synchronization/test_creation_gate_threads_inside.py
+CONTENT SHA256: 8fc594a024a44f7f40fe41ced7aba77a5681436545b4535a615bd1c9a73d9bc1
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit: a creation gate and a thread that is inside it already, and changes of several gates (wave 2 of #497; #473 and
+#479, 0.2.8357).
+
+A door notes its gate in a local variable named `entered_gate` once it was let in. A thread that would have to wait at
+a closed gate looks through its own calls for that note. Found, it gets in again, because whoever has closed the gate
+waits for it.
+"""
+import ast
+import threading
+import time
+from pathlib import Path
+from typing import Callable, Iterator, List, Optional
+
+import pytest
+
+import melder
+from melder.utilities.synchronization.creation_gate import CreationGate
+from melder.utilities.synchronization.creation_gate_controller import CreationGateController
+
+
+class _Inside:
+    """
+    A door for the tests, with the note that the real ones make.
+
+    Contract:
+        - `run(gate, step)` takes a ticket, notes the gate, runs the step, and gives the ticket back.
+    """
+
+    @staticmethod
+    def run(gate: CreationGate, step: Callable[[], object]) -> object:
+        """
+        Run a step inside a gate, as a door does.
+
+        Args:
+            gate: The gate.
+            step: What to call while inside.
+
+        Returns:
+            object: What the step returned.
+        """
+        gate.admit_ticket()
+        entered_gate = gate
+        try:
+            return step()
+        finally:
+            entered_gate.unregister_ticket()
+
+
+def _gets_in(gate: CreationGate) -> bool:
+    """
+    Tell whether a thread that isn't inside gets into a gate right away.
+
+    Args:
+        gate: The gate.
+
+    Returns:
+        bool: True when it got in within a tenth of a second.
+    """
+    entered = threading.Event()
+
+    def _enter() -> None:
+        """Take a ticket and give it back."""
+        gate.admit_ticket()
+        entered.set()
+        gate.unregister_ticket()
+
+    threading.Thread(target=_enter, daemon=True).start()
+    return entered.wait(0.1)
+
+
+@pytest.fixture
+def controller() -> Iterator[CreationGateController]:
+    """Give a controller with two lineages: `root-1` with a scope, and `root-2`."""
+    controller = CreationGateController()
+    controller.create_conduit_gate("root-1")
+    controller.create_conduit_gate("scope-1", root_conduit_id="root-1")
+    controller.create_conduit_gate("root-2")
+    yield controller
+    controller.cleanup()
+
+
+def test_a_thread_that_is_inside_gets_in_again_while_the_gate_is_closed() -> None:
+    """It takes a second ticket of its own, and gives it back. Another thread waits."""
+    gate = CreationGate()
+    counts: List[int] = []
+
+    def _come_again() -> None:
+        """Close the gate, as a change would, and come to it once more."""
+        gate.close()
+        assert not _gets_in(gate)
+        _Inside.run(gate, lambda: counts.append(gate.active_ticket_count()))
+
+    _Inside.run(gate, _come_again)
+    gate.open()
+    assert counts == [2]
+    assert gate.active_ticket_count() == 0
+
+
+def test_the_note_does_not_outlive_the_call_that_made_it() -> None:
+    """A thread that has left the gate isn't inside any more."""
+    gate = CreationGate()
+    assert _Inside.run(gate, gate.calling_thread_is_inside) is True
+    assert gate.calling_thread_is_inside() is False
+    assert CreationGate.entered_by_calling_thread() == []
+
+
+def test_another_threads_ticket_does_not_let_this_thread_in() -> None:
+    """Being inside is a matter of the thread, and not of the gate."""
+    gate = CreationGate()
+    answers: List[bool] = []
+
+    def _ask_elsewhere() -> None:
+        """Ask on a thread that isn't inside."""
+        thread = threading.Thread(target=lambda: answers.append(gate.calling_thread_is_inside()))
+        thread.start()
+        thread.join(10)
+
+    _Inside.run(gate, _ask_elsewhere)
+    assert answers == [False]
+
+
+def test_a_terminally_closed_gate_refuses_a_thread_that_is_inside() -> None:
+    """At the end of a root, a meld that is still inside can't begin another one, as before."""
+    gate = CreationGate()
+
+    def _come_again() -> None:
+        """Close the gate for good, without waiting for this thread, and come to it once more."""
+        with pytest.raises(RuntimeError):
+            gate.close_and_wait_until_free(timeout=0)
+        with pytest.raises(RuntimeError, match="CreationGate is closed"):
+            gate.admit_ticket()
+
+    _Inside.run(gate, _come_again)
+    assert gate.active_ticket_count() == 0
+
+
+def test_the_gates_of_one_change_let_each_others_threads_in() -> None:
+    """A ticket at one of them counts at the others, and a ticket at a gate of another change doesn't."""
+    first, second, foreign = CreationGate(), CreationGate(), CreationGate()
+    change = object()
+    first.join_change(change)
+    second.join_change(change)
+    foreign.join_change(object())
+
+    assert _Inside.run(first, second.calling_thread_is_inside) is True
+    assert _Inside.run(foreign, second.calling_thread_is_inside) is False
+    first.open()
+    assert _Inside.run(first, second.calling_thread_is_inside) is False, "opening a gate takes the mark off"
+
+
+def test_two_gates_that_no_change_has_closed_have_nothing_in_common() -> None:
+    """Without a mark, only the gate itself counts."""
+    first, second = CreationGate(), CreationGate()
+    assert _Inside.run(first, second.calling_thread_is_inside) is False
+
+
+def test_a_gate_that_has_ended_joins_a_change_with_nobody_inside() -> None:
+    """The change has nothing to wait for there, and neither has it when the gate ends during the wait."""
+    ended, ending = CreationGate(), CreationGate()
+    ended.cleanup()
+    assert not ended.join_change(object())
+    ending.admit_ticket()
+    tickets = ending.join_change(object())
+    assert tickets
+    ending.cleanup()
+    assert not tickets
+
+
+def test_a_thread_inside_a_gate_that_has_ended_meanwhile_can_still_be_asked() -> None:
+    """The note leads to the ended gate, and that must not raise."""
+    other = CreationGate()
+    other.join_change(object())
+    entered_gate = CreationGate()
+    entered_gate.cleanup()
+
+    assert other.calling_thread_is_inside() is False
+    assert CreationGate.entered_by_calling_thread() == [entered_gate]
+
+
+def test_a_change_is_refused_before_it_has_closed_anything(controller: CreationGateController) -> None:
+    """The thread is inside the scope. The change of its lineage is refused, and one of another lineage isn't."""
+    scope = controller.get_conduit_gate("scope-1")
+
+    def _change() -> None:
+        """Ask for both changes."""
+        for ask in (controller.refuse_calling_thread_inside, controller.close_and_drain_conduit_lineages):
+            with pytest.raises(RuntimeError, match="can't be made from inside a meld.*after the meld has returned"):
+                ask(("root-2", "root-1"))
+        controller.refuse_calling_thread_inside(("root-2", "", "unknown"))
+
+    _Inside.run(scope, _change)
+    assert all(controller.get_conduit_gate(name).enabled for name in ("root-1", "scope-1", "root-2"))
+    controller.refuse_calling_thread_inside(("root-1",))
+
+
+def test_a_change_lets_a_thread_inside_one_of_its_lineages_into_the_others(controller: CreationGateController) -> None:
+    """The change waits for the thread, the thread comes to a gate of the other lineage, and both go through."""
+    scope, other = controller.get_conduit_gate("scope-1"), controller.get_conduit_gate("root-2")
+    went_through: List[str] = []
+
+    def _go_on() -> None:
+        """Wait for the change, and then come to the other lineage's gate."""
+        until = time.monotonic() + 10
+        while other.enabled:
+            assert time.monotonic() < until
+            time.sleep(0.001)
+        _Inside.run(other, lambda: went_through.append("the thread"))
+
+    inside = threading.Thread(target=_Inside.run, args=(scope, _go_on), daemon=True)
+    inside.start()
+    while not scope.has_active_tickets():
+        time.sleep(0.001)
+    controller.close_and_drain_conduit_lineages(("root-1", "root-2"), timeout=10)
+    went_through.append("the change")
+    inside.join(10)
+
+    assert went_through == ["the thread", "the change"]
+
+
+def test_a_change_waits_once_for_all_its_gates_and_then_fails(controller: CreationGateController) -> None:
+    """One limit covers them all, however many are held. The gates stay closed until the change opens them again."""
+    held = [controller.get_conduit_gate(name) for name in ("root-1", "scope-1", "root-2")]
+    for gate in held:
+        gate.admit_ticket()
+    started = time.monotonic()
+    with pytest.raises(RuntimeError, match="Timeout waiting for creation tickets"):
+        controller.close_and_drain_conduit_lineages(("root-1", "root-2"), timeout=0.2)
+    assert 0.15 < time.monotonic() - started < 0.5
+    assert not any(gate.enabled for gate in held)
+    for gate in held:
+        gate.unregister_ticket()
+
+
+@pytest.mark.parametrize("step", ["close_and_drain_conduit_lineages", "open_conduit_lineage"])
+def test_a_gate_that_ends_meanwhile_is_passed_over(
+        step: str, controller: CreationGateController, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The change has read the gates when one of them ends. The others are closed, or opened, all the same."""
+    ending, other = controller.get_conduit_gate("root-1"), controller.get_conduit_gate("scope-1")
+    read = CreationGateController.get_conduit_lineage_gates
+
+    def _read_and_end(self: CreationGateController, root_conduit_id: str) -> dict[str, CreationGate]:
+        """Read the gates, and let the first one end."""
+        gates = read(self, root_conduit_id)
+        ending.cleanup()
+        return gates
+
+    if step == "open_conduit_lineage":
+        controller.close_and_drain_conduit_lineages(("root-1",))
+    monkeypatch.setattr(CreationGateController, "get_conduit_lineage_gates", _read_and_end)
+    getattr(controller, step)("root-1" if step == "open_conduit_lineage" else ("root-1",))
+
+    assert other.enabled is (step == "open_conduit_lineage")
+
+
+def test_an_error_that_is_not_the_gates_end_goes_on(
+        controller: CreationGateController, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a gate that has ended is passed over."""
+
+    def _fail(self: CreationGate) -> None:
+        """Fail in place of the open."""
+        raise RuntimeError("forced: something else")
+
+    monkeypatch.setattr(CreationGate, "open", _fail)
+    with pytest.raises(RuntimeError, match="something else"):
+        controller.open_conduit_lineage("root-1")
+
+
+class _Doors(ast.NodeVisitor):
+    """
+    Finds the functions that take a ticket at a creation gate, and those of them that don't note it.
+
+    Contract:
+        - `doors` holds each function that calls `admit_ticket()` on a creation gate.
+        - `without` holds each block that gives a ticket back in its `finally`, and has no
+          `entered_gate = <that gate>` right before it.
+    """
+
+    def __init__(self, file: str) -> None:
+        """
+        Start with nothing found.
+
+        Args:
+            file: The file's name, for the messages.
+        """
+        self._file = file
+        self.doors: List[str] = []
+        self.without: List[str] = []
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        """
+        Look at one function, and at those inside it.
+
+        Args:
+            node: The function.
+        """
+        if any(self._gate_of(call, "admit_ticket") for call in ast.walk(node)):
+            self.doors.append(f"{self._file}:{node.name}")
+        for block in ast.walk(node):
+            for name in ("body", "orelse", "finalbody"):
+                statements = block.__dict__.get(name)
+                if isinstance(statements, list):
+                    self._look_at(statements, node.name)
+        self.generic_visit(node)
+
+    def _look_at(self, statements: List[ast.stmt], function: str) -> None:
+        """
+        Look at the statements of one block, for a guarded ticket without a note before it.
+
+        Args:
+            statements: The block's statements.
+            function: The function's name.
+        """
+        for before, statement in zip([None, *statements], statements):
+            if not isinstance(statement, ast.Try):
+                continue
+            calls = [call for part in statement.finalbody for call in ast.walk(part)]
+            gates = [self._gate_of(call, "unregister_ticket") for call in calls]
+            gate = next((found for found in gates if found is not None), None)
+            if gate is not None and (before is None or ast.unparse(before) != f"entered_gate = {gate}"):
+                self.without.append(f"{self._file}:{statement.lineno} {function}")
+
+    @staticmethod
+    def _gate_of(node: ast.AST, verb: str) -> Optional[str]:
+        """
+        Return the gate on which a call takes or gives back a ticket.
+
+        Args:
+            node: Any node.
+            verb: `admit_ticket` or `unregister_ticket`.
+
+        Returns:
+            Optional[str]: The gate, as it's written there, or None for every other node.
+        """
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == verb:
+            gate = ast.unparse(node.func.value)
+            return gate if gate.endswith("creation_gate") else None
+        return None
+
+
+def test_every_door_notes_its_gate_right_after_it_was_let_in() -> None:
+    """A door without the note would make a constructor wait 30 seconds for itself again (GitHub #473)."""
+    doors: List[str] = []
+    without: List[str] = []
+    package = Path(melder.__file__).parent
+    for file in sorted(package.rglob("*.py")):
+        text = file.read_text(encoding="utf-8")
+        if "admit_ticket" not in text or file.name.startswith("creation_gate"):
+            continue
+        found = _Doors(file.name)
+        found.visit(ast.parse(text))
+        doors.extend(found.doors)
+        without.extend(found.without)
+
+    assert without == []
+    assert len(set(doors)) >= 9, f"the doors that were found: {doors}"
+================================================================================
+END FILE: tests/unit/melder/utilities/synchronization/test_creation_gate_threads_inside.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/synchronization/test_fast_switch.py

@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: cbf0240f07af7a94f73cfad18c5c190cb49d7166c03e77bfa1578b3cada32373
+SOURCE FINGERPRINT: 5403ccbe2b0413b935b742350f7d5bbafc05b4db050061aaf1da5831bcb4c998
 FILE COUNT: 600
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 85cc3a4ef97c00e48813bdba38d9fdf90bb75ac252aeb9ef7d13516403cbdf5a
+CONTENT SHA256: eafc65be6daa79a294ae226d145675d1efeaec8b33eff35badb3c4d7d54296b4
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8356"
+__version__ = "0.2.8357"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -17440,7 +17440,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transa
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/add_to_index_transaction_strategy.py
-CONTENT SHA256: 76f7b5928581aa2f9e4c52182ba3abef64a381156022bde9b1d43d006b09a1fd
+CONTENT SHA256: 99ef07a94da84db2d950340b313c47b25bc943916aba0e77ab11bb7fdb1ccbe6
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
@@ -17695,9 +17695,7 @@ class AddToIndexTransactionStrategy(TransactionStrategy):
         gate_ops = metadata.get("conduit_lineage_gate_ops")
         if gate_ops is None:
             return
-        for root_id in metadata.get("quiesce_root_conduit_ids", ()):
-            if isinstance(root_id, str) and root_id:
-                gate_ops.quiesce_conduit_lineage(root_id)
+        gate_ops.quiesce_conduit_lineages(metadata.get("quiesce_root_conduit_ids", ()))
 
     @staticmethod
     def on_end(*, devops_information_registry: DevopsInformationRegistry, identity: DevopsIdentity, metadata: Dict[str, object]) -> None:
@@ -19706,7 +19704,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transa
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py
-CONTENT SHA256: 729d2c39cf77d9f3ee5390a4a172ade8c4e76fbeaf29c46a3797b4c2ed5c7cb5
+CONTENT SHA256: ad7057ea0145da1a3735f02787719a277ea6637f9035756e6675fc24d2fcbaad
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
@@ -20003,12 +20001,18 @@ class NotchTransactionStrategy(TransactionStrategy):
               `metadata["conduit_lineage_gate_ops"]`; absent facade = no-op
               (unelect precedent - envelope-only starts stay legal).
             - Quiesces every plan-derived `quiesce_root_conduit_ids` lineage
-              in PARK mode (non-terminal; melds resume on reopen).
+              in PARK mode (non-terminal; melds resume on reopen), all in one
+              call, so that a thread inside one of them gets into the others.
+            - Refuses a notch that a constructor asks for, with nothing closed:
+              its own meld is one of those that the notch waits for (0.2.8357,
+              GitHub #473). `Conduit.notch_spell` has asked that already for
+              the lineages that it knows. Here it's every one of the plan.
             - A drain timeout raises here -> the mediator aborts the start
               and root finalize still dispatches `on_end` (reopen).
 
         Raises:
-            RuntimeError: Propagated from a gate drain timeout.
+            RuntimeError: Propagated from a gate drain timeout, or because the
+                calling thread is inside one of the gates.
 
         Returns:
             None.
@@ -20017,9 +20021,7 @@ class NotchTransactionStrategy(TransactionStrategy):
         gate_ops = metadata.get("conduit_lineage_gate_ops")
         if gate_ops is None:
             return
-        for root_id in metadata.get("quiesce_root_conduit_ids", ()):
-            if isinstance(root_id, str) and root_id:
-                gate_ops.quiesce_conduit_lineage(root_id)
+        gate_ops.quiesce_conduit_lineages(metadata.get("quiesce_root_conduit_ids", ()))
 
     @staticmethod
     def on_end(*, devops_information_registry: DevopsInformationRegistry, identity: DevopsIdentity, metadata: Dict[str, object]) -> None:
@@ -20046,7 +20048,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transa
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/remove_from_index_transaction_strategy.py
-CONTENT SHA256: 0ae1afc595888cb95685c756fffbab237ebff2e4294f4d009fa9a34f16f929b0
+CONTENT SHA256: 67b3db68de7dad218efb2ca9c68e73a8736122ff9f3f9e184b2f86534812d47b
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
@@ -20286,9 +20288,7 @@ class RemoveFromIndexTransactionStrategy(TransactionStrategy):
         gate_ops = metadata.get("conduit_lineage_gate_ops")
         if gate_ops is None:
             return
-        for root_id in metadata.get("quiesce_root_conduit_ids", ()):
-            if isinstance(root_id, str) and root_id:
-                gate_ops.quiesce_conduit_lineage(root_id)
+        gate_ops.quiesce_conduit_lineages(metadata.get("quiesce_root_conduit_ids", ()))
 
     @staticmethod
     def on_end(*, devops_information_registry: DevopsInformationRegistry, identity: DevopsIdentity, metadata: Dict[str, object]) -> None:
@@ -21280,7 +21280,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transa
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/transfer_ownership_transaction_strategy.py
-CONTENT SHA256: f1c6643f0b5b9928d2af2b514535e860242c47ba5210f6ed602a8e03ebbd5db9
+CONTENT SHA256: be549066befbde56524a2f6393e1937f5abdbb1e737c983e3e5d1ad48bd39f7c
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Dict, Set, Tuple
@@ -21584,9 +21584,7 @@ class TransferOwnershipTransactionStrategy(TransactionStrategy):
         gate_ops = metadata.get("conduit_lineage_gate_ops")
         if gate_ops is None:
             return
-        for root_id in metadata.get("quiesce_root_conduit_ids", ()):
-            if isinstance(root_id, str) and root_id:
-                gate_ops.quiesce_conduit_lineage(root_id)
+        gate_ops.quiesce_conduit_lineages(metadata.get("quiesce_root_conduit_ids", ()))
 
     @staticmethod
     def on_end(
@@ -21618,7 +21616,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transa
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/unelect_conduit_cluster_leader_transaction_strategy.py
-CONTENT SHA256: 35ccff2a4ebb8cfc67dace241d131db9cc5b6e53abd0979f29d0d51fc4eefc84
+CONTENT SHA256: 04820512db1b0333e6547b239c2363aed7011268d8fec18fc10489850095cf0b
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Dict, List, Set, Tuple
@@ -21793,7 +21791,7 @@ class UnelectConduitClusterLeaderTransactionStrategy(TransactionStrategy):
         mid-create when the domain call site unbinds the team-store.
 
         Contract:
-            - PARK mode (`quiesce_conduit_lineage`): concurrent melds wait at
+            - PARK mode (`quiesce_conduit_lineages`, all members at once): concurrent melds wait at
               their gate and resume when `on_end` reopens - they are never
               turned into errors and the gates are never terminally closed.
 
@@ -21804,9 +21802,7 @@ class UnelectConduitClusterLeaderTransactionStrategy(TransactionStrategy):
         gate_ops = metadata.get("conduit_lineage_gate_ops")
         if gate_ops is None:
             return
-        for root_id in metadata.get("member_root_conduit_ids", ()):
-            if isinstance(root_id, str) and root_id:
-                gate_ops.quiesce_conduit_lineage(root_id)
+        gate_ops.quiesce_conduit_lineages(metadata.get("member_root_conduit_ids", ()))
 
     @staticmethod
     def on_end(
@@ -22782,7 +22778,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transa
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py
-CONTENT SHA256: 5086d10000f7feaf408d2dce9367cacceafa5b1524155e392f548e840c85614f
+CONTENT SHA256: f56141b5c97a97dbf5a4d6e56c22fd8079fd86224cf24663554fb4684354fd20
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -23903,7 +23899,8 @@ class TransactionMediator(Cleanable):
                     transaction_manager=self._transaction_manager,
                     embargo_manager=self._embargo_manager,
                 )
-            except Exception as exc:
+            except BaseException as exc:
+                # An interrupt rolls the commit back as well, or the claims would stay held (0.2.8357, GitHub #483).
                 session.mark_abort_only("Commit pipeline failed.", exc)
                 session.run_abort_pipeline()
                 session.mark_aborted()
@@ -24345,6 +24342,30 @@ class TransactionMediator(Cleanable):
     ) -> TransactionSession:
         """
         Resolve and start one strategy-owned transaction.
+
+        Contract:
+            - Joins the thread's active session of the same identity and kind,
+              when there is one; the strategy starts nothing then.
+            - Otherwise admits the request, and then runs the strategy's
+              `on_start`. When that raises, the transaction ends as failed
+              before the error goes on, so that `on_end` opens again what
+              `on_start` has closed. That goes for an interrupt such as
+              KeyboardInterrupt too (0.2.8357, GitHub #483): a notch waits here
+              for the running melds, and until then a Ctrl+C in that wait left
+              the gates closed for good and the claims held.
+
+        Args:
+            identity: The submitter's identity.
+            transaction_type: The kind of the change.
+            metadata: The caller's metadata, which the strategy plans with.
+
+        Returns:
+            TransactionSession: The session that was joined or started.
+
+        Raises:
+            RuntimeError: When the change is not admitted, or its strategy
+                refuses the start.
+            BaseException: Whatever else `on_start` raises, unchanged.
         """
         
         active = self.get_session_for_identity(
@@ -24386,7 +24407,7 @@ class TransactionMediator(Cleanable):
                 metadata=dict(bind_request["metadata"]),
             )
             return session
-        except Exception:
+        except BaseException:
             session.mark_abort_only(
                 f"{transaction_type.wire_value} transaction start strategy failed.",
             )
@@ -25258,11 +25279,11 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transa
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/conduit_lineage_gate_ops.py
-CONTENT SHA256: 3d33923465e767b06b8a1a6f0b73fa1cb7ae16ff6c240781993715fc4e492de8
+CONTENT SHA256: 4e1f2874f2e822be548376e8b63ba2df8375ec33329fb29d7a1546d8cff99c68
 SOURCE ENCODING: utf-8
 ================================================================================
 from threading import RLock
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Iterable
 
 from melder.utilities.general_base.cleanable import Cleanable
 
@@ -25312,7 +25333,7 @@ class ConduitLineageGateOps(Cleanable):
         The runtime-gate seam the change-control transaction strategies reach
         through. Strategies whose `on_start` must freeze runtime work (notch, the
         index moves) carry this facade in metadata and call
-        `quiesce_conduit_lineage` / `enable_conduit_lineage` on it, keyed by
+        `quiesce_conduit_lineages` / `enable_conduit_lineage` on it, keyed by
         `root_conduit_id`. It wraps the frame's single `CreationGateController`
         (owned by `DevOpsManager`) BY REFERENCE and covers every root in the
         frame.
@@ -25444,21 +25465,21 @@ class ConduitLineageGateOps(Cleanable):
             interval=interval,
         )
 
-    def quiesce_conduit_lineage(
+    def quiesce_conduit_lineages(
             self,
-            root_conduit_id: str,
+            root_conduit_ids: Iterable[str],
             *,
             timeout: float = 30.0,
-            interval: float = 0.1,
+            interval: float = 0.001,
     ) -> None:
         """
-        Temporarily freeze one root lineage: park new melds and drain
-        in-flight creation tickets, WITHOUT terminal closure.
+        Temporarily freeze the root lineages of one change: park new melds and
+        drain in-flight creation tickets, WITHOUT terminal closure.
 
         Purpose:
             The exclusivity primitive a coordinating transaction strategy
             (e.g. the SpellIndex notch freeze) runs while its scope claims
-            are held: every in-flight guarded call on the lineage finishes
+            are held: every in-flight guarded call on the lineages finishes
             (a meld holds its gate ticket across its whole executor,
             meld-time validators included), new callers park at their
             gate, and the strategy's reopen path
@@ -25470,31 +25491,61 @@ class ConduitLineageGateOps(Cleanable):
               `enable_conduit_lineage` fully restores admission - unlike
               `close_and_wait_conduit_lineage`, whose terminal closure is
               reserved for shutdown paths.
-            - A drain timeout raises with the lineage left frozen-parked;
+            - A change hands in all its lineages at once, so that a thread that
+              is inside one of them is not kept waiting at another (0.2.8357,
+              GitHub #473; until then each lineage had a call of its own).
+            - A caller that is itself inside one of the gates is refused at
+              once, with nothing closed.
+            - A drain timeout raises with the lineages left frozen-parked;
               the caller's reopen path (on_end, every exit path) owns
               recovery.
 
         Args:
-            root_conduit_id:
-                Lineage root whose conduit gates are frozen and drained.
+            root_conduit_ids:
+                Lineage roots whose conduit gates are frozen and drained. Empty
+                and unknown ones are skipped.
             timeout:
-                Maximum seconds to wait per gate for its tickets to drain.
+                Maximum seconds to wait, in all, for the tickets to drain.
             interval:
-                Poll interval in seconds while draining each gate.
+                Seconds between two looks.
 
         Returns:
             None.
 
         Raises:
             RuntimeError:
-                If the facade or controller is cleaned, or a gate drain
-                times out.
+                If the facade or controller is cleaned, the calling thread is
+                inside one of the gates, or the drain times out.
         """
-        self._controller().close_and_drain_conduit_lineage(
-            root_conduit_id,
+        self._controller().close_and_drain_conduit_lineages(
+            root_conduit_ids,
             timeout=timeout,
             interval=interval,
         )
+
+    def refuse_calling_thread_inside(self, root_conduit_ids: Iterable[str]) -> None:
+        """
+        Refuse a change of these lineages when it is made from inside one of their melds.
+
+        Purpose:
+            A change that quiesces lineages waits for every running meld in them. Made from a constructor, a factory or
+            a hook, it would wait for its own (0.2.8357, GitHub #473). The caller asks before it starts the transaction,
+            because the claims of another change could keep it waiting there already.
+
+        Contract:
+            - Changes nothing. `quiesce_conduit_lineages` looks again.
+
+        Args:
+            root_conduit_ids: Lineage roots that the change is going to quiesce. Empty and unknown ones are skipped.
+
+        Raises:
+            RuntimeError: If the facade or controller is cleaned, or the calling thread is inside one of the gates; the
+                message says why the change can't run and what to do.
+
+        Returns:
+            None.
+        """
+        self._controller().refuse_calling_thread_inside(root_conduit_ids)
 
     def enable_conduit_lineage(self, root_conduit_id: str) -> None:
         """
@@ -25504,6 +25555,10 @@ class ConduitLineageGateOps(Cleanable):
             Restore admission after a coordinated window, on every exit path
             (commit, abort, or error), so a lineage is never left permanently
             gated.
+
+        Contract:
+            - A gate that ends meanwhile is passed over, and the others open
+              all the same (0.2.8357, GitHub #479).
 
         Args:
             root_conduit_id:
@@ -25516,9 +25571,7 @@ class ConduitLineageGateOps(Cleanable):
             RuntimeError:
                 If the facade or controller is cleaned.
         """
-        controller = self._controller()
-        for gate in controller.get_conduit_lineage_gates(root_conduit_id).values():
-            gate.open()
+        self._controller().open_conduit_lineage(root_conduit_id)
 
     def disable_conduit_lineage(self, root_conduit_id: str) -> None:
         """
@@ -48757,7 +48810,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 90771e44f25ef0497eac370efbc1b8c237f800ece9101f36d871b3c28ad7f38e
+CONTENT SHA256: ebab3fe28bcbf0e9fcfabe5f58ead61b9a7b529d779f93d7c32112d595680bd9
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -48819,6 +48872,7 @@ from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager impo
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
 from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from melder.utilities.synchronization.creation_gate import CreationGate
 if TYPE_CHECKING:
     from melder.nexus.nexus import Nexus
     from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
@@ -48836,7 +48890,6 @@ if TYPE_CHECKING:
     from melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state import ConduitResolutionState
     from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record import IncidentRecord
     from melder.utilities.logger.safe_logger import SafeLogger
-    from melder.utilities.synchronization.creation_gate import CreationGate
     from melder.utilities.synchronization.creation_gate_controller import CreationGateController
     from melder.crystallizer.crystallizer import Crystallizer
     from melder.mutation_research.mutation_research import MutationResearch
@@ -49363,7 +49416,13 @@ class Conduit(Cleanable):
             - A root's permanent teardown refuses new melds at every gate it owns
               and waits up to one second for the melds already inside before it
               tears anything down; a meld still inside after that fails loudly
-              when it leaves (0.2.8331, C10 of GitHub #209).
+              when it leaves (0.2.8331, C10 of GitHub #209). A check that is still
+              running in the frame, such as that of a borrower's bind, gets what is
+              left of that second (0.2.8357, GitHub #415).
+            - Permanent teardown ends this conduit's spell spaces, those that other
+              threads hold included: their objects are closed, and a later use of
+              such a space raises SpellSpaceScopeError (0.2.8357, GitHub #474). A
+              lesser that only returns to its pool leaves them to their threads.
             - Dispatches to the lesser- or normal-conduit cleanup path based on the
               current conduit state.
             - Tears down logger state last, after the rest of the runtime surface has
@@ -49812,7 +49871,7 @@ class Conduit(Cleanable):
                     exc_info=True,
                 )
 
-    def _close_gates_for_teardown(self) -> None:
+    def _close_gates_for_teardown(self) -> float:
         """
         Internal
 
@@ -49830,19 +49889,21 @@ class Conduit(Cleanable):
             - It waits at most `_TEARDOWN_DRAIN_SECONDS` (one second) for the melds already inside. A meld that
               outstays it is logged at WARNING with the gates it still holds, and the teardown goes on; that meld
               fails loudly when it leaves, as a meld racing a teardown always has.
-            - A teardown started from inside a meld of this root waits the whole second on its own ticket - a gate
-              counts tickets without knowing their threads - and then goes on.
+            - A teardown started from inside a meld of this root waits the whole second on its own ticket - the close
+              counts tickets and doesn't ask whose they are - and then goes on.
             - Best effort, like every teardown step: an error is logged at ERROR and the teardown continues. A Book
               an out-of-order teardown already cleaned has no index gates left to close.
 
         Returns:
-            None.
+            float: The seconds that this took, nearly all of them spent on the melds inside. The teardown takes them off
+            the time that it gives to running checks later (`_let_running_checks_end`), so both share one second.
 
         Threading:
             Runs under this conduit's lock (`cleanup`). It takes the Book lock to read the index ids, the order step
             5 already takes; the wait holds no Melder lock but this one, which no meld takes.
         """
         index_ids: tuple[str, ...] = ()
+        started = time.monotonic()
         try:
             if self._spellbook is not None and not self._spellbook.cleaned:
                 index_ids = self._spellbook._own_spell_index_ids()
@@ -49855,11 +49916,58 @@ class Conduit(Cleanable):
             self._logger.error(
                 "Error closing the creation gates for teardown", "_close_gates_for_teardown", exc_info=True
             )
-            return
+            return time.monotonic() - started
         if held:
             self._logger.warning(
                 f"Root teardown went ahead after {Conduit._TEARDOWN_DRAIN_SECONDS} s with melds still inside: {held}",
                 "_close_gates_for_teardown",
+            )
+        return time.monotonic() - started
+
+    def _let_running_checks_end(self, seconds: float) -> None:
+        """
+        Internal
+
+        Let the checks that are running in this frame end, before this root's Book takes its spells apart.
+
+        Purpose:
+            A check goes over a copy of a Book's spells, and the copy holds the live ones, those that a lender has lent
+            included. When the lender's root ended in the middle of it, the check met a spell without its fields, and a
+            borrower's bind failed that had nothing to do with it (0.2.8357, GitHub #415). `cleanup_spell` waits in the
+            same way (GitHub #391).
+
+        Contract:
+            - Runs after this root's links have ended, so no other Book can copy its spells any more, and before its own
+              Book is cleaned.
+            - Waits only for the checks that began before the call, and never for one of its own thread
+              (`RunningChecks.wait_for_earlier`).
+            - Waits `seconds` at most; with none left, it only looks. A check that outstays it is logged at WARNING, and
+              the teardown goes on.
+            - Best effort, like every teardown step: an error is logged at ERROR and the teardown continues. A frame
+              that is being cleaned up itself has ended its count already, and there is nothing to wait for.
+
+        Args:
+            seconds: What is left of the one second that a root's end may wait (`_TEARDOWN_DRAIN_SECONDS`).
+
+        Returns:
+            None.
+
+        Threading:
+            Runs under this conduit's lock, which no check takes.
+        """
+        try:
+            checks = self._aetheric_frame._running_checks
+            if checks.cleaned:
+                return
+            ended = checks.wait_for_earlier(until=time.monotonic() + max(0.0, seconds))
+        except Exception:
+            self._logger.error(
+                "Error waiting for running checks during teardown", "_let_running_checks_end", exc_info=True
+            )
+            return
+        if not ended:
+            self._logger.warning(
+                "Root teardown went ahead with a check still running in its frame", "_let_running_checks_end"
             )
 
     def _cleanup_normal_conduit(self) -> List[Exception]:
@@ -49876,6 +49984,9 @@ class Conduit(Cleanable):
               Book's indexes' - and waits up to one second for the melds already
               inside (`_close_gates_for_teardown`; C10 of GitHub #209, 0.2.8331);
               its Book's teardown later releases the index gates.
+            - Right before its Book is cleaned, and after its links have ended, it lets
+              the checks that are still running in the frame end, for what is left of
+              that second (`_let_running_checks_end`; 0.2.8357, GitHub #415).
             - The cluster facade, the ward (lesser lineage), the SpellSpaces and the
               own store raise their disposal failures only after finishing; those
               groups are collected and returned, other step errors stay logged, and
@@ -49890,7 +50001,7 @@ class Conduit(Cleanable):
         self._remove_conduit_record_from_nexus()
         # 0.5) Close every gate this root owns - its own, its lessers', its Book's indexes' - so an arriving meld is
         # refused, and give the melds already inside up to one second to finish (C10 of GitHub #209, 0.2.8331).
-        self._close_gates_for_teardown()
+        seconds_waited = self._close_gates_for_teardown()
         # 1) Meld runtime (stop new object creation paths)
         if self._creation_gate_controller is not None:
             try:
@@ -49985,6 +50096,7 @@ class Conduit(Cleanable):
             # Permanent teardown stays best-effort like adjacent owner cleanup;
             # a recorder/cadence failure must not strand the owned Book/resources.
             self._logger.error("Error retiring conduit record", "_cleanup_normal_conduit", exc_info=True)
+        self._let_running_checks_end(Conduit._TEARDOWN_DRAIN_SECONDS - seconds_waited)
         try:
             if self._spellbook is not None:
                 self._spellbook.cleanup()
@@ -50110,7 +50222,9 @@ class Conduit(Cleanable):
 
         Contract:
             - Permanently cleans the calling thread's managed spaces and every
-              registry-tracked space, then the spellspace pool.
+              registry-tracked space, then ends the spaces that other threads
+              still hold (`SpellSpace.end_with_conduit`, 0.2.8357, GitHub #474),
+              then cleans the spellspace pool.
             - A space's disposal failures - the ExceptionGroup its permanent cleanup
               raises after finishing - are collected and returned; other errors are
               logged, as before.
@@ -50151,6 +50265,17 @@ class Conduit(Cleanable):
                     exc_info=True,
                 )
         if self._spellspace_pool is not None:
+            for spellspace in self._spellspace_pool.spaces_in_use():
+                try:
+                    spellspace.end_with_conduit()
+                except ExceptionGroup as disposal_failures:
+                    failures.append(disposal_failures)
+                except Exception:
+                    self._logger.error(
+                        "Error ending a spellspace that another thread holds",
+                        "_cleanup_spellspaces",
+                        exc_info=True,
+                    )
             try:
                 self._spellspace_pool.cleanup()
             except Exception:
@@ -51370,6 +51495,9 @@ class Conduit(Cleanable):
         Raises:
             RuntimeError: Invalid lifecycle/posture, children, detached target,
                 configuration conflict, gate drain timeout or conjure failure.
+                Also when it is called from inside a meld of this conduit, by a
+                constructor, a factory or a hook: it would wait for that meld, so
+                it's refused at once, with nothing changed (0.2.8357, #473).
             ValueError: Duplicate name, invalid configuration, or unknown hook.
             TypeError: Invalid name, configuration type or hook payload.
 
@@ -51408,6 +51536,8 @@ class Conduit(Cleanable):
         from melder.aether.spellbook.spellbook import Spellbook
 
         gate = self._creation_gate
+        # Before anything is reserved or closed: from inside its own meld, it would wait for itself (GitHub #473).
+        CreationGate.refuse_calling_thread_inside((gate,))
         gate_was_enabled = gate.enabled
         new_book: Optional[Spellbook] = None
         prepared = False
@@ -52622,6 +52752,9 @@ class Conduit(Cleanable):
         Contract:
             - Begins a change-control transaction on entry.
             - Ends the transaction on exit, even if an exception is raised.
+              After an exception it ends as failed. That goes for an interrupt
+              such as KeyboardInterrupt too, which then goes on (0.2.8357,
+              GitHub #483; until then such a transaction stayed open).
             - Only normal conduits may enter this context.
             - Link transactions must explicitly include the local conduit and peers.
             - Link and transfer transactions require dynamic mode.
@@ -52676,7 +52809,8 @@ class Conduit(Cleanable):
         )
         try:
             yield self
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             self.end_transaction(transaction_type=transaction_type, success=False)
             raise
         else:
@@ -54198,6 +54332,8 @@ class Conduit(Cleanable):
             # Raises the closed refusal itself; parks through temporary
             # freezes. On return this thread HOLDS the ticket.
             creation_gate.admit_ticket()
+            # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+            entered_gate = creation_gate
             try:
                 # The internal door keeps its optimized positional ID spine;
                 # the public facade has already separated human and machine inputs.
@@ -54281,6 +54417,8 @@ class Conduit(Cleanable):
         if self.__dynamic_environment__:
             creation_gate = self._creation_gate
             creation_gate.admit_ticket()
+            # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+            entered_gate = creation_gate
             try:
                 selected_spell_id = meld_component._spellbook._selected_spell_id_for_index_id(spell_index_id)
                 if override is None:
@@ -54575,6 +54713,8 @@ class Conduit(Cleanable):
             # Ticket-first admission (drain-race fix 2026-07-12): visible
             # ticket before state validation - see CreationGate.admit_ticket.
             creation_gate.admit_ticket()
+            # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+            entered_gate = creation_gate
             try:
                 return meld_component.meld_existing_spell(
                     spell_name=spell_name,
@@ -54997,11 +55137,15 @@ class Conduit(Cleanable):
             RuntimeError: If the Conduit is cleaned, the frame is not dynamic, or the
                 Conduit has no owning Spellbook; when another spell holds the index's
                 address (the message names its spell_id and the remedy; nothing moved);
+                when it is called from inside a meld that it has to wait for, by a
+                constructor, a factory or a hook - at once, with nothing changed
+                (0.2.8357, GitHub #473; until then it failed after 30 seconds);
                 and whatever the transaction or the switch raises, including a reversal
                 of an aborted notch that fails (a Melder bug; the message names both
                 versions).
-            Exception: An error the borrower fan-out raises, or one that keeps the check
-                from running, as it is, after the notch and the fan-out were undone.
+            BaseException: An error the borrower fan-out raises, one that keeps the check
+                from running, or an interrupt such as KeyboardInterrupt (0.2.8357, GitHub #483),
+                as it is, after the notch and the fan-out were undone.
 
         Example:
             # ReportService edited: the same class name and binding as the index's versions.
@@ -55057,6 +55201,11 @@ class Conduit(Cleanable):
                 }
             )),
         }
+        # From inside a meld of one of these lineages, the notch would wait for itself. This comes before the claims of
+        # another change can keep it waiting (0.2.8357, GitHub #473).
+        metadata["conduit_lineage_gate_ops"].refuse_calling_thread_inside(
+            (self._id, *metadata["linked_root_conduit_ids"])
+        )
         # The index's current active member is the outgoing spell. The conduit
         # admits the notch (it owns the change-control envelope); the owning
         # spellbook performs the local switch inside the held window; then this
@@ -55107,7 +55256,8 @@ class Conduit(Cleanable):
                 validate=validate,
                 change_id=session.request.request_id,
             )
-        except Exception:
+        except BaseException:
+            # An interrupt undoes the notch as any error does, and goes on (0.2.8357, GitHub #483).
             try:
                 if fan_out_started[0]:
                     self._undo_borrower_fan_out(spell_index, outgoing_id, spell.spell_id)
@@ -55446,7 +55596,8 @@ class Conduit(Cleanable):
         )
         try:
             result = self._spellbook._add_to_spell_index(spell=spell, target_index=target_index)
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             mediator.end_transaction(expected_type="add_to_index", success=False)
             raise
         mediator.end_transaction(expected_type="add_to_index", success=True)
@@ -55544,7 +55695,8 @@ class Conduit(Cleanable):
         )
         try:
             result = self._spellbook._remove_from_spell_index(spell=spell, source_index=source_index)
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             mediator.end_transaction(expected_type="remove_from_index", success=False)
             raise
         mediator.end_transaction(expected_type="remove_from_index", success=True)
@@ -56472,6 +56624,8 @@ class Conduit(Cleanable):
         for spell in targets:
             # The meld's admission: waits out a notch's frozen gate and raises the closed refusal.
             self._creation_gate.admit_ticket()
+            # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+            entered_gate = self._creation_gate
             try:
                 # A meld calls the gate only while the Book's flag is up; an open incident holds the flag up, so
                 # calling it here is the same call.
@@ -56485,6 +56639,8 @@ class Conduit(Cleanable):
                 failed.append((spell, error))
             finally:
                 self._creation_gate.unregister_ticket()
+                # The ticket is back, and the next round has to wait like anybody else.
+                del entered_gate
         if failed:
             batch_error = SpellbookValidationError(
                 [spell for spell, _error in failed],
@@ -56819,7 +56975,8 @@ class Conduit(Cleanable):
                         self,
                         peer,
                     )
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             if not reuse_active_transaction:
                 mediator.end_transaction(expected_type="add_spell_or_index_to_contract", success=False)
             raise
@@ -56917,7 +57074,8 @@ class Conduit(Cleanable):
                 )
                 if record_peer is not None:
                     self._emit_contract_record_for(record_peer)
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             if not reuse_active_transaction:
                 mediator.end_transaction(expected_type="add_spell_or_index_to_contract", success=False)
             raise
@@ -57007,7 +57165,8 @@ class Conduit(Cleanable):
                 )
                 if record_peer is not None:
                     self._emit_contract_record_for(record_peer)
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             if not reuse_active_transaction:
                 mediator.end_transaction(expected_type="remove_spell_or_index_from_contract", success=False)
             raise
@@ -57752,7 +57911,7 @@ END FILE: src/melder/aether/conduit/conduit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_cluster.py
-CONTENT SHA256: 6d4b80a86d49a4437d9fd51329539048cf07026e23c7999aaaf7016b061acaa8
+CONTENT SHA256: ccc2b299fbed992a41bd98b2cb9cc7cc2a8781652643cbd31550fa1fb82abe37
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -58832,7 +58991,10 @@ class ConduitCluster(Cleanable):
 
         Raises:
             RuntimeError: If the cluster has been cleaned, or a member conduit
-                cannot be resolved.
+                cannot be resolved. Also when it is called from inside a meld of
+                a member, by a constructor, a factory or a hook: it would wait
+                for that meld, so it's refused at once, with nothing changed
+                (0.2.8357, GitHub #473).
             Exception: Any error raised by the lineage drain or
                 `unbind_elected_leader` is propagated after the transaction is
                 aborted and the lineages are reopened.
@@ -58854,6 +59016,8 @@ class ConduitCluster(Cleanable):
             )
         mediator = any_member._get_required_transaction_mediator()
         gate_ops = any_member._aetheric_frame.dev_ops_manager.conduit_lineage_gate_ops
+        # From inside a meld of a member, it would wait for itself (0.2.8357, GitHub #473).
+        gate_ops.refuse_calling_thread_inside(member_ids)
         mediator.start_transaction(
             identity=self._devops_identity,
             transaction_type=ChangeTransactionType.UNELECT_CONDUIT_CLUSTER_LEADER,
@@ -59576,12 +59740,13 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: 4095f48d5ba6c8ae568be2529b0253a0cebfcb01693407aa70e9c8d915abb908
+CONTENT SHA256: aa9e33d20fbcc7ae0e0ecbb9a6a07b46d82036839bca397d652e5efa778a28e6
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
 import threading
 from annotationlib import Format
+from contextlib import contextmanager
 from types import TracebackType
 from typing import (
     TYPE_CHECKING,
@@ -59590,6 +59755,8 @@ from typing import (
     Tuple,
     Dict,
     Iterable,
+    Iterator,
+    Set,
     Type,
     Optional,
     ClassVar,
@@ -59837,7 +60004,11 @@ class ConduitWard(Cleanable):
         Idempotently tear down this ward, its contracts, and lesser lineage.
 
         Behaviour:
-          - Best-effort sever all peer contracts (uses `_remove_contract`, which updates Spellbook maps).
+          - Best-effort sever all peer contracts (uses `_remove_contract`, which updates Spellbook maps). This comes
+            before the ward's own lock is taken, because each link ends under the locks of both wards, in one order for
+            everybody. A link that arrives in between is severed in another round. Until 0.2.8356 it ran under this
+            ward's lock alone, and a walk over the peer's contracts, such as that of `cleanup_spell`, could fail beside
+            it (GitHub #415).
           - Permanently clean all lesser conduits and clear lineage references. Every child is
             torn down even when one raises; a child's disposal failures (the ExceptionGroup its
             teardown raises after finishing) are collected, other child errors are logged.
@@ -59852,9 +60023,9 @@ class ConduitWard(Cleanable):
           - Raises the collected disposal failures last, after this ward is fully cleaned.
 
         Threading:
-            Runs under this ward's lock. The parent's registry entry is popped under this (the
-            child's) lock, the lock `_detach_for_pool` pops it under; every walk of a registry takes
-            a snapshot first, so a parent walking its children (its own teardown,
+            Runs under this ward's lock, but for the links, which end before it is taken. The parent's registry entry is
+            popped under this (the child's) lock, the lock `_detach_for_pool` pops it under; every walk of a registry
+            takes a snapshot first, so a parent walking its children (its own teardown,
             `cleanup_all_lesser_conduits`) never meets a dict changing size mid-iteration. A parent
             deletes its ward only after its ward has cleaned every child, so the parent's ward is
             live whenever an attached child is cleaned.
@@ -59867,12 +60038,10 @@ class ConduitWard(Cleanable):
         """
         if self._cleaned:
             return
-        with self._lock:
+        # Best-effort sever peer contracts first (updates Spellbook links), then hold this ward's lock for the rest.
+        with self._held_without_links():
             if self._cleaned:
                 return
-
-            # Best-effort sever peer contracts (updates Spellbook links)
-            self._clean_up_links()
 
             # Clean up lesser conduits; their disposal failures are raised once
             # this ward has finished its own teardown.
@@ -59952,7 +60121,37 @@ class ConduitWard(Cleanable):
         self._lesser_conduits.clear()
         return failures
 
-    def _clean_up_links(self) -> None:
+    @contextmanager
+    def _held_without_links(self) -> Iterator[None]:
+        """
+        Internal
+
+        Sever every link of this ward, and hold its lock once none is left.
+
+        Purpose:
+            The teardown needs both: links that end under the locks of both wards, and this ward's lock for everything
+            after them. It can't take this ward's lock first. When two linked roots end at the same moment, each would
+            hold its own lock and wait for the other's (GitHub #415).
+
+        Contract:
+            - Severs the links without holding this ward's lock (`_clean_up_links`), then takes the lock and looks. A
+              link that has arrived in between sends it round once more, with the lock given back.
+            - Goes on with a contract that it couldn't sever. That was tried and logged, and trying again would never
+              end.
+            - When another thread has cleaned the ward meanwhile, the block runs all the same, and has to look.
+
+        Yields:
+            None, with this ward's lock held.
+        """
+        tried: Set[str] = set()
+        while True:
+            tried.update(self._clean_up_links())
+            with self._lock:
+                if self._cleaned or tried.issuperset(self._contracts):
+                    yield
+                    return
+
+    def _clean_up_links(self) -> Set[str]:
         """
         Internal
 
@@ -59962,9 +60161,9 @@ class ConduitWard(Cleanable):
         contract teardown. No-op if already cleaned.
 
         Returns:
-            None
+            Set[str]: The ids of the contracts that it went through, severed or not.
         """
-        self._sever_all_linked_conduits()
+        return self._sever_all_linked_conduits()
 
 
     def cleanup_all_lesser_conduits(self) -> None:
@@ -61036,45 +61235,50 @@ class ConduitWard(Cleanable):
                 return res
         return None
 
-    def _sever_all_linked_conduits(self) -> None:
+    def _sever_all_linked_conduits(self) -> Set[str]:
         """
         Internal
 
         Severs all active peer links (contracts) to conduits. Excludes lesser conduits.
 
         Strategy:
-          - Snapshot peer conduits under the ward lock.
-          - Call `_remove_contract` for each peer (Spellbook link maps are updated there).
+          - Snapshot the contracts and their peer wards under the ward lock.
+          - Call `_remove_contract` for each peer (Spellbook link maps are updated there), under the locks of both
+            wards, as `_sever_link` does. Until 0.2.8356 the peer ward's lock was left out, although its maps change too
+            (GitHub #415).
+          - Skip a contract that has gone meanwhile: the peer can end at the same moment, and end the link first.
           - Best-effort: failures are logged and do not stop other peers.
 
         Returns:
-            None
+            Set[str]: The ids of the contracts that it went through, severed or not. Empty when already cleaned.
+
+        Threading:
+            The caller must not hold this ward's lock: the two locks are taken in one order for everybody, and that can
+            be the peer's first.
         """
         if self._cleaned:
-            return
+            return set()
 
         # Snapshot peers under lock, then sever contracts one by one.
-        peers: list[Conduit] = []
         with self._lock:
             if self._cleaned:
-                return
-            peers = [
-                contract._get_peer(self)._conduit
-                for contract in list(self._contracts.values())
-                if contract is not None
-            ]
+                return set()
+            peer_wards = {contract_id: contract._get_peer(self) for contract_id, contract in self._contracts.items()}
 
-        for peer_conduit in peers:
+        for contract_id, peer_ward in peer_wards.items():
             try:
-                self._remove_contract(peer_conduit)
+                with SafeGuard(self._lock, peer_ward._lock):
+                    if contract_id in self._contracts:
+                        self._remove_contract(peer_ward._conduit)
             except Exception as e:
                 self._logger.error(
-                    f"sever_all_links: failed for peer {getattr(peer_conduit, '_id', 'unknown')}: {e}",
+                    f"sever_all_links: failed for peer {peer_ward._id}: {e}",
                     method_name="_sever_all_linked_conduits",
                     exc_info=True,
                     owner_id=self._id, owner_display=self._display_name,
                     mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
                 )
+        return set(peer_wards)
 
 
     #endregion Link Management
@@ -72328,7 +72532,7 @@ END FILE: src/melder/aether/conduit/creations/release_managed_spell.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/conduit_meld.py
-CONTENT SHA256: 54793ced63a7e363994810e00ab925eef0653216e744a6ccf7917c38e3e2188f
+CONTENT SHA256: 30ec019bf21256b923379a0125bff79e180b6e879ece13833c11105fe1e6b7ca
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Optional, Dict, Any, Callable, ClassVar, Union
@@ -72901,12 +73105,7 @@ class ConduitMeld(Meld):
                     binding_name=binding_name,
                 )
                 if cache_key is not None:
-                    if len(input_resolution_cache) >= self._max_resolution_cache_size:
-                        input_resolution_cache.pop(
-                            next(iter(input_resolution_cache)),
-                            None,
-                        )
-                    input_resolution_cache[cache_key] = target_spell.spell_id
+                    self._remember_resolution(cache_key, target_spell.spell_id)
         # Capability is immutable per version; a rejected target can never mint a warm door.
         if not target_spell._resolvable:
             self._raise_non_resolvable_registration(target_spell)
@@ -73166,12 +73365,7 @@ class ConduitMeld(Meld):
                     binding_name=binding_name,
                 )
                 if cache_key is not None:
-                    if len(input_resolution_cache) >= self._max_resolution_cache_size:
-                        input_resolution_cache.pop(
-                            next(iter(input_resolution_cache)),
-                            None,
-                        )
-                    input_resolution_cache[cache_key] = target_spell.spell_id
+                    self._remember_resolution(cache_key, target_spell.spell_id)
 
         if not target_spell._resolvable:
             self._raise_non_resolvable_registration(target_spell)
@@ -74234,7 +74428,7 @@ END FILE: src/melder/aether/conduit/meld/contracts/spell_map.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/creation_context/creation_context.py
-CONTENT SHA256: 23633afe6926d2630c4d9e943beca4cafb68c85666947e5e876a36192da32eb8
+CONTENT SHA256: 35af689b283f8595c687a083d1d2e2757f552a0439aae85792aca462a9cc4992
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Callable, ClassVar, Optional
@@ -74502,6 +74696,8 @@ class CreationContext(Cleanable):
         # Ticket-first admission (drain-race fix 2026-07-12): visible
         # ticket before state validation - see CreationGate.admit_ticket.
         creation_gate.admit_ticket()
+        # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+        entered_gate = creation_gate
         try:
             if overrides is None:
                 no_overrides_executor = self._no_overrides_executor
@@ -74540,6 +74736,8 @@ class CreationContext(Cleanable):
         # Ticket-first admission (drain-race fix 2026-07-12): visible
         # ticket before state validation - see CreationGate.admit_ticket.
         creation_gate.admit_ticket()
+        # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+        entered_gate = creation_gate
         try:
             if overrides is None:
                 return self._no_overrides_instance_executor(meld)
@@ -75232,7 +75430,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_facto
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py
-CONTENT SHA256: 69550981be88a8a862246385554d00055e5131697868953837d5494b79cd7e0a
+CONTENT SHA256: 56a222f2884908594f34340007037bcee767d1c10582f9229254bc87e8ee73eb
 SOURCE ENCODING: utf-8
 ================================================================================
 """Rare-path ownership of shared context input replacement and publication."""
@@ -75338,6 +75536,10 @@ class CreationContextRebuild(Cleanable):
             for index_id in sorted(gates):
                 gate = gates[index_id]
                 gate._lock.acquire()
+                if gate.cleaned:
+                    # An ended gate keeps its lock (0.2.8357), so it's given back before the refusal goes out.
+                    gate._lock.release()
+                    gate.check_cleaned()
                 self._held_gates.append((gate, gate.enabled))
             for gate, _ in self._held_gates:
                 gate.close()
@@ -75424,7 +75626,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: b62ff1734743ee828d0fdc94ec11b738ec84ab96e416f4691d389b83af0891a0
+CONTENT SHA256: a1c2cef05196af5b762a090276b5a5905095fbde507e87af2c082ecc8971bc56
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -76315,6 +76517,36 @@ class Meld(Cleanable, ABC):
             ),
         )
 
+    def _remember_resolution(self, cache_key: tuple[Any, Any, Any, Any], spell_id: str) -> None:
+        """
+        Internal
+
+        Keep which spell an input led to, and stay within the cache's limit.
+
+        Purpose:
+            One place for the four doors that look inputs up. Until 0.2.8356 each of them made room by itself, without a
+            lock: with several threads, looking for the oldest entry failed while another thread wrote ("dictionary
+            changed size during iteration"), and the cache grew past its limit (GitHub #477).
+
+        Contract:
+            - Makes room by dropping the entries that were stored longest ago, then stores this one.
+            - Called only for an input that was not in the cache. A lookup that finds its entry takes no lock.
+
+        Args:
+            cache_key: The input: spell name, spell, spellframe and binding name.
+            spell_id: The spell that it led to.
+
+        Returns:
+            None.
+
+        Threading:
+            Under this Meld's lock, which is held for the few dictionary steps only.
+        """
+        with self._lock:
+            while len(self._input_resolution_cache) >= self._max_resolution_cache_size:
+                self._input_resolution_cache.pop(next(iter(self._input_resolution_cache)), None)
+            self._input_resolution_cache[cache_key] = spell_id
+
     @staticmethod
     def _rebuild_window(spell: Spell) -> AbstractContextManager[object]:
         """
@@ -76391,6 +76623,9 @@ class Meld(Cleanable, ABC):
             creation_gate.unregister_ticket()
             self._ensure_runtime_resolution_ready(spell)
             creation_gate.admit_ticket()
+        # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+        # Behind the loop, because the ticket is given back while it runs.
+        entered_gate = creation_gate
         try:
             # Warm read inlined (one lock-free state read and one slot read,
             # as the doors do); the cold path elects a builder via the spell.
@@ -78664,7 +78899,7 @@ END FILE: src/melder/aether/conduit/meld/meld.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/spellspace_meld.py
-CONTENT SHA256: 842c11f12b80f1447521e593606ec751d190bc4362ede54bc6755d73fb746967
+CONTENT SHA256: ec9144fd6f921c4f892eb7b0cd783b1d3f592c27e1ece3d57b2b541dc6791aad
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Optional, Dict, Any, Callable, ClassVar, Union
@@ -79178,12 +79413,7 @@ class SpellSpaceMeld(Meld):
                     binding_name=binding_name,
                 )
                 if cache_key is not None:
-                    if len(input_resolution_cache) >= self._max_resolution_cache_size:
-                        input_resolution_cache.pop(
-                            next(iter(input_resolution_cache)),
-                            None,
-                        )
-                    input_resolution_cache[cache_key] = target_spell.spell_id
+                    self._remember_resolution(cache_key, target_spell.spell_id)
         # Capability is immutable per version; a rejected target can never mint a warm door.
         if not target_spell._resolvable:
             self._raise_non_resolvable_registration(target_spell)
@@ -79434,12 +79664,7 @@ class SpellSpaceMeld(Meld):
                     binding_name=binding_name,
                 )
                 if cache_key is not None:
-                    if len(input_resolution_cache) >= self._max_resolution_cache_size:
-                        input_resolution_cache.pop(
-                            next(iter(input_resolution_cache)),
-                            None,
-                        )
-                    input_resolution_cache[cache_key] = target_spell.spell_id
+                    self._remember_resolution(cache_key, target_spell.spell_id)
 
         if not target_spell._resolvable:
             self._raise_non_resolvable_registration(target_spell)
@@ -79741,7 +79966,7 @@ END FILE: src/melder/aether/conduit/meld/spellspace_meld.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/spell_space/spell_space.py
-CONTENT SHA256: f2f1c5b5ee31713c215aa383d66a39b704b57e8b9e1e268d5a2bcf4a7b71bde8
+CONTENT SHA256: 91b9d928c2c5857831baf45d7f89dbb5788bc0f48cdc880992b0afc6e6173cba
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -79800,6 +80025,11 @@ class SpellSpace(Cleanable):
           clears it on acquisition, and a released space refuses `meld` and
           `purge` with SpellSpaceScopeError. After permanent cleanup it stays
           True as a documented tombstone.
+        - When its conduit ends for good while another thread is in the space,
+          the conduit disposes its objects and marks it ended
+          (`end_with_conduit`, 0.2.8357, GitHub #474). A later use raises
+          SpellSpaceScopeError. The thread that is in it takes the space apart
+          when it leaves, so nothing goes away under its hands.
         - Every exit finishes its pool return (or destroy) when a disposal
           method fails - the store is emptied before any method runs - and then
           raises the disposal ExceptionGroup.
@@ -80099,6 +80329,42 @@ class SpellSpace(Cleanable):
         self._permanent_cleanup_requested = True
         self.cleanup()
 
+    def end_with_conduit(self) -> None:
+        """
+        Internal
+
+        End this space for its conduit, while another thread may be inside its block.
+
+        Purpose:
+            A conduit that ends for good ends its spaces, also those that other threads have opened with `with`. Until
+            0.2.8356 it didn't know them: their objects were closed only when that thread left the block, long after the
+            conduit, and a meld in between failed with an internal AttributeError (GitHub #474).
+
+        Contract:
+            - Disposes the space's objects now, and refuses every later `meld` and `purge` (`_refuse_released`).
+            - Takes no field away. The other thread finds the space whole when it leaves the block, and then finishes
+              the cleanup (`_leave_after_early_release`). An object that a meld was just building is disposed there.
+            - Does nothing for a space that has been released or cleaned meanwhile.
+
+        Raises:
+            ExceptionGroup: Disposal failures, after every object of the space had its turn.
+
+        Returns:
+            None.
+
+        Threading:
+            Called by the thread that ends the conduit. Under the space's lock, so the other thread can't take the space
+            apart before its objects are disposed. Each object is disposed once: the store hands them out under its own
+            lock.
+        """
+        with self._lock:
+            if self._cleaned or self._released:
+                return
+            # In this order: the other thread reads `_released` first, and then why.
+            self._permanent_cleanup_requested = True
+            self._released = True
+            self._creations.clear_all()
+
     def recycle_from_managed_context(self) -> None:
         """
         Recycle one managed pooled spellspace through the fast common lane.
@@ -80215,6 +80481,7 @@ class SpellSpace(Cleanable):
               spellspace stack when it is there (destroyed inside its own
               managed block), before the thread-state reference is deleted, so
               later scopes on that thread keep a consistent stack.
+            - The pool forgets this space (`SpellSpacePool.forget`, 0.2.8357).
         """
         self._released = True
         try:
@@ -80224,6 +80491,7 @@ class SpellSpace(Cleanable):
             if self._registry_tracked or self in self._spellspace_registry:
                 self._spellspace_registry.discard(self)
             self._spellspace_stack_state.discard_expected(self)
+            self._spellspace_pool.forget(self)
             self._cleaned = True
             del self._registry_tracked
             del self._spellspace_registry
@@ -80248,6 +80516,12 @@ class SpellSpace(Cleanable):
               stack when it is still there (an explicit cleanup inside the
               block); its conduit's pool return has already drained the stack
               otherwise. Nothing is disposed again and nothing is pooled twice.
+            - A space that its conduit has ended (`end_with_conduit`) is taken
+              apart here, by the thread that was in it (0.2.8357, GitHub #474).
+
+        Raises:
+            ExceptionGroup: Disposal failures of objects that were still being
+                built when the conduit ended.
 
         Returns:
             None.
@@ -80255,6 +80529,8 @@ class SpellSpace(Cleanable):
         if self._cleaned:
             return
         self._spellspace_stack_state.discard_expected(self)
+        if self._permanent_cleanup_requested:
+            self.cleanup()
 
     def _refuse_released(self) -> NoReturn:
         """
@@ -80264,14 +80540,23 @@ class SpellSpace(Cleanable):
 
         Contract:
             - A destroyed space raises the standard cleaned RuntimeError.
+            - A space whose conduit has ended raises SpellSpaceScopeError saying so
+              (0.2.8357, GitHub #474).
             - A space released to its pool raises SpellSpaceScopeError naming the
               space and how to get a live one.
 
         Raises:
             RuntimeError: If this space was permanently cleaned.
-            SpellSpaceScopeError: If this space was released to its pool.
+            SpellSpaceScopeError: If its conduit has ended, or it was released to
+                its pool.
         """
         self.check_cleaned()
+        if self._permanent_cleanup_requested:
+            raise SpellSpaceScopeError(
+                f"SpellSpace {self._id} has ended, because the conduit that it belongs to was cleaned up. Its objects "
+                "are closed, and it cannot meld or purge. Clean a conduit up after the threads that work in its "
+                "spaces have left them, or open the space on a conduit that lives as long as the work."
+            )
         raise SpellSpaceScopeError(
             f"SpellSpace {self._id} was released to its pool and cannot meld or purge. "
             "Use a space only inside its `with conduit.enter_spellspace()` block, or before "
@@ -80360,8 +80645,16 @@ class SpellSpace(Cleanable):
               a hit and the door agree. An unhashable `spell`, an instance or a
               callable as `spell` are misses and continue in the door.
             - Propagates runtime failures from the meld pipeline unchanged.
+            - In a dynamic world, the meld holds a ticket at the gate of the root
+              conduit from the lookup to its end, as a meld through a conduit
+              does: a notch waits for it, and it waits while a notch holds the
+              gates closed. Until 0.2.8356 it held none, and a notch at the same
+              moment made it fail (GitHub #481). It costs about 0.1 microseconds
+              a warm meld. An automatic world has nothing to wait for, and pays
+              nothing.
             - A space released to its pool raises SpellSpaceScopeError before any
-              lookup; a permanently cleaned one raises RuntimeError.
+              lookup, and so does one whose conduit has ended (0.2.8357); a
+              permanently cleaned one raises RuntimeError.
             - By index id (2026-11-28, TASK-2026-11-28-meld_by_spell_index_id,
               GitHub #346): `spell_index_id=` names a SpellIndex the owner
               conduit's Spellbook owns with an active version, or borrows through
@@ -80391,8 +80684,10 @@ class SpellSpace(Cleanable):
                 has active; takes no other selector.
 
         Raises:
-            SpellSpaceScopeError: If the space was released to its pool.
-            RuntimeError: If the space was permanently cleaned.
+            SpellSpaceScopeError: If the space was released to its pool, or its
+                conduit has ended.
+            RuntimeError: If the space was permanently cleaned, or the root
+                conduit of a dynamic world is ending ("CreationGate is closed.").
             ValueError: If `spell_index_id` is given with another selector.
             TypeError: If `spell_index_id` is not a string.
             KeyError: If no spell resolves - the text names the version's SpellIndex when a spell_id is a parked
@@ -80467,9 +80762,22 @@ class SpellSpace(Cleanable):
                         spellbook._emit_cache_file_if_required()
                     return instance
             if spell is None and type(spell_id) is str:
-                if override is None:
-                    return meld_door.meld(spell_id)
-                return meld_door.meld(spell_id, spell_override=override)
+                if not meld_door._dynamic_environment:
+                    if override is None:
+                        return meld_door.meld(spell_id)
+                    return meld_door.meld(spell_id, spell_override=override)
+                # The same ticket as at the end of this method. It stands here a second time because the way down there
+                # costs this call, the most usual one, another 33 ns (measured, 0.2.8357).
+                creation_gate = meld_door._spellbook._conduit._creation_gate
+                creation_gate.admit_ticket()
+                # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+                entered_gate = creation_gate
+                try:
+                    if override is None:
+                        return meld_door.meld(spell_id)
+                    return meld_door.meld(spell_id, spell_override=override)
+                finally:
+                    creation_gate.unregister_ticket()
         if spell is not None and spell_id is not None:
             raise ValueError("meld accepts either `spell` or `spell_id`, not both.")
 
@@ -80481,13 +80789,31 @@ class SpellSpace(Cleanable):
             internal_spell = None
             internal_spell_name = spell
 
-        return self._meld.meld(
-            internal_spell,
-            spell_name=internal_spell_name,
-            spellframe=spellframe,
-            binding_name=binding_name,
-            spell_override=override,
-        )
+        if not self._meld._dynamic_environment:
+            return self._meld.meld(
+                internal_spell,
+                spell_name=internal_spell_name,
+                spellframe=spellframe,
+                binding_name=binding_name,
+                spell_override=override,
+            )
+        # A dynamic world can change while it runs. The ticket tells a notch that this meld is there, from the lookup to
+        # the end, as in `Conduit.meld` (0.2.8357, GitHub #481). A notch closes the gates of the whole lineage, so the
+        # root's gate does for every space in it.
+        creation_gate = self._meld._spellbook._conduit._creation_gate
+        creation_gate.admit_ticket()
+        # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+        entered_gate = creation_gate
+        try:
+            return self._meld.meld(
+                internal_spell,
+                spell_name=internal_spell_name,
+                spellframe=spellframe,
+                binding_name=binding_name,
+                spell_override=override,
+            )
+        finally:
+            creation_gate.unregister_ticket()
 
     def _meld_by_spell_index_id(
             self,
@@ -80534,11 +80860,23 @@ class SpellSpace(Cleanable):
 
         Threading:
             The Spellbook's read takes no lock; the id meld follows the space's own door, as `meld(spell_id=...)`.
+            Dynamic: one ticket at the root conduit's gate from before the read until the meld returns, so no notch can
+            move the index between the two (0.2.8357, GitHub #481).
         """
         meld_door = self._meld
         meld_door._check_spell_index_id_call("meld", spell_index_id, spell, spell_id, spellframe, binding_name)
-        selected_spell_id = meld_door._spellbook._selected_spell_id_for_index_id(spell_index_id)
-        return self.meld(spell_id=selected_spell_id, override=override)
+        if not meld_door._dynamic_environment:
+            selected_spell_id = meld_door._spellbook._selected_spell_id_for_index_id(spell_index_id)
+            return self.meld(spell_id=selected_spell_id, override=override)
+        creation_gate = meld_door._spellbook._conduit._creation_gate
+        creation_gate.admit_ticket()
+        # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+        entered_gate = creation_gate
+        try:
+            selected_spell_id = meld_door._spellbook._selected_spell_id_for_index_id(spell_index_id)
+            return self.meld(spell_id=selected_spell_id, override=override)
+        finally:
+            creation_gate.unregister_ticket()
 
     def purge(
             self,
@@ -80632,10 +80970,10 @@ END FILE: src/melder/aether/conduit/spell_space/spell_space.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/spell_space/spell_space_pool.py
-CONTENT SHA256: b60b5f871e1b8140e51acd14dee8c1d953aa423f29f22b4a43902ee032406e73
+CONTENT SHA256: 4775fe72c081f102c4380993e40d6f94ec54cc21953e69f31fe950a0dbbc554c
 SOURCE ENCODING: utf-8
 ================================================================================
-from typing import TYPE_CHECKING, Any, ClassVar, Optional
+from typing import TYPE_CHECKING, Any, ClassVar, List, Optional, Set
 
 from melder.aether.conduit.spell_space.spell_space import SpellSpace
 from melder.utilities.general_base.abstract_elastic_pool import AbstractElasticPool
@@ -80662,10 +81000,16 @@ class SpellSpacePool(AbstractElasticPool[SpellSpace]):
         - Pool ownership is conduit-local in this slice.
         - Reused spellspaces stay attached to the configured conduit runtime.
         - Destruction uses the spellspace permanent cleanup lane.
+        - Remembers every space that it has made until that space is destroyed,
+          so that the conduit can end those that other threads still hold
+          (`spaces_in_use`, 0.2.8357, GitHub #474). A space is written down when
+          it's made, and not at each use, so entering and leaving one costs
+          nothing more.
 
     Threading:
         Concurrency is inherited from `AbstractElasticPool`; this subclass adds
-        no locking of its own.
+        no locking of its own. The set of spaces is only changed by single
+        `add`, `discard` and `clear` calls, and read through a copy.
 
     Lifecycle / Cleanup:
         Owned by one conduit and torn down with it. Recycling a spellspace is
@@ -80707,6 +81051,7 @@ class SpellSpacePool(AbstractElasticPool[SpellSpace]):
         "_owner_conduit_id",
         "_spellspace_registry",
         "_spellspace_stack_state",
+        "_made",
     ]
 
     def __init__(
@@ -80752,6 +81097,24 @@ class SpellSpacePool(AbstractElasticPool[SpellSpace]):
         self._spellspace_stack_state: SpellSpaceThreadState = (
             spellspace_stack_state
         )
+        # Every space that this pool has made and that isn't destroyed yet: idle ones and those in use.
+        self._made: Set[SpellSpace] = set()
+
+    def cleanup(self) -> None:
+        """
+        Destroy the idle spaces, and forget the others.
+
+        Contract:
+            - Idempotent, as the base pool's cleanup is.
+            - A space that a thread still holds takes itself apart when that
+              thread leaves it, and then asks the pool to forget it; so the empty
+              set stays as a documented post-cleanup field.
+
+        Returns:
+            None.
+        """
+        super().cleanup()
+        self._made.clear()
 
     def create_object(self, *args: Any, **kwargs: Any) -> SpellSpace:
         """
@@ -80759,7 +81122,8 @@ class SpellSpacePool(AbstractElasticPool[SpellSpace]):
 
         Contract:
             Pool factory hook: constructs a fresh `SpellSpace` wired to this
-            pool's owner conduit id, meld, creations, registry, and stack state.
+            pool's owner conduit id, meld, creations, registry, and stack state,
+            and remembers it until it is destroyed.
             Positional/keyword args are accepted for the pool-factory signature
             but not used.
 
@@ -80772,7 +81136,7 @@ class SpellSpacePool(AbstractElasticPool[SpellSpace]):
         Returns:
             SpellSpace: A newly constructed spellspace bound to this pool.
         """
-        return SpellSpace(
+        space = SpellSpace(
             owner_conduit_id=self._owner_conduit_id,
             conduit_meld=self._conduit_meld,
             owner_conduit_creations=self._owner_conduit_creations,
@@ -80780,6 +81144,36 @@ class SpellSpacePool(AbstractElasticPool[SpellSpace]):
             spellspace_pool=self,
             spellspace_stack_state=self._spellspace_stack_state,
         )
+        self._made.add(space)
+        return space
+
+    def spaces_in_use(self) -> List[SpellSpace]:
+        """
+        Return the spaces that somebody holds right now, whichever thread it is.
+
+        Purpose:
+            For the end of the conduit, which ends them too (GitHub #474).
+
+        Contract:
+            - Every space that this pool has made, is not idle, and is not destroyed.
+            - A copy: a space can be released or taken while the caller goes through it.
+
+        Returns:
+            List[SpellSpace]: Those spaces, in no particular order.
+        """
+        return [space for space in self._made.copy() if not space._released]
+
+    def forget(self, space: SpellSpace) -> None:
+        """
+        Forget a space that is being destroyed.
+
+        Args:
+            space: The space; one that the pool doesn't know is fine.
+
+        Returns:
+            None.
+        """
+        self._made.discard(space)
 
     def prepare_object(
             self,
@@ -146587,7 +146981,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: 588fac5eafcbc38ce5e9211a7efaf4f0b7363fd826a3d1b930fd1d160c3393ab
+CONTENT SHA256: 0fdeb572088aaca40c90130413e4632e6f75ec6135834caffa11091f48e3a7a6
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -146649,6 +147043,7 @@ from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.general_helpers import EnumHelpers, SpellInputUtils
 from melder.utilities.helpers.id_builder import IDBuilder
 from melder.utilities.helpers.init_helpers import InitHelpers
+from melder.utilities.synchronization.creation_gate import CreationGate
 from melder.utilities.synchronization.phase_scheduler import PhaseScheduler
 from melder.utilities.synchronization.running_checks import RunningChecks
 
@@ -151134,9 +151529,9 @@ class Spellbook(Cleanable):
             # promotion is journaled, so the borrowers follow the notch whatever its check found.
             if after_switch is not None:
                 after_switch()
-        except Exception:
-            # Any other error inside the window - the fan-out failing, or the check failing to run -
-            # aborts it: the switch is undone and the error is re-raised as it is.
+        except BaseException:
+            # Any other error inside the window - the fan-out failing, the check failing to run, or an interrupt
+            # (0.2.8357, GitHub #483) - aborts it: the switch is undone and the error is re-raised as it is.
             self._revert_refused_notch(
                 spell_index=spell_index,
                 refused=spell,
@@ -153151,7 +153546,9 @@ class Spellbook(Cleanable):
               bound, and SpellbookValidationError propagates from the exit
               naming the ones that failed, which stay bound and broken. A body
               that raises aborts the window and compiles nothing: its spells
-              stay bound.
+              stay bound. That goes for an interrupt such as KeyboardInterrupt
+              too, which then goes on (0.2.8357, GitHub #483; until then the
+              window stayed open, and the next bind joined it).
             - In a dynamic frame the compile records what it found (0.2.8335):
               a `spell_broken` incident per broken spell and a
               `validation_required` incident per spell that passed and still
@@ -153207,7 +153604,8 @@ class Spellbook(Cleanable):
         )
         try:
             yield self
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             self.end_transaction(transaction_type, success=False)
             raise
         else:
@@ -156786,7 +157184,9 @@ class Spellbook(Cleanable):
         Raises:
             RuntimeError: If already conjured, not normal, terminally
                 closed, or recorded configuration discipline is violated.
-                Gate drain may time out.
+                Gate drain may time out. Also when it is called from inside a
+                meld of that conduit: it would wait for that meld, so it's
+                refused at once (0.2.8357, GitHub #473).
             ValueError: If the frame, configuration, policy or root name is invalid,
                 or the supplied target is already registered as a root.
             SpellbookValidationError: If normal compilation rejects this Book.
@@ -156806,6 +157206,8 @@ class Spellbook(Cleanable):
             raise ValueError("The existing conduit and receiving Spellbook must use the same frame.")
         if conduit._creation_gate.is_closed():
             raise RuntimeError("A terminally closed conduit cannot receive a new Spellbook.")
+        # From inside a meld of that conduit, the conjure would wait for itself (0.2.8357, GitHub #473).
+        CreationGate.refuse_calling_thread_inside((conduit._creation_gate,))
 
         mediator = self._get_required_transaction_mediator()
         mediator.start_transaction(
@@ -303828,13 +304230,15 @@ END FILE: src/melder/utilities/synchronization/counter_switch.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/synchronization/creation_gate.py
-CONTENT SHA256: 1077852fb12bd122bdaaaa1109cad90dc4eac8fd0e82313a66cad8e49cc5a2c1
+CONTENT SHA256: c2b503a37402908c69c75f17971b1e967b57880355a788460ee6cc2f6f2479b6
 SOURCE ENCODING: utf-8
 ================================================================================
+import sys
 import threading
 import time
 from collections import deque
-from typing import ClassVar
+from types import FrameType
+from typing import ClassVar, Iterable, List, Optional
 
 
 from melder.utilities.general_base.cleanable import Cleanable
@@ -303901,6 +304305,26 @@ class CreationGate(Cleanable):
         Set-to-fail versus clear-to-park is the distinction. Reading only the
         method names, the two look interchangeable; they are opposites.
 
+    A THREAD THAT IS INSIDE ALREADY (0.2.8357, GitHub #473):
+        A constructor can meld again, and then its thread comes to a gate while
+        it still holds a ticket. If a change has closed the gates meanwhile, it
+        waits for that ticket, and the thread would wait for the change: until
+        0.2.8356 both stood still for 30 seconds, and the change failed. So a
+        thread that is inside gets in again.
+            - "Inside" means a ticket at this gate, or at another gate that the
+              same change has closed (`join_change`): a scope's meld can go on
+              through its root, and the change waits for both.
+            - It keeps the change exclusive. The change waits until the first
+              ticket is back, and by then every later one of that thread is.
+            - A ticket doesn't say whose it is, because a counter for each
+              thread would slow every meld down. Instead, each door notes its
+              gate in a local variable named `entered_gate` once it was let in,
+              and only a thread that would have to wait looks through its own
+              calls for that note (`calling_thread_is_inside`).
+            - A terminal close refuses such a thread like any other.
+            - Only the thread itself counts. A constructor that lets another
+              thread meld, and waits for it, still waits for the change.
+
     DRAIN IS A POLL LOOP:
         Both drains spin on `has_active_tickets()` with `time.sleep(interval)`
         and a deadline, rather than waiting on a second condition. That keeps
@@ -303915,6 +304339,8 @@ class CreationGate(Cleanable):
         - `_event`: parking surface for blocked callers.
         - `_tickets`: deque whose LENGTH is the in-flight count. Elements are
           `None`; only cardinality carries meaning.
+        - `_change`: a mark that the gates share which one change has closed
+          together, or None. Written by `join_change` and taken off by `open`.
         - `_lock`: RLock guarding state transitions, not the hot read.
 
     Threading:
@@ -303931,7 +304357,7 @@ class CreationGate(Cleanable):
         - Idempotent, double-checked under the lock.
         - Terminally closes, re-enables, and SETS the event before releasing, so
           nothing stays parked across teardown; then releases every owned slot
-          under normal del posture.
+          under normal del posture. `_lock` and `_change` stay (`cleanup`).
         - PRECONDITION, same as the rest of this family: clean up a gate once
           its callers are done. A thread parked inside `admit_ticket` that wakes
           after teardown finds its retry loop reaching a released deque. That is
@@ -303965,7 +304391,7 @@ class CreationGate(Cleanable):
         closes terminally and fails them. Drains poll until the ticket count is zero.
     """
 
-    __slots__ = Cleanable.__slots__ + ["_lock", "enabled", "_event", "_tickets", "_closed"]
+    __slots__ = Cleanable.__slots__ + ["_lock", "enabled", "_event", "_tickets", "_closed", "_change"]
 
     def __init__(self, enabled: bool = True) -> None:
         """
@@ -303998,6 +304424,8 @@ class CreationGate(Cleanable):
         self._event: threading.Event = threading.Event()
         self._tickets: deque[None] = deque()
         self._closed: bool = False
+        # What the gates have in common that one change has closed together; None while no change has.
+        self._change: Optional[object] = None
 
         if enabled:
             self._event.set()
@@ -304020,6 +304448,10 @@ class CreationGate(Cleanable):
             - Clears outstanding tickets as teardown intent.
             - Marks this instance cleaned and nulls owned references.
             - Leaves the object unusable for all guarded operations.
+            - Keeps two documented post-cleanup fields. `_lock`: a change may have read this gate from the controller a
+              moment before, and then learns under the lock that the gate has ended (0.2.8357, GitHub #479; until then
+              it met a missing attribute, and the change failed). `_change`, as None: a thread that is inside looks at
+              the gates of its own calls, also when one of them has ended.
 
         Threading:
             - Cleanup is lock-guarded to avoid interleaving teardown with gate
@@ -304041,10 +304473,10 @@ class CreationGate(Cleanable):
             self._tickets.clear()
             self._cleaned = True
 
+            self._change = None
             del self.enabled
             del self._event
             del self._tickets
-        del self._lock
 
     def open(self) -> None:
         """
@@ -304057,6 +304489,7 @@ class CreationGate(Cleanable):
 
         Contract:
             - Sets "enabled=True".
+            - Takes off the mark of the change that had closed it (`join_change`).
             - Sets the gate event so callers blocked in "wait()" resume.
 
         Raises:
@@ -304070,6 +304503,8 @@ class CreationGate(Cleanable):
             None.
         """
         with self._lock:
+            self.check_cleaned()
+            self._change = None
             self.enabled = True
             self._event.set()
 
@@ -304098,8 +304533,42 @@ class CreationGate(Cleanable):
             None.
         """
         with self._lock:
+            self.check_cleaned()
             self.enabled = False
             self._event.clear()
+
+    def join_change(self, change: object) -> deque[None]:
+        """
+        Internal
+
+        Mark this gate as one of those that a change closes together, and return its tickets to wait for.
+
+        Purpose:
+            A change can close several gates: a notch closes those of its own lineage and of every linked one. A thread
+            that is inside one of them has to get into the others, or the change and the thread wait for each other
+            (GitHub #473). The mark is how the other gates know.
+
+        Contract:
+            - The change marks every gate before it closes the first one. Otherwise a thread could look between the two,
+              find its own gate not marked yet, and wait.
+            - Closes nothing. `open()` takes the mark off.
+            - The queue that it returns is empty once nobody is inside any more, also when the gate ends meanwhile:
+              `cleanup()` empties it. For a gate that has ended already, it's a new, empty one.
+
+        Args:
+            change: Any object that stands for the change; the gates only compare it.
+
+        Returns:
+            deque[None]: The live tickets of this gate. The caller only looks whether it's empty.
+
+        Threading:
+            Under the gate's lock.
+        """
+        with self._lock:
+            if self._cleaned:
+                return deque()
+            self._change = change
+            return self._tickets
 
     def wait(self) -> None:
         """
@@ -304203,8 +304672,13 @@ class CreationGate(Cleanable):
 
         Contract:
             - LOOP: append ticket -> if terminally closed: pop + raise ->
-              if enabled: return (ADMITTED, ticket held) -> else pop +
+              if enabled: return (ADMITTED, ticket held) -> if this thread
+              is inside already: return (ADMITTED, 0.2.8357) -> else pop +
               park in the gate event -> retry on wake.
+            - Every door notes the gate right after this call returns, in a
+              local variable named `entered_gate`, and calls nothing in
+              between. `calling_thread_is_inside` looks for it, so a door
+              without the note makes a constructor wait for itself again.
             - On return the caller HOLDS one ticket and must pair it with
               `unregister_ticket()` (try/finally at the call site).
             - On raise no ticket is held (the transient ticket is popped
@@ -304245,10 +304719,97 @@ class CreationGate(Cleanable):
                 raise RuntimeError("CreationGate is closed.")
             if self.enabled:
                 return
+            if self.calling_thread_is_inside():
+                # Whoever has closed this gate waits for this thread, so it must not wait here (GitHub #473).
+                return
             # Not admitted: become invisible again, then park until the
             # gate reopens (or terminally closes and wakes everyone).
             tickets.pop()
             self._event.wait()
+
+    @staticmethod
+    def entered_by_calling_thread() -> List[CreationGate]:
+        """
+        Internal
+
+        Return the gates that the calling thread is inside of right now.
+
+        Contract:
+            - Looks through the calling thread's own calls for the note that a door makes once it was let in: a local
+              variable named `entered_gate`. A door that is still asking has not made it yet.
+            - Changes nothing. It costs a few microseconds, and is only asked where a thread would have to wait.
+            - Doesn't see a ticket that another thread holds for this one.
+
+        Returns:
+            List[CreationGate]: Those gates, the innermost call first. One that was entered twice is in it twice.
+
+        Threading:
+            Reads only the calling thread's own frames.
+        """
+        entered: List[CreationGate] = []
+        frame: Optional[FrameType] = sys._getframe(1)
+        while frame is not None:
+            if "entered_gate" in frame.f_code.co_varnames:
+                gate = frame.f_locals.get("entered_gate")
+                if gate is not None:
+                    entered.append(gate)
+            frame = frame.f_back
+        return entered
+
+    def calling_thread_is_inside(self) -> bool:
+        """
+        Internal
+
+        Tell whether the calling thread holds a ticket here, or at another gate that the same change has closed.
+
+        Purpose:
+            Such a thread must not wait at this gate: whoever has closed it waits for the thread itself (0.2.8357,
+            GitHub #473).
+
+        Returns:
+            bool: True when one of the thread's calls holds such a ticket (`entered_by_calling_thread`).
+
+        Threading:
+            Reads the gates' marks without a lock. A change sets all its marks before it closes a gate, so a thread that
+            finds this one closed finds the marks as well.
+        """
+        return any(
+            gate is self or (self._change is not None and gate._change is self._change)
+            for gate in CreationGate.entered_by_calling_thread()
+        )
+
+    @staticmethod
+    def refuse_calling_thread_inside(gates: Iterable[CreationGate]) -> None:
+        """
+        Internal
+
+        Refuse a change that would wait for the very meld that it is made from.
+
+        Purpose:
+            A change that closes gates waits until every running meld has left them. When a constructor asks for the
+            change, its own meld is one of them, and can't leave before the change is through. Until 0.2.8356 that was
+            only noticed after 30 seconds; now it's refused at once (GitHub #473).
+
+        Contract:
+            - To be called before the change has closed, changed or claimed anything.
+            - Does nothing when the calling thread isn't inside any of them.
+            - Looks through the thread's calls once, however many gates there are.
+
+        Args:
+            gates: The gates that the change is going to close.
+
+        Raises:
+            RuntimeError: If the calling thread is inside one of them, saying why the change can't run and what to do.
+
+        Returns:
+            None.
+        """
+        if not set(CreationGate.entered_by_calling_thread()).isdisjoint(gates):
+            raise RuntimeError(
+                "This change can't be made from inside a meld: it waits until every running meld has ended, and the "
+                "meld that it's made from can't end before the change has. A constructor, a factory or a hook that the "
+                "meld is running has asked for it. Make the change after the meld has returned."
+            )
 
     def has_active_tickets(self) -> bool:
         """
@@ -304400,6 +304961,7 @@ class CreationGate(Cleanable):
             the method then waits only on the ticket drain, not on the waiter exit.
         """
         with self._lock:
+            self.check_cleaned()
             self._closed = True
             self.enabled = False
             self._event.set()
@@ -304463,6 +305025,7 @@ class CreationGate(Cleanable):
             terminal verb, coordination windows use this one.
         """
         with self._lock:
+            self.check_cleaned()
             self.enabled = False
             self._event.clear()
 
@@ -304479,12 +305042,12 @@ END FILE: src/melder/utilities/synchronization/creation_gate.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/synchronization/creation_gate_controller.py
-CONTENT SHA256: d53db1c6d1e8a0d28e0b260d67ce8b9b56e6bd7c3be24bb04fa600dec9afea04
+CONTENT SHA256: 5991f66ffa78a9f529c56fba3288f7ef55938a5666e31b639d4df73bacb838b2
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
 import time
-from typing import Dict, Iterable, Optional, ClassVar
+from typing import Callable, Dict, Iterable, List, Optional, ClassVar
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.synchronization.creation_gate import CreationGate
@@ -305201,54 +305764,183 @@ class CreationGateController(Cleanable):
         for gate in lineage_map.values():
             gate.close_and_wait_until_free(timeout=timeout, interval=interval)
 
-    def close_and_drain_conduit_lineage(
+    def close_and_drain_conduit_lineages(
         self,
-        root_conduit_id: str,
+        root_conduit_ids: Iterable[str],
         timeout: float = 30.0,
-        interval: float = 0.1,
+        interval: float = 0.001,
     ) -> None:
         """
         Public API
 
-        Temporarily freeze and drain all conduit gates under one lineage root.
+        Temporarily freeze and drain all conduit gates of one or more lineages, for one change.
 
         Purpose:
             Give a coordination window (e.g. a SpellIndex notch transaction)
-            exclusive runtime rights over one conduit lineage: new melds park
-            at their gate while every in-flight guarded call drains, and the
-            window's reopen path restores admission afterwards.
+            exclusive runtime rights over the conduit lineages it touches: new
+            melds park at their gate while every in-flight guarded call drains,
+            and the window's reopen path (`open_conduit_lineage`) restores
+            admission afterwards.
 
         Contract:
-            - PARK mode: delegates to `CreationGate.close_and_drain(...)` per
-              gate, so no gate is terminally closed and a later `open()`
-              (see `enable` paths) fully resumes parked callers.
-            - Uses a detached lineage snapshot from the root index.
-            - Missing or empty root_conduit_id is a no-op.
+            - PARK mode: no gate is terminally closed, and a later open fully
+              resumes parked callers.
+            - Refuses a caller that is itself inside one of these gates, before
+              anything is closed: the change would wait for its own thread
+              (0.2.8357, GitHub #473).
+            - Takes all lineages of a change together. It marks every gate as
+              this change's, then closes them all, and only then waits. So a
+              thread that is inside one of them gets into the others
+              (`CreationGate.calling_thread_is_inside`), and the change can't
+              wait for a thread that waits for the change. Until 0.2.8356 it
+              closed and drained one gate after the other.
+            - Passes over a gate that has ended since it was read, because
+              nobody is inside it any more (0.2.8357, GitHub #479).
+            - Uses detached lineage snapshots from the root index.
+            - Empty and unknown root ids are skipped.
             - Does not unregister or cleanup gates.
 
         Args:
-            root_conduit_id:
-                Root lineage key used to select conduit gates.
+            root_conduit_ids:
+                Root lineage keys used to select conduit gates.
             timeout:
-                Maximum seconds to wait per gate for ticket drain.
+                Maximum seconds to wait, in all, until the gates are empty.
             interval:
-                Poll interval in seconds while draining each gate.
+                Seconds between two looks. One millisecond since 0.2.8357, as
+                in a rebuild window: at 100, a notch beside running melds took
+                102 ms and held them up as long; at 1, it takes about 2.
 
         Returns:
             None.
 
         Raises:
             RuntimeError:
-                If called after cleanup() or if any lineage gate drain
-                times out (gates already frozen stay frozen-parked; the
-                caller's reopen path owns recovery).
+                If called after cleanup(), if the calling thread is inside one
+                of the gates, or if they are not empty in time (gates already
+                frozen stay frozen-parked; the caller's reopen path owns
+                recovery).
+
+        Threading:
+            Holds no controller lock while it waits. Each gate's own lock guards
+            its mark and its close.
         """
         self.check_cleaned()
-        if not root_conduit_id:
-            return
-        lineage_map = self.get_conduit_lineage_gates(root_conduit_id)
-        for gate in lineage_map.values():
-            gate.close_and_drain(timeout=timeout, interval=interval)
+        gates = self._gates_of_lineages(root_conduit_ids)
+        CreationGate.refuse_calling_thread_inside(gates)
+        change = object()
+        # All the marks come before the first close: see `CreationGate.join_change`.
+        tickets = [gate.join_change(change) for gate in gates]
+        for gate in gates:
+            self._unless_ended(gate, gate.close)
+        deadline = time.monotonic() + timeout
+        while any(tickets):
+            if time.monotonic() >= deadline:
+                raise RuntimeError(
+                    "Timeout waiting for creation tickets to drain during "
+                    "a temporary gate freeze (close_and_drain_conduit_lineages)."
+                )
+            time.sleep(interval)
+
+    def open_conduit_lineage(self, root_conduit_id: str) -> None:
+        """
+        Public API
+
+        Reopen every conduit gate under one lineage root.
+
+        Purpose:
+            The other half of `close_and_drain_conduit_lineages`: a change opens
+            each lineage again when it ends, however it ends.
+
+        Contract:
+            - Opens every gate that is registered under the root now.
+            - Passes over a gate that ends meanwhile. Until 0.2.8356 that raised,
+              and the gates after it, of this lineage and of the others, stayed
+              closed for good (GitHub #479).
+            - An empty or unknown root id is a no-op.
+
+        Args:
+            root_conduit_id:
+                Root lineage key used to select conduit gates.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError:
+                If called after cleanup().
+        """
+        self.check_cleaned()
+        for gate in self.get_conduit_lineage_gates(root_conduit_id).values():
+            self._unless_ended(gate, gate.open)
+
+    def refuse_calling_thread_inside(self, root_conduit_ids: Iterable[str]) -> None:
+        """
+        Public API
+
+        Refuse a change of these lineages when the calling thread is inside one of their gates.
+
+        Purpose:
+            For a change that has to claim something first. Without this look before it, the change could wait for a
+            claim of another change, which in turn waits for this thread's meld (0.2.8357, GitHub #473).
+
+        Contract:
+            - Changes nothing. `close_and_drain_conduit_lineages` looks again, at every gate that it's going to close.
+            - Empty and unknown root ids are skipped.
+
+        Args:
+            root_conduit_ids: Root lineage keys of the lineages that the change is going to close.
+
+        Raises:
+            RuntimeError: If called after cleanup(), or if the calling thread is inside one of the gates.
+
+        Returns:
+            None.
+        """
+        self.check_cleaned()
+        CreationGate.refuse_calling_thread_inside(self._gates_of_lineages(root_conduit_ids))
+
+    def _gates_of_lineages(self, root_conduit_ids: Iterable[str]) -> List[CreationGate]:
+        """
+        Internal
+
+        Return every conduit gate of some lineages, each of them once.
+
+        Args:
+            root_conduit_ids: Root lineage keys. One can come twice, and empty and unknown ones are skipped.
+
+        Returns:
+            List[CreationGate]: A copy: the gates that are registered now.
+        """
+        return list(dict.fromkeys(
+            gate
+            for root_conduit_id in root_conduit_ids
+            for gate in self.get_conduit_lineage_gates(root_conduit_id).values()
+        ))
+
+    @staticmethod
+    def _unless_ended(gate: CreationGate, step: Callable[[], None]) -> None:
+        """
+        Internal
+
+        Take one step on a gate, and pass over a gate that has ended.
+
+        Contract:
+            - A conduit can end at any moment, and its gate with it. Whoever read the gate before that finds it cleaned;
+              there is nothing left to close or to open (0.2.8357, GitHub #479).
+            - Any other RuntimeError goes on unchanged.
+
+        Args:
+            gate: The gate.
+            step: One of its bound methods, which raises RuntimeError once the gate is cleaned.
+
+        Returns:
+            None.
+        """
+        try:
+            step()
+        except RuntimeError:
+            if not gate.cleaned:
+                raise
 
     def close_for_teardown(
         self,
