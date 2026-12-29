@@ -10,8 +10,8 @@ Allowed by the signed sentence: "Neither a bind nor the check before a load load
 loaded."
 
 ## Purpose and boundary
-A new component, `ModuleFinder` (`crystal_analysis/module_finder.py`): it finds a module as Python's import would, folder
-by folder, and loads nothing. It keeps no state.
+A new component, `ModuleFinder` (`crystal_analysis/module_finder.py`): it finds a module as Python's import would,
+folder by folder, and loads nothing. It keeps no state.
 
 ## Behavior (`src_components.md`, "Subsystem Decomposition" and the analyzer's sections)
 - `FromImportStatementStrategy.visit_node`, `CrystalAnalyzer._replay_memoized_module_facts`,
