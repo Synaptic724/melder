@@ -2916,7 +2916,8 @@ Failure Modes:
   torn-down root whose Book listed no index left its entry behind.
 
 Observability:
-- THREE log calls in the whole module, all routed through `self._aether._logger` after a `None` guard, because the
+- FOUR log lines in the whole module, all routed through `self._aether._logger` after a `None` guard (the three
+  errors through `_log_teardown_error`), because the
   frame has no logger of its own - during early boot the Aether logger may not exist yet. A `warning`: a conflicting
   `AethericFrameConfiguration` for an already-configured frame is IGNORED rather than rejected, and the warning
   reports the existing posture alongside the attempted one so the discarded intent is recoverable. Three `error`s with
@@ -2926,8 +2927,8 @@ Observability:
 - Everything else is exceptions. A frame that is misbehaving without raising
   will produce no log output at all; do not read silence as health.
   EVIDENCE:
-  - src/melder/aether/aetheric_frame/aetheric_frame.py:834-843
-  - src/melder/aether/aetheric_frame/aetheric_frame.py:322-362
+  - `src/melder/aether/aetheric_frame/aetheric_frame.py:AethericFrame._log_teardown_error`,
+    `AethericFrame._roots_borrowers_first` and `AethericFrame._cleanup_data_structures`
 
 Extension Points:
 - Additional per-frame services constructed and owned in the same position as
@@ -6454,7 +6455,8 @@ Lifecycle/Cleanup:
   class is itself a SpellContract consumer, a change of what was borrowed keeps its pool (0.2.8358, GitHub #404):
   `let_go_of_idle` drops the idle objects, undisposed, and frees their places; the children recorded with them are
   closed with the pool. An object that somebody holds comes back into the pool as always, since Melder doesn't record
-  who holds one (D43), and the next such change lets go of it.
+  who holds one (D43): the next such change lets go of it only if it is back by then. One that comes back after the
+  change can reach the next lease with what it was built on.
 - The registry is built last by `Aether.__init__` and cleaned by `Aether.cleanup` right after the frames; its
   cleanup publishes empty maps as tombstones and resets the singleton bookkeeping; `_reset_singleton_for_tests()`
   clears it for a fresh world.
@@ -6495,6 +6497,12 @@ Invariants/Guarantees:
 - A leasing site feeds exactly one consumer, so each lease goes to one holder or to the melding caller; the plan
   gives a lease back only when its consumer's construction fails or loses its cold race.
 - A transfer disposes nothing: a pool moves as the store's `managed` row and the owner stamp follows it (0.2.8246).
+  One exception (not new; run by melder_1 on 0.2.8357 and 0.2.8358): a parked version that went away with
+  `move_creations=False` left its pool with the old owner, who can't lease from it. When the spell comes back, the
+  arriving pool takes its place and the idle objects of the left-behind one are closed, once each: D16 and D71 are not
+  kept there. An object still lent out of it then isn't closed by Melder: leaving its `with` block raises a
+  RuntimeError that says it is the caller's to dispose (its text names a torn-down root, which isn't so). Given back
+  with `ReleaseManagedSpell` instead, it goes into the arriving pool, whose count is then one too low.
 
 Failure Modes:
 - `ManagedSpellExhaustedError` (limited_quantity at its limit; queue at its timeout) before anything is built.
@@ -10636,9 +10644,13 @@ Contract/Interface:
   stores have an object for one singleton place (a lineage's is skipped); then it raises, naming the version and the
   ways out, and nothing has changed. An error while the objects move comes out and the transfer is taken back (until
   0.2.8357 it was passed over); a place taken by a meld after that look raises there the same way, and the way back
-  takes only what had arrived out of the target (`Creations.take_out_arrived`). `False`: `_teardown_creations` takes the
-  active member's entries out of the source store and keeps them only for the transfer's rollback; parked members'
-  entries stay. Lineage instances are skipped either way. Nothing is disposed.
+  takes only what had arrived out of the target (`Creations.take_out_arrived`). That holds for the spell itself:
+  A dependency's own move can fail alone (`_transfer_owned_dependencies` passes over it), for instance when a meld takes its
+  place while the spells move: the spell still moves, the call returns without an error and reports the dependency as
+  if it had moved, and the dependency stays with the old owner, with an `ownership_transfer_failed` incident open.
+  `False`: `_teardown_creations` takes the active member's entries out of the source store and keeps them only for the
+  transfer's rollback; parked members' entries stay. Lineage instances are skipped either way. Nothing is disposed, but
+  for a managed pool that was left behind (Managed Spell Pools).
 - Stewardship, not a working setup (0.2.8240): dependency spells stay with the source unless `include_dependencies`
   transfers each direct dependency the source owns with the same options; once the source tears down, the target
   purges what it does not want, binds what it needs (`UnresolvedInputError` names each missing input) and melds its
@@ -12777,8 +12789,8 @@ are new; steps 3-7 were 1-5.)
    different AethericFrames: ..."), all before the `TRANSFER_OWNERSHIP` transaction opens; then
    `_build_transfer_transaction_metadata` resolves the handle - a spell_id resolves to the spell its index has active
    here, `Conduit._resolve_transfer_spell`: `get_spell_by_spell_id`, then `get_spell_by_index_id` of that member's
-   index (0.2.8253) - and runs the read-only preflight for the transaction's footprint, then refuses a taken place
-   (`refuse_taken_places`, 0.2.8358).
+   index (0.2.8253) - and, in `_discover_transfer_footprint`, first refuses a taken place (`refuse_taken_places`,
+   0.2.8358) and then runs the read-only preflight for the transaction's footprint.
 2. `TransferOfOwnership.preflight()` enumerates borrowers/deps/creations.
 3. `TransferOfOwnership.execute()`:
    - Marks lineage disabled (transfer_in_progress).
@@ -12786,7 +12798,8 @@ are new; steps 3-7 were 1-5.)
    - Re-stamps every stamped member onto the target root, each stamp-back registered first (0.2.8246).
    - Moves the source store's entries of every index member to the target (`move_creations=True`, the default
      since 0.2.8239; a holder's row carries the holder alone since 0.2.8267) or takes the active member's out
-     (`False`); disposes nothing; adjusts contracts/clusters.
+     (`False`); disposes nothing (but for a managed pool that was left behind, Managed Spell Pools); adjusts
+     contracts/clusters.
    - Marks lineage dirty/gated for revalidation.
    - On a failure (0.2.8332, C11 of GitHub #209): `_rollback()` -> each registered undo step popped and run, newest
      first, a raise kept as one line (`_describe_rollback_step`), then `_restore_cluster_shares` when the snapshot

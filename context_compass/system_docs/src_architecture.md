@@ -1283,8 +1283,9 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    target is a live root other than the source (0.2.8358, #478) in this conduit's aetheric frame (0.2.8280: "Cannot
    transfer spell ownership across different AethericFrames: <source> != <target>. ...", as `link` refuses a
    cross-frame peer). Only then does it open the `TRANSFER_OWNERSHIP` transaction, whose metadata
-   (`_build_transfer_transaction_metadata`) runs the read-only preflight below and refuses a place that an arriving
-   object needs and the target's own object has (0.2.8358, D71), and hand the move to
+   (`_build_transfer_transaction_metadata`, through `_discover_transfer_footprint`) first refuses a place that an
+   arriving object needs and the target's own object has (0.2.8358, D71), then runs the read-only preflight below, and
+   hand the move to
    `ConduitWard._transfer_spell_ownership`.
 2. `TransferOfOwnership.preflight()` captures borrowers, deps, creations.
 3. `TransferOfOwnership.execute()`:
@@ -1297,7 +1298,12 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      recorded them (0.2.8267) - and a managed version's pool with its idle objects and count; with `False` takes
      the active member's instances (its pool among them) out of the source store, neither moved nor disposed.
      Lineage instances stay where they were resolved. A transfer disposes nothing, and no arriving object replaces
-     one of the target's own (0.2.8358): a place taken meanwhile fails the transfer, which is taken back.
+     one of the target's own (0.2.8358): a place of the spell's own taken meanwhile fails the transfer, which is taken
+     back. One exception to disposing nothing: a managed pool left behind by an earlier `move_creations=False`
+     (src_components, Managed Spell Pools). A dependency's own move can fail alone (`_transfer_owned_dependencies`
+     passes over it), for instance when a meld takes its place while the spells move: the spell still moves, the call returns
+     without an error and reports the dependency as if it had moved, and the dependency stays with the old owner, with
+     an `ownership_transfer_failed` incident open.
    - Unshares or repoints contracts/clusters.
    - Optionally transfers or dirties dependencies.
    - Marks lineage dirty/gated for revalidation.
@@ -3450,10 +3456,11 @@ each entry in `src_components.md`; this list is the set that crosses components.
   the transfer's rollback. A moved entry replaces nothing (0.2.8358, #458, D71): the target's
   `many` objects stay, and a taken place is refused before the transaction; lineage
   instances stay where they were resolved; spellspace and cluster instances are not in a conduit store. No step of a
-  transfer disposes anything, and it hands over stewardship, not a working setup: the spells the transferred one
-  depends on stay with the source unless `include_dependencies` moves the direct ones, so once the source tears down
-  the target purges what it does not want, binds what it needs and melds its own version. `TransferOfOwnership`'s own
-  constructor keeps `move_creations=False`; the public verbs always pass the value.
+  transfer disposes anything (one exception, a managed pool that was left behind: src_components, Managed Spell Pools),
+  and it hands over stewardship, not a working setup: the spells the transferred one depends on stay with the source
+  unless `include_dependencies` moves the direct ones, so once the source tears down the target purges what it does not
+  want, binds what it needs and melds its own version. `TransferOfOwnership`'s own constructor keeps
+  `move_creations=False`; the public verbs always pass the value.
   EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.transfer_spell_ownership`,
   `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._transfer_spell_ownership`,
   `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:TransferOfOwnership.execute`,
