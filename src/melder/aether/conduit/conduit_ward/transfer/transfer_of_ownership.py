@@ -370,20 +370,85 @@ class TransferOfOwnership(Cleanable):
         self.check_cleaned()
         if not self.move_creations:
             return
+        arriving = self.source_conduit._creations
+        present = self.target_conduit._creations
+        for spell in self._moving_spells(spell_obj):
+            if spell.existence is Existence.unique_per_conduit_lineage:
+                continue
+            for member_id in spell.spell_index.spells_in_index():
+                if arriving.taken_places(member_id) & present.taken_places(member_id):
+                    raise RuntimeError(self._describe_taken_place(spell, member_id))
+
+    def refuse_while_objects_are_out(self, spell_obj: Spell) -> None:
+        """
+        Raise when a managed spell would leave its pool behind while one of its objects is out.
+
+        Purpose:
+            Without `move_creations`, the new owner starts with an empty pool, and the old one stays behind. An object
+            that is still out could then get into a pool that hasn't built it, and that one would lend out more than
+            its limit. So everything has to be back first (D74, GitHub #519). The transfer is refused before its
+            transaction starts, while nothing has changed yet.
+
+        Contract:
+            - Looks at the pool of every version of the spell, active and parked, and counts what is out of all of
+              them together. With `include_dependencies`, also at each dependency that comes along.
+            - Looks at nothing with `move_creations`: then the pool moves too, and what is out goes back into it.
+            - Goes by two numbers of each pool: how many objects are alive, and how many are idle. So an object that
+              was lost counts as out for good. And an object that a pool took in without having built it hides one that
+              is out of that pool.
+            - Reads only. A meld that is still running can take an object afterwards.
+
+        Args:
+            spell_obj: The active spell of the index that is about to move.
+
+        Raises:
+            RuntimeError: When an object is out. Names the spell, how many are out, and both ways on.
+
+        Returns:
+            None.
+        """
+        self.check_cleaned()
+        if self.move_creations:
+            return
+        creations = self.source_conduit._creations
+        for spell in self._moving_spells(spell_obj):
+            out = 0
+            for member_id in spell.spell_index.spells_in_index():
+                pool = creations.get_managed_quantity(member_id)
+                if pool is not None:
+                    out += max(0, pool.count - pool.idle_count)
+            if out:
+                raise RuntimeError(
+                    f"Cannot transfer ownership of managed spell '{spell.spell_name}' without its objects "
+                    f"(move_creations=False) while any of them is out. Still out: {out}. Nothing has changed. Either "
+                    f"give them back, by leaving their `with` block or with ReleaseManagedSpell().release(obj), and "
+                    f"transfer again; or transfer with move_creations=True. Then the pool moves too, and they can go "
+                    f"back into it later."
+                )
+
+    def _moving_spells(self, spell_obj: Spell) -> List[Spell]:
+        """
+        Return the spells that a transfer moves: the spell itself, and its dependencies that come along.
+
+        Contract:
+            - A direct dependency comes along with `include_dependencies`, when the source conduit owns it. The others
+              stay where they are.
+            - Every version of a spell moves with it, so a caller that asks about objects goes through its index.
+            - Reads only.
+
+        Args:
+            spell_obj: The active spell of the index that is about to move.
+
+        Returns:
+            List[Spell]: The spell first, then the dependencies.
+        """
         moving = [spell_obj]
         if self.include_dependencies:
             for dep_id in self._enumerate_dependencies(spell_obj):
                 dep_spell = self.source_conduit.get_spell_by_spell_id(dep_id, self._frame_name)
                 if dep_spell is not None and dep_spell._owner_conduit_id == self.source_conduit._id:
                     moving.append(dep_spell)
-        arriving = self.source_conduit._creations
-        present = self.target_conduit._creations
-        for spell in moving:
-            if spell.existence is Existence.unique_per_conduit_lineage:
-                continue
-            for member_id in spell.spell_index.spells_in_index():
-                if arriving.taken_places(member_id) & present.taken_places(member_id):
-                    raise RuntimeError(self._describe_taken_place(spell, member_id))
+        return moving
 
     def _describe_taken_place(self, spell: Spell, member_id: str) -> str:
         """

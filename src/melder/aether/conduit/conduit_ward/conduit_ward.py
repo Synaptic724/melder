@@ -4060,7 +4060,8 @@ class ConduitWard(Cleanable):
                 instances of every index member into the target's store with
                 the spell; False takes the active member's instances out of this
                 conduit's store without moving or disposing them. A transfer
-                never disposes anything.
+                disposes nothing, except the idle objects of a managed pool that
+                was left behind, when its spell comes back (D72).
             include_dependencies: If True, transfer owned dependencies as well.
             force_unshare: If True, strip all contracts/shares for this spell during transfer.
             invalidate_after_transfer: If True, mark the moved SpellIndex dirty after transfer.

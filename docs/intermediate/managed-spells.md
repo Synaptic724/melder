@@ -243,6 +243,12 @@ and an object that is still out stays its holder's to dispose. The pools are the
 unregistered, so a later `ReleaseManagedSpell().release(obj)` raises `ValueError` and
 a lease's `release()` raises `RuntimeError`.
 
+That `ValueError` only comes when no other root pools the class. `release(obj)` goes by
+the class, so otherwise the object gets into the other root's pool, which hasn't built
+it. The same happens when a spell is cleaned up while one of its objects is out, and is
+then bound at another root. Dispose such an object yourself. A lease doesn't have that
+problem, because it only gives its object back to the pool that lent it.
+
 Because the pools are cleaned before the root's other disposals run, a consumer
 melded on the root itself that releases its object in its own disposal method meets
 a pool that is already gone, and the root's teardown raises an `ExceptionGroup`.
@@ -277,12 +283,16 @@ What moves is the pool, which is what builds the objects. An object that somebod
 out is a thing of its own, and goes back into the pool that lent it, wherever that pool
 is by then.
 
+**With `move_creations=False`, everything has to be back first.** The new owner then
+starts with an empty pool, and the old one stays behind. While an object is still out, the
+transfer raises a `RuntimeError` that says how many are, and nothing has changed. Give
+them back and transfer again, or let the pool move along. An object that was lost without
+being given back counts as out for good, so then only the second way is left.
+
 **A pool can be left behind.** A version that isn't the active one keeps its pool at the
 old owner when the spell moves with `move_creations=False`. Nobody can lease from that
 pool any more. If the spell comes back later, it brings a pool with it. Then the one that
-was left behind ends, and its idle objects are disposed. An object that is still out of
-it belongs to whoever has it: leaving its `with` block raises a `RuntimeError` that says
-so. Give it back that way, and not through `ReleaseManagedSpell`, which would put it into
-the new pool. Read
-[Named conduits, transfer, and sever](ownership.md) before moving spells, then run
+was left behind ends, and its idle objects are disposed.
+
+Read [Named conduits, transfer, and sever](ownership.md) before moving spells, then run
 [Managed spell settings and transfer](../examples/intermediate/48-managed-spell-settings-and-transfer.md).

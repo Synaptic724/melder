@@ -4668,7 +4668,9 @@ class Conduit(Cleanable):
               owner, so a `unique` instance lives in the target's store from
               then on, and this conduit can no longer meld the spell.
             - Existing instances follow `move_creations` (below). A transfer
-              never disposes anything.
+              disposes nothing, with one exception: a managed pool that an
+              earlier transfer left behind ends when its spell comes back, and
+              its idle objects are disposed (the owner's decision, 2026-12-29).
             - A transfer hands over stewardship, not a working setup. The
               spells the transferred spell depends on stay with this conduit
               unless `include_dependencies` moves the direct ones, so the
@@ -4720,7 +4722,10 @@ class Conduit(Cleanable):
                 has finished (for its rollback); they are neither moved nor
                 disposed, Melder stops tracking them, and the target builds its
                 own on its next meld - for a `unique`, a second instance beside
-                any that the application or other objects still hold.
+                any that the application or other objects still hold. A managed
+                spell can't be transferred like this while one of its objects
+                is out, because that one could get into a pool that hasn't
+                built it (the owner's decision, 2026-12-29).
                 Either way, `unique_per_conduit_lineage` instances stay where
                 they were resolved, and spellspace-local and cluster instances
                 are not in this conduit's store, so a transfer never touches
@@ -4743,9 +4748,11 @@ class Conduit(Cleanable):
                 another aetheric frame ("Cannot transfer spell ownership across
                 different AethericFrames: <source> != <target>. ..."); when the
                 target is cleaned, is a child conduit, or is this conduit
-                itself; or when an arriving object needs a place that the
-                target's own object has, which names the ways out. Each is
-                raised before the transaction opens, so nothing has moved.
+                itself; when an arriving object needs a place that the
+                target's own object has, which names the ways out; or, with
+                `move_creations=False`, when an object of a managed spell is
+                still out, which says how many are and names the ways on. Each
+                is raised before the transaction opens, so nothing has moved.
                 Also when a meld on another thread takes such a place while the
                 spell is moving: then the transfer is taken back, and both sides
                 keep their own object.
@@ -4975,7 +4982,9 @@ class Conduit(Cleanable):
               runtime state, and the helper is cleaned up on every exit path.
             - Refuses the transfer here, before its transaction opens, when an arriving
               object needs a place that is taken
-              (`TransferOfOwnership.refuse_taken_places`).
+              (`TransferOfOwnership.refuse_taken_places`), or when a managed pool would
+              stay behind while one of its objects is out
+              (`TransferOfOwnership.refuse_while_objects_are_out`).
 
         Args:
             spell_obj: The resolved live spell being transferred.
@@ -4998,7 +5007,8 @@ class Conduit(Cleanable):
                 spellbook ids, and the preflight borrower/dependency summaries.
 
         Raises:
-            RuntimeError: When a place at the target is taken.
+            RuntimeError: When a place at the target is taken, or when an object of a
+                managed pool that would stay behind is out.
         """
         # Local import: TransferOfOwnership lives under the ward (below this module
         # in the import graph); a local import avoids a module-import cycle.
@@ -5020,6 +5030,7 @@ class Conduit(Cleanable):
         )
         try:
             transfer_helper.refuse_taken_places(spell_obj)
+            transfer_helper.refuse_while_objects_are_out(spell_obj)
             preflight_summary = transfer_helper._build_preflight_summary(spell_obj)
         finally:
             transfer_helper.cleanup()

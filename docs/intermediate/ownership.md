@@ -20,7 +20,8 @@ served by the new owner and disposed when the new owner is cleaned up. The
 `many` dependencies a moved object was built with do not move: they belong to
 the conduit or spell space that built them and are disposed when it ends. With
 `move_creations=False` those objects leave the old owner's
-creations without being moved or disposed, and the new owner builds its own. A
+creations without being moved or disposed, and the new owner builds its own. A managed
+spell can't be transferred like that while one of its objects is out. A
 transfer disposes nothing, with one exception for a
 [managed pool that was left behind](managed-spells.md#change-settings-or-move-a-pool).
 The saved lesson requests `move_creations=True`,

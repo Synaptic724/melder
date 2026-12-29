@@ -251,6 +251,32 @@ def test_a_dependency_that_comes_along_is_looked_at_before_anything_moves() -> N
     assert new.meld("Part") is own
 
 
+def test_a_dependency_that_the_old_owner_only_borrows_doesnt_come_along() -> None:
+    """It stays with its lender. So it doesn't matter that both roots have a Part of their own."""
+    world = World("borrowed-dependency")
+    part = world.make("Part")
+
+    def __init__(self: Any, part: part) -> None:
+        """Take a part by its type."""
+        self.part = part
+
+    whole = type("Whole", (), {"__module__": __name__, "__qualname__": "Whole", "__init__": __init__,
+                               "frame": world.frame})
+    lender = world.root("lender", {"spell": part, "existence": "unique_per_conduit", "permissions": "create"})
+    old = world.root("old", {"spell": whole, "existence": "unique_per_conduit", "permissions": "create"})
+    new = world.root("new")
+    pull(old, lender, "Part")
+    pull(new, lender, "Part")
+    moving, own = old.meld("Whole"), new.meld("Part")
+    assert moving.part is not own
+
+    old.transfer_spell_ownership(spell=spell_id_of(old, "Whole"), target_conduit=new, include_dependencies=True)
+
+    assert new.meld("Whole") is moving
+    assert new.meld("Part") is own
+    assert lender.get_spell_by_spell_id(spell_id_of(lender, "Part"))._owner_conduit_id == lender.id
+
+
 def test_an_object_that_is_finished_while_the_spell_moves_makes_the_transfer_fail(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -7,19 +7,19 @@ store; a transfer without a move gives the target fresh pools and leaves the old
 fails after its rows moved leaves every pool, stamp and registry entry where it was. The same stamps decide where a
 `unique` version's object lives after a failed transfer or a notch on the new owner.
 
-A transfer moves the pool, which is what builds the objects. An object that somebody has out is a thing of its own. The
-last tests show that on a pool that was left behind, when its spell comes back with another one (#497, 2026-12-29).
+A transfer moves the pool, which is what builds the objects. An object that somebody has out is a thing of its own, and
+goes back into the pool that built it. So a transfer without the objects, which leaves that pool behind, is refused
+while one is out (D74, #519, 2026-12-29). A pool that was left behind ends when its spell comes back (D72, #497).
 """
+import gc
 from collections.abc import Iterator
-from contextlib import suppress
-from typing import Any, List, Optional, Tuple
+from typing import Any, List, Tuple
 
 import pytest
 
 from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership import TransferOfOwnership
-from melder.aether.conduit.creations.managed_spell_lease import ManagedSpellLease
 from melder.aether.conduit.creations.release_managed_spell import ReleaseManagedSpell
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
@@ -53,6 +53,14 @@ class Keeper:
 
     def close(self) -> None:
         """Nothing to release."""
+
+
+class Desk:
+    """A `unique` consumer that keeps one pooled Session for its whole life."""
+
+    def __init__(self, session: Session) -> None:
+        """Keep the Session."""
+        self.session = session
 
 
 class Anchor:
@@ -366,109 +374,166 @@ def test_a_parked_unique_version_moved_and_notched_in_stores_its_object_in_the_t
     assert owner._creations.count_spell_creations(parked.spell_id) == 0
 
 
-def _leave_a_pool_behind() -> Tuple[Conduit, Conduit, str, Session, ManagedSpellLease[Session]]:
+def _refused_text(owner: Conduit, target: Conduit, spell_id: str, include_dependencies: bool = False) -> str:
     """
-    Make a world in which the owner still has the pool of a version that it doesn't own any more.
-
-    Version 1 builds two objects at the owner: one goes back into the pool, and the other one stays out. Then version 2
-    becomes active, and the spell goes to the target without its objects. The pool of version 1 is parked, so it stays.
-
-    Returns:
-        Tuple: (owner root, target root, version 1's spell id, the idle object, the lease of the one that is out).
-    """
-    owner_book, _, owner, target, spell_id = _world()
-    with owner.managed_spell_meld(spell_id=spell_id) as idle:
-        out: ManagedSpellLease[Session] = owner.managed_spell_meld(spell_id=spell_id)
-    second = _park_second_version(owner_book, owner, spell_id)
-    owner.notch_spell(spell_index=second.spell_index, spell=second)
-    owner.transfer_spell_ownership(spell=second.spell_id, target_conduit=target, move_creations=False)
-    return owner, target, spell_id, idle, out
-
-
-def _bring_the_spell_back(owner: Conduit, target: Conduit, spell_id: str) -> Session:
-    """
-    Let the target build an object of version 1, and give the spell back to the owner, with the target's pool.
+    Try a transfer without the objects, and return what its refusal says.
 
     Args:
-        owner: The root that had left its pool behind.
-        target: The root that owns the spell now.
-        spell_id: Version 1's spell id.
+        owner: The root that owns the spell.
+        target: The root that would get it.
+        spell_id: The spell to transfer.
+        include_dependencies: Whether its dependencies come along.
 
     Returns:
-        Session: The object that the target has built, which is idle in the arriving pool.
+        str: The text of the RuntimeError.
     """
-    target.notch_spell(spell_index=target.get_spell_by_spell_id(spell_id).spell_index, spell_id=spell_id)
-    with target.managed_spell_meld(spell_id=spell_id) as arriving:
-        pass
-    target.transfer_spell_ownership(spell=spell_id, target_conduit=owner)
-    return arriving
+    with pytest.raises(RuntimeError) as refusal:
+        owner.transfer_spell_ownership(spell=spell_id, target_conduit=target, move_creations=False,
+                                       include_dependencies=include_dependencies)
+    return str(refusal.value)
+
+
+def test_a_transfer_without_the_objects_is_refused_while_some_are_out() -> None:
+    """The error names the spell, how many are out, and both ways on. Nothing has changed, and the owner goes on."""
+    _, _, owner, target, spell_id = _world()
+    with owner.managed_spell_meld(spell_id=spell_id) as idle:
+        out = [owner.meld(spell_id=spell_id), owner.meld(spell_id=spell_id)]
+
+    text = _refused_text(owner, target, spell_id)
+
+    assert "'Session'" in text and "Still out: 2." in text
+    assert "ReleaseManagedSpell().release(" in text and "move_creations=True" in text
+    assert _registry(owner, target) == [(spell_id, "owner", 3, 1)]
+    assert target._creations.get_managed_quantity(spell_id) is None
+    assert owner.meld(spell_id=spell_id) is idle
+    assert not any(session.closed for session in (idle, *out))
+
+
+def test_a_transfer_without_the_objects_goes_through_once_they_are_back() -> None:
+    """One that is still out is enough to refuse it. After the last one, the new owner starts with an empty pool."""
+    _, _, owner, target, spell_id = _world()
+    first, second = owner.meld(spell_id=spell_id), owner.meld(spell_id=spell_id)
+    ReleaseManagedSpell().release(first)
+    assert "Still out: 1." in _refused_text(owner, target, spell_id)
+
+    ReleaseManagedSpell().release(second)
+    owner.transfer_spell_ownership(spell=spell_id, target_conduit=target, move_creations=False)
+
+    assert _registry(owner, target) == [(spell_id, "target", 0, 0)]
+    assert target.meld(spell_id=spell_id) not in (first, second)
+    assert not first.closed and not second.closed
+
+
+def test_an_object_of_a_version_that_isnt_active_refuses_it_too() -> None:
+    """
+    That version's pool would stay behind as well. Its object could then get into the pool that comes back later.
+
+    So a pool with a limit of 1 lent out two objects (#519).
+    """
+    owner_book, _, owner, target, spell_id = _world()
+    out = owner.meld(spell_id=spell_id)
+    second = _park_second_version(owner_book, owner, spell_id)
+    owner.notch_spell(spell_index=second.spell_index, spell=second)
+
+    assert "Still out: 1." in _refused_text(owner, target, second.spell_id)
+
+    ReleaseManagedSpell().release(out)
+    owner.transfer_spell_ownership(spell=second.spell_id, target_conduit=target, move_creations=False)
+    assert target.get_spell_by_spell_id(spell_id)._owner_conduit_id == target.id
+
+
+def test_an_object_that_a_pool_hasnt_built_doesnt_hide_one_that_is_out_of_another_pool() -> None:
+    """Each version has a pool of its own. One with an object too many doesn't make up for one that is missing."""
+    owner_book, _, owner, target, spell_id = _world()
+    second = _park_second_version(owner_book, owner, spell_id)
+    ReleaseManagedSpell().release(Session())
+    owner.notch_spell(spell_index=second.spell_index, spell=second)
+    owner.meld(spell_id=second.spell_id)
+    assert _registry(owner, target) == sorted([(spell_id, "owner", 0, 1), (second.spell_id, "owner", 1, 0)])
+
+    assert "Still out: 1." in _refused_text(owner, target, second.spell_id)
+
+
+def test_an_object_that_was_lost_counts_as_out_and_the_ordinary_transfer_still_goes_through() -> None:
+    """Nobody can give it back any more. Then the pool has to move along, and it goes on counting that object."""
+    _, _, owner, target, spell_id = _world()
+    owner.meld(spell_id=spell_id)
+    Session.built.clear()
+    gc.collect()
+
+    assert "Still out: 1." in _refused_text(owner, target, spell_id)
+
+    owner.transfer_spell_ownership(spell=spell_id, target_conduit=target)
+    assert _registry(owner, target) == [(spell_id, "target", 1, 0)]
+
+
+def test_an_ordinary_transfer_goes_through_while_objects_are_out() -> None:
+    """The pool moves along, so each object goes back into it: by its class, and by leaving its `with` block."""
+    _, _, owner, target, spell_id = _world()
+    by_class = owner.meld(spell_id=spell_id)
+    with owner.managed_spell_meld(spell_id=spell_id) as by_block:
+        owner.transfer_spell_ownership(spell=spell_id, target_conduit=target)
+        assert _registry(owner, target) == [(spell_id, "target", 2, 0)]
+        ReleaseManagedSpell().release(by_class)
+
+    assert _registry(owner, target) == [(spell_id, "target", 2, 2)]
+    assert {target.meld(spell_id=spell_id), target.meld(spell_id=spell_id)} == {by_class, by_block}
+
+
+def test_a_pooled_dependency_that_comes_along_is_looked_at_too() -> None:
+    """The error names the dependency, and the consumer hasn't moved either. With the objects, both go together."""
+    _, _, owner, target, spell_id = _world()
+    desk_id = owner.bind(spell=Desk, existence=Existence.unique, permissions="create")
+    desk = owner.meld(spell=Desk)
+
+    text = _refused_text(owner, target, desk_id, include_dependencies=True)
+
+    assert "'Session'" in text and "Still out: 1." in text
+    assert owner.meld(spell=Desk) is desk
+    owner.transfer_spell_ownership(spell=desk_id, target_conduit=target, include_dependencies=True)
+    assert target.meld(spell=Desk) is desk
+    ReleaseManagedSpell().release(desk.session)
+    assert _registry(owner, target) == [(spell_id, "target", 1, 1)]
+
+
+def test_a_pooled_dependency_that_stays_doesnt_matter() -> None:
+    """Its pool stays in use at the old owner, so the consumer can go without its object while one is out."""
+    _, _, owner, target, spell_id = _world()
+    desk_id = owner.bind(spell=Desk, existence=Existence.unique, permissions="create")
+    desk = owner.meld(spell=Desk)
+
+    owner.transfer_spell_ownership(spell=desk_id, target_conduit=target, move_creations=False)
+
+    assert target.get_spell_by_spell_id(desk_id)._owner_conduit_id == target.id
+    ReleaseManagedSpell().release(desk.session)
+    assert _registry(owner, target) == [(spell_id, "owner", 1, 1)]
 
 
 def test_a_pool_that_was_left_behind_ends_when_its_spell_comes_back() -> None:
     """
-    A root has one pool for a spell, so the arriving one takes the place, and the old one's idle object is closed.
+    A root has one pool for a spell, so the arriving one takes the place, and the old one's idle objects are closed.
 
-    Nobody could have leased it any more: the owner didn't own the spell meanwhile.
+    Version 1's pool is parked when the spell goes to the target without its objects, so it stays at the owner. Nobody
+    can lease from it there: the owner doesn't own the spell any more.
     """
-    owner, target, spell_id, idle, _ = _leave_a_pool_behind()
+    owner_book, _, owner, target, spell_id = _world()
+    left_behind = _lease_two(owner, spell_id)
+    second = _park_second_version(owner_book, owner, spell_id)
+    owner.notch_spell(spell_index=second.spell_index, spell=second)
+    owner.transfer_spell_ownership(spell=second.spell_id, target_conduit=target, move_creations=False)
     old_pool = owner._creations.get_managed_quantity(spell_id)
-    assert old_pool is not None and old_pool.idle_count == 1
+    assert old_pool is not None and old_pool.idle_count == 2
     with pytest.raises(KeyError):
         owner.managed_spell_meld(spell_id=spell_id)
-    assert not idle.closed, "leaving it behind closes nothing"
+    assert not any(session.closed for session in left_behind), "leaving it behind closes nothing"
 
-    arriving = _bring_the_spell_back(owner, target, spell_id)
+    target.notch_spell(spell_index=second.spell_index, spell_id=spell_id)
+    with target.managed_spell_meld(spell_id=spell_id) as arriving:
+        pass
+    target.transfer_spell_ownership(spell=spell_id, target_conduit=owner)
 
-    assert idle.closed
+    assert all(session.closed for session in left_behind)
     assert owner._creations.get_managed_quantity(spell_id) is not old_pool
     assert not arriving.closed
     with owner.managed_spell_meld(spell_id=spell_id) as leased:
         assert leased is arriving
-
-
-def test_an_object_that_is_out_of_a_pool_that_has_ended_belongs_to_whoever_has_it() -> None:
-    """Melder doesn't close it. Leaving its `with` block says that it's the holder's. The new pool stays the same."""
-    owner, target, spell_id, _, out = _leave_a_pool_behind()
-    lent = out.object
-    arriving = _bring_the_spell_back(owner, target, spell_id)
-    pool = owner._creations.get_managed_quantity(spell_id)
-
-    with pytest.raises(RuntimeError, match="the object is yours to dispose"):
-        with out as held:
-            assert held is lent
-
-    assert pool is not None and (pool.count, pool.idle_count) == (1, 1)
-    owner.cleanup()
-    assert arriving.closed
-    assert not lent.closed
-
-
-def test_an_object_that_goes_back_before_its_spell_comes_back_is_closed_with_the_old_pool() -> None:
-    """The pool that was left behind still takes its own objects. Then both are idle in it when it ends."""
-    owner, target, spell_id, idle, out = _leave_a_pool_behind()
-    lent = out.object
-    out.release()
-    assert not lent.closed
-
-    _bring_the_spell_back(owner, target, spell_id)
-
-    assert (idle.closed, lent.closed) == (True, True)
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="GitHub #519: a pool takes in an object of another pool")
-def test_a_pool_doesnt_take_in_an_object_that_another_pool_has_built() -> None:
-    """
-    An object that is out of the old pool is given back by its class, and the only pool of that class is the new one.
-
-    The new pool hasn't built it, so it never counted it. Today it takes it in: it has two idle objects then, and counts
-    one, and a pool with a limit lends out more than it may. Whether the release should raise is open, so it may here.
-    """
-    owner, target, spell_id, _, out = _leave_a_pool_behind()
-    lent = out.object
-    _bring_the_spell_back(owner, target, spell_id)
-    pool = owner._creations.get_managed_quantity(spell_id)
-
-    with suppress(RuntimeError, ValueError):
-        ReleaseManagedSpell().release(lent)
-
-    assert pool is not None and pool.idle_count <= pool.count

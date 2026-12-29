@@ -1,4 +1,4 @@
-# Melder 0.2.8359
+# Melder 0.2.8360
 
 **Unreleased**
 
@@ -244,13 +244,17 @@ One case still waits as before: a constructor that binds or links while another 
 
 ## What a conduit builds is closed, and stays its own, when links end and spells move
 
-**Breaking change:** `transfer_spell_ownership` refuses three transfers that it accepted before. Each raises a
+**Breaking change:** `transfer_spell_ownership` refuses four transfers that it accepted before. Each raises a
 `RuntimeError` before anything has changed, and says what to do.
 
 - **When both conduits have built their own object and there is room for only one.** That's a `unique_per_conduit` spell
   that both have melded. Until now, the arriving object took the place of the other one, and nobody closed that. Purge
   one of the two with `purge(spell_id=...)` and transfer again, or pass `move_creations=False`: then the new owner keeps
   its own, and nobody closes the old owner's any more, unless you purge it there first (GitHub issue #458).
+- **When a managed spell leaves its objects behind, and one of them is still out.** With `move_creations=False`, the new
+  owner starts with a pool of its own. The object could get into that one later, and then a pool with a limit of 1 lent
+  out two. Give back what is out and transfer again, or let the pool move along with `move_creations=True` (GitHub issue
+  #519).
 - **When the target is a child conduit.** Afterward, nobody could meld the spell. Transfer to its root (GitHub issue
   #478).
 - **When the target is the owner itself.** That took the spell out of its Spellbook.
@@ -642,8 +646,8 @@ page, the operating sheet for agents and three expert lessons follow the rule (G
 The docstrings of `Conduit.transfer_spell_ownership`, and of the internal `ConduitWard`, `TransferOfOwnership`,
 `Creations`, `ManagedSpellQuantity` and `AethericFrame`, say what a link's end drops, what a transfer refuses, and in
 which order a frame ends its roots. The guide "Named conduits, ownership transfer, and severing" says it for users,
-and the guide on managed spells says what becomes of a pool that a transfer leaves behind (GitHub issues #403, #404,
-#405, #414, #458, #468 and #478).
+and the guide on managed spells says what becomes of a pool that a transfer leaves behind, and of an object whose pool
+has ended (GitHub issues #403, #404, #405, #414, #458, #468, #478 and #519).
 
 The docstrings of the internal `SpellCompilerSystem` and `SpellCompilerArtifact`, and of the compiler's phases 5 to 7,
 say who owns what a check of a whole Spellbook builds: the new internal `ResolutionRunArtifacts` holds the blueprint of
@@ -728,4 +732,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError`, and the loader's `LoadCollisions` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8359.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8360.
