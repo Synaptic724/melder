@@ -78,9 +78,10 @@
   | A borrowed spell | The lender's Book | See Binding Pipeline | The borrower only lets go of it |
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #403, #404, #405, #414 (canvas 5), #415, #422 and #426. melder_design_eng
-  found more on 2026-12-25 (#437): a lookup of borrowed spells that doesn't take the ward's lock, and a pull with
-  dependencies that follows only what a class takes by its type. #403 comes from the end of a conduit's own links, which takes objects out of the store before
-  they're closed (run by melder_design_eng, #485; the line above on an ending conduit repairs it). Without a ticket yet: canvas 1, 2, 4, 8, 10 and 11.
+  found more on 2026-12-25 (#437): a lookup of borrowed spells that doesn't take the ward's lock, and a pull
+  with dependencies that follows only what a class takes by its type. #403 comes from the end of a conduit's own
+  links, which takes objects out of the store before they're closed (run by melder_design_eng, #485; the line
+  above on an ending conduit repairs it). Without a ticket yet: canvas 1, 2, 4, 8, 10 and 11.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
