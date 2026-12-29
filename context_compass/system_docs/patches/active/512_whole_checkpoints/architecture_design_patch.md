@@ -3,7 +3,7 @@
 
 # Design patch: the whole, what a checkpoint holds
 
-- **Signed off:** Not yet. This is a draft.
+- **Signed off:** By the owner on 2026-12-29, with the plan of #512 (D70).
 - **Worked in:** Nothing yet.
 - **Comes from:** #512. It changes what D67 says about a load.
 - **Builds on:** Nothing.

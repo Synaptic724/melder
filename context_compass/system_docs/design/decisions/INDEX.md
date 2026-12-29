@@ -115,7 +115,7 @@ staying inside the package, and another package that knows the folders.
 No program has to say who it is, and none is refused because another one runs. A load builds from the checkpoint
 that's asked for and those that it continues, never from what another run saved beside them. Programs that share
 a profile share its folder and its checkpoint limit, and laying them out is the user's job. Built in Melder 0.2.8354.
-Turned down: an ID for each program, claimed while it runs, with an error for one in use.
+Turned down: an ID for each program, claimed while it runs, with an error for one in use. Its rule about what a load builds from is replaced by D70.
 
 ### D68. Saves are kept by version, and a new version moves them forward
 
@@ -135,6 +135,14 @@ yet.* Turned down: one place for all versions, and code that converts old saves.
 A new version of Melder moves and converts no checkpoint and no formation. A save with a format version that it
 can't read is lost to it. A migrator is built if people ask for one. Saves lie in one place for all versions, so
 one in the same format still loads after an upgrade. Built in Melder 0.2.8354.
+
+### D70. Each checkpoint holds the whole world
+
+2026-12-29, #512. For Crystallizer.
+
+A load needs no other file. Checkpoints of older versions hold only what changed, and load as before, with those
+before them in their line. *Not built yet.* Turned down: parts with a whole checkpoint now and then, merging the
+oldest file into the next one, and writing the missing ones along with the last.
 
 ## Worlds
 
