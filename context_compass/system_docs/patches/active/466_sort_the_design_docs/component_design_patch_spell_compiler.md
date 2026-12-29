@@ -3,8 +3,9 @@
 
 # Design patch: SpellCompiler
 
-- **Signed off:** Not yet. This is a draft.
-- **Worked in:** Nothing yet.
+- **Signed off:** Not yet, except the line on plans from earlier runs (the owner, 2026-12-29, #464).
+- **Worked in:** 2026-12-29, the line on plans from earlier runs, into `src_components_design.md` and
+  `tests_components_design.md`, going by fd06baf08 and 29cfd1b25 (0.2.8361).
 - **Comes from:** The README, the docs, the owner's decisions, and what was run on the tickets. It has no canvas
   yet.
 - **Builds on:** Nothing.
@@ -33,7 +34,7 @@
   - A plan from an earlier run is used only while the code and the binding of every spell in the Book, the kind
     of world, and what each constructor parameter means are unchanged: what it asks for, what a `SpellMap` or a
     `SpellContract` names, and the plain values that its `override` hands over. Otherwise all plans of the Book
-    are made anew. In doubt, plans are made anew (the owner, 2026-12-25). *Not kept today:* #464.
+    are made anew. In doubt, plans are made anew (the owner, 2026-12-25). Built in 0.2.8361 (#464).
     The owner signed this off with the plan of #464 (2026-12-29), and with it what a later start doesn't notice:
     a `SpellMap` that names another ready object under the old binding name, and two consumers that give one shared
     object equal lists, and later different ones.

@@ -163,7 +163,8 @@ ticket:** 1, 3, 8, 13, 15 and 16. **Only for tests:** 17.
       that this is only another name for `SqlStorage`. Then somebody lets the name mean `FileStorage`, and both
       classes stay bound. All ids are the same, so the plan from before is used. The constructor gets a
       `SqlStorage`, and nothing says so. The part of the cache that knows who gets what looks at that, and the one
-      with the finished plans doesn't (#464). *From reading, not run.*
+      with the finished plans doesn't (#464). *From reading, not run.* *Repaired in 0.2.8361
+      (added 2026-12-29).*
 
 ### `SpellBinder`
 

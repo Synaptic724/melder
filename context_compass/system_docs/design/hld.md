@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 32, of 2026-12-29.
+**Signed off:** Not yet. This is a draft. It's draft 33, of 2026-12-29.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 32. Not signed off |
+| Status | Draft 33. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -475,8 +475,7 @@ it has what it knows and what it decides.
 31. A Book can lose its settings and hooks without a word, when its world shares one configuration (canvas of
     Spellbook, 2). And two arguments of `configure_aether_frame` raise whatever somebody passes, in a Book that was
     made without a configuration (3).
-32. A build plan from an earlier run can be used although a parameter of a constructor means another class now. Then
-    the wrong object arrives, and nothing says so (#464).
+32. Repaired in 0.2.8361 (#464).
 33. One thing doesn't keep the cleanup rule (D64), by reading and not run: two caches of compiled plans have no
     owner. They keep up to 4,096 entries each for as long as the process runs (#492).
 
@@ -593,3 +592,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 - 2026-12-29, draft 31, melder_architect: a managed spell isn't transferred without its objects while one is
   out (D74, #519).
 - 2026-12-29, draft 32, melder_architect: D74 is built (0.2.8360) and worked into the component design.
+- 2026-12-29, draft 33, melder_architect: saved plans follow what parameters mean (0.2.8361, #464), worked into
+  the component design.

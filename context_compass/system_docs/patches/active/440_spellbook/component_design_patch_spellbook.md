@@ -247,7 +247,7 @@ spells in one.
       that this is only another name for `SqlStorage`. Then somebody lets the name mean `FileStorage`, and both
       classes stay bound. All ids are the same, so the plan from before is used. The constructor gets a
       `SqlStorage`, and nothing says so. The part of the cache that knows who gets what looks at that, and the one
-      with the finished plans doesn't (#464). *From reading, not run.*
+      with the finished plans doesn't (#464). *From reading, not run.* *Repaired in 0.2.8361.*
 
 ### `SpellBinder`
 
@@ -377,7 +377,8 @@ For **"a plan from an earlier run is only used when everything that it was made 
 
 18. `Report` asks for `Storage`, which is another name for `SqlStorage`. `FileStorage` is bound as well. Conjure,
     and end the program. Let `Storage` mean `FileStorage`, and conjure again. `Report` gets a `FileStorage`.
-    *Today*, by reading, it gets a `SqlStorage` (#464).
+    As today since 0.2.8361 (#464), and
+    worked into `tests_components_design.md`.
 
 For **"everything releases its references"** (D64), *proposed*:
 
