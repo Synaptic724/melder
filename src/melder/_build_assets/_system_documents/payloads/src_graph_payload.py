@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29724
-CONTENT_SHA256 = '4805621d399fa3497fbd6a2d84271940c0ada828827533002568e974abb900f8'
+LINE_COUNT = 29727
+CONTENT_SHA256 = 'd5daaf5f7db96e0146ba99a8718f2d9531f6bd5a5935999de2da3cebc7950a5c'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `cd09cb365e95537a7c31e84f66afbf0e4f28032cc7853a740c0518fae36846bf`
+- source_sha256: `40045d29f4b2c1a02d03554e628e2751b85a4ff8ac82e05cbecbfb8cd84682d5`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `eb3a2e4174b9b1105362d1c1104f25b03578934fcbcbdc96fd23ed75de487965`
+- source_sha256: `b4000134a5892a2b34fe89e7ee67f23d919a20b216960a858376d6f5a75b7a7e`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `37759e77f5e4e1aa0b9f2105da5798f28520d0730418f7bb249980c358da021a`
+- source_sha256: `41094d04692f4bad641d15b54ecf5f7fbc3106eeedc5b4ed114d2fd816986407`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `60a19f0e41209fa209982d17f43515332605d6e73f3a583556cc9b758f5d297e`
+- source_sha256: `3a43eea3cafd56cf0595e9d7b23344a8f14659105af708cff10dc8c1f302f14b`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `84bf61f1597dad786820441437343e664bc17b6ef4daa43f0809e27d9a69b96e`
+- source_sha256: `fd63d098195ad858e3de8ccfa15ba3ea1518bd8e2d980cd1391a56bc1008c9f2`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `330842b18db773b36d7c33ae2366d4543edb1731cb16643ba1dc4a155467b8ce`
+- source_sha256: `25065bd88d81f1e098bfdea640ba34a44d92798a7bfe0bb5a4098c1be3dcfeba`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `074f892235c5366c22d22b4278398e160fdbc796517081d0df745c96416ba1fb`
+- source_sha256: `3df0f523e5d4fad7c0331baa26dbd85550110b527f8aaf37122e7c3e3fcadaae`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `af0f82677cdd6ff066d9796c29929a97ae6c501026fbf14eb184fde1fe0b3010`
+- source_sha256: `4d1af9735374f338d96bff7ed3ab00ebef23d17696d0f98bc43bb6081365dc9e`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `004d2ccb450fd4d640501d47241c994b6d8cc384c5c4ca71803447a112e47f94`
+- source_sha256: `254d1deac1ce5bd50092b10587726ec6937f012a1b081f930358e056bb789780`
 - nodes: 1
 
 ### Nodes
@@ -1040,7 +1040,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/conduit_cloud.py
 
-- source_sha256: `80c4f9729579db951c6ca3b7b0ee4e08bd08f38fc7f9297b4693e4cba595ccf9`
+- source_sha256: `51b99362dab058a7afa0553d44ba0a209544bc8144ac95d8c2ff886be5584beb`
 - nodes: 2
 
 ### Nodes
@@ -4888,7 +4888,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_cluster.py
 
-- source_sha256: `3f572396bd1aca51be6f5a93bec03d3e166b656c74c3f9ed49994258d9c69bfc`
+- source_sha256: `50f18ffd81922a5cf49db0c77b44e40f5a122b64fa5503fc98a14074f4eceb64`
 - nodes: 2
 
 ### Nodes
@@ -4914,14 +4914,15 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - tracks shareable root spell lineages per owner
   - coordinates automatic sharing and teardown between cluster members
   - owns the cluster's team store (_team_store, 0.2.8237): binds every member root's ClusterCreations facade to it with the elected leader's id at election and on join, unbinds at unelect and a leader's exit, keeps its instances across leader changes, and disposes it once in cleanup, raising the failures as an ExceptionGroup
-  - runs every leave as one ordered exit (release_member, 0.2.8236): unelect first when the leaver leads, unshare both directions while its share record exists, then remove the membership
+  - runs every leave as one ordered exit (release_member, 0.2.8236): unelect first when the leaver leads, give back by the cluster's mark over all links, then remove the membership
   - drop_member is the exit without transactions, for a root torn down with its frame or whose exit failed: it unelects a leaving leader, removes the membership and share record and unbinds the facade, and removes no contract from any peer
   - join, leave, elect and unelect each run in their own change-control transaction; other share and unshare calls open one cluster_link transaction for each shared spell of a pair
   - a share or unshare that fails for one spell or peer is swallowed and the pass goes on
-  - cleanup, and so ConduitCloud.delete_cluster, removes no contract between former members
+  - cleanup, and so ConduitCloud.delete_cluster, takes back what the cluster lent and cuts no link that somebody made (0.2.8370)
   - emits a ClusterCrystal on membership, share and leader changes, and records its removal, when the Crystallizer is activated
   - refuses unelect_leader from inside a meld of a member at once, with nothing changed (0.2.8357, GitHub #473)
   - cleanup() is the whole end: unelects the leader, leaves the cloud's maps, ends its state and store; a refused unelect leaves all as it was; one thread ends it, and elect_leader on an ending cluster raises (0.2.8367, GitHub #494)
+  - a leave and the cluster's end give back everything that carries its mark, over all links (_take_back_shares, remove_shared_from_borrower, 0.2.8370, GitHub #527)
 - owns_state: `members`, `shared_spells`, `auto_link_dependencies`, `master_conduit_id`, `_lock`, `_devops_identity`, `_team_store`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `add_and_share_spell`, `add_member`, `add_shared_spell`, `bind_elected_leader`, `bind_member`, `cleanup`, `describe`, `drop_member`, `elect_leader`, `get_members`, `get_shared_spells`, `handle_join` (+15 more)
@@ -5042,7 +5043,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `19a2cf865f91f0f97bb518d0bb6b3a026f6e06ab4c4260e78e07e2b582a74158`
+- source_sha256: `2f50bee305245e1c6ded071c4a61fce8c3cb6e3253a7aec6e06d2ccade907dc6`
 - nodes: 2
 
 ### Nodes
@@ -5086,6 +5087,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - transfers spell ownership through a TransferOfOwnership (dynamic mode only), cleans it up before the call returns and hands the caller a copy of its plan (0.2.8355, GitHub #490)
   - when a link or a share ends, marks and lets go of only the SpellContract consumers of what was borrowed over it, and nothing while its conduit or frame is ending (_invalidate_contract_consumers, 0.2.8358, GitHub #403, #405)
   - answers which conduits borrow from its own (_get_borrowing_conduits), which the frame reads to end borrowers first (0.2.8358)
+  - gives back by a cluster's mark and ends only a link that a pull made, once empty (_give_back_shares, _give_back_over_link, 0.2.8370, GitHub #527)
 - owns_state: `_lock`, `_contracts`, `_initiated_index`, `_received_index`, `_lesser_conduits`, `_parent_conduit`, `_root_conduit`, `_policy`, `_devops_identity`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `cleanup_all_lesser_conduits`, `root_conduit`
@@ -5133,7 +5135,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/contract/contract.py
 
-- source_sha256: `28da1826c47de3559bbb4831570d50a7368f72f3c62eb2b7654af2b499d78415`
+- source_sha256: `f08d3f909099de1fdb539079c71115f102614fac4de7c07c78f2159395cf5e67`
 - nodes: 2
 
 ### Nodes
@@ -5159,6 +5161,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - owns the detail entries recorded for that contract
   - a second entry for one spell_id or index_id at another permission raises; at the same permission its root sources are merged
   - _clear_contract drops the spell Details of both sides and leaves the IndexDetails
+  - remembers whether only a pull with its dependencies asked for the link (_made_by_a_pull, 0.2.8370)
 - owns_state: `_lock`, `_id`, `_ward_a`, `_ward_b`, `_details_a`, `_details_b`, `_index_details_a`, `_index_details_b`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`
@@ -10051,7 +10054,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/solo/compilers/solo_overrides_codegen_creation_compiler.py
 
-- source_sha256: `3300297cafaaab709f59f58d27d5c1c8aac8a2684caaa71ff2500ea40ad16014`
+- source_sha256: `6c09bf19d55898c1c229b861628bce94cb8ccc56cd2e322f7972c300761a4bfc`
 - nodes: 1
 
 ### Nodes

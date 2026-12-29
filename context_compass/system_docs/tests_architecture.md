@@ -977,9 +977,9 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   verified_at: 2026-12-29T14:13:50Z
 - path: `tests/integration/melder/crystallizer/test_crystallizer_restore_integration.py`
   start_line: 1
-  end_line: 3374
-  loc: 3374
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 3418
+  loc: 3418
+  verified_at: 2026-12-29T22:46:16Z
 - path: `tests/integration/melder/crystallizer/test_restore_spellframe_kind_integration.py`
   start_line: 1
   end_line: 283

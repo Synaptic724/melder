@@ -1514,7 +1514,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - src/melder/aether/conduit/conduit.py:7263-7292
    - src/melder/aether/conduit/conduit.py:7294-7337
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2429-2495
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2438-2504
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1182-1427
 
 ### Sequence: Change-Control Revalidation
@@ -1636,12 +1636,13 @@ Since 0.2.8335 (GitHub #372; #371 P3) every root transaction that ends, and ever
    disposal and the index-destroy emission returned, else `failed` with the disposal's error unchanged. Everything
    but the outcome and the index id, the writer included, is read before the disposal, so a root teardown that lands
    meanwhile cannot stop the record. A call refused before its target resolved writes none.
-3. No record: four changes that run no transaction - `create_cluster`, `delete_cluster`, `set_new_policy` and the
-   cleanup of a root conduit (run at 9758736c4, GitHub #398) - as well as
-   a refused admission (no session exists), a nested leave, a session that never ends, and the checks - a
-   meld, `validate_resolution()`, the owed checks a capability or codegen room's `devops_validate_pending` runs
-   (`Conduit._validate_pending`; the capability room's since 0.2.8339) - which run no transaction. A late bind's
-   post-commit compile and window end run after their session ended and belong to its record.
+3. No record: three changes that run no transaction - `create_cluster`, `set_new_policy` and the cleanup of a root
+   conduit (run at 9758736c4, GitHub #398) - as well as a refused admission (no session exists), a nested leave, a
+   session that never ends, and the checks - a meld, `validate_resolution()`, the owed checks a capability or codegen
+   room's `devops_validate_pending` runs (`Conduit._validate_pending`; the capability room's since 0.2.8339) - which run
+   no transaction. `delete_cluster` does leave one since 0.2.8370: `cluster_leave`, when a member is still there, beside
+   the unelection's when there was a leader (GitHub #527). A late bind's post-commit compile and window end run after
+   their session ended and belong to its record.
 4. The ChangeControlManager keeps the last 256 records per frame (`CHANGE_RECORD_LIMIT`) in a deque under its own
    leaf lock, oldest dropped; `list_change_records()` returns them oldest first as a detached tuple. Records live in
    memory only; neither writer reads the frame's mode; meld never reads them. A record-write failure propagates -
@@ -3542,8 +3543,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
 
 ### Cluster team store
 
-- A cluster ends itself since 0.2.8367 (GitHub #494): `ConduitCluster.cleanup()` unelects, leaves the cloud's maps, then
-  ends its state and store; a refused unelect leaves everything as it was; one thread ends it.
+- A cluster ends itself since 0.2.8367 (GitHub #494): `ConduitCluster.cleanup()` unelects, takes back what it lent
+  (0.2.8370, GitHub #527), leaves the cloud's maps, then ends its state and store; a refused unelect leaves everything
+  as it was; one thread ends it.
 - The cluster owns its team store (0.2.8237): `ConduitCluster._team_store` is a `Creations` the cluster owns (owner
   and scope id the cluster id). `bind_elected_leader` binds every member root's `ClusterCreations` facade to it with
   the elected leader's id, which is the purge authority (`ConduitMeld._get_purge_creations`), and a root that joins
@@ -3562,13 +3564,13 @@ each entry in `src_components.md`; this list is the set that crosses components.
 
 - A root's teardown leaves its cluster (0.2.8236): `Conduit._cleanup_normal_conduit` first calls
   `_leave_cluster_for_teardown`, which finds the root's cluster through the frame's DevOps conduit->cluster index (one
-  keyed read; membership is exclusive) and, while the frame is live, runs `ConduitCluster.release_member`: unelect
-  first when the root leads, then one CLUSTER_LEAVE transaction that leaves `members` and unshares both directions
-  while the share record is still present, then `remove_member`. During frame teardown, when no transaction can start,
-  or when the exit raises (logged), `ConduitCluster.drop_member` makes the same changes without transactions (unbind
-  the leader's facades, remove the membership, unbind its own facade; the ward's cleanup severs its contracts).
-  `ConduitCloud.remove_conduit_from_cluster` takes the same ordered exit, so a leaver's shared roots do not stay
-  contracted to the remaining members, and `get_clusters_for_conduit` answers from the membership index through the
+  keyed read; membership is exclusive) and, while the frame is live, runs `ConduitCluster.release_member`: unelect first
+  when the root leads, then one CLUSTER_LEAVE transaction that leaves `members` and gives back by the cluster's mark
+  over all links (0.2.8370), then `remove_member`; the links between the members stay. During frame teardown, when no
+  transaction can start, or when the exit raises (logged), `ConduitCluster.drop_member` makes the same changes without
+  transactions (unbind the leader's facades, remove the membership, unbind its own facade; the ward's cleanup severs its
+  contracts). `ConduitCloud.remove_conduit_from_cluster` takes the same ordered exit, so a leaver's shared roots do not
+  stay contracted to the remaining members, and `get_clusters_for_conduit` answers from the membership index through the
   cloud's `_cluster_names_by_id` map.
   EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit._leave_cluster_for_teardown`,
   `Conduit._cleanup_normal_conduit`, `src/melder/aether/conduit/conduit_cluster.py:ConduitCluster.release_member`,
@@ -6587,15 +6589,15 @@ FORMATION_LOAD LIVE; nesting since 0.2.8341; held by Aether):
   note: room-event publisher for codegen lifecycle signals.
 - path: `src/melder/aether/aetheric_frame/conduit_cloud.py`
   start_line: 1
-  end_line: 1152
-  loc: 1152
-  verified_at: 2026-12-29T19:41:11Z
+  end_line: 1158
+  loc: 1158
+  verified_at: 2026-12-29T22:46:16Z
   note: dynamic conduit registry.
 - path: `src/melder/aether/conduit/conduit_cluster.py`
   start_line: 1
-  end_line: 1598
-  loc: 1598
-  verified_at: 2026-12-29T19:41:11Z
+  end_line: 1679
+  loc: 1679
+  verified_at: 2026-12-29T22:46:16Z
   note: cluster auto-sharing.
 - path: `src/melder/aether/conduit/creations/cluster_creations.py`
   start_line: 1
@@ -6653,9 +6655,9 @@ Conduit runtime:
   note: conduit state enum.
 - path: `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
   start_line: 1
-  end_line: 4263
-  loc: 4263
-  verified_at: 2026-12-29T22:04:32Z
+  end_line: 4389
+  loc: 4389
+  verified_at: 2026-12-29T22:46:16Z
   note: contracts and lineage.
 - path: `src/melder/aether/conduit/conduit_ward/policies/policies.py`
   start_line: 1

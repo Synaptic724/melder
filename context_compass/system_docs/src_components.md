@@ -2898,7 +2898,7 @@ Concurrency/Threading:
   those into agreement - argument order is deliberately irrelevant, and treating
   the inconsistency as a bug is how someone talks themselves into replacing
   `SafeGuard` with hand-ordered acquisition.
-  Other live pairs: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:956` (two peer wards), `:1130`
+  Other live pairs: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:965` (two peer wards), `:1139`
   (self + target ward), `src/melder/aether/aetheric_frame/aetheric_frame_configuration.py:1969` (two frame
   configurations), and the conduit-pair sites in `transfer_of_ownership.py`.
   CONSTRAINTS THAT COME WITH IT: a `SafeGuard` is SINGLE-USE (`__exit__` cleans
@@ -2913,7 +2913,7 @@ Concurrency/Threading:
   EVIDENCE:
   - src/melder/utilities/synchronization/safeguard.py:8-80
   - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1355, 1991
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:956, 1131 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:965, 1140 (remeasured 2026-12-06 at 0.2.8322)
 - Teardown holds the frame lock throughout: `cleanup` takes it, sets `_cleaned` and runs
   `_cleanup_data_structures`, which cleans each conduit (`permanent_cleanup`, reaching its ward), a borrower before
   its lender (`_roots_borrowers_first`, 0.2.8358, GitHub #403, read from each ward's `_get_borrowing_conduits`; in a
@@ -5855,7 +5855,7 @@ Outputs:
 - Contracted spell visibility, resolved per conduit rather than globally.
   EVIDENCE:
   - src/melder/aether/conduit/conduit_ward/policies/policies.py:4-24
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:312-316 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:314-318 (remeasured 2026-12-06 at 0.2.8322)
 
 Owned State:
 - `_contracts`, `_initiated_index`, `_received_index`.
@@ -5885,7 +5885,7 @@ Lifecycle/Cleanup:
   prevent this ward from completing teardown, or one dead peer would strand
   every ward that ever contracted with it.
   EVIDENCE:
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:255-340 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:257-342 (remeasured 2026-12-06 at 0.2.8322)
 - Lesser children are torn down with `permanent_cleanup()` (`_clean_up_lesser_conduits_links`): every
   child is attempted, a child's disposal ExceptionGroup is collected, and `cleanup()` raises them as one
   group ("Lesser conduits torn down with disposal failures.") after its own teardown, logger last
@@ -5953,18 +5953,18 @@ Invariants/Guarantees:
 - Peer links require dynamic mode and normal conduits.
 - LINKS ARE SAME-FRAME ONLY. `_link` refuses when
   `self._conduit._aetheric_frame_name != target_conduit._aetheric_frame_name`.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:864-877 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:871-884 (remeasured 2026-12-06 at 0.2.8322).
 - `_link` IS IDEMPOTENT: when a contract with the target already exists it
   returns True without creating a second one.
 - `_convert_to_normal_conduit` requires ALL of: the conduit is `lesser`, the
   environment is DYNAMIC, a parent link exists, and it has NO lesser children.
   On success it repoints `_root_conduit` to itself and resets `_policy` to
   `Policies.default`.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:677-735 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:679-737 (remeasured 2026-12-06 at 0.2.8322).
 - `_get_spell_contract_keys` reads only parameter defaults and reads the signature in
   `Format.FORWARDREF`, like `Meld`, so an annotation naming a `TYPE_CHECKING`-only type cannot raise
   there (2026-09-26).
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:2803-2858 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:2812-2867 (remeasured 2026-12-06 at 0.2.8322).
 
 Failure Modes:
 - RuntimeError for invalid policy or state transitions.
@@ -5998,7 +5998,7 @@ Failure Modes:
   convert to normal conduit. Unknown error". The preceding log line
   ("missing parent link or children present") distinguishes them; the raised
   message does not.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:728-735 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:730-737 (remeasured 2026-12-06 at 0.2.8322).
 
 Concurrency detail:
 - Ordered two-ward locking covers creation, `_sever_link` and, since 0.2.8357, the end of a root: there
@@ -6006,9 +6006,9 @@ Concurrency detail:
   goes round again when a link arrives meanwhile (GitHub #415). `_sever_link`
   takes `SafeGuard(self._lock, target_conduit._conduit_ward._lock)` before it
   looks for the contract.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:1114-1139
-  (`_sever_link` at :1114, `SafeGuard` acquired at :1131, contract lookup at
-  :1131 - the guard is taken BEFORE the lookup, which is the ordering claim;
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:1123-1148
+  (`_sever_link` at :1123, `SafeGuard` acquired at :1140, contract lookup at
+  :1140 - the guard is taken BEFORE the lookup, which is the ordering claim;
   remeasured 2026-12-29 at 0.2.8355).
 
 Observability:
@@ -6021,8 +6021,8 @@ Observability:
   is no way to tell "severed everything" from "stopped partway and swallowed
   the error", because both leave the caller with no exception.
   EVIDENCE:
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:318-320 (remeasured 2026-12-06 at 0.2.8322)
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:722-723 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:320-322 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:724-725 (remeasured 2026-12-06 at 0.2.8322)
 - The transfer helper logs one line, at ERROR, only when a failed transfer's rollback was incomplete (0.2.8332, C11
   of GitHub #209): through the source conduit's SafeLogger, which it borrows, with method name `execute` and the
   text of the note it adds to the error; a failure to log becomes a second note on that error.
@@ -6050,11 +6050,11 @@ Key Files (C1):
 - ConduitWard manages contracts between conduits and lineage links.
 - Policies gate link behavior (default, whitelist_all, block_all, inbound_only, outbound_only).
 - Permissions on each Spell (read/create/block) govern access by borrowers.
-- ConduitCluster can auto-share root spell lineages among members. Sharing uses
-  a cluster-scoped `root_spell_id` (`cluster:{name}:{owner_id}:{spell_id}`) so a member's leave removes only
-  cluster-created contracts (the cluster's teardown removes none), and defaults
-  permissions to `spell.permissions` (fallback "create") with optional dependency
-  linking.
+- ConduitCluster can auto-share root spell lineages among members. Sharing uses a cluster-scoped `root_spell_id`
+  (`cluster:{name}:{owner_id}:{spell_id}`) so a member's leave removes only cluster-created contracts (since 0.2.8370
+  the cluster's end takes back what it lent too, GitHub #527, and a link that a pull made for a dependency ends once
+  nothing else is lent over it, `ConduitWard._give_back_over_link`), and defaults permissions to `spell.permissions`
+  (fallback "create") with optional dependency linking.
 - Conduit link/sever operations fire `on_conduit_post_link` and
   `on_conduit_post_unlink` hooks when configured.
 - `SpellContract` declares late-bound sockets in dynamic mode; conduit linking
@@ -7817,8 +7817,9 @@ Deterministic signatures, phase-8 pool digest and live contract operands (2026-0
 Site-plan runtime for normal and override melds (2026-09-26, override design v2):
 - One `SitePlanOverrideRuntime` per hydrated root of the many_only and generalized families, built by the family
   hydrator at the first meld from the manifest's no-overrides step rows (hydrated by the family's
-  `_hydrate_steps_from_rows`, which resolves contract payload refs to live values) and the live Phase-3
-  topologies. Solo roots keep their own lanes.
+  `_hydrate_steps_from_rows`, which resolves contract payload refs to live values) and the live Phase-3 topologies. Solo
+  roots keep their own lanes; their `override` lane reads keys with a star through `OverrideKeyResolver` as the others
+  do (`solo_overrides_codegen_creation_compiler.py:_invoker_for` and `_read_stars`, 0.2.8370, GitHub #542).
 - Site graph: `SitePlanLowering.build_site_graph` builds one `SpellSite` per step (instance key, the parameter
   table from the topology, dependency sites per parameter, logical path counts) through
   `SpellSiteGraphProcessorStrategy.build_site_graph`. That strategy is library code: Phase 9 does not register it,
@@ -8582,10 +8583,11 @@ Family Claim Modes:
   EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/{link,bind,cluster_link,unlink}_transaction_strategy.py.
 - Relational commit deltas: none; the mirrors are eager, not lazy. The provider->borrower link mirror
   (`ConduitWard._add_spell_to_contract` -> `register_provider_conduit` -> `register_conduit_link`; sever via
-  `_remove_contract` -> `unregister_provider_conduit`) and the cluster-membership mirror
-  (`ConduitCluster.add/remove_member` -> `register/unregister_cluster_membership`) are maintained EAGERLY at the
-  mutation site, race-safe under the transaction's held claims. Base `apply_commit_delta` still stamps fact
-  baselines, so freshness truth is written without per-family delta overrides.
+  `_remove_contract` -> `unregister_provider_conduit`) `ConduitCluster._take_back_shares` unregisters members and
+  providers too (0.2.8370), and the cluster-membership mirror (`ConduitCluster.add/remove_member` ->
+  `register/unregister_cluster_membership`) are maintained EAGERLY at the mutation site, race-safe under the
+  transaction's held claims. Base `apply_commit_delta` still stamps fact baselines, so freshness truth is written
+  without per-family delta overrides.
 
 Observability:
 - `describe()` returns a detached snapshot under the lock - plain values only,
@@ -10871,13 +10873,17 @@ Contract/Interface:
 - `share_to_borrower` calls `Conduit.add_spell_to_contract` with permissions from
   `spell.permissions` (defaults to "create" if missing) and dependency linking
   controlled by `auto_link_dependencies`.
-- `share_to_borrower` uses a cluster-scoped `root_spell_id` (`cluster:{name}:{owner_id}:{spell_id}`) so a member's
-  leave removes only cluster-created contracts (the cluster's teardown removes none).
-- `release_member` is every leave's ordered exit (0.2.8236): unelect first when the conduit leads, then
-  `handle_leave` unshares both directions while the share record exists, then `remove_member`; `drop_member` unbinds
-  a leader, removes the member and unbinds its facade, without unsharing, for a root torn down with its frame or
-  whose exit failed. Root teardown calls
-  it through `Conduit._leave_cluster_for_teardown`.
+- `share_to_borrower` uses a cluster-scoped `root_spell_id` (`cluster:{name}:{owner_id}:{spell_id}`) so a member's leave
+  removes only cluster-created contracts and so does the cluster's end (0.2.8370, GitHub #527): `_give_back_shares`
+  takes back what carries the mark `cluster:<name>:` over all links of a conduit, a parked version and a dependency that
+  a third conduit lends included, and drops what was built with it (D48). No link that somebody made is cut; one that
+  only a pull with dependencies made ends once empty (`Contract._made_by_a_pull`, cleared when `_link` asks for it).
+  `share_to_borrower` checks inside its change that both are still members.
+- `release_member` is every leave's ordered exit (0.2.8236): unelect first when the conduit leads, then `handle_leave`
+  gives back by the mark over all links (`remove_shared_from_borrower`, which no longer reads the share record or takes
+  `aetheric_frame`, 0.2.8370), then `remove_member`, and the links between the members stay; `drop_member` unbinds a
+  leader, removes the member and unbinds its facade, without unsharing, for a root torn down with its frame or whose
+  exit failed. Root teardown calls it through `Conduit._leave_cluster_for_teardown`.
 - The team store (0.2.8237): `_team_store`, a `Creations` the cluster owns (owner and scope id the cluster id), holds
   the `unique_per_conduit_cluster` instances. `bind_elected_leader` binds each member root's `ClusterCreations`
   facade to it with the leader's id (the purge authority) and `bind_member` binds a root that joins while a leader is
@@ -10892,14 +10898,16 @@ Cleanup:
   - Owns and ends: its team store, its DevOps identity and its member set. Only borrows the registry and the
     members' facades.
   - Who calls it: `ConduitCloud.delete_cluster` and the cloud at the frame's end. Since 0.2.8367 (GitHub #494)
-    `ConduitCluster.cleanup()` does the whole end: it unelects the leader, which drains the members, leaves both maps of
-    the cloud, then ends its state and store; `delete_cluster` checks the posture, looks it up and calls it. A refused
-    unelect, such as from inside a meld, leaves everything as it was. Only one thread ends a cluster: another
-    `cleanup()` or `delete_cluster` returns at once meanwhile, and `elect_leader` on an ending cluster raises. At the
-    end of a frame there is no unelect: the members are gone.
+    `ConduitCluster.cleanup()` does the whole end: it unelects the leader, which drains the members, takes back what the
+    cluster lent (`_take_back_shares`, one CLUSTER_LEAVE over all members, which leaves a change record `cluster_leave`;
+    0.2.8370), leaves both maps of the cloud, then ends its state and store; `delete_cluster` checks the posture, looks
+    it up and calls it. A refused unelect, such as from inside a meld, leaves everything as it was. Only one thread ends
+    a cluster: another `cleanup()` or `delete_cluster` returns at once meanwhile, and `elect_leader` on an ending
+    cluster raises. At the end of a frame there is no unelect: the members are gone. A take-back that isn't admitted
+    leaves the cluster listed, without a leader, to be ended again.
   - Order: its fields go before its store. A second call returns; later calls refuse.
-  - Not kept today: deleting a cluster leaves what it has lent with the members (run; no ticket).
-Key Files (C1):
+  - Not kept today: after a load from a checkpoint, what a cluster had lent counts as lent by hand (#548); a leave, join
+    or election at the moment of a deletion can get an internal error (#549). Key Files (C1):
 - `src/melder/aether/conduit/conduit_cluster.py`
 
 ### Subcomponent: ConduitCloud Registry
@@ -13500,15 +13508,15 @@ description of the file; what changed in a file is recorded in git and the relea
   note: frame posture; `frozen` reports settlement (0.2.8208).
 - path: `src/melder/aether/aetheric_frame/conduit_cloud.py`
   start_line: 1
-  end_line: 1152
-  loc: 1152
-  verified_at: 2026-12-29T19:41:11Z
+  end_line: 1158
+  loc: 1158
+  verified_at: 2026-12-29T22:46:16Z
   note: pending-id reservations make cluster admission exclusive; recording and sharing hold no Cloud lock.
 - path: `src/melder/aether/conduit/conduit_cluster.py`
   start_line: 1
-  end_line: 1598
-  loc: 1598
-  verified_at: 2026-12-29T19:41:11Z
+  end_line: 1679
+  loc: 1679
+  verified_at: 2026-12-29T22:46:16Z
 - path: `src/melder/crystallizer/configuration/crystallizer_configuration.py`
   start_line: 1
   end_line: 1101
@@ -13797,9 +13805,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-19T22:08:40Z
 - path: `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
   start_line: 1
-  end_line: 4263
-  loc: 4263
-  verified_at: 2026-12-29T22:04:32Z
+  end_line: 4389
+  loc: 4389
+  verified_at: 2026-12-29T22:46:16Z
 - path: `src/melder/aether/conduit/conduit_ward/policies/policies.py`
   start_line: 1
   end_line: 100

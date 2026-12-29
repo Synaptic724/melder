@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_cluster.py",
- "source_sha256": "3f572396bd1aca51be6f5a93bec03d3e166b656c74c3f9ed49994258d9c69bfc",
+ "source_sha256": "50f18ffd81922a5cf49db0c77b44e40f5a122b64fa5503fc98a14074f4eceb64",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_cluster": {
@@ -62,25 +62,26 @@
     "unelect_leader"
    ],
    "shape": {
-    "method_count": 34,
+    "method_count": 36,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "856775e87649155ba71c67c9ad66d31888e70926475c5b63d4c5e5f9b52a9844",
+   "span_sha256": "41876f575d6e452ffd1af656a5e996648a134fa5658f6c954466c0d59e88ed11",
    "role": "Cluster-local conduit membership and shared-root manager.",
    "responsibilities": [
     "tracks conduit membership by cluster",
     "tracks shareable root spell lineages per owner",
     "coordinates automatic sharing and teardown between cluster members",
     "owns the cluster's team store (_team_store, 0.2.8237): binds every member root's ClusterCreations facade to it with the elected leader's id at election and on join, unbinds at unelect and a leader's exit, keeps its instances across leader changes, and disposes it once in cleanup, raising the failures as an ExceptionGroup",
-    "runs every leave as one ordered exit (release_member, 0.2.8236): unelect first when the leaver leads, unshare both directions while its share record exists, then remove the membership",
+    "runs every leave as one ordered exit (release_member, 0.2.8236): unelect first when the leaver leads, give back by the cluster's mark over all links, then remove the membership",
     "drop_member is the exit without transactions, for a root torn down with its frame or whose exit failed: it unelects a leaving leader, removes the membership and share record and unbinds the facade, and removes no contract from any peer",
     "join, leave, elect and unelect each run in their own change-control transaction; other share and unshare calls open one cluster_link transaction for each shared spell of a pair",
     "a share or unshare that fails for one spell or peer is swallowed and the pass goes on",
-    "cleanup, and so ConduitCloud.delete_cluster, removes no contract between former members",
+    "cleanup, and so ConduitCloud.delete_cluster, takes back what the cluster lent and cuts no link that somebody made (0.2.8370)",
     "emits a ClusterCrystal on membership, share and leader changes, and records its removal, when the Crystallizer is activated",
     "refuses unelect_leader from inside a meld of a member at once, with nothing changed (0.2.8357, GitHub #473)",
-    "cleanup() is the whole end: unelects the leader, leaves the cloud's maps, ends its state and store; a refused unelect leaves all as it was; one thread ends it, and elect_leader on an ending cluster raises (0.2.8367, GitHub #494)"
+    "cleanup() is the whole end: unelects the leader, leaves the cloud's maps, ends its state and store; a refused unelect leaves all as it was; one thread ends it, and elect_leader on an ending cluster raises (0.2.8367, GitHub #494)",
+    "a leave and the cluster's end give back everything that carries its mark, over all links (_take_back_shares, remove_shared_from_borrower, 0.2.8370, GitHub #527)"
    ],
    "owns_state": [
     "members",
@@ -96,7 +97,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "856775e87649155ba71c67c9ad66d31888e70926475c5b63d4c5e5f9b52a9844"
+   "semantics_authored_against": "41876f575d6e452ffd1af656a5e996648a134fa5658f6c954466c0d59e88ed11"
   }
  },
  "edges_out": [

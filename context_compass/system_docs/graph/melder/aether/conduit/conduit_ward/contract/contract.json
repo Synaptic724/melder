@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/contract/contract.py",
- "source_sha256": "28da1826c47de3559bbb4831570d50a7368f72f3c62eb2b7654af2b499d78415",
+ "source_sha256": "f08d3f909099de1fdb539079c71115f102614fac4de7c07c78f2159395cf5e67",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.contract.contract": {
@@ -39,14 +39,15 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "7980af56fb8ee0b41f07a84a65f52437ccc4abf78d564077c0983871b76a5623",
+   "span_sha256": "1315ed4f6da3e5b1b3fe9e42c67d4485d3bc143403186a4e34cd9e639e0153a1",
    "role": "Bidirectional contract between two conduit wards.",
    "responsibilities": [
     "stores, per ward, one spell Detail map and one IndexDetail map (_details_a/_b, _index_details_a/_b)",
     "tracks the two participating ward endpoints",
     "owns the detail entries recorded for that contract",
     "a second entry for one spell_id or index_id at another permission raises; at the same permission its root sources are merged",
-    "_clear_contract drops the spell Details of both sides and leaves the IndexDetails"
+    "_clear_contract drops the spell Details of both sides and leaves the IndexDetails",
+    "remembers whether only a pull with its dependencies asked for the link (_made_by_a_pull, 0.2.8370)"
    ],
    "owns_state": [
     "_lock",
@@ -62,7 +63,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "7980af56fb8ee0b41f07a84a65f52437ccc4abf78d564077c0983871b76a5623"
+   "semantics_authored_against": "1315ed4f6da3e5b1b3fe9e42c67d4485d3bc143403186a4e34cd9e639e0153a1"
   }
  },
  "edges_out": [

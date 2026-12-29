@@ -1873,6 +1873,23 @@ Key Files (C1):
 Open (no test):
 - macOS (not run).
 
+### Subcomponent: Cluster Give-Back And Star Key Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #527 and #542 (0.2.8370): what a cluster lent goes back at a leave and at its end, and a key with a
+  star works on a class without dependencies. `WardStandIn` in `tests/_linked_roots_support.py`.
+Protects (the counts are the tests that the runner collects):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_cluster_takes_back_what_it_lent.py`
+  (50).
+- `tests/component/melder/aether/conduit/test_conduit_component_star_keys_of_an_override.py`
+  (47).
+- one test in `test_crystallizer_restore_integration.py`.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_cluster_takes_back_what_it_lent.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_star_keys_of_an_override.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
@@ -4358,9 +4375,9 @@ Key Files (C1):
   verified_at: 2026-12-29T14:13:50Z
 - path: `tests/integration/melder/crystallizer/test_crystallizer_restore_integration.py`
   start_line: 1
-  end_line: 3374
-  loc: 3374
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 3418
+  loc: 3418
+  verified_at: 2026-12-29T22:46:16Z
 - path: `tests/integration/melder/crystallizer/test_restore_spellframe_kind_integration.py`
   start_line: 1
   end_line: 283
