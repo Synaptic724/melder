@@ -563,6 +563,13 @@ are added to its session's claims - or refused at once, never waiting, when anot
 Aether's frame creation on a crystallizer load's thread nests under the load's session instead of skipping the plane
 (GitHub issue #382).
 
+The README and the guides no longer promise what Melder doesn't do (GitHub issue #429). A static room creates and
+links nothing, but it can use the objects that exist already, so it isn't read-only. A `SpellMap` target that matches
+nothing waits for an `override`, and doesn't fail at `conjure()`. The names of disposal methods count only for a
+class, inherited methods included, and not for an object that exists already or for what a function returns. Nobody
+should meld a spell while it's being transferred. And an object that a managed spell built with an override goes back
+into the pool.
+
 The documentation has a new page, "Where Melder stores things": the folders for each system, how to move them, what is
 deleted and when, and why a program names a profile of its own. The README and the guides on checkpoints, restore and
 external storage point to it, and the troubleshooting page has two more rows (GitHub issue #488).

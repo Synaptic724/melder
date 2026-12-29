@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4033465,
-        "lines": 87178,
+        "bytes": 4035794,
+        "lines": 87212,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "001b8976923d4b439d8ad9e4562584231f244f74277161bcf60664d56ebca069"
+        "sha256": "66a8f58fe540b1e52f005a6128ab1aac701ef9013b221fceda2071150091e6ae"
       },
-      "content_bytes": 3784010,
-      "content_lines": 83596,
+      "content_bytes": 3786339,
+      "content_lines": 83630,
       "file_count": 447,
       "files": {
         ".gitattributes": {
@@ -390,9 +390,9 @@
           "source_encoding": "utf-8"
         },
         "README.md": {
-          "content_bytes": 74205,
-          "content_lines": 1580,
-          "content_sha256": "4a9a0093e51e5f0c6345c49ea5e4103132cd3e33f0fd1effcf17cf9f84e67979",
+          "content_bytes": 74843,
+          "content_lines": 1589,
+          "content_sha256": "d3d9820646c3108c9a36db2fda4cf13d4a5044348eee4bb80935ea283f4f1e47",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/01_beginner/01_hello_meld.py": {
@@ -1428,9 +1428,9 @@
           "source_encoding": "utf-8"
         },
         "architecture_and_design/02_architecture/mediated_access.md": {
-          "content_bytes": 2850,
+          "content_bytes": 2895,
           "content_lines": 75,
-          "content_sha256": "a0dea4f7d76fa28ce135f9df4e74884e175e27e1951ee842a9e5f632bf6758cd",
+          "content_sha256": "b7ccfc8de1de80de67a927ec7dc7b8597f3b33390cc54d442155c9d7b42341e7",
           "source_encoding": "utf-8"
         },
         "architecture_and_design/02_architecture/ownership_and_lifetimes.md": {
@@ -2142,9 +2142,9 @@
           "source_encoding": "utf-8"
         },
         "docs/beginner/registration.md": {
-          "content_bytes": 2121,
-          "content_lines": 41,
-          "content_sha256": "905097ec7c2262efc48d8999a4c8b54d5083730e7f91393bf22477be692210cb",
+          "content_bytes": 2366,
+          "content_lines": 45,
+          "content_sha256": "5f72a730c73089bd674de864f20bd545f6c53cc0d9ed733b8fc9e8a757cf6224",
           "source_encoding": "utf-8"
         },
         "docs/catalog.toml": {
@@ -2160,9 +2160,9 @@
           "source_encoding": "utf-8"
         },
         "docs/curriculum.toml": {
-          "content_bytes": 11221,
+          "content_bytes": 11215,
           "content_lines": 389,
-          "content_sha256": "a1be47e0b093b16004ceaf039d3691267e9a7439572978c2b3514ffc5c956163",
+          "content_sha256": "c11f652f44ee2f9f53cb20cd499c9f971445241b1985c7537afc71d2c9e67f5c",
           "source_encoding": "utf-8"
         },
         "docs/examples/index.md": {
@@ -2268,9 +2268,9 @@
           "source_encoding": "utf-8"
         },
         "docs/intermediate/configuration.md": {
-          "content_bytes": 4241,
+          "content_bytes": 4250,
           "content_lines": 89,
-          "content_sha256": "f2471626dcf4887f2b19579f48f1fe5fcbf023358c3c3fad3b6bde8c712fafe9",
+          "content_sha256": "4674c223dbc5f488033fd4fcf6a50d6281288a63ae815289561ffb411c8724c8",
           "source_encoding": "utf-8"
         },
         "docs/intermediate/connected-subsystems.md": {
@@ -2292,9 +2292,9 @@
           "source_encoding": "utf-8"
         },
         "docs/intermediate/managed-spells.md": {
-          "content_bytes": 13592,
-          "content_lines": 268,
-          "content_sha256": "eb9fb0b92d98c29f3ab30edafa29b64f827705695a61b8a84185dc5018fa1b30",
+          "content_bytes": 14022,
+          "content_lines": 276,
+          "content_sha256": "e2278c340b6d228860be79c2594c863901f5bc85ced22dd2c127e6d9a1dd3082",
           "source_encoding": "utf-8"
         },
         "docs/intermediate/overrides.md": {
@@ -2304,9 +2304,9 @@
           "source_encoding": "utf-8"
         },
         "docs/intermediate/ownership.md": {
-          "content_bytes": 2472,
-          "content_lines": 46,
-          "content_sha256": "cd604284f4c281480dbf770bd88d7ec38913b31978a7b1afb01e9160485888c9",
+          "content_bytes": 2845,
+          "content_lines": 52,
+          "content_sha256": "7551a7bd5b52220eb40d656e89ae18a9fb72e98f890509b30d6d1abff96c1fe5",
           "source_encoding": "utf-8"
         },
         "docs/intermediate/permissions.md": {
@@ -2664,9 +2664,9 @@
           "source_encoding": "utf-8"
         },
         "release_docs/next_version_release.md": {
-          "content_bytes": 42920,
-          "content_lines": 575,
-          "content_sha256": "8c4465bae76e3a68cba78bdc538bd29a6932903e8d1dae98a82296e58fccb59c",
+          "content_bytes": 43515,
+          "content_lines": 582,
+          "content_sha256": "7992d7a98e7fc662fa5e8d6c78698446eaeef3783a9ae7741074d4a805096137",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2698,9 +2698,9 @@
         "bytes": 75467,
         "lines": 469,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "f71028ebe126f25ef9da06057687371d498b0bb35efc5de5b66733874732be57"
+        "sha256": "bb0a29aaf8e1065e4c4a122f34804c050f37f4b7483afddd6610db46d9a0be26"
       },
-      "source_fingerprint": "9db8d9ee800efecab9e14fd377873bbb9612c1d5df601613a8785f7bd41db40e"
+      "source_fingerprint": "f6dc4b091f32d549fcc1a5f1880a9bfdcccd2306bfac1d3c97034970e94c2ffe"
     },
     "src": {
       "bundle": {

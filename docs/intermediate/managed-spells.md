@@ -155,6 +155,14 @@ and a decay interval that is not a positive finite number.
   forms - the class, a quoted name, `spell_id=` or `spell_index_id=` - and refuses a
   spell that is not managed with `ValueError`, before melding anything.
 
+## Overrides and the pool
+
+A meld with `override` always builds a new object, also when the pool has an idle
+one, and in every mode. That object doesn't count towards the limit. But once it's
+given back, it goes into the pool like any other, and **the next holder can get it,
+with your override inside**. So give the class a reset method that puts back whatever
+an override can change. Or don't use overrides on a managed spell.
+
 ## Give objects back
 
 ```python

@@ -48,10 +48,10 @@ configuration order; spell-only methods keep their own order beside it. Missing
 names are omitted and each accepted name runs once. An empty per-bind list does
 not suppress book methods.
 
-The existing matching scope is class-profile methods declared on the class;
-inherited-only methods, factory returns, and prebuilt-instance methods are not
-discovered by this binding path. Supply a class with explicit methods when you
-want automatic disposal registration.
+The names are matched against the methods of the class, the inherited ones
+included. What a function returns, and an object that exists already, aren't
+matched, so Melder calls none of their methods. Bind a class when you want Melder
+to dispose the object, or dispose it yourself.
 
 The method-name property is set-once; choose it before `with_defaults()` fills it.
 The priority flag can be adjusted during configuration assembly and freezes with

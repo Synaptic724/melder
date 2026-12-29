@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 9db8d9ee800efecab9e14fd377873bbb9612c1d5df601613a8785f7bd41db40e
+SOURCE FINGERPRINT: f6dc4b091f32d549fcc1a5f1880a9bfdcccd2306bfac1d3c97034970e94c2ffe
 FILE COUNT: 447
 
 ================================================================================
@@ -9088,7 +9088,7 @@ END FILE: NOTICE
 ================================================================================
 ================================================================================
 BEGIN FILE: README.md
-CONTENT SHA256: 4a9a0093e51e5f0c6345c49ea5e4103132cd3e33f0fd1effcf17cf9f84e67979
+CONTENT SHA256: d3d9820646c3108c9a36db2fda4cf13d4a5044348eee4bb80935ea283f4f1e47
 SOURCE ENCODING: utf-8
 ================================================================================
 <div align="center">
@@ -9425,7 +9425,7 @@ anything earlier.
 |:--|:---|:---|:---|:---|
 | 🟢 | **Beginner** | The core runtime. Bind, resolve, categorize, scope, clean up. | Everyone. Start here. | [`01_beginner/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/01_beginner) |
 | 🟡 | **Intermediate** | Pooled resources, module registration, dynamic linking, late binding across subsystems. | When objects need reuse or subsystems need to connect. | [`02_intermediate/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/02_intermediate) |
-| 🟠 | **Advanced** | Frame isolation, read-only introspection rooms, clusters, deep overrides. | Multi-tenant or multi-world systems. | [`03_advanced/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/03_advanced) |
+| 🟠 | **Advanced** | Frame isolation, introspection rooms, clusters, deep overrides. | Multi-tenant or multi-world systems. | [`03_advanced/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/03_advanced) |
 | 🔵 | **Expert** | Agent rooms, transactions, checkpoints, governed mutation. Mostly machine-facing. | Building on Melder, or handing it to an AI. | [`04_expert/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/04_expert) |
 
 This README is the tour. For system shape and design decisions, open
@@ -9625,9 +9625,11 @@ class Consumer:
 it reaches `PrimaryStore` bound bare under the default binding;
 `SpellMap(PrimaryStore, binding_name="primary")` reaches it bound bare under
 that name; a store bound under a spellframe is named through the frame,
-`SpellMap(spellframe=Store, binding_name="primary")`. It obeys an
-**exactly-one law** — a target that matches zero spells or several fails at
-`conjure()`, not at runtime.
+`SpellMap(spellframe=Store, binding_name="primary")`. It **never guesses**: a
+target that matches several spells fails at `conjure()`, not at runtime. A target
+that matches none waits for you: `conjure()` goes through, and `meld()` takes the
+object from `override={"store": obj}`. Without it, the meld raises
+`UnresolvedInputError`, which names the parameter and the target.
 When a single Protocol-annotated parameter has several registered implementations,
 `conjure()` refuses with an `AMBIGUOUS_PROVIDER`
 report that lists every candidate's address and the fix — a `SpellMap`
@@ -9717,6 +9719,9 @@ matching class methods once at bind time and preserves their order:
 - If the connection implements both names, `close()` runs before `shutdown()`.
 - The worker uses its own `shutdown()` declaration.
 - Missing names are omitted; duplicate names execute once.
+- Only a **class** has its methods matched. For an object that you've built
+  yourself, and for what a function returns, the names do nothing: Melder calls
+  none of its methods. Close those yourself.
 
 For book-wide methods, use `SpellbookConfiguration`. Its matching methods form
 one ordered block: last by default, or first with
@@ -10117,12 +10122,13 @@ boundary than the last:
 Pick the narrowest one that expresses what you mean. Most systems need only the
 first; large ones grow into the second; the third is for genuine isolation.
 
-## 🟠 Read-Only Rooms for Endpoints
-<sub>**Advanced.** A safe window onto a running system — no agent required.</sub>
+## 🟠 Static Rooms for Endpoints
+<a id="-read-only-rooms-for-endpoints"></a>
+<sub>**Advanced.** A window onto a running system — no agent required.</sub>
 
 You don't need to be building AI to want a live view of your own runtime. A
-`static` Nexus room is exactly that: a read-only projection over a running frame
-that can inspect everything and change nothing.
+`static` Nexus room is exactly that: it shows a running frame, and it creates
+nothing and links nothing.
 
 That makes it a natural backing for the introspection surfaces you'd otherwise
 hand-roll:
@@ -10131,9 +10137,12 @@ hand-roll:
 - an **admin panel** listing resolved services and their scopes
 - a **debug view** of the real dependency graph in production
 
-Because the room's authority is compiled and read-only, exposing it carries no
-mutation risk — the worst a caller can do is look. The `capability` and
-`codegen` rooms in [Part II](#part-ii--the-ceiling) escalate from here.
+**That doesn't make it read-only.** A static room can use the objects that are
+already there. Its commands hand out a live object, and whoever has that can call
+its methods and change what is inside it. So when other people reach your
+endpoint, offer them the room's views, which only describe, and not its commands.
+The `capability` and `codegen` rooms in [Part II](#part-ii--the-ceiling) escalate
+from here.
 
 ### What else this README skips
 
@@ -10203,7 +10212,7 @@ Three room postures, escalating:
 
 | Room | What the occupant can do |
 |:---|:---|
-| `static` | Read-only. Inspect live spells, never mutate topology. |
+| `static` | Inspect live spells, and use the objects that exist already. Creates none, and never mutates topology. |
 | `capability` | Discover conduits, traverse contracts, activate spells, mutate topology. |
 | `codegen` | Everything above **plus write and execute Python against live objects**. |
 
@@ -35511,7 +35520,7 @@ END FILE: architecture_and_design/02_architecture/governance_and_change.md
 ================================================================================
 ================================================================================
 BEGIN FILE: architecture_and_design/02_architecture/mediated_access.md
-CONTENT SHA256: a0dea4f7d76fa28ce135f9df4e74884e175e27e1951ee842a9e5f632bf6758cd
+CONTENT SHA256: b7ccfc8de1de80de67a927ec7dc7b8597f3b33390cc54d442155c9d7b42341e7
 SOURCE ENCODING: utf-8
 ================================================================================
 # Mediated Runtime Access
@@ -35562,7 +35571,7 @@ codegen—determines which actions are available under compiled frame ACLs.
 
 | Room | Intended authority |
 | --- | --- |
-| Static | Read-only live introspection and reuse-only surfaces |
+| Static | Live introspection, and use of the objects that exist already. It creates none, and links nothing |
 | Capability | Broader manual discovery, activation, and topology operations |
 | Codegen | Selected runtime helpers plus validated code execution |
 
@@ -72809,7 +72818,7 @@ END FILE: docs/beginner/install.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/beginner/registration.md
-CONTENT SHA256: 905097ec7c2262efc48d8999a4c8b54d5083730e7f91393bf22477be692210cb
+CONTENT SHA256: 5f72a730c73089bd674de864f20bd545f6c53cc0d9ed733b8fc9e8a757cf6224
 SOURCE ENCODING: utf-8
 ================================================================================
 # What you can bind
@@ -72830,6 +72839,10 @@ Use the class examples when you want to study construction and instance
 lifetimes. Use the function and prebuilt-instance examples when a value comes
 from application setup you already control. Read their assertions before
 assuming that all registration forms have interchangeable lifetime behavior.
+
+Disposal is one of the differences. `disposal_method_names` count only for a class.
+What a function returns, and an object that exists already, stay yours to close:
+Melder calls none of their methods, whatever names the bind or the book gives.
 
 ## Bind an existing object under a Protocol
 
@@ -73181,7 +73194,7 @@ END FILE: docs/conf.py
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/curriculum.toml
-CONTENT SHA256: a1be47e0b093b16004ceaf039d3691267e9a7439572978c2b3514ffc5c956163
+CONTENT SHA256: c11f652f44ee2f9f53cb20cd499c9f971445241b1985c7537afc71d2c9e67f5c
 SOURCE ENCODING: utf-8
 ================================================================================
 schema_version = 1
@@ -73426,9 +73439,9 @@ show_steps = true
 
 [[chapter]]
 id = "advanced/read-only-rooms"
-title = "Read-only rooms for endpoints"
+title = "Static rooms for endpoints"
 level = "advanced"
-readme = "🟠 Read-Only Rooms for Endpoints"
+readme = "🟠 Static Rooms for Endpoints"
 end_before = "## What else this README skips"
 lessons = ["advanced:11", "advanced:15", "expert:11"]
 
@@ -74639,7 +74652,7 @@ END FILE: docs/index.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/configuration.md
-CONTENT SHA256: f2471626dcf4887f2b19579f48f1fe5fcbf023358c3c3fad3b6bde8c712fafe9
+CONTENT SHA256: 4674c223dbc5f488033fd4fcf6a50d6281288a63ae815289561ffb411c8724c8
 SOURCE ENCODING: utf-8
 ================================================================================
 # Configure the book before conjure
@@ -74692,10 +74705,10 @@ configuration order; spell-only methods keep their own order beside it. Missing
 names are omitted and each accepted name runs once. An empty per-bind list does
 not suppress book methods.
 
-The existing matching scope is class-profile methods declared on the class;
-inherited-only methods, factory returns, and prebuilt-instance methods are not
-discovered by this binding path. Supply a class with explicit methods when you
-want automatic disposal registration.
+The names are matched against the methods of the class, the inherited ones
+included. What a function returns, and an object that exists already, aren't
+matched, so Melder calls none of their methods. Bind a class when you want Melder
+to dispose the object, or dispose it yourself.
 
 The method-name property is set-once; choose it before `with_defaults()` fills it.
 The priority flag can be adjusted during configuration assembly and freezes with
@@ -74894,7 +74907,7 @@ END FILE: docs/intermediate/index.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/managed-spells.md
-CONTENT SHA256: eb9fb0b92d98c29f3ab30edafa29b64f827705695a61b8a84185dc5018fa1b30
+CONTENT SHA256: e2278c340b6d228860be79c2594c863901f5bc85ced22dd2c127e6d9a1dd3082
 SOURCE ENCODING: utf-8
 ================================================================================
 ---
@@ -75053,6 +75066,14 @@ and a decay interval that is not a positive finite number.
   `md.ManagedSpellLease` whose `with` block gives the object back. It takes `meld`'s
   forms - the class, a quoted name, `spell_id=` or `spell_index_id=` - and refuses a
   spell that is not managed with `ValueError`, before melding anything.
+
+## Overrides and the pool
+
+A meld with `override` always builds a new object, also when the pool has an idle
+one, and in every mode. That object doesn't count towards the limit. But once it's
+given back, it goes into the pool like any other, and **the next holder can get it,
+with your override inside**. So give the class a reset method that puts back whatever
+an override can change. Or don't use overrides on a managed spell.
 
 ## Give objects back
 
@@ -75213,7 +75234,7 @@ END FILE: docs/intermediate/overrides.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/ownership.md
-CONTENT SHA256: cd604284f4c281480dbf770bd88d7ec38913b31978a7b1afb01e9160485888c9
+CONTENT SHA256: 7551a7bd5b52220eb40d656e89ae18a9fb72e98f890509b30d6d1abff96c1fe5
 SOURCE ENCODING: utf-8
 ================================================================================
 # Named conduits, ownership transfer, and severing
@@ -75253,6 +75274,12 @@ iterate in. The new owner purges what it does not want, binds the dependencies
 it needs (a meld without them raises `UnresolvedInputError` naming each
 missing input) and builds its own version, while the old owner cleans up
 after itself.
+
+**Don't meld a spell while it's being transferred.** Until
+`transfer_spell_ownership(...)` returns, hold back every meld of that spell, and of
+the spells that are built on it: at the old owner, at the new one, and at every
+borrower. Otherwise a `unique` can be built a second time, and nobody ever disposes
+that second object. Other melds can fail with an internal error.
 
 ## End the relationship
 
@@ -85510,7 +85537,7 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 8c4465bae76e3a68cba78bdc538bd29a6932903e8d1dae98a82296e58fccb59c
+CONTENT SHA256: 7992d7a98e7fc662fa5e8d6c78698446eaeef3783a9ae7741074d4a805096137
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder 0.2.8355
@@ -86077,6 +86104,13 @@ are added to its session's claims - or refused at once, never waiting, when anot
 `NestedTransactionJoiner` holds those rules; `Mediator.get_active_session()` replaces `has_any_active_session`, and
 Aether's frame creation on a crystallizer load's thread nests under the load's session instead of skipping the plane
 (GitHub issue #382).
+
+The README and the guides no longer promise what Melder doesn't do (GitHub issue #429). A static room creates and
+links nothing, but it can use the objects that exist already, so it isn't read-only. A `SpellMap` target that matches
+nothing waits for an `override`, and doesn't fail at `conjure()`. The names of disposal methods count only for a
+class, inherited methods included, and not for an object that exists already or for what a function returns. Nobody
+should meld a spell while it's being transferred. And an object that a managed spell built with an override goes back
+into the pool.
 
 The documentation has a new page, "Where Melder stores things": the folders for each system, how to move them, what is
 deleted and when, and why a program names a profile of its own. The README and the guides on checkpoints, restore and

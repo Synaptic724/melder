@@ -36,6 +36,12 @@ it needs (a meld without them raises `UnresolvedInputError` naming each
 missing input) and builds its own version, while the old owner cleans up
 after itself.
 
+**Don't meld a spell while it's being transferred.** Until
+`transfer_spell_ownership(...)` returns, hold back every meld of that spell, and of
+the spells that are built on it: at the old owner, at the new one, and at every
+borrower. Otherwise a `unique` can be built a second time, and nobody ever disposes
+that second object. Other melds can fail with an internal error.
+
 ## End the relationship
 
 `sever_link(...)` removes the relationship and the contracts carried by it. The

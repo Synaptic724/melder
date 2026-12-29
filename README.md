@@ -332,7 +332,7 @@ anything earlier.
 |:--|:---|:---|:---|:---|
 | 🟢 | **Beginner** | The core runtime. Bind, resolve, categorize, scope, clean up. | Everyone. Start here. | [`01_beginner/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/01_beginner) |
 | 🟡 | **Intermediate** | Pooled resources, module registration, dynamic linking, late binding across subsystems. | When objects need reuse or subsystems need to connect. | [`02_intermediate/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/02_intermediate) |
-| 🟠 | **Advanced** | Frame isolation, read-only introspection rooms, clusters, deep overrides. | Multi-tenant or multi-world systems. | [`03_advanced/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/03_advanced) |
+| 🟠 | **Advanced** | Frame isolation, introspection rooms, clusters, deep overrides. | Multi-tenant or multi-world systems. | [`03_advanced/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/03_advanced) |
 | 🔵 | **Expert** | Agent rooms, transactions, checkpoints, governed mutation. Mostly machine-facing. | Building on Melder, or handing it to an AI. | [`04_expert/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/04_expert) |
 
 This README is the tour. For system shape and design decisions, open
@@ -532,9 +532,11 @@ class Consumer:
 it reaches `PrimaryStore` bound bare under the default binding;
 `SpellMap(PrimaryStore, binding_name="primary")` reaches it bound bare under
 that name; a store bound under a spellframe is named through the frame,
-`SpellMap(spellframe=Store, binding_name="primary")`. It obeys an
-**exactly-one law** — a target that matches zero spells or several fails at
-`conjure()`, not at runtime.
+`SpellMap(spellframe=Store, binding_name="primary")`. It **never guesses**: a
+target that matches several spells fails at `conjure()`, not at runtime. A target
+that matches none waits for you: `conjure()` goes through, and `meld()` takes the
+object from `override={"store": obj}`. Without it, the meld raises
+`UnresolvedInputError`, which names the parameter and the target.
 When a single Protocol-annotated parameter has several registered implementations,
 `conjure()` refuses with an `AMBIGUOUS_PROVIDER`
 report that lists every candidate's address and the fix — a `SpellMap`
@@ -624,6 +626,9 @@ matching class methods once at bind time and preserves their order:
 - If the connection implements both names, `close()` runs before `shutdown()`.
 - The worker uses its own `shutdown()` declaration.
 - Missing names are omitted; duplicate names execute once.
+- Only a **class** has its methods matched. For an object that you've built
+  yourself, and for what a function returns, the names do nothing: Melder calls
+  none of its methods. Close those yourself.
 
 For book-wide methods, use `SpellbookConfiguration`. Its matching methods form
 one ordered block: last by default, or first with
@@ -1024,12 +1029,13 @@ boundary than the last:
 Pick the narrowest one that expresses what you mean. Most systems need only the
 first; large ones grow into the second; the third is for genuine isolation.
 
-## 🟠 Read-Only Rooms for Endpoints
-<sub>**Advanced.** A safe window onto a running system — no agent required.</sub>
+## 🟠 Static Rooms for Endpoints
+<a id="-read-only-rooms-for-endpoints"></a>
+<sub>**Advanced.** A window onto a running system — no agent required.</sub>
 
 You don't need to be building AI to want a live view of your own runtime. A
-`static` Nexus room is exactly that: a read-only projection over a running frame
-that can inspect everything and change nothing.
+`static` Nexus room is exactly that: it shows a running frame, and it creates
+nothing and links nothing.
 
 That makes it a natural backing for the introspection surfaces you'd otherwise
 hand-roll:
@@ -1038,9 +1044,12 @@ hand-roll:
 - an **admin panel** listing resolved services and their scopes
 - a **debug view** of the real dependency graph in production
 
-Because the room's authority is compiled and read-only, exposing it carries no
-mutation risk — the worst a caller can do is look. The `capability` and
-`codegen` rooms in [Part II](#part-ii--the-ceiling) escalate from here.
+**That doesn't make it read-only.** A static room can use the objects that are
+already there. Its commands hand out a live object, and whoever has that can call
+its methods and change what is inside it. So when other people reach your
+endpoint, offer them the room's views, which only describe, and not its commands.
+The `capability` and `codegen` rooms in [Part II](#part-ii--the-ceiling) escalate
+from here.
 
 ### What else this README skips
 
@@ -1110,7 +1119,7 @@ Three room postures, escalating:
 
 | Room | What the occupant can do |
 |:---|:---|
-| `static` | Read-only. Inspect live spells, never mutate topology. |
+| `static` | Inspect live spells, and use the objects that exist already. Creates none, and never mutates topology. |
 | `capability` | Discover conduits, traverse contracts, activate spells, mutate topology. |
 | `codegen` | Everything above **plus write and execute Python against live objects**. |
 

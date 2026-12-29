@@ -46,7 +46,7 @@ codegen—determines which actions are available under compiled frame ACLs.
 
 | Room | Intended authority |
 | --- | --- |
-| Static | Read-only live introspection and reuse-only surfaces |
+| Static | Live introspection, and use of the objects that exist already. It creates none, and links nothing |
 | Capability | Broader manual discovery, activation, and topology operations |
 | Codegen | Selected runtime helpers plus validated code execution |
 
