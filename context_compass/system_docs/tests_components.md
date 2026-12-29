@@ -1716,20 +1716,30 @@ Key Files (C1):
 - `tests/unit/melder/aether/conduit/meld/test_meld_doors_managed_spell_quantity.py` (meld doors, 2026-10-15)
 - `tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_owner_stamps.py` (2026-10-15)
 
-### Subcomponent: Storage Folders And Lines Of Saves (0.2.8354)
+### Subcomponent: Storage Folders And Restart Tests
 Parent Component: Unit, Component and Integration Test Suites
 Purpose:
 - cover where Melder stores things, the limit on saved build plans, and which checkpoints a load takes (GitHub #488,
-  #506, #509, #510, #511). `tests/conftest.py` gives every run its own `MELDER_HOME`.
-Protects:
-- `tests/unit/melder/utilities/storage/test_storage_folders.py` (11): the two folders, `MELDER_HOME`, older versions.
-- `tests/unit/melder/utilities/test_asset_cache.py` (5): the loader at import never stops an import.
-- `tests/unit/melder/utilities/test_caching_system_limit.py` (7): one folder for all worlds, at most 100 plans.
-- `tests/unit/melder/crystallizer/persistence/test_checkpoint_lines.py` (7): a load follows one line of saves.
-- `tests/component/melder/aether/test_aether_component_melder_home.py` (10): `with_melder_home` and its refusals.
-- `tests/component/melder/crystallizer/test_crystallizer_component_saves_that_fail.py` (4): refused saves.
-- `tests/integration/melder/crystallizer/test_restart_integration.py` (6): save, end and start again.
-- `tests/integration/melder/storage/test_storage_integration.py` (6): real processes, each with its own home.
+  #506, #509, #510, #511). `tests/conftest.py` gives every run its own `MELDER_HOME`. Read at commit 4b228448c.
+Protects (the counts are the tests that the runner collects):
+- `tests/unit/melder/utilities/storage/test_storage_folders.py` (15): `MELDER_HOME` and a home given in code, the usual
+  folders of each system (the platform is faked), older versions' folders, many first starts at once.
+- `tests/unit/melder/utilities/test_asset_cache.py` (7): the loader's bundles lie in the cache folder; a broken bundle
+  or an unusable home only costs the cache; what it reads is closed.
+- `tests/unit/melder/utilities/test_caching_system_limit.py` (12): at most 100 plans, the longest unsaved going first;
+  any name of a world has a file, and two worlds never read each other's.
+- `tests/unit/melder/crystallizer/persistence/test_checkpoint_lines.py` (10): a load follows one line of saves, in the
+  record alone.
+- `tests/component/melder/aether/test_aether_component_melder_home.py` (11): `with_melder_home` moves plans and saves,
+  and is refused while a world exists.
+- `tests/component/melder/crystallizer/test_crystallizer_component_saves_that_fail.py` (4): a refused save, the late
+  bind beside an automatic checkpoint, another program reading the oldest file, two writers of one formation.
+- `tests/integration/melder/crystallizer/test_restart_integration.py` (6): a program saves, ends and starts again. The
+  database is a stand-in, and a new Aether stands for a new process.
+- `tests/integration/melder/storage/test_storage_integration.py` (6): real processes, each with its own home; nothing
+  is written into the installed package.
+Open (no test):
+- the usual folders on a real Linux or macOS (not run), and a cache folder deleted under a running program.
 
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
@@ -2456,7 +2466,9 @@ Purpose:
 - validate descriptor/ACL/viewer and conduit/dev_ops slices with real objects
 Protects:
 - a failed ownership transfer gives everybody what they had, and the call leaves no helper behind (0.2.8355, GitHub
-  #475, #490): `test_conduit_component_failed_transfer_gives_shares_back.py` (8)
+  #475, #490): `test_conduit_component_failed_transfer_gives_shares_back.py` (11; the failure is forced
+  at the transfer's last step, commit fa66e1f7e). Open: no test fails it at an earlier step or with
+  `force_unshare=False`, and a borrower whose root is ending is shown with a stand-in only, not with two threads
 - an error late in a teardown is logged, because a part that borrows a logger doesn't end it (0.2.8355, GitHub #493):
   `test_conduit_component_teardown_errors_reach_the_log.py` (2)
 - the descriptor manager keeping frame, conduit and spell records coherent; one ACL
@@ -6731,6 +6743,16 @@ graph TD
 ```
 
 ## Information Sources
+- `tests/unit/melder/utilities/storage/test_storage_folders.py`
+- `tests/unit/melder/utilities/test_asset_cache.py`
+- `tests/unit/melder/utilities/test_caching_system_limit.py`
+- `tests/unit/melder/crystallizer/persistence/test_checkpoint_lines.py`
+- `tests/component/melder/aether/test_aether_component_melder_home.py`
+- `tests/component/melder/crystallizer/test_crystallizer_component_saves_that_fail.py`
+- `tests/integration/melder/crystallizer/test_restart_integration.py`
+- `tests/integration/melder/storage/test_storage_integration.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_gives_shares_back.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_teardown_errors_reach_the_log.py`
 - `tests/unit/melder/spellbook/bind/test_lifetime_enums_strenum_657.py`
 - `tests/component/melder/aether/conduit/test_transaction_type_compatibility_657.py`
 - `tests/unit/melder/spellbook/spell_compiler/test_socket_kind_strenum_657.py`

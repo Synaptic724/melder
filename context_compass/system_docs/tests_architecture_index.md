@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_architecture.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-28T21:04:34Z |
-| line_count | 1468 |
+| generated_at | 2026-12-29T10:05:06Z |
+| line_count | 1469 |
 | line_ending | lf |
-| content_sha256 | `1fab2d5fbc581fb18c9a0a51812141b033a783c3798b7eb92744fd4f39533578` |
+| content_sha256 | `06f822f2a883e2a27e1645713dc59db303bc12487d80aeb66107667efab9666e` |
 | sections | 34 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -60,4 +60,4 @@ which you did.
 | 1277-1332 | 2 | Diagrams |
 | 1278-1304 | 3 | Diagrams > ASCII Diagram (C4) |
 | 1305-1332 | 3 | Diagrams > Mermaid Diagram (C4) |
-| 1333-1468 | 2 | Information Sources |
+| 1333-1469 | 2 | Information Sources |
