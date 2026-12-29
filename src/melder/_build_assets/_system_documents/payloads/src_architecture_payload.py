@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7523
-CONTENT_SHA256 = '83d754532d3944935f5839d47834b40c1f1a41a4c91ee019ebf16e1bebb3417b'
+CONTENT_SHA256 = '6cd635a796730cfba88037e01ee514373b95dc50b9121a260d9edb9bc0a9a435'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1255,7 +1255,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - #210: a consumer that waits in the target Book of a transfer isn't marked, so its meld keeps raising
      UnresolvedInputError although the provider can be melded there, until `validate_resolution()` runs; a contract or
      link that ends leaves a refused borrower refused; and what was melded while its dependency was refused stays
-     invalid afterward.
+     invalid until a whole check of the Spellbook that owns the dependency (0.2.8367, GitHub #535).
    EVIDENCE:
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1182-1427 (the downstream
      walk), src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2022-2083 (waiting) and
@@ -7066,7 +7066,7 @@ conjure: typed parameter, no provider -> UNRESOLVED_INPUT socket -> Phase-4 warn
          class lookup whose class is bound only under a spellframe or a binding name (0.2.8281)
              -> UNRESOLVED_INPUT socket + hidden candidates -> Phase-4 error HIDDEN_PROVIDER
                 (conjure, a late bind and every meld refused, override or not)
-         SpellContract with no provider -> the same socket kind, UnresolvedInputError names the contract (0.2.8367)
+         SpellContract with no provider -> SPELL_CONTRACT socket without a dependency; the same error, naming the contract
 meld:    value supplied -> constructor receives it
          value missing  -> UnresolvedInputError (a MeldExecutionError) before construction
                            (naming where the class is bound, when it is)

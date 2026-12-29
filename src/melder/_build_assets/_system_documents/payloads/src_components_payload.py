@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16745
-CONTENT_SHA256 = '49c28a4f320197ff705a4bf7a7215409517f7f975f9008abfd3db6bc580c951c'
+LINE_COUNT = 16746
+CONTENT_SHA256 = '54f6f1a1e1664f23412e2aa6c0139d877701596d00f7d203bde64495bd15ba1e'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -6864,8 +6864,10 @@ Unresolved inputs (2026-09-26):
   warning), and the text asks for a
   spell at that address.
 - OVERRIDE_REQUIRED inputs keep their existing errors when omitted.
-- Since 0.2.8367 (GitHub #532, #536) `for_unsupplied(spell, names, melded)` also names an open SpellContract
-  (SPELL_CONTRACT without a dependency) and takes a value handed down by a parent's override as supplied.
+- Since 0.2.8367 (GitHub #532, #536) an open SpellContract (SPELL_CONTRACT without a dependency) counts as missing,
+  and a value handed down by a parent's override as supplied: `SitePlanEmission._unsupplied_unresolved` decides, and
+  for a class without dependencies the solo compiler's `_call_target_for`. `for_unsupplied(spell, names, melded)` only
+  names what they found; `melded` tells it whose Spellbook has to have the provider.
 
 Shared context rebuild windows (2026-09-26):
 - Scope: dynamic spells. `Spell._configure_creation_context_factory` resolves the spell-index CreationGate
@@ -12795,6 +12797,8 @@ are new; steps 3-7 were 1-5.)
    framed or named spell of the class bound, notched, linked or granted later gates it too, and its next meld refuses
    it with HIDDEN_PROVIDER (0.2.8281); a refused consumer is re-gated by a bare bind of its class (NORMAL) or by a
    change announced at a hidden candidate's address (a notch to a class of another name returns it to step 3).
+7. Since 0.2.8367 an open SpellContract takes this flow too, and an override that fills it is allowed on every class
+   (GitHub #532, #536).
 
 ### Flow: Meld-Time Validation Gate
 0. `Meld._refuse_open_late_bind(spell)` first (0.2.8316, #330): MeldExecutionError when another thread holds the
@@ -12827,7 +12831,8 @@ are new; steps 3-7 were 1-5.)
    lane runs it before its own window.
 8. Step 2 is a SpellContract consumer's recheck (0.2.8250): its mark (`Spellbook._mark_contract_dependents_dirty` or
    `SpellSystemStates.mark_dependents_for_revalidation`) left it `gated`; Phase 4's `ContractProviderPresenceStrategy`
-   finds the provider, or step 2 raises SpellbookValidationError naming the contract. The former step between 2 and
+   finds the provider, or, since 0.2.8367 (GitHub #532), only warns: the lineage becomes `valid` and its plan raises
+   UnresolvedInputError when a meld needs the value. The former step between 2 and
    3, `Meld._check_contracts_and_force_revalidation`, is retired.
 9. A failed check records its incident in a dynamic Meld (0.2.8335): step 2's pin (P3) and step 7's dependency pin
    (P4) raise `Meld._report_broken_spell(broken, consumer=..., failure_code=None, resolution_conduit_id=None,
@@ -12997,10 +13002,6 @@ are new; steps 3-7 were 1-5.)
    `end_transaction(success=False)` (`on_end` reopens the gates), and the raise propagates. A raise from the research
    record in step 4 doesn't revert (0.2.8367, GitHub #402): the notch stands, the borrowers have followed, it commits,
    and then the call raises (src_architecture, Sequence: SpellIndex Mutation Entry).
-Since 0.2.8367 a missing provider of a SpellContract no longer fails step 8: the plan raises UnresolvedInputError when a
-meld needs the value (GitHub #532).
-Since 0.2.8367 an open SpellContract takes this flow too, and an override that fills it is allowed on every class
-(GitHub #532, #536).
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`, `Conduit._undo_borrower_fan_out`,
 `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell`, `Spellbook._notch_broken_line` and
 `Spellbook._reactivate_contracted_spell`; src/melder/aether/spellbook/spellbook.py:4569-4625 and
