@@ -18468,7 +18468,6 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - adjudicates conduit/frame scopes: frame_posture and mutation_research_composition warnings become expected_for_scope in the additive admission view
   - retargets a formation to target_frame_name: renames the one frame twin (more than one refuses), rewrites frame_name on book, cluster and spell custody payloads and re-keys frame-scoped custody keys
   - leaves what is there already to the engine, which asks LoadCollisions for every load (0.2.8359, GitHub #499); it holds no Aether
-  - before the engine, checks a conduit or frame scope against the live host: a taken conduit or cluster name refuses the load unless skip_existing (the rows become skipped_existing)
 - phases: `runtime`
 - public methods: `cleanup`, `execute_plan`, `plan_checkpoint_load`, `plan_formation_load`
 

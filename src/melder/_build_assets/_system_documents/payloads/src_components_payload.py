@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16623
-CONTENT_SHA256 = '824f991778fc07581b52c8b4f7c895edd5cfb27687b23056b1d9707db4bbb46e'
+LINE_COUNT = 16624
+CONTENT_SHA256 = '3112b85d27e40752d316982622b22c3b3d1c97247dc00a25f1631a14fcd966ee'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -3016,9 +3016,9 @@ before its bind, whether the live frame of a recorded name (since 0.2.8359 only 
 frozen posture that does not match the recorded
 one, and files the shortfall `live_frame_posture_kept_recorded_posture_skipped` for that frame; the bind keeps the
 live posture, as it always did, now reported.
-EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:150-159 and :199-204 (the identity),
-:298-368 (`CrystalLoaderSystem._held_plane_claim`), :370-439 (`load_checkpoint`) and :441-530
-(`restore_formation_record`); src/melder/crystallizer/crystal_loader_system/restore_engine.py:1904-1958
+EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:148-157 and :197-202 (the identity),
+:296-366 (`CrystalLoaderSystem._held_plane_claim`), :368-439 (`load_checkpoint`) and :441-534
+(`restore_formation_record`); src/melder/crystallizer/crystal_loader_system/restore_engine.py:2138-2190
 (`RestoreEngine._posture_frame`); src/melder/aether/aetheric_mediator/mediator.py:517-533 and
 src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:144-168 (the nested load's join);
 `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`.
@@ -3280,7 +3280,7 @@ Owned State:
 - `CrystalLoaderSystem`: `_lock` (an RLock), `_load_admission`, `_last_load`, `_restore_scheduler` and, since
   0.2.8340, `_plane_identity` (the owned plane `Identity` every load verb submits under; the plane borrows it and
   never cleans it, `cleanup` does); borrowed `_persistence_system` and `_aether`.
-  EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:93-101 and :103-208.
+  EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:93-101 and :103-206.
 - `PersistenceProfile`: flat level maps (frames by name, books/conduits by
   id, spell custody split active/inactive by custody key - the spell SHA, or
   "<SHA>@<frame>" under per-frame spell ids, 0.2.8214), three singleton
@@ -3339,7 +3339,7 @@ Concurrency/Threading:
   frames without a claim of their own through their LoadGate enrolment, while a birth on the loading thread nests
   under the session since 0.2.8341 and never waits (its claim is granted or refused at once). Load verbs on one
   loader run one at a time under its lock.
-  EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:405-439 and :493-530.
+  EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:405-439 and :494-534.
 
 Invariants/Guarantees:
 - The crystallizer root starts unconfigured and inactive; every sink verb
@@ -3401,15 +3401,16 @@ Failure Modes:
   `admission.host.findings` name the frames that the load creates ("frame_missing") and the names that it skips.
 - A load that brings something that is there already is refused with a RuntimeError that names each thing and how to
   clear it, and builds nothing (0.2.8359, GitHub #499): a frame of a saved name, empty or not (a saved frame since
-  0.2.8347); a conduit or cluster name in a live frame (skip_existing downgrades these two only); a class, function or
-  object that is bound already, or its address in a live frame; a loaded module of an agent's with other code; an
-  active Nexus or MutationResearch. When a whole frame is in the way, the error names the frame, not each thing in it.
-  A class counts as bound from its bind on, also in a Spellbook that never conjured.
+  0.2.8347); a conduit or cluster name in a live frame (skip_existing downgrades these two only); a class or function
+  that is bound already (no load brings an object, which can't be rebuilt), or its address in a live frame; a loaded
+  module of an agent's with other code; an active Nexus or MutationResearch. When a whole frame is in the way, the error
+  names the frame, not each thing in it. A class counts as bound from its bind on, also in a Spellbook that never
+  conjured.
 - A recorded frame posture the load cannot apply - a saved conduit's live frame is frozen under another posture -
   keeps the live posture and adds the shortfall `{"kind": "frame", "key": <frame name>, "reason":
   "live_frame_posture_kept_recorded_posture_skipped"}`; the load completes (0.2.8340).
-  EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368,
-  src/melder/crystallizer/crystal_loader_system/restore_engine.py:1904-1958,
+  EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:296-366,
+  src/melder/crystallizer/crystal_loader_system/restore_engine.py:2138-2190,
   src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:144-168 and
   src/melder/aether/aetheric_mediator/claim_table.py:464-485 (the nested load's refusal, since 0.2.8341) and
   `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`.
@@ -3636,7 +3637,7 @@ EVIDENCE:
   their callers at src/melder/aether/spellbook/spellbook.py:8300-8314 (`bind`),
   src/melder/aether/spellbook/spellbook.py:7823-7829 (`bind_inactive`) and
   src/melder/aether/spellbook/spellbook.py:4534-4540 (`_notch_spell`), and
-  src/melder/crystallizer/crystal_loader_system/restore_engine.py:1615-1706 (`_replay_mutation_research`)
+  src/melder/crystallizer/crystal_loader_system/restore_engine.py:1778-1881 (`_replay_mutation_research`)
 
 The verbs in full stand in the subcomponents "MutationResearch Root (ResearchSet Registry)" and "MutationResearch
 ResearchSet Package".
@@ -8718,8 +8719,8 @@ STATUS - READ BEFORE ANYTHING ELSE:
   - src/melder/aether/aether.py:826-860
   - src/melder/aether/aether.py:1209-1301 (`_ensure_frame`) and :1481-1558 (`_create_frame`)
   - src/melder/aether/aether.py:1377-1479 (`_frame_creation_is_already_admitted`, `_frame_creation_transaction`)
-  - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368 (`_held_plane_claim`), :410-413
-    and :498-504 (the two verbs' claims)
+  - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:296-366 (`_held_plane_claim`), :410-413
+    and :502-509 (the two verbs' claims)
   - src/melder/aether/aetheric_mediator/mediator.py:462-533 (`Mediator.begin`'s nested path) and
     src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:21-168 (`NestedTransactionJoiner`)
   - src/melder/aether/aetheric_mediator/transaction_type.py:47-102 (the members and their submitters)
@@ -9002,7 +9003,7 @@ had none either.
 EVIDENCE:
 - src/melder/aether/aether.py:224-237
 - src/melder/aether/aether.py:1377-1479
-- src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368
+- src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:296-366
 
 Purpose:
 - Serialize TOP-LEVEL structural work across Crystallizer, MutationResearch,
@@ -12221,7 +12222,7 @@ src/melder/utilities/synchronization/load_gate.py:485-518.
 4. After the body: `session.leave()`; at depth 0 `commit` on success, or `fail` with the error on any exception,
    which is then re-raised - releasing every claim of the loader's identity, the nested births' included; at depth 1
    (a nested load) the outer session is left as it was.
-EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-530 and
+EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:296-534 and
 src/melder/aether/aether.py:1598-1734 (`acquire_load_authority`, `release_load_authority`, `enroll_load_worker`).
 
 ### Flow: Aetheric Mediator Nested Begin -> NestedTransactionJoiner -> Claims Extended
@@ -14181,10 +14182,10 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-10-25T12:02:52Z
 - path: `src/melder/crystallizer/crystal_loader_system/restore_engine.py`
   start_line: 1
-  end_line: 3195
-  loc: 3195
-  verified_at: 2026-12-20T08:32:58Z
-  note: remeasured for 0.2.8342, where `_posture_frame` types its posture; it read 3194.
+  end_line: 3453
+  loc: 3453
+  verified_at: 2026-12-29T12:49:06Z
+  note: remeasured for 0.2.8359 (GitHub #499); it read 3195.
 - path: `src/melder/mutation_research/mutation_configuration.py`
   start_line: 1
   end_line: 693
@@ -14245,14 +14246,14 @@ Modules of `src/melder/crystallizer/crystal_loader_system/`:
 
 - path: `src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py`
   start_line: 1
-  end_line: 524
-  loc: 524
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 513
+  loc: 513
+  verified_at: 2026-12-29T12:49:06Z
 - path: `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py`
   start_line: 1
-  end_line: 548
-  loc: 548
-  verified_at: 2026-12-19T22:08:40Z
+  end_line: 552
+  loc: 552
+  verified_at: 2026-12-29T12:49:06Z
 - path: `src/melder/crystallizer/crystal_loader_system/graft_runner.py`
   start_line: 1
   end_line: 763
@@ -14260,9 +14261,9 @@ Modules of `src/melder/crystallizer/crystal_loader_system/`:
   verified_at: 2026-10-25T11:32:52Z
 - path: `src/melder/crystallizer/crystal_loader_system/load_admission.py`
   start_line: 1
-  end_line: 633
-  loc: 633
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 488
+  loc: 488
+  verified_at: 2026-12-29T12:49:06Z
 - path: `src/melder/crystallizer/crystal_loader_system/load_collisions.py`
   start_line: 1
   end_line: 516
@@ -15170,7 +15171,7 @@ through it; since 0.2.8340 a frame birth only, and the crystallizer's load
 verbs submit `CHECKPOINT_LOAD` and `FORMATION_LOAD`; since 0.2.8341 a call
 can nest under an open session on its thread; see
 `src/melder/aether/aether.py:224-237`, `:1286-1318` and `:1436-1498`, and
-`src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368`.
+`src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:296-366`.
 The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1312` and `:1428-1477` at 0.2.8340.)
 
 - `src/melder/aether/aetheric_mediator/admission_orchestrator.py`
@@ -15511,8 +15512,8 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
 - `src/melder/crystallizer/crystal_loader_system/graft_runner.py`
   The spell-index graft runner (spell_index_graft 2026-07-12)
 - `src/melder/crystallizer/crystal_loader_system/load_admission.py`
-- `src/melder/crystallizer/crystal_loader_system/load_collisions.py` (0.2.8359)
   The small admission plane for load transactions (owner design, 2026-07-09; renamed BootMediat...
+- `src/melder/crystallizer/crystal_loader_system/load_collisions.py` (0.2.8359) - what is there already, asked by the restore engine
 - `src/melder/crystallizer/crystal_loader_system/load_plan.py`
   Declarative load plan for one mediated boot transaction (V3 unfold identity)
 - `src/melder/crystallizer/crystal_loader_system/restore_engine.py` - Detached outcome record for one restore run
@@ -15925,7 +15926,7 @@ payloads are byte-compatible supersets (the "admission" key is additive).
   authority spans ("the loading thread has all control"); since 0.2.8340
   each span sits inside the load's Aetheric Mediator claim, taken before
   the gate and ended after its release
-  (`src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-530`).
+  (`src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:296-534`).
 - Caching posture travels with the rest (2026-09-26): bind_frame_configuration's copy branch carries
   system_caching_enabled and system_cache_root_path into the frame-owned posture. Since 0.2.8354 that path names a
   folder inside Melder's cache folder.
@@ -16026,7 +16027,7 @@ payloads are byte-compatible supersets (the "admission" key is additive).
   law; seals via activate() - the config's emission factor AND root
   activation's hard gate).
 - _replay_mutation_research = BUILD stage on the canonical slot: no twin = NO-OP; folded "cleaned" = honest
-  shortfall; else reload verb (per-key shortfalls) -> Aether()._get_mutation_research() (hosted accessor; an
+  shortfall; else reload verb (per-key shortfalls) -> Aether()._get_mutation_research() (hosted accessor;
   the root is off here, since a load that brings it while it is active was refused, 0.2.8359) -> configure, with the
   way back recorded ->
   activate(hydrate_from_record=False) (engine owns FOLDED truth) -> load_recorded_composition; pre-Phase-B =
