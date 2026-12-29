@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29514
-CONTENT_SHA256 = '4b72c93cb058fc49ec668b9d263e4dc4321a301b51e814c91e3d777caee23a57'
+LINE_COUNT = 29515
+CONTENT_SHA256 = 'fcd8f9504afee382a759662847f5a3467c92c606d9e0ddd429a02ee77a02e143'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `e8b20aec6396b3715f67dda622fec8fbe3c428afaf457c539dfcdff4dd5b793c`
+- source_sha256: `85cc3a4ef97c00e48813bdba38d9fdf90bb75ac252aeb9ef7d13516403cbdf5a`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `27709057a6a75ddb9dee998dd9c37db5fa78ee2c230aaaaf321b0792f129bfa5`
+- source_sha256: `e49e7732fdde2229c60b7a1ad84c39e0124089d3b5becf98dd96d5cd842c95e8`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `dfe823b62684abce634a0ec6fcef56d8919faeb6340af54ecc9eda874cff599c`
+- source_sha256: `304578d78641f4e58eda6baa50aec1985a4897bc45ba161428d817a8e7050e23`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `9e5928e033705316cffddf7bfece3fc4235ae964035c8d54164a246c7f7c5376`
+- source_sha256: `675ac0c436b9152f2d680a7b778ca1afa5b25ef0692ec0c9d6f9e86e1acf15fa`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `110f7a3e2e20dc131dcf9284d5fe8b92123154f5c1245b27981923b523f54f59`
+- source_sha256: `484e1d9428b42f9a28c11118b681dab070624df6312f14564a06e1b75d4771d9`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `0ae9f05e655aaf201a4a0db7c51756967a9a4a243a9a3bbbc136a76a869c6652`
+- source_sha256: `65a3b1ad5e282b750e81c4605e7ff4fa163b15660ca4daff69939c1ceb0a9e48`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `a9a7a50015c48203b1288b759d345bd1d5fea2566889b43150ec3f173d18593d`
+- source_sha256: `7778bedb74f97f8366453348de2f86f698200eb18df9cec5c66b7ac99e7cee1e`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `189f745f6b66e5224eba415ac5592c1e617ef5848fe00e49d12f32a84403ae75`
+- source_sha256: `6b2de5c6b545f7cdf5e204d585fecae61decc097f07d0a6ca13cdc81acff0f27`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `55c663667be1e18a0ef3a001007adf2e98377a10501c349522d5ffb57588ca9b`
+- source_sha256: `9412522f1eba91926bb97743c1e7532b5eb97ede7e34af329bf4c7acb7f64104`
 - nodes: 1
 
 ### Nodes
@@ -16718,7 +16718,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/asset_management/asset_management_system.py
 
-- source_sha256: `16bbe316b48ffc48835881078781dcc42f9e94b7ce4f97d1cdd1670f008f8400`
+- source_sha256: `222658fae936abc0b61f895978a2389440fdd6d347032999444405507687adb8`
 - nodes: 2
 
 ### Nodes
@@ -16736,18 +16736,19 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `AssetManagementSystem` (class)
 
 - id: `melder.crystallizer.asset_management.asset_management_system.AssetManagementSystem`
-- defined at: `src/melder/crystallizer/asset_management/asset_management_system.py:38`
+- defined at: `src/melder/crystallizer/asset_management/asset_management_system.py:40`
 - extends: `Cleanable`
 - role: Bytes-at-rest custody (S3): cache files, formation files, and the ExternalPersistenceManager DB seam over a borrowed record.
 - responsibilities:
-  - flush_checkpoint = seal-then-ship (cache write, FIFO retention at the record's live cap, lenient upload leg; one feedstock pull)
+  - flush_checkpoint = seal-then-ship (cache write, FIFO retention at the record's live cap, lenient upload leg; one feedstock pull); without an id it takes only what isn't written and uploaded yet, kept as two sets of ids in memory (0.2.8356, GitHub #512)
   - reload lanes (cache/remote) feed the record's insert sink insert-if-absent; a cached file that another program has just deleted is left out
   - formation file store/load/list
   - EPM configure/describe/reload_from_external
   - hands the Aether's StorageFolders on to its CrystallizerCache (0.2.8354)
+  - reload_newest_checkpoint reads the profile's newest checkpoint alone, from the folder or the database (newest id; a tie by created_at, then number), writes what came from the database into the folder, and reads them all only for a part of an older version (0.2.8356)
 - owns_state: `CrystallizerCache`, `optional ExternalPersistenceManager`
 - phases: `runtime`
-- public methods: `apply_external_retention`, `cleanup`, `configure_external_persistence_manager`, `delete_cached_checkpoint`, `delete_formation`, `describe_external_interface`, `describe_external_persistence_manager`, `emission_tap_enabled`, `fetch_index_graft`, `flush_checkpoint`, `list_cached_checkpoint_ids`, `list_formations` (+9 more)
+- public methods: `apply_external_retention`, `cleanup`, `configure_external_persistence_manager`, `delete_cached_checkpoint`, `delete_formation`, `describe_external_interface`, `describe_external_persistence_manager`, `emission_tap_enabled`, `fetch_index_graft`, `flush_checkpoint`, `list_cached_checkpoint_ids`, `list_formations` (+10 more)
 
 ### Edges out
 
@@ -16782,7 +16783,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/asset_management/crystallizer_cache.py
 
-- source_sha256: `f27227e261fa30bf48bcb2bae9f135bf09e484e6f57d65d671dac6d01b5b73e6`
+- source_sha256: `f9453e5cadd036b0e7986060a5c90ef92a3b1a273f54ac2c327f242e0f65686a`
 - nodes: 2
 
 ### Nodes
@@ -16800,11 +16801,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CrystallizerCache` (class)
 
 - id: `melder.crystallizer.asset_management.crystallizer_cache.CrystallizerCache`
-- defined at: `src/melder/crystallizer/asset_management/crystallizer_cache.py:14`
+- defined at: `src/melder/crystallizer/asset_management/crystallizer_cache.py:16`
 - extends: `Cleanable`
 - role: Disk clerk for checkpoints and formations: JSON files in a folder for each profile, in the data folder that StorageFolders names.
 - responsibilities:
-  - writes whole files at {data folder}/{profile}/{checkpoint_id}.json: a tmp file of the writer's own, then a rename that is tried again on Windows (legacy flat reads tolerated); a refused write raises StorageFolderError, which names the folder and MELDER_HOME
+  - writes whole files at {data folder}/{profile}/{checkpoint_id}.json.gz, packed with gzip: a tmp file of the writer's own, then a rename that is tried again on Windows (plain .json of older versions and legacy flat paths are still read; a damaged file raises ValueError naming it); a refused write raises StorageFolderError, which names the folder and MELDER_HOME
   - FIFO file retention at the checkpoint limit (enforce_cache_retention); the oldest is the earliest file name, a ULID, and no file is opened (0.2.8353)
   - per-profile listings feed reload_profile_from_cache
   - borrows the Aether's StorageFolders (makes one without); programs that share a profile share its folder and its limit, and a file that another one deleted or holds open is no error (0.2.8354, GitHub #488)
@@ -16834,7 +16835,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/asset_management/external_persistence_manager.py
 
-- source_sha256: `f8728a8c58f356386402f632b80405a4ed0afc76fee7cde49105d4294b984bb2`
+- source_sha256: `127ac8948217a5aa422a90ab7dfe0941738052bca033fde5400e8eee18d4388b`
 - nodes: 2
 
 ### Nodes
@@ -16857,11 +16858,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Crystallizer-owned remote transport (the DB opt-in) built on USER callables.
 - responsibilities:
   - uploads flushed cached items (lenient default posture with failure diagnostics; strict optional)
-  - downloads single checkpoints and whole profiles (loud refusals on missing handlers/inconsistent remotes)
+  - lists a profile's checkpoints and downloads one of them or all (loud refusals on missing handlers/inconsistent remotes)
   - records as presence flags only (callables never enter the record)
 - owns_state: `configuration`, `upload_failure_count`
 - phases: `runtime`
-- public methods: `cleanup`, `delete_unit`, `describe`, `download_checkpoint`, `download_profile`, `fetch_unit`, `has_store_handler`, `list_units`, `store_enabled`, `store_failure_count`, `store_unit`, `stream_emissions_enabled` (+3 more)
+- public methods: `cleanup`, `delete_unit`, `describe`, `download_checkpoint`, `download_listed_checkpoint`, `download_profile`, `fetch_unit`, `has_store_handler`, `list_checkpoint_ids`, `list_units`, `store_enabled`, `store_failure_count` (+5 more)
 
 ### Edges out
 
@@ -16935,7 +16936,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/asset_management/mesh_interface_contract.py
 
-- source_sha256: `886d964f194bbc85dea8c2d425e6db39e1f6b4a4e33de4fd9c02fdaa82bb21b2`
+- source_sha256: `1c6d143f7ff2a830d1ea59e9ba580ba6ddc0c7e36dab64459f03b44ac1978bd8`
 - nodes: 2
 
 ### Nodes
@@ -16965,7 +16966,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/configuration/crystallizer_configuration.py
 
-- source_sha256: `d0d69c5dfe337267e314a03f42a08e0edaa685ac2bb7c94a52b84853befc1975`
+- source_sha256: `770f8a32f137027dfc023b95437fe4863336c2fbdb6f2e71e7f21eb534d8af5b`
 - nodes: 2
 
 ### Nodes
@@ -18259,7 +18260,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py
 
-- source_sha256: `291422a0a82b41e298731af45f8db07571d72db2307d8c8077a41968fdc49e83`
+- source_sha256: `602cd49a168f740087fe5d0b957232545da6e51f17a6350c6d148842728dd5bd`
 - nodes: 2
 
 ### Nodes
@@ -18280,7 +18281,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Single-use fluent pod-boot lane composing ONLY Crystallizer facades.
 - responsibilities:
-  - activate -> attach manager -> cache reload (fresh-ever pods legally boot empty) -> remote pull with local re-store -> chain-verify gate (broken refuses) -> load_checkpoint of the checkpoint that the chain report names, the one made last (0.2.8354, GitHub #511)
+  - activate -> attach manager -> reload_newest_checkpoint, from the folder or the database (fresh-ever pods legally boot empty; 0.2.8356) -> chain-verify gate (broken refuses; parts of older versions only) -> load_checkpoint of the checkpoint that the chain report names, the one made last (0.2.8354, GitHub #511)
   - returns one bootstrap report (reload summaries, chain verdict, restore report)
   - creates its profile when the process doesn't know it and makes it the active one, so what the program records goes there too (0.2.8354)
 - owns_state: `held configurations until consumed`
@@ -18439,7 +18440,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/load_admission.py
 
-- source_sha256: `4387a61ca8702389b211dc27fe141ecef89dc48cba6f2c2c001f6a9020fe88ed`
+- source_sha256: `9bcbba1899840ed537e0d545028ceedf656d8127114e15df139e5eca172e11f7`
 - nodes: 2
 
 ### Nodes
@@ -18544,7 +18545,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `8541f5cdacebc7a0451991830544299a1cb2f281a6e07ab3ba2d62dd109c4a46`
+- source_sha256: `954b60cca5cd3a09cb7e0cad69e2c579e6ad398c30e7bb2251c64c8de1306d46`
 - nodes: 3
 
 ### Nodes
@@ -18583,7 +18584,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Single-use world restorer: folds a checkpoint chain, preflights it and replays it through the runtime's verbs; a failed replay cleans the units it recorded, newest first.
 - responsibilities:
-  - fold: oldest-first later-wins with tombstones and custody routing; journal-without-payload is an honesty shortfall
+  - fold: oldest-first later-wins with tombstones and custody routing; a whole checkpoint is one window without tombstones; journal-without-payload, possible only in parts of older versions, is an honesty shortfall (0.2.8356)
   - replays aether -> crystallizer policy (report) -> MR reload -> nexus -> frames -> books/binds/conjure/staged/selections -> links -> clusters -> contracts; with a scheduler the stages after MR run as dependency levels (nexus and frames share the first)
   - configuration rebuilds go through the recorded-payload reload verbs; rejected, missing or backfilled keys are filed as shortfalls
   - M3: rebuilds recorded synthetic modules (register->publish->execute) before hydration
@@ -18669,7 +18670,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystallizer.py
 
-- source_sha256: `f46f13bbcb232d8ebb2522fd2cb8dc9907b74775e903642b9462367f340a5984`
+- source_sha256: `589c3e59da11df455aca9853279bd54356bd65b4fdaea5c317d1a4355d652225`
 - nodes: 2
 
 ### Nodes
@@ -18701,7 +18702,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - logs an automatic checkpoint that can't be written (StorageFolderError) at WARNING and keeps it in memory; its logger is silent until activate() (0.2.8354, GitHub #488)
 - owns_state: `_id`, `_configuration`, `_configured`, `_activated`, `_persistence_system`, `_asset_management_system`, `_crystal_loader_system`, `_checkpoint_interval_seconds`, `_last_automatic_checkpoint_monotonic`, `_auto_flush_checkpoints`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `activate`, `activated`, `active_profile_name`, `analyze_checkpoint`, `analyze_formation`, `analyze_impact`, `apply_external_retention`, `capture_index_graft`, `checkpoint_replay_data`, `cleanup`, `clear_profile`, `configuration` (+54 more)
+- public methods: `activate`, `activated`, `active_profile_name`, `analyze_checkpoint`, `analyze_formation`, `analyze_impact`, `apply_external_retention`, `capture_index_graft`, `checkpoint_replay_data`, `cleanup`, `clear_profile`, `configuration` (+55 more)
 
 ### Edges out
 
@@ -19272,7 +19273,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/persistence_crystal.py
 
-- source_sha256: `825bd877b9b237c6a90faf1a68e03c485f07792c595b774997f494389db285c0`
+- source_sha256: `aa55a9d6bb06b626610fb4efb0fbc1a53782d61e75cad6257fd1fb277faf99df`
 - nodes: 2
 
 ### Nodes
@@ -19292,15 +19293,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.crystallizer.persistence.persistence_crystal.PersistenceCrystal`
 - defined at: `src/melder/crystallizer/persistence/persistence_crystal.py:11`
 - extends: `Cleanable`
-- role: One sealed checkpoint: journal window + captured payloads; the durable unit.
+- role: One sealed checkpoint: the whole recorded world of one profile at one moment; the durable unit.
 - responsibilities:
   - replay_data() feeds the restore engine
   - to_cached_item()/from_cached_item() is the JSON codec for cache/DB transport
   - deeply detaches nested captured values at sealed checkpoint input and export boundaries
   - carries its line of saves (line_id, None for a checkpoint of 0.2.8353 or older) and its number in that line, from 1 (0.2.8354, GitHub #510)
+  - holds payloads that checkpoints of one run share while unchanged, lets go of them at cleanup, and hands copies out; to_item_for_writing alone gives the shared ones; whole says a load needs no other checkpoint, and a part of 0.2.8355 or older keeps its journal window and record version (0.2.8356, GitHub #512)
 - owns_state: `_journal_segment`, `_captured_payloads`, `_sequence_range`
 - phases: `runtime`
-- public methods: `checkpoint_number`, `cleanup`, `created_at`, `describe`, `description`, `from_cached_item`, `id`, `line_id`, `profile_name`, `replay_data`, `sequence_range`, `to_cached_item`
+- public methods: `checkpoint_number`, `cleanup`, `created_at`, `describe`, `description`, `from_cached_item`, `id`, `line_id`, `profile_name`, `replay_data`, `sequence_range`, `to_cached_item` (+2 more)
 
 ### Edges out
 
@@ -19311,11 +19313,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - `melder.crystallizer.persistence.persistence_crystal.PersistenceCrystal` -> `melder.crystallizer.persistence.record_version.RecordVersion`: to_cached_item stamps; from_cached_item gates on the recorded major.
 
-### Edge candidates (1, unconfirmed)
+### Edge candidates (2, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.crystallizer.persistence.persistence_crystal.PersistenceCrystal` creates `ValueError`
+- `melder.crystallizer.persistence.persistence_crystal.PersistenceCrystal` creates `RuntimeError`
 
 <!-- END FILE: src/melder/crystallizer/persistence/persistence_crystal.py -->
 
@@ -19323,7 +19326,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/persistence_profile.py
 
-- source_sha256: `0850e3985c9f32c5ebe1add1d269fc4086bf129ec4a1bb1d49033492ffded123`
+- source_sha256: `4a08bb7c492f64833d08e1d780658dbc8369b5c00fbac33a72c44d462b513a29`
 - nodes: 2
 
 ### Nodes
@@ -19341,21 +19344,18 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `PersistenceProfile` (class)
 
 - id: `melder.crystallizer.persistence.persistence_profile.PersistenceProfile`
-- defined at: `src/melder/crystallizer/persistence/persistence_profile.py:30`
+- defined at: `src/melder/crystallizer/persistence/persistence_profile.py:48`
 - extends: `Cleanable`
-- role: One recorded world: replace-on-emit twin stores plus the insertion-ordered emission journal.
+- role: One recorded world: replace-on-emit twin stores, and the whole capture that a checkpoint seals.
 - responsibilities:
   - records every twin kind (root singletons, frames, books, conduits, indexes, contracts, clusters, spell custody)
-  - journals (sequence, kind, key) per emission; tombstones on evictions
-  - captures delta windows (capture_segment_since) with custody_location annotation
-  - journals conduit-only tombstones and preserves pooled-ID chronology in captures
   - selects formation subtrees with required named/root ancestry and embedded unnamed support
   - keys spell custody by custody key (the spell id, or "<spell_id>@<frame>" under per-frame spell ids); activity and removal address one frame's copy, and a lookup without frame_name answers the lowest frame key
-  - the emission journal is not trimmed by a checkpoint; only clear() empties it
-  - names its line of saves and counts its checkpoints (line_id, checkpoint_count); a new line begins with a new profile object and with clear() (0.2.8354, GitHub #510)
+  - counts its checkpoints (checkpoint_count), anew with each profile object and after clear()
+  - keeps no journal (0.2.8356, GitHub #512): capture_whole returns every recorded unit and nothing that was removed, spells with their custody_location; a payload is made once and shared until the unit is recorded anew
 - owns_state: `_lock`, `_profile_name`, `_emission_sequence`, `_emission_log`, `_last_checkpoint_sequence`, `_aether_crystal`, `_crystallizer_crystal`, `_nexus_crystal`, `_mutation_research_crystal`, `_nexus_state`, `_mutation_research_state`, `_frame_crystals_by_name`, `_spellbook_crystals_by_id`, `_conduit_crystals_by_id`, `_spell_index_crystals_by_index_id`, `_contract_crystals_by_contract_id`, `_cluster_crystals_by_cluster_id`, `_spell_crystals_by_spell_id`, `_inactive_spell_crystals_by_spell_id`
 - phases: `runtime`
-- public methods: `capture_formation_slice`, `capture_index_graft`, `capture_segment_since`, `checkpoint_count`, `cleanup`, `clear`, `describe`, `describe_mutation_research_record`, `describe_spell_crystals`, `get_spell_crystal`, `last_checkpoint_sequence`, `line_id` (+14 more)
+- public methods: `capture_formation_slice`, `capture_index_graft`, `capture_whole`, `checkpoint_count`, `cleanup`, `clear`, `count_checkpoint`, `describe`, `describe_mutation_research_record`, `describe_spell_crystals`, `get_spell_crystal`, `profile_name` (+12 more)
 
 ### Edges out
 
@@ -19381,7 +19381,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/persistence_system.py
 
-- source_sha256: `8d91792ecf1875d164b63330938e7ef29c5bd76f348ed653c93614b7fcf7a22d`
+- source_sha256: `a446baa59bd2a9926eb3025ae039d221cb5df3b9697360b8fb7cd661d253df82`
 - nodes: 2
 
 ### Nodes
@@ -19404,16 +19404,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Owns the in-memory persistence record: the named profiles (one active) and the checkpoint ledger.
 - responsibilities:
   - routes twin emissions to the ACTIVE profile
-  - seals checkpoints, each with the profile's line_id and the next number of that line
-  - verifies the fold-safety of the profile's newest line of saves and names its last checkpoint (verify_checkpoint_chain; newest by created_at, then number)
+  - seals checkpoints, each the profile's whole record with the next number of its run (0.2.8356)
+  - names the profile's newest checkpoint and says whether a load of it has what it needs (verify_checkpoint_chain): a whole one is intact, the parts of an older version are judged as a chain
   - create_checkpoint caps the ledger, all profiles together, at max_persistence_crystals by evicting the earliest inserted; insert_cached_items does not evict
-  - detach_profile_chain hands the loader a detached replay chain of one line of saves, copied under the lock
+  - detach_profile_chain hands the loader a whole checkpoint alone, or a part's chain of one line of saves, detached, copied under the lock
   - inserts cached items insert-if-absent (cache and external-manager import sinks)
   - routes conduit-only removal to the active profile without loader dependencies
   - passes custody keys and frame-aware custody lookups through to the active profile
 - owns_state: `_lock`, `_profiles_by_name`, `_active_profile_name`, `_checkpoint_crystals_by_id`, `_max_persistence_crystals`
 - phases: `runtime`
-- public methods: `active_profile`, `active_profile_name`, `cached_item_form`, `cached_item_forms`, `capture_formation_record`, `capture_index_graft`, `checkpoint_replay_data`, `cleanup`, `clear_profile`, `create_checkpoint`, `create_profile`, `default_profile` (+27 more)
+- public methods: `active_profile`, `active_profile_name`, `cached_item_form`, `capture_formation_record`, `capture_index_graft`, `checkpoint_replay_data`, `cleanup`, `clear_profile`, `create_checkpoint`, `create_profile`, `default_profile`, `delete_profile` (+27 more)
 
 ### Edges out
 
@@ -19444,7 +19444,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/record_version.py
 
-- source_sha256: `a39bba117e34ef8d94f68ad5d29660cf54d32d5165c00a9268226b8923e76b53`
+- source_sha256: `e623e928cbad60ff8ed38157d58bf4ec12a8e3e02723e7dfed294908eda3a261`
 - nodes: 2
 
 ### Nodes
@@ -19464,7 +19464,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - id: `melder.crystallizer.persistence.record_version.RecordVersion`
 - defined at: `src/melder/crystallizer/persistence/record_version.py:18`
-- role: Static record-schema version authority (stamp 5.2.0; readers gate on MAJOR, from OLDEST_READABLE_MAJOR 5 to the current; absent stamps read 0.0.0).
+- role: Static record-schema version authority (stamp 6.0.0; readers gate on MAJOR, from OLDEST_READABLE_MAJOR 5 to the current; absent stamps read 0.0.0).
 - responsibilities:
   - stamps cached items, formation records, and emission-tap envelopes
   - refuses newer-major payloads, and payloads below OLDEST_READABLE_MAJOR, at the read gates
@@ -19478,8 +19478,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - uses patch 5.0.1 (0.2.8302, #327) to note that a module inside a Python environment records as a site package or unknown, never user source; no key or shape changed and 5.0.0 records read alike
   - uses minor 5.1.0 (0.2.8322, #351) for an elastic managed spell's five retention settings on its spell crystal, each written only when the binding set it; 5.0 readers ignore them and a 5.0 record replays them unset
   - uses minor 5.2.0 (0.2.8354, GitHub #510) for a checkpoint's line_id; a checkpoint without one loads as before and 5.1 readers ignore it
+  - uses major 6.0.0 (0.2.8356, GitHub #512) for whole checkpoints (holds_whole_world, WHOLE_CHECKPOINT_MAJOR); one number for checkpoints, formations, index grafts and envelopes, so an older version refuses them all
 - phases: `runtime`
-- public methods: `check_readable`, `of`, `parse`, `stamp`
+- public methods: `check_readable`, `holds_whole_world`, `of`, `parse`, `stamp`
 
 ### Edge candidates (1, unconfirmed)
 

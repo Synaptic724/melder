@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py",
- "source_sha256": "291422a0a82b41e298731af45f8db07571d72db2307d8c8077a41968fdc49e83",
+ "source_sha256": "602cd49a168f740087fe5d0b957232545da6e51f17a6350c6d148842728dd5bd",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.bootstrap_loader": {
@@ -46,10 +46,10 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "8000b0b5634f64166227f08bea90f1a0bd1f394d99432a47284e2907256d9ab8",
+   "span_sha256": "bde764f5d49b3935af587b898fe5fe47520598af968b8456e9bed30d9728aa64",
    "role": "Single-use fluent pod-boot lane composing ONLY Crystallizer facades.",
    "responsibilities": [
-    "activate -> attach manager -> cache reload (fresh-ever pods legally boot empty) -> remote pull with local re-store -> chain-verify gate (broken refuses) -> load_checkpoint of the checkpoint that the chain report names, the one made last (0.2.8354, GitHub #511)",
+    "activate -> attach manager -> reload_newest_checkpoint, from the folder or the database (fresh-ever pods legally boot empty; 0.2.8356) -> chain-verify gate (broken refuses; parts of older versions only) -> load_checkpoint of the checkpoint that the chain report names, the one made last (0.2.8354, GitHub #511)",
     "returns one bootstrap report (reload summaries, chain verdict, restore report)",
     "creates its profile when the process doesn't know it and makes it the active one, so what the program records goes there too (0.2.8354)"
    ],
@@ -59,7 +59,7 @@
    "phases": [
     "init"
    ],
-   "semantics_authored_against": "8000b0b5634f64166227f08bea90f1a0bd1f394d99432a47284e2907256d9ab8"
+   "semantics_authored_against": "bde764f5d49b3935af587b898fe5fe47520598af968b8456e9bed30d9728aa64"
   }
  },
  "edges_out": [

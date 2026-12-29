@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
- "source_sha256": "8541f5cdacebc7a0451991830544299a1cb2f281a6e07ab3ba2d62dd109c4a46",
+ "source_sha256": "954b60cca5cd3a09cb7e0cad69e2c579e6ad398c30e7bb2251c64c8de1306d46",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.restore_engine": {
@@ -98,10 +98,10 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2d04b79e8d3165f1ee50c4e202372f113fe5e7f5289f5e2a7c0b91bcf2a71a5a",
+   "span_sha256": "10fd06d138cdb819d96e07ace5c63587de4a9046a7c7425b3c8f38020f538dff",
    "role": "Single-use world restorer: folds a checkpoint chain, preflights it and replays it through the runtime's verbs; a failed replay cleans the units it recorded, newest first.",
    "responsibilities": [
-    "fold: oldest-first later-wins with tombstones and custody routing; journal-without-payload is an honesty shortfall",
+    "fold: oldest-first later-wins with tombstones and custody routing; a whole checkpoint is one window without tombstones; journal-without-payload, possible only in parts of older versions, is an honesty shortfall (0.2.8356)",
     "replays aether -> crystallizer policy (report) -> MR reload -> nexus -> frames -> books/binds/conjure/staged/selections -> links -> clusters -> contracts; with a scheduler the stages after MR run as dependency levels (nexus and frames share the first)",
     "configuration rebuilds go through the recorded-payload reload verbs; rejected, missing or backfilled keys are filed as shortfalls",
     "M3: rebuilds recorded synthetic modules (register->publish->execute) before hydration",
@@ -139,7 +139,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "2d04b79e8d3165f1ee50c4e202372f113fe5e7f5289f5e2a7c0b91bcf2a71a5a"
+   "semantics_authored_against": "10fd06d138cdb819d96e07ace5c63587de4a9046a7c7425b3c8f38020f538dff"
   }
  },
  "edges_out": [

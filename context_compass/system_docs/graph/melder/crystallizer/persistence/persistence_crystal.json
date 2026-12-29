@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/persistence/persistence_crystal.py",
- "source_sha256": "825bd877b9b237c6a90faf1a68e03c485f07792c595b774997f494389db285c0",
+ "source_sha256": "aa55a9d6bb06b626610fb4efb0fbc1a53782d61e75cad6257fd1fb277faf99df",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.persistence.persistence_crystal": {
@@ -43,20 +43,23 @@
     "profile_name",
     "replay_data",
     "sequence_range",
-    "to_cached_item"
+    "to_cached_item",
+    "to_item_for_writing",
+    "whole"
    ],
    "shape": {
-    "method_count": 12,
+    "method_count": 15,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "d6143e23f3e369438cca40875b113ca90e12754bca1fc93316fa4e6322064ddf",
-   "role": "One sealed checkpoint: journal window + captured payloads; the durable unit.",
+   "span_sha256": "f7b6b13dbb2ad75260ca83a7c046d3606c369bbccb725f3531151e7a13710753",
+   "role": "One sealed checkpoint: the whole recorded world of one profile at one moment; the durable unit.",
    "responsibilities": [
     "replay_data() feeds the restore engine",
     "to_cached_item()/from_cached_item() is the JSON codec for cache/DB transport",
     "deeply detaches nested captured values at sealed checkpoint input and export boundaries",
-    "carries its line of saves (line_id, None for a checkpoint of 0.2.8353 or older) and its number in that line, from 1 (0.2.8354, GitHub #510)"
+    "carries its line of saves (line_id, None for a checkpoint of 0.2.8353 or older) and its number in that line, from 1 (0.2.8354, GitHub #510)",
+    "holds payloads that checkpoints of one run share while unchanged, lets go of them at cleanup, and hands copies out; to_item_for_writing alone gives the shared ones; whole says a load needs no other checkpoint, and a part of 0.2.8355 or older keeps its journal window and record version (0.2.8356, GitHub #512)"
    ],
    "owns_state": [
     "_journal_segment",
@@ -66,7 +69,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "d6143e23f3e369438cca40875b113ca90e12754bca1fc93316fa4e6322064ddf"
+   "semantics_authored_against": "f7b6b13dbb2ad75260ca83a7c046d3606c369bbccb725f3531151e7a13710753"
   }
  },
  "edges_out": [
@@ -81,6 +84,12 @@
   {
    "from": "melder.crystallizer.persistence.persistence_crystal.PersistenceCrystal",
    "to_label": "ValueError",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.crystallizer.persistence.persistence_crystal.PersistenceCrystal",
+   "to_label": "RuntimeError",
    "relation": "creates",
    "confidence": "candidate"
   }

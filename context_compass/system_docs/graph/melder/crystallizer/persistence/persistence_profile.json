@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/persistence/persistence_profile.py",
- "source_sha256": "0850e3985c9f32c5ebe1add1d269fc4086bf129ec4a1bb1d49033492ffded123",
+ "source_sha256": "4a08bb7c492f64833d08e1d780658dbc8369b5c00fbac33a72c44d462b513a29",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.persistence.persistence_profile": {
@@ -26,7 +26,7 @@
    "label": "PersistenceProfile",
    "kind": "class",
    "file": "src/melder/crystallizer/persistence/persistence_profile.py",
-   "lineno": 30,
+   "lineno": 48,
    "bases": [
     "Cleanable"
    ],
@@ -34,17 +34,15 @@
    "public_methods": [
     "capture_formation_slice",
     "capture_index_graft",
-    "capture_segment_since",
+    "capture_whole",
     "checkpoint_count",
     "cleanup",
     "clear",
+    "count_checkpoint",
     "describe",
     "describe_mutation_research_record",
     "describe_spell_crystals",
     "get_spell_crystal",
-    "last_checkpoint_sequence",
-    "line_id",
-    "mark_checkpoint",
     "profile_name",
     "record",
     "record_mutation_research_state",
@@ -60,21 +58,18 @@
     "remove_spellbook_subtree"
    ],
    "shape": {
-    "method_count": 34,
+    "method_count": 32,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "7cced9b1ea245cc34f93785e31e46e0048222ba880758cd0d98a48e19dc9a6e5",
-   "role": "One recorded world: replace-on-emit twin stores plus the insertion-ordered emission journal.",
+   "span_sha256": "0e29c9124539aa01b8061243278d9f94abbf48676b5221d31bb9e9c0d5cdfd39",
+   "role": "One recorded world: replace-on-emit twin stores, and the whole capture that a checkpoint seals.",
    "responsibilities": [
     "records every twin kind (root singletons, frames, books, conduits, indexes, contracts, clusters, spell custody)",
-    "journals (sequence, kind, key) per emission; tombstones on evictions",
-    "captures delta windows (capture_segment_since) with custody_location annotation",
-    "journals conduit-only tombstones and preserves pooled-ID chronology in captures",
     "selects formation subtrees with required named/root ancestry and embedded unnamed support",
     "keys spell custody by custody key (the spell id, or \"<spell_id>@<frame>\" under per-frame spell ids); activity and removal address one frame's copy, and a lookup without frame_name answers the lowest frame key",
-    "the emission journal is not trimmed by a checkpoint; only clear() empties it",
-    "names its line of saves and counts its checkpoints (line_id, checkpoint_count); a new line begins with a new profile object and with clear() (0.2.8354, GitHub #510)"
+    "counts its checkpoints (checkpoint_count), anew with each profile object and after clear()",
+    "keeps no journal (0.2.8356, GitHub #512): capture_whole returns every recorded unit and nothing that was removed, spells with their custody_location; a payload is made once and shared until the unit is recorded anew"
    ],
    "owns_state": [
     "_lock",
@@ -100,7 +95,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "7cced9b1ea245cc34f93785e31e46e0048222ba880758cd0d98a48e19dc9a6e5"
+   "semantics_authored_against": "0e29c9124539aa01b8061243278d9f94abbf48676b5221d31bb9e9c0d5cdfd39"
   }
  },
  "edges_out": [
@@ -140,10 +135,14 @@
  "published_aliases": [],
  "imports": {
   "threading": "threading",
+  "deepcopy": "copy.deepcopy",
   "Dict": "typing.Dict",
+  "Iterator": "typing.Iterator",
   "List": "typing.List",
+  "Mapping": "typing.Mapping",
   "Optional": "typing.Optional",
   "Tuple": "typing.Tuple",
+  "Union": "typing.Union",
   "AetherCrystal": "melder.crystallizer.crystals.aether_crystal.AetherCrystal",
   "AethericFrameCrystal": "melder.crystallizer.crystals.aetheric_frame_crystal.AethericFrameCrystal",
   "ConduitCrystal": "melder.crystallizer.crystals.conduit_crystal.ConduitCrystal",
@@ -157,7 +156,6 @@
   "SpellCrystal": "melder.crystallizer.crystals.spell_crystal.SpellCrystal",
   "SpellbookCrystal": "melder.crystallizer.crystals.spellbook_crystal.SpellbookCrystal",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
-  "IDBuilder": "melder.utilities.helpers.id_builder.IDBuilder",
   "RecordVersion": "melder.crystallizer.persistence.record_version.RecordVersion"
  },
  "collapse_candidate": {

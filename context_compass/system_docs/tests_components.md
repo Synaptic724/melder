@@ -1728,8 +1728,16 @@ Protects (the counts are the tests that the runner collects):
   or an unusable home only costs the cache; what it reads is closed.
 - `tests/unit/melder/utilities/test_caching_system_limit.py` (12): at most 100 plans, the longest unsaved going first;
   any name of a world has a file, and two worlds never read each other's.
-- `tests/unit/melder/crystallizer/persistence/test_checkpoint_lines.py` (10): a load follows one line of saves, in the
-  record alone.
+- `tests/unit/melder/crystallizer/persistence/test_checkpoint_lines.py` (10): for parts of older versions, a load
+  follows one line of saves, in the record alone.
+- Whole checkpoints (0.2.8356, GitHub #512; read at commit ea734d3fd):
+  `tests/unit/melder/crystallizer/persistence/test_whole_checkpoints.py` (what is shared, copies, the version),
+  `tests/unit/melder/crystallizer/asset_management/test_stored_once_and_read_once.py` (a flush stores once, a start
+  reads the newest; the database is a stand-in) and
+  `tests/integration/melder/crystallizer/test_whole_checkpoints_integration.py` (each way in which a checkpoint went
+  missing, from the folder and from a database). Files of older versions are made from today's by
+  `tests/_older_checkpoints_support.py`; no real ones are kept, so that they load is shown against these.
+  Open (no test): real files of an older version, and Linux and macOS (not run).
 - `tests/component/melder/aether/test_aether_component_melder_home.py` (11): `with_melder_home` moves plans and saves,
   and is refused while a world exists.
 - `tests/component/melder/crystallizer/test_crystallizer_component_saves_that_fail.py` (4): a refused save, the late
@@ -6743,6 +6751,10 @@ graph TD
 ```
 
 ## Information Sources
+- `tests/unit/melder/crystallizer/persistence/test_whole_checkpoints.py`
+- `tests/unit/melder/crystallizer/asset_management/test_stored_once_and_read_once.py`
+- `tests/integration/melder/crystallizer/test_whole_checkpoints_integration.py`
+- `tests/_older_checkpoints_support.py`
 - `tests/unit/melder/utilities/storage/test_storage_folders.py`
 - `tests/unit/melder/utilities/test_asset_cache.py`
 - `tests/unit/melder/utilities/test_caching_system_limit.py`

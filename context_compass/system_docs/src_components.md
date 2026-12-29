@@ -3068,8 +3068,8 @@ Named lesser structure (2026-09-23):
 - Dynamic named acquisition emits ConduitCrystal after actual parent attachment. Its detached
   configuration carries role, root, immediate parent and ordered lineage_ancestors values. Unnamed
   support lives inside surviving named carriers, not in a separate live registry or reference counter.
-- emit_conduit_removed -> PersistenceSystem -> PersistenceProfile.remove_conduit_crystal journals
-  conduit_removed without removing the shared Book. Capture/fold preserve emit/remove/re-emit order
+- emit_conduit_removed -> PersistenceSystem -> PersistenceProfile.remove_conduit_crystal removes
+  the conduit's record without removing the shared Book. Capture/fold preserve emit/remove/re-emit order
   for a reused ID, while exported nested values cannot modify sealed historical checkpoints.
 - Formation selection includes the anchor's named subtree and required named/root ancestors;
   unnamed support remains embedded. ConduitHierarchy expands only surviving carriers and validates
@@ -3260,7 +3260,9 @@ Owned State:
   id, spell custody split active/inactive by custody key - the spell SHA, or
   "<SHA>@<frame>" under per-frame spell ids, 0.2.8214), three singleton
   twins, `_nexus_state`/`_mutation_research_state` switches, the emission
-  journal + checkpoint mark.
+  and checkpoint counters, and the payloads of its last capture (0.2.8356).
+- `AssetManagementSystem`: the ids written to the folder and those the attached database has got, in memory only
+  (0.2.8356).
 - Twin family (pure-data, `describe()`-detached): `AetherCrystal`, `AethericFrameCrystal`, `SpellbookCrystal`,
   `ConduitCrystal`, `NexusCrystal`, `MutationResearchCrystal`, `SpellCrystal` (L3; the whole family lives at package
   level in `crystallizer/crystals/`).
@@ -3271,7 +3273,7 @@ Lifecycle/Cleanup:
   a live record (or skip via the lifecycle-evidenced gates).
 - Replace-on-emit: a displaced twin/custody crystal is CLEANED; runtime
   holders must fetch fresh per use (never retain long-lived references).
-- `clear_profile` resets one profile's content, journal, mark, and state
+- `clear_profile` resets one profile's content, counters, captured payloads and state
   switches in place; `delete_profile` guards "default", falls selection
   back, and its sealed ledger crystals SURVIVE deletion.
 - `PersistenceCrystal` wipe = cleanup (reload from cache is the recovery).
@@ -3289,7 +3291,7 @@ Concurrency/Threading:
   after sealing instead and every subsequent sink verb re-attempts a failing seal - a hot loop driven by ordinary
   activity.
 - The ticker is ACTIVITY-DRIVEN and has NO BACKGROUND THREAD: every sink verb
-  calls it after recording, so a quiet world journals nothing and mints nothing.
+  calls it after recording, so a quiet world records nothing and mints nothing.
 - Related, and the reason the seal paths do not use `emit`: they call the
   `record` seam directly, because emit's cadence ticker could otherwise
   interleave an automatic seal mid-checkpoint. `record` is the same sink minus
@@ -3353,8 +3355,8 @@ Failure Modes:
   (see the dated sections below). `CrystallizerCache` is REAL and
   asset-owned: atomic JSON per checkpoint ULID in
   the data folder ({profile}/ scoped; 0.2.8354); misses raise a teach-grade
-  `KeyError`; `flush_checkpoint(id|None=all)` / `reload_cached_checkpoint`
-  (insert-if-absent, no retention on reload) /
+  `KeyError`; `flush_checkpoint(id|None=what isn't stored yet)` / `reload_cached_checkpoint` /
+  `reload_newest_checkpoint` (0.2.8356; insert-if-absent, no retention on reload) /
   `list_cached_checkpoint_ids` remain the byte-compatible facade lane; the
   user-DB seam is the asset-owned `ExternalPersistenceManager`.
 - A load whose plane admission is refused - another transaction holding a scope it needs past the plane's 30 s
@@ -15609,7 +15611,7 @@ facades only.
 - Twins are pure-data crystals (aether, crystallizer, nexus,
   mutation_research, frame, spellbook, conduit, spell_index, contract,
   cluster, spell custody) recorded replace-on-emit into the ACTIVE
-  PersistenceProfile with an insertion-ordered journal (sequence, kind, key).
+  PersistenceProfile; it keeps no journal (0.2.8356, GitHub #512).
 - Emission factors: configuration activation/freeze is each unit's emission
   moment. Three re-entry seams cover legally pre-frozen configurations
   (spellbook conjure re-freeze, nexus enable, aether root catch-up at
@@ -15620,25 +15622,22 @@ facades only.
   policy twin re-emits into each seal's window (`_emit_policy_twin`, direct
   record to keep the cadence ticker out of seal paths), so one cached
   crystal names the recording policy that made it.
-- Capture (`capture_segment_since`): full current twins for identities
-  journaled since the mark; spell custody payloads annotate
-  `custody_location`; tombstone kinds carry synthetic removal payloads;
-  state switches (nexus/MR) journal their flips.
+- Capture (`capture_whole`, 0.2.8356): every recorded unit with its complete state and nothing that was removed, in
+  record order; spell payloads say their `custody_location`, state switches stand under their state's name. A payload is
+  made once and handed out again until the unit is recorded anew.
 - SpellCrystal carries the full bind signature (module coordinates,
   spellframe NAME, existence/permissions names, disposal_method_names,
   profile_family) - content-derived SHA256 ids are STABLE across restore.
 
 #### Checkpoints, cache, retention
-- `create_checkpoint` seals the delta window into a PersistenceCrystal (ULID id; the profile's `line_id` and the next
-  number of that line, from its `checkpoint_count`, so no number comes twice when older ones drop out; 0.2.8354). Ledger
-  retention = `max_persistence_crystals` (FIFO dropout).
-- `verify_checkpoint_chain(profile)` - read-only fold-safety verdicts on the line of the profile's newest checkpoint
-  (by `created_at`, then number), named in `last_checkpoint_id`:
-  intact / truncated_prefix / broken / empty, with break evidence rows and
-  empty-window tolerance; full-dropout restarts detected via the first
-  retained window's start.
+- `create_checkpoint` seals the profile's whole record into a PersistenceCrystal (ULID id; the next number from the
+  profile's `checkpoint_count`; 0.2.8356). Ledger retention = `max_persistence_crystals` (FIFO dropout).
+- `verify_checkpoint_chain(profile)` - read-only, about the profile's newest checkpoint, named in
+  `last_checkpoint_id`: a whole one is "intact". For parts of an older version, fold-safety verdicts on their line:
+  intact / truncated_prefix / broken / empty, with break evidence rows and empty-window tolerance.
 - CrystallizerCache: profile-scoped layout
-  `{data folder}/{profile}/{checkpoint_id}.json` (written
+  `{data folder}/{profile}/{checkpoint_id}.json.gz` (gzip,
+  0.2.8356; plain `.json` of older versions is read, listed, counted and deleted alike; written
   whole under the writer's own temporary name, then renamed; a refused write raises `StorageFolderError`; legacy flat
   paths tolerated on read);
   `enforce_cache_retention` FIFO-caps cached files at the checkpoint limit on every flush (no DB emitter -> bounded
@@ -15647,16 +15646,19 @@ facades only.
   made.
 - A file that the system won't delete now stays for the next save, and `reload_profile_from_cache` leaves out one that
   another program has just deleted (0.2.8354).
+- `reload_newest_checkpoint(profile, include_external)` (0.2.8356) reads the newest one alone, from the folder or the
+  database, writes what came from the database into the folder, and reads them all only for a part.
 - `reload_checkpoint_from_cache` (one id) and `reload_profile_from_cache`
   (whole profile, insert-if-absent, idempotent) - a profile's cache folder
   IS its portable form.
 
 #### Restore (RestoreEngine, all-or-nothing)
-- `load_checkpoint(id)`: the checkpoints of the target's profile and line of saves, up to the target, detach under the
-  system lock (0.2.8354, GitHub #510; those of 0.2.8353 carry no line and count as one); the single-use engine runs
+- `load_checkpoint(id)`: a whole checkpoint detaches alone (0.2.8356); for a part of an older version, the parts of
+  its profile and line of saves up to it (0.2.8354, GitHub #510; without a line they count as one), under the system
+  lock; the single-use engine runs
   OUTSIDE it (replay re-enters the emit path). Fold = oldest-first, later-wins per (kind, key), tombstones mirror live
-  eviction match rules, custody routes on custody_location; journal-without-payload folds to an honesty shortfall, never
-  silently.
+  eviction match rules, custody routes on custody_location; in parts, journal-without-payload folds to an honesty
+  shortfall, never silently.
 - Canonical stage order (owner-ruled boot order):
   aether_configuration -> crystallizer_policy (boot-time report) ->
   mutation_research (report; excluded from restore) -> nexus (reload verb +
@@ -15691,14 +15693,16 @@ facades only.
 - Both flush paths ship local-cache-first then upload (lenient default:
   failures count into upload_failure_count and never break the seal lane).
 - `reload_profile_from_external` = manager download_profile -> system
-  insert_cached_items (generic insert-if-absent sink).
+  insert_cached_items (generic insert-if-absent sink). A start lists first (`list_checkpoint_ids`) and fetches one
+  (`download_listed_checkpoint`, 0.2.8356).
 
 #### CrystallizerBootstrap (the pod-restart lane)
 - src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py: single-use fluent builder composing ONLY
   facades: activate (defaults or supplied config; its profile is created if unknown and made active) -> attach manager
-  -> local cache reload (fresh-ever pods legally boot empty) -> remote pull + re-flush into the local cache ->
-  chain-verify gate (broken REFUSES) -> load_checkpoint on the checkpoint that the chain report names, the one made last
-  (0.2.8354, GitHub #511) -> report. Its with_preflight_gate knob is an accepted no-op: blocker refusal is STANDARD
+  -> `reload_newest_checkpoint` (folder or database; what the database gave is written into the folder, nothing is
+  sent back; a damaged newest file raises) -> formations -> chain-verify gate (broken REFUSES, parts only) ->
+  load_checkpoint on the checkpoint that the report names -> report. Only that one is in memory afterwards (0.2.8356,
+  GitHub #512). Its with_preflight_gate knob is an accepted no-op: blocker refusal is STANDARD
   admission (the engine gate; see the decomposition section).
 
 
@@ -15757,7 +15761,7 @@ facades only.
   `src/melder/crystallizer/crystal_analysis/strategies/dependency_view_strategy.py:DependencyViewStrategy.finalize`.
 - `crystallizer/persistence/` - the RECORD, ledger only:
   persistence_system.py + persistence_profile.py + persistence_crystal.py.
-  Verbs: profiles, twins/journal, checkpoint minting, retention, chain
+  Verbs: profiles, twins, checkpoint minting, retention, chain
   verify, cached_item_form/forms (flush feedstock), insert_cached_items
   (the sink), capture_formation_record, detach_profile_chain (loader
   feedstock). The record touches NO disk, NO DB, and constructs NO
@@ -15916,13 +15920,13 @@ payloads are byte-compatible supersets (the "admission" key is additive).
   emit means a concurrent same-kind emit may clean the twin
   mid-describe) and ships AFTER (local truth leads the mirror);
   lenient + counted; untapped worlds pay one property read.
-- persistence/record_version.py - RecordVersion (static authority, CURRENT "5.2.0" since 0.2.8354 (a checkpoint's
-  `line_id`, #510; "5.1.0" from 0.2.8322) - "5.0.0" at 0.2.8273, the patch "5.0.1" at 0.2.8302 (#327), the minor "5.1.0"
-  with #351's retention keys; corrected 2026-12-06, it read "5.0.0" since 0.2.8273 - key "record_version"): stamps
-  to_cached_item, capture_formation_record, and tap envelopes; check_readable refuses NEWER-major artifacts and, since
-  0.2.8273, majors below `OLDEST_READABLE_MAJOR` (5) at from_cached_item (covers cache + external reloads) and
-  load_formation_record; absent stamps read "0.0.0" (pre-versioning = oldest, refused since 0.2.8273). MAJOR breaks
-  shape or fences a rule older records cannot promise, MINOR adds keys, PATCH documents.
+- persistence/record_version.py - RecordVersion (static authority, CURRENT "6.0.0" since 0.2.8356 (whole checkpoints,
+  #512; "5.2.0" from 0.2.8354, "5.1.0" from 0.2.8322) - "5.0.0" at 0.2.8273, the patch "5.0.1" at 0.2.8302 (#327), the
+  minor "5.1.0" with #351's retention keys; corrected 2026-12-06, it read "5.0.0" since 0.2.8273 - key
+  "record_version"): stamps to_cached_item, capture_formation_record, and tap envelopes; check_readable refuses
+  NEWER-major artifacts and, since 0.2.8273, majors below `OLDEST_READABLE_MAJOR` (5) at from_cached_item (covers cache
+  + external reloads) and load_formation_record; absent stamps read "0.0.0" (pre-versioning = oldest, refused since
+  0.2.8273). MAJOR breaks shape or fences a rule older records cannot promise, MINOR adds keys, PATCH documents.
 - Interface contract: a twin IS the interface - emit consumes the
   object, the mesh ships its describe() dict, and that dict crosses
   JSON losslessly (proven over the family + the full

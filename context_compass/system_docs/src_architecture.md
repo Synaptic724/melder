@@ -2507,12 +2507,12 @@ each entry in `src_components.md`; this list is the set that crosses components.
   Native declared-name lookup is case-insensitive, includes aliases, keeps an existing lowercase-key
   answer first and rejects foreign enums even after an equal raw string warmed its type-sensitive
   bounded cache. Conduit string rendering stays lowercase. Nexus/MR cleanup emits the canonical
-  member; the passive profile journals and captures its name. Both restore drivers recognize final
+  member; the passive profile records and captures its name. Both restore drivers recognize final
   `"CLEANED"` and legacy `"cleaned"`, report the existing shortfall and skip reconstruction before
   configuration. Raw later-wins chronology, disabled replay, public verbs and major-5 admission stay.
   EVIDENCE: `src/melder/utilities/helpers/general_helpers.py:EnumHelpers.convert_enum_and_check`,
   `src/melder/crystallizer/persistence/persistence_profile.py:PersistenceProfile.record_nexus_state`,
-  `PersistenceProfile.record_mutation_research_state`, `PersistenceProfile.capture_segment_since`,
+  `PersistenceProfile.record_mutation_research_state`, `PersistenceProfile.capture_whole`,
   `src/melder/crystallizer/crystal_loader_system/restore_engine.py:RestoreEngine._replay_nexus` and
   `RestoreEngine._replay_mutation_research`.
 
@@ -5386,7 +5386,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
 ## Promoted Patch Decisions (re-absorbed 2026-08-02)
 
 The four sections below are owner-ruled architecture decisions promoted from completed patch lanes between
-2026-07-07 and 2026-07-12. RecordVersion is "5.2.0" (0.2.8354), and its readers refuse every major below 5
+2026-07-07 and 2026-07-12. RecordVersion is "6.0.0" (0.2.8356), and its readers refuse every major below 5
 (0.2.8273).
 
 ### Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07)
@@ -5436,8 +5436,8 @@ name, a ULID (0.2.8353, GitHub #508)) -> user DB via ExternalPersistenceManager 
 explicitly the user's opt-in and operational responsibility). Boot lane:
 CrystallizerBootstrap composes activation, manager attach, cache reload,
 remote pull with local re-store, chain-verification gating, and
-a restore of the profile's newest checkpoint, the one made last (0.2.8354, GitHub #511), into one fluent, single-use
-chain.
+a restore of the profile's newest checkpoint into one fluent, single-use chain. It reads that one checkpoint, from the
+folder or the database, and reads them all only when an older version has saved it (0.2.8356, GitHub #512).
 
 #### Where stored files lie (0.2.8354, GitHub #488, #506, #509)
 Melder writes nothing inside its installed package. `StorageFolders` names two folders of the user: a cache folder
@@ -5453,18 +5453,26 @@ longest ago going first. Files are written whole under another name and then ren
 formation raises `StorageFolderError`; a refused automatic checkpoint is logged and fails no change; a build plan that
 can't be saved fails no conjure and no meld. Checkpoints that 0.2.8353 or older saved under the package aren't found.
 
-#### Lines of saves (0.2.8354, GitHub #510)
-A checkpoint carries the line of saves that it belongs to (`line_id`) and its number in that line, from 1. A line
-begins where the journal begins empty: in every process, with a new profile and after `clear_profile`. A load takes the
-checkpoints of one line up to the one asked for, so runs and programs that share a profile no longer mix; after a load
-the program records its world again, in a line of its own. `verify_checkpoint_chain` reports on the line of the
-profile's newest checkpoint (by the time it carries, then its number) and names it. Programs that share a profile still
-share its folder and limit, and a start that can't build another program's newest world refuses and says to name a
-profile. Known fault: above the checkpoint limit a save deletes the first checkpoint of its run, and the restart is
-then refused (GitHub #512).
+#### Whole checkpoints (0.2.8356, GitHub #512)
+Each checkpoint holds the whole world that its profile had recorded, so a load needs no other one: the limit, a deleted
+file, an hourly checkpoint that was never written or a failed upload takes only that one. In memory, checkpoints share
+the payloads of what hasn't changed; nobody may change a payload, and whoever reads a checkpoint gets a copy. A file is
+`<id>.json.gz`; plain files of older versions are still read. The newest is the one with the newest id (of one
+millisecond: by the time inside, then the number), and one that lies in the folder and in the database is read from the
+folder. A damaged newest file stops the start and names itself. `flush_checkpoint()` without an id writes and uploads
+only what isn't written and uploaded yet, so another database gets what is in memory once. The record format is 6.0.0,
+one number for checkpoints, formations, index grafts and emission envelopes; an older version refuses them.
+
+#### Parts of older versions, and lines of saves (0.2.8354, GitHub #510)
+A checkpoint of 0.2.8355 or older holds only what had changed since the one before it. Such parts still load: those of
+one line of saves (`line_id`, carried by 0.2.8354 and 0.2.8355; earlier ones of a profile count as one line), up to the
+one asked for. `verify_checkpoint_chain` judges their chain; for a whole checkpoint it answers "intact" and names it.
+Programs that share a profile still share its folder and limit, and a start that can't build another program's newest
+world refuses and says to name a profile.
 EVIDENCE: `src/melder/utilities/storage/storage_folders.py:StorageFolders`,
-`src/melder/crystallizer/persistence/persistence_system.py:PersistenceSystem.verify_checkpoint_chain` and
-`src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py:CrystallizerBootstrap.bootstrap`.
+`src/melder/crystallizer/persistence/persistence_system.py:PersistenceSystem.verify_checkpoint_chain`,
+`src/melder/crystallizer/asset_management/asset_management_system.py:AssetManagementSystem.reload_newest_checkpoint`
+and `src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py:CrystallizerBootstrap.bootstrap`.
 
 
 ### Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10)
@@ -5474,9 +5482,9 @@ The 2026-07-09/10 decomposition replaced the persistence god object with
 the V3 subsystem model.
 
 Crystallizer (thin facade, byte-compatible public surface)
-├── persistence/PersistenceSystem      THE RECORD - profiles, journal,
+├── persistence/PersistenceSystem      THE RECORD - profiles,
 │     checkpoint minting/retention, chain verify, feedstock
-│     (cached_item_forms, detach_profile_chain), the insert sink.
+│     (items_for_writing, detach_profile_chain), the insert sink.
 │     In-process truth ONLY; calls nobody; constructs no engines.
 ├── asset_management/AssetManagementSystem   BYTES AT REST - owns
 │     CrystallizerCache + ExternalPersistenceManager; flush =
@@ -5570,7 +5578,7 @@ honesty, R-A covenant) hold.
   record - the thread-safety law - shipped after); melder-driven remote
   retention is opt-in via the delete lane. Callables-first stands: the
   record stores presence flags, never code.
-- RECORD VERSIONING: RecordVersion ("5.2.0") stamps every durable artifact
+- RECORD VERSIONING: RecordVersion ("6.0.0") stamps every durable artifact
   (cached items, formation records, tap envelopes); readers gate on the
   MAJOR (newer refuses with the upgrade instruction; a major below 5,
   pre-versioning 0.0.0 included, refuses with the remedy to record the
@@ -6034,7 +6042,7 @@ Aether and frames:
   loc: 1637
   verified_at: 2026-11-30T16:37:25Z
   note: the record: custody keyed by custody key (per frame under per-frame spell ids,
-    0.2.8214), journal and checkpoint capture.
+    0.2.8214), recording and checkpoint capture.
 - path: `src/melder/crystallizer/crystal_loader_system/restore_engine.py`
   start_line: 1
   end_line: 3195

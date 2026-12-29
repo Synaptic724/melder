@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/persistence/record_version.py",
- "source_sha256": "a39bba117e34ef8d94f68ad5d29660cf54d32d5165c00a9268226b8923e76b53",
+ "source_sha256": "e623e928cbad60ff8ed38157d58bf4ec12a8e3e02723e7dfed294908eda3a261",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.persistence.record_version": {
@@ -32,17 +32,18 @@
    "markers": [],
    "public_methods": [
     "check_readable",
+    "holds_whole_world",
     "of",
     "parse",
     "stamp"
    ],
    "shape": {
-    "method_count": 4,
+    "method_count": 5,
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "304b97c2796c07b9137e3d70fbf9d492251700d2a2c3e14866173f6201d197e9",
-   "role": "Static record-schema version authority (stamp 5.2.0; readers gate on MAJOR, from OLDEST_READABLE_MAJOR 5 to the current; absent stamps read 0.0.0).",
+   "span_sha256": "2e236138ffa44a28dac0b4b2ece56db4fda6d772483a22c831ee53d39abef9b3",
+   "role": "Static record-schema version authority (stamp 6.0.0; readers gate on MAJOR, from OLDEST_READABLE_MAJOR 5 to the current; absent stamps read 0.0.0).",
    "responsibilities": [
     "stamps cached items, formation records, and emission-tap envelopes",
     "refuses newer-major payloads, and payloads below OLDEST_READABLE_MAJOR, at the read gates",
@@ -55,12 +56,13 @@
     "uses major 5.0.0 with OLDEST_READABLE_MAJOR 5 (2026-10-25): a record written before every version of a SpellIndex shared its first version's binding cannot promise it, so check_readable refuses every major below 5, pre-versioning stamps included, naming the record, the reason and the remedy (record the world again) - the owner's call to invalidate all the records",
     "uses patch 5.0.1 (0.2.8302, #327) to note that a module inside a Python environment records as a site package or unknown, never user source; no key or shape changed and 5.0.0 records read alike",
     "uses minor 5.1.0 (0.2.8322, #351) for an elastic managed spell's five retention settings on its spell crystal, each written only when the binding set it; 5.0 readers ignore them and a 5.0 record replays them unset",
-    "uses minor 5.2.0 (0.2.8354, GitHub #510) for a checkpoint's line_id; a checkpoint without one loads as before and 5.1 readers ignore it"
+    "uses minor 5.2.0 (0.2.8354, GitHub #510) for a checkpoint's line_id; a checkpoint without one loads as before and 5.1 readers ignore it",
+    "uses major 6.0.0 (0.2.8356, GitHub #512) for whole checkpoints (holds_whole_world, WHOLE_CHECKPOINT_MAJOR); one number for checkpoints, formations, index grafts and envelopes, so an older version refuses them all"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "304b97c2796c07b9137e3d70fbf9d492251700d2a2c3e14866173f6201d197e9"
+   "semantics_authored_against": "2e236138ffa44a28dac0b4b2ece56db4fda6d772483a22c831ee53d39abef9b3"
   }
  },
  "edges_out": [],
