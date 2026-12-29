@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4046312,
-        "lines": 87368,
+        "bytes": 4046505,
+        "lines": 87370,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "dcf51fa508dcaa81aa72aef69e02539caf6d667ac460b43348f5299f31719b4c"
+        "sha256": "ab7265b95fb5d99ca1812a3493c4cdac688c0a316a7ce822042f5796d63e58c9"
       },
-      "content_bytes": 3796857,
-      "content_lines": 83786,
+      "content_bytes": 3797050,
+      "content_lines": 83788,
       "file_count": 447,
       "files": {
         ".gitattributes": {
@@ -390,9 +390,9 @@
           "source_encoding": "utf-8"
         },
         "README.md": {
-          "content_bytes": 74831,
-          "content_lines": 1589,
-          "content_sha256": "2d9bc35dce5afeb4a7ab84f6be9f6c2c8075b8e1964baa51e929c2877e392354",
+          "content_bytes": 74982,
+          "content_lines": 1591,
+          "content_sha256": "c3e519d439b050e1957025169f4158525905d902afbea04f6da3f4445c01b32e",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/01_beginner/01_hello_meld.py": {
@@ -2664,9 +2664,9 @@
           "source_encoding": "utf-8"
         },
         "release_docs/next_version_release.md": {
-          "content_bytes": 50060,
+          "content_bytes": 50102,
           "content_lines": 667,
-          "content_sha256": "caa70e1b916f7e51a05560baebefcccba932e5dc3d4d4c895722a32fc5ddeadd",
+          "content_sha256": "44c36f04147bce230395897b4630de3de22ff863e7543cf6ad1a3a193c6181aa",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2698,9 +2698,9 @@
         "bytes": 75467,
         "lines": 469,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "c901051ad123d9c9c5ada20869f56ce75b32693729870f9247a58085149ef8ad"
+        "sha256": "7396dc8d5acc39671c58f22ffef5240b088a69c6b717bec1ab0aa59afb079736"
       },
-      "source_fingerprint": "fd765775ecf98d0ce931a0c015940318303266c44275ad662f317b2f8bdd8cc5"
+      "source_fingerprint": "caaf958af043114efeb3582cd70d7b4ff01bff6205828e11dfd024e12807c5fa"
     },
     "src": {
       "bundle": {

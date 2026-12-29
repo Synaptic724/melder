@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: fd765775ecf98d0ce931a0c015940318303266c44275ad662f317b2f8bdd8cc5
+SOURCE FINGERPRINT: caaf958af043114efeb3582cd70d7b4ff01bff6205828e11dfd024e12807c5fa
 FILE COUNT: 447
 
 ================================================================================
@@ -9088,7 +9088,7 @@ END FILE: NOTICE
 ================================================================================
 ================================================================================
 BEGIN FILE: README.md
-CONTENT SHA256: 2d9bc35dce5afeb4a7ab84f6be9f6c2c8075b8e1964baa51e929c2877e392354
+CONTENT SHA256: c3e519d439b050e1957025169f4158525905d902afbea04f6da3f4445c01b32e
 SOURCE ENCODING: utf-8
 ================================================================================
 <div align="center">
@@ -9626,10 +9626,12 @@ it reaches `PrimaryStore` bound bare under the default binding;
 `SpellMap(PrimaryStore, binding_name="primary")` reaches it bound bare under
 that name; a store bound under a spellframe is named through the frame,
 `SpellMap(spellframe=Store, binding_name="primary")`. It **never guesses**: a
-target that matches several spells fails at `conjure()`, not at runtime. A target
-that matches none waits for you: `conjure()` goes through, and `meld()` takes the
-object from `override={"store": obj}`. Without it, the meld raises
-`UnresolvedInputError`, which names the parameter and the target.
+target names one address, and only what is bound there is taken. When nothing is,
+the parameter waits for you: `conjure()` goes through, and `meld()` takes the object
+from `override={"store": obj}`. Without it, the meld raises `UnresolvedInputError`,
+which names the parameter and the target. One mistake fails at `conjure()` already:
+the target names a class that is bound at another address only. The error then shows
+the target that reaches it.
 When a single Protocol-annotated parameter has several registered implementations,
 `conjure()` refuses with an `AMBIGUOUS_PROVIDER`
 report that lists every candidate's address and the fix — a `SpellMap`
@@ -85608,7 +85610,7 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: caa70e1b916f7e51a05560baebefcccba932e5dc3d4d4c895722a32fc5ddeadd
+CONTENT SHA256: 44c36f04147bce230395897b4630de3de22ff863e7543cf6ad1a3a193c6181aa
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder 0.2.8357
@@ -86256,12 +86258,12 @@ are added to its session's claims - or refused at once, never waiting, when anot
 Aether's frame creation on a crystallizer load's thread nests under the load's session instead of skipping the plane
 (GitHub issue #382).
 
-The README and the guides no longer promise what Melder doesn't do (GitHub issue #429). A static room creates and
-links nothing, but it can use the objects that exist already, so it isn't read-only. A `SpellMap` target that matches
-nothing waits for an `override`, and doesn't fail at `conjure()`. The names of disposal methods count only for a
-class, inherited methods included, and not for an object that exists already or for what a function returns. Nobody
-should meld a spell while it's being transferred. And an object that a managed spell built with an override goes back
-into the pool.
+The README and the guides no longer promise what Melder doesn't do (GitHub issue #429). A static room creates and links
+nothing, but it can use the objects that exist already, so it isn't read-only. A `SpellMap` target where nothing is
+bound waits for an `override`. It fails at `conjure()` only when its class is bound at another address. The names of
+disposal methods count only for a class, inherited methods included, and not for an object that exists already or for
+what a function returns. Nobody should meld a spell while it's being transferred. And an object that a managed spell
+built with an override goes back into the pool.
 
 The documentation has a new page, "Where Melder stores things": the folders for each system, how to move them, what is
 deleted and when, and why a program names a profile of its own. The README and the guides on checkpoints, restore and

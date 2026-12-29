@@ -533,10 +533,12 @@ it reaches `PrimaryStore` bound bare under the default binding;
 `SpellMap(PrimaryStore, binding_name="primary")` reaches it bound bare under
 that name; a store bound under a spellframe is named through the frame,
 `SpellMap(spellframe=Store, binding_name="primary")`. It **never guesses**: a
-target that matches several spells fails at `conjure()`, not at runtime. A target
-that matches none waits for you: `conjure()` goes through, and `meld()` takes the
-object from `override={"store": obj}`. Without it, the meld raises
-`UnresolvedInputError`, which names the parameter and the target.
+target names one address, and only what is bound there is taken. When nothing is,
+the parameter waits for you: `conjure()` goes through, and `meld()` takes the object
+from `override={"store": obj}`. Without it, the meld raises `UnresolvedInputError`,
+which names the parameter and the target. One mistake fails at `conjure()` already:
+the target names a class that is bound at another address only. The error then shows
+the target that reaches it.
 When a single Protocol-annotated parameter has several registered implementations,
 `conjure()` refuses with an `AMBIGUOUS_PROVIDER`
 report that lists every candidate's address and the fix — a `SpellMap`
