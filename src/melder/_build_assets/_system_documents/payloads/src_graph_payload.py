@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29723
-CONTENT_SHA256 = '41dbd3d891a9b4ebc0c3fbf05d08640c57c62accbbb4281260f873c84a112983'
+LINE_COUNT = 29724
+CONTENT_SHA256 = '4805621d399fa3497fbd6a2d84271940c0ada828827533002568e974abb900f8'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `e8483a28aa8ebf244f5e020a12b06d33d5475f44e69dc02c6fb846349022180c`
+- source_sha256: `cd09cb365e95537a7c31e84f66afbf0e4f28032cc7853a740c0518fae36846bf`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `3835863ee2221ef90380c9c3d004cfa4eead267bcee11b86f922a0e82550bae8`
+- source_sha256: `eb3a2e4174b9b1105362d1c1104f25b03578934fcbcbdc96fd23ed75de487965`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `166cd856d556240b87e53de63dd545eb01e5f315abfbf6792d2d17300fcfb7ca`
+- source_sha256: `37759e77f5e4e1aa0b9f2105da5798f28520d0730418f7bb249980c358da021a`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `7b3a5a12afe1657bb2727637fe0111406ccdbe84d5dc69203597d8732feb4732`
+- source_sha256: `60a19f0e41209fa209982d17f43515332605d6e73f3a583556cc9b758f5d297e`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `55d65c517c883491a805a06ce970e19dde4571e212b55a979b0911b2eca90f61`
+- source_sha256: `84bf61f1597dad786820441437343e664bc17b6ef4daa43f0809e27d9a69b96e`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `379a86b1278c0e79d1cdffd19d27a38f57b0079232c6594458b1428aba93c073`
+- source_sha256: `330842b18db773b36d7c33ae2366d4543edb1731cb16643ba1dc4a155467b8ce`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `73710c88651b7b7ed66789039268606ec4fd5be3e98e57db5b5bb55e906289a1`
+- source_sha256: `074f892235c5366c22d22b4278398e160fdbc796517081d0df745c96416ba1fb`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `c1f2ef67e65b30a01a572e8c3235e537b9bd1a0cda0da96c9c483e437a290cb5`
+- source_sha256: `af0f82677cdd6ff066d9796c29929a97ae6c501026fbf14eb184fde1fe0b3010`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `b569824088606ba07006d85f8d01a51bbf6a08bac6adf764b9085474bdae2aea`
+- source_sha256: `004d2ccb450fd4d640501d47241c994b6d8cc384c5c4ca71803447a112e47f94`
 - nodes: 1
 
 ### Nodes
@@ -617,7 +617,7 @@ descriptors and reassemble.
 
 ## src/melder/aether/aether.py
 
-- source_sha256: `f8d32e3e6a2db48471b38a3e293ee134012716a50a1927392722dcab8233f44e`
+- source_sha256: `6c23669ff931b53e3390a35b26b1af0ca6949a9f06f8ca1adb2a7913b7ac092c`
 - nodes: 2
 
 ### Nodes
@@ -3363,7 +3363,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
 
-- source_sha256: `bca3df2c2dd0f43bcf6c232ebd521da73076ed3907a3f61e3887d62c843920f4`
+- source_sha256: `0a29481e95cdfe9a2539a045d63213fc146646b561537cdc5ff71f3cd6d28b2c`
 - nodes: 2
 
 ### Nodes
@@ -5042,7 +5042,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `a77dc22bbb24c671de8482c5df2a0bbeafe1cc4960a080faa90ff9943f016f73`
+- source_sha256: `19a2cf865f91f0f97bb518d0bb6b3a026f6e06ab4c4260e78e07e2b582a74158`
 - nodes: 2
 
 ### Nodes
@@ -5133,7 +5133,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/contract/contract.py
 
-- source_sha256: `e55b418dd3a410a4988462bc1270932ca132977ac5d6c13da1aa75f3a385dd94`
+- source_sha256: `28da1826c47de3559bbb4831570d50a7368f72f3c62eb2b7654af2b499d78415`
 - nodes: 2
 
 ### Nodes
@@ -5391,7 +5391,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
 
-- source_sha256: `d297cc98ca6663754c9593c0cce17aba8c7a7816733c15dd6c57a70874165928`
+- source_sha256: `94ce4ac9c39a4165fa380f2ab1c0c4046ed357dfc8c7e93db1b8f3f564504e15`
 - nodes: 2
 
 ### Nodes
@@ -5431,6 +5431,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - is cleaned up by whoever made it before that call returns, the helpers of dependencies included (0.2.8355, GitHub #490)
   - moves no object in place of one of the target's own: refuse_taken_places refuses a taken singleton place before the transaction, an error while the objects move fails the transfer, and the way back takes only what had arrived out of the target (0.2.8358, GitHub #458, D71)
   - refuses, before the transaction and without move_creations, a managed spell or a dependency coming along while an object of one of its pools is out (refuse_while_objects_are_out; _moving_spells names what a transfer moves for both refusals) (0.2.8360, GitHub #519, D74)
+  - looks up who is concerned before the dependencies move (_find_concerned_conduits) and passes over roots that end meanwhile (0.2.8369, GitHub #545, #546)
 - owns_state: `source_conduit`, `target_conduit`, `spell`, `_preflight_summary`, `_change_control_manager`, `_incident_manager`, `_rollback_actions`
 - phases: `runtime`
 - public methods: `cleanup`, `execute`, `preflight`, `refuse_taken_places`, `refuse_while_objects_are_out`
@@ -16884,7 +16885,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/asset_management/crystallizer_cache.py
 
-- source_sha256: `f9453e5cadd036b0e7986060a5c90ef92a3b1a273f54ac2c327f242e0f65686a`
+- source_sha256: `ef4f53cfcb6c4cc354ed573e9a73ae6687f5c3654e2e73dabc9d8daf81d38b22`
 - nodes: 2
 
 ### Nodes

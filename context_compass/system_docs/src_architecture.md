@@ -1240,12 +1240,12 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      or since 0.2.8367 one of the Spellbook that owns the dependency (GitHub #535).
    EVIDENCE:
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1182-1427 (the downstream
-     walk), src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2022-2083 (waiting) and
+     walk), src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2029-2090 (waiting) and
      src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1513-1623 (`unregister_index`)
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py:866-914
      (`_default_dirty_marker`, the mark of every commit)
    - src/melder/aether/spellbook/spellbook.py:6098-6297 (`_dispose_spell`) and
-     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:952-989 (`_gate_transfer_impacts`)
+     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1006-1049 (`_gate_transfer_impacts`)
    - src/melder/aether/conduit/conduit.py:7595-7685 (`validate_resolution`) and
      src/melder/aether/conduit/conduit.py:7819-7965 (`_validate_pending`, `_pending_validation_targets`)
 
@@ -1336,12 +1336,18 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      undo, which owes a repair and closes only when the spell leaves that Book (0.2.8355, GitHub #475). A failure to
      record the reminder, to read the pin or to run the check is one more note on the original error; until 0.2.8335 the
      reminder's failure was swallowed. EVIDENCE:
-     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2773-3029 (`_record_incident`,
+     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2854-3110 (`_record_incident`,
      `_record_revalidation_reminder`, `_incident_pin`, `_settle_if_no_open_reason`)
 4. The target receives stewardship, not a working setup (0.2.8240). The spells the transferred one depends on
    stay with the source unless `include_dependencies` moves the direct ones, so once the source tears down, a
    moved instance can hold dependencies that were just disposed; the target purges what it does not want, binds
    what it needs (`UnresolvedInputError` names each missing input) and melds its own version.
+   - Since 0.2.8369 (GitHub #546) who is concerned is looked up before the dependencies move
+     (`_find_concerned_conduits`, which can fail, and then everything goes back); `_gate_transfer_impacts` takes that
+     answer, only sets the marks, stays last, clears what a meld at the new owner left that came before a dependency,
+     and leaves out a root that has ended since the look-up. The spell is disabled only until the flip, which registers
+     it anew; from then on it is gated, so a meld at the new owner runs. A transfer passes over roots that end meanwhile
+     (#545).
 
 ### Sequence: SpellIndex Mutation Entry
 1. Caller targets one live SpellIndex member through `Conduit.notch_spell(...)`,
@@ -1508,7 +1514,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - src/melder/aether/conduit/conduit.py:7263-7292
    - src/melder/aether/conduit/conduit.py:7294-7337
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2419-2485
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2429-2495
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1182-1427
 
 ### Sequence: Change-Control Revalidation
@@ -1946,7 +1952,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   by a later Phase 3 run, or dropped with its lineage, is left to its readers, and the registry's teardown cleans
   only what its map still holds. Its public reads of every lineage and every topology (`adjacency_rows`,
   `local_topologies_by_spell_id`) are taken under its lock. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2223-2296 and :2372-2438.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2230-2303 and :2379-2445.
 
 ### Resolution run: what a whole-Book run builds belongs to that run
 
@@ -3531,6 +3537,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `TransferOfOwnership._report_incomplete_rollback`, `TransferOfOwnership._record_incident`,
   `TransferOfOwnership._record_revalidation_reminder` (0.2.8335) and
   `tests/component/melder/aether/conduit/test_conduit_component_failed_transfer_rollback_reports.py`.
+- An undo step toward a root that is ending or has ended does nothing, and is no failed step; a failed look-up of who is
+  concerned takes the spell back before the dependencies have moved (0.2.8369, GitHub #545, #546).
 
 ### Cluster team store
 
@@ -3692,6 +3700,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   (`_emit_spell_disposed`, under the ward lock). Lock orders: ward -> contract -> Book (as sever), ward -> Book (as
   link), frame -> SpellIndex; nothing these walks run under a ward lock takes a conduit, frame or Aether lock, so frame
   teardown (frame -> conduit -> ward) closes no cycle with them, and links are same-frame only.
+- Since 0.2.8369 (GitHub #545) `ConduitWard._emit_contract_record` takes its snapshot under the contract's lock and
+  emits it without, and writes nothing for an ended contract; `SpellSystemStates.mark_conduit_dirty` looks a state up
+  and marks it under one hold of the registry's lock, under which `drop_conduit_resolution_state` ends it.
   EVIDENCE: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._emit_index_destroy`,
   `ConduitWard._get_spells_in_contract_by_conduit`, `src/melder/aether/conduit/conduit.py:Conduit.cleanup_spell`
   and `src/melder/aether/spellbook/spellbook.py:Spellbook._dispose_spell`.
@@ -3715,6 +3726,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   (0.2.8351, GitHub #391): the late bind's and the notch's check, a first meld's full check and plan-only run, the
   meld gate's reruns, `validate_resolution()` (as a check of the whole Book), `inspect_spell` over other Books and
   the look-up behind `UnresolvedInputError`. A cleanup waits for them (the spell cleanup route).
+- Since 0.2.8369 (GitHub #545) the transfer's two walks over the owner's contracts, and `Aether.list_root_conduit_ids`
+  and `list_root_conduit_names`, take their copy with `list(...)`; `tuple(d.keys())` alone isn't one step.
   EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.bind`, `Spellbook._find_contracted_spell_by_id`,
   `src/melder/aether/spellbook/bind/spell_index.py:SpellIndex.has_spell`, `SpellIndex._has_spell_unless_cleaned`,
   `src/melder/aether/conduit/conduit_ward/contract/details.py:Detail.has_spell`, `IndexDetail.has_spell` and
@@ -6067,9 +6080,9 @@ Aether and frames:
 
 - path: `src/melder/aether/aether.py`
   start_line: 1
-  end_line: 3187
-  loc: 3187
-  verified_at: 2026-12-29T19:41:11Z
+  end_line: 3190
+  loc: 3190
+  verified_at: 2026-12-29T22:04:32Z
   note: global singleton, frame registry and the noncreating frame lookups (0.2.8208); the two frame doors' plane
     claims, births only (0.2.8340), a birth inside a plane session nested under it (0.2.8341); its always-present
     fields read with no guard (0.2.8342; it read 3109).
@@ -6640,9 +6653,9 @@ Conduit runtime:
   note: conduit state enum.
 - path: `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
   start_line: 1
-  end_line: 4253
-  loc: 4253
-  verified_at: 2026-12-29T13:53:12Z
+  end_line: 4263
+  loc: 4263
+  verified_at: 2026-12-29T22:04:32Z
   note: contracts and lineage.
 - path: `src/melder/aether/conduit/conduit_ward/policies/policies.py`
   start_line: 1
@@ -6658,9 +6671,9 @@ Conduit runtime:
   note: permission enum.
 - path: `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py`
   start_line: 1
-  end_line: 3029
-  loc: 3029
-  verified_at: 2026-12-29T13:53:12Z
+  end_line: 3110
+  loc: 3110
+  verified_at: 2026-12-29T22:04:32Z
   note: ownership transfer.
 
 Resolution and creations:
@@ -6757,9 +6770,9 @@ Control plane:
   note: frame-local topology and transaction mirror.
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
   start_line: 1
-  end_line: 2614
-  loc: 2614
-  verified_at: 2026-12-29T19:41:11Z
+  end_line: 2621
+  loc: 2621
+  verified_at: 2026-12-29T22:04:32Z
   note: lineage registry; swallows no child's error since 0.2.8343, tests no field for None since 0.2.8344, and
   gives public reads of its lineages and topologies since 0.2.8345 (it read 2398).
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py`

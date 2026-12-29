@@ -1745,10 +1745,10 @@ Protects (the counts are the tests that the runner collects):
   bind beside an automatic checkpoint, another program reading the oldest file, two writers of one formation.
 - `tests/integration/melder/crystallizer/test_restart_integration.py` (6): a program saves, ends and starts again. The
   database is a stand-in, and a new Aether stands for a new process.
-- `tests/integration/melder/storage/test_storage_integration.py` (6): real processes, each with its own home; nothing
+- `tests/integration/melder/storage/test_storage_integration.py` (8): real processes, each with its own home; nothing
   is written into the installed package.
 Open (no test):
-- the usual folders on a real Linux or macOS (not run), and a cache folder deleted under a running program.
+- the usual folders on a real macOS (not run).
 
 ### Subcomponent: Threads Beside Changes And Ending Conduits Tests
 Parent Component: Component and Unit Test Suites
@@ -1844,6 +1844,33 @@ Protects (the counts are the tests that the runner collects):
   research refuses at the call (#402).
 Open (no test):
 - Linux and macOS, and hosted CI (not run).
+
+### Subcomponent: Transfers Beside Ending Roots And Held Files Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #513, #514, #540, #545 and #546 (0.2.8369). `ends_at` in
+  `tests/_threads_beside_changes_support.py` ends a root at a chosen moment.
+Protects (the counts are the tests that the runner collects):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_root_ends_during_a_transfer.py`
+  (11).
+- `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_with_its_dependencies.py`
+  (8).
+- `tests/component/melder/aether/test_aether_component_a_deleted_cache_folder.py`
+  (6).
+- `tests/component/melder/aether/test_aether_component_roots_that_come_and_go.py`
+  (1).
+- `tests/integration/melder/crystallizer/test_windows_held_formation_integration.py`
+  (4), on Windows only.
+- `test_conduit_component_failed_transfer_gives_shares_back.py` (71): every step of a transfer failing, before and
+  after its work, with each combination of `force_unshare` and `move_creations`.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_root_ends_during_a_transfer.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_with_its_dependencies.py`
+- `tests/component/melder/aether/test_aether_component_a_deleted_cache_folder.py`
+- `tests/component/melder/aether/test_aether_component_roots_that_come_and_go.py`
+- `tests/integration/melder/crystallizer/test_windows_held_formation_integration.py`
+Open (no test):
+- macOS (not run).
 
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite

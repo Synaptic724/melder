@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16756
-CONTENT_SHA256 = '60551c7312cb053a934d9972d59a0ff2d452e99edf51b4ac47afffbb9633b066'
+LINE_COUNT = 16773
+CONTENT_SHA256 = 'af9b45b589fb0af0f3d1e4bb5a2579bbc64c33d8ee6d399ee1a060517305a921'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -2911,9 +2911,9 @@ Concurrency/Threading:
   two call sites passing the same pair in opposite argument order still acquire
   them in the same real order, so they cannot deadlock against each other.
   THE CODEBASE CONTAINS EXACTLY THAT CASE TODAY:
-  `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1288` passes
+  `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1355` passes
   `SafeGuard(tgt_book._lock, src_book._lock)`
-  and `:1917` passes `SafeGuard(src_book._lock, tgt_book._lock)`. Do NOT "tidy"
+  and `:1991` passes `SafeGuard(src_book._lock, tgt_book._lock)`. Do NOT "tidy"
   those into agreement - argument order is deliberately irrelevant, and treating
   the inconsistency as a bug is how someone talks themselves into replacing
   `SafeGuard` with hand-ordered acquisition.
@@ -2931,7 +2931,7 @@ Concurrency/Threading:
   itself.
   EVIDENCE:
   - src/melder/utilities/synchronization/safeguard.py:8-80
-  - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1288, 1917
+  - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1355, 1991
   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:956, 1131 (remeasured 2026-12-06 at 0.2.8322)
 - Teardown holds the frame lock throughout: `cleanup` takes it, sets `_cleaned` and runs
   `_cleanup_data_structures`, which cleans each conduit (`permanent_cleanup`, reaching its ward), a borrower before
@@ -3435,7 +3435,9 @@ Failure Modes:
   `KeyError`; `flush_checkpoint(id|None=what isn't stored yet)` / `reload_cached_checkpoint` /
   `reload_newest_checkpoint` (0.2.8356; insert-if-absent, no retention of the ledger on reload, while what comes from
   the database into the folder keeps the folder's limit) /
-  `list_cached_checkpoint_ids` remain the byte-compatible facade lane; the
+  `list_cached_checkpoint_ids` remain the byte-compatible facade lane. A save of a checkpoint or a formation
+  (`CrystallizerCache._write_whole`) on Windows tries the rename up to 25 times, 3 seconds in all, with the store's lock
+  held (`RENAME_ATTEMPTS`, 0.2.8369, GitHub #540; 8 tries and 0.28 seconds until then); the
   user-DB seam is the asset-owned `ExternalPersistenceManager`.
 - A load whose plane admission is refused - another transaction holding a scope it needs past the plane's 30 s
   wait - raises the plane's RuntimeError from `load_checkpoint` or `restore_formation_record` before load authority
@@ -5981,7 +5983,7 @@ Invariants/Guarantees:
 - `_get_spell_contract_keys` reads only parameter defaults and reads the signature in
   `Format.FORWARDREF`, like `Meld`, so an annotation naming a `TYPE_CHECKING`-only type cannot raise
   there (2026-09-26).
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:2793-2848 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:2803-2858 (remeasured 2026-12-06 at 0.2.8322).
 
 Failure Modes:
 - RuntimeError for invalid policy or state transitions.
@@ -10588,6 +10590,8 @@ Data Structures:
 Concurrency/Threading:
 - ROOT reads take no lock; NAMED takes the Cloud's leaf lock; LIVE copies the root map and each ward's child
   map, so a scope attached or returned during the walk may or may not be seen and never makes it raise.
+- Since 0.2.8369 (GitHub #545) `list_root_conduit_ids` and `list_root_conduit_names` copy in one step,
+  `tuple(list(...))`, beside roots that come and go.
 Key Files (C1):
 - `src/melder/aether/aether.py`
 - `src/melder/aether/aetheric_frame/conduit_cloud.py`
@@ -10696,6 +10700,9 @@ Data Structures:
 - Contract map and inbound/outbound indexes.
 Concurrency/Threading:
 - Ward lock and ordered locking during contract creation.
+- Since 0.2.8369 (GitHub #545): `Contract._shares_unless_cleaned(spell_id)` answers False for an ended contract, and
+  `ConduitWard._emit_contract_record` writes nothing for one, taking its snapshot under the contract's lock and emitting
+  without it.
 Key Files (C1):
 - `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
 
@@ -10839,7 +10846,7 @@ Contract/Interface:
   resolves when its Book announces the lineage settled or gone - except `ownership_transfer_failed` after an
   incomplete undo, recorded with `repair_owed`, which only "gone" closes (0.2.8355, GitHub #475). A failure to read the
   pin, to record the reminder or to run the check is one more note on the original error; until 0.2.8335 the reminder's
-  failure was swallowed. EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2773-3029.
+  failure was swallowed. EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2854-3110.
 Data Structures:
 - Preflight summaries (borrowers, dependencies, creations) and rollback snapshots.
 - The rollback report (0.2.8332): `_rollback`'s list of failure lines and `_versions_left_in_target`'s list of
@@ -10865,6 +10872,12 @@ Key Files (C1):
 - `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
 - `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py`
 - `src/melder/aether/conduit/creations/creations.py`
+- Since 0.2.8369: a transfer passes over roots that end meanwhile (#545). The borrowers are read from a copy of the
+  owner's contracts taken in one step, `Contract._shares_unless_cleaned` answering False for an ended contract; each
+  contract is unshared on its own; an ended root holds nothing; a way back toward an ending or ended root does nothing
+  and is no failed undo step. Who is concerned is looked up before the dependencies move (`_find_concerned_conduits`,
+  #546); `_gate_transfer_impacts` takes those `conduit_ids`, only sets the marks, stays last and leaves out a root that
+  has ended since. The spell is disabled only until the flip and gated from then on.
 
 ### Subcomponent: ConduitCluster Auto-Sharing
 Parent Component: AethericFrame Services
@@ -11611,7 +11624,7 @@ Contract/Interface:
   copies, not the lineages' live sets (which a lineage's cleanup clears), and the occurrence-graph analyzer reads
   the map (Component: SpellCompiler and Validation Pipeline, Phase 8); until then both took the registry's
   private lock and maps, and the builder each state's private fields. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2372-2438 and
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2379-2445 and
   src/melder/aether/spellbook/spell_compiler/system/spell_system_adjacency_builder.py:31-102.
 Scope:
 - Per-frame structural state with per-conduit resolution state keyed by conduit_id. EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:__init__ + get_or_create_conduit_resolution_state.
@@ -11627,7 +11640,7 @@ Data Structures:
   design (the owner's decision of 2026-12-20, GitHub #209): cleaning it could hand such a reader an object whose
   fields are gone, and the notch revert registers back the very object it saved
   (`Spellbook._revert_refused_notch`). `cleanup()` cleans every topology still in the map. EVIDENCE:
-  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2223-2296.
+  src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2230-2303.
 Concurrency/Threading:
 - RLock. Verdict retirement runs under the registry lock and takes each conduit state's own lock (no callback),
   then reports the lineage to the RiskManager, which takes only its own lock and announces nothing, so the orders
@@ -11654,6 +11667,8 @@ Since 0.2.8367 (GitHub #532): `mark_dependents_on_borrowed_consumers(spellbook_i
 marks what a Book builds on consumers that it has borrowed; the walk (`_walk_dependents_locked`) stays inside the
 spell_ids that the Book sees, so many borrowers of one class don't make each other slower.
 
+- Since 0.2.8369 (GitHub #545) `mark_conduit_dirty` looks the state up and marks it under one hold of the registry's
+  lock, under which `drop_conduit_resolution_state` ends it.
 Key Files (C1):
 - `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
 
@@ -12936,6 +12951,8 @@ are new; steps 3-7 were 1-5.)
      root_cause_details, conduit_ids=(source, target), change_id)`, `_record_revalidation_reminder`, then
      `_settle_if_no_open_reason` -> `RiskManager.lineage_has_open_reason` / `IncidentManager.on_lineage_settled`, each
      failure a note on the error) -> `raise`, the original error; `finally` clears the undo steps.
+   - Since 0.2.8369: `_find_concerned_conduits` runs before the dependencies move and the marks
+     (`_gate_transfer_impacts`) after them; a root that ends meanwhile is passed over (GitHub #545, #546).
 4. The target can start out broken once the source tears down; it binds what it needs and melds its own
    version (0.2.8240).
 
@@ -13470,9 +13487,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-11-02T12:02:57Z
 - path: `src/melder/aether/aether.py`
   start_line: 1
-  end_line: 3187
-  loc: 3187
-  verified_at: 2026-12-29T19:41:11Z
+  end_line: 3190
+  loc: 3190
+  verified_at: 2026-12-29T22:04:32Z
   note: remeasured for 0.2.8342 (GitHub #209), where its always-present fields lost their guards; it read 3109.
 - path: `src/melder/crystallizer/crystallizer.py`
   start_line: 1
@@ -13543,9 +13560,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-29T14:13:50Z
 - path: `src/melder/crystallizer/asset_management/crystallizer_cache.py`
   start_line: 1
-  end_line: 720
-  loc: 720
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 722
+  loc: 722
+  verified_at: 2026-12-29T22:04:32Z
 - path: `src/melder/nexus/nexus.py`
   start_line: 1
   end_line: 4022
@@ -13799,9 +13816,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-19T22:08:40Z
 - path: `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
   start_line: 1
-  end_line: 4253
-  loc: 4253
-  verified_at: 2026-12-29T13:53:12Z
+  end_line: 4263
+  loc: 4263
+  verified_at: 2026-12-29T22:04:32Z
 - path: `src/melder/aether/conduit/conduit_ward/policies/policies.py`
   start_line: 1
   end_line: 100
@@ -13937,9 +13954,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py`
   start_line: 1
-  end_line: 2614
-  loc: 2614
-  verified_at: 2026-12-29T19:41:11Z
+  end_line: 2621
+  loc: 2621
+  verified_at: 2026-12-29T22:04:32Z
   note: remeasured for 0.2.8345, which added its two public reads and the topology ownership docs; it read 2398.
 - path: `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_state.py`
   start_line: 1
@@ -14250,9 +14267,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py`
   start_line: 1
-  end_line: 3029
-  loc: 3029
-  verified_at: 2026-12-29T13:53:12Z
+  end_line: 3110
+  loc: 3110
+  verified_at: 2026-12-29T22:04:32Z
 - path: `src/melder/crystallizer/crystals/spell_crystal.py`
   start_line: 1
   end_line: 1570

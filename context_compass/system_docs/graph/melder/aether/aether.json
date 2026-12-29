@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aether.py",
- "source_sha256": "f8d32e3e6a2db48471b38a3e293ee134012716a50a1927392722dcab8233f44e",
+ "source_sha256": "6c23669ff931b53e3390a35b26b1af0ca6949a9f06f8ca1adb2a7913b7ac092c",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aether": {
@@ -78,7 +78,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "5c86c98141693fafdfceb8bf99b0b64d691d8e525bd8935169a8463860af0344",
+   "span_sha256": "a7852b836623821fc8ec548f814cc8b3d5a845fd88dbeec7a461590200233fd1",
    "role": "Global Melder substrate root.",
    "responsibilities": [
     "owns frames and frame registries",
@@ -121,7 +121,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "5c86c98141693fafdfceb8bf99b0b64d691d8e525bd8935169a8463860af0344"
+   "semantics_authored_against": "a7852b836623821fc8ec548f814cc8b3d5a845fd88dbeec7a461590200233fd1"
   }
  },
  "edges_out": [
