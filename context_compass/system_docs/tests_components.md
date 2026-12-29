@@ -1895,9 +1895,10 @@ Protects:
 - a saved class names the package that its spell_id counts (0.2.8365, GitHub #523):
   `test_saved_class_names_its_package_integration.py` (4 test functions) through a real Spellbook, and seven tests in
   `test_distribution_provenance.py`
-- a bind and the check before a load load nothing (0.2.8366, GitHub #537): `test_module_finder.py` holds `ModuleFinder`
-  against Python's own search, `test_module_finder_component.py` and `test_recording_loads_no_module_integration.py` the
-  record of a program that hasn't loaded its modules (helper `tests/_made_up_programs_support.py`)
+- a bind and the check before a load load nothing (0.2.8366, GitHub #537): `test_module_finder_component.py` holds
+  `ModuleFinder` against Python's own search, `test_module_finder.py` tests its rules one by one, and
+  `test_recording_loads_no_module_integration.py` binds classes in a program that hasn't loaded its modules and holds
+  the record against the one with everything loaded (helper `tests/_made_up_programs_support.py`)
 Key Files (C1):
 - `tests/unit/melder/crystallizer/test_crystallizer.py`
 - `tests/unit/melder/crystallizer/test_crystallizer_configuration.py`

@@ -15504,8 +15504,9 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
 - `src/melder/crystallizer/crystal_analysis/crystal_analysis_result.py`
   Value-only carrier for one crystal analysis pass
 - `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py`
-- `src/melder/crystallizer/crystal_analysis/module_finder.py` (0.2.8366)
   Standalone crystal analyzer: custody dispatch + single-pass fact extraction
+- `src/melder/crystallizer/crystal_analysis/module_finder.py` (0.2.8366)
+  Find a module as an import would, and load nothing
 - `src/melder/crystallizer/crystal_analysis/custody/binary_unknown_custody_strategy.py`
   Fallback custody strategy for unresolvable and non-source module targets
 - `src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py`

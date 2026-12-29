@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16716
-CONTENT_SHA256 = '00bf19791a5a17bad9049496c63abb0a9318be424bdb63823c6615799e6d965b'
+LINE_COUNT = 16717
+CONTENT_SHA256 = 'd853fa6020fcc6f66ace8356ba12156e78db26673a300f73132037f872d7564c'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -15523,8 +15523,9 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
 - `src/melder/crystallizer/crystal_analysis/crystal_analysis_result.py`
   Value-only carrier for one crystal analysis pass
 - `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py`
-- `src/melder/crystallizer/crystal_analysis/module_finder.py` (0.2.8366)
   Standalone crystal analyzer: custody dispatch + single-pass fact extraction
+- `src/melder/crystallizer/crystal_analysis/module_finder.py` (0.2.8366)
+  Find a module as an import would, and load nothing
 - `src/melder/crystallizer/crystal_analysis/custody/binary_unknown_custody_strategy.py`
   Fallback custody strategy for unresolvable and non-source module targets
 - `src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py`

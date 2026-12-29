@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-29T18:35:27Z |
-| line_count | 16716 |
+| generated_at | 2026-12-29T18:36:37Z |
+| line_count | 16717 |
 | line_ending | lf |
-| content_sha256 | `00bf19791a5a17bad9049496c63abb0a9318be424bdb63823c6615799e6d965b` |
+| content_sha256 | `d853fa6020fcc6f66ace8356ba12156e78db26673a300f73132037f872d7564c` |
 | sections | 194 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -203,21 +203,21 @@ which you did.
 | 13128-13152 | 3 | Method-Level Call Flows (C1) > Flow: Root Conduit.cleanup -> Gates Closed and Drained -> Book Releases Index Gates |
 | 13153-13162 | 3 | Method-Level Call Flows (C1) > Flow: SpellSpace Scoped Meld |
 | 13163-13172 | 3 | Method-Level Call Flows (C1) > Flow: SpellExaminer.create_profile -> General/Detailed Profile |
-| 13173-15736 | 2 | C1 Code Map (Core) |
-| 14596-15736 | 3 | C1 Code Map (Core) > Full Package Inventory (exhaustive, retained) |
-| 15737-16171 | 2 | Promoted Patch Detail (re-absorbed 2026-08-02) |
-| 15743-15854 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Crystallizer Persistence & Restore (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
-| 15855-15954 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Subsystem Decomposition (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
-| 15955-16102 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > V3 Horizon Iteration (promoted 2026-07-12 from six patch dirs: aether_lazy_frames_and_load_gate_2026_07_11, crystallizer_v3_horizon_2026_07_11, crystallizer_s2_user_source_retention_2026_07_11, crystallizer_s3_impact_engine_2026_07_11, crystallizer_external_mesh_2026_07_12, mr_restore_build_stage_2026_07_11) |
-| 16103-16171 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11 from patch dirs public_cloud_seams_2026_07_12, source_drift_preflight_2026_07_12, spell_index_graft_2026_07_12; owner-directed finish) |
-| 16172-16352 | 2 | Diagrams |
-| 16173-16191 | 3 | Diagrams > Direct Resolution Admission |
-| 16192-16214 | 3 | Diagrams > Required-Input Compiler Flow |
-| 16215-16246 | 3 | Diagrams > Unresolved Input Flow |
-| 16247-16267 | 3 | Diagrams > Override Key-Set Plan Flow |
-| 16268-16286 | 3 | Diagrams > Mermaid: Conduit Upgrade |
-| 16287-16302 | 3 | Diagrams > Mermaid: Conjure Pipeline |
-| 16303-16320 | 3 | Diagrams > Mermaid: Meld Runtime |
-| 16321-16335 | 3 | Diagrams > Mermaid: Managed Pools |
-| 16336-16352 | 3 | Diagrams > Mermaid: Ownership Transfer |
-| 16353-16716 | 2 | Information Sources |
+| 13173-15737 | 2 | C1 Code Map (Core) |
+| 14596-15737 | 3 | C1 Code Map (Core) > Full Package Inventory (exhaustive, retained) |
+| 15738-16172 | 2 | Promoted Patch Detail (re-absorbed 2026-08-02) |
+| 15744-15855 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Crystallizer Persistence & Restore (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
+| 15856-15955 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Subsystem Decomposition (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
+| 15956-16103 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > V3 Horizon Iteration (promoted 2026-07-12 from six patch dirs: aether_lazy_frames_and_load_gate_2026_07_11, crystallizer_v3_horizon_2026_07_11, crystallizer_s2_user_source_retention_2026_07_11, crystallizer_s3_impact_engine_2026_07_11, crystallizer_external_mesh_2026_07_12, mr_restore_build_stage_2026_07_11) |
+| 16104-16172 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11 from patch dirs public_cloud_seams_2026_07_12, source_drift_preflight_2026_07_12, spell_index_graft_2026_07_12; owner-directed finish) |
+| 16173-16353 | 2 | Diagrams |
+| 16174-16192 | 3 | Diagrams > Direct Resolution Admission |
+| 16193-16215 | 3 | Diagrams > Required-Input Compiler Flow |
+| 16216-16247 | 3 | Diagrams > Unresolved Input Flow |
+| 16248-16268 | 3 | Diagrams > Override Key-Set Plan Flow |
+| 16269-16287 | 3 | Diagrams > Mermaid: Conduit Upgrade |
+| 16288-16303 | 3 | Diagrams > Mermaid: Conjure Pipeline |
+| 16304-16321 | 3 | Diagrams > Mermaid: Meld Runtime |
+| 16322-16336 | 3 | Diagrams > Mermaid: Managed Pools |
+| 16337-16353 | 3 | Diagrams > Mermaid: Ownership Transfer |
+| 16354-16717 | 2 | Information Sources |

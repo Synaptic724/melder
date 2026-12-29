@@ -797,7 +797,7 @@ src/melder/aether/spellbook/spellbook.py:4565-4615 (the notch entry's check, its
   those `monkeypatch.setattr` calls uses `raising=True`, so if the enforcement seam is ever renamed or moved again,
   the tests fail immediately instead of silently creating an attribute nothing reads. That matters because
   `test_bind.py` neutralizes the guard for its whole file via an autouse fixture; a silently-dead patch would let the
-  real manifest (645 entries) begin refusing binds mid-suite with no signal pointing back at the fixture. Preserve
+  real manifest (652 entries) begin refusing binds mid-suite with no signal pointing back at the fixture. Preserve
   `raising=True` if these sites are ever touched.
 - The guard is entirely absent from the package root: `melder/__init__.py` neither
   imports nor instantiates any guard, and exports no guard symbol.
@@ -5774,7 +5774,7 @@ Package root:
   loc: 674
   verified_at: 2026-12-29T18:35:26Z
   note: GENERATED DURABLE BUILD ASSET holding `ENTRIES`; committed, do not
-    edit by hand; 645 entries.
+    edit by hand; 652 entries.
 - path: `src/melder/_build_assets/_bind_guard/_builder.py`
   start_line: 1
   end_line: 388
