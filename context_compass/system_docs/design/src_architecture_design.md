@@ -220,10 +220,7 @@ They stand on #398 in full, under "Next questions".
 3. Canvas 4: may an object that is finished late land in the next use of a scope? *Proposed:* no change here, and
    the guide says that a scope is only ended when nothing works in it any more. What a child conduit does when
    somebody still uses it after its return is a question for Conduit (#436).
-4. Canvas 5: what becomes of the `many` objects that a new owner has built itself, when the spell arrives by a
-   transfer? *Proposed:* they stay, and end with their scope (D11). Only an object that needs the same place is
-   replaced, as decided on 2026-10-14.
-5. D54 (#460): an object that exists already is purged, and its disposal methods run. Nobody can build it again, so
+4. D54 (#460): an object that exists already is purged, and its disposal methods run. Nobody can build it again, so
    what does the next meld give? *Proposed:* it raises, and says to bind a new one. Today, it gives the same object.
 
 ### Open questions: Nexus

@@ -338,10 +338,10 @@ first, and then it is disposed.
 
 2026-10-14, epic `slotted_lifetime_ownership_fixes`, and 2026-12-13, #209. For ConduitWard, Creations.
 
-By default the objects move along, and nothing is disposed. When the new owner's store holds an object of the spell
-already, the one that arrives takes its place. When the caller leaves the objects behind, Melder doesn't know them
-any more. In both cases, they aren't disposed either (2026-10-14). When a transfer fails halfway, it takes back what
-it can, and the error and an incident say what it couldn't.
+By default the objects move along, and nothing is disposed. When the new owner's store holds an object of the
+spell already, the one that arrives takes its place (for a taken place, replaced by D71). When the caller leaves
+the objects behind, Melder doesn't know them any more. In both cases, they aren't disposed either (2026-10-14).
+When a transfer fails halfway, it takes back what it can, and the error and an incident say what it couldn't.
 
 ### D17. Fixing one spell never stops the others
 
@@ -383,6 +383,14 @@ It closes its gates for good, gives the melds inside that second, and goes on wi
 
 Who shares an index shares its active version. Who shares a spell by its id shares exactly that one. At a notch, the
 borrowers come along in the same step, and each checks the new version itself, at its own meld.
+
+### D71. A transfer refuses when an arriving object's place is taken
+
+2026-12-29, #458. For ConduitWard, Creations. It replaces a sentence of D16.
+
+When an arriving object needs a place that is already taken, the transfer raises before anything changes. A
+`many` needs no place, so the new owner's own ones stay, and end with its conduit (D11). *Not built yet.*
+Turned down: the arriving object takes the place, and the other one is never closed.
 
 ## Marks and checks
 

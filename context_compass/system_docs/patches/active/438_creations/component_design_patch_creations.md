@@ -167,11 +167,11 @@ one of those points, as the canvas `canvases/creations.md` numbers them.
      next. The owner was told on 2026-09-25. What speaks for leaving it: otherwise, the end of a scope has to wait
      for every constructor that is running, and that is how the lock from before 2026-09-25 worked. The text of the
      class asks the caller to stop the melds first. The guides for users don't.
-  5. **A transfer throws away what the new owner already has.** When its store holds an object of the same spell,
-     the one that arrives takes its place, and the old one isn't closed. Decided on 2026-10-14 for a
-     `unique_per_conduit` (D16). But the same happens to `many` objects that the new owner has built itself, while
-     it still borrowed the spell. They leave its store, and nobody closes them, not even when it ends. A `many`
-     needs no place of its own, so nothing would have to go. Nobody has decided that. *Run by melder_design_eng on
+  5. **A transfer throws away what the new owner already has.** When its store holds an object of the same
+     spell, the one that arrives takes its place, and the old one isn't closed. But the same happens to `many`
+     objects that the new owner has built itself, while it still borrowed the spell. A `many` needs no place of
+     its own, so nothing would have to go. *Decided by the owner on 2026-12-29 (D71):* a transfer whose arriving
+     object needs a place that is taken is refused, and the `many` objects stay. *Run by melder_design_eng on
      2026-12-25 (#438).* It has a ticket now, #458.
   6. **Ctrl+C while a scope ends leaves the rest open.** An interrupt inside a disposal method goes straight
      through. The store counts as ended by then, so a second `cleanup()` does nothing, and the objects that were

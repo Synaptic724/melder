@@ -20,6 +20,9 @@
   - The stored objects move along, so a `unique` stays one object (*published*, D16). *Not kept today* when somebody
     melds it at the new owner meanwhile (#410), and for a `dict` (#468). An object of a lineage stays with its
     lineage (*published*).
+  - When an arriving object needs a place that is taken, the transfer raises before anything changes (the owner,
+    2026-12-29, D71). When the place is taken only while the spell moves, the transfer fails and takes back what
+    it did. *Not kept today:* #458.
   - When the caller leaves the objects behind, Melder doesn't know them any more, and the new owner builds its own
     (*published*, D16).
   - What the spell depends on stays with the old owner, unless the caller takes it along (*published*, D16). So the
