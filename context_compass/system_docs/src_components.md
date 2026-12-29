@@ -10890,14 +10890,17 @@ Contract/Interface:
 - `share_to_borrower` uses a cluster-scoped `root_spell_id` (`cluster:{name}:{owner_id}:{spell_id}`) so a member's leave
   removes only cluster-created contracts and so does the cluster's end (0.2.8370, GitHub #527): `_give_back_shares`
   takes back what carries the mark `cluster:<name>:` over all links of a conduit, a parked version and a dependency that
-  a third conduit lends included, and drops what was built with it (D48). No link that somebody made is cut; one that
-  only a pull with dependencies made ends once empty (`Contract._made_by_a_pull`, cleared when `_link` asks for it).
-  `share_to_borrower` checks inside its change that both are still members.
+  a third conduit lends included, and drops what was built with it (D48). A leave cuts the link between the leaver and
+  another member once it has emptied it (0.2.8372, `handle_leave` and `remove_shared_from_borrower` handing
+  `_give_back_shares` a `cut_from`); the end of a cluster cuts no link that somebody made; one that only a pull with
+  dependencies made ends once empty (`Contract._made_by_a_pull`, cleared when `_link` asks for it). `share_to_borrower`
+  checks inside its change that both are still members.
 - `release_member` is every leave's ordered exit (0.2.8236): unelect first when the conduit leads, then `handle_leave`
   gives back by the mark over all links (`remove_shared_from_borrower`, which no longer reads the share record or takes
-  `aetheric_frame`, 0.2.8370), then `remove_member`, and the links between the members stay; `drop_member` unbinds a
-  leader, removes the member and unbinds its facade, without unsharing, for a root torn down with its frame or whose
-  exit failed. Root teardown calls it through `Conduit._leave_cluster_for_teardown`.
+  `aetheric_frame`, 0.2.8370), then `remove_member`, and a link between the leaver and another member that the leave has
+  emptied ends (0.2.8372); `drop_member` unbinds a leader, removes the member and unbinds its facade, without unsharing,
+  for a root torn down with its frame or whose exit failed. Root teardown calls it through
+  `Conduit._leave_cluster_for_teardown`.
 - The team store (0.2.8237): `_team_store`, a `Creations` the cluster owns (owner and scope id the cluster id), holds
   the `unique_per_conduit_cluster` instances. `bind_elected_leader` binds each member root's `ClusterCreations`
   facade to it with the leader's id (the purge authority) and `bind_member` binds a root that joins while a leader is

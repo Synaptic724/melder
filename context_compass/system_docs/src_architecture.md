@@ -3566,15 +3566,15 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `_leave_cluster_for_teardown`, which finds the root's cluster through the frame's DevOps conduit->cluster index (one
   keyed read; membership is exclusive) and, while the frame is live, runs `ConduitCluster.release_member`: unelect first
   when the root leads, then one CLUSTER_LEAVE transaction that leaves `members` and gives back by the cluster's mark
-  over all links (0.2.8370), then `remove_member`; the links between the members stay. During frame teardown, when no
-  transaction can start, or when the exit raises (logged), `ConduitCluster.drop_member` makes the same changes without
-  transactions (unbind the leader's facades, remove the membership, unbind its own facade; the ward's cleanup severs its
-  contracts). `ConduitCloud.remove_conduit_from_cluster` takes the same ordered exit, so a leaver's shared roots do not
-  stay contracted to the remaining members, and `get_clusters_for_conduit` answers from the membership index through the
-  cloud's `_cluster_names_by_id` map.
-  EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit._leave_cluster_for_teardown`,
-  `Conduit._cleanup_normal_conduit`, `src/melder/aether/conduit/conduit_cluster.py:ConduitCluster.release_member`,
-  `ConduitCluster.drop_member`,
+  over all links (0.2.8370), then `remove_member`; a link between the leaver and another member that the leave has
+  emptied ends (0.2.8372; the end of a cluster leaves the links). During frame teardown, when no transaction can start,
+  or when the exit raises (logged), `ConduitCluster.drop_member` makes the same changes without transactions (unbind the
+  leader's facades, remove the membership, unbind its own facade; the ward's cleanup severs its contracts).
+  `ConduitCloud.remove_conduit_from_cluster` takes the same ordered exit, so a leaver's shared roots do not stay
+  contracted to the remaining members, and `get_clusters_for_conduit` answers from the membership index through the
+  cloud's `_cluster_names_by_id` map. EVIDENCE:
+  `src/melder/aether/conduit/conduit.py:Conduit._leave_cluster_for_teardown`, `Conduit._cleanup_normal_conduit`,
+  `src/melder/aether/conduit/conduit_cluster.py:ConduitCluster.release_member`, `ConduitCluster.drop_member`,
   `src/melder/aether/aetheric_frame/conduit_cloud.py:ConduitCloud.remove_conduit_from_cluster` and
   `ConduitCloud.get_clusters_for_conduit`.
 
