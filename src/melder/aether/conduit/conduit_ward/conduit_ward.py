@@ -1,6 +1,7 @@
 import inspect
 import threading
 from annotationlib import Format
+from contextlib import contextmanager
 from types import TracebackType
 from typing import (
     TYPE_CHECKING,
@@ -9,6 +10,8 @@ from typing import (
     Tuple,
     Dict,
     Iterable,
+    Iterator,
+    Set,
     Type,
     Optional,
     ClassVar,
@@ -256,7 +259,11 @@ class ConduitWard(Cleanable):
         Idempotently tear down this ward, its contracts, and lesser lineage.
 
         Behaviour:
-          - Best-effort sever all peer contracts (uses `_remove_contract`, which updates Spellbook maps).
+          - Best-effort sever all peer contracts (uses `_remove_contract`, which updates Spellbook maps). This comes
+            before the ward's own lock is taken, because each link ends under the locks of both wards, in one order for
+            everybody. A link that arrives in between is severed in another round. Until 0.2.8356 it ran under this
+            ward's lock alone, and a walk over the peer's contracts, such as that of `cleanup_spell`, could fail beside
+            it (GitHub #415).
           - Permanently clean all lesser conduits and clear lineage references. Every child is
             torn down even when one raises; a child's disposal failures (the ExceptionGroup its
             teardown raises after finishing) are collected, other child errors are logged.
@@ -271,9 +278,9 @@ class ConduitWard(Cleanable):
           - Raises the collected disposal failures last, after this ward is fully cleaned.
 
         Threading:
-            Runs under this ward's lock. The parent's registry entry is popped under this (the
-            child's) lock, the lock `_detach_for_pool` pops it under; every walk of a registry takes
-            a snapshot first, so a parent walking its children (its own teardown,
+            Runs under this ward's lock, but for the links, which end before it is taken. The parent's registry entry is
+            popped under this (the child's) lock, the lock `_detach_for_pool` pops it under; every walk of a registry
+            takes a snapshot first, so a parent walking its children (its own teardown,
             `cleanup_all_lesser_conduits`) never meets a dict changing size mid-iteration. A parent
             deletes its ward only after its ward has cleaned every child, so the parent's ward is
             live whenever an attached child is cleaned.
@@ -286,12 +293,10 @@ class ConduitWard(Cleanable):
         """
         if self._cleaned:
             return
-        with self._lock:
+        # Best-effort sever peer contracts first (updates Spellbook links), then hold this ward's lock for the rest.
+        with self._held_without_links():
             if self._cleaned:
                 return
-
-            # Best-effort sever peer contracts (updates Spellbook links)
-            self._clean_up_links()
 
             # Clean up lesser conduits; their disposal failures are raised once
             # this ward has finished its own teardown.
@@ -371,7 +376,37 @@ class ConduitWard(Cleanable):
         self._lesser_conduits.clear()
         return failures
 
-    def _clean_up_links(self) -> None:
+    @contextmanager
+    def _held_without_links(self) -> Iterator[None]:
+        """
+        Internal
+
+        Sever every link of this ward, and hold its lock once none is left.
+
+        Purpose:
+            The teardown needs both: links that end under the locks of both wards, and this ward's lock for everything
+            after them. It can't take this ward's lock first. When two linked roots end at the same moment, each would
+            hold its own lock and wait for the other's (GitHub #415).
+
+        Contract:
+            - Severs the links without holding this ward's lock (`_clean_up_links`), then takes the lock and looks. A
+              link that has arrived in between sends it round once more, with the lock given back.
+            - Goes on with a contract that it couldn't sever. That was tried and logged, and trying again would never
+              end.
+            - When another thread has cleaned the ward meanwhile, the block runs all the same, and has to look.
+
+        Yields:
+            None, with this ward's lock held.
+        """
+        tried: Set[str] = set()
+        while True:
+            tried.update(self._clean_up_links())
+            with self._lock:
+                if self._cleaned or tried.issuperset(self._contracts):
+                    yield
+                    return
+
+    def _clean_up_links(self) -> Set[str]:
         """
         Internal
 
@@ -381,9 +416,9 @@ class ConduitWard(Cleanable):
         contract teardown. No-op if already cleaned.
 
         Returns:
-            None
+            Set[str]: The ids of the contracts that it went through, severed or not.
         """
-        self._sever_all_linked_conduits()
+        return self._sever_all_linked_conduits()
 
 
     def cleanup_all_lesser_conduits(self) -> None:
@@ -1455,45 +1490,50 @@ class ConduitWard(Cleanable):
                 return res
         return None
 
-    def _sever_all_linked_conduits(self) -> None:
+    def _sever_all_linked_conduits(self) -> Set[str]:
         """
         Internal
 
         Severs all active peer links (contracts) to conduits. Excludes lesser conduits.
 
         Strategy:
-          - Snapshot peer conduits under the ward lock.
-          - Call `_remove_contract` for each peer (Spellbook link maps are updated there).
+          - Snapshot the contracts and their peer wards under the ward lock.
+          - Call `_remove_contract` for each peer (Spellbook link maps are updated there), under the locks of both
+            wards, as `_sever_link` does. Until 0.2.8356 the peer ward's lock was left out, although its maps change too
+            (GitHub #415).
+          - Skip a contract that has gone meanwhile: the peer can end at the same moment, and end the link first.
           - Best-effort: failures are logged and do not stop other peers.
 
         Returns:
-            None
+            Set[str]: The ids of the contracts that it went through, severed or not. Empty when already cleaned.
+
+        Threading:
+            The caller must not hold this ward's lock: the two locks are taken in one order for everybody, and that can
+            be the peer's first.
         """
         if self._cleaned:
-            return
+            return set()
 
         # Snapshot peers under lock, then sever contracts one by one.
-        peers: list[Conduit] = []
         with self._lock:
             if self._cleaned:
-                return
-            peers = [
-                contract._get_peer(self)._conduit
-                for contract in list(self._contracts.values())
-                if contract is not None
-            ]
+                return set()
+            peer_wards = {contract_id: contract._get_peer(self) for contract_id, contract in self._contracts.items()}
 
-        for peer_conduit in peers:
+        for contract_id, peer_ward in peer_wards.items():
             try:
-                self._remove_contract(peer_conduit)
+                with SafeGuard(self._lock, peer_ward._lock):
+                    if contract_id in self._contracts:
+                        self._remove_contract(peer_ward._conduit)
             except Exception as e:
                 self._logger.error(
-                    f"sever_all_links: failed for peer {getattr(peer_conduit, '_id', 'unknown')}: {e}",
+                    f"sever_all_links: failed for peer {peer_ward._id}: {e}",
                     method_name="_sever_all_linked_conduits",
                     exc_info=True,
                     owner_id=self._id, owner_display=self._display_name,
                     mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
                 )
+        return set(peer_wards)
 
 
     #endregion Link Management

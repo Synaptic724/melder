@@ -11,6 +11,9 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state
     SpellSystemStates,
 )
 from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.meld.creation_context.creation_context_rebuild import (
+    CreationContextRebuild,
+)
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell import Spell
@@ -299,3 +302,33 @@ def test_peer_rebuild_waits_for_owner_meld_already_executing(
         release.set()
         reader.join(10.0)
         writer.join(10.0)
+
+
+def test_a_rebuild_of_a_spell_whose_gate_has_ended_gives_the_gates_lock_back() -> None:
+    """The gate keeps its lock after its end (0.2.8357). A window that finds it ended must not go on holding it."""
+    book = Spellbook(
+        aetheric_frame="ended-gate", configuration=SpellbookConfiguration("ended-gate").with_defaults()
+    )
+    spell_id = book.bind(spell=BasicService, existence=Existence.unique)
+    root = book.conjure(dynamic=True, name="ended-gate-root")
+    spell = root.get_spell_by_spell_id(spell_id)
+    gate = spell._creation_gate
+    gate.cleanup()
+
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
+        with CreationContextRebuild((spell,)):
+            pytest.fail("the window opened on a gate that has ended")
+
+    free: list[bool] = []
+
+    def _try() -> None:
+        """Try the lock, and give it back."""
+        taken = gate._lock.acquire(blocking=False)
+        if taken:
+            gate._lock.release()
+        free.append(taken)
+
+    worker = Thread(target=_try)
+    worker.start()
+    worker.join(10)
+    assert free == [True]

@@ -886,6 +886,36 @@ class Meld(Cleanable, ABC):
             ),
         )
 
+    def _remember_resolution(self, cache_key: tuple[Any, Any, Any, Any], spell_id: str) -> None:
+        """
+        Internal
+
+        Keep which spell an input led to, and stay within the cache's limit.
+
+        Purpose:
+            One place for the four doors that look inputs up. Until 0.2.8356 each of them made room by itself, without a
+            lock: with several threads, looking for the oldest entry failed while another thread wrote ("dictionary
+            changed size during iteration"), and the cache grew past its limit (GitHub #477).
+
+        Contract:
+            - Makes room by dropping the entries that were stored longest ago, then stores this one.
+            - Called only for an input that was not in the cache. A lookup that finds its entry takes no lock.
+
+        Args:
+            cache_key: The input: spell name, spell, spellframe and binding name.
+            spell_id: The spell that it led to.
+
+        Returns:
+            None.
+
+        Threading:
+            Under this Meld's lock, which is held for the few dictionary steps only.
+        """
+        with self._lock:
+            while len(self._input_resolution_cache) >= self._max_resolution_cache_size:
+                self._input_resolution_cache.pop(next(iter(self._input_resolution_cache)), None)
+            self._input_resolution_cache[cache_key] = spell_id
+
     @staticmethod
     def _rebuild_window(spell: Spell) -> AbstractContextManager[object]:
         """
@@ -962,6 +992,9 @@ class Meld(Cleanable, ABC):
             creation_gate.unregister_ticket()
             self._ensure_runtime_resolution_ready(spell)
             creation_gate.admit_ticket()
+        # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+        # Behind the loop, because the ticket is given back while it runs.
+        entered_gate = creation_gate
         try:
             # Warm read inlined (one lock-free state read and one slot read,
             # as the doors do); the cold path elects a builder via the spell.

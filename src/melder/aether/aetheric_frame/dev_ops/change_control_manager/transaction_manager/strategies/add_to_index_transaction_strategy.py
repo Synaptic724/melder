@@ -250,9 +250,7 @@ class AddToIndexTransactionStrategy(TransactionStrategy):
         gate_ops = metadata.get("conduit_lineage_gate_ops")
         if gate_ops is None:
             return
-        for root_id in metadata.get("quiesce_root_conduit_ids", ()):
-            if isinstance(root_id, str) and root_id:
-                gate_ops.quiesce_conduit_lineage(root_id)
+        gate_ops.quiesce_conduit_lineages(metadata.get("quiesce_root_conduit_ids", ()))
 
     @staticmethod
     def on_end(*, devops_information_registry: DevopsInformationRegistry, identity: DevopsIdentity, metadata: Dict[str, object]) -> None:

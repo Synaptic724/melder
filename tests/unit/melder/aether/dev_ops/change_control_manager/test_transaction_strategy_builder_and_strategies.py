@@ -1011,9 +1011,9 @@ class _RecordingGateOps:
         """Record a terminal drain request for one root lineage."""
         self.closed.append(root_id)
 
-    def quiesce_conduit_lineage(self, root_id: str) -> None:
-        """Record a park-mode freeze+drain request for one root lineage."""
-        self.quiesced.append(root_id)
+    def quiesce_conduit_lineages(self, root_ids: Iterable[str]) -> None:
+        """Record a park-mode freeze+drain request for the root lineages of one change."""
+        self.quiesced.extend(root_ids)
 
     def enable_conduit_lineage(self, root_id: str) -> None:
         """Record a reopen request for one root lineage."""

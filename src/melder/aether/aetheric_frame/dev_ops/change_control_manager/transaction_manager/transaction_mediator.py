@@ -1116,7 +1116,8 @@ class TransactionMediator(Cleanable):
                     transaction_manager=self._transaction_manager,
                     embargo_manager=self._embargo_manager,
                 )
-            except Exception as exc:
+            except BaseException as exc:
+                # An interrupt rolls the commit back as well, or the claims would stay held (0.2.8357, GitHub #483).
                 session.mark_abort_only("Commit pipeline failed.", exc)
                 session.run_abort_pipeline()
                 session.mark_aborted()
@@ -1558,6 +1559,30 @@ class TransactionMediator(Cleanable):
     ) -> TransactionSession:
         """
         Resolve and start one strategy-owned transaction.
+
+        Contract:
+            - Joins the thread's active session of the same identity and kind,
+              when there is one; the strategy starts nothing then.
+            - Otherwise admits the request, and then runs the strategy's
+              `on_start`. When that raises, the transaction ends as failed
+              before the error goes on, so that `on_end` opens again what
+              `on_start` has closed. That goes for an interrupt such as
+              KeyboardInterrupt too (0.2.8357, GitHub #483): a notch waits here
+              for the running melds, and until then a Ctrl+C in that wait left
+              the gates closed for good and the claims held.
+
+        Args:
+            identity: The submitter's identity.
+            transaction_type: The kind of the change.
+            metadata: The caller's metadata, which the strategy plans with.
+
+        Returns:
+            TransactionSession: The session that was joined or started.
+
+        Raises:
+            RuntimeError: When the change is not admitted, or its strategy
+                refuses the start.
+            BaseException: Whatever else `on_start` raises, unchanged.
         """
         
         active = self.get_session_for_identity(
@@ -1599,7 +1624,7 @@ class TransactionMediator(Cleanable):
                 metadata=dict(bind_request["metadata"]),
             )
             return session
-        except Exception:
+        except BaseException:
             session.mark_abort_only(
                 f"{transaction_type.wire_value} transaction start strategy failed.",
             )

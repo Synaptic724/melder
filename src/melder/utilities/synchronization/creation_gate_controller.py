@@ -1,6 +1,6 @@
 import threading
 import time
-from typing import Dict, Iterable, Optional, ClassVar
+from typing import Callable, Dict, Iterable, List, Optional, ClassVar
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.synchronization.creation_gate import CreationGate
@@ -717,54 +717,183 @@ class CreationGateController(Cleanable):
         for gate in lineage_map.values():
             gate.close_and_wait_until_free(timeout=timeout, interval=interval)
 
-    def close_and_drain_conduit_lineage(
+    def close_and_drain_conduit_lineages(
         self,
-        root_conduit_id: str,
+        root_conduit_ids: Iterable[str],
         timeout: float = 30.0,
-        interval: float = 0.1,
+        interval: float = 0.001,
     ) -> None:
         """
         Public API
 
-        Temporarily freeze and drain all conduit gates under one lineage root.
+        Temporarily freeze and drain all conduit gates of one or more lineages, for one change.
 
         Purpose:
             Give a coordination window (e.g. a SpellIndex notch transaction)
-            exclusive runtime rights over one conduit lineage: new melds park
-            at their gate while every in-flight guarded call drains, and the
-            window's reopen path restores admission afterwards.
+            exclusive runtime rights over the conduit lineages it touches: new
+            melds park at their gate while every in-flight guarded call drains,
+            and the window's reopen path (`open_conduit_lineage`) restores
+            admission afterwards.
 
         Contract:
-            - PARK mode: delegates to `CreationGate.close_and_drain(...)` per
-              gate, so no gate is terminally closed and a later `open()`
-              (see `enable` paths) fully resumes parked callers.
-            - Uses a detached lineage snapshot from the root index.
-            - Missing or empty root_conduit_id is a no-op.
+            - PARK mode: no gate is terminally closed, and a later open fully
+              resumes parked callers.
+            - Refuses a caller that is itself inside one of these gates, before
+              anything is closed: the change would wait for its own thread
+              (0.2.8357, GitHub #473).
+            - Takes all lineages of a change together. It marks every gate as
+              this change's, then closes them all, and only then waits. So a
+              thread that is inside one of them gets into the others
+              (`CreationGate.calling_thread_is_inside`), and the change can't
+              wait for a thread that waits for the change. Until 0.2.8356 it
+              closed and drained one gate after the other.
+            - Passes over a gate that has ended since it was read, because
+              nobody is inside it any more (0.2.8357, GitHub #479).
+            - Uses detached lineage snapshots from the root index.
+            - Empty and unknown root ids are skipped.
             - Does not unregister or cleanup gates.
 
         Args:
-            root_conduit_id:
-                Root lineage key used to select conduit gates.
+            root_conduit_ids:
+                Root lineage keys used to select conduit gates.
             timeout:
-                Maximum seconds to wait per gate for ticket drain.
+                Maximum seconds to wait, in all, until the gates are empty.
             interval:
-                Poll interval in seconds while draining each gate.
+                Seconds between two looks. One millisecond since 0.2.8357, as
+                in a rebuild window: at 100, a notch beside running melds took
+                102 ms and held them up as long; at 1, it takes about 2.
 
         Returns:
             None.
 
         Raises:
             RuntimeError:
-                If called after cleanup() or if any lineage gate drain
-                times out (gates already frozen stay frozen-parked; the
-                caller's reopen path owns recovery).
+                If called after cleanup(), if the calling thread is inside one
+                of the gates, or if they are not empty in time (gates already
+                frozen stay frozen-parked; the caller's reopen path owns
+                recovery).
+
+        Threading:
+            Holds no controller lock while it waits. Each gate's own lock guards
+            its mark and its close.
         """
         self.check_cleaned()
-        if not root_conduit_id:
-            return
-        lineage_map = self.get_conduit_lineage_gates(root_conduit_id)
-        for gate in lineage_map.values():
-            gate.close_and_drain(timeout=timeout, interval=interval)
+        gates = self._gates_of_lineages(root_conduit_ids)
+        CreationGate.refuse_calling_thread_inside(gates)
+        change = object()
+        # All the marks come before the first close: see `CreationGate.join_change`.
+        tickets = [gate.join_change(change) for gate in gates]
+        for gate in gates:
+            self._unless_ended(gate, gate.close)
+        deadline = time.monotonic() + timeout
+        while any(tickets):
+            if time.monotonic() >= deadline:
+                raise RuntimeError(
+                    "Timeout waiting for creation tickets to drain during "
+                    "a temporary gate freeze (close_and_drain_conduit_lineages)."
+                )
+            time.sleep(interval)
+
+    def open_conduit_lineage(self, root_conduit_id: str) -> None:
+        """
+        Public API
+
+        Reopen every conduit gate under one lineage root.
+
+        Purpose:
+            The other half of `close_and_drain_conduit_lineages`: a change opens
+            each lineage again when it ends, however it ends.
+
+        Contract:
+            - Opens every gate that is registered under the root now.
+            - Passes over a gate that ends meanwhile. Until 0.2.8356 that raised,
+              and the gates after it, of this lineage and of the others, stayed
+              closed for good (GitHub #479).
+            - An empty or unknown root id is a no-op.
+
+        Args:
+            root_conduit_id:
+                Root lineage key used to select conduit gates.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError:
+                If called after cleanup().
+        """
+        self.check_cleaned()
+        for gate in self.get_conduit_lineage_gates(root_conduit_id).values():
+            self._unless_ended(gate, gate.open)
+
+    def refuse_calling_thread_inside(self, root_conduit_ids: Iterable[str]) -> None:
+        """
+        Public API
+
+        Refuse a change of these lineages when the calling thread is inside one of their gates.
+
+        Purpose:
+            For a change that has to claim something first. Without this look before it, the change could wait for a
+            claim of another change, which in turn waits for this thread's meld (0.2.8357, GitHub #473).
+
+        Contract:
+            - Changes nothing. `close_and_drain_conduit_lineages` looks again, at every gate that it's going to close.
+            - Empty and unknown root ids are skipped.
+
+        Args:
+            root_conduit_ids: Root lineage keys of the lineages that the change is going to close.
+
+        Raises:
+            RuntimeError: If called after cleanup(), or if the calling thread is inside one of the gates.
+
+        Returns:
+            None.
+        """
+        self.check_cleaned()
+        CreationGate.refuse_calling_thread_inside(self._gates_of_lineages(root_conduit_ids))
+
+    def _gates_of_lineages(self, root_conduit_ids: Iterable[str]) -> List[CreationGate]:
+        """
+        Internal
+
+        Return every conduit gate of some lineages, each of them once.
+
+        Args:
+            root_conduit_ids: Root lineage keys. One can come twice, and empty and unknown ones are skipped.
+
+        Returns:
+            List[CreationGate]: A copy: the gates that are registered now.
+        """
+        return list(dict.fromkeys(
+            gate
+            for root_conduit_id in root_conduit_ids
+            for gate in self.get_conduit_lineage_gates(root_conduit_id).values()
+        ))
+
+    @staticmethod
+    def _unless_ended(gate: CreationGate, step: Callable[[], None]) -> None:
+        """
+        Internal
+
+        Take one step on a gate, and pass over a gate that has ended.
+
+        Contract:
+            - A conduit can end at any moment, and its gate with it. Whoever read the gate before that finds it cleaned;
+              there is nothing left to close or to open (0.2.8357, GitHub #479).
+            - Any other RuntimeError goes on unchanged.
+
+        Args:
+            gate: The gate.
+            step: One of its bound methods, which raises RuntimeError once the gate is cleaned.
+
+        Returns:
+            None.
+        """
+        try:
+            step()
+        except RuntimeError:
+            if not gate.cleaned:
+                raise
 
     def close_for_teardown(
         self,

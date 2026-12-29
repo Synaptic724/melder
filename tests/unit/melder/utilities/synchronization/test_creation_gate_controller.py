@@ -49,9 +49,9 @@ def test_creation_gate_controller_cleanup_cleans_registered_gates() -> None:
 
     assert conduit_gate.cleaned is True
     assert index_gate.cleaned is True
-    with pytest.raises(AttributeError):
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
         conduit_gate.open()
-    with pytest.raises(AttributeError):
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
         index_gate.open()
 
 
@@ -590,16 +590,16 @@ def test_disable_all_closes_both_registries() -> None:
     assert lg.enabled is False
 
 
-def test_close_and_drain_conduit_lineage_freezes_every_gate_park_mode() -> None:
+def test_close_and_drain_conduit_lineages_freezes_every_gate_park_mode() -> None:
     """
     Purpose:
         Verify the park-mode lineage freeze (the notch transaction's
-        exclusivity primitive) disables every gate under one root WITHOUT
+        exclusivity primitive) disables every gate under the given roots WITHOUT
         terminal closure, so a later reopen fully restores admission.
     Contract:
         - Every lineage gate ends enabled=False and is_closed()=False.
-        - Gates outside the lineage are untouched.
-        - An unknown root is a no-op.
+        - Gates outside the lineages are untouched.
+        - An unknown or empty root is a no-op, and one that is named twice counts once.
     """
     controller = CreationGateController()
     root_gate = controller.create_conduit_gate("root-1")
@@ -608,8 +608,8 @@ def test_close_and_drain_conduit_lineage_freezes_every_gate_park_mode() -> None:
     )
     other_gate = controller.create_conduit_gate("root-2")
 
-    controller.close_and_drain_conduit_lineage(
-        "root-1", timeout=0.5, interval=0.01
+    controller.close_and_drain_conduit_lineages(
+        ("root-1", "unknown-root", "", "root-1"), timeout=0.5, interval=0.01
     )
 
     assert root_gate.enabled is False
@@ -618,9 +618,10 @@ def test_close_and_drain_conduit_lineage_freezes_every_gate_park_mode() -> None:
     assert child_gate.is_closed() is False
     assert other_gate.enabled is True
 
-    controller.close_and_drain_conduit_lineage(
-        "unknown-root", timeout=0.1, interval=0.01
-    )
+    controller.open_conduit_lineage("root-1")
+    assert root_gate.enabled is True and child_gate.enabled is True
+    controller.close_and_drain_conduit_lineages((), timeout=0.1, interval=0.01)
+    controller.open_conduit_lineage("unknown-root")
 
 
 def test_close_for_teardown_closes_the_lineage_and_the_given_index_gates_only() -> None:
@@ -728,7 +729,9 @@ def test_close_for_teardown_goes_ahead_at_its_deadline_and_reports_what_is_still
         ("disable_all", ()),
         ("close_and_wait_until_conduit_free", ("c1",)),
         ("close_and_wait_until_conduit_lineage_free", ("root-1",)),
-        ("close_and_drain_conduit_lineage", ("root-1",)),
+        ("close_and_drain_conduit_lineages", (("root-1",),)),
+        ("open_conduit_lineage", ("root-1",)),
+        ("refuse_calling_thread_inside", (("root-1",),)),
         ("close_and_wait_until_spell_index_free", ("i1",)),
         ("close_for_teardown", ("root-1", ())),
     ],

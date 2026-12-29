@@ -150,8 +150,7 @@ def test_creation_gate_cleanup_idempotent() -> None:
     gate.register_ticket()
     gate.cleanup()
     gate.cleanup()
-    assert gate._cleaned is True
-    assert not hasattr(gate, "_lock")
+    assert gate.cleaned is True
 
 
 def test_creation_gate_cleanup_returns_when_marked_clean_inside_lock() -> None:
@@ -178,14 +177,11 @@ def test_creation_gate_cleanup_returns_when_marked_clean_inside_lock() -> None:
 @pytest.mark.parametrize(
     "method_name,args",
     [
-        ("open", ()),
-        ("close", ()),
         ("wait", ()),
         ("register_ticket", ()),
         ("unregister_ticket", ()),
         ("has_active_tickets", ()),
         ("active_ticket_count", ()),
-        ("close_and_wait_until_free", ()),
     ],
 )
 def test_creation_gate_methods_raise_after_cleanup(
@@ -201,6 +197,20 @@ def test_creation_gate_methods_raise_after_cleanup(
     method: Callable[..., object] = getattr(gate, method_name)
     with pytest.raises(AttributeError):
         method(*args)
+
+
+@pytest.mark.parametrize("method_name", ["open", "close", "close_and_drain", "close_and_wait_until_free"])
+def test_opening_or_closing_a_gate_that_has_ended_says_that_it_has_ended(method_name: str) -> None:
+    """
+    Purpose:
+        A change may have read the gate a moment before it ended. It has to hear that, and not meet a missing field
+        (0.2.8357, GitHub #479).
+    """
+    gate = CreationGate()
+    gate.cleanup()
+    method: Callable[[], object] = getattr(gate, method_name)
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
+        method()
 
 
 def test_creation_gate_close_and_wait_until_free_blocks_until_drain() -> None:

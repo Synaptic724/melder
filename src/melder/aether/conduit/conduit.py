@@ -57,6 +57,7 @@ from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager impo
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
 from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from melder.utilities.synchronization.creation_gate import CreationGate
 if TYPE_CHECKING:
     from melder.nexus.nexus import Nexus
     from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
@@ -74,7 +75,6 @@ if TYPE_CHECKING:
     from melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state import ConduitResolutionState
     from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record import IncidentRecord
     from melder.utilities.logger.safe_logger import SafeLogger
-    from melder.utilities.synchronization.creation_gate import CreationGate
     from melder.utilities.synchronization.creation_gate_controller import CreationGateController
     from melder.crystallizer.crystallizer import Crystallizer
     from melder.mutation_research.mutation_research import MutationResearch
@@ -601,7 +601,13 @@ class Conduit(Cleanable):
             - A root's permanent teardown refuses new melds at every gate it owns
               and waits up to one second for the melds already inside before it
               tears anything down; a meld still inside after that fails loudly
-              when it leaves (0.2.8331, C10 of GitHub #209).
+              when it leaves (0.2.8331, C10 of GitHub #209). A check that is still
+              running in the frame, such as that of a borrower's bind, gets what is
+              left of that second (0.2.8357, GitHub #415).
+            - Permanent teardown ends this conduit's spell spaces, those that other
+              threads hold included: their objects are closed, and a later use of
+              such a space raises SpellSpaceScopeError (0.2.8357, GitHub #474). A
+              lesser that only returns to its pool leaves them to their threads.
             - Dispatches to the lesser- or normal-conduit cleanup path based on the
               current conduit state.
             - Tears down logger state last, after the rest of the runtime surface has
@@ -1050,7 +1056,7 @@ class Conduit(Cleanable):
                     exc_info=True,
                 )
 
-    def _close_gates_for_teardown(self) -> None:
+    def _close_gates_for_teardown(self) -> float:
         """
         Internal
 
@@ -1068,19 +1074,21 @@ class Conduit(Cleanable):
             - It waits at most `_TEARDOWN_DRAIN_SECONDS` (one second) for the melds already inside. A meld that
               outstays it is logged at WARNING with the gates it still holds, and the teardown goes on; that meld
               fails loudly when it leaves, as a meld racing a teardown always has.
-            - A teardown started from inside a meld of this root waits the whole second on its own ticket - a gate
-              counts tickets without knowing their threads - and then goes on.
+            - A teardown started from inside a meld of this root waits the whole second on its own ticket - the close
+              counts tickets and doesn't ask whose they are - and then goes on.
             - Best effort, like every teardown step: an error is logged at ERROR and the teardown continues. A Book
               an out-of-order teardown already cleaned has no index gates left to close.
 
         Returns:
-            None.
+            float: The seconds that this took, nearly all of them spent on the melds inside. The teardown takes them off
+            the time that it gives to running checks later (`_let_running_checks_end`), so both share one second.
 
         Threading:
             Runs under this conduit's lock (`cleanup`). It takes the Book lock to read the index ids, the order step
             5 already takes; the wait holds no Melder lock but this one, which no meld takes.
         """
         index_ids: tuple[str, ...] = ()
+        started = time.monotonic()
         try:
             if self._spellbook is not None and not self._spellbook.cleaned:
                 index_ids = self._spellbook._own_spell_index_ids()
@@ -1093,11 +1101,58 @@ class Conduit(Cleanable):
             self._logger.error(
                 "Error closing the creation gates for teardown", "_close_gates_for_teardown", exc_info=True
             )
-            return
+            return time.monotonic() - started
         if held:
             self._logger.warning(
                 f"Root teardown went ahead after {Conduit._TEARDOWN_DRAIN_SECONDS} s with melds still inside: {held}",
                 "_close_gates_for_teardown",
+            )
+        return time.monotonic() - started
+
+    def _let_running_checks_end(self, seconds: float) -> None:
+        """
+        Internal
+
+        Let the checks that are running in this frame end, before this root's Book takes its spells apart.
+
+        Purpose:
+            A check goes over a copy of a Book's spells, and the copy holds the live ones, those that a lender has lent
+            included. When the lender's root ended in the middle of it, the check met a spell without its fields, and a
+            borrower's bind failed that had nothing to do with it (0.2.8357, GitHub #415). `cleanup_spell` waits in the
+            same way (GitHub #391).
+
+        Contract:
+            - Runs after this root's links have ended, so no other Book can copy its spells any more, and before its own
+              Book is cleaned.
+            - Waits only for the checks that began before the call, and never for one of its own thread
+              (`RunningChecks.wait_for_earlier`).
+            - Waits `seconds` at most; with none left, it only looks. A check that outstays it is logged at WARNING, and
+              the teardown goes on.
+            - Best effort, like every teardown step: an error is logged at ERROR and the teardown continues. A frame
+              that is being cleaned up itself has ended its count already, and there is nothing to wait for.
+
+        Args:
+            seconds: What is left of the one second that a root's end may wait (`_TEARDOWN_DRAIN_SECONDS`).
+
+        Returns:
+            None.
+
+        Threading:
+            Runs under this conduit's lock, which no check takes.
+        """
+        try:
+            checks = self._aetheric_frame._running_checks
+            if checks.cleaned:
+                return
+            ended = checks.wait_for_earlier(until=time.monotonic() + max(0.0, seconds))
+        except Exception:
+            self._logger.error(
+                "Error waiting for running checks during teardown", "_let_running_checks_end", exc_info=True
+            )
+            return
+        if not ended:
+            self._logger.warning(
+                "Root teardown went ahead with a check still running in its frame", "_let_running_checks_end"
             )
 
     def _cleanup_normal_conduit(self) -> List[Exception]:
@@ -1114,6 +1169,9 @@ class Conduit(Cleanable):
               Book's indexes' - and waits up to one second for the melds already
               inside (`_close_gates_for_teardown`; C10 of GitHub #209, 0.2.8331);
               its Book's teardown later releases the index gates.
+            - Right before its Book is cleaned, and after its links have ended, it lets
+              the checks that are still running in the frame end, for what is left of
+              that second (`_let_running_checks_end`; 0.2.8357, GitHub #415).
             - The cluster facade, the ward (lesser lineage), the SpellSpaces and the
               own store raise their disposal failures only after finishing; those
               groups are collected and returned, other step errors stay logged, and
@@ -1128,7 +1186,7 @@ class Conduit(Cleanable):
         self._remove_conduit_record_from_nexus()
         # 0.5) Close every gate this root owns - its own, its lessers', its Book's indexes' - so an arriving meld is
         # refused, and give the melds already inside up to one second to finish (C10 of GitHub #209, 0.2.8331).
-        self._close_gates_for_teardown()
+        seconds_waited = self._close_gates_for_teardown()
         # 1) Meld runtime (stop new object creation paths)
         if self._creation_gate_controller is not None:
             try:
@@ -1223,6 +1281,7 @@ class Conduit(Cleanable):
             # Permanent teardown stays best-effort like adjacent owner cleanup;
             # a recorder/cadence failure must not strand the owned Book/resources.
             self._logger.error("Error retiring conduit record", "_cleanup_normal_conduit", exc_info=True)
+        self._let_running_checks_end(Conduit._TEARDOWN_DRAIN_SECONDS - seconds_waited)
         try:
             if self._spellbook is not None:
                 self._spellbook.cleanup()
@@ -1348,7 +1407,9 @@ class Conduit(Cleanable):
 
         Contract:
             - Permanently cleans the calling thread's managed spaces and every
-              registry-tracked space, then the spellspace pool.
+              registry-tracked space, then ends the spaces that other threads
+              still hold (`SpellSpace.end_with_conduit`, 0.2.8357, GitHub #474),
+              then cleans the spellspace pool.
             - A space's disposal failures - the ExceptionGroup its permanent cleanup
               raises after finishing - are collected and returned; other errors are
               logged, as before.
@@ -1389,6 +1450,17 @@ class Conduit(Cleanable):
                     exc_info=True,
                 )
         if self._spellspace_pool is not None:
+            for spellspace in self._spellspace_pool.spaces_in_use():
+                try:
+                    spellspace.end_with_conduit()
+                except ExceptionGroup as disposal_failures:
+                    failures.append(disposal_failures)
+                except Exception:
+                    self._logger.error(
+                        "Error ending a spellspace that another thread holds",
+                        "_cleanup_spellspaces",
+                        exc_info=True,
+                    )
             try:
                 self._spellspace_pool.cleanup()
             except Exception:
@@ -2608,6 +2680,9 @@ class Conduit(Cleanable):
         Raises:
             RuntimeError: Invalid lifecycle/posture, children, detached target,
                 configuration conflict, gate drain timeout or conjure failure.
+                Also when it is called from inside a meld of this conduit, by a
+                constructor, a factory or a hook: it would wait for that meld, so
+                it's refused at once, with nothing changed (0.2.8357, #473).
             ValueError: Duplicate name, invalid configuration, or unknown hook.
             TypeError: Invalid name, configuration type or hook payload.
 
@@ -2646,6 +2721,8 @@ class Conduit(Cleanable):
         from melder.aether.spellbook.spellbook import Spellbook
 
         gate = self._creation_gate
+        # Before anything is reserved or closed: from inside its own meld, it would wait for itself (GitHub #473).
+        CreationGate.refuse_calling_thread_inside((gate,))
         gate_was_enabled = gate.enabled
         new_book: Optional[Spellbook] = None
         prepared = False
@@ -3860,6 +3937,9 @@ class Conduit(Cleanable):
         Contract:
             - Begins a change-control transaction on entry.
             - Ends the transaction on exit, even if an exception is raised.
+              After an exception it ends as failed. That goes for an interrupt
+              such as KeyboardInterrupt too, which then goes on (0.2.8357,
+              GitHub #483; until then such a transaction stayed open).
             - Only normal conduits may enter this context.
             - Link transactions must explicitly include the local conduit and peers.
             - Link and transfer transactions require dynamic mode.
@@ -3914,7 +3994,8 @@ class Conduit(Cleanable):
         )
         try:
             yield self
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             self.end_transaction(transaction_type=transaction_type, success=False)
             raise
         else:
@@ -5436,6 +5517,8 @@ class Conduit(Cleanable):
             # Raises the closed refusal itself; parks through temporary
             # freezes. On return this thread HOLDS the ticket.
             creation_gate.admit_ticket()
+            # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+            entered_gate = creation_gate
             try:
                 # The internal door keeps its optimized positional ID spine;
                 # the public facade has already separated human and machine inputs.
@@ -5519,6 +5602,8 @@ class Conduit(Cleanable):
         if self.__dynamic_environment__:
             creation_gate = self._creation_gate
             creation_gate.admit_ticket()
+            # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+            entered_gate = creation_gate
             try:
                 selected_spell_id = meld_component._spellbook._selected_spell_id_for_index_id(spell_index_id)
                 if override is None:
@@ -5813,6 +5898,8 @@ class Conduit(Cleanable):
             # Ticket-first admission (drain-race fix 2026-07-12): visible
             # ticket before state validation - see CreationGate.admit_ticket.
             creation_gate.admit_ticket()
+            # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+            entered_gate = creation_gate
             try:
                 return meld_component.meld_existing_spell(
                     spell_name=spell_name,
@@ -6235,11 +6322,15 @@ class Conduit(Cleanable):
             RuntimeError: If the Conduit is cleaned, the frame is not dynamic, or the
                 Conduit has no owning Spellbook; when another spell holds the index's
                 address (the message names its spell_id and the remedy; nothing moved);
+                when it is called from inside a meld that it has to wait for, by a
+                constructor, a factory or a hook - at once, with nothing changed
+                (0.2.8357, GitHub #473; until then it failed after 30 seconds);
                 and whatever the transaction or the switch raises, including a reversal
                 of an aborted notch that fails (a Melder bug; the message names both
                 versions).
-            Exception: An error the borrower fan-out raises, or one that keeps the check
-                from running, as it is, after the notch and the fan-out were undone.
+            BaseException: An error the borrower fan-out raises, one that keeps the check
+                from running, or an interrupt such as KeyboardInterrupt (0.2.8357, GitHub #483),
+                as it is, after the notch and the fan-out were undone.
 
         Example:
             # ReportService edited: the same class name and binding as the index's versions.
@@ -6295,6 +6386,11 @@ class Conduit(Cleanable):
                 }
             )),
         }
+        # From inside a meld of one of these lineages, the notch would wait for itself. This comes before the claims of
+        # another change can keep it waiting (0.2.8357, GitHub #473).
+        metadata["conduit_lineage_gate_ops"].refuse_calling_thread_inside(
+            (self._id, *metadata["linked_root_conduit_ids"])
+        )
         # The index's current active member is the outgoing spell. The conduit
         # admits the notch (it owns the change-control envelope); the owning
         # spellbook performs the local switch inside the held window; then this
@@ -6345,7 +6441,8 @@ class Conduit(Cleanable):
                 validate=validate,
                 change_id=session.request.request_id,
             )
-        except Exception:
+        except BaseException:
+            # An interrupt undoes the notch as any error does, and goes on (0.2.8357, GitHub #483).
             try:
                 if fan_out_started[0]:
                     self._undo_borrower_fan_out(spell_index, outgoing_id, spell.spell_id)
@@ -6684,7 +6781,8 @@ class Conduit(Cleanable):
         )
         try:
             result = self._spellbook._add_to_spell_index(spell=spell, target_index=target_index)
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             mediator.end_transaction(expected_type="add_to_index", success=False)
             raise
         mediator.end_transaction(expected_type="add_to_index", success=True)
@@ -6782,7 +6880,8 @@ class Conduit(Cleanable):
         )
         try:
             result = self._spellbook._remove_from_spell_index(spell=spell, source_index=source_index)
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             mediator.end_transaction(expected_type="remove_from_index", success=False)
             raise
         mediator.end_transaction(expected_type="remove_from_index", success=True)
@@ -7710,6 +7809,8 @@ class Conduit(Cleanable):
         for spell in targets:
             # The meld's admission: waits out a notch's frozen gate and raises the closed refusal.
             self._creation_gate.admit_ticket()
+            # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+            entered_gate = self._creation_gate
             try:
                 # A meld calls the gate only while the Book's flag is up; an open incident holds the flag up, so
                 # calling it here is the same call.
@@ -7723,6 +7824,8 @@ class Conduit(Cleanable):
                 failed.append((spell, error))
             finally:
                 self._creation_gate.unregister_ticket()
+                # The ticket is back, and the next round has to wait like anybody else.
+                del entered_gate
         if failed:
             batch_error = SpellbookValidationError(
                 [spell for spell, _error in failed],
@@ -8057,7 +8160,8 @@ class Conduit(Cleanable):
                         self,
                         peer,
                     )
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             if not reuse_active_transaction:
                 mediator.end_transaction(expected_type="add_spell_or_index_to_contract", success=False)
             raise
@@ -8155,7 +8259,8 @@ class Conduit(Cleanable):
                 )
                 if record_peer is not None:
                     self._emit_contract_record_for(record_peer)
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             if not reuse_active_transaction:
                 mediator.end_transaction(expected_type="add_spell_or_index_to_contract", success=False)
             raise
@@ -8245,7 +8350,8 @@ class Conduit(Cleanable):
                 )
                 if record_peer is not None:
                     self._emit_contract_record_for(record_peer)
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             if not reuse_active_transaction:
                 mediator.end_transaction(expected_type="remove_spell_or_index_from_contract", success=False)
             raise

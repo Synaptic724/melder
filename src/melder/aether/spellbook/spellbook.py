@@ -57,6 +57,7 @@ from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.general_helpers import EnumHelpers, SpellInputUtils
 from melder.utilities.helpers.id_builder import IDBuilder
 from melder.utilities.helpers.init_helpers import InitHelpers
+from melder.utilities.synchronization.creation_gate import CreationGate
 from melder.utilities.synchronization.phase_scheduler import PhaseScheduler
 from melder.utilities.synchronization.running_checks import RunningChecks
 
@@ -4542,9 +4543,9 @@ class Spellbook(Cleanable):
             # promotion is journaled, so the borrowers follow the notch whatever its check found.
             if after_switch is not None:
                 after_switch()
-        except Exception:
-            # Any other error inside the window - the fan-out failing, or the check failing to run -
-            # aborts it: the switch is undone and the error is re-raised as it is.
+        except BaseException:
+            # Any other error inside the window - the fan-out failing, the check failing to run, or an interrupt
+            # (0.2.8357, GitHub #483) - aborts it: the switch is undone and the error is re-raised as it is.
             self._revert_refused_notch(
                 spell_index=spell_index,
                 refused=spell,
@@ -6559,7 +6560,9 @@ class Spellbook(Cleanable):
               bound, and SpellbookValidationError propagates from the exit
               naming the ones that failed, which stay bound and broken. A body
               that raises aborts the window and compiles nothing: its spells
-              stay bound.
+              stay bound. That goes for an interrupt such as KeyboardInterrupt
+              too, which then goes on (0.2.8357, GitHub #483; until then the
+              window stayed open, and the next bind joined it).
             - In a dynamic frame the compile records what it found (0.2.8335):
               a `spell_broken` incident per broken spell and a
               `validation_required` incident per spell that passed and still
@@ -6615,7 +6618,8 @@ class Spellbook(Cleanable):
         )
         try:
             yield self
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             self.end_transaction(transaction_type, success=False)
             raise
         else:
@@ -10194,7 +10198,9 @@ class Spellbook(Cleanable):
         Raises:
             RuntimeError: If already conjured, not normal, terminally
                 closed, or recorded configuration discipline is violated.
-                Gate drain may time out.
+                Gate drain may time out. Also when it is called from inside a
+                meld of that conduit: it would wait for that meld, so it's
+                refused at once (0.2.8357, GitHub #473).
             ValueError: If the frame, configuration, policy or root name is invalid,
                 or the supplied target is already registered as a root.
             SpellbookValidationError: If normal compilation rejects this Book.
@@ -10214,6 +10220,8 @@ class Spellbook(Cleanable):
             raise ValueError("The existing conduit and receiving Spellbook must use the same frame.")
         if conduit._creation_gate.is_closed():
             raise RuntimeError("A terminally closed conduit cannot receive a new Spellbook.")
+        # From inside a meld of that conduit, the conjure would wait for itself (0.2.8357, GitHub #473).
+        CreationGate.refuse_calling_thread_inside((conduit._creation_gate,))
 
         mediator = self._get_required_transaction_mediator()
         mediator.start_transaction(

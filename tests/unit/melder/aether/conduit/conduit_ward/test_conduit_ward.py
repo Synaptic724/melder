@@ -189,7 +189,7 @@ def test_cleanup_clears_state(ward):
 
 def test_cleanup_noops_when_marked_cleaned_inside_lock(ward) -> None:
     """
-    Verify cleanup re-checks cleaned state after entering the lock.
+    Verify cleanup re-checks cleaned state after entering the lock. The links have ended before that.
     """
     class LockThatMarksCleaned:
         """Context manager that flips the ward to cleaned once the lock is entered."""
@@ -206,14 +206,88 @@ def test_cleanup_noops_when_marked_cleaned_inside_lock(ward) -> None:
 
     ward._lock = LockThatMarksCleaned(ward)
 
-    with patch.object(ConduitWard, "_clean_up_links") as mock_links, patch.object(
+    with patch.object(ConduitWard, "_clean_up_links", return_value=set()) as mock_links, patch.object(
         ConduitWard,
         "_clean_up_lesser_conduits_links",
     ) as mock_lesser:
         ward.cleanup()
 
-    mock_links.assert_not_called()
+    mock_links.assert_called_once()
     mock_lesser.assert_not_called()
+
+def test_cleanup_severs_a_link_that_arrives_while_it_severs_the_others(ward) -> None:
+    """
+    Verify the end of a ward goes round once more for a link that wasn't there at its first look (GitHub #415).
+    """
+    first, _ = _make_conduit_with_ward("conduit-first")
+    late, late_ward = _make_conduit_with_ward("conduit-late")
+    for conduit in (ward._conduit, first, late):
+        conduit._spellbook = MagicMock()
+    ward._create_new_contract(first)
+    remove = ConduitWard._remove_contract
+    removed: list[str] = []
+
+    def _remove_and_link(self: ConduitWard, target_conduit: Any) -> bool:
+        """Sever the link, and let another one arrive after the first."""
+        result = remove(self, target_conduit)
+        removed.append(target_conduit._id)
+        if len(removed) == 1:
+            self._create_new_contract(late)
+        return result
+
+    with patch.object(ConduitWard, "_remove_contract", _remove_and_link):
+        ward.cleanup()
+
+    assert removed == ["conduit-first", "conduit-late"]
+    assert ward.cleaned
+    assert late_ward._contracts == {}
+
+
+def test_cleanup_ends_although_a_link_cannot_be_severed(ward) -> None:
+    """
+    Verify a link that fails is tried once, and doesn't keep the ward's end going round for good.
+    """
+    target, _ = _make_conduit_with_ward("conduit-a")
+    ward._conduit._spellbook = MagicMock()
+    target._spellbook = MagicMock()
+    ward._create_new_contract(target)
+
+    with patch.object(ConduitWard, "_remove_contract", side_effect=RuntimeError("boom")) as mock_remove:
+        ward.cleanup()
+
+    mock_remove.assert_called_once()
+    assert ward.cleaned
+
+
+def test_a_link_is_severed_under_the_locks_of_both_wards(ward) -> None:
+    """
+    Verify nobody can walk either side's contracts while the end of a ward takes a link out (GitHub #415).
+    """
+    target, target_ward = _make_conduit_with_ward("conduit-a")
+    ward._create_new_contract(target)
+    free: list[bool] = []
+
+    def _look(self: ConduitWard, target_conduit: Any) -> bool:
+        """Ask on another thread whether the two locks are free."""
+
+        def _try(lock: Any) -> None:
+            """Try one lock, and give it back."""
+            taken = lock.acquire(blocking=False)
+            if taken:
+                lock.release()
+            free.append(taken)
+
+        for lock in (self._lock, target_conduit._conduit_ward._lock):
+            thread = threading.Thread(target=_try, args=(lock,))
+            thread.start()
+            thread.join(10)
+        return True
+
+    with patch.object(ConduitWard, "_remove_contract", _look):
+        ward._sever_all_linked_conduits()
+
+    assert free == [False, False]
+
 
 def test_cleanup_all_lesser_conduits_logs_child_cleanup_error(ward) -> None:
     """

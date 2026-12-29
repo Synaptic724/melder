@@ -1075,7 +1075,10 @@ class ConduitCluster(Cleanable):
 
         Raises:
             RuntimeError: If the cluster has been cleaned, or a member conduit
-                cannot be resolved.
+                cannot be resolved. Also when it is called from inside a meld of
+                a member, by a constructor, a factory or a hook: it would wait
+                for that meld, so it's refused at once, with nothing changed
+                (0.2.8357, GitHub #473).
             Exception: Any error raised by the lineage drain or
                 `unbind_elected_leader` is propagated after the transaction is
                 aborted and the lineages are reopened.
@@ -1097,6 +1100,8 @@ class ConduitCluster(Cleanable):
             )
         mediator = any_member._get_required_transaction_mediator()
         gate_ops = any_member._aetheric_frame.dev_ops_manager.conduit_lineage_gate_ops
+        # From inside a meld of a member, it would wait for itself (0.2.8357, GitHub #473).
+        gate_ops.refuse_calling_thread_inside(member_ids)
         mediator.start_transaction(
             identity=self._devops_identity,
             transaction_type=ChangeTransactionType.UNELECT_CONDUIT_CLUSTER_LEADER,

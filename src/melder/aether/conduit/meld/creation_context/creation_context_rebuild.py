@@ -101,6 +101,10 @@ class CreationContextRebuild(Cleanable):
             for index_id in sorted(gates):
                 gate = gates[index_id]
                 gate._lock.acquire()
+                if gate.cleaned:
+                    # An ended gate keeps its lock (0.2.8357), so it's given back before the refusal goes out.
+                    gate._lock.release()
+                    gate.check_cleaned()
                 self._held_gates.append((gate, gate.enabled))
             for gate, _ in self._held_gates:
                 gate.close()

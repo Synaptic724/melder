@@ -170,7 +170,7 @@ class UnelectConduitClusterLeaderTransactionStrategy(TransactionStrategy):
         mid-create when the domain call site unbinds the team-store.
 
         Contract:
-            - PARK mode (`quiesce_conduit_lineage`): concurrent melds wait at
+            - PARK mode (`quiesce_conduit_lineages`, all members at once): concurrent melds wait at
               their gate and resume when `on_end` reopens - they are never
               turned into errors and the gates are never terminally closed.
 
@@ -181,9 +181,7 @@ class UnelectConduitClusterLeaderTransactionStrategy(TransactionStrategy):
         gate_ops = metadata.get("conduit_lineage_gate_ops")
         if gate_ops is None:
             return
-        for root_id in metadata.get("member_root_conduit_ids", ()):
-            if isinstance(root_id, str) and root_id:
-                gate_ops.quiesce_conduit_lineage(root_id)
+        gate_ops.quiesce_conduit_lineages(metadata.get("member_root_conduit_ids", ()))
 
     @staticmethod
     def on_end(

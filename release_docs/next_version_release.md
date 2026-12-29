@@ -1,4 +1,4 @@
-# Melder 0.2.8356
+# Melder 0.2.8357
 
 **Unreleased**
 
@@ -200,6 +200,47 @@ inside a constructor or a hook doesn't wait for its own thread.
 Two answers on other threads are right now as well. `inspect_spell` could return None for a spell of another Spellbook
 that was there, and a meld that lacked an input could raise an `AttributeError` in place of `UnresolvedInputError`.
 Nothing has to change in your code.
+
+## Melds, changes and ending conduits no longer trip over each other
+
+Several faults showed only when threads met at the wrong moment. Nothing has to change in your code, except where it
+relied on one of the three things under "What is different now".
+
+- **A constructor that melds** through its conduit could stand still for 30 seconds while another thread called
+  `notch_spell`, and then the notch failed. Each waited for the other. Now the constructor's meld goes on, and the notch
+  follows (GitHub issue #473).
+- **A notch beside a borrower whose root ends** could fail. Worse, it could leave the creation gates of other conduits
+  closed, and every later meld through those hung (GitHub issue #479).
+- **A meld in a spell space** beside a notch could fail, and sometimes the notch did. Now a notch waits for it, as it
+  waits for a meld through a conduit (GitHub issue #481).
+- **`cleanup_spell`, a bind or a check** could fail while a linked root ended on another thread. The end of a root now
+  lets the checks that are already running finish. They share the one second that it gives to running melds (GitHub
+  issue #415).
+- **Melds by distinct objects,** as in `conduit.meld(spell=Service())`, could fail on several threads with
+  `RuntimeError: dictionary changed size during iteration` (GitHub issue #477).
+- **An interrupt,** such as Ctrl+C, left the change open in which it came. The next bind joined it, changes on other
+  threads waited 30 seconds and were refused, and after a Ctrl+C while a notch waited, its conduits stayed closed for
+  good. Now the change ends as after any other error, and the interrupt goes on (GitHub issue #483).
+
+What is different now:
+
+- **A change that waits for its own meld is refused at once.** When a constructor, a factory or a hook calls
+  `notch_spell`, `upgrade_to_normal` of the conduit that it's being melded through, or `unelect_leader` of a cluster of
+  that conduit, the change would have to wait until this very meld has ended. It raised a `RuntimeError` after 30
+  seconds. It raises it at once now, and the text says why. Make such a change after the meld has returned. Binding,
+  linking or cleaning up a spell in a constructor works as before.
+- **A conduit that ends for good closes the spell spaces that other threads hold.** Their objects are closed when
+  `cleanup()` returns, and no longer when the other thread leaves its `with` block. A later `meld` or `purge` in such a
+  space raises a `SpellSpaceScopeError` that says so. A lesser conduit that only goes back to its pool leaves them to
+  their threads (GitHub issue #474).
+- **A meld in a spell space of a dynamic frame takes about 0.1 microseconds longer,** which is what the same meld costs
+  through the conduit. Automatic frames pay nothing.
+
+A notch also holds up other threads for a shorter time. It used to look every 100 milliseconds whether the running melds
+had ended, and now it looks every millisecond. Beside four threads that meld all the time, it took 102 milliseconds
+before, and takes about 2 now.
+
+One case still waits as before: a constructor that binds or links while another thread's notch is waiting for its meld.
 
 ## A program can end the Aether and begin again
 
@@ -623,4 +664,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8356.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8357.
