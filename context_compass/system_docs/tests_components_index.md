@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_components.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-29T12:46:57Z |
-| line_count | 7306 |
+| generated_at | 2026-12-29T12:52:45Z |
+| line_count | 7307 |
 | line_ending | lf |
-| content_sha256 | `228e21f19bdd0816286b473be61d0176e9a106850f5ecfe4a04e3bde16041420` |
+| content_sha256 | `a471558c1f7956422ad3fa6b0078f6bd7b0e3c4a25e5bf1f63fa38b576a333e2` |
 | sections | 84 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -46,7 +46,7 @@ which you did.
 | 920-982 | 3 | C3 Components Catalog > Component: Experimentation And Profiling Trees (Local Only) |
 | 983-1016 | 3 | C3 Components Catalog > Component: Native Enum and Cached Terminal State Contracts |
 | 1017-1094 | 3 | C3 Components Catalog > Component: String Enum Compatibility and Persistence Tests |
-| 1095-3791 | 2 | C2 Subcomponents Catalog |
+| 1095-3792 | 2 | C2 Subcomponents Catalog |
 | 1097-1105 | 3 | C2 Subcomponents Catalog > Subcomponent: `conftest.py` Path Bootstrap |
 | 1106-1116 | 3 | C2 Subcomponents Catalog > Subcomponent: Frame Posture Test Support |
 | 1117-1129 | 3 | C2 Subcomponents Catalog > Subcomponent: Nexus Viewer Matrix Support |
@@ -81,33 +81,33 @@ which you did.
 | 3307-3401 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Integration Cluster |
 | 3402-3418 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Integration Cluster |
 | 3419-3605 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Integration Cluster |
-| 3606-3726 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Integration Cluster |
-| 3727-3755 | 3 | C2 Subcomponents Catalog > Subcomponent: Multithreading Integration Cluster |
-| 3756-3770 | 3 | C2 Subcomponents Catalog > Subcomponent: Live Sim Integration Cluster |
-| 3771-3779 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Spellbook Fixtures |
-| 3780-3791 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Crystallizer Harnesses |
-| 3792-4156 | 2 | Method-Level Call Flows (C1) |
-| 3794-3799 | 3 | Method-Level Call Flows (C1) > Flow: Pytest Bootstrap |
-| 3800-3816 | 3 | Method-Level Call Flows (C1) > Flow: Singleton Reset And Re-Boot |
-| 3817-3824 | 3 | Method-Level Call Flows (C1) > Flow: Viewer Matrix Fixture Build |
-| 3825-3831 | 3 | Method-Level Call Flows (C1) > Flow: Static Rift JSON Bench |
-| 3832-3838 | 3 | Method-Level Call Flows (C1) > Flow: Capability Rift JSON Bench |
-| 3839-3852 | 3 | Method-Level Call Flows (C1) > Flow: CI Runtime Qualification |
-| 3853-3877 | 3 | Method-Level Call Flows (C1) > Flow: Candidate Provenance Check End To End |
-| 3878-3904 | 3 | Method-Level Call Flows (C1) > Flow: Release Provenance Check End To End |
-| 3905-3920 | 3 | Method-Level Call Flows (C1) > Flow: Concurrent-Writer Stand-In |
-| 3921-3932 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Cleanup Guard Stand-In |
-| 3933-3959 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Lifecycle Race Stand-Ins |
-| 3960-3989 | 3 | Method-Level Call Flows (C1) > Flow: Rift Attach And Refresh Race Stand-Ins |
-| 3990-4043 | 3 | Method-Level Call Flows (C1) > Flow: Rift Agents And Teardown Handshakes |
-| 4044-4079 | 3 | Method-Level Call Flows (C1) > Flow: Rift Gate Drain Handshakes |
-| 4080-4104 | 3 | Method-Level Call Flows (C1) > Flow: Cleanup Recheck Handshake |
-| 4105-4125 | 3 | Method-Level Call Flows (C1) > Flow: Managed Pool Stress Under Eight Threads |
-| 4126-4134 | 3 | Method-Level Call Flows (C1) > Flow: Cached Terminal State Round Trip |
-| 4135-4156 | 3 | Method-Level Call Flows (C1) > Flow: One Active Spell Per Address World |
-| 4157-6754 | 2 | C1 Code Map (Core) |
-| 6755-6805 | 2 | Diagrams |
-| 6756-6782 | 3 | Diagrams > ASCII Component Diagram (C3/C2) |
-| 6783-6805 | 3 | Diagrams > Mermaid Component Diagram (C3/C2) |
-| 6806-7297 | 2 | Information Sources |
-| 7298-7306 | 2 | Open Questions |
+| 3606-3727 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Integration Cluster |
+| 3728-3756 | 3 | C2 Subcomponents Catalog > Subcomponent: Multithreading Integration Cluster |
+| 3757-3771 | 3 | C2 Subcomponents Catalog > Subcomponent: Live Sim Integration Cluster |
+| 3772-3780 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Spellbook Fixtures |
+| 3781-3792 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Crystallizer Harnesses |
+| 3793-4157 | 2 | Method-Level Call Flows (C1) |
+| 3795-3800 | 3 | Method-Level Call Flows (C1) > Flow: Pytest Bootstrap |
+| 3801-3817 | 3 | Method-Level Call Flows (C1) > Flow: Singleton Reset And Re-Boot |
+| 3818-3825 | 3 | Method-Level Call Flows (C1) > Flow: Viewer Matrix Fixture Build |
+| 3826-3832 | 3 | Method-Level Call Flows (C1) > Flow: Static Rift JSON Bench |
+| 3833-3839 | 3 | Method-Level Call Flows (C1) > Flow: Capability Rift JSON Bench |
+| 3840-3853 | 3 | Method-Level Call Flows (C1) > Flow: CI Runtime Qualification |
+| 3854-3878 | 3 | Method-Level Call Flows (C1) > Flow: Candidate Provenance Check End To End |
+| 3879-3905 | 3 | Method-Level Call Flows (C1) > Flow: Release Provenance Check End To End |
+| 3906-3921 | 3 | Method-Level Call Flows (C1) > Flow: Concurrent-Writer Stand-In |
+| 3922-3933 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Cleanup Guard Stand-In |
+| 3934-3960 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Lifecycle Race Stand-Ins |
+| 3961-3990 | 3 | Method-Level Call Flows (C1) > Flow: Rift Attach And Refresh Race Stand-Ins |
+| 3991-4044 | 3 | Method-Level Call Flows (C1) > Flow: Rift Agents And Teardown Handshakes |
+| 4045-4080 | 3 | Method-Level Call Flows (C1) > Flow: Rift Gate Drain Handshakes |
+| 4081-4105 | 3 | Method-Level Call Flows (C1) > Flow: Cleanup Recheck Handshake |
+| 4106-4126 | 3 | Method-Level Call Flows (C1) > Flow: Managed Pool Stress Under Eight Threads |
+| 4127-4135 | 3 | Method-Level Call Flows (C1) > Flow: Cached Terminal State Round Trip |
+| 4136-4157 | 3 | Method-Level Call Flows (C1) > Flow: One Active Spell Per Address World |
+| 4158-6755 | 2 | C1 Code Map (Core) |
+| 6756-6806 | 2 | Diagrams |
+| 6757-6783 | 3 | Diagrams > ASCII Component Diagram (C3/C2) |
+| 6784-6806 | 3 | Diagrams > Mermaid Component Diagram (C3/C2) |
+| 6807-7298 | 2 | Information Sources |
+| 7299-7307 | 2 | Open Questions |

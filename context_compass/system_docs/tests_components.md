@@ -3649,12 +3649,13 @@ Protects:
   unregisters; a notch moves a same-class release; two binding names need `spell_id`, two roots are told apart
   by `conduit` (a lesser names its root) and a cleaned conduit filter is refused; Aether's teardown leaves the
   next boot an empty registry
-- ownership transfers (`test_conduit_integration_managed_transfer.py`): a move carries the pool, its idle
+- ownership transfers (`test_conduit_integration_managed_transfer.py`, 16 collected): a move carries the pool, its idle
   objects and the stamp, releases reach the moved pool and a parked version notched in leases from its moved
   pool; no move gives the target fresh pools and disposes nothing; a failed transfer, with or without a move,
   leaves the pools, the stamps and a `unique` object with the owner; a parked `unique` version moved and
   notched in stores its object in the target; a pool that was left behind ends when its spell comes back, and an
-  object that is out of it belongs to whoever has it (2026-12-29)
+  object that is out of it belongs to whoever has it; one expected failure holds that a pool takes in an object that
+  another pool has built (GitHub #519, open) (2026-12-29)
 - a managed spell's settings outside its spell_id (0.2.8254; `test_conduit_integration_managed_settings_rebind.py`, 3
   tests): staging the class again on its SpellIndex with only another limit is refused as the same spell and
   changes nothing; `cleanup_spell` then `bind` with limit 2 keeps the spell_id and the pool, leases up to 2,
