@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/conduit_cloud.py",
- "source_sha256": "51b99362dab058a7afa0553d44ba0a209544bc8144ac95d8c2ff886be5584beb",
+ "source_sha256": "650098bd771659f9fe4e1cfd32f00cc216d7b17c7489a8784383a61891a5e9ed",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.conduit_cloud": {
@@ -19,7 +19,7 @@
    "label": "ConduitCloud",
    "kind": "class",
    "file": "src/melder/aether/aetheric_frame/conduit_cloud.py",
-   "lineno": 23,
+   "lineno": 25,
    "bases": [
     "Cleanable"
    ],
@@ -49,11 +49,11 @@
     "remove_conduit_from_cluster"
    ],
    "shape": {
-    "method_count": 32,
+    "method_count": 33,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "73bacea5a35d0d313f23b0dbe0dc308942ee182a6212a6f201b9763be3e5628c",
+   "span_sha256": "de3e4ea9df347619adf76d4eb3bc3ff15353b42597bed4c69549a44ef4b5d946",
    "role": "Frame-scoped registry of named conduits.",
    "responsibilities": [
     "stores conduit name to conduit mappings",
@@ -81,7 +81,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "73bacea5a35d0d313f23b0dbe0dc308942ee182a6212a6f201b9763be3e5628c"
+   "semantics_authored_against": "de3e4ea9df347619adf76d4eb3bc3ff15353b42597bed4c69549a44ef4b5d946"
   }
  },
  "edges_out": [
@@ -139,8 +139,10 @@
  "published_aliases": [],
  "imports": {
   "threading": "threading",
+  "contextmanager": "contextlib.contextmanager",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Dict": "typing.Dict",
+  "Iterator": "typing.Iterator",
   "List": "typing.List",
   "Optional": "typing.Optional",
   "Set": "typing.Set",
@@ -149,6 +151,7 @@
   "TracebackType": "types.TracebackType",
   "new_ulid": "melder.utilities.helpers.ulid_factory.new_ulid",
   "ConduitCluster": "melder.aether.conduit.conduit_cluster.ConduitCluster",
+  "Policies": "melder.aether.conduit.conduit_ward.policies.policies.Policies",
   "ConduitState": "melder.aether.conduit.conduit_state.conduit_state.ConduitState",
   "DevopsIdentity": "melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity",
   "DevopsInformationRegistry": "melder.aether.aetheric_frame.dev_ops.devops_information_registry.DevopsInformationRegistry",

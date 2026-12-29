@@ -1265,9 +1265,9 @@ constituent files.
   verified_at: 2026-09-26T21:51:55Z
 - path: `tests/unit/melder/aether/conduit/conftest.py`
   start_line: 1
-  end_line: 445
-  loc: 445
-  verified_at: 2026-09-26T21:51:55Z
+  end_line: 446
+  loc: 446
+  verified_at: 2026-12-29T23:03:33Z
 - path: `tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py`
   start_line: 1
   end_line: 256

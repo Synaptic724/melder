@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "7972cc99e7010a85217673d6a94e305b75a6a8a7dc0b6d67e3958c3dbac3195b",
+ "source_sha256": "23352c78dd239d6ef02769aa51afb412eed1be373f944e05d14764ccd200dbee",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -118,11 +118,11 @@
     "validate_resolution"
    ],
    "shape": {
-    "method_count": 152,
+    "method_count": 155,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "4eecad2a53ecd2c814d534514dd8a0cc7096e512d63ae98d4bbf5d104b82be0a",
+   "span_sha256": "6e9e729f84a2776e6461cfde114e867b1a7f11173871a1363aeed7633eee894a",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -175,7 +175,8 @@
     "a root's teardown lets earlier checks end within its one second, and a conduit that ends for good ends the spell spaces that other threads hold (0.2.8357, GitHub #415, #474)",
     "refuses a transfer target that has ended, is a child conduit, is this conduit itself or stands in another frame (_refuse_transfer_target, 0.2.8358, GitHub #478)",
     "refuses to open a child on a lesser that has ended and is back in its pool (0.2.8363, GitHub #480)",
-    "a notch whose research record is refused stands and commits, then raises (0.2.8367, GitHub #402)"
+    "a notch whose research record is refused stands and commits, then raises (0.2.8367, GitHub #402)",
+    "refuses the program's own contract changes on a frame with disable_contract_mutation (_refuse_disabled_contract_mutation, 0.2.8371, GitHub #482)"
    ],
    "owns_state": [
     "_meld",
@@ -193,7 +194,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "4eecad2a53ecd2c814d534514dd8a0cc7096e512d63ae98d4bbf5d104b82be0a"
+   "semantics_authored_against": "6e9e729f84a2776e6461cfde114e867b1a7f11173871a1363aeed7633eee894a"
   }
  },
  "edges_out": [

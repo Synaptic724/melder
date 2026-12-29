@@ -1890,6 +1890,27 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Link Policies, Contract Switch And Refused Bind Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #422, #426, #482 and #500 (0.2.8371).
+Protects (the counts are the tests that the runner collects):
+- `tests/component/melder/aether/conduit/test_conduit_component_contract_switch.py`
+  (13).
+- `tests/component/melder/aether/conduit/test_conduit_component_link_policies.py`
+  (12).
+- `tests/component/melder/spellbook/test_a_refused_bind_leaves_no_index.py`
+  (3).
+- `tests/integration/melder/crystallizer/test_restore_leaves_out_refused_links_integration.py`
+  (4).
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_contract_switch.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_link_policies.py`
+- `tests/component/melder/spellbook/test_a_refused_bind_leaves_no_index.py`
+- `tests/integration/melder/crystallizer/test_restore_leaves_out_refused_links_integration.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
@@ -4599,9 +4620,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/aether/conduit/conftest.py`
   start_line: 1
-  end_line: 445
-  loc: 445
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 446
+  loc: 446
+  verified_at: 2026-12-29T23:03:33Z
 - path: `tests/unit/melder/spellbook/spell_compiler/support/compiler_test_support.py`
   start_line: 1
   end_line: 55

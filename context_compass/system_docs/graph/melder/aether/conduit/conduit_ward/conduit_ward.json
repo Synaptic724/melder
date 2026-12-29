@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/conduit_ward.py",
- "source_sha256": "2f50bee305245e1c6ded071c4a61fce8c3cb6e3253a7aec6e06d2ccade907dc6",
+ "source_sha256": "d03b903e8aca760d1b52e3f47b3b1743fa98a6c58593dd2cd9cea5a3b09e44f2",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.conduit_ward": {
@@ -43,13 +43,13 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2170e2004208a8c7507b9138a63b4b1a65baf5789b5ead3c5f48fe6622433ea1",
+   "span_sha256": "1ae08fe31789a6f0f18aa5820d039bee5df21432d3e385bf7d093d22e30a795d",
    "role": "Contract and lineage graph manager for a conduit.",
    "responsibilities": [
     "manages peer contracts: links two normal root conduits of one frame in dynamic mode, with one Contract held by both wards and a link bucket in each Book",
     "manages lesser-conduit lineage",
     "detaches both parent relationship directions when a childless lesser becomes an independent normal root",
-    "applies Policies to link creation (inbound_only, outbound_only) and to spell grants (the owner's block_all and whitelist_all); severing checks no policy",
+    "applies Policies to link creation (inbound_only, outbound_only, block_all) and to spell grants (the owner's block_all and whitelist_all); severing checks no policy",
     "updates contracted spell visibility",
     "retains a descendant that could not finish its pool return and raises, so the ancestor is not pooled; disposal failures of a child that did finish go back to the pooling caller or are logged",
     "resolves attached lessers by id over per-level dict.copy() snapshots of its child map, skipping children whose ward was torn down; a pooled shell and a lesser torn down for good have left the map, so neither is found",
@@ -67,7 +67,8 @@
     "transfers spell ownership through a TransferOfOwnership (dynamic mode only), cleans it up before the call returns and hands the caller a copy of its plan (0.2.8355, GitHub #490)",
     "when a link or a share ends, marks and lets go of only the SpellContract consumers of what was borrowed over it, and nothing while its conduit or frame is ending (_invalidate_contract_consumers, 0.2.8358, GitHub #403, #405)",
     "answers which conduits borrow from its own (_get_borrowing_conduits), which the frame reads to end borrowers first (0.2.8358)",
-    "gives back by a cluster's mark and ends only a link that a pull made, once empty (_give_back_shares, _give_back_over_link, 0.2.8370, GitHub #527)"
+    "gives back by a cluster's mark and ends only a link that a pull made, once empty (_give_back_shares, _give_back_over_link, 0.2.8370, GitHub #527)",
+    "a block_all conduit takes part in no contract; whitelist_all lends every spell, asking create for a block one (0.2.8371, GitHub #422)"
    ],
    "owns_state": [
     "_lock",
@@ -85,7 +86,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "2170e2004208a8c7507b9138a63b4b1a65baf5789b5ead3c5f48fe6622433ea1"
+   "semantics_authored_against": "1ae08fe31789a6f0f18aa5820d039bee5df21432d3e385bf7d093d22e30a795d"
   }
  },
  "edges_out": [

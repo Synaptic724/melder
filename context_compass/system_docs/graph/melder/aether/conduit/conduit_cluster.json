@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_cluster.py",
- "source_sha256": "50f18ffd81922a5cf49db0c77b44e40f5a122b64fa5503fc98a14074f4eceb64",
+ "source_sha256": "1fd03dd11b1ad8883a1110a896f5741038808f8da79d703b28be9f2360abf33b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_cluster": {
@@ -27,7 +27,7 @@
    "label": "ConduitCluster",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit_cluster.py",
-   "lineno": 27,
+   "lineno": 28,
    "bases": [
     "Cleanable"
    ],
@@ -66,7 +66,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "41876f575d6e452ffd1af656a5e996648a134fa5658f6c954466c0d59e88ed11",
+   "span_sha256": "50a75d7ccea27a9129e526ae6ed86e0515c1f9ec3f54202f2deb723cb78344db",
    "role": "Cluster-local conduit membership and shared-root manager.",
    "responsibilities": [
     "tracks conduit membership by cluster",
@@ -97,7 +97,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "41876f575d6e452ffd1af656a5e996648a134fa5658f6c954466c0d59e88ed11"
+   "semantics_authored_against": "50a75d7ccea27a9129e526ae6ed86e0515c1f9ec3f54202f2deb723cb78344db"
   }
  },
  "edges_out": [
@@ -173,6 +173,7 @@
   "IDBuilder": "melder.utilities.helpers.id_builder.IDBuilder",
   "Creations": "melder.aether.conduit.creations.creations.Creations",
   "DetailReason": "melder.aether.conduit.conduit_ward.contract.detail_reason.DetailReason",
+  "Permissions": "melder.aether.conduit.conduit_ward.permissions.permissions.Permissions",
   "ChangeTransactionType": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request.ChangeTransactionType",
   "Conduit": "melder.aether.conduit.conduit.Conduit",
   "Spell": "melder.aether.spellbook.spell.Spell",

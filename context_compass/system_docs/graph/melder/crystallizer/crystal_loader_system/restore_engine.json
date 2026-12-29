@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
- "source_sha256": "66fc0a348d6dd4fdf9c519c90fa8a3569e5a29e7eb0ffc889ee4713f816239fc",
+ "source_sha256": "4babd3f6bc523ebebbf33d151d421aceb0a2a78d170f3643e7dc2dc402e2a21d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.restore_engine": {
@@ -29,7 +29,7 @@
    "label": "RestoreReport",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
-   "lineno": 37,
+   "lineno": 39,
    "bases": [
     "Cleanable"
    ],
@@ -87,7 +87,7 @@
    "label": "RestoreEngine",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
-   "lineno": 485,
+   "lineno": 487,
    "bases": [
     "Cleanable"
    ],
@@ -101,7 +101,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "8a7f3f443376ef9f86cd238235e5162b8041c2ecaf094b01851fda6a3c780f9c",
+   "span_sha256": "10ab472ff796c3467a29c7c06847d470fbbfa5c8560fafdd0a1a953626d0b25a",
    "role": "Single-use world restorer: folds a checkpoint chain, preflights it and replays it through the runtime's verbs; a failed replay cleans the units it recorded, newest first.",
    "responsibilities": [
     "fold: oldest-first later-wins with tombstones and custody routing; a whole checkpoint is one window without tombstones; journal-without-payload, possible only in parts of older versions, is an honesty shortfall (0.2.8356)",
@@ -142,7 +142,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "8a7f3f443376ef9f86cd238235e5162b8041c2ecaf094b01851fda6a3c780f9c"
+   "semantics_authored_against": "10ab472ff796c3467a29c7c06847d470fbbfa5c8560fafdd0a1a953626d0b25a"
   }
  },
  "edges_out": [
@@ -274,6 +274,8 @@
   "Union": "typing.Union",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "cast": "typing.cast",
+  "Permissions": "melder.aether.conduit.conduit_ward.permissions.permissions.Permissions",
+  "Policies": "melder.aether.conduit.conduit_ward.policies.policies.Policies",
   "ConduitHierarchy": "melder.crystallizer.crystal_analysis.conduit_hierarchy.ConduitHierarchy",
   "SpellCrystal": "melder.crystallizer.crystals.spell_crystal.SpellCrystal",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
