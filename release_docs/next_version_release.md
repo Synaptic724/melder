@@ -1,4 +1,4 @@
-# Melder 0.2.8363
+# Melder 0.2.8364
 
 **Unreleased**
 
@@ -385,6 +385,10 @@ of their package: their build plans are made anew, and a checkpoint that you sav
 It's faster, too. Until now, every Spellbook searched all installed packages again, and so did each call of
 `inspect_spell`, `registered_spell_id` and `check_if_bound` for a class whose package isn't called like its import. With
 72 packages, a program with 20 Spellbooks spent 2.3 seconds on that. Now it's 15 milliseconds (GitHub issue #486).
+
+A program can also upgrade a package while it runs. Once a module of that package is loaded again with
+`importlib.reload`, its classes count with the new version, and get ids of their own. So the new class can be bound
+beside the old one, or staged with `bind_inactive` and notched to (GitHub issue #526).
 
 ## A class that needs a spell space is refused with the reason, and only while it needs one
 
@@ -856,7 +860,7 @@ The guide on managed spells says to give each object back once, because Melder d
 back twice is in the pool twice, and two holders can get it (GitHub issue #476). It also says what an `override` does to
 the limit. The README, the guide on registration and the operating sheet for agents say that the parents of a Protocol
 are checked, too (GitHub issues #459 and #461). The new internal `InstalledPackages` documents which package a module
-comes from, and belongs to the Aether (GitHub issues #463 and #486).
+comes from, and belongs to the Aether (GitHub issues #463, #486 and #526).
 
 The internal-bind guard manifest holds 651 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
@@ -864,4 +868,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, and the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8363.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8364.

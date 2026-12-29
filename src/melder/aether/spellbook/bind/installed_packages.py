@@ -4,9 +4,12 @@ import pathlib
 import sys
 import threading
 import types
-from typing import ClassVar, Dict, FrozenSet, List, NamedTuple, Optional
+from typing import TYPE_CHECKING, ClassVar, Dict, FrozenSet, List, NamedTuple, Optional, Tuple
 
 from melder.utilities.general_base.cleanable import Cleanable
+
+if TYPE_CHECKING:
+    from importlib.machinery import ModuleSpec
 
 
 class InstalledPackage(NamedTuple):
@@ -52,9 +55,10 @@ class InstalledPackages(Cleanable):
           part of the name follow in alphabetical order, so the answer never depends on what was asked before.
         - When no package lists the module's file, the answer is the one from before 0.2.8363: the package with the
           import's own name, then the first in alphabetical order, then `UNKNOWN`.
-        - An answer is kept for each module, and what was read about a package for each package. So a package that is
-          upgraded while the program runs keeps its old version here, like the code that is loaded. A new program sees
-          the new one.
+        - An answer is kept for each load of a module. When a package is upgraded while the program runs, a module that
+          is loaded already keeps the old version here, like its code. When it's loaded again, with `importlib.reload`
+          or a new import, it's looked up again, so its new classes count with the new version (GitHub #526). What was
+          read about a package counts as long as that version is installed.
         - All installed packages are searched only when the one with the import's own name doesn't hold the module, and
           once for all. A first name that this search didn't find starts one more search, because its package may have
           been installed since. After that, it stays unknown.
@@ -67,6 +71,7 @@ class InstalledPackages(Cleanable):
     Lifecycle / Cleanup:
         Made by the `Aether`, which ends it right after its frames, when none of their Books asks any more. Every
         `SpellCodeDigest` of a Book borrows it. A digest that stands alone makes one for itself, and ends it.
+        It holds no module, only the `__spec__` of the load that an answer was made for, until a new load replaces it.
         `cleanup()` drops what is kept, can run twice, and every later `package_of` raises.
 
     Registration:
@@ -98,15 +103,16 @@ class InstalledPackages(Cleanable):
         Start without any answer. Nothing is read before the first question.
 
         Contract:
-            Owns its lock and three dictionaries: the answer for each module, what was read about each package, and
-            the names of the packages behind the first part of an import name.
+            Owns its lock and three dictionaries: the answer for each module with the `__spec__` of the load that it
+            was made for, what was read about each package, and the names of the packages behind the first part of an
+            import name.
 
         Returns:
             None.
         """
         super().__init__()
         self._lock: threading.Lock = threading.Lock()
-        self._answers: Dict[str, str] = {}
+        self._answers: Dict[str, Tuple[str, Optional[ModuleSpec]]] = {}
         self._packages: Dict[str, InstalledPackage] = {}
         self._names: Dict[str, List[str]] = {}
 
@@ -138,6 +144,10 @@ class InstalledPackages(Cleanable):
         """
         Return the installed package that a module comes from.
 
+        Contract:
+            The answer goes with the load of the module that it was made for. A module that was loaded again since then
+            has another `__spec__`, and is looked up again. When a module is no longer loaded, its last answer stays.
+
         Args:
             module: The full name of an imported module, such as `google.cloud.storage.client`.
 
@@ -152,16 +162,19 @@ class InstalledPackages(Cleanable):
             the same module finds everything read, and works out the same answer.
         """
         self.check_cleaned()
+        loaded = sys.modules.get(module)
+        spec = loaded.__dict__.get("__spec__") if isinstance(loaded, types.ModuleType) else None
         known = self._answers.get(module)
-        if known is None:
+        # Compared with `is`: the specs of two loads of one file are equal.
+        if known is None or (spec is not None and known[1] is not spec):
             with self._lock:
                 self.check_cleaned()
-                known = self._answers[module] = self._look_up(module)
-        return known
+                known = self._answers[module] = (self._look_up(module), spec)
+        return known[0]
 
     def _look_up(self, module: str) -> str:
         """
-        Find the package of a module that nobody has asked for yet (see the class Contract for the order).
+        Find the package of a module that nobody has asked for since it was loaded (the class Contract has the order).
 
         Args:
             module: The module's full name.
@@ -219,9 +232,10 @@ class InstalledPackages(Cleanable):
         Return the version and the files of an installed package.
 
         Contract:
-            Reads them the first time and keeps them. Its list of files is the `RECORD` that installers write; for a
-            package without one, `importlib.metadata` knows the older lists. A package without any list has no files
-            here. Compiled files in `__pycache__` are left out, because no module is ever loaded as one of them.
+            Reads the list of files the first time, and again when another version is installed. The list is the
+            `RECORD` that installers write; for a package without one, `importlib.metadata` knows the older lists. A
+            package without any list has no files here. Compiled files in `__pycache__` are left out, because no module
+            is ever loaded as one of them.
 
         Args:
             name: The package's name, in any spelling that `importlib.metadata` understands.
@@ -232,19 +246,20 @@ class InstalledPackages(Cleanable):
         Threading:
             The caller holds the lock.
         """
+        try:
+            distribution = importlib.metadata.distribution(name)
+        except importlib.metadata.PackageNotFoundError:
+            return None
+        version = distribution.version
         package = self._packages.get(name)
-        if package is None:
-            try:
-                distribution = importlib.metadata.distribution(name)
-            except importlib.metadata.PackageNotFoundError:
-                return None
+        if package is None or package.version != version:
             record = distribution.read_text("RECORD")
             if record is None:
                 listed = [str(path) for path in distribution.files or []]
             else:
                 listed = [row[0] for row in csv.reader(record.splitlines()) if row]
             package = self._packages[name] = InstalledPackage(
-                version=distribution.version,
+                version=version,
                 folder=str(pathlib.Path(str(distribution.locate_file(""))).resolve()),
                 files=frozenset(path for path in listed if "__pycache__" not in path),
             )

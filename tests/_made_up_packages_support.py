@@ -81,6 +81,18 @@ class MadeUpSite:
         self._modules += [".".join(parts[:end]) for end in range(1, len(parts) + 1)]
         return loaded
 
+    def reload(self, module: str) -> Any:
+        """
+        Load a module again, as a program does after an upgrade.
+
+        Args:
+            module: The name of a module that `load` has imported.
+
+        Returns:
+            Any: The same module object, with what is in its file now.
+        """
+        return importlib.reload(sys.modules[module])
+
     def end(self) -> None:
         """Forget every module that was imported from the folder."""
         for module in self._modules:

@@ -210,6 +210,40 @@ def test_an_upgrade_while_the_program_runs_changes_nothing(site: MadeUpSite, pac
     another.cleanup()
 
 
+def test_a_module_that_is_loaded_again_after_an_upgrade_counts_with_the_new_version(
+        site: MadeUpSite, packages: InstalledPackages, searches: List[int],
+) -> None:
+    """The other module of the package isn't loaded again, so its old code runs on, and its answer stays."""
+    files = {"made_up_tool/one.py": EMPTY, "made_up_tool/two.py": EMPTY}
+    site.install("made-up-tool", "1.0", files)
+    for module in ("made_up_tool.one", "made_up_tool.two"):
+        site.load(module)
+        assert packages.package_of(module) == "made_up_tool==1.0"
+
+    site.install("made-up-tool", "2.0", files)
+    site.reload("made_up_tool.one")
+
+    assert packages.package_of("made_up_tool.one") == "made_up_tool==2.0"
+    assert packages.package_of("made_up_tool.two") == "made_up_tool==1.0"
+    assert searches == []
+
+
+def test_a_module_that_comes_with_an_upgrade_counts_with_the_new_version(
+        site: MadeUpSite, packages: InstalledPackages,
+) -> None:
+    """It's in the new list of files only. Another package shares the first name, so the list decides."""
+    site.install("shared-a", "1.0", {"made_up_shared/a.py": EMPTY})
+    site.install("shared-b", "1.0", {"made_up_shared/b.py": EMPTY})
+    site.load("made_up_shared.b")
+    assert packages.package_of("made_up_shared.b") == "shared-b==1.0"
+
+    site.install("shared-b", "2.0", {"made_up_shared/b.py": EMPTY, "made_up_shared/later.py": EMPTY})
+    site.load("made_up_shared.later")
+
+    assert packages.package_of("made_up_shared.later") == "shared-b==2.0"
+    assert packages.package_of("made_up_shared.b") == "shared-b==1.0"
+
+
 def test_threads_that_ask_at_once_get_one_answer_from_one_search(
         site: MadeUpSite, packages: InstalledPackages, searches: List[int],
 ) -> None:

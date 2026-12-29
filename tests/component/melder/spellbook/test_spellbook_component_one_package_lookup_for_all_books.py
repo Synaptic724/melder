@@ -7,7 +7,7 @@ Now the Aether owns the answers, and ends them.
 """
 import importlib.metadata
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List
+from typing import Callable, Dict, Iterator, List, Tuple
 
 import pytest
 
@@ -35,6 +35,22 @@ def classes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[List[ty
     site.install("installed-otherwise", "3.0", {"made_up_things/__init__.py": text})
     module = site.load("made_up_things")
     yield [getattr(module, f"Thing{number}") for number in range(12)]
+    site.end()
+
+
+@pytest.fixture
+def two_versions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Tuple[type, Callable[[], type]]]:
+    """A class of a package, and what brings the one that takes its place: an upgrade, and a new load of the module."""
+    site = MadeUpSite(tmp_path, monkeypatch)
+    site.install("made-up-tool", "1.0", {"made_up_tool/__init__.py": "class Tool:\n    version = 1\n"})
+    old = site.load("made_up_tool").Tool
+
+    def upgrade() -> type:
+        """Upgrade the package, load its module again, and return the new class."""
+        site.install("made-up-tool", "2.0", {"made_up_tool/__init__.py": "class Tool:\n    version = 2  # upgraded\n"})
+        return site.reload("made_up_tool").Tool
+
+    yield old, upgrade
     site.end()
 
 
@@ -104,6 +120,39 @@ def test_a_shared_answer_gives_the_id_that_a_class_has_by_itself(classes: List[t
     book = new_book("ids")
 
     assert book.bind(spell=classes[0], existence="unique") == Bind.spell_id_inspector(classes[0])
+
+
+def test_after_an_upgrade_the_new_class_can_be_bound_beside_the_old_one(
+        two_versions: Tuple[type, Callable[[], type]],
+) -> None:
+    """Each has an id of its own, and each Spellbook builds what it has bound."""
+    old, upgrade = two_versions
+    first, second = new_book("first"), new_book("second")
+    old_id = first.bind(spell=old, existence="unique")
+    new = upgrade()
+
+    new_id = second.bind(spell=new, existence="unique")
+
+    assert new_id != old_id
+    assert first.conjure(name="first").meld("Tool").version == 1
+    assert second.conjure(name="second").meld("Tool").version == 2
+
+
+def test_after_an_upgrade_the_new_class_can_be_staged_and_notched_to(
+        two_versions: Tuple[type, Callable[[], type]],
+) -> None:
+    """It's a second version of the same spell, like a changed class of the program itself."""
+    old, upgrade = two_versions
+    book = new_book("notch")
+    old_id = book.bind(spell=old, existence="unique", permissions="create")
+    root = book.conjure(dynamic=True, name="root")
+    index = root.get_spell_by_spell_id(old_id).spell_index
+    new = upgrade()
+
+    new_id = root.bind_inactive(spell=new, spell_index=index, existence="unique", permissions="create")
+    root.notch_spell(spell_index=index, spell_id=new_id)
+
+    assert root.meld("Tool").version == 2
 
 
 def test_the_answers_end_with_the_aether(classes: List[type], searches: List[int]) -> None:
