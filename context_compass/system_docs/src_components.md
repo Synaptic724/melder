@@ -8583,11 +8583,11 @@ Family Claim Modes:
   EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/{link,bind,cluster_link,unlink}_transaction_strategy.py.
 - Relational commit deltas: none; the mirrors are eager, not lazy. The provider->borrower link mirror
   (`ConduitWard._add_spell_to_contract` -> `register_provider_conduit` -> `register_conduit_link`; sever via
-  `_remove_contract` -> `unregister_provider_conduit`) `ConduitCluster._take_back_shares` unregisters members and
-  providers too (0.2.8370), and the cluster-membership mirror (`ConduitCluster.add/remove_member` ->
-  `register/unregister_cluster_membership`) are maintained EAGERLY at the mutation site, race-safe under the
-  transaction's held claims. Base `apply_commit_delta` still stamps fact baselines, so freshness truth is written
-  without per-family delta overrides.
+  `_remove_contract` -> `unregister_provider_conduit`, and at a give-back via `ConduitWard._give_back_over_link`, which
+  calls it too) and the cluster-membership mirror (written by `ConduitCluster.add_member`, `remove_member` and
+  `_take_back_shares` -> `register/unregister_cluster_membership`) are maintained EAGERLY at the mutation site,
+  race-safe under the transaction's held claims. Base `apply_commit_delta` still stamps fact baselines, so freshness
+  truth is written without per-family delta overrides.
 
 Observability:
 - `describe()` returns a detached snapshot under the lock - plain values only,
@@ -9592,7 +9592,8 @@ Key Files (C1):
   `mutation_research_recorded_but_cleaned_before_seal_not_rebuilt` shortfalls.
 - Extension Points: declared names pass through the same helper; value, lifecycle and record-major
   changes require their own compatibility decision.
-- Key Files (C1):
+-
+Key Files (C1):
   - `src/melder/utilities/helpers/general_helpers.py`
   - `src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_validity.py`
   - `src/melder/aether/conduit/conduit_state/conduit_state.py`
