@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16571
-CONTENT_SHA256 = '4054377b18e737468d4c46bc2e487b5d761b45cdffe63cbd9d2eeb23413d4ab1'
+LINE_COUNT = 16567
+CONTENT_SHA256 = '1c5ce761b64ae49e6d87abff614b213b0888d5077a01f79b772a2a3219bceb7e'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -8246,19 +8246,15 @@ Concurrency/Threading:
   `deadline = time.monotonic() + timeout`, then
   `while self.has_active_tickets(): ... time.sleep(interval)`. Defaults are
   `timeout=30.0` and `interval=0.1`.
-  A change that runs through a transaction strategy, such as a notch or `unelect_leader`, does not go this way: it
-  closes all gates of its lineages through
+  A notch and a cluster's `unelect_leader` do not go this way: each closes all gates of its lineages through
   `CreationGateController.close_and_drain_conduit_lineages`, with one limit of 30 s for all of them and a look every
   millisecond, and opens them with `open_conduit_lineage` (0.2.8357). `upgrade_to_normal` and a new Spellbook for an
   existing conduit drain only their conduit's one gate, through `CreationGate.close_and_drain()`: every 100 ms, with no
-  mark.
-  So a single conduit with a stuck in-flight ticket STALLS EVERY OTHER DEVOPS
-  PLANE OPERATION for up to thirty seconds, because they all need the same
-  `_lock` that the waiter is holding. On expiry the gate raises
-  `RuntimeError("Timeout waiting for creation tickets to drain.")` and the plane
-  lock is released by the `with` block unwinding.
-  This is a throughput and blast-radius property, not a correctness bug, and it
-  is invisible from the layering diagram - only the call chain shows it.
+  mark. So a single conduit with a stuck in-flight ticket STALLS EVERY OTHER DEVOPS PLANE OPERATION for up to thirty
+  seconds, because they all need the same `_lock` that the waiter is holding. On expiry the gate raises
+  `RuntimeError("Timeout waiting for creation tickets to drain.")` and the plane lock is released by the `with` block
+  unwinding. This is a throughput and blast-radius property, not a correctness bug, and it is invisible from the
+  layering diagram - only the call chain shows it.
   EVIDENCE:
   - src/melder/aether/aetheric_frame/dev_ops/dev_ops_manager.py:470-475 (lock held across the call)
   - src/melder/utilities/synchronization/creation_gate_controller.py:638-674

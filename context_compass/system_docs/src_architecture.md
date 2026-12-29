@@ -3546,14 +3546,14 @@ each entry in `src_components.md`; this list is the set that crosses components.
 
 ### Changes and running melds: a thread that is inside gets in again
 
-- A change that runs through a transaction strategy (a notch, a transfer, `unelect_leader`) closes the gates of every
-  lineage it touches in one call (`close_and_drain_conduit_lineages`): it marks them all as its own, closes them, and
-  only then waits, with one limit for all and a look every millisecond (0.2.8357, GitHub #473). `upgrade_to_normal` and
-  a new Spellbook for an existing conduit drain only their conduit's one gate (`CreationGate.close_and_drain`, every
-  100 ms, no mark). A thread that holds a ticket at one of them gets into any of them again, so a constructor that melds
-  goes on while another thread's notch waits for it. Each door notes its gate in a local variable `entered_gate`, and
-  only a thread that would have to wait looks for it; only the thread itself counts. A terminal close refuses it like
-  any other.
+- A notch and a cluster's `unelect_leader` close the gates of every lineage they touch in one call
+  (`close_and_drain_conduit_lineages`): it marks them all as its own, closes them, and only then waits, with one limit
+  for all and a look every millisecond (0.2.8357, GitHub #473). `upgrade_to_normal` and a new Spellbook for an existing
+  conduit drain only their conduit's one gate (`CreationGate.close_and_drain`, every 100 ms, no mark). A transfer,
+  `add_to_spell_index` and `remove_from_spell_index` close no gate (GitHub #410 for the transfer). A thread that holds a
+  ticket at one of them gets into any of them again, so a constructor that melds goes on while another thread's notch
+  waits for it. Each door notes its gate in a local variable `entered_gate`, and only a thread that would have to wait
+  looks for it; only the thread itself counts. A terminal close refuses it like any other.
 - A change that would wait for its own meld raises RuntimeError at once, before it claims anything: `notch_spell`,
   `upgrade_to_normal`, a cluster's `unelect_leader`, and a new Spellbook for an existing conduit.
 - A transaction ends as failed after any BaseException, at its start and its commit too, and the interrupt goes on
