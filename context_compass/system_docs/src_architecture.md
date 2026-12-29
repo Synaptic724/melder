@@ -1236,7 +1236,8 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - #210: a consumer that waits in the target Book of a transfer isn't marked, so its meld keeps raising
      UnresolvedInputError although the provider can be melded there, until `validate_resolution()` runs; a contract or
      link that ends leaves a refused borrower refused; and what was melded while its dependency was refused stays
-     invalid until a whole check of the Spellbook that owns the dependency (0.2.8367, GitHub #535).
+     invalid after the refusal lifts, until a whole check runs: one of its own Spellbook,
+     or since 0.2.8367 one of the Spellbook that owns the dependency (GitHub #535).
    EVIDENCE:
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1182-1427 (the downstream
      walk), src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:2022-2083 (waiting) and
@@ -2394,12 +2395,14 @@ each entry in `src_components.md`; this list is the set that crosses components.
   the class is bound) while a fresh twin is refused; three contract and link departures -
   `remove_spell_from_contract`, `remove_index_from_contract` and `sever_link` - mark no collection dependents, so a
   borrower refused because of a lent copy keeps a refusal its fresh twin no longer gives; and a dependent melded while
-  its dependency was refused stays invalid after the refusal lifts ("No validation error was recorded for this spell;
-  ..."). That last gap holds for AMBIGUOUS_PROVIDER too, measured in both GIL modes: nothing re-gates such a dependent
-  once the refusal lifts. Not a gap: a refused consumer whose hidden provider is disposed by `cleanup_spell` - in the
-  consumer's own Book, or by a lender of a granted provider - also keeps its refusal, and that is accepted behaviour
-  under the owner's ruling (2026-11-07): the errors a consumer meets after its provider's `cleanup_spell` are the
-  caller's to handle. His direction of 2026-12-21, that a cleanup flags what it affects, isn't built yet (GitHub #386).
+  its dependency was refused stays invalid after the refusal lifts, until a whole check runs: one of its own Spellbook,
+  or since 0.2.8367 one of the Spellbook that owns the dependency (GitHub #535) ("No validation error was recorded for
+  this spell; ..."). That last gap holds for AMBIGUOUS_PROVIDER too, measured in both GIL modes: nothing but a whole
+  check re-gates such a dependent once the refusal lifts. Not a gap: a refused consumer whose hidden provider is
+  disposed by `cleanup_spell` - in the consumer's own Book, or by a lender of a granted provider - also keeps its
+  refusal, and that is accepted behaviour under the owner's ruling (2026-11-07): the errors a consumer meets after its
+  provider's `cleanup_spell` are the caller's to handle. His direction of 2026-12-21, that a cleanup flags what it
+  affects, isn't built yet (GitHub #386).
   EVIDENCE: `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py:CompilerPhase3._hidden_type_key`,
   `CompilerPhase3._build_candidate_index`, `CompilerPhase3._hidden_class_candidates`,
   `CompilerPhase3._record_unresolved_miss`, `CompilerPhase3._resolve_spellmap_default`,
